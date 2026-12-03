@@ -38,7 +38,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
 import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -89,10 +89,11 @@ const lookupSeeing = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
         const pageMember = Headers.get(headers, pageMemberHeader)
         const others = A.filter(["x-acting-as", "authorization"], (name) => O.isSome(Headers.get(headers, name)))
         MutableRef.update(seen, A.append({ cookie, pageMember, others }))
-        if (!O.contains(cookie, anasCookie)) return yield* NotSignedIn.make({ reason: "Sign in to continue." })
+        if (!O.contains(cookie, anasCookie))
+          return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
         if (O.exists(pageMember, (page) => page !== `${ana.id}/${ana.organizationId}`)) {
           return yield* NotSignedIn.make({
-            reason: "This page was opened for somebody else than is signed in now. Load the page again.",
+            detail: AccessReason.cases.AnotherMember.make({}),
             cause: "another member"
           })
         }

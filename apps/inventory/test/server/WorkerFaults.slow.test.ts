@@ -41,6 +41,7 @@ import type {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { ModelCallsUncounted, uncountedSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
@@ -128,6 +129,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
@@ -176,6 +178,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
@@ -221,6 +224,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | NotSignedIn
         | StorageUnavailable
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,

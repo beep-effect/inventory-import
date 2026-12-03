@@ -41,6 +41,7 @@ import { Identity } from "@inventory/kernel/Identity"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
+import { RequestValidation } from "@inventory/kernel/RequestValidation"
 import { DisplayName } from "@inventory/kernel/Text"
 
 const fileName = "items.csv"
@@ -83,6 +84,7 @@ const ImportsLive = HttpApiBuilder.group(UploadApi, "imports", (handlers) =>
     .handle("get", unexpected)
     .handle("table", unexpected)
     .handle("rowReasons", unexpected)
+    .handle("rowProposals", unexpected)
     .handle("match", unexpected)
     .handle("suggest", unexpected)
     .handle("decide", unexpected)
@@ -109,6 +111,7 @@ const acquireHandler = Effect.sync(() =>
     HttpApiBuilder.layer,
     Layer.provide(ImportsLive),
     Layer.provide(Layer.succeedContext(testIdentity)),
+    Layer.provide(RequestValidation.layer),
     Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
     Layer.provide(HttpServer.layerServices),
     HttpRouter.toWebHandler
@@ -200,11 +203,13 @@ describe("the published upload routes", () => {
       const invalidBody = yield* S.encodeEffect(JsonText)({ ...start, chunkCount: 1 })
       const invalid = yield* send(new Request(uploadUrl, { method: "POST", headers, body: invalidBody }))
       expect(invalid.status).toBe(400)
+      expect(invalid.json).toHaveProperty("errors.0.issue._tag", "Check")
+      expect(invalid.json).toHaveProperty("errors.0.issue.id", "inventory/upload/piecesCarry")
+      expect(invalid.json).toHaveProperty("errors.0.issue.payload.rowsPerPiece", 500)
       expect(invalid.json).toMatchObject({
         errors: [
           {
-            path: ["payload", "chunkCount"],
-            message: "1 pieces cannot carry 501 rows: each carries one row at least and 500 at most"
+            path: ["payload", "chunkCount"]
           }
         ]
       })

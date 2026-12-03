@@ -39,7 +39,7 @@ import { modelHttpClient } from "@inventory/client/Http.browser"
 import { failureOf, isTransient, newerVersion, sayCause, sayError } from "@inventory/client/SayError.rules"
 import { installRejectionSentences, installTroubleSentences } from "@inventory/client/SayError.runtime"
 import { reloadAction, toastCause, toastError } from "@inventory/client/Toast.browser"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -133,14 +133,17 @@ describe("saying a failure", () => {
 
   it("says who is not signed in by its cause: another member in this browser reads as such, no session as before", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
-    const reason = "This page was opened for somebody else than is signed in now. Load the page again."
-    expect(sayError(NotSignedIn.make({ reason, cause: "another member" }), { fields: {} })).toEqual({
+    expect(
+      sayError(NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "another member" }), {
+        fields: {}
+      })
+    ).toEqual({
       title: "We could not tell who you are",
       sentence: "You are signed in as someone else in this browser. Reload to carry on as them.",
       problems: [],
       reference: O.none()
     })
-    expect(sayError(NotSignedIn.make({ reason: "Sign in to continue." }), { fields: {} }).sentence).toBe(
+    expect(sayError(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }), { fields: {} }).sentence).toBe(
       "Reload the page. If it happens again, sign in again."
     )
   })

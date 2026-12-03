@@ -12,9 +12,13 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 
+import { formIssueFormatter } from "@beep/locale/IssueWords"
+
+import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { sayCause, sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
 import type { PathIssue } from "@inventory/form/Form.rules"
 import { makeForms } from "@inventory/form/Form.runtime"
+import { RequestRejected } from "@inventory/kernel/RequestValidation"
 
 /**
  * One issue of a refused request as a form's, read as the access screens read it (their `Access/AccessForms.runtime.ts`): a value
@@ -34,11 +38,17 @@ const asFormIssue = (issue: { readonly path: ReadonlyArray<string | number> }): 
  * log as every failure is. One that lists no issue is left to `sayCause` whole.
  */
 const requestIssues = (error: unknown): O.Option<ReadonlyArray<PathIssue>> =>
-  S.is(HttpApiError.BadRequestProblem)(error)
-    ? O.map(O.filter(O.fromUndefinedOr(error.errors), A.isReadonlyArrayNonEmpty), (issues) => {
-        sayError(error, { fields: {} })
-        return A.map(issues, asFormIssue)
-      })
+  S.is(HttpApiError.BadRequestProblem)(error) || S.is(RequestRejected)(error)
+    ? O.map(
+        O.filter(
+          O.fromUndefinedOr<ReadonlyArray<{ readonly path: ReadonlyArray<string | number> }> | undefined>(error.errors),
+          A.isReadonlyArrayNonEmpty
+        ),
+        (issues) => {
+          sayError(error, { fields: {} })
+          return A.map(issues, asFormIssue)
+        }
+      )
     : O.none()
 
 /**
@@ -48,6 +58,7 @@ const requestIssues = (error: unknown): O.Option<ReadonlyArray<PathIssue>> =>
  */
 export const catalogForms = makeForms({
   // A defect is said as every screen says it, and a failure on our side keeps its reference.
+  formatIssue: formIssueFormatter(englishWords),
   say: sayCause({ fields: {} }),
   issues: requestIssues
 })

@@ -26,6 +26,7 @@ import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { DraftBusy, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -47,7 +48,7 @@ import {
   takeBacksNamed
 } from "@inventory/catalog-web/ReviewDraft.atoms"
 import { settle, testTime } from "@inventory/client/TestWorld"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -263,7 +264,7 @@ const page: {
                 server.current.removed
                   ? Effect.fail(
                       ImportNotFound.make({
-                        reason: "It is gone.",
+                        detail: ReviewFailure.cases.MissingImport.make({}),
                         organizationId: OrganizationId.make(server.current.in)
                       })
                     )
@@ -275,7 +276,8 @@ const page: {
                 Effect.suspend((): Effect.Effect<SaveAnswer, SaveFailure | NotSignedIn> => {
                   const answer = Deferred.makeUnsafe<SaveAnswer, SaveFailure>()
                   saves.push({ payload: request.payload, answer })
-                  if (server.current.signedOut) return Effect.fail(NotSignedIn.make({ reason: "Sign in to continue." }))
+                  if (server.current.signedOut)
+                    return Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
                   return Deferred.await(answer)
                 }),
               commit: (request: { readonly payload: ConfirmRequest }) =>
@@ -664,7 +666,10 @@ describe("rows on hold and the values seen, through the browser's storage", () =
       assertTrue(O.isSome(requiredEntry3), "expected first.saves[0]")
       yield* Deferred.fail(
         requiredEntry3.value.answer,
-        ImportNotFound.make({ reason: "It is gone.", organizationId: OrganizationId.make("org_prairie") })
+        ImportNotFound.make({
+          detail: ReviewFailure.cases.MissingImport.make({}),
+          organizationId: OrganizationId.make("org_prairie")
+        })
       )
       yield* settle
       first.decide("row-2")
@@ -882,7 +887,10 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       yield* settle
       const requiredEntry10 = A.get(t.saves, 0)
       assertTrue(O.isSome(requiredEntry10), "expected t.saves[0]")
-      yield* Deferred.fail(requiredEntry10.value.answer, DraftBusy.make({ reason: "The import kept changing." }))
+      yield* Deferred.fail(
+        requiredEntry10.value.answer,
+        DraftBusy.make({ detail: ReviewFailure.cases.BusyDraft.make({}) })
+      )
       yield* settle
       expect([t.registry.get(reviewLines(id)), t.registry.get(rowsNotSaved(id))]).toEqual([{}, 1])
     })
@@ -1277,7 +1285,10 @@ describe("an import removed meanwhile (the rows kept for it, named; Benjamin, 20
       assertTrue(O.isSome(requiredEntry15), "expected t.saves[0]")
       yield* Deferred.fail(
         requiredEntry15.value.answer,
-        ImportNotFound.make({ reason: "No.", organizationId: OrganizationId.make("org_prairie") })
+        ImportNotFound.make({
+          detail: ReviewFailure.cases.MissingImport.make({}),
+          organizationId: OrganizationId.make("org_prairie")
+        })
       )
       yield* settle
       t.decide("row-2")

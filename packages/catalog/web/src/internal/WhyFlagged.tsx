@@ -12,6 +12,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { englishEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
 import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { Proposal, Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
@@ -30,7 +31,7 @@ const kindLabel = (id: string): string =>
 const proposalWords = (proposal: Proposal): string => {
   const who = proposal.by === "model" ? "The model" : "A rule"
   const values = A.map(A.prepend(proposal.alternatives, proposal.to), (value, at) =>
-    O.match(A.get(proposal.labels, at), { onNone: () => value, onSome: (label) => label })
+    O.match(A.get(proposal.labels, at), { onNone: () => value, onSome: englishEvidence })
   )
   return proposal.confidence === "low"
     ? `${who} asks: ${A.join(
@@ -118,7 +119,7 @@ export function WhyFlagged(props: { readonly rows: ReadonlyArray<ReviewRow>; rea
                     onNone: () => null,
                     onSome: (proposal) => (
                       <span className="block text-muted-foreground">
-                        {proposalWords(proposal)} {proposal.basis}
+                        {proposalWords(proposal)} {englishEvidence(proposal.basis)}
                       </span>
                     )
                   })}

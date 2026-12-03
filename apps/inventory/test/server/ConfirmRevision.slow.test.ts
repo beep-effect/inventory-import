@@ -49,6 +49,7 @@ import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -84,6 +85,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -170,6 +172,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -244,6 +247,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | StorageUnavailable
       | UploadNotFound
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -321,6 +325,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -373,6 +378,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,

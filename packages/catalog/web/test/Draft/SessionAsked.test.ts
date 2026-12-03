@@ -30,6 +30,7 @@ import { vi } from "vitest"
 import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { catalogRuntime, fork } from "@inventory/catalog-web/Catalog.runtime"
@@ -45,7 +46,7 @@ import {
 } from "@inventory/catalog-web/ReviewDraft.atoms"
 import { memberKey, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
 import { answersAfter, libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { MemberKey } from "@inventory/kernel/Member"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
@@ -188,7 +189,10 @@ const page: {
                   onNone: (): Effect.Effect<ImportView, ImportNotFound> => Effect.succeed(view),
                   onSome: (organization) =>
                     Effect.fail(
-                      ImportNotFound.make({ reason: "It is gone.", organizationId: OrganizationId.make(organization) })
+                      ImportNotFound.make({
+                        detail: ReviewFailure.cases.MissingImport.make({}),
+                        organizationId: OrganizationId.make(organization)
+                      })
                     )
                 })
               )
@@ -201,7 +205,8 @@ const page: {
               if (R.has(request.payload.set, "row-7")) Deferred.doneUnsafe(rowSevenSent, Effect.void)
               if (A.length(A.flatMap(saves, (save) => R.keys(save.payload.set))) >= 2)
                 Deferred.doneUnsafe(twoRowsSent, Effect.void)
-              if (server.current.signedOut) return Effect.fail(NotSignedIn.make({ reason: "Sign in to continue." }))
+              if (server.current.signedOut)
+                return Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
               return Deferred.await(answer)
             }),
           commit: (request: { readonly payload: unknown }) =>

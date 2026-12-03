@@ -31,6 +31,7 @@ import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.pa
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -254,7 +255,7 @@ const tab: {
                     browser.server.current.removed
                       ? Effect.fail(
                           ImportNotFound.make({
-                            reason: "It is gone.",
+                            detail: ReviewFailure.cases.MissingImport.make({}),
                             organizationId: OrganizationId.make("org_prairie")
                           })
                         )

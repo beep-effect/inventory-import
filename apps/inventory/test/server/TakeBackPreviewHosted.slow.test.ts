@@ -36,6 +36,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -80,6 +81,7 @@ layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it)
       | RevisionAhead
       | DraftMoved
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,

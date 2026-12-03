@@ -63,7 +63,7 @@ import type { DecidedBeforeTheConfirm } from "@inventory/catalog-domain/Review/R
 import type { GroupedAfter } from "@inventory/catalog-domain/Review/Review.rejection"
 import type { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
 import type { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -131,7 +131,7 @@ const hosted = Effect.gen(function* () {
   const record = Layer.sync(SessionLookup, () => {
     const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
       function* (): Effect.fn.Return<never, NotSignedIn> {
-        return yield* NotSignedIn.make({ reason: "The test reads no session." })
+        return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
       }
     )
     const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (

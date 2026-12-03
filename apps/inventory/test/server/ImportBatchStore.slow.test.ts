@@ -27,7 +27,7 @@ import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
-import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
+import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
@@ -366,7 +366,7 @@ class StoredChange extends S.Opaque<StoredChange, { readonly brand: unique symbo
     rowNumber: S.Int,
     part: S.Int,
     sku: S.String,
-    change: S.fromJsonString(Change),
+    change: S.fromJsonString(StoredJsonChange),
     decidedByName: S.OptionFromNullOr(S.String),
     at: S.DateTimeUtcFromString
   }).annotate({ description: "A changed value as importChangeRow stores it" })

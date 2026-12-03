@@ -21,6 +21,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import type { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
@@ -93,7 +94,7 @@ const columns: ReadonlyArray<RecordColumn<RowOutcome>> = [
       return RowOutcome.guards.notImported(row)
         ? DecidedBy.match(row.decidedBy, {
             person: (person) =>
-              `${row.reason} (${O.match(person.name, { onNone: () => importWords.notRecorded, onSome: (name) => name })})`,
+              `${englishFailure(row.reason)} (${O.match(person.name, { onNone: () => importWords.notRecorded, onSome: (name) => name })})`,
             nobody: () => reason
           })
         : reason
@@ -343,7 +344,7 @@ export function ResultStep(props: {
                     {
                       rowNumber: row.rowNumber,
                       label: O.map(row.part, String),
-                      reason: row.reason
+                      reason: englishFailure(row.reason)
                     }
                   ]
                 : []

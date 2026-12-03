@@ -46,6 +46,7 @@ import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -78,6 +79,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -245,6 +247,7 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -312,6 +315,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       | ItemNotFound
       | ItemChanged
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -483,6 +487,7 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       | ItemNotFound
       | ItemChanged
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -574,6 +579,7 @@ layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) =
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -637,6 +643,7 @@ layer(TypedApp)("an item edited on the Items page, then a take-back walked by th
       | ItemNotFound
       | ItemChanged
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,

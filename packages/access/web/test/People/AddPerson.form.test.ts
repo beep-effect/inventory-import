@@ -46,7 +46,7 @@ import { installFailureReporting } from "@inventory/client/SayError.runtime"
 import { drawnIn } from "@inventory/form/FormFocus.browser"
 import { FormSentence } from "@inventory/form/values/FormSentence.value"
 import { Problems, noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -219,11 +219,11 @@ describe("each failure of adding a person, where it can be repaired", () => {
 
   it("says any other failure of the form: a role that does not allow it, a switch of organization, a defect", () => {
     const forbidden = Forbidden.make({
-      reason: "You are an editor. Adding people needs the admin role.",
+      detail: AccessReason.cases.MemberRole.make({ role: "editor", organization: "Example Works", required: "admin" }),
       required: "admin"
     })
     expect(form.refusal(Cause.fail(forbidden))).toEqual(
-      saidOfForm("You are an editor. Adding people needs the admin role.")
+      saidOfForm("You are a editor in Example Works. This needs the admin role: ask an admin there.")
     )
     expect(form.refusal(Cause.fail(notSentElsewhere()))).toEqual(saidOfForm(notSentElsewhere().reason))
     expect(form.refusal(Cause.die("boom"))).toEqual(
@@ -250,7 +250,7 @@ describe("each failure of adding a person, where it can be repaired", () => {
       })
     )
     const forbidden = Forbidden.make({
-      reason: "You are an editor. Adding people needs the admin role.",
+      detail: AccessReason.cases.MemberRole.make({ role: "editor", organization: "Example Works", required: "admin" }),
       required: "admin"
     })
     assertNone(O.flatMap(form.refusal(Cause.fail(forbidden)).form, (said) => said.reference))

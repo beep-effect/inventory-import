@@ -19,6 +19,7 @@ import { nullAsNone } from "@beep/schema/Wire"
 
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
+import { RequestValidation } from "@inventory/kernel/RequestValidation"
 
 import { ViewRequest } from "./Assistant/View.payload.ts"
 import { ViewOutcome } from "./Assistant/View.read.ts"
@@ -38,6 +39,7 @@ import {
 import { RemoveRequest, TakeBackRequest } from "./Import/Press.payload.ts"
 import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
 import { DecidedSince } from "./Import/values/DecidedSince.value.ts"
+import { Proposal } from "./Import/values/Proposal.value.ts"
 import { RowReason } from "./Import/values/RowReason.value.ts"
 import { StaleAccept } from "./Import/values/StaleAccept.value.ts"
 import { ItemEdit } from "./Item/Item.read.ts"
@@ -153,6 +155,13 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         OpenApi.Description,
         "Uses the same saved decisions and rules as the preview. An empty list means the row has no reason. A missing row returns null."
       ),
+    HttpApiEndpoint.get("rowProposals", "/:id/rows/:row/proposals", {
+      params: { ...importId, row: RowId },
+      success: S.Array(Proposal).pipe(
+        nullAsNone({ description: "The row's proposed changes, or null for a missing row" })
+      ),
+      error: ImportNotFound
+    }).annotate(OpenApi.Summary, "The proposals and evidence for one item of a staged file"),
     HttpApiEndpoint.get("table", "/:id/table", {
       params: importId,
       success: StagedTable,
@@ -270,6 +279,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         "Removes an import nobody has confirmed and answers 204 with no body: the staged file and its saved decisions, in one batch with the audit line. The press names the import's last change its screen had received (`seen`, from `ImportView.press`) and an id made once for it (`commandId`). One that has created items is kept (409 `ImportKept`); one changed since the screen read it is refused with 409 `DraftMoved` (nothing removed); removing again answers 404 `ImportNotFound`, since it is gone. Needs the editor role."
       )
   )
+  .middleware(RequestValidation)
   .middleware(Identity)
   .prefix("/imports")
   .annotate(OpenApi.Title, "Imports")

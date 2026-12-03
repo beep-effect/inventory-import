@@ -79,6 +79,7 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
+import { RequestValidation } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
@@ -320,6 +321,7 @@ export const inMemoryHandlers = <E, R>({
   return Handlers.pipe(
     Layer.provideMerge(HeaderIdentity),
     Layer.provideMerge(SameOriginLive),
+    Layer.provideMerge(RequestValidation.layer),
     Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
     Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provideMerge(models),
@@ -369,6 +371,7 @@ const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, 
   return Handlers.pipe(
     Layer.provideMerge(HeaderIdentity),
     Layer.provideMerge(SameOriginLive),
+    Layer.provideMerge(RequestValidation.layer),
     Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
     // The header identity looks up whoever `as` named last, in the real `member` table.
     Layer.provide(directoryFollowing(() => MutableRef.get(acting))),

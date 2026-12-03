@@ -19,6 +19,7 @@ import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { NewSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
@@ -315,13 +316,12 @@ export const guard = (input: {
           to,
           by,
           confidence: drawn ? "medium" : "low",
-          basis: `Name is empty on row ${row.value.rowNumber}; its description says "${Str.slice(0, 200)(description)}"${
-            SuggestionBy.guards.rule(by)
-              ? ", and the name is its first words."
-              : drawn
-                ? ", and every word of the name is in it."
-                : ", and the name uses words that are not in it."
-          }`
+          basis: (SuggestionBy.guards.rule(by)
+            ? ProposalEvidence.cases.NameFirstWords
+            : drawn
+              ? ProposalEvidence.cases.NameFromDescription
+              : ProposalEvidence.cases.NameOtherWords
+          ).make({ row: row.value.rowNumber, description: Str.slice(0, 200)(description) })
         })
       )
     }
@@ -358,9 +358,22 @@ export const guard = (input: {
           to: to,
           by,
           confidence: kin.length >= 2 && agree * 2 > kin.length ? "medium" : "low",
-          basis: A.isReadonlyArrayEmpty(kin)
-            ? `"${written}" on row ${row.value.rowNumber} is not one of the ${categories.length} categories, and no other row's name starts with the same word.`
-            : `"${written}" on row ${row.value.rowNumber} is not one of the ${categories.length} categories; ${agree} of ${plural(kin.length, "other row", "other rows")} whose name starts with "${first}" ${agree === 1 ? "says" : "say"} ${to}.`
+          basis:
+            O.isNone(first) || A.isReadonlyArrayEmpty(kin)
+              ? ProposalEvidence.cases.CategoryNoPeers.make({
+                  written,
+                  row: row.value.rowNumber,
+                  count: categories.length
+                })
+              : ProposalEvidence.cases.CategoryPeers.make({
+                  written,
+                  row: row.value.rowNumber,
+                  count: categories.length,
+                  agree,
+                  peers: kin.length,
+                  first: first.value,
+                  to
+                })
         })
       )
     }
@@ -381,6 +394,7 @@ export const guard = (input: {
         { onNone: A.empty<string>, onSome: (heading) => heading.examples }
       )
       const total = source.review.counts.fileRows
+      const evidence = { fieldLabel: field, heading: column.value.label, filled: column.value.filled, rows: total }
       return Result.succeed(
         ProposedColumn.make({
           field: field,
@@ -388,7 +402,9 @@ export const guard = (input: {
           heading: column.value.label,
           by,
           confidence: column.value.filled * 2 > total ? "medium" : "low",
-          basis: `No heading matched ${fieldLabels[field]}; "${column.value.label}" has a value on ${column.value.filled} of ${plural(total, "row", "rows")}${A.isReadonlyArrayEmpty(examples) ? "" : `, such as ${A.join(examples, ", ")}`}.`
+          basis: A.isReadonlyArrayEmpty(examples)
+            ? ProposalEvidence.cases.ColumnEvidence.make(evidence)
+            : ProposalEvidence.cases.ColumnExamples.make({ ...evidence, examples })
         })
       )
     }

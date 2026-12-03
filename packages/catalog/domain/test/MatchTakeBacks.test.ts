@@ -36,6 +36,7 @@ import type {
 import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
@@ -1054,7 +1055,9 @@ describe("what changes between a judgement of the decisions and its write", () =
                   to: "Steel Bolt M6",
                   by: suggestedByRule,
                   confidence: "low",
-                  basis: "A suggestion stored while the request was worked out"
+                  basis: ProposalEvidence.cases.Legacy.make({
+                    text: "A suggestion stored while the request was worked out"
+                  })
                 }
               })
             ],

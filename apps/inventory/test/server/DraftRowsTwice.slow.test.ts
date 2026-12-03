@@ -53,6 +53,7 @@ import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.val
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -137,6 +138,7 @@ type Errors =
   | DraftMoved
   | AcceptsTakenBack
   | BadRequestProblem
+  | RequestRejected
   | InternalServerErrorProblem
   | CrossSiteRequest
   | HttpClientError

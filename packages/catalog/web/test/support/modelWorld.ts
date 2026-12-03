@@ -34,7 +34,7 @@ import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { provideApi } from "@inventory/client/Api.runtime"
 import { provideMember } from "@inventory/client/Member.runtime"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -92,7 +92,7 @@ export const modelWorld = Effect.fn("ModelWorld.make")(function* (input: {
       never,
       NotSignedIn
     > {
-      return yield* NotSignedIn.make({ reason: "The test client supplies its own session." })
+      return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
     })
     const memberNow: SessionLookupShape["memberNow"] = Effect.fn("ModelWorld.memberNow")(
       function* (asked): Effect.fn.Return<O.Option<Member>> {

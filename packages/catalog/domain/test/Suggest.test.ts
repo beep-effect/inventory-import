@@ -17,6 +17,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
@@ -170,7 +171,7 @@ it.effect(
       to: "components",
       by: suggestedByRule,
       confidence: "low",
-      basis: "Earlier suggestion"
+      basis: ProposalEvidence.cases.Legacy.make({ text: "Earlier suggestion" })
     })
     const current = review({
       formatters: englishReviewFormatters,
@@ -187,7 +188,7 @@ it.effect(
       heading: "Stock now",
       by: suggestedByRule,
       confidence: "low",
-      basis: "Earlier column suggestion"
+      basis: ProposalEvidence.cases.Legacy.make({ text: "Earlier column suggestion" })
     })
     const source = { table, review: current, suggestions: [earlier, pendingColumn] }
     const answer = yield* S.decodeEffect(SuggestAnswer)({

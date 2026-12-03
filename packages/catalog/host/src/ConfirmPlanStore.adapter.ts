@@ -19,6 +19,7 @@ import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ConfirmPlanStoreShape } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -30,7 +31,7 @@ import {
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -41,7 +42,13 @@ const PieceKind = LiteralKit(["rows", "replacements"])
 type PieceKind = typeof PieceKind.Type
 
 // The plan pieces store each row's optional author in its JSON representation.
-const rowCodec = S.toCodecJson(PlannedRow)
+const changes = S.Array(S.Struct({ ...PlannedChange.fields, change: StoredJsonChange }))
+const rowCodec = S.Union([
+  S.Struct({ ...PlannedRow.cases.ready.fields, changes }),
+  S.Struct({ ...PlannedRow.cases.update.fields, changes }),
+  PlannedRow.cases.already,
+  PlannedRow.cases.notImported
+]).pipe(S.toTaggedUnion("status"), S.decodeTo(S.toType(PlannedRow)), S.toCodecJson)
 const replacementCodec = S.revealCodec(StagedReplacement)
 type PieceSchemas = {
   readonly [PieceKind.Enum.rows]: typeof rowCodec

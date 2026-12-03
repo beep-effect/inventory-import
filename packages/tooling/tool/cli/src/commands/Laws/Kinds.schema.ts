@@ -615,8 +615,8 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     exportedBy: ["contract"]
   }),
   catalog: Kind.make({
-    declares: "the words of a context for the cases of a schema",
-    heldBy: ["contract"],
+    declares: "the words for the cases of a schema",
+    heldBy: ["contract", "client"],
     importedBy: everyone,
     exportedBy: ["contract"]
   }),

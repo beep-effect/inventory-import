@@ -35,6 +35,7 @@ import type {
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -102,6 +103,7 @@ type Failure =
   | DraftBusy
   | RevisionAhead
   | BadRequestProblem
+  | RequestRejected
   | InternalServerErrorProblem
   | CrossSiteRequest
   | HttpClientError

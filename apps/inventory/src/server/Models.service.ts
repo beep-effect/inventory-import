@@ -42,6 +42,7 @@ import * as Span from "@beep/observability/Span"
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -91,7 +92,7 @@ import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/va
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -538,14 +539,13 @@ export const StageUploadOverCatalog = Layer.effect(
             ImportNotFound: () =>
               Effect.fail(
                 UploadNotFound.make({
-                  reason:
-                    "This upload is no longer on the server: it was cancelled or left unfinished. Choose the file again."
+                  detail: ReviewFailure.cases.MissingUpload.make({})
                 })
               ),
             NotPermitted: () =>
               Effect.fail(
                 Forbidden.make({
-                  reason: `Finishing an upload in ${actor.organizationName} needs the editor role: ask an admin there.`,
+                  detail: AccessReason.cases.FinishUpload.make({ organization: actor.organizationName }),
                   required: "editor"
                 })
               )

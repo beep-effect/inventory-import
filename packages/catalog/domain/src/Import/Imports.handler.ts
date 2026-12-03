@@ -56,6 +56,8 @@ import { DecisionDelta } from "@inventory/catalog-contract/Import/values/Decisio
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import type { Proposal } from "@inventory/catalog-contract/Import/values/Proposal.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
@@ -75,11 +77,11 @@ import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHea
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
+import { Field, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, TraceId } from "@inventory/kernel/Ids"
@@ -90,8 +92,9 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
-import { itemsChangedReason } from "../Confirm/ConfirmChanged.rules.ts"
+import { itemsChangedFailure } from "../Confirm/ConfirmChanged.rules.ts"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
+import type { ReviewedRow } from "../Review/Review.rules.ts"
 import type { Review } from "../Review/Review.rules.ts"
 import { carryDecisions, needsAtStart, noHistory, review, ruleFixes } from "../Review/Review.rules.ts"
 import { stagingProblem } from "../Staging/Staging.rules.ts"
@@ -162,32 +165,7 @@ const itemsOvertook = Overtaken.$match({
   both: () => Overtaken.both()
 })
 
-// Fields named in the item's order, joined as a sentence says them: "SKU", "SKU and Unit cost", "SKU, Name and Unit cost".
-const fieldsSaid = (named: ReadonlyArray<string>): string => {
-  const labels = A.map(
-    A.filter(fields, (field) => A.contains(named, field)),
-    (field) => fieldLabels[field]
-  )
-  return A.matchRight(labels, {
-    onEmpty: () => "A column",
-    onNonEmpty: (init, last) => (A.isReadonlyArrayEmpty(init) ? last : `${A.join(init, ", ")} and ${last}`)
-  })
-}
-
-/**
- * Why a confirm carrying decisions a re-match took back is refused, in the person's words: which fields were matched
- * again after the rows were decided, and how many rows rest on them.
- *
- * @example takenBackReason([{ rowId: "row-2", field: "unitCost", kind: "stored" }])
- * // "Unit cost was matched again after you decided 1 row that rests on it. Nothing was imported: look at the row it changed, then confirm again."
- */
-const takenBackReason = (taken: ReadonlyArray<StaleAccept>): string => {
-  const named = A.dedupe(A.map(taken, (entry) => entry.field))
-  const rows = A.dedupe(A.map(taken, (entry) => entry.rowId)).length
-  const one = named.length === 1
-  const counted = rows === 1 ? "1 row that rests" : `${rows} rows that rest`
-  return `${fieldsSaid(named)} ${one ? "was" : "were"} matched again after you decided ${counted} on ${one ? "it" : "them"}. Nothing was imported: look at the ${rows === 1 ? "row" : "rows"} ${one ? "it" : "they"} changed, then confirm again.`
-}
+const failure = ReviewFailure.cases
 
 /**
  * A request's `madeOn` for the rows it sets and the rows that waited (`over`, a cleared one included), and only those: a
@@ -867,7 +845,7 @@ export const importsEndpoints = Effect.gen(function* () {
       const draft = yield* imports.find(id, actor.organizationId)
       if (O.isNone(draft)) {
         return yield* ImportNotFound.make({
-          reason: "No import with that id in your organization.",
+          detail: failure.MissingImport.make({}),
           organizationId: actor.organizationId
         })
       }
@@ -977,7 +955,9 @@ export const importsEndpoints = Effect.gen(function* () {
      * Sent once every check of today's write has passed, right before it: the confirm's command to the model. It is
      * given what a refusal says when a stored item the review compares with changed since the screen's (`itemsChanged`).
      */
-    readonly beforeWrite: (itemsChanged: O.Option<string>) => Effect.Effect<void, ConfirmSendRefused>
+    readonly beforeWrite: (
+      itemsChanged: ReturnType<typeof itemsChangedFailure>
+    ) => Effect.Effect<void, ConfirmSendRefused>
   }): Effect.fn.Return<
     Draft,
     | AlreadyImported
@@ -1022,7 +1002,7 @@ export const importsEndpoints = Effect.gen(function* () {
           held
         } = yield* judged(actor, draft, { madeOn, set: payload.set }, earlier, noneWaited)
         if (A.isReadonlyArrayNonEmpty(stale)) {
-          return yield* AcceptsTakenBack.make({ reason: takenBackReason(stale), accepts: stale })
+          return yield* AcceptsTakenBack.make({ accepts: stale })
         }
         // Decisions made a moment before the confirm, not saved yet, are the person's own: the review counts them, and
         // the store saves them in the confirm's own write.
@@ -1042,7 +1022,7 @@ export const importsEndpoints = Effect.gen(function* () {
         const audit = yield* auditLine(actor, "Imported items")
         // Recorded in the catalog's model first, once every check of today's write has passed: refused there, nothing
         // is written here. Sent again on a later try, it is answered with the first receipt.
-        yield* beforeWrite(itemsChangedReason({ rows: current.rows, storedItems }))
+        yield* beforeWrite(itemsChangedFailure({ rows: current.rows, storedItems }))
         // Kept before it is sent: a write that dies leaves its line only while no confirm this request sent is stored.
         yield* Ref.update(tried, A.append(confirmId))
         const done = yield* imports.commit(
@@ -1085,7 +1065,7 @@ export const importsEndpoints = Effect.gen(function* () {
 
   const gone = () =>
     UploadNotFound.make({
-      reason: "This upload is no longer on the server: it was cancelled or left unfinished. Choose the file again."
+      detail: failure.MissingUpload.make({})
     })
 
   // The caller's own unfinished upload, or the error that says it is gone.
@@ -1105,7 +1085,7 @@ export const importsEndpoints = Effect.gen(function* () {
   )
 
   const closed = (draft: Draft) =>
-    AlreadyImported.make({ reason: `${draft.fileName} was already imported. Nothing was written a second time.` })
+    AlreadyImported.make({ detail: failure.AlreadyImported.make({ fileName: draft.fileName }) })
 
   const openDraftTable = Effect.fn("imports.openDraftTable")(function* (
     id: ImportId
@@ -1123,23 +1103,19 @@ export const importsEndpoints = Effect.gen(function* () {
 
   const moved = (revision: number) =>
     DraftMoved.make({
-      reason:
-        "Someone else changed this import while you were reviewing it. Nothing was imported: look at what changed, then confirm again.",
+      detail: failure.MovedConfirm.make({}),
       revision
     })
 
   // The words say what kept changing: the import, items it would change (and what else beside the import its
   // judgement read), or both, which is all a match that gave up busy can say. Never who: the same person's other tab
   // moves the import as anyone else does, so the words are true of both.
-  const importKeptChanging =
-    "This import kept being changed (in another tab or by someone else) while your request was worked out, so nothing was written. Try again in a moment."
+  const importKeptChanging = failure.BusyDraft.make({})
   const busy = (overtaken: Overtaken) =>
     DraftBusy.make({
-      reason: Overtaken.$match(overtaken, {
-        both: () =>
-          "This import, or items it would change, kept being changed (in another tab, by someone else, by another import or on the Items page) while your request was worked out, so nothing was written. Try again in a moment.",
-        items: () =>
-          "Items this would change kept being changed elsewhere (by another import, on the Items page or by a take-back), or suggestions kept arriving for this import, while your request was worked out, so nothing was written. The import itself did not change. Try again in a moment.",
+      detail: Overtaken.$match(overtaken, {
+        both: () => failure.BusyBoth.make({}),
+        items: () => failure.BusyItems.make({}),
         draft: () => importKeptChanging,
         nothing: () => importKeptChanging
       })
@@ -1147,16 +1123,15 @@ export const importsEndpoints = Effect.gen(function* () {
 
   const ahead = (draft: Draft) =>
     RevisionAhead.make({
-      reason:
-        "This request names a version of the import the server has not reached. Nothing was saved: read the import again.",
+      detail: failure.Ahead.make({}),
       revision: draft.revision
     })
 
   const kept = (draft: Draft) =>
     ImportKept.make({
-      reason: DraftStatus.is.open(draft.status)
-        ? `${draft.fileName} has items in the system, so it stays with them. Nothing was removed.`
-        : `${draft.fileName} was confirmed, so it stays with the items and results it wrote. Nothing was removed.`
+      detail: DraftStatus.is.open(draft.status)
+        ? failure.KeptOpen.make({ fileName: draft.fileName })
+        : failure.KeptConfirmed.make({ fileName: draft.fileName })
     })
 
   const beginUpload = Effect.fn("imports.beginUpload")(function* ({
@@ -1277,7 +1252,7 @@ export const importsEndpoints = Effect.gen(function* () {
     const asked = payload.column
     const column = O.flatMap(asked, (index) => A.findFirst(table.columns, (candidate) => candidate.index === index))
     if (O.isSome(payload.column) && O.isNone(column)) {
-      return yield* ColumnNotFound.make({ reason: `${draft.fileName} has no column at that position.` })
+      return yield* ColumnNotFound.make({ detail: failure.MissingColumn.make({ fileName: draft.fileName }) })
     }
     const before = yield* imports.choices(draft)
     // The same match again (a second press, a retry) is the same match: nothing is taken back, dropped or
@@ -1320,20 +1295,25 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* viewOf(actor, draft)
   })
 
-  const rowReasons = Effect.fn("imports.rowReasons")(function* ({
+  const reviewedRow = Effect.fn("imports.reviewedRow")(function* ({
     params
   }: {
     readonly params: { readonly id: ImportId; readonly row: RowId }
-  }): Effect.fn.Return<O.Option<ReadonlyArray<RowReason>>, ImportNotFound | StorageUnavailable, CurrentActor> {
+  }): Effect.fn.Return<O.Option<ReviewedRow>, ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
     const draft = yield* find(actor, params.id)
     const staged = yield* imports.table(draft, actor.organizationId)
     const { current } = yield* reviewOf(actor, draft, staged, O.none())
-    return O.map(
-      A.findFirst(current.rows, (row) => row.id === params.row),
-      (row) => row.reasons
-    )
+    return A.findFirst(current.rows, (row) => row.id === params.row)
   })
+  const rowReasons = (
+    input: Parameters<typeof reviewedRow>[0]
+  ): Effect.Effect<O.Option<ReadonlyArray<RowReason>>, ImportNotFound | StorageUnavailable, CurrentActor> =>
+    reviewedRow(input).pipe(Effect.map(O.map((row) => row.reasons)))
+  const rowProposals = (
+    input: Parameters<typeof reviewedRow>[0]
+  ): Effect.Effect<O.Option<ReadonlyArray<Proposal>>, ImportNotFound | StorageUnavailable, CurrentActor> =>
+    reviewedRow(input).pipe(Effect.map(O.map((row) => row.proposals)))
 
   const table = Effect.fn("imports.table")(function* ({
     params
@@ -1434,7 +1414,7 @@ export const importsEndpoints = Effect.gen(function* () {
   // The model's `NotPermitted`: the role check passed here, and the model read the person's role since it changed.
   const notPermitted = (actor: Member) =>
     Forbidden.make({
-      reason: `Your role does not allow this in ${actor.organizationName}. This needs the editor role: ask an admin there.`,
+      detail: AccessReason.cases.NeedsEditor.make({ organization: actor.organizationName }),
       required: "editor"
     })
 
@@ -1493,7 +1473,7 @@ export const importsEndpoints = Effect.gen(function* () {
         return yield* viewOf(actor, after)
       }
       const model = commands.value
-      const sent = (draft: Draft) => (itemsChanged: O.Option<string>) =>
+      const sent = (draft: Draft) => (itemsChanged: ReturnType<typeof itemsChangedFailure>) =>
         model.confirm(press).pipe(
           // A refusal of the confirm by the catalog's model, in today's words: a screen behind the import's last
           // change, or shown something else than the confirm would now do, reads the import again (`DraftMoved`); rows
@@ -1515,7 +1495,7 @@ export const importsEndpoints = Effect.gen(function* () {
             // refused (`ImportCommands.confirm`).
             NotOpen: () => Effect.fail(closed(draft)),
             ConfirmStillSaving: () => Effect.fail(busy(Overtaken.draft())),
-            StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ reason: "Try again in a moment." })),
+            StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
             ConfirmPlanExpired: () => Effect.fail(moved(draft.revision)),
             // The import is at the revision the screen showed (checked before this is sent), so what changed is a
             // stored item it compares with: the refusal names what the server knows of it.
@@ -1523,7 +1503,7 @@ export const importsEndpoints = Effect.gen(function* () {
               Effect.fail(
                 O.match(itemsChanged, {
                   onNone: () => moved(draft.revision),
-                  onSome: (reason) => DraftMoved.make({ reason, revision: draft.revision })
+                  onSome: (detail) => DraftMoved.make({ detail, revision: draft.revision })
                 })
               ),
             PlanBehind: () => Effect.fail(moved(draft.revision)),
@@ -1608,13 +1588,13 @@ export const importsEndpoints = Effect.gen(function* () {
               ItemsStillBeingWritten: () =>
                 Effect.fail(
                   DraftBusy.make({
-                    reason: `The items of ${draft.fileName} are still being written, so nothing was taken back. Take it back again in a moment.`
+                    detail: failure.StillWriting.make({ fileName: draft.fileName })
                   })
                 ),
               ReviewMovedOn: () =>
                 Effect.fail(
                   DraftMoved.make({
-                    reason: `${draft.fileName} changed since your screen read it, so nothing was taken back. Look at it again, then take it back.`,
+                    detail: failure.MovedTakeBack.make({ fileName: draft.fileName }),
                     revision: draft.revision
                   })
                 )
@@ -1650,12 +1630,9 @@ export const importsEndpoints = Effect.gen(function* () {
         const recorded = yield* commands.value.reopen({ importId: draft.id, commandId }).pipe(
           Effect.as(true),
           Effect.catchTags({
-            ItemsStillBeingWritten: () => Effect.fail(DraftBusy.make({ reason: "Try again in a moment." })),
+            ItemsStillBeingWritten: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
             // The words name what is still running and the one thing to do (Benjamin, 2026-11-30).
-            StillBeingTakenBack: () =>
-              Effect.fail(
-                DraftBusy.make({ reason: "This import is still being taken back. Reopen it once that finishes." })
-              ),
+            StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ detail: failure.StillTakingBack.make({}) })),
             NotClosed: () => Effect.succeed(true),
             NotPermitted: () => Effect.fail(notPermitted(actor)),
             // An import the model has no record of is reopened as before, with its audit line, and logged (Benjamin,
@@ -1724,7 +1701,7 @@ export const importsEndpoints = Effect.gen(function* () {
             ReviewMovedOn: () =>
               Effect.fail(
                 DraftMoved.make({
-                  reason: `${draft.fileName} changed since your screen read it, so nothing was removed. Look at it again, then remove it.`,
+                  detail: failure.MovedRemove.make({ fileName: draft.fileName }),
                   revision: draft.revision
                 })
               )
@@ -1751,6 +1728,7 @@ export const importsEndpoints = Effect.gen(function* () {
     match,
     get,
     rowReasons,
+    rowProposals,
     table,
     open,
     past,

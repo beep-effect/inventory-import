@@ -49,6 +49,7 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -310,6 +311,7 @@ layer(TypedApp)("a Replace or Keep-stored across a re-match of the SKU column", 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -363,6 +365,7 @@ layer(TypedApp)("a stored suggestion that never reads as one", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -401,6 +404,7 @@ layer(TypedApp)("a keep-one-of-two across a re-match of the SKU column", (it) =>
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -443,6 +447,7 @@ layer(TypedApp)("a Replace or Keep-stored across a re-match of another column", 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -481,6 +486,7 @@ layer(TypedApp)("a Replace judged after several re-matches of its column", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -535,6 +541,7 @@ layer(TypedApp)("an undone fix across a re-match of its field's column", (it) =>
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -580,6 +587,7 @@ layer(TypedApp)("a field moved off its column when a person gives that column to
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -622,6 +630,7 @@ layer(TypedApp)("what a match took back from the stored decisions", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -706,6 +715,7 @@ layer(TypedApp)("a Replace whose row stops reading under the column its field is
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -760,6 +770,7 @@ layer(TypedApp)("a Replace whose row one match stops reading under two fields at
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -813,6 +824,7 @@ layer(TypedApp)("a take-back stored before what was matched and whether it reads
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
@@ -863,6 +875,7 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -956,6 +969,7 @@ layer(TypedApp)("a field matched to another column and back to the one it read",
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1022,6 +1036,7 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1126,6 +1141,7 @@ layer(TypedApp)("a Replace made after a match before moves were kept, and stored
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,

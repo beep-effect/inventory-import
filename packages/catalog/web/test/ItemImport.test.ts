@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { englishEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -147,7 +148,7 @@ describe("items_messy.csv", () => {
       const proposalOf = (n: number) => {
         const expectedSome4 = O.flatMap(A.head(rowOf(result, n).problems), (p) => p.proposal)
         assertTrue(O.isSome(expectedSome4), "expected O.flatMap(A.head(rowOf(result, n).problems), (p) => p.proposal)")
-        return expectedSome4.value
+        return { ...expectedSome4.value, labels: A.map(expectedSome4.value.labels, englishEvidence) }
       }
       expect(head(49)).toMatchObject({ kind: "missing", field: O.some("sku"), tone: "blocker", proposal: O.none() })
       expect(head(25)?.reason).toEqual(RowReason.cases.NegativeCost.make({ cell: "-2.44" }))
@@ -191,7 +192,11 @@ describe("items_messy.csv", () => {
           (c) => c.how === "appliedByRule" && O.contains(c.confidence, "high")
         )
       ).toBe(true)
-      expect(rowOf(result, 18).changes).toEqual([
+      expect(
+        A.map(rowOf(result, 18).changes, (change) =>
+          change.how === "typed" ? change : { ...change, basis: englishEvidence(change.basis) }
+        )
+      ).toEqual([
         {
           how: "appliedByRule",
           field: "uom",
@@ -274,7 +279,10 @@ describe("a row discontinued yet active", () => {
         expect(about.length, `row ${line}`).toBe(1)
         const expectedSome13 = O.flatMap(A.head(about), (p) => p.proposal)
         assertTrue(O.isSome(expectedSome13), "expected O.flatMap(A.head(about), (p) => p.proposal)")
-        expect(expectedSome13.value, `row ${line}`).toMatchObject({
+        expect(
+          { ...expectedSome13.value, labels: A.map(expectedSome13.value.labels, englishEvidence) },
+          `row ${line}`
+        ).toMatchObject({
           field: "isActive",
           confidence: "low",
           lossless: false,

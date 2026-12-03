@@ -24,13 +24,14 @@ import type { Api, Call, Fork } from "@inventory/client/Call.runtime"
 import { makeApi } from "@inventory/client/Call.runtime"
 import type { LiveReads } from "@inventory/client/Model.runtime"
 import { makeModelAtoms } from "@inventory/client/Model.runtime"
+import type { RequestValidation } from "@inventory/kernel/RequestValidation"
 import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 
 /**
  * What the whole API can answer on any endpoint, whatever its group: the errors of the two middlewares the app puts
  * on its assembled `Api` (a cross-site refusal, a problem document).
  */
-type AnyEndpointError = HttpApiMiddleware.Error<HttpApiMiddleware.ProblemDetails | SameOrigin>
+type AnyEndpointError = HttpApiMiddleware.Error<HttpApiMiddleware.ProblemDetails | RequestValidation | SameOrigin>
 
 /** The typed client for the catalog's three groups. */
 export type CatalogApiClient = HttpApiClient.Client<

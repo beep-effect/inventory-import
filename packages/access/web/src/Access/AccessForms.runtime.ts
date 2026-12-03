@@ -13,10 +13,14 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 
+import * as English from "@beep/locale/English"
+import { formIssueFormatter } from "@beep/locale/IssueWords"
+
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { failureOf, sayCause, sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
 import type { PathIssue } from "@inventory/form/Form.rules"
 import { makeForms } from "@inventory/form/Form.runtime"
+import { RequestRejected } from "@inventory/kernel/RequestValidation"
 
 import { $AccessWebId } from "../internal/identity.ts"
 
@@ -41,15 +45,22 @@ const asFormIssue = (issue: { readonly path: ReadonlyArray<string | number> }): 
  * refusal has no reference, so nothing else of it is shown. One that lists no issue is left to `sayError` whole.
  */
 const requestIssues = (error: unknown): O.Option<ReadonlyArray<PathIssue>> =>
-  S.is(HttpApiError.BadRequestProblem)(error)
-    ? O.map(O.filter(O.fromUndefinedOr(error.errors), A.isReadonlyArrayNonEmpty), (issues) => {
-        sayError(error, { fields: {} })
-        return A.map(issues, asFormIssue)
-      })
+  S.is(HttpApiError.BadRequestProblem)(error) || S.is(RequestRejected)(error)
+    ? O.map(
+        O.filter(
+          O.fromUndefinedOr<ReadonlyArray<{ readonly path: ReadonlyArray<string | number> }> | undefined>(error.errors),
+          A.isReadonlyArrayNonEmpty
+        ),
+        (issues) => {
+          sayError(error, { fields: {} })
+          return A.map(issues, asFormIssue)
+        }
+      )
     : O.none()
 
 /** The `make` of every form of the access screens. */
 export const accessForms = makeForms({
+  formatIssue: formIssueFormatter(English.words),
   // A defect of a write is said as one that may have gone through, as every screen says it (`failureOf`), and a
   // failure on our side keeps its reference, which the form's alert draws under the sentence.
   // A piece of the page's code that did not load is said with its title in the sentence ("A newer version is out.

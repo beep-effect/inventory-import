@@ -17,7 +17,7 @@ import { vi } from "vitest"
 
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { importView } from "@inventory/catalog-web/Imports"
 import { shownRows } from "@inventory/catalog-web/ResultStep"
 import { settle } from "@inventory/client/TestWorld"
@@ -44,7 +44,7 @@ describe("the Result step's rows", () => {
           part: O.none(),
           sku: "NUT",
           name: "Hex nut",
-          reason: "Cost is missing.",
+          reason: OutcomeReason.cases.AsWritten.make({ text: "Cost is missing." }),
           decidedBy: DecidedBy.cases.nobody.make({})
         })
       ]
@@ -107,7 +107,7 @@ describe("the Result step's rows", () => {
         part: O.none(),
         sku: "NUT",
         name: "Hex nut",
-        reason: "Cost is missing.",
+        reason: OutcomeReason.cases.AsWritten.make({ text: "Cost is missing." }),
         decidedBy: DecidedBy.cases.nobody.make({})
       })
       const created = RowOutcome.cases.created.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" })
@@ -116,7 +116,7 @@ describe("the Result step's rows", () => {
         part: O.none(),
         sku: "NUT",
         name: "Hex nut",
-        reason: "Already stored."
+        reason: OutcomeReason.cases.AsWritten.make({ text: "Already stored." })
       })
       const result = ImportResult.make({
         importedBy: "Dana Whitfield",

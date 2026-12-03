@@ -21,7 +21,8 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
+import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { active, discontinued } from "@inventory/catalog-contract/Item/values/Stocking.value"
@@ -95,7 +96,7 @@ layer(stores)("D1 confirm", (it) => {
         field: "uom",
         from: "ea",
         to: "EA",
-        basis: "Standard spelling",
+        basis: ProposalEvidence.cases.Legacy.make({ text: "Standard spelling" }),
         confidence: O.none()
       })
       const proposal = Change.cases.acceptedProposal.make({
@@ -103,7 +104,7 @@ layer(stores)("D1 confirm", (it) => {
         from: "parts",
         to: "components",
         source: "model",
-        basis: "Matches the description",
+        basis: ProposalEvidence.cases.Legacy.make({ text: "Matches the description" }),
         confidence: O.some("high")
       })
       const changes = [
@@ -217,7 +218,7 @@ layer(stores)("D1 confirm", (it) => {
         from: "parts",
         to: "components",
         source: "rule",
-        basis: "",
+        basis: ProposalEvidence.cases.Legacy.make({ text: "" }),
         confidence: O.none()
       })
       const before = yield* imports.changes(organizationId)
@@ -302,7 +303,7 @@ layer(stores)("D1 confirm", (it) => {
           part: O.none(),
           sku: item.sku,
           name: incoming.name,
-          reason: "This SKU is already there. It is skipped, not changed."
+          reason: OutcomeReason.cases.AsWritten.make({ text: "This SKU is already there. It is skipped, not changed." })
         })
       ])
       const history = yield* imports.history(draft, org)

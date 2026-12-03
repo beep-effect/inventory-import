@@ -26,7 +26,7 @@ import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import type { MemberDirectoryShape } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
@@ -53,7 +53,7 @@ const memberForHeader = Effect.fnUntraced(function* ({
   readonly header: string | undefined
 }): Effect.fn.Return<Member, NotSignedIn | StorageUnavailable> {
   // The header's value is not echoed: what a request sent is not repeated to the screen or the log.
-  const refused = () => NotSignedIn.make({ reason: "The test identity names no member of this app." })
+  const refused = () => NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
   const id = yield* S.decodeEffect(ActingHeader)(header).pipe(Effect.mapError(refused))
   const member = yield* O.match(id, { onNone: () => directory.byId(defaultMemberId), onSome: directory.byId })
   return yield* Effect.fromOption(member, refused)

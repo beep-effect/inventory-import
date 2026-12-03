@@ -45,6 +45,7 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -186,6 +187,7 @@ layer(TypedApp)("a row that waited, set or cleared", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -256,6 +258,7 @@ layer(TypedApp)("a row that waited, sent again after a lost answer", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -304,6 +307,7 @@ layer(TypedApp)("a row that waited across a match", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -359,6 +363,7 @@ layer(TypedApp)("who may send rows that waited", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -461,6 +466,7 @@ layer(TypedApp)("a row that waited across a match, an item stocked since", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -499,6 +505,7 @@ layer(TypedApp)("a row that waited across a match, no item stocked since", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -535,6 +542,7 @@ layer(TypedApp)("a row that waited across a match, its item taken back since", (
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -575,6 +583,7 @@ layer(TypedApp)("a row that waited across a match, its item still there", (it) =
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -627,6 +636,7 @@ layer(TypedApp)("a row that waited across a match whose take-backs are kept", (i
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -660,6 +670,7 @@ layer(TypedApp)("a row that waited across a match whose take-backs a confirm let
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -712,6 +723,7 @@ layer(TypedApp)("a row that waited across a match that took a colleague's Keep-s
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -753,6 +765,7 @@ layer(TypedApp)("a row that waited across a match, a colleague's name alone sinc
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -791,6 +804,7 @@ layer(TypedApp)("a row that waited across a match that took a colleague's Replac
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -834,6 +848,7 @@ layer(TypedApp)(
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError
@@ -875,6 +890,7 @@ layer(TypedApp)("a row that waited, her own save not applying its Replace", (it)
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -957,6 +973,7 @@ A.forEach(
             | DraftMoved
             | AcceptsTakenBack
             | BadRequestProblem
+            | RequestRejected
             | InternalServerErrorProblem
             | CrossSiteRequest
             | HttpClientError
@@ -1004,6 +1021,7 @@ layer(TypedApp)("a row that waited, a colleague's screen behind the match since"
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1044,6 +1062,7 @@ layer(TypedApp)("a row that waited, her save sent twice", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
@@ -1088,6 +1107,7 @@ layer(TypedApp)("a row that waited, her own other save of what is stored", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1125,6 +1145,7 @@ layer(TypedApp)("a row that waited, a colleague's save of what is stored on the 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1168,6 +1189,7 @@ layer(TypedApp)(
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
@@ -1216,6 +1238,7 @@ layer(TypedApp)("a row that waited across a match, her own decision taken from",
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1265,6 +1288,7 @@ layer(TypedApp)("a row that waited across a match, her own decision taken from",
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1303,6 +1327,7 @@ layer(TypedApp)("a row that waited across a match, her own decision taken from",
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,

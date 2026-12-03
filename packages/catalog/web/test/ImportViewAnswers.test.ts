@@ -18,6 +18,7 @@ import { vi } from "vitest"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { OpenImports, PastImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
@@ -56,7 +57,7 @@ const suggestion = Suggestion.cases.name.make({
   to: "Bolt",
   by: suggestedByRule,
   confidence: "low",
-  basis: "Description names a bolt"
+  basis: ProposalEvidence.cases.Legacy.make({ text: "Description names a bolt" })
 })
 
 describe("an answer put into the import's view", () => {

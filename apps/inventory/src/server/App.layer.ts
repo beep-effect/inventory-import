@@ -28,6 +28,7 @@ import { AccessLive } from "@inventory/access-host/Host"
 import { SignInRoute } from "@inventory/access-host/SignIn"
 import { CatalogLive } from "@inventory/catalog-host/Host"
 import type { Identity } from "@inventory/kernel/Identity"
+import { RequestValidation } from "@inventory/kernel/RequestValidation"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
@@ -107,6 +108,7 @@ export const makeRoutes = <E, R>(options: {
     Layer.provide(Handlers),
     Layer.provide(options.identity),
     Layer.provide(SameOriginLive),
+    Layer.provide(RequestValidation.layer),
     Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true }))
   )
 

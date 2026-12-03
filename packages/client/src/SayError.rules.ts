@@ -24,12 +24,14 @@ import * as HttpClientError from "effect/http/HttpClientError"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as Socket from "effect/socket/Socket"
 
-import { Forbidden, NotSignedIn, NotSignedInCause } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden, NotSignedIn, NotSignedInCause, sayAccessReason } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
+import { RequestRejected } from "@inventory/kernel/RequestValidation"
 import { StorageUnavailable, storageSentence } from "@inventory/kernel/Storage"
 
 import { ChunkNotLoaded } from "./Chunk.browser.ts"
 import { ConsistencyTimeout } from "./ConsistencyTimeout.schema.ts"
+import { FailureText, sayFailure } from "./Failure.catalog.ts"
 import { FileMoved } from "./File.browser.ts"
 import { installedRefusals, installedReporting, installedTroubles } from "./SayError.runtime.ts"
 import { HttpStatusKind, ServerStatus, TooManyStatus } from "./SayError.schema.ts"
@@ -53,13 +55,14 @@ export type Said = {
  *
  * @example referenceLine(sayError(serverError, { fields: {} })) // O.some("Reference 7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
  */
-export const referenceLine = (said: Said): O.Option<string> => O.map(said.reference, (id) => `Reference ${id}`)
+export const referenceLine = (said: Said): O.Option<string> =>
+  O.map(said.reference, (id) => sayFailure(FailureText.cases.Reference.make({ id })))
 
 const troubleSentence = (kind: string): string =>
   O.match(
     O.orElse(R.get(installedTroubles(), kind), () => R.get(installedTroubles(), "down")),
     {
-      onNone: () => "The model is not answering right now. Try again later.",
+      onNone: () => sayFailure(FailureText.cases.ModelDown.make({})),
       onSome: (sentence) => sentence
     }
   )
@@ -120,7 +123,13 @@ const NonblankReason = S.String.check(S.isPattern(/\S/)).annotate({
 })
 // Read by `hasProperty`, not a struct: an array or a function can carry a reason too, and a struct refuses both.
 const reasonOf = (error: unknown): O.Option<string> =>
-  P.hasProperty(error, "reason") ? O.liftPredicate(error.reason, S.is(NonblankReason)) : O.none()
+  P.hasProperty(error, "detail") && S.is(AccessReason)(error.detail)
+    ? O.some(sayAccessReason(error.detail))
+    : P.hasProperty(error, "reason")
+      ? S.is(FailureText.cases.MissingImport)(error.reason)
+        ? O.some(sayFailure(error.reason))
+        : O.liftPredicate(error.reason, S.is(NonblankReason))
+      : O.none()
 
 const ReadableFieldKey = S.String.pipe(
   S.decode(SchemaTransformation.transform({ decode: Str.replace(/([a-z])([A-Z])/g, "$1 $2"), encode: (key) => key })),
@@ -130,7 +139,7 @@ const ProblemSentence = S.String.pipe(
   S.decode(SchemaTransformation.capitalize()),
   S.decode(
     SchemaTransformation.transform({
-      decode: (label) => `${label} was not accepted. Check it and try again.`,
+      decode: (label) => sayFailure(FailureText.cases.FieldRefused.make({ label })),
       encode: (sentence) => sentence
     })
   )
@@ -155,7 +164,7 @@ export const sayRequestIssue: {
     () => O.flatMap(key, S.decodeOption(ReadableFieldKey))
   )
   return O.match(O.flatMap(label, S.decodeOption(ProblemSentence)), {
-    onNone: () => "A value was not accepted. Check it and try again.",
+    onNone: () => sayFailure(FailureText.cases.ValueRefused.make({})),
     onSome: (sentence) => sentence
   })
 })
@@ -261,7 +270,8 @@ export const sayError: {
 } = dual(2, (error: unknown, options: { readonly fields: Readonly<Record<string, string>> }): Said => {
   const reference = reportOnce(error)
   return O.match(worded(error, options), {
-    onNone: () => said("Something went wrong", "Try again, and reload the page if it keeps happening."),
+    onNone: () =>
+      said(sayFailure(FailureText.cases.Unhandled.make({})), sayFailure(FailureText.cases.RetryReload.make({}))),
     // Only a failure on our side has a reference: a refusal is the app working, and reads as it did.
     onSome: (words) => (words === ourSide ? { ...ourSide, reference } : words)
   })
@@ -282,16 +292,19 @@ const problemSaid: {
 } = dual(2, (error: unknown, fields: Readonly<Record<string, string>>): O.Option<Said> =>
   S.is(HttpApiError.InternalServerErrorProblem)(error)
     ? O.some(ourSide)
-    : O.map(O.liftPredicate(error, S.is(HttpApiError.BadRequestProblem)), (refused) =>
+    : O.map(O.liftPredicate(error, S.is(S.Union([HttpApiError.BadRequestProblem, RequestRejected]))), (refused) =>
         A.match(requestProblems(refused, fields), {
           onEmpty: () =>
-            said("This was not accepted", "Something in it was not accepted. Reload the page and try again."),
+            said(
+              sayFailure(FailureText.cases.RequestTitle.make({})),
+              sayFailure(FailureText.cases.ReloadRequest.make({}))
+            ),
           onNonEmpty: (problems): Said => ({
-            title: "This was not accepted",
+            title: sayFailure(FailureText.cases.RequestTitle.make({})),
             sentence:
               problems.length === 1
                 ? A.headNonEmpty(problems)
-                : `${problems.length} things need a look before it can be saved.`,
+                : sayFailure(FailureText.cases.SeveralProblems.make({ count: problems.length })),
             problems: problems.length > 1 ? problems : [],
             reference: O.none()
           })
@@ -299,7 +312,7 @@ const problemSaid: {
       )
 )
 
-/** The words a failure has of its own, and none for one that would read "Something went wrong". */
+/** The words a failure has of its own, and none for one that would read “Something went wrong”. */
 const worded: {
   (options: { readonly fields: Readonly<Record<string, string>> }): (error: unknown) => O.Option<Said>
   (error: unknown, options: { readonly fields: Readonly<Record<string, string>> }): O.Option<Said>
@@ -311,29 +324,33 @@ const worded: {
       // "NotSignedIn keeps its tag and gains a cause").
       NotSignedIn: (refused) =>
         said(
-          "We could not tell who you are",
+          sayFailure(FailureText.cases.SessionTitle.make({})),
           NotSignedInCause.match(refused.cause, {
-            "another member": () => "You are signed in as someone else in this browser. Reload to carry on as them.",
-            "no session": () => "Reload the page. If it happens again, sign in again."
+            "another member": () => sayFailure(FailureText.cases.AnotherMember.make({})),
+            "no session": () => sayFailure(FailureText.cases.NoSession.make({}))
           })
         ),
       Forbidden: () =>
         O.match(reasonOf(error), {
-          onNone: () => said("Your role does not allow this", "Ask an admin in your organization for the editor role."),
-          onSome: (reason) => said("Your role does not allow this", reason)
+          onNone: () =>
+            said(sayFailure(FailureText.cases.RoleTitle.make({})), sayFailure(FailureText.cases.AskEditor.make({}))),
+          onSome: (reason) => said(sayFailure(FailureText.cases.RoleTitle.make({})), reason)
         }),
       // The records could not be reached: whether nothing was loaded or nothing was saved, by the step that failed.
-      StorageUnavailable: (unreached) => said("The records could not be reached", storageSentence(unreached.during)),
+      StorageUnavailable: (unreached) =>
+        said(sayFailure(FailureText.cases.StorageTitle.make({})), storageSentence(unreached.during)),
       // Said by its kind, from the sentences the app installed (the contract's `modelSentences`), never by the error's
       // own text: a provider's words never reach the screen.
-      AiUnavailable: (trouble) => said("The model did not answer", troubleSentence(trouble.kind)),
+      AiUnavailable: (trouble) =>
+        said(sayFailure(FailureText.cases.ModelTitle.make({})), troubleSentence(trouble.kind)),
       // What a save, a confirm or a match was worked out against kept changing: the import, the items it would change,
       // or both. Its reason says which, so the title says neither; nothing was written, and the reason says to try
       // again.
       DraftBusy: () =>
         O.match(reasonOf(error), {
-          onNone: () => said("Nothing was written", "Something kept changing meanwhile. Try again in a moment."),
-          onSome: (reason) => said("Nothing was written", reason)
+          onNone: () =>
+            said(sayFailure(FailureText.cases.BusyTitle.make({})), sayFailure(FailureText.cases.BusyRetry.make({}))),
+          onSome: (reason) => said(sayFailure(FailureText.cases.BusyTitle.make({})), reason)
         }),
       // A view had not caught up in time. From a command its events are stored and only the view is behind; from a
       // read the read is behind. Either way it may have gone through, so it is said as a server error is, never "try
@@ -365,15 +382,16 @@ const worded: {
       // A defect met in the browser (`failureOf`): it may not have gone through, so it is said as a server error is.
       Unexpected: () => ourSide,
       // A file's own problem is written for the person: what is wrong, then what to do.
-      FileProblem: (problem) => said("The file was not read", `${problem.problem} ${problem.todo}`),
+      FileProblem: (problem) =>
+        said(sayFailure(FailureText.cases.FileTitle.make({})), `${problem.problem} ${problem.todo}`),
       // The reader itself failed: its sentence says what to do.
-      ReadFailed: (failed) => said("The file was not read", failed.message),
+      ReadFailed: (failed) => said(sayFailure(FailureText.cases.FileTitle.make({})), failed.message),
       FileNotKept: () => fileNotKept
     })
   )
   if (O.isSome(ours)) return ours
   // Any other typed error of this app's API: its `reason` is written for the person, by the contract's rule.
-  return O.map(reasonOf(error), (reason) => said("That did not work", reason))
+  return O.map(reasonOf(error), (reason) => said(sayFailure(FailureText.cases.RefusalTitle.make({})), reason))
 })
 
 /**
@@ -418,40 +436,52 @@ export const sayCause: {
 
 // The words a request's failure is said in, today's for the app's own HTTP requests, and the same for a model's call.
 const unreached: Said = said(
-  "The server could not be reached",
-  "Check the connection and try again. Nothing was lost on this page."
+  sayFailure(FailureText.cases.ConnectionTitle.make({})),
+  sayFailure(FailureText.cases.ConnectionRetry.make({}))
 )
 // A server error does not say whether the request was applied: a command can be stored and its answer lost on the way
 // back, and a second press is a new command. So the sentence never says "nothing was changed"; it says to look first.
 const ourSide: Said = said(
-  "Something went wrong on our side",
-  "It may not have gone through. Reload the page to see what is stored before trying again."
+  sayFailure(FailureText.cases.ServerTitle.make({})),
+  sayFailure(FailureText.cases.CheckBeforeRetry.make({}))
 )
 // A read or a write that waited for its view and ran out of time (`ConsistencyTimeout`): from a command it was stored
 // and only the view is behind, from a read nothing was sent, and the error does not say which. So the words are its
 // own (Benjamin, 2026-11-28, "Own words") and, as a server error's, never say to press again before looking.
 const behind: Said = said(
-  "This is taking longer than usual",
-  "The page has not caught up yet. Reload it in a moment to see what is stored before trying again."
+  sayFailure(FailureText.cases.BehindTitle.make({})),
+  sayFailure(FailureText.cases.WaitForRead.make({}))
 )
 /**
  * The words for a chosen file the browser would not keep, as the Upload step shows them beside the file's name for
  * as long as they are true (Benjamin, 2026-11-29): the one wording, here and in `sayError`.
  */
 export const fileNotKept: Said = said(
-  "This browser would not keep your progress",
-  "Your work on this page is fine, but a refresh would lose it. Finish here, or allow this site to store data."
+  sayFailure(FailureText.cases.FileNotKeptTitle.make({})),
+  sayFailure(FailureText.cases.FinishHere.make({}))
 )
 /**
  * The words for a chunk of the page's code that did not load (`ChunkNotLoaded`): after a deploy the page is older than
  * the server, and a reload carries on (Benjamin, 2026-11-29). Shown with a Reload button (`reloadAction`), which the
  * person presses: the page never reloads by itself, so nothing unsaved goes without a word.
  */
-export const newerVersion: Said = said("A newer version is out", "Reload to carry on.")
+export const newerVersion: Said = said(
+  sayFailure(FailureText.cases.ReloadTitle.make({})),
+  sayFailure(FailureText.cases.Reload.make({}))
+)
 // The chosen file changed on disk after it was chosen (`FileMoved`): Benjamin's words of 2026-11-29.
-const fileMoved: Said = said("The file was not read", "The file was moved or changed, choose it again.")
-const tooMany: Said = said("Too many requests at once", "Wait a few seconds and try again.")
-const unreadable: Said = said("The server's answer could not be read", "Reload the page and try again.")
+const fileMoved: Said = said(
+  sayFailure(FailureText.cases.FileTitle.make({})),
+  sayFailure(FailureText.cases.ChooseAgain.make({}))
+)
+const tooMany: Said = said(
+  sayFailure(FailureText.cases.TooManyTitle.make({})),
+  sayFailure(FailureText.cases.Wait.make({}))
+)
+const unreadable: Said = said(
+  sayFailure(FailureText.cases.UnreadableTitle.make({})),
+  sayFailure(FailureText.cases.ReloadRetry.make({}))
+)
 
 /**
  * What a request met before any handler answered it: no answer at all (the network, a socket), a live read that

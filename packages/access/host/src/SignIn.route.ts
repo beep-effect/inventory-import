@@ -88,12 +88,7 @@ export const signIn = (options: {
  * The answer the app's own API gives a cross-site write (`CrossSiteRequest`), so the browser reads both alike: built
  * with the error's own constructor and encoded by its schema, never typed out by hand.
  */
-const refused = HttpServerResponse.schemaJson(CrossSiteRequest)(
-  CrossSiteRequest.make({
-    reason: "This request came from another site, so it was refused. Open the app itself and try again there."
-  }),
-  { status: 403 }
-).pipe(
+const refused = HttpServerResponse.schemaJson(CrossSiteRequest)(CrossSiteRequest.make({}), { status: 403 }).pipe(
   Effect.catchTag("HttpBodyError", () =>
     Effect.die(Invariant.make({ message: "The 403 for a cross-site sign-in request did not encode" }))
   )

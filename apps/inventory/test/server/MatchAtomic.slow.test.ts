@@ -39,6 +39,7 @@ import type {
 import { AlreadyImported, DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
@@ -65,6 +66,7 @@ import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -426,7 +428,9 @@ const suggestionStored: {
               to: "Brass Hinge M6",
               by: suggestedByRule,
               confidence: "low",
-              basis: "A suggestion stored while the request was worked out"
+              basis: ProposalEvidence.cases.Legacy.make({
+                text: "A suggestion stored while the request was worked out"
+              })
             }
           })
         ],
@@ -512,6 +516,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -575,6 +580,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -630,6 +636,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -695,6 +702,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -769,6 +777,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -859,6 +868,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -941,6 +951,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1027,6 +1038,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | UploadNotFound
       | ImportNotFound
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1073,6 +1085,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1117,6 +1130,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1163,6 +1177,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1269,6 +1284,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1315,6 +1331,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1369,6 +1386,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1447,6 +1465,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1529,6 +1548,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | ColumnNotFound
       | DraftBusy
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1621,6 +1641,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1664,6 +1685,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1700,6 +1722,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           readonly decidedSince: readonly DecidedSince[]
         }
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1744,6 +1767,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         }
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1791,6 +1815,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1850,6 +1875,7 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,

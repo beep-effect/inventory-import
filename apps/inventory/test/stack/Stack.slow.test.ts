@@ -64,7 +64,6 @@ import * as State from "alchemy/State"
 
 import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"
 
-import { signInSentence } from "@inventory/access-domain/Session/Session.rules"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
@@ -78,7 +77,7 @@ import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWrit
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -329,7 +328,7 @@ const sessionsOverSite = (url: string) => {
           ),
           Effect.flatMap((response) => response.json),
           Effect.flatMap(S.decodeUnknownEffect(ReadyMember)),
-          Effect.mapError(() => NotSignedIn.make({ reason: signInSentence }))
+          Effect.mapError(() => NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
         )
         MutableHashMap.set(seen, ready.actor.id, ready.actor)
         const at = yield* DateTime.now
@@ -519,7 +518,7 @@ test(
       [S.is(DayUsedUp)(fortyFirst), S.is(NotPermitted)(viewerCheck), S.is(AllowanceNotFound)(elsewhere), firstsNext],
       [true, true, true, "accepted"]
     )
-    deepStrictEqual(nobody, NotSignedIn.make({ reason: signInSentence }))
+    deepStrictEqual(nobody, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     const lastOf = (run: typeof onObjects) => A.takeRight(A.getSuccesses(run[0]), 1)
 
     // The site's forwarding route (host-04), as a page reaches it: the view read through `/api/model/usage/member`
@@ -560,7 +559,7 @@ test(
     deepStrictEqual(
       forSomebodyElse,
       NotSignedIn.make({
-        reason: "This page was opened for somebody else than is signed in now. Load the page again.",
+        detail: AccessReason.cases.AnotherMember.make({}),
         cause: "another member"
       })
     )
@@ -694,7 +693,7 @@ test(
 
     // No cookie: refused with the sentence to sign in, and nothing is taken.
     const signedOut = yield* server.TakeCall({ organizationId: member.organizationId, purpose: "view" }).pipe(answerOf)
-    deepStrictEqual(signedOut, NotSignedIn.make({ reason: signInSentence }))
+    deepStrictEqual(signedOut, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     const unchanged = yield* reader.AllowanceToday.get(member.organizationId, { ...withCookie, atLeast: [] })
     deepStrictEqual(unchanged?.taken, after?.taken)
   }).pipe(saidPerCall, Effect.scoped),
@@ -740,7 +739,7 @@ test(
     )
     deepStrictEqual(signedOut.status, 200)
     const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
-    deepStrictEqual(ended, NotSignedIn.make({ reason: signInSentence }))
+    deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
   }).pipe(Effect.scoped),
   { timeout: 120_000 }
 )
@@ -781,7 +780,7 @@ test(
     // Nothing changes the key: the read ends because its verdict ran out, and the read it reconnects is refused.
     const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
     const waited = (yield* Clock.currentTimeMillis) - signedOutAt
-    deepStrictEqual(ended, NotSignedIn.make({ reason: signInSentence }))
+    deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     // The verdict runs out a minute after the read opened. Under `alchemy dev` the object closed it about 70 s after
     // it opened, twice on 2026-11-27: some 10 s after the verdict ran out, for a reason not found in the library (its
     // alarm closes the read, `@alchemy.run/domain/src/DurableObjects.ts`, `makeExpiry`). Not looked at on a deploy.

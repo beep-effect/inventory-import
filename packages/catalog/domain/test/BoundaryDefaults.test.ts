@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
@@ -201,7 +202,7 @@ it.effect(
       suggestionId: O.none(),
       lossless: false,
       confidence: "low",
-      basis: "Description",
+      basis: ProposalEvidence.cases.Legacy.make({ text: "Description" }),
       group: ""
     } as const
     const problem = {

@@ -69,7 +69,7 @@ const validationLogic: ValidationLogicFn = (props) =>
       })
   })
 
-const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
+const defaultFormat = SchemaIssue.makeFormatterStandardSchemaV1()
 
 /**
  * What was typed could not be read: the problems, each on its field. The failure of a submit that never reached
@@ -148,6 +148,7 @@ const define =
   (spec: FormSpec<Schema, A, E>) => {
     type Values = Schema["Encoded"]
     type Payload = Schema["Type"]
+    const { formatIssue } = { formatIssue: defaultFormat, ...words }
     const asDrafted = S.decodeUnknownResult(S.toEncoded(spec.schema), { errors: "all" })
     /**
      * Whether `values` are of the form's own shape, whatever their boxes' own checks say: a box that fails its own

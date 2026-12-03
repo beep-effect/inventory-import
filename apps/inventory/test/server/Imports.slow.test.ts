@@ -33,11 +33,13 @@ import type {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -73,6 +75,7 @@ layer(TypedApp)("an import of items", (it) => {
       | ItemNotFound
       | ItemChanged
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -130,7 +133,12 @@ layer(TypedApp)("an import of items", (it) => {
       const outcomeOf = (n: number) => A.findFirst(result.rows, (row) => row.rowNumber === n)
       expect(
         O.map(outcomeOf(18), (row) => (row.outcome === "notImported" ? [row.decidedBy, row.reason] : row))
-      ).toEqual(O.some([{ kind: "nobody" }, 'Unit of measure "bx" is not one of EA, BX, KG, M, L.']))
+      ).toEqual(
+        O.some([
+          { kind: "nobody" },
+          OutcomeReason.cases.AsWritten.make({ text: 'Unit of measure "bx" is not one of EA, BX, KG, M, L.' })
+        ])
+      )
 
       // What landed, as any member reads it: nested values decoded, the cost as the digits said.
       const stored = yield* client.items.list().pipe(as("mem_priya"))
@@ -318,6 +326,7 @@ layer(TypedApp)("a removal sent to the catalog's model (host-18)", (it) => {
       | ImportView
       | DraftMoved
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,

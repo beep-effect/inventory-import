@@ -21,6 +21,7 @@ import { vi } from "vitest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { ImportPage, readAgainWhenBack } from "@inventory/catalog-web/ImportPage"
 import { followRemoval, importTable, importView, importViewShown } from "@inventory/catalog-web/Imports"
 import { serverAnswered } from "@inventory/client/Connection.browser"
@@ -105,7 +106,7 @@ const drawn = (registry: AtomRegistry.AtomRegistry) =>
 const down = Effect.fail(HttpApiError.InternalServerErrorProblem.make({}))
 const notFound = Effect.fail(
   ImportNotFound.make({
-    reason: "No import with that id in your organization.",
+    detail: ReviewFailure.cases.MissingImport.make({}),
     organizationId: OrganizationId.make("org_prairie")
   })
 )

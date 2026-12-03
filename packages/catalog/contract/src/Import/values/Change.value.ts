@@ -5,17 +5,21 @@
  * @packageDocumentation
  */
 
-import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
+import type { Book } from "@beep/locale/Catalog"
+import * as English from "@beep/locale/English"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { Field } from "../../values/Field.value.ts"
+import { storedEvidence } from "../ProposalEvidence.catalog.ts"
 import { ChangeSource } from "./ChangeSource.value.ts"
 import { Confidence } from "./Confidence.value.ts"
+import { ProposalEvidence } from "./ProposalEvidence.value.ts"
 
 /** The three ways a value that differs from the file came to stand. */
 export const ChangeHow = LiteralKit(["appliedByRule", "acceptedProposal", "typed"]).annotate({
@@ -36,7 +40,9 @@ const changed = {
   from: S.String.pipe(S.annotateKey({ description: "The value as the file gives it", examples: ["bx"] })),
   to: S.String.pipe(S.annotateKey({ description: "The value the import wrote in its place", examples: ["BX"] }))
 }
-const proposalBasis = S.String.pipe(S.annotateKey({ description: "What the proposal rested on, in a sentence" }))
+const proposalBasis = ProposalEvidence.pipe(
+  S.annotateKey({ description: "What the proposal rested on, in a sentence" })
+)
 const proposalConfidence = Confidence.pipe(
   S.annotateKey({
     description:
@@ -94,7 +100,7 @@ export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, Accep
             typed: (): ChangeSource => "person"
           }),
         changeDecidedBy: (change: Cases): "rule" | "person" => (Cases.guards.appliedByRule(change) ? "rule" : "person"),
-        changeBasis: (change: Cases): O.Option<string> =>
+        changeBasis: (change: Cases): O.Option<ProposalEvidence> =>
           Cases.guards.typed(change) ? O.none() : O.some(change.basis),
         changeConfidence: (change: Cases): O.Option<Confidence> =>
           Cases.guards.typed(change) ? O.none() : change.confidence
@@ -111,7 +117,7 @@ export declare namespace Change {
         readonly field: Field.Encoded
         readonly from: string
         readonly to: string
-        readonly basis: string
+        readonly basis: ProposalEvidence.Encoded
         readonly confidence?: Confidence.Encoded
       }
     | {
@@ -120,7 +126,7 @@ export declare namespace Change {
         readonly from: string
         readonly to: string
         readonly source: "rule" | "model"
-        readonly basis: string
+        readonly basis: ProposalEvidence.Encoded
         readonly confidence?: Confidence.Encoded
       }
     | { readonly how: "typed"; readonly field: Field.Encoded; readonly from: string; readonly to: string }
@@ -161,6 +167,10 @@ export const changeHowWords = {
   typed: "typed or chose a value"
 } as const satisfies Record<ChangeHow, ChangeHowWords>
 
+/** The wording shared by the activity view and the stored change. */
+const howBook = { cases: ChangeHow, en: changeHowWords, es: {}, "es-MX": {} } satisfies Book<typeof ChangeHow>
+export const sayChangeHow = English.words.say(howBook)
+
 /** A change as the columns of `importChange` store it; `basis` and `confidence` are null for a typed value. */
 export type StoredChange = {
   readonly field: Field
@@ -182,7 +192,7 @@ const unrecordedBasis = ""
 export const changeFromStored = (stored: StoredChange): Change => {
   const core = { field: stored.field, from: stored.from, to: stored.to }
   const said = {
-    basis: O.match(stored.basis, { onNone: () => unrecordedBasis, onSome: identity }),
+    basis: ProposalEvidence.cases.Legacy.make({ text: O.getOrElse(stored.basis, () => unrecordedBasis) }),
     confidence: stored.confidence
   }
   return ChangeHowWords.match(stored.how, {
@@ -201,6 +211,44 @@ export const changeToStored = (change: Change): StoredChange & { readonly decide
   source: changeSource(change),
   decidedBy: changeDecidedBy(change),
   how: changeHowWords[change.how],
-  basis: changeBasis(change),
+  basis: O.map(changeBasis(change), storedEvidence),
   confidence: changeConfidence(change)
 })
+
+/** The same change through the English basis of existing D1 JSON records. */
+const persistedBasis = S.String.pipe(
+  S.decodeTo(
+    ProposalEvidence,
+    SchemaTransformation.transform({
+      decode: (text): ProposalEvidence => ProposalEvidence.cases.Legacy.make({ text }),
+      encode: storedEvidence
+    })
+  )
+)
+export const StoredJsonChange = S.Union([
+  S.Struct({ ...AppliedByRule.fields, basis: persistedBasis }),
+  S.Struct({ ...AcceptedProposal.fields, basis: persistedBasis }),
+  TypedValue
+]).pipe(S.toTaggedUnion("how"), S.decodeTo(S.toType(Change)))
+export type StoredJsonChange = typeof StoredJsonChange.Type
+export declare namespace StoredJsonChange {
+  export type Encoded =
+    | {
+        readonly how: "appliedByRule"
+        readonly field: Field.Encoded
+        readonly from: string
+        readonly to: string
+        readonly basis: string
+        readonly confidence?: Confidence.Encoded
+      }
+    | {
+        readonly how: "acceptedProposal"
+        readonly field: Field.Encoded
+        readonly from: string
+        readonly to: string
+        readonly source: "rule" | "model"
+        readonly basis: string
+        readonly confidence?: Confidence.Encoded
+      }
+    | { readonly how: "typed"; readonly field: Field.Encoded; readonly from: string; readonly to: string }
+}

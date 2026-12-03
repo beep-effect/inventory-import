@@ -42,6 +42,7 @@ import {
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
@@ -567,7 +568,9 @@ layer(App, { buildPerTest: true })("matching a column", (it) => {
       const refused = yield* imports
         .match({ params, payload: { field: "unitCost", column: O.some(99) } })
         .pipe(as(marcus), Effect.flip)
-      expect(refused).toEqual(ColumnNotFound.make({ reason: "match.csv has no column at that position." }))
+      expect(refused).toEqual(
+        ColumnNotFound.make({ detail: ReviewFailure.cases.MissingColumn.make({ fileName: "match.csv" }) })
+      )
       const after = yield* imports.get({ params }).pipe(as(marcus))
       expect([after.revision, after.mapping, after.choices]).toEqual([before.revision, before.mapping, before.choices])
       const afterMatches = yield* said("Matched a column")

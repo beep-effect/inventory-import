@@ -23,7 +23,7 @@ import { ViewOutcome } from "@inventory/catalog-contract/Assistant/View.read"
 import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 
 import type { TestFetch } from "./support/app.ts"
@@ -71,9 +71,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
 
       const before = yield* ada.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })
       expect(before.status).toBe(401)
-      expect((yield* answerAs(before, NotSignedIn)).reason).toBe(
-        "You are signed in but not part of an organization yet."
-      )
+      expect((yield* answerAs(before, NotSignedIn)).detail).toEqual(AccessReason.cases.NoOrganization.make({}))
       expect(
         (yield* ada.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })).json
       ).toMatchObject({
@@ -474,7 +472,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       })
       expect(me.status).toBe(401)
       const notSignedIn = yield* S.encodeEffect(S.toCodecJson(NotSignedIn))(
-        NotSignedIn.make({ reason: "Sign in to continue." })
+        NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
       )
       expect(me.json).toEqual(notSignedIn)
       expect(

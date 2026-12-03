@@ -5,14 +5,11 @@
  */
 
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { Book, Catalog, ParameterContext, ParameterGiven } from "@beep/locale/Catalog"
-import * as Formatters from "@beep/locale/Formatters"
-import { Reader } from "@beep/locale/Reader"
-import { wordsFor } from "@beep/locale/Words"
+import * as English from "@beep/locale/English"
 
 import { Field, fieldLabels } from "../values/Field.value.ts"
 import { ComparedValue } from "./values/ComparedValue.value.ts"
@@ -118,7 +115,7 @@ const details = {
 } satisfies Book<typeof Detail>
 
 /** A long value keeps its original length. The excerpt ends on a whole character. */
-const excerpt = (input: ParameterGiven<string> & { readonly quotes: readonly [string, string] }): string => {
+export const excerpt = (input: ParameterGiven<string> & { readonly quotes: readonly [string, string] }): string => {
   const { value, quotes, say } = input
   if (value.length <= 80) return `${quotes[0]}${value}${quotes[1]}`
   const head = Str.takeLeft(80)(value)
@@ -185,10 +182,10 @@ export const rowReasons = {
   }
 } satisfies Book<typeof RowReason>
 
-const englishReader = Reader.make({ tag: "en", zone: DateTime.zoneMakeNamedUnsafe("UTC") })
 /** Formatters for the English Review screen and its stored outcomes. */
-export const englishReviewFormatters = Formatters.make(englishReader)
-const englishWords = wordsFor(englishReviewFormatters)
+export const englishReviewFormatters = English.formatters
+/** Words for the current English Review surface. */
+export const englishWords = English.words
 
 /** Render a reason for the English review and for an outcome written as English. */
 export const englishReason = englishWords.say(rowReasons)

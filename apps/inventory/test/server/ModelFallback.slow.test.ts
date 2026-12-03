@@ -32,6 +32,7 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { itemsOfRow, needsAtStart } from "@inventory/catalog-domain/Review/Review.rules"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -65,6 +66,7 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,

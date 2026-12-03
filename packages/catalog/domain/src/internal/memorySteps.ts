@@ -31,6 +31,7 @@ import {
   MemUpdate
 } from "../CatalogRows.memory.ts"
 import { plannedItems } from "../Confirm/Confirm.rules.ts"
+import { alreadyThere } from "../Draft/ImportBatches.rules.ts"
 import { stillAsRead } from "../Import/Rematch.rules.ts"
 import { takeBackCounts } from "../Import/TakeBackHistory.rules.ts"
 import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
@@ -52,8 +53,6 @@ const withFields: {
 )
 
 // -- The confirm, as one step -----------------------------------------------------------------------------------
-
-const alreadyThere = "This SKU is already there. It is skipped, not changed."
 
 /** @category combinators */
 export const commitStep: {

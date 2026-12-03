@@ -133,7 +133,7 @@ describe("the guard", () => {
       expect(A.every(checked.suggestions, (s) => s.confidence === "medium" || s.confidence === "low")).toBe(true)
       const first = checked.suggestions[0]
       assertDefined(first)
-      expect(first.basis).toContain("Copper plate 1/4in for general use.")
+      expect(first.basis).toMatchObject({ description: "Copper plate 1/4in for general use." })
     })
   )
 })

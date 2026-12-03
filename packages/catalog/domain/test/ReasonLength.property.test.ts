@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { englishEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
 import { englishReason, englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
@@ -154,7 +155,7 @@ describe("the reasons of a row, whatever its cells hold", () => {
       decisions: {},
       storedItems: []
     })
-    const bases = A.flatMap(current.rows, (row) => A.map(row.proposals, (proposed) => proposed.basis))
+    const bases = A.flatMap(current.rows, (row) => A.map(row.proposals, (proposed) => englishEvidence(proposed.basis)))
     expect(bases.length).toBe(2)
     expect(Math.max(...A.map(bases, (basis) => basis.length))).toBeLessThan(600)
   })

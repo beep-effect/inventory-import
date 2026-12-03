@@ -61,6 +61,7 @@ import { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImp
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -205,6 +206,7 @@ type PressErrors =
   | DraftMoved
   | AcceptsTakenBack
   | BadRequestProblem
+  | RequestRejected
   | InternalServerErrorProblem
   | CrossSiteRequest
   | HttpClientError

@@ -36,6 +36,7 @@ import {
   ImportNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
+import { ReviewNotice, sayNotice } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
@@ -221,10 +222,10 @@ export const acceptsWords = (accepts: ReadonlyArray<StaleAccept>): string =>
       const row = rowWords(taken.rowId)
       const field = fieldWords(taken.field)
       const said: Record<TakenBackKind, string> = {
-        accept: `${field} on ${row}`,
-        stored: `the keep-or-replace on ${row} (${field} matched again)`,
-        twin: `the row kept of two on ${row} (${field} matched again)`,
-        undo: `the undone fix of ${field} on ${row}`
+        accept: sayNotice(ReviewNotice.cases.Accept.make({ field, row })),
+        stored: sayNotice(ReviewNotice.cases.Stored.make({ field, row })),
+        twin: sayNotice(ReviewNotice.cases.Twin.make({ field, row })),
+        undo: sayNotice(ReviewNotice.cases.Undo.make({ field, row }))
       }
       return said[taken.kind]
     }),
@@ -351,64 +352,63 @@ const perform = (input: {
         // read again, or at once when the person presses Save again, wherever they are in the app. The server writes
         // each only where nobody decided it otherwise meanwhile.
         NotSaved: () =>
-          void toast.error("Not saved yet", {
-            description:
-              "Your last decision is kept in this browser, and the server did not take it. Save again sends it now; where someone decided that row meanwhile, the review asks you which stands.",
-            action: { label: "Save again", onClick: () => happened(DraftEvent.cases.SaveAgain.make({})) }
+          void toast.error(sayNotice(ReviewNotice.cases.NotSaved.make({})), {
+            description: sayNotice(ReviewNotice.cases.Wait.make({})),
+            action: {
+              label: sayNotice(ReviewNotice.cases.SaveAgain.make({})),
+              onClick: () => happened(DraftEvent.cases.SaveAgain.make({}))
+            }
           }),
         // Said as it is: nobody is signed in, or somebody else is.
         SignedOut: () => {
           const another = ownedByAnother({ registry, id })
-          void toast.error(another ? "Not saved: someone else is signed in" : "Not saved: you are signed out", {
-            description: another
-              ? "Your last decision is kept in this browser for you, and was not sent as them. Sign in again as yourself in this tab, then Save again sends it."
-              : "Your last decision is kept in this browser. Sign in again as yourself in this tab, then Save again sends it.",
-            action: { label: "Save again", onClick: () => happened(DraftEvent.cases.SaveAgain.make({})) }
-          })
+          void toast.error(
+            another ? sayNotice(ReviewNotice.cases.Another.make({})) : sayNotice(ReviewNotice.cases.Nobody.make({})),
+            {
+              description: another
+                ? sayNotice(ReviewNotice.cases.HeldForYou.make({}))
+                : sayNotice(ReviewNotice.cases.HeldHere.make({})),
+              action: {
+                label: sayNotice(ReviewNotice.cases.SaveAgain.make({})),
+                onClick: () => happened(DraftEvent.cases.SaveAgain.make({}))
+              }
+            }
+          )
         },
         Refused: ({ reason }) =>
-          void toast.error("Your last decision was not saved", {
-            description: `${reason} It is listed above the review until you decide that row again or dismiss it; the review shows what was saved.`
+          void toast.error(sayNotice(ReviewNotice.cases.Refused.make({})), {
+            description: sayNotice(ReviewNotice.cases.RefusedRows.make({ reason }))
           }),
         DecidedSince: ({ rows }) =>
-          void toast.error(rows.length === 1 ? "1 row was decided since" : `${rows.length} rows were decided since`, {
-            description: `Someone else or another tab decided ${rowsSentence(rows)} while your decision waited, so it was not saved over theirs. The import's review asks you which stands.`
+          void toast.error(sayNotice(ReviewNotice.cases.DecidedTitle.make({ count: rows.length })), {
+            description: sayNotice(ReviewNotice.cases.Decided.make({ rows: rowsSentence(rows) }))
           }),
         // Not written, and what is saved may be an earlier decision of the person's as a match left it: not said as
         // somebody else's.
         SavedOtherwise: ({ rows }) =>
-          void toast.error(rows.length === 1 ? "1 row was not saved" : `${rows.length} rows were not saved`, {
-            description: `What is saved of ${rowsSentence(rows)} is not what you last decided, so your decision was not saved over it. The import's review asks you which stands.`
+          void toast.error(sayNotice(ReviewNotice.cases.SavedTitle.make({ count: rows.length })), {
+            description: sayNotice(ReviewNotice.cases.SavedOtherwise.make({ rows: rowsSentence(rows) }))
           }),
         AcceptsTakenBack: ({ accepts }) =>
           void toast.error(
             onlyAccepts(accepts)
-              ? accepts.length === 1
-                ? "An accept was taken back"
-                : `${accepts.length} accepts were taken back`
-              : accepts.length === 1
-                ? "A decision was taken back"
-                : `${accepts.length} decisions were taken back`,
+              ? sayNotice(ReviewNotice.cases.AcceptTitle.make({ count: accepts.length }))
+              : sayNotice(ReviewNotice.cases.DecisionTitle.make({ count: accepts.length })),
             {
               description: onlyAccepts(accepts)
-                ? `The column was matched again after you accepted: ${acceptsWords(accepts)}. Each row shows its proposal again.`
-                : `A column was matched again after you decided: ${acceptsWords(accepts)}. Each row shows what it reads now, to decide again.`
+                ? sayNotice(ReviewNotice.cases.Accepted.make({ accepts: acceptsWords(accepts) }))
+                : sayNotice(ReviewNotice.cases.Decisions.make({ accepts: acceptsWords(accepts) }))
             }
           ),
         // Named once, and let go: the import was confirmed, and opened again, before these rows were sent.
         Outlived: (effect) => {
           const named = Named.make(effect, { disableChecks: true })
-          const one = leftOverLines(named).length === 1
-          void toast.error(
-            one
-              ? "1 decision of yours was not part of this import"
-              : `${leftOverLines(named).length} decisions of yours were not part of this import`,
-            {
-              duration: Number.POSITIVE_INFINITY,
-              closeButton: true,
-              description: `The import was confirmed, and opened again, before ${one ? "it was" : "they were"} saved, so ${one ? "it was" : "they were"} not sent: ${namedSentence(named)}. The review shows the import as it is now.`
-            }
-          )
+          const count = leftOverLines(named).length
+          void toast.error(sayNotice(ReviewNotice.cases.OutlivedTitle.make({ count })), {
+            duration: Number.POSITIVE_INFINITY,
+            closeButton: true,
+            description: sayNotice(ReviewNotice.cases.Outlived.make({ count, named: namedSentence(named) }))
+          })
         }
       }),
     // The import is wanted no older than the last write the server answered this screen. A read already out that

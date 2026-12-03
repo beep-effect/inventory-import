@@ -8,10 +8,13 @@ import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { Issue } from "@beep/locale/Issue"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
+import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
+import { RequestRejected } from "@inventory/kernel/RequestValidation"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { logRefused } from "../../src/server/SameOrigin.layer.ts"
@@ -57,12 +60,6 @@ class OpenApiDocument extends S.Opaque<OpenApiDocument, { readonly brand: unique
       securitySchemes: S.Record(S.String, S.Unknown)
     })
   }).annotate({ description: "The OpenAPI document fields inspected by the security test." })
-) {}
-
-class ProblemDocument extends S.Opaque<ProblemDocument, { readonly brand: unique symbol }>()(
-  S.Struct({
-    errors: S.Array(S.Struct({ path: S.Array(S.Union([S.String, S.Int])), message: S.String }))
-  }).annotate({ description: "The validation errors in a problem response." })
 ) {}
 
 // A request to the table assistant: a POST any member may send, so it stands for every write in these tests.
@@ -224,7 +221,68 @@ layer(App)("the API over HTTP", (it) => {
   )
 
   it.effect(
-    "lists every problem in a request at once, with the message written for a missing field",
+    "returns a missing-import case when Review asks for proposals",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const response = yield* send({
+        method: "GET",
+        actingAs: O.some("mem_dana"),
+        headers: {},
+        path: "/api/v1/imports/00000000-0000-4000-8000-000000000045/rows/row-18/proposals",
+        body: O.none()
+      })
+      expect(response.status).toBe(404)
+      expect(response.json).toHaveProperty("_tag", "ImportNotFound")
+      expect(response.json).toHaveProperty("detail._tag", "MissingImport")
+      expect(response.json).not.toHaveProperty("reason")
+    })
+  )
+
+  it.effect(
+    "returns the location of a malformed row without returning the rejected input or a message",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const response = yield* send({
+        method: "PUT",
+        actingAs: O.some("mem_dana"),
+        headers: {},
+        path: "/api/v1/imports/uploads/00000000-0000-4000-8000-000000000045/chunks",
+        body: O.some({ seq: 0, rows: [{ rowNumber: 2 }] })
+      })
+      expect(response.status).toBe(400)
+      expect(response.json).toHaveProperty("_tag", "RequestRejected")
+      expect(response.json).toHaveProperty("errors", [
+        { path: ["payload", "rows", 0, "cells"], issue: Issue.cases.MissingKey.make({}) }
+      ])
+    })
+  )
+
+  it.effect(
+    "returns the path, check id and bound for a malformed import payload",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const response = yield* send({
+        method: "POST",
+        actingAs: O.some("mem_dana"),
+        headers: {},
+        path: "/api/v1/imports/uploads",
+        body: O.some({ rowCount: -3 })
+      })
+      expect(response.status).toBe(400)
+      expect(response.json).toHaveProperty("_tag", "RequestRejected")
+      expect(response.json).toMatchObject({
+        errors: expect.arrayContaining([
+          {
+            path: ["payload", "rowCount"],
+            issue: Issue.cases.Check.make({
+              id: "effect/schema/isBetween",
+              payload: { minimum: 1, maximum: maxStagedRows }
+            })
+          }
+        ])
+      })
+    })
+  )
+
+  it.effect(
+    "sends every issue of an assistant request with its path and a case for a missing field",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const twoWrong = yield* send({
         method: "POST",
@@ -234,7 +292,7 @@ layer(App)("the API over HTTP", (it) => {
         body: O.some({ ...view("  "), table: Str.repeat(41)("x") })
       })
       expect(twoWrong.status).toBe(400)
-      const problem = yield* S.decodeUnknownEffect(ProblemDocument)(twoWrong.json)
+      const problem = yield* S.decodeUnknownEffect(RequestRejected)(twoWrong.json)
       expect(A.map(problem.errors, (issue) => issue.path)).toEqual([
         ["payload", "prompt"],
         ["payload", "table"]
@@ -246,8 +304,8 @@ layer(App)("the API over HTTP", (it) => {
         path: "/api/v1/assistant/view",
         body: O.some({ ...view("x"), prompt: undefined })
       })
-      const absent = yield* S.decodeUnknownEffect(ProblemDocument)(missing.json)
-      expect(A.map(absent.errors, (issue) => issue.message)).toEqual(["Type what you want to see in the table."])
+      const absent = yield* S.decodeUnknownEffect(RequestRejected)(missing.json)
+      expect(absent.errors).toEqual([{ path: ["payload", "prompt"], issue: Issue.cases.MissingKey.make({}) }])
     })
   )
 

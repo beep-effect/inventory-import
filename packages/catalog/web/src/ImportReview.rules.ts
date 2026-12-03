@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { englishEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
 import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
@@ -76,10 +77,10 @@ const toFix: {
     group: O.some(ProblemKindId.is.spaces(proposal.kind) ? `${proposal.field}:trim` : proposal.group),
     label: ProblemKindId.is.spaces(proposal.kind) ? O.some(trimLabel) : O.none(),
     why: {
-      basis: proposal.basis,
+      basis: englishEvidence(proposal.basis),
       // What each value means, when the values do not speak for themselves ("2024-04-06 (month first)"): the words on
       // the buttons that take them.
-      ...(A.isReadonlyArrayEmpty(proposal.labels) ? {} : { labels: proposal.labels }),
+      ...(A.isReadonlyArrayEmpty(proposal.labels) ? {} : { labels: A.map(proposal.labels, englishEvidence) }),
       ...(A.isReadonlyArrayEmpty(proposal.alternatives) ? {} : { alternatives: proposal.alternatives }),
       // An answer that writes another column ("No discontinued date" on a question asked on Active): the region
       // writes it there as a typed value, which the domain's `recheckRow` and the commit read alike.

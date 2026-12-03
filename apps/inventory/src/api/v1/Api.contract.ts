@@ -21,6 +21,7 @@ import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
+import { RequestValidation } from "@inventory/kernel/RequestValidation"
 import { SameOrigin } from "@inventory/kernel/SameOrigin"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ModelCallsUncounted, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
@@ -175,6 +176,7 @@ export class Api extends HttpApi.make("inventory")
   .add(ItemsApi)
   .add(PeopleApi)
   .add(AssistantApi)
+  .middleware(RequestValidation)
   .middleware(HttpApiMiddleware.ProblemDetails)
   .middleware(SameOrigin)
   .prefix(apiPrefix)

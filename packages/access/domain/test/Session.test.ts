@@ -20,7 +20,7 @@ import { TestAccountsOffer } from "@inventory/access-contract/Session/values/Tes
 import { MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { actorOf, membersOfActor, sessionState } from "@inventory/access-domain/Session/Session.handler"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, UserId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -67,7 +67,7 @@ layer(accessMemory(seed))("the session", (it) => {
     "nobody signed in: sign in to continue, and an answer with nothing but the features",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Member | StorageUnavailable, MemberDirectory> {
       const refused = yield* O.none().pipe(actorOf, Effect.flip)
-      expect(refused).toEqual(NotSignedIn.make({ reason: "Sign in to continue." }))
+      expect(refused).toEqual(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
       const state = yield* sessionState({ user: O.none(), features: withOffer })
       expect(state).toEqual({ status: "signed-out", features: withOffer })
     })
@@ -78,7 +78,7 @@ layer(accessMemory(seed))("the session", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Member | StorageUnavailable, MemberDirectory> {
       const sam = O.some(signedIn(samAccount))
       const refused = yield* sam.pipe(actorOf, Effect.flip)
-      expect(refused).toEqual(NotSignedIn.make({ reason: "You are signed in but not part of an organization yet." }))
+      expect(refused).toEqual(NotSignedIn.make({ detail: AccessReason.cases.NoOrganization.make({}) }))
       const state = yield* sessionState({ user: sam, features })
       expect(state).toEqual({ status: "no-organization", email: "Sam@Example.test", organizations: [], features })
       // Not a member of the organization the session names: no access there, and it is said without naming it.
@@ -86,7 +86,7 @@ layer(accessMemory(seed))("the session", (it) => {
         actorOf,
         Effect.flip
       )
-      expect(elsewhere).toEqual(NotSignedIn.make({ reason: "You are no longer a member of that organization." }))
+      expect(elsewhere).toEqual(NotSignedIn.make({ detail: AccessReason.cases.MembershipEnded.make({}) }))
     })
   )
 
