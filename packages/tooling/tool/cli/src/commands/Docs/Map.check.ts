@@ -1,10 +1,11 @@
 /**
  * The part of `docs check` that holds the map page to what is generated, and `docs map --write`, which writes it. The
  * page is written from the module kinds' registry (`kinds`) and their guides (`kindGuides`), the standards'
- * frontmatter and numbered rules, and the goals' and explorations' frontmatter; each guide's file to copy must be there
+ * frontmatter and numbered rules; each guide's file to copy must be there
  * and of its kind, and each of its laws a command of `bun run beep laws`.
  *
  * decision: the-map-is-a-generated-docs-map-md
+ * decision: the-map-names-no-goal-or-exploration-and-links-their-indexes
  * decision: each-kind-names-the-one-file-to-copy
  * decision: each-kind-lists-the-laws-that-hold-it
  *
@@ -26,10 +27,9 @@ import { kindGuides } from "../Laws/KindGuides.data.ts"
 import type { KindGuide } from "../Laws/KindGuides.schema.ts"
 import { kinds } from "../Laws/Kinds.schema.ts"
 import { firstDifferingLine } from "./CommandsPage.rules.ts"
-import { frontmatterOf } from "./Corpus.rules.ts"
 import { mapPage } from "./Map.data.ts"
-import { documentRow, guideFindings, renderMap, standardRow } from "./Map.rules.ts"
-import type { DocumentRow, StandardRow } from "./Map.schema.ts"
+import { guideFindings, renderMap, standardRow } from "./Map.rules.ts"
+import type { StandardRow } from "./Map.schema.ts"
 import { KindRow, MapFinding } from "./Map.schema.ts"
 
 /**
@@ -55,40 +55,12 @@ export const mapSentence: (finding: MapFinding) => Line = MapFinding.match({
     ),
   Stale: ({ file, line }) =>
     err(
-      `docs:check FAIL  ${file} is not what the kinds, the standards and the goals make of it, from line ${line}.\n` +
+      `docs:check FAIL  ${file} is not what the kinds and the standards make of it, from line ${line}.\n` +
         "    It is generated: run bun run beep docs map --write, and change the registry or a document, never the page."
     ),
   Written: ({ file, kinds: count }) => out(`docs map: wrote ${file}, ${count} kinds`),
   Current: ({ file, kinds: count }) =>
-    out(`docs:check OK  ${file} is what the kinds, the standards and the goals make of it, ${count} kinds`)
-})
-
-/** The documents of a folder's subfolders, each the one file named, in the order of the folders' names. */
-const packetsOf = Effect.fn("Map.packets")(function* (input: {
-  readonly folder: string
-  readonly file: string
-}): Effect.fn.Return<ReadonlyArray<DocumentRow>, RepoError, Repo> {
-  const repo = yield* Repo
-  const entries = yield* repo.entries(repo.join(repo.root, input.folder))
-  const names = A.sort(
-    A.map(
-      A.filter(entries, (entry) => entry.directory),
-      (entry) => entry.name
-    ),
-    Str.Order
-  )
-  const rows = yield* Effect.forEach(
-    names,
-    Effect.fnUntraced(function* (name): Effect.fn.Return<O.Option<DocumentRow>, RepoError, Repo> {
-      const file = `${input.folder}/${name}/${input.file}`
-      const path = repo.join(repo.root, file)
-      if (!(yield* repo.exists(path))) return O.none()
-      const text = yield* repo.text(path)
-      return O.some(documentRow({ file, frontmatter: frontmatterOf(text) }))
-    }),
-    { concurrency: "unbounded" }
-  )
-  return A.getSomes(rows)
+    out(`docs:check OK  ${file} is what the kinds and the standards make of it, ${count} kinds`)
 })
 
 /** The standards, each file of their folder but its index, in the order of their names. */
@@ -149,7 +121,7 @@ const kindRows: ReadonlyArray<KindRow> = A.map(R.toEntries(kinds), ([ending, kin
 })
 
 /**
- * The page against what is generated from the kinds, the standards and the goals, and each kind's guide against the
+ * The page against what is generated from the kinds and the standards, and each kind's guide against the
  * laws and the files there are; with `write`, the page is written when it differs.
  *
  * @param input - The names of the laws of `bun run beep laws`, and whether to write the page.
@@ -165,9 +137,7 @@ export const docsMap = Effect.fn("Map.check")(function* (input: {
   const laws = HashSet.fromIterable(input.laws)
   const wrong = A.flatMap(R.toEntries(kindGuides), ([kind, guide]) => guideFindings({ kind, guide, laws, present }))
   const standards = yield* standardsOf()
-  const goals = yield* packetsOf({ folder: "goals", file: "SPEC.md" })
-  const explorations = yield* packetsOf({ folder: "explorations", file: "README.md" })
-  const generated = renderMap({ kinds: kindRows, standards, folders: A.appendAll(goals, explorations) })
+  const generated = renderMap({ kinds: kindRows, standards })
   const file = repo.join(repo.root, mapPage)
   const committed = (yield* repo.exists(file)) ? yield* repo.text(file) : ""
   const counted = A.length(kindRows)
