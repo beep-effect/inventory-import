@@ -313,7 +313,7 @@ not installed until move 2).
 | Atoms that poll, `invalidate(keys)`, `reactivityKeys` | A view's `watch`; `atLeast: receipt`; strong consistency | The read is per key |
 | `optimisticWrite`, `catalogApi.ask`, `useSavedProgress`, the review region's queue | `predict`, `View.evolve`, client-chosen `commandId` | The brief's "Local-first" row |
 | `Draft.state.ts` (`flight`, `unsent`, `strays`, `Send { delta }`, `deltaOf`, a `revision` in `SaveAnswered`); `Waited.rules.ts`, `SaveRequest.over` | One ordered queue of acts, each with a step and a `commandId`; the stream `ImportActs` brings the rest; the refusals become Rejections (`DecidedSince`, `PutBackSince`, `UndoneSince`, `MatchedSince`) | The brief's table "What becomes of `Draft.state.ts` and the atoms" says which parts stay: the machine stays, smaller |
-| `Tab.atoms.ts`, `internal/storedWaiting.ts`, `Notices.atoms.ts`, `Kept.atoms.ts` | Stay: what is kept is the queue, one per tab | His answers "Each tab keeps its own" and "Keep them and send them" |
+| `Tab.atoms.ts`, `Draft/StoredWaiting.rules.ts`, `Notices.atoms.ts`, `Kept.atoms.ts` | Stay: what is kept is the queue, one per tab | His answers "Each tab keeps its own" and "Keep them and send them" |
 | The review region's undo and redo stacks and `act` (`packages/review/src/Draft/Act.rules.ts`) | `UndoRowStep` and `UndoGroup` as commands; each action carries a step and names its rows; the stacks are filled from the person's steps on the server | Decisions 8, 10, 11, 12; `Action` stays as it is (A6); where the model's reading of a row through its groups differs from `act`, the model's is chosen ("Row 14 stays whole") |
 | `Conversation.state.ts` (the assistant's requests with what takes each back) | A command tool's `commandId`: the payload's own and optional through `toToolkit`, the tool call's only through a Mention | Decision 50 |
 | `Upload.state.ts`, `Upload.atoms.ts`, the reader worker | Stay; `Upload` records begun, finished and expired | The four upload endpoints stay HTTP |
@@ -477,6 +477,10 @@ Before step 2 on any file with a `decide` or an `evolve`, read `docs/building.md
 and `docs/verify.md`, "Before changing the model". Run `bun run --cwd packages/catalog/domain prove` after each change
 to such a file and `verify` before you hand back; state the path counts the proof tests print. `bun run check` before
 you say done.
+
+Before you commit TypeScript, call `check_traits` (the `traits` MCP server, `docs/standards/traits.md`) on the files
+you changed. A finding is advice: read it against the code, fix what you confirm in your own files, and name in your
+hand-back what was found and what you left. If the tool is not there, write "traits not checked".
 
 Emptiness and headers (`docs/standards/idioms.md`, `schema-first.md` SF-10): a command's input, a state or an
 event field that must not be empty says so in its schema (`S.NonEmptyArray`, `S.NonEmptyString`,

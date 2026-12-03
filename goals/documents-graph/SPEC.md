@@ -77,9 +77,12 @@ each of the three carried goals says `from: explorations/ideal-architecture`
 step 6); `decides:` names a goal, a step or a packet and a product decision may leave it out
 ([decision](../../explorations/knowledge-format/decisions/2026-12-03-what-a-decision-may-decide.md), step 8).
 
-Still deferred, each asked when its step is reached: which of the 27 types stay and what each carries (step 4);
-whether the product decisions that link a goal are given `decides:` by a command (step 8, once it prints the
-count).
+The list of types closes at fifteen ([decision](../../explorations/knowledge-format/decisions/2026-12-03-fifteen-document-types.md)), and each type must
+carry what every file of it carries today
+([decision](../../explorations/knowledge-format/decisions/2026-12-03-a-type-carries-what-its-files-carry-today.md), step 4).
+
+Still deferred: whether the product decisions that link a goal are given `decides:` by a command (step 8, once it
+prints the count).
 
 ## Decisions
 

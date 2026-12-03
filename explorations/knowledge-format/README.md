@@ -86,24 +86,28 @@ Seventeen answers, 2026-12-03, each a file in `decisions/`:
 
 ## Open questions
 
-Seven of the deferred questions were answered on 2026-12-03 as the goals began, each a file in `decisions/`:
+Fifteen of the deferred questions were answered on 2026-12-03 as the goals began, each a file in `decisions/`:
 
-- [The frozen log is quoted and re-pinned](decisions/2026-12-03-the-frozen-log-is-quoted-and-re-pinned.md)
-  (`documents-graph` 2).
-- [Our statuses stay as they are](decisions/2026-12-03-our-statuses-stay-as-they-are.md) (`documents-graph` 3).
-- [A carried goal names ideal-architecture](decisions/2026-12-03-a-carried-goal-names-ideal-architecture.md)
-  (`documents-graph` 6).
-- [What a decision may decide](decisions/2026-12-03-what-a-decision-may-decide.md) (`documents-graph` 8).
-- [The freeze covers every decision](decisions/2026-12-03-the-freeze-covers-every-decision.md) and
-  [a superseded decision's state](decisions/2026-12-03-a-superseded-decisions-state.md) (`decisions-frozen` 1).
-- [Who chose is fields on a new decision](decisions/2026-12-03-who-chose-is-fields-on-a-new-decision.md)
-  (`decisions-frozen` 2).
+- `documents-graph`: [the frozen log is quoted and re-pinned](decisions/2026-12-03-the-frozen-log-is-quoted-and-re-pinned.md)
+  (step 2); [our statuses stay as they are](decisions/2026-12-03-our-statuses-stay-as-they-are.md) (step 3);
+  [fifteen document types](decisions/2026-12-03-fifteen-document-types.md) and
+  [a type carries what its files carry today](decisions/2026-12-03-a-type-carries-what-its-files-carry-today.md)
+  (step 4); [a carried goal names ideal-architecture](decisions/2026-12-03-a-carried-goal-names-ideal-architecture.md)
+  (step 6); [what a decision may decide](decisions/2026-12-03-what-a-decision-may-decide.md) (step 8).
+- `decisions-frozen`: [the freeze covers every decision](decisions/2026-12-03-the-freeze-covers-every-decision.md)
+  and [a superseded decision's state](decisions/2026-12-03-a-superseded-decisions-state.md) (step 1);
+  [who chose is fields on a new decision](decisions/2026-12-03-who-chose-is-fields-on-a-new-decision.md) and
+  [the who-chose fields](decisions/2026-12-03-the-who-chose-fields.md) (step 2);
+  [a confirmation is a decision with `confirms:`](decisions/2026-12-03-a-confirmation-is-a-decision-with-confirms.md)
+  (step 3).
+- `terms`: [a term's parts are frontmatter fields](decisions/2026-12-03-a-terms-parts-are-frontmatter-fields.md),
+  [terms relate by `broader` only](decisions/2026-12-03-terms-relate-by-broader-only.md) and
+  [twenty-six working words](decisions/2026-12-03-twenty-six-working-words.md) (step 1);
+  [a term names its vocabulary entry by name](decisions/2026-12-03-a-term-names-its-vocabulary-entry-by-name.md)
+  (step 3).
 
-Still deferred, each Benjamin's when its step is reached: which of the 27 types stay and what each carries
-(`documents-graph` 4); whether the product decisions that link a goal are given `decides:` by a command
-(`documents-graph` 8); the names and shapes of the who-chose fields (`decisions-frozen` 2); how a confirmation is
-recorded (`decisions-frozen` 3); the fields of a `Term`, the wording of each working word, how a term names an ERP
-entry and whether a taxonomy is more than `broader` (`terms` 1 and 3).
+Still deferred, Benjamin's when step 8 of `documents-graph` prints the count: whether the product decisions that
+link a goal are given `decides:` by a command.
 
 ## Trail
 

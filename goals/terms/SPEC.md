@@ -49,9 +49,13 @@ its own packet. No SKOS or other RDF is generated. No single table or module hol
 
 ## Open, Benjamin's
 
-Deferred by [the brief matches](../../explorations/knowledge-format/decisions/2026-12-03-the-brief-matches.md):
-the fields of a `Term` word for word, the wording of each working word, how a term names an ERP entry, and
-whether a taxonomy is more than `broader` (step 1 and step 3).
+Answered on 2026-12-03 as the goals began: a term's parts are the frontmatter fields `title`, `description`,
+`aliases`, `mistake`, `broader` and `section` ([decision](../../explorations/knowledge-format/decisions/2026-12-03-a-terms-parts-are-frontmatter-fields.md));
+terms relate by `broader` only ([decision](../../explorations/knowledge-format/decisions/2026-12-03-terms-relate-by-broader-only.md)); the twenty-six working
+words and the sentence of each ([decision](../../explorations/knowledge-format/decisions/2026-12-03-twenty-six-working-words.md), step 1); a term names its
+entry of the ERP vocabulary by name, and no such term is written until Benjamin asks for one
+([decision](../../explorations/knowledge-format/decisions/2026-12-03-a-term-names-its-vocabulary-entry-by-name.md), step 3). Nothing is deferred; a `broader`
+link between two working words is proposed by the step and accepted by Benjamin.
 
 ## Decisions
 

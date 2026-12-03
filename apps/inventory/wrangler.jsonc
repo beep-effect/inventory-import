@@ -15,7 +15,11 @@
       "database_name": "inventory",
       // Local dev and the tests ignore this id. A deployed database is the stack's (packages/infra), not this file's.
       "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "migrations"
+      "migrations_dir": "migrations",
+      // One folder a migration, drizzle-kit's layout: <14 digits>_<name>/migration.sql. wrangler's ledger names each by
+      // its path under migrations/; `db migrate` records each of the fourteen re-housed ones under both its folder and
+      // its old flat name, so a checkout from before the folders finds each applied too (cli/src/commands/Db).
+      "migrations_pattern": "migrations/*/migration.sql"
     }
   ],
   // The coarse limit in front of sign-in and the model (src/server/AddressLimit.service.ts): 30 in 60 seconds for each key.

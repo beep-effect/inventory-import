@@ -1,7 +1,8 @@
 /**
  * The `db` group run through the app's command line (`Command.runWith`, read through `TestConsole`), for the cases
  * step 2's proof compared: `db migrate` on a fresh state, a second run, a blank secret, a `.dev.vars` with no last
- * line break and a database made by earlier migrations; `db reset`; and `db accounts`. `db migrate`'s decision of
+ * line break and a database made by earlier migrations; the ledger's twin rows, added before anything is applied and
+ * again after (goals/drizzle, step 2); `db reset`; and `db accounts`. `db migrate`'s decision of
  * what to apply. Wrangler is a stand-in that answers from what the test gives it and
  * writes down each run it was asked for, so these show what the command runs, in which order, what it stops on and
  * what it prints, never that wrangler does what its help says (the old script and the command were compared on a real
@@ -19,6 +20,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
@@ -38,10 +40,16 @@ import type { CommandFailed, ToolUnstarted } from "../src/Cli.errors.ts"
 import { ToolExited } from "../src/Cli.errors.ts"
 import { dbCommand } from "../src/commands/Db/Db.command.ts"
 import {
+  addedRows,
+  addedSentence,
   appliedCount,
   appliedSentence,
   earlierMigrationsHint,
+  flatName,
+  folderName,
+  ledgerTwinRows,
   madeByEarlierMigrations,
+  rehousedFolders,
   secretSentence,
   seededSentence,
   withSecret
@@ -54,6 +62,22 @@ const db = cliOf(dbCommand)
 /** What the stand-in wrangler answers: its exit code and what it printed. */
 const answer = (said: ToolAnswer): ToolAnswer => said
 const twoApplied = answer({ code: 0, stdout: "│ 0001_init.sql │ ✅ │\n│ 0002_more.sql │ ✅ │", stderr: "" })
+
+/** What wrangler prints for the ledger's twin rows: the rows it added, or D1's error on a database with no ledger. */
+const addedNone = answer({ code: 0, stdout: '[{"results":[],"success":true,"meta":{"duration":0}}]', stderr: "" })
+const noLedgerYet = answer({
+  code: 1,
+  stdout: '\n{\n  "error": {\n    "text": "no such table: d1_migrations: SQLITE_ERROR"\n  }\n}\n',
+  stderr: ""
+})
+const addedAll = answer({
+  code: 0,
+  stdout: `[{"results":[${A.join(
+    A.map(rehousedFolders, (folder) => `{"name":"${folderName(folder)}"}`),
+    ","
+  )}],"success":true}]`,
+  stderr: ""
+})
 
 /** What a run with a stand-in wrangler did: the runs asked for, what was printed, and how it ended. */
 interface Run {
@@ -114,16 +138,43 @@ const ran = Effect.fn("ran")(
 
 const wrangler = "/modules/wrangler/bin/wrangler.js"
 const isMigrations = (args: ReadonlyArray<string>) => A.contains(args, "migrations")
+const isTwinRows = (args: ReadonlyArray<string>) => A.contains(args, ledgerTwinRows)
+const twinRowsRun = ["bun", wrangler, "d1", "execute", "--json", "--command", ledgerTwinRows, "DB", "--local"]
+const applyRun = ["bun", wrangler, "d1", "migrations", "apply", "DB", "--local"]
+
+/**
+ * Wrangler's answers, with `before` for the ledger's twin rows the first time they are asked for (before anything is
+ * applied) and `after` every time after.
+ */
+const withTwinRows = (input: {
+  readonly answers: (args: ReadonlyArray<string>) => ToolAnswer
+  readonly before: ToolAnswer
+  readonly after?: ToolAnswer
+}) => {
+  const asked = MutableRef.make(0)
+  return (args: ReadonlyArray<string>) => {
+    if (!isTwinRows(args)) return input.answers(args)
+    const first = MutableRef.get(asked) === 0
+    MutableRef.update(asked, (n) => n + 1)
+    return first ? input.before : O.getOrElse(O.fromUndefinedOr(input.after), () => addedNone)
+  }
+}
+
+/** Wrangler's answers, with no twin row added. */
+const withLedger = (answers: (args: ReadonlyArray<string>) => ToolAnswer) =>
+  withTwinRows({ answers, before: addedNone })
 
 describe("db migrate", () => {
   it.effect("applies the migrations, then each seed, then writes a secret into a .dev.vars that has none", () =>
     ran({
       devVars: O.none(),
-      answers: (args) => (isMigrations(args) ? twoApplied : answer({ code: 0, stdout: "", stderr: "" }))
+      answers: withLedger((args) => (isMigrations(args) ? twoApplied : answer({ code: 0, stdout: "", stderr: "" })))
     }).pipe(
       Effect.map((run) => {
         expect(run.runs).toEqual([
-          ["bun", wrangler, "d1", "migrations", "apply", "DB", "--local"],
+          twinRowsRun,
+          applyRun,
+          twinRowsRun,
           ["bun", wrangler, "d1", "execute", "--file", "seeds/organizations.sql", "DB", "--local"],
           ["bun", wrangler, "d1", "execute", "--file", "seeds/accounts.sql", "DB", "--local"]
         ])
@@ -139,10 +190,11 @@ describe("db migrate", () => {
   it.effect("keeps a secret already there, and says the database is up to date when nothing was applied", () =>
     ran({
       devVars: O.some("BETTER_AUTH_SECRET=kept\n"),
-      answers: (args) =>
+      answers: withLedger((args) =>
         isMigrations(args)
           ? answer({ code: 0, stdout: "✅ No migrations to apply!", stderr: "" })
           : answer({ code: 0, stdout: "", stderr: "" })
+      )
     }).pipe(
       Effect.map((run) => {
         expect(run.out).toEqual([appliedSentence(0), seededSentence])
@@ -154,11 +206,12 @@ describe("db migrate", () => {
   it.effect("stops on wrangler's refusal, applies no seed, and names db:reset for a database made earlier", () =>
     ran({
       devVars: O.none(),
-      answers: () =>
+      answers: withLedger(() =>
         answer({ code: 1, stdout: "Migrations to be applied: 0009\n", stderr: "table item already exists\n" })
+      )
     }).pipe(
       Effect.map((run) => {
-        expect(A.length(run.runs)).toBe(1)
+        expect(A.length(run.runs)).toBe(2)
         expect(run.out).toEqual([])
         expect(run.err).toBe(`Migrations to be applied: 0009\ntable item already exists\n${earlierMigrationsHint}`)
         expect(run.result).toEqual(Result.fail(ToolExited.make({ tool: "wrangler", code: 1 })))
@@ -170,11 +223,12 @@ describe("db migrate", () => {
   it.effect("stops on a seed wrangler refused, with wrangler's own exit code and no db:reset hint", () =>
     ran({
       devVars: O.none(),
-      answers: (args) =>
+      answers: withLedger((args) =>
         isMigrations(args) ? twoApplied : answer({ code: 7, stdout: "", stderr: "no such table: organization\n" })
+      )
     }).pipe(
       Effect.map((run) => {
-        expect(A.length(run.runs)).toBe(2)
+        expect(A.length(run.runs)).toBe(4)
         expect(run.out).toEqual([appliedSentence(2)])
         expect(run.err).toBe("no such table: organization\n")
         expect(run.result).toEqual(Result.fail(ToolExited.make({ tool: "wrangler", code: 7 })))
@@ -183,8 +237,90 @@ describe("db migrate", () => {
   )
 })
 
-const quiet = (args: ReadonlyArray<string>) =>
+const quiet = withLedger((args: ReadonlyArray<string>) =>
   isMigrations(args) ? twoApplied : answer({ code: 0, stdout: "", stderr: "" })
+)
+
+/** Twin rows wrangler added, each by the name it added. */
+const added = (names: ReadonlyArray<string>): ToolAnswer =>
+  answer({
+    code: 0,
+    stdout: `[{"results":[${A.join(
+      A.map(names, (name) => `{"name":"${name}"}`),
+      ","
+    )}],"success":true}]`,
+    stderr: ""
+  })
+
+describe("db migrate, the local ledger's twin rows", () => {
+  it.effect("adds the twin rows before it applies anything and again after, and says how many each time", () =>
+    ran({
+      devVars: O.some("BETTER_AUTH_SECRET=kept\n"),
+      answers: withTwinRows({
+        answers: quiet,
+        before: addedAll,
+        after: added(A.map(A.drop(rehousedFolders, 12), flatName))
+      })
+    }).pipe(
+      Effect.map((run) => {
+        expect(A.take(run.runs, 3)).toEqual([twinRowsRun, applyRun, twinRowsRun])
+        expect(run.out).toEqual([addedSentence(14), appliedSentence(2), addedSentence(2), seededSentence])
+        expect(run.result).toEqual(Result.succeed(undefined))
+      })
+    )
+  )
+
+  it.effect("goes on with nothing to say on a fresh database, where wrangler has made no ledger yet", () =>
+    ran({
+      devVars: O.some("BETTER_AUTH_SECRET=kept\n"),
+      answers: withTwinRows({ answers: quiet, before: noLedgerYet })
+    }).pipe(
+      Effect.map((run) => {
+        expect(A.length(run.runs)).toBe(5)
+        expect(run.out).toEqual([appliedSentence(2), seededSentence])
+        expect(run.err).toBe("")
+        expect(run.result).toEqual(Result.succeed(undefined))
+      })
+    )
+  )
+
+  it.effect("stops before applying anything when wrangler refuses the twin rows for another reason", () =>
+    ran({
+      devVars: O.none(),
+      answers: withTwinRows({
+        answers: quiet,
+        before: answer({ code: 1, stdout: '{"error":{"text":"database is locked"}}', stderr: "x\n" })
+      })
+    }).pipe(
+      Effect.map((run) => {
+        expect(run.runs).toEqual([twinRowsRun])
+        expect(run.out).toEqual([])
+        expect(run.err).toBe('{"error":{"text":"database is locked"}}x\n')
+        expect(run.result).toEqual(Result.fail(ToolExited.make({ tool: "wrangler", code: 1 })))
+        assertNone(run.devVars)
+      })
+    )
+  )
+
+  it.effect("stops before the seeds when wrangler refuses the twin rows after applying", () =>
+    ran({
+      devVars: O.none(),
+      answers: withTwinRows({
+        answers: quiet,
+        before: addedNone,
+        after: answer({ code: 1, stdout: '{"error":{"text":"database is locked"}}', stderr: "" })
+      })
+    }).pipe(
+      Effect.map((run) => {
+        expect(run.runs).toEqual([twinRowsRun, applyRun, twinRowsRun])
+        expect(run.out).toEqual([appliedSentence(2)])
+        expect(run.err).toBe('{"error":{"text":"database is locked"}}')
+        expect(run.result).toEqual(Result.fail(ToolExited.make({ tool: "wrangler", code: 1 })))
+        assertNone(run.devVars)
+      })
+    )
+  )
+})
 
 describe("db migrate, its development secret", () => {
   it.effect("writes .dev.vars for its owner alone", () =>
@@ -229,7 +365,9 @@ describe("db reset", () => {
       Effect.map((run) => {
         expect(run.stateLeft).toBe(false)
         expect(run.runs).toEqual([
-          ["bun", wrangler, "d1", "migrations", "apply", "DB", "--local"],
+          twinRowsRun,
+          applyRun,
+          twinRowsRun,
           ["bun", wrangler, "d1", "execute", "--file", "seeds/organizations.sql", "DB", "--local"],
           ["bun", wrangler, "d1", "execute", "--file", "seeds/accounts.sql", "DB", "--local"]
         ])
@@ -278,6 +416,54 @@ describe("db migrate's rules", () => {
   it("counts the migrations wrangler marked applied, and none when it had none to apply", () => {
     expect(appliedCount(twoApplied.stdout)).toBe(2)
     expect(appliedCount("✅ No migrations to apply!")).toBe(0)
+    // wrangler prints its table again after each migration, the ones applied so far marked again: each counts once.
+    expect(
+      appliedCount(
+        "│ a/migration.sql │ ✅     │\n│ b/migration.sql │ 🕒️    │\n│ a/migration.sql │ ✅     │\n│ b/migration.sql │ ✅     │"
+      )
+    ).toBe(2)
+  })
+
+  it("adds the missing twin of each of the fourteen pairs' rows, either way, with its applied time", () => {
+    expect(A.length(rehousedFolders)).toBe(14)
+    expect(flatName("20261118191225_0001_init")).toBe("0001_init.sql")
+    expect(folderName("20261118191225_0001_init")).toBe("20261118191225_0001_init/migration.sql")
+    expect(
+      Str.startsWith(
+        "WITH pair(flat, folder) AS (VALUES ('0001_init.sql', '20261118191225_0001_init/migration.sql'), " +
+          "('0002_column_moves.sql', '20261120112313_0002_column_moves/migration.sql'), "
+      )(ledgerTwinRows)
+    ).toBe(true)
+    expect(
+      Str.endsWith(
+        "('0014_import_batch_rows.sql', '20261201022556_0014_import_batch_rows/migration.sql')), twin(name, " +
+          "applied_at, source_id) AS (SELECT CASE ledger.name WHEN pair.flat THEN pair.folder ELSE pair.flat END, " +
+          "ledger.applied_at, ledger.id FROM pair JOIN d1_migrations AS ledger ON ledger.name IN (pair.flat, " +
+          "pair.folder)) INSERT INTO d1_migrations (name, applied_at) SELECT twin.name, twin.applied_at FROM twin " +
+          "WHERE twin.name NOT IN (SELECT name FROM d1_migrations) ORDER BY twin.source_id RETURNING name"
+      )(ledgerTwinRows)
+    ).toBe(true)
+    expect(Str.includes("UPDATE")(ledgerTwinRows)).toBe(false)
+    expect(Str.includes("DELETE")(ledgerTwinRows)).toBe(false)
+  })
+
+  it.effect(
+    "names the re-housed folders as migrations/ holds them, oldest first",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, FileSystem.FileSystem | Path.Path> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const folder = yield* path.fromFileUrl(new URL("../../migrations", import.meta.url)).pipe(Effect.orDie)
+      const listed = yield* fs.readDirectory(folder).pipe(Effect.orDie)
+      expect(A.take(A.sort(listed, Order.String), 14)).toEqual(rehousedFolders)
+    }, built(NodeServices.layer))
+  )
+
+  it("reads how many twin rows were added, none on a database with no ledger, and nothing from a refusal", () => {
+    expect(addedRows(addedAll.stdout)).toEqual(O.some(14))
+    expect(addedRows(addedNone.stdout)).toEqual(O.some(0))
+    expect(addedRows(noLedgerYet.stdout)).toEqual(O.some(0))
+    assertNone(addedRows('{"error":{"text":"database is locked"}}'))
+    assertNone(addedRows("✘ [ERROR] something wrangler said"))
   })
 
   it("knows a database made by an earlier set of migrations from wrangler's words", () => {

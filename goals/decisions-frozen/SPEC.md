@@ -66,8 +66,10 @@ decision superseded whole reads `state: superseded` and one superseded in part s
 the options, the recommendation and the answer are fields a new decision must carry
 ([decision](../../explorations/knowledge-format/decisions/2026-12-03-who-chose-is-fields-on-a-new-decision.md)).
 
-Still deferred: the names and shapes of those fields (step 2); how Benjamin's confirmation of a delegated choice
-is recorded (step 3).
+The fields are `chose`, `asked`, `options`, `recommended` and `answer`
+([decision](../../explorations/knowledge-format/decisions/2026-12-03-the-who-chose-fields.md), step 2), and Benjamin's confirmation of a delegated choice is
+a new decision with `confirms:` ([decision](../../explorations/knowledge-format/decisions/2026-12-03-a-confirmation-is-a-decision-with-confirms.md), step 3).
+Nothing is deferred.
 
 ## Decisions
 

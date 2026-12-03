@@ -1,0 +1,146 @@
+{
+  "package": "@inventory/catalog-contract",
+  "commit": "79d29c24",
+  "modules": [
+    {
+      "moduleName": "Staging/values/FileProblem.value",
+      "short": "What can be wrong with a file as a whole, said for the person.",
+      "apis": [
+        {
+          "id": "@inventory/catalog-contract/Staging/values/FileProblem.value#fileProblemTitle",
+          "kind": "const",
+          "moduleName": "Staging/values/FileProblem.value",
+          "apiName": "fileProblemTitle",
+          "signature": "export const fileProblemTitle: {\n  (noun: string): (kind: FileProblemKind) => string\n  (kind: FileProblemKind, noun: string): string\n}",
+          "source": { "file": "packages/catalog/contract/src/Staging/values/FileProblem.value.ts", "range": [73, 78] },
+          "description": {
+            "short": "The heading the screen gives each kind of file problem, with what a row of the file is called on that screen.",
+            "whenToUse": "Use when a screen that asks for a file shows a `FileProblem` and needs its heading in that screen's own word for a row.",
+            "details": "`noun` is the screen's word for one row of the file, plural: `\"items\"` on the item import, `\"invoices\"` on an invoice import. Only the `empty` kind uses it; every other kind takes its heading from `fileProblemTitles`.\n\nThe sentences under the heading are the problem's own (`problem` and `todo`), never this function's.",
+            "gotchas": "The word belongs to the screen, never to the file: passing the file's name as `noun` gives \"This file has no stock.xlsx\"."
+          },
+          "examples": [
+            {
+              "title": "Heading an empty file on the item import",
+              "body": null,
+              "code": "import { fileProblemTitle } from \"@inventory/catalog-contract/Staging/values/FileProblem.value\"\n\nfileProblemTitle(\"empty\", \"items\") // \"This file has no items\"\nfileProblemTitle(\"tooLarge\", \"items\") // \"This file is too large\""
+            }
+          ],
+          "overloads": [
+            {
+              "form": "data-last",
+              "signature": "(noun: string): (kind: FileProblemKind) => string",
+              "short": "Takes the screen's word first and returns the heading for any kind, for a `pipe`.",
+              "example": {
+                "title": "In a pipe",
+                "body": null,
+                "code": "import { pipe } from \"effect/Function\"\n\npipe(\"empty\", fileProblemTitle(\"invoices\")) // \"This file has no invoices\""
+              }
+            },
+            {
+              "form": "data-first",
+              "signature": "(kind: FileProblemKind, noun: string): string",
+              "short": "Takes the kind and the screen's word together.",
+              "example": {
+                "title": "Called directly",
+                "body": null,
+                "code": "fileProblemTitle(\"noHeaderRow\", \"items\") // \"No column names found\""
+              }
+            }
+          ],
+          "tags": { "category": "rules", "since": null, "stability": "stable", "deprecated": null, "default": null },
+          "see": [
+            {
+              "text": "{@link fileProblemTitles} the headings that need no noun",
+              "links": [
+                {
+                  "target": "fileProblemTitles",
+                  "text": "the headings that need no noun",
+                  "resolution": {
+                    "_tag": "Resolved",
+                    "apiId": "@inventory/catalog-contract/Staging/values/FileProblem.value#fileProblemTitles",
+                    "apiFqn": "FileProblem.fileProblemTitles"
+                  }
+                }
+              ]
+            },
+            {
+              "text": "{@link FileProblemKind} the kinds",
+              "links": [
+                {
+                  "target": "FileProblemKind",
+                  "text": "the kinds",
+                  "resolution": {
+                    "_tag": "Resolved",
+                    "apiId": "@inventory/catalog-contract/Staging/values/FileProblem.value#FileProblemKind",
+                    "apiFqn": "FileProblem.FileProblemKind"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "@inventory/catalog-contract/Staging/values/FileProblem.value#fileProblemTitles",
+          "kind": "const",
+          "moduleName": "Staging/values/FileProblem.value",
+          "apiName": "fileProblemTitles",
+          "signature": "export const fileProblemTitles: Readonly<Record<FileProblemKind, string>>",
+          "source": { "file": "packages/catalog/contract/src/Staging/values/FileProblem.value.ts", "range": [80, 88] },
+          "description": {
+            "short": "The headings with no screen's noun: \"rows\" stands for what a row is.",
+            "whenToUse": null,
+            "details": null,
+            "gotchas": null
+          },
+          "examples": [],
+          "overloads": [],
+          "tags": { "category": "rules", "since": null, "stability": "stable", "deprecated": null, "default": null },
+          "see": []
+        },
+        {
+          "id": "@inventory/catalog-contract/Staging/values/FileProblem.value#FileProblemKind",
+          "kind": "const",
+          "moduleName": "Staging/values/FileProblem.value",
+          "apiName": "FileProblemKind",
+          "signature": "export const FileProblemKind: LiteralKit<[\"wrongType\", \"empty\", \"noHeaderRow\", \"tooLarge\", \"unreadable\", \"incomplete\"]>",
+          "source": { "file": "packages/catalog/contract/src/Staging/values/FileProblem.value.ts", "range": [22, 29] },
+          "description": {
+            "short": "The ways a file can be wrong as a whole.",
+            "whenToUse": null,
+            "details": "`wrongType`: not a .csv or .xlsx, whatever its name says. `empty`: no values, or column names with no rows under them. `noHeaderRow`: no row reads as column names. `tooLarge`: over a limit. `unreadable`: damaged, cut short, or locked with a password. `incomplete`: part of it did not reach the server whole.",
+            "gotchas": null
+          },
+          "examples": [],
+          "overloads": [],
+          "tags": { "category": "schemas", "since": null, "stability": "stable", "deprecated": null, "default": null },
+          "see": []
+        }
+      ]
+    },
+    {
+      "moduleName": "Import/values/SavedDecisions.value",
+      "short": "Every row's decision by row id, and the reader of one row's decision in it.",
+      "apis": [
+        {
+          "id": "@inventory/catalog-contract/Import/values/SavedDecisions.value#decisionOfRow",
+          "kind": "const",
+          "moduleName": "Import/values/SavedDecisions.value",
+          "apiName": "decisionOfRow",
+          "signature": "export const decisionOfRow: {\n  (rowId: string): (decisions: SavedDecisions) => RowDecision\n  (decisions: SavedDecisions, rowId: string): RowDecision\n}",
+          "source": { "file": "packages/catalog/contract/src/Import/values/SavedDecisions.value.ts", "range": [33, 38] },
+          "description": {
+            "short": "A row's decision in a draft: a row the draft does not name has decided nothing.",
+            "whenToUse": null,
+            "details": null,
+            "gotchas": null
+          },
+          "examples": [],
+          "overloads": [],
+          "tags": { "category": "rules", "since": null, "stability": "stable", "deprecated": null, "default": null },
+          "see": []
+        }
+      ]
+    }
+  ]
+}

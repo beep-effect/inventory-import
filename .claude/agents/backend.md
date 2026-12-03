@@ -34,8 +34,9 @@ Items example, each step of it in `docs/building.md`, "Adding a feature: follow 
 4. Handler: `packages/catalog/domain/src/Item/Items.handler.ts`; the group Layer is built in
    `src/server/App.handlers.ts`.
 
-A field that is stored also needs its column: a new file in `migrations/`, the next number in filename order
-(`0008_item_checks.sql` is the shape), and the statement that writes it in the host package. A test goes in the
+A field that is stored also needs its column: a new folder in `migrations/`, `<UTC time, 14 digits>_<snake_case
+name>/migration.sql`, sorting after the last one (`20261123060612_0008_item_checks` is the shape), never an edit to
+one already there, and the statement that writes it in the host package. A test goes in the
 `test/` folder of the package whose rule it shows.
 
 Do not start from a handler. When the Schemas and the contract are already
@@ -122,6 +123,9 @@ concurrency you mean) on every `Effect.forEach` and `Effect.all`. `bun run check
 - After each file: `bun run typecheck`. It takes a second or two. Run it bare, never through `head` or `tail`: the
   exit status has to show.
 - Before you hand back: `bun run check`, bare. It runs the fast tests; `bun run check:full` adds the slow ones.
+- Before you commit TypeScript: call `check_traits` (the `traits` MCP server, `docs/standards/traits.md`) on the
+  files you changed. A finding is advice: read it against the code, fix what you confirm in your own files, and name
+  in your hand-back what was found and what you left. If the tool is not there, write "traits not checked".
 - Format only your own files: `bun run format -- <the files you changed>`. A bare `bun run format` rewrites the
   files other agents are editing. Check: `git status` after it lists only files your brief gave you.
 - Tests: for rules where a wrong result hurts the person (a count, a total, a match, a
