@@ -30,7 +30,7 @@ export const AccessReason = S.TaggedUnion({
   AgentRole: { agent: S.String, maxRole: Role, required: Role },
   NeedsEditor: { organization: S.String },
   FinishUpload: { organization: S.String }
-})
+}).pipe($I.annotate("AccessReason", { description: "The access decision explained to the person making the request" }))
 export type AccessReason = typeof AccessReason.Type
 export declare namespace AccessReason {
   export type Encoded =

@@ -48,7 +48,7 @@ export const loadChunk = <A>(load: ChunkLoad<A>): Effect.Effect<A, ChunkNotLoade
  * dropped: nothing is lost, the place that uses it says so when it asks (`LazyScreen`, `loadChunk`), and no rejection
  * goes unhandled.
  *
- * @example prefetchChunk(() => import("./ReviewStep.screen.tsx"))
+ * @example prefetchChunk(loadReview)
  */
 export const prefetchChunk = <A>(load: ChunkLoad<A>): void => {
   pageRuntime().runFork(

@@ -21,7 +21,7 @@ import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredCh
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 
-import { takenPartsSentence } from "../TakeBack.rules.ts"
+import { takenPartsSentence } from "../Review/TakeBack.rules.ts"
 import type { RowDecision } from "./Draft.state.ts"
 import { sameDecision } from "./Draft.state.ts"
 import type { LineShown } from "./DraftHolds.rules.ts"

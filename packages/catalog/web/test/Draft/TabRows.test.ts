@@ -37,7 +37,7 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { noticeSentence } from "@inventory/catalog-web/Notices/Notices.rules"
 import { noticesFromText } from "@inventory/catalog-web/Notices/values/NoticesKept.value"
-import type * as ReviewDraft from "@inventory/catalog-web/ReviewDraft.atoms"
+import type * as ReviewDraft from "@inventory/catalog-web/Review/ReviewDraft.atoms"
 import { holdLock } from "@inventory/client/Locks.browser"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -210,8 +210,8 @@ const tab: {
               catch: notLoaded("@inventory/catalog-web/Draft/Leaving.atoms")
             }),
             Effect.tryPromise({
-              try: () => import("@inventory/catalog-web/ReviewDraft.atoms"),
-              catch: notLoaded("@inventory/catalog-web/ReviewDraft.atoms")
+              try: () => import("@inventory/catalog-web/Review/ReviewDraft.atoms"),
+              catch: notLoaded("@inventory/catalog-web/Review/ReviewDraft.atoms")
             }),
             Effect.tryPromise({
               try: () => import("@inventory/catalog-web/Import/Imports.atoms"),
@@ -300,18 +300,18 @@ const tab: {
             open: (id: ImportId) => {
               registry.set(importView.importViewOf(id), view(id))
               registry.mount(importView.importViewShownOf(id))
-              registry.mount(review.reviewLocal(id))
-              return registry.mount(review.followDraft(id))
+              registry.mount(review.reviewLocalOf(id))
+              return registry.mount(review.followDraftOf(id))
             },
             decide: dual(3, (id: ImportId, rowId: string, to: typeof out): void =>
               registry.set(
-                review.draftEvents(id),
+                review.draftEventsOf(id),
                 machine.DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(to) } })
               )
             ),
             /** The lines above the review, each row's: its sides, as decision and whether this tab's, and theirs. */
             lines: (id: ImportId) =>
-              R.map(registry.get(review.reviewLines(id)), (line) => ({
+              R.map(registry.get(review.reviewLinesOf(id)), (line) => ({
                 sides: A.map(line.sides, (side) => [side.decision, side.here] as const),
                 going: line.going,
                 theirs: line.theirs
@@ -538,7 +538,7 @@ describe("two tabs of one person", () => {
       yield* settle
       result.open(id)
       yield* settle
-      expect(result.registry.get(result.review.rowsLeftOver(id))).toEqual(
+      expect(result.registry.get(result.review.rowsLeftOverOf(id))).toEqual(
         O.some({ rows: { "row-7": O.some(out) }, beside: {}, theirs: {} })
       )
     })
@@ -693,7 +693,7 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
       back.open(id)
       yield* settle
       const own = A.filter(R.keys(entriesOf(id)), (key) => Str.endsWith(back.id)(key))
-      expect([back.saves, back.lines(id), back.registry.get(back.review.rowsNotSaved(id)), own]).toEqual([
+      expect([back.saves, back.lines(id), back.registry.get(back.review.rowsNotSavedOf(id)), own]).toEqual([
         [],
         {},
         0,
@@ -744,7 +744,7 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
       const all = [...taker.saves, ...back.saves]
       expect(A.map(all, (save) => R.keys(save.set))).toEqual([["row-2"]])
       // The taker's, here: the tab that loaded keeps its id, has nothing of the row, and says so.
-      expect([taker.saves.length, back.id, back.registry.get(back.review.rowsNotSaved(id)), back.says()]).toEqual([
+      expect([taker.saves.length, back.id, back.registry.get(back.review.rowsNotSavedOf(id)), back.says()]).toEqual([
         1,
         discarded.id,
         0,

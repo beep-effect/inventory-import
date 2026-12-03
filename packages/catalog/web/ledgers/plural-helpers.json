@@ -6,8 +6,20 @@
   "packages/catalog/web/src/Match/MatchStep.screen.tsx": 1,
   "packages/catalog/web/src/Reading/Csv.rules.ts": 2,
   "packages/catalog/web/src/Reading/Xlsx.rules.ts": 5,
-  "packages/catalog/web/src/ResultStep.screen.tsx": 11,
-  "packages/catalog/web/src/ReviewStep.screen.tsx": 2,
+  "packages/catalog/web/src/Result/ResultStep.rules.ts": {
+    "places": 1,
+    "from": ["packages/catalog/web/src/ResultStep.screen.tsx"]
+  },
+  "packages/catalog/web/src/Result/ResultStep.screen.tsx": 10,
+  "packages/catalog/web/src/Review/MatchTakeBacks.component.tsx": {
+    "places": 1,
+    "from": ["packages/catalog/web/src/ReviewStep.screen.tsx"]
+  },
+  "packages/catalog/web/src/Review/ReaderWarnings.component.tsx": {
+    "places": 1,
+    "from": ["packages/catalog/web/src/ReviewStep.screen.tsx"]
+  },
+  "packages/catalog/web/src/Review/WhyFlagged.component.tsx": 1,
   "packages/catalog/web/src/Upload/SheetChooser.component.tsx": {
     "places": 1,
     "from": ["packages/catalog/web/src/internal/SheetChooser.tsx"]
@@ -20,7 +32,6 @@
     "places": 3,
     "from": ["packages/catalog/web/src/UploadStep.screen.tsx"]
   },
-  "packages/catalog/web/src/internal/WhyFlagged.tsx": 1,
   "packages/catalog/web/test/Reading/readerWarnings.test.ts": 2,
-  "packages/catalog/web/test/reviewParity.test.ts": 1
+  "packages/catalog/web/test/Review/reviewParity.test.ts": 1
 }

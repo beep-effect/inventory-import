@@ -36,15 +36,15 @@ import { takeBackSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
 import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { heldBackSentence } from "@inventory/catalog-web/Import/ImportWords.rules"
 import {
-  acceptsWords,
-  confirmHeldBack,
-  draftEvents,
-  followDraft,
-  reviewLocal,
-  shownDecisions,
-  takeBacksNamed
-} from "@inventory/catalog-web/ReviewDraft.atoms"
-import { takenPartsSentence } from "@inventory/catalog-web/TakeBack.rules"
+  confirmHeldBackOf,
+  draftEventsOf,
+  followDraftOf,
+  reviewLocalOf,
+  shownDecisionsOf,
+  takeBacksNamedOf
+} from "@inventory/catalog-web/Review/ReviewDraft.atoms"
+import { acceptsSentence } from "@inventory/catalog-web/Review/ReviewDraft.rules"
+import { takenPartsSentence } from "@inventory/catalog-web/Review/TakeBack.rules"
 import { settle, testTime } from "@inventory/client/TestWorld"
 
 import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
@@ -127,12 +127,12 @@ const worldOn = (options: {
     Effect.map((registry) => {
       registry.set(importViewOf(id), viewAt({ id, revision: 10, ...parts }))
       registry.mount(importViewShownOf(id))
-      registry.mount(reviewLocal(id))
-      registry.mount(followDraft(id))
-      const happened = (event: DraftEvent) => registry.set(draftEvents(id), event)
+      registry.mount(reviewLocalOf(id))
+      registry.mount(followDraftOf(id))
+      const happened = (event: DraftEvent) => registry.set(draftEventsOf(id), event)
       const shownHere = (): SavedDecisions => {
-        const expectedSome1 = registry.get(shownDecisions(id))
-        assertTrue(O.isSome(expectedSome1), "expected registry.get(shownDecisions(id))")
+        const expectedSome1 = registry.get(shownDecisionsOf(id))
+        assertTrue(O.isSome(expectedSome1), "expected registry.get(shownDecisionsOf(id))")
         return expectedSome1.value
       }
       return { registry, saves, confirms, happened, shownHere }
@@ -209,10 +209,10 @@ describe("a Replace and a Keep-stored taken back because another column than the
       expect(page.said).toEqual([
         "2 decisions were taken back: A column was matched again after you decided: the keep-or-replace on row 7 (Unit cost matched again); the keep-or-replace on row 9 (Unit cost matched again). Each row shows what it reads now, to decide again."
       ])
-      const expectedSome2 = t.registry.get(confirmHeldBack(id))
-      assertTrue(O.isSome(expectedSome2), "expected t.registry.get(confirmHeldBack(id))")
+      const expectedSome2 = t.registry.get(confirmHeldBackOf(id))
+      assertTrue(O.isSome(expectedSome2), "expected t.registry.get(confirmHeldBackOf(id))")
       const why = expectedSome2.value
-      expect(heldBackSentence({ why, accepts: acceptsWords(why.accepts) })).toBe(
+      expect(heldBackSentence({ why, accepts: acceptsSentence(why.accepts) })).toBe(
         "Nothing was imported: the import changed while you were reviewing. A column was matched again after you decided, so those decisions were taken back: the keep-or-replace on row 7 (Unit cost matched again); the keep-or-replace on row 9 (Unit cost matched again). The review and its totals below show the import as it is now. Check them, then import again."
       )
       expect(t.shownHere()).toEqual({})
@@ -224,9 +224,9 @@ describe("a Replace and a Keep-stored taken back because another column than the
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(93)
       const t = yield* world({ id, parts: { takenBack } })
-      t.registry.mount(takeBacksNamed(id))
+      t.registry.mount(takeBacksNamedOf(id))
       yield* settle
-      expect(A.map(t.registry.get(takeBacksNamed(id)), takeBackSentence)).toEqual([
+      expect(A.map(t.registry.get(takeBacksNamedOf(id)), takeBackSentence)).toEqual([
         "Marcus matched Unit cost again: 2 keep-or-replace answers were taken back, on rows 7 and 9."
       ])
     })

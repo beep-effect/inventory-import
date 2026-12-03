@@ -29,7 +29,8 @@ import { importId, registryOnTestClock, registryStart, viewAt } from "../support
 import { memberOf, memberStart, sessionStandIn } from "../support/session.ts"
 
 vi.mock("sonner", () => ({ toast: vi.fn() }))
-vi.mock("../../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => null }))
+const loadedReview = vi.hoisted(() => vi.fn(() => ({ ReviewStep: () => null })))
+vi.mock("../../src/Review/ReviewStep.screen.tsx", loadedReview)
 
 class Reader {
   readonly onmessage: ((event: { readonly data: ReadMessage }) => void) | null = null
@@ -167,6 +168,8 @@ describe("staging an upload", () => {
       yield* advanceToRetry({ delay: 400, attempts, stage: "finish", before: 1 })
       yield* advanceToRetry({ delay: 800, attempts, stage: "finish", before: 2 })
       expect(ended).toEqual([UploadEnd.cases.Arrived.make({})])
+      yield* Effect.promise(() => vi.dynamicImportSettled())
+      expect(loadedReview).toHaveBeenCalledOnce()
       expect(discards).toEqual([])
     })
   )

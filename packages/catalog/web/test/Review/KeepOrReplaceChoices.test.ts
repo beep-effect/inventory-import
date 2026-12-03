@@ -13,7 +13,7 @@ import * as O from "effect/Option"
 import { ComparedValue } from "@inventory/catalog-contract/Import/values/ComparedValue.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { Problem, StoredDifference } from "@inventory/catalog-domain/Review/Review.rules"
-import { toRegionProblem } from "@inventory/catalog-web/ImportReview"
+import { toRegionProblem } from "@inventory/catalog-web/Review/ImportReview.rules"
 import { Choice } from "@inventory/review/Region/values/Choice.value"
 
 const changed = Problem.make({

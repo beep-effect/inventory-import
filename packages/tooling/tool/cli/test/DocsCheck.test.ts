@@ -29,6 +29,7 @@ import { helpTreeOf } from "@beep/cli-help/Walk"
 import { example } from "../src/Door.data.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { docsCommand } from "../src/commands/Docs/Docs.command.ts"
+import { glossaryPage } from "../src/commands/Docs/Glossary.rules.ts"
 import { kindGuides } from "../src/commands/Laws/KindGuides.data.ts"
 import { lawsCommand } from "../src/commands/Laws/Laws.command.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
@@ -66,6 +67,7 @@ const copies: Tree = R.fromEntries(
 
 /** A tree every part of `docs check` passes. */
 const passing: Tree = {
+  "docs/glossary.md": glossaryPage([]),
   ...copies,
   "package.json": json({
     name: "root",
@@ -160,6 +162,13 @@ const firstLines = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.map(lines, (line) => A.headNonEmpty(Str.split("\n")(line)))
 
 describe("docs check, whole", () => {
+  it.effect("rejects an edited generated glossary through the public check", () =>
+    Effect.map(run({ "docs/glossary.md": (page) => page + "Extra.\n" }), ({ passed, err }) => {
+      expect(passed).toBe(false)
+      expect(A.join(err, "\n")).toContain("docs/glossary.md is stale")
+    })
+  )
+
   it.effect(
     "passes a tree every part holds, each part saying so, the corpus, OKF and the types last",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
@@ -174,6 +183,7 @@ describe("docs check, whole", () => {
         "docs:check OK  the plans were not compared with main",
         "docs:check OK  docs/commands.md is what the CLIs' help",
         "docs:check OK  the help of 4 CLIs is whole",
+        "docs:check OK  docs/glossary.md is current, 0 terms",
         "docs:check OK  docs/map.md is what the kinds",
         "docs:check OK  the 0 items of docs/laws.md's 0 lists",
         "docs:check OK  the 1 numbered rules of 1 standards"
@@ -182,8 +192,8 @@ describe("docs check, whole", () => {
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
       expect(A.takeRight(out, 11)).toEqual([
-        "docs:check OK  the frontmatter of 16 documents is a YAML mapping or absent, and their 64 links into the repository each name a path that is there",
-        "docs:check OK  16 documents held to OKF 0.3: 8 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
+        "docs:check OK  the frontmatter of 17 documents is a YAML mapping or absent, and their 64 links into the repository each name a path that is there",
+        "docs:check OK  17 documents held to OKF 0.3: 9 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
         "field links  about: 0 values, 0 resolved",
         "field links  carriedFrom: 0 values, 0 resolved",
@@ -192,7 +202,7 @@ describe("docs check, whole", () => {
         "field links  superseded_by: 0 values, 0 resolved",
         "field links  confirms: 0 values, 0 resolved",
         "field links  broader: 0 values, 0 resolved",
-        "docs:check OK  11 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 0 Glossary, 0 Term"
+        "docs:check OK  12 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 1 Glossary, 0 Term"
       ])
     })
   )
@@ -455,7 +465,7 @@ describe("docs check, whole", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
       const { passed, out, err } = yield* run({ "goals/h/NOTES.md": "---\ntitle: A goal's notes\n---\n" })
       expect(passed).toBe(false)
-      expect(A.some(out, Str.startsWith("docs:check OK  the frontmatter of 17 documents"))).toBe(true)
+      expect(A.some(out, Str.startsWith("docs:check OK  the frontmatter of 18 documents"))).toBe(true)
       expect(firstLines(err)).toEqual([
         "docs:check FAIL  goals/h/NOTES.md:1 has no `type`. Every document's frontmatter names its kind in words,"
       ])
@@ -471,7 +481,7 @@ describe("docs check, whole", () => {
           "---\ntype: Goal\ntitle: G\ndescription: A goal.\nstatus: active\nfrom: explorations/e\nowner: B\n---\n"
       })
       expect(passed).toBe(false)
-      expect(A.some(out, Str.startsWith("docs:check OK  17 documents held to OKF 0.3"))).toBe(true)
+      expect(A.some(out, Str.startsWith("docs:check OK  18 documents held to OKF 0.3"))).toBe(true)
       expect(firstLines(err)).toEqual([
         "docs:check FAIL  goals/g/SPEC.md:7 gives a Goal the key `owner`, which the type does not declare: a Goal carries",
         'docs:check FAIL  goals/h/NOTES.md:2 gives `type` "Notes", which no schema declares. A document\'s type is one of'

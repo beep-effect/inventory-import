@@ -37,17 +37,17 @@ import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
 import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import {
-  confirmHeldBack,
-  confirmingImport,
-  draftEvents,
-  draftOf,
-  followDraft,
-  reviewLocal,
-  shownDecisions
-} from "@inventory/catalog-web/ReviewDraft.atoms"
+  confirmHeldBackOf,
+  confirmingImportOf,
+  draftEventsOf,
+  followDraftOf,
+  reviewLocalOf,
+  shownDecisionsOf
+} from "@inventory/catalog-web/Review/ReviewDraft.atoms"
 import { settle, testTime } from "@inventory/client/TestWorld"
 
 import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
@@ -140,9 +140,9 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
       const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
       registry.set(importViewOf(id), atRevision({ revision: 10, decisions: { "row-7": kept } }))
       registry.mount(importViewShownOf(id))
-      registry.mount(reviewLocal(id))
-      registry.mount(followDraft(id))
-      const happened = (event: DraftEvent) => registry.set(draftEvents(id), event)
+      registry.mount(reviewLocalOf(id))
+      registry.mount(followDraftOf(id))
+      const happened = (event: DraftEvent) => registry.set(draftEventsOf(id), event)
       return {
         registry,
         atRevision,
@@ -156,11 +156,11 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
         keptAlive: () => A.map(confirms, (confirm) => confirm.keptAlive),
         decide: (rowId: string) => happened(DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
         press: () => happened(DraftEvent.cases.ConfirmPressed.make({})),
-        confirming: () => registry.get(confirmingImport(id)),
-        heldBack: () => registry.get(confirmHeldBack(id)),
+        confirming: () => registry.get(confirmingImportOf(id)),
+        heldBack: () => registry.get(confirmHeldBackOf(id)),
         shown: () => {
-          const expectedSome1 = registry.get(shownDecisions(id))
-          assertTrue(O.isSome(expectedSome1), "expected registry.get(shownDecisions(id))")
+          const expectedSome1 = registry.get(shownDecisionsOf(id))
+          assertTrue(O.isSome(expectedSome1), "expected registry.get(shownDecisionsOf(id))")
           return expectedSome1.value
         },
         held: () => {
@@ -219,7 +219,7 @@ describe("a confirm", () => {
       // 2,000 rows left out, and their save fails: they wait, and ride with the confirm, far over the 32 KiB kept.
       const rows = A.map(A.range(1, 2000), (n) => `row-${n}`)
       t.registry.set(
-        draftEvents(id),
+        draftEventsOf(id),
         DraftEvent.cases.Decided.make({ changes: R.fromEntries(A.map(rows, (row) => [row, O.some(out)] as const)) })
       )
       yield* settle
@@ -388,7 +388,7 @@ describe("a confirm", () => {
       yield* settle
       page.said.length = 0
       const accepted = decisionFromFlags({ accepted: ["unitCost"] })
-      t.registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { "row-55": O.some(accepted) } }))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.Decided.make({ changes: { "row-55": O.some(accepted) } }))
       yield* settle
       expect(t.saves[0]?.madeOn).toEqual({ "row-55": 10 })
       const requiredEntry6 = A.get(t.saves, 0)
@@ -413,7 +413,7 @@ describe("a confirm", () => {
       yield* settle
       page.said.length = 0
       const accepted = decisionFromFlags({ accepted: ["unitCost"] })
-      t.registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { "row-55": O.some(accepted) } }))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.Decided.make({ changes: { "row-55": O.some(accepted) } }))
       yield* settle
       // The save fails: the row waits, and rides with the confirm.
       const requiredEntry7 = A.get(t.saves, 0)

@@ -37,17 +37,17 @@ import { removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { dismissNotice, notices } from "@inventory/catalog-web/Notices/Notices.atoms"
 import { noticeSentence } from "@inventory/catalog-web/Notices/Notices.rules"
 import {
-  dismissTakeBack,
-  draftEvents,
-  followDraft,
-  namingLeftOver,
-  reviewLines,
-  reviewLocal,
-  rowsLeftOver,
-  rowsNotSaved,
-  shownDecisions,
-  takeBacksNamed
-} from "@inventory/catalog-web/ReviewDraft.atoms"
+  dismissTakeBackOf,
+  draftEventsOf,
+  followDraftOf,
+  namingLeftOverOf,
+  reviewLinesOf,
+  reviewLocalOf,
+  rowsLeftOverOf,
+  rowsNotSavedOf,
+  shownDecisionsOf,
+  takeBacksNamedOf
+} from "@inventory/catalog-web/Review/ReviewDraft.atoms"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -318,11 +318,11 @@ const page: {
           open: (view: ImportView) => {
             registry.set(importViewOf(id), view)
             registry.mount(importViewShownOf(id))
-            registry.mount(reviewLocal(id))
-            return registry.mount(followDraft(id))
+            registry.mount(reviewLocalOf(id))
+            return registry.mount(followDraftOf(id))
           },
           decide: (rowId: string) =>
-            registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
+            registry.set(draftEventsOf(id), DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
           answer: dual(2, (n: number, revision: number): Effect.Effect<boolean> => {
             const requiredEntry1 = A.get(saves, n)
             assertTrue(O.isSome(requiredEntry1), "expected saves[n]")
@@ -424,16 +424,16 @@ describe("the waiting rows this browser keeps", () => {
       t.registry.set(importViewOf(id), viewAt({ id, revision: 6, status: "imported", decisions: { "row-2": out } }))
       yield* settle
       expect(t.saves.length).toBe(2)
-      expect(t.registry.get(rowsLeftOver(id))).toEqual(
+      expect(t.registry.get(rowsLeftOverOf(id))).toEqual(
         O.some({ rows: { "row-3": O.some(out) }, beside: {}, theirs: {} })
       )
       expect(R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))).toBe(true)
       // The result names them; when it is left, nothing of them is kept.
-      const naming = t.registry.mount(namingLeftOver(id))
+      const naming = t.registry.mount(namingLeftOverOf(id))
       yield* settle
       naming()
       yield* settle
-      expect([t.registry.get(rowsLeftOver(id)), R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))]).toEqual([
+      expect([t.registry.get(rowsLeftOverOf(id)), R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))]).toEqual([
         O.none(),
         false
       ])
@@ -480,7 +480,7 @@ describe("the question before the page is left", () => {
       expect(leaving()).toBe(true)
       t.registry.set(importViewOf(id), viewAt({ id, revision: 5, status: "imported" }))
       yield* settle
-      expect([O.isSome(t.registry.get(rowsLeftOver(id))), leaving()]).toEqual([true, false])
+      expect([O.isSome(t.registry.get(rowsLeftOverOf(id))), leaving()]).toEqual([true, false])
       expect(A.length(t.saves)).toBe(1)
     })
   )
@@ -547,8 +547,8 @@ describe("rows that wait after a save refused for nobody signed in (G3)", () => 
       // under Dana's key, and who is signed in is asked again (the tab then shows the sign-in page).
       expect([
         A.length(t.saves),
-        t.registry.get(reviewLines(id)),
-        t.registry.get(rowsNotSaved(id)),
+        t.registry.get(reviewLinesOf(id)),
+        t.registry.get(rowsNotSavedOf(id)),
         R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie")),
         t.asked.times
       ]).toEqual([1, {}, 1, true, 1])
@@ -613,13 +613,13 @@ describe("what a match took back from saved decisions", () => {
       const view = viewAt({ id, revision: 5, takenBack: taken })
       const t = yield* page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
       t.open(view)
-      t.registry.mount(takeBacksNamed(id))
+      t.registry.mount(takeBacksNamedOf(id))
       yield* settle
-      expect(t.registry.get(takeBacksNamed(id))).toEqual(taken)
+      expect(t.registry.get(takeBacksNamedOf(id))).toEqual(taken)
       const requiredEntry2 = A.get(taken, 0)
       assertTrue(O.isSome(requiredEntry2), "expected taken[0]")
-      t.registry.set(dismissTakeBack(id), requiredEntry2.value)
-      expect(t.registry.get(takeBacksNamed(id))).toEqual([taken[1]])
+      t.registry.set(dismissTakeBackOf(id), requiredEntry2.value)
+      expect(t.registry.get(takeBacksNamedOf(id))).toEqual([taken[1]])
       // The page loaded again: still dismissed for Dana; named to Lee, who has not dismissed it.
       const again = yield* page(
         id,
@@ -628,7 +628,7 @@ describe("what a match took back from saved decisions", () => {
         O.none()
       )
       again.open(view)
-      again.registry.mount(takeBacksNamed(id))
+      again.registry.mount(takeBacksNamedOf(id))
       const lee = yield* page(
         id,
         person("mem_lee", "org_prairie"),
@@ -636,9 +636,9 @@ describe("what a match took back from saved decisions", () => {
         O.none()
       )
       lee.open(view)
-      lee.registry.mount(takeBacksNamed(id))
+      lee.registry.mount(takeBacksNamedOf(id))
       yield* settle
-      expect([again.registry.get(takeBacksNamed(id)), lee.registry.get(takeBacksNamed(id))]).toEqual([
+      expect([again.registry.get(takeBacksNamedOf(id)), lee.registry.get(takeBacksNamedOf(id))]).toEqual([
         [taken[1]],
         taken
       ])
@@ -679,7 +679,7 @@ describe("rows on hold and the values seen, through the browser's storage", () =
       assertTrue(O.isSome(requiredEntry4), "expected first.saves[1]")
       yield* Deferred.fail(requiredEntry4.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
       yield* settle
-      const refused = R.get(first.registry.get(reviewLines(id)), "row-3")
+      const refused = R.get(first.registry.get(reviewLinesOf(id)), "row-3")
       assertTrue(O.isSome(refused))
       // The page is loaded again; Lee has kept row 2 meanwhile (revision 5).
       const kept = decisionFromFlags({ kept: true })
@@ -692,7 +692,7 @@ describe("rows on hold and the values seen, through the browser's storage", () =
       )
       again.open(later)
       yield* settle
-      const lines = again.registry.get(reviewLines(id))
+      const lines = again.registry.get(reviewLinesOf(id))
       expect([R.get(lines, "row-3"), O.map(R.get(lines, "row-2"), (one) => one.theirs)]).toEqual([
         refused,
         O.some(kept).pipe(O.some, O.some)
@@ -747,7 +747,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       }
       // Back to Review: the step is drawn again over the view the tab held. Nothing is judged before it goes: the row
       // goes, written only over what the server may hold of it (nothing, when it was decided, or the save that failed).
-      t.registry.mount(followDraft(id))
+      t.registry.mount(followDraftOf(id))
       yield* settle
       expect(A.map(t.saves, (save) => save.payload.over)).toEqual([{}, { "row-2": [O.none(), O.some(out)] }])
       // The server holds Lee's decision, which is none of those: it writes nothing, and says so.
@@ -760,7 +760,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
         decidedSince: [DecidedSince.make({ rowId: "row-2", theirs: O.some(keptDecision) })]
       })
       yield* settle
-      expect(O.map(R.get(t.registry.get(reviewLines(id)), "row-2"), (one) => one.theirs)).toEqual(
+      expect(O.map(R.get(t.registry.get(reviewLinesOf(id)), "row-2"), (one) => one.theirs)).toEqual(
         O.some(keptDecision).pipe(O.some, O.some)
       )
       expect(A.length(t.saves)).toBe(2)
@@ -796,11 +796,11 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       t.registry.set(t.who, marcus)
       yield* settle
       browser.said.length = 0
-      t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.ConfirmPressed.make({}))
       yield* settle
       // The button said what that screen showed: nothing is confirmed, row 2 is not imported unseen. The screen is
       // drawn again for Marcus (row 2 as the server holds it), and says why.
-      expect([t.commits, t.registry.get(shownDecisions(id)), browser.said]).toEqual([
+      expect([t.commits, t.registry.get(shownDecisionsOf(id)), browser.said]).toEqual([
         [],
         O.some({}),
         ["Nothing was imported"]
@@ -808,7 +808,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       // Dana's row stays kept for her.
       expect(R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))).toBe(true)
       // Marcus presses again, on what he now sees: that is confirmed.
-      t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.ConfirmPressed.make({}))
       yield* settle
       expect(A.map(t.commits, (commit) => [commit.revision, R.keys(commit.set)])).toEqual([[4, []]])
     })
@@ -870,7 +870,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       expect([
         R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie")),
         t.asked.times > 0,
-        t.registry.get(shownDecisions(id)),
+        t.registry.get(shownDecisionsOf(id)),
         t.registry.get(notices)
       ]).toEqual([true, true, O.some({ "row-2": out }), []])
     })
@@ -893,7 +893,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
         DraftBusy.make({ detail: ReviewFailure.cases.BusyDraft.make({}) })
       )
       yield* settle
-      expect([t.registry.get(reviewLines(id)), t.registry.get(rowsNotSaved(id))]).toEqual([{}, 1])
+      expect([t.registry.get(reviewLinesOf(id)), t.registry.get(rowsNotSavedOf(id))]).toEqual([{}, 1])
     })
   )
 
@@ -947,11 +947,11 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       const view = viewAt({ id, revision: 5, takenBack: taken })
       const t = yield* page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
       const leave = t.open(view)
-      t.registry.mount(takeBacksNamed(id))
+      t.registry.mount(takeBacksNamedOf(id))
       yield* settle
       const requiredEntry12 = A.get(taken, 0)
       assertTrue(O.isSome(requiredEntry12), "expected taken[0]")
-      t.registry.set(dismissTakeBack(id), requiredEntry12.value)
+      t.registry.set(dismissTakeBackOf(id), requiredEntry12.value)
       const key = progressKey({ organizationId: "org_prairie", memberId: "mem_dana", screen: `import:${id}:takenBack` })
       yield* settle
       expect(R.has(browser.kept, key)).toBe(true)
@@ -1041,7 +1041,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       // Dana leaves row 2 out, and presses the confirm while its save is out: the confirm waits.
       t.decide("row-2")
       yield* settle
-      t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.ConfirmPressed.make({}))
       yield* settle
       // Marcus signs in on this page; then Dana's save answers, and the confirm that waited for it is due.
       t.registry.set(t.who, marcus)
@@ -1083,7 +1083,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       expect([A.length(t.saves), session.times(), t.registry.get(session.asked)]).toEqual([1, 1, true])
       // The cookie is Marcus's now; the page still says Dana. She presses Save again: the save waits for the answer.
       server.current = { ...server.current, signedOut: false }
-      t.registry.set(draftEvents(id), DraftEvent.cases.SaveAgain.make({}))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.SaveAgain.make({}))
       yield* settle
       expect(A.length(t.saves)).toBe(1)
       // The answer: Marcus. The page is left, never his; nothing of Dana's goes as him, and her row stays kept for her.
@@ -1125,7 +1125,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       t.decide("row-2")
       yield* settle
       server.current = { ...server.current, signedOut: false }
-      t.registry.set(draftEvents(id), DraftEvent.cases.SaveAgain.make({}))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.SaveAgain.make({}))
       yield* settle
       expect(A.length(t.saves)).toBe(1)
       // The answer: Dana is still signed in. The held save goes.
@@ -1163,7 +1163,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       t.decide("row-2")
       yield* settle
       server.current = { ...server.current, signedOut: false }
-      t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.ConfirmPressed.make({}))
       yield* settle
       expect(t.commits).toEqual([])
       yield* session.answer(memberOf({ ...memberStart, account: "mem_marcus", id: "mem_marcus" }))
@@ -1347,7 +1347,7 @@ describe("what the runner asks for while nobody looks", () => {
       })
       const t = yield* page(id, dana, server, O.none())
       t.registry.mount(importViewShownOf(id))
-      const leave = t.registry.mount(followDraft(id))
+      const leave = t.registry.mount(followDraftOf(id))
       yield* settle
       t.decide("row-2")
       yield* settle
@@ -1356,7 +1356,7 @@ describe("what the runner asks for while nobody looks", () => {
       leave()
       yield* settle
       server.current = { ...server.current, view: O.some(viewAt({ id, revision: 4 })) }
-      t.registry.set(draftEvents(id), DraftEvent.cases.SaveAgain.make({}))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.SaveAgain.make({}))
       yield* settle
       expect(A.map(t.saves, (save) => save.payload.set)).toEqual([{ "row-2": out }])
     })
@@ -1380,7 +1380,7 @@ describe("what the runner asks for while nobody looks", () => {
       }>({ ...serverStart, signedOut: false, removed: true, in: "org_switched" })
       const t = yield* page(id, dana, server, O.none())
       t.registry.mount(importViewShownOf(id))
-      t.registry.mount(followDraft(id))
+      t.registry.mount(followDraftOf(id))
       yield* settle
       expect(t.asked.times).toBe(1)
       // The same answer again (a refresh, the step drawn again): not asked again.
