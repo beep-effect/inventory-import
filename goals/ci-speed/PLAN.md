@@ -730,6 +730,19 @@ below), so only unset lets a push and a workstation share a result made at today
 Only the one property moved; the three others at 2,000 (`ItemFields.arbitrary`, `Row.property`, the xlsx oracle)
 take a few seconds each and keep their counts, as the decision named only this one.
 
+## Step 15, the slow tests on two workers
+
+The slow job ran `test:slow` and `test:live` two tasks at a time with one Vitest worker each. Its one long task,
+`@inventory/app#test:slow`, then ran its 44 files one after another: their times add up to 602 s of the task's 676 s
+(run 47050687871), while turbo's other slot sat empty once `@beep/repo-cli#test:slow` ended at 101 s. The job now
+gives each task two workers (`VITEST_MAX_WORKERS: 2` in `ci.yml`), the four cores of the runner for two tasks. Nothing
+it runs changes: the same files, the same limits, the same `PROPERTY_RUNS`. The workstation already runs these files
+side by side (no `VITEST_MAX_WORKERS`), so none of them leans on running alone.
+
+Timed on the pull request's own runs before it stays, as `docs/standards/engineering.md` asks of a job given more
+workers. The two longest files bound the task from below: `Stack.slow.test.ts` (165 s) and `WriteLimits.slow.test.ts`
+(152 s).
+
 ## Step 13, why the proofs take twice as long
 
 Found and not fixed: each fix changes the model, the pinned prover or the target, so the choice is Benjamin's.
