@@ -52,6 +52,7 @@ import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import { activityActionWord } from "@inventory/kernel/Activity"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { as, confirmPress, fiveLines, marcus, priya, stage, tableOf, takeBackPress } from "./support.ts"
@@ -161,7 +162,7 @@ const App = Layer.mergeAll(Layer.provideMerge(BreakingStore, catalogMemory), Sec
 const trail = Effect.map(Effect.flatMap(CatalogMemoryRef, Ref.get), (state) => state.activity)
 const failedLines = Effect.map(
   trail,
-  A.filter((line) => Str.includes("failed")(line.action))
+  A.filter((line) => Str.includes("failed")(activityActionWord(line.action)))
 )
 const none = { set: {}, clear: [] }
 /** The defect a failed exit carries, if it is one of ours. */
@@ -205,7 +206,13 @@ describe("a confirm or take-back that dies on our side", () => {
         expect(brokenOf(exit)).toEqual(O.some("the confirm's write failed"))
         const lines = yield* failedLines
         expect(
-          A.map(lines, (line) => [line.action, line.detail, line.actorName, line.actorId, line.organizationId])
+          A.map(lines, (line) => [
+            activityActionWord(line.action),
+            line.detail,
+            line.actorName,
+            line.actorId,
+            line.organizationId
+          ])
         ).toEqual([["Import failed, nothing was written", "five.csv", "Marcus Oyelaran", "mem_marcus", "org_prairie"]])
         // The reference is the request's trace id: 32 hex digits.
         expect(A.map(lines, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
@@ -226,9 +233,9 @@ describe("a confirm or take-back that dies on our side", () => {
         const still = yield* imports.get({ params }).pipe(as(marcus))
         const imported = yield* Effect.map(
           trail,
-          A.filter((line) => line.action === "Imported items")
+          A.filter((line) => line.action === "ImportedItems")
         )
-        expect([stored.length, still.status, still.revision, imported.length]).toEqual([0, "open", view.revision, 0])
+        expect([stored.length, still.status, still.revision, imported.length]).toEqual([0, "Open", view.revision, 0])
       })
     )
 
@@ -263,7 +270,7 @@ describe("a confirm or take-back that dies on our side", () => {
         expect((yield* failedLines).length).toBe(before.length)
         const imported = yield* Effect.map(
           trail,
-          A.filter((line) => line.action === "Imported items" && Str.includes("after.csv")(line.detail))
+          A.filter((line) => line.action === "ImportedItems" && Str.includes("after.csv")(line.detail))
         )
         expect(imported.length).toBe(1)
         expect((yield* items.list().pipe(as(marcus))).length).toBeGreaterThan(0)
@@ -320,14 +327,14 @@ describe("a confirm or take-back that dies on our side", () => {
         expect(brokenOf(exit)).toEqual(O.some("the take-back's write failed"))
         const after = yield* failedLines
         const added = A.drop(after, before.length)
-        expect(A.map(added, (line) => [line.action, line.detail, line.actorName])).toEqual([
+        expect(A.map(added, (line) => [activityActionWord(line.action), line.detail, line.actorName])).toEqual([
           ["Take-back failed, nothing was changed", "back.csv", "Marcus Oyelaran"]
         ])
         expect(A.map(added, (line) => O.isSome(line.reference))).toEqual([true])
         const allAfter = yield* items.list().pipe(as(marcus))
         const storedAfter = A.filter(allAfter, (item) => A.contains(itemIds, item.id))
         const still = yield* imports.get({ params }).pipe(as(marcus))
-        expect([storedAfter, still.status]).toEqual([storedBefore, "imported"])
+        expect([storedAfter, still.status]).toEqual([storedBefore, "Imported"])
       })
     )
 

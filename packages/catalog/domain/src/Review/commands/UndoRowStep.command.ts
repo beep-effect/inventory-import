@@ -20,7 +20,7 @@ import * as ActCounted from "../../Import/events/ActCounted.event.ts"
 import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
 import * as StepUndone from "../../Row/events/StepUndone.event.ts"
-import { Below, CUT } from "../../values/Below.value.ts"
+import { Below, CUT, isCut, sameSealedHistory } from "../../values/Below.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { UNDO_LABEL } from "../../values/Label.value.ts"
@@ -223,17 +223,21 @@ export const decide: {
     if (row.state.under.change === -1) return yield* HistoryEnds.make({})
     // What goes under the decision put back must be what was under it, to the letter; nothing, when nothing was, and
     // a level let go when the rest was let go.
-    const kept = Str.isNonEmpty(row.state.below) && row.state.below !== CUT
-    if (kept && (!sizesAreTrue(cmd.next) || seal({ level: cmd.next, below: cmd.below }) !== row.state.below)) {
+    const kept = Str.isNonEmpty(row.state.below) && !isCut(row.state.below)
+    if (
+      kept &&
+      (!sizesAreTrue(cmd.next) ||
+        !sameSealedHistory({ left: seal({ level: cmd.next, below: cmd.below }), right: row.state.below }))
+    ) {
       return yield* NotWhatWasUnder.make({})
     }
-    const next = kept ? cmd.next : row.state.below === CUT ? letGo : noLevel
+    const next = kept ? cmd.next : isCut(row.state.below) ? letGo : noLevel
     const under = row.state.under
     return [
       row.record(
         StepUndone.Event.make({
           next,
-          below: kept ? cmd.below : "",
+          below: kept ? (isCut(cmd.below) ? CUT : cmd.below) : "",
           undo: cmd.undo,
           step: cmd.step,
           by: actor.memberId

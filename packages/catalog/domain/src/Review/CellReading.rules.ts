@@ -138,6 +138,7 @@ const falseWords: ReadonlyArray<string> = ["false", "no", "n", "0", "f"]
  *
  * @category converting
  */
+// literal-case: These strings are the written Boolean data read from a spreadsheet cell.
 export const booleanWord = (text: string): O.Option<"true" | "false"> => {
   const key = Str.toLowerCase(Str.trim(text))
   return A.contains(trueWords, key)

@@ -153,7 +153,7 @@ describe("describeWorkbook", () => {
       ])
       expect(A.filter(table.notes, (note) => note.kind === "HiddenSheets")).toMatchObject([
         {
-          level: "warning",
+          level: "Warning",
           message:
             'A hidden sheet holds data that was not read: "Small" (hidden, 2 rows). Choose it if it holds what you meant to import.'
         }
@@ -202,7 +202,7 @@ describe("describeWorkbook", () => {
       expect(table.notes[0]?.message).toBe(
         "1 formula has no saved result (C2), so it reads as empty. Open the file in Excel, save it, and choose it again."
       )
-      expect(table.notes[2]).toMatchObject({ level: "warning", rows: [2, 3] })
+      expect(table.notes[2]).toMatchObject({ level: "Warning", rows: [2, 3] })
     })
   )
 

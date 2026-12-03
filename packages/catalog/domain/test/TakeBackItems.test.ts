@@ -294,12 +294,12 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
       expect(DateTime.Equivalence(takeBack.at, run.pressedAt)).toBe(true)
       const outcomes = O.getOrThrow(HashMap.get(run.batches.outcomes, importId))
       expect(A.map(A.take(outcomes, 2), ({ outcome, reason }) => [outcome, reason])).toEqual([
-        ["takenBack", ""],
-        ["updated", keptChangedSince(run.replaced)]
+        ["TakenBack", ""],
+        ["Updated", keptChangedSince(run.replaced)]
       ])
       const line = O.getOrThrow(A.last(run.batches.lines))
       expect([line.action, line.byName, line.detail]).toEqual([
-        "Took back an import",
+        "TookBackAnImport",
         "Member ana",
         `${confirmTable.fileName}: removed 1 item, kept 1 that had changed since`
       ])
@@ -319,7 +319,7 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
       })
       expect(HashMap.get(run.rows, `${organizationId}/${run.replaced}`)).toMatchObject(O.some({ version: "reviewed" }))
       const outcomes = O.getOrThrow(HashMap.get(run.batches.outcomes, importId))
-      expect(A.map(A.take(outcomes, 2), ({ outcome }) => outcome)).toEqual(["takenBack", "takenBack"])
+      expect(A.map(A.take(outcomes, 2), ({ outcome }) => outcome)).toEqual(["TakenBack", "TakenBack"])
       expect(O.map(A.last(run.batches.lines), ({ detail }) => detail)).toEqual(
         O.some(`${confirmTable.fileName}: removed 1 item, restored 1 item it had replaced`)
       )
@@ -344,7 +344,7 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
       const outcomes = O.getOrThrow(HashMap.get(run.batches.outcomes, importId))
       expect(A.map(A.take(outcomes, 2), ({ outcome, reason }) => [outcome, reason])).toEqual([
         ["Created", keptChangedSince(run.created)],
-        ["takenBack", ""]
+        ["TakenBack", ""]
       ])
     })
   )

@@ -152,14 +152,14 @@ describe("one patch on a row's decision", () => {
   })
 
   it("a patch that names no field of an item is no patch", () => {
-    expect(S.is(Patch)({ kind: "edit", column: "storedItem", value: "keep" })).toBe(false)
-    expect(S.is(Patch)({ kind: "edit", column: "uom", value: "KG" })).toBe(true)
+    expect(S.is(Patch)({ kind: "Edit", column: "storedItem", value: "keep" })).toBe(false)
+    expect(S.is(Patch)({ kind: "Edit", column: "uom", value: "KG" })).toBe(true)
   })
 
   it("an edit's value is bounded as a decision's typed value is, so a patch that decodes can be laid", () => {
     const longest = Str.repeat(32767)("x")
-    expect(S.is(Patch)({ kind: "edit", column: "description", value: longest })).toBe(true)
-    expect(S.is(Patch)({ kind: "edit", column: "description", value: `${longest}x` })).toBe(false)
+    expect(S.is(Patch)({ kind: "Edit", column: "description", value: longest })).toBe(true)
+    expect(S.is(Patch)({ kind: "Edit", column: "description", value: `${longest}x` })).toBe(false)
     expect(
       applyPatch(O.none(), Patch.cases.Edit.make({ kind: "Edit", column: "description", value: longest }))
     ).toEqual(decisionOf({ edits: { description: longest } }))

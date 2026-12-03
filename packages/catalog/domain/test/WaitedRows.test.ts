@@ -786,7 +786,7 @@ describe("a row that waited across a match, and the items since", () => {
       yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
       const match = yield* matched("unitCost", "Net cost")
       expect(A.map(match.takenBack, ({ field, kind, rows }) => [field, kind, rows])).toEqual([
-        ["unitCost", "stored", ["row-2"]]
+        ["unitCost", "Stored", ["row-2"]]
       ])
       yield* stock.takeBack
       const saved = yield* danaSaves({
@@ -860,7 +860,7 @@ describe("a row that waited across a match, and the items since", () => {
       yield* marcusSaves({ set: { "row-2": keepSack } })
       const match = yield* matched("unitCost", "Net cost")
       expect(A.map(match.takenBack, ({ field, kind, rows }) => [field, kind, rows])).toEqual([
-        ["unitCost", "stored", ["row-2"]]
+        ["unitCost", "Stored", ["row-2"]]
       ])
       const left = yield* stored(["row-2"])
       expect(left).toEqual([some({ edits: { name: "Sack" } })])
@@ -1709,7 +1709,7 @@ describe("what lands between a save's comparison and its write", () => {
           2,
           [],
           [],
-          "open"
+          "Open"
         ])
         const now = yield* stored(["row-2"])
         expect(now).toEqual([some({ out: true })])
@@ -2224,7 +2224,7 @@ describe("a row that waited, and who last saved what is stored", () => {
       const { presses, sends, matched, stored } = yield* sackSeen
       const his = yield* presses(marcus)({ set: { "row-2": { accepted: ["unitCost"], edits: { name: "Sack" } } } })
       const match = yield* matched("unitCost", "Net cost")
-      expect(A.map(match.takenBack, ({ kind, rows }) => [kind, rows])).toEqual([["accept", ["row-2"]]])
+      expect(A.map(match.takenBack, ({ kind, rows }) => [kind, rows])).toEqual([["Accept", ["row-2"]]])
       // What is stored reads as she names it only because the match took his accept.
       const saved = yield* sends(dana)({
         on: his.revision,

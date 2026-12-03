@@ -669,14 +669,14 @@ describe("ImportBatches, through the handler its Layer builds", () => {
         O.map(outcomesOf(twice), (rows) => A.map(A.take(rows, 2), ({ outcome, reason }) => [outcome, reason]))
       ).toEqual(
         O.some([
-          ["takenBack", ""],
+          ["TakenBack", ""],
           // His words for a row a take-back kept (2026-11-30, "a row a take-back kept says why").
-          ["updated", "AAA-0002 had changed since, so it was kept"]
+          ["Updated", "AAA-0002 had changed since, so it was kept"]
         ])
       )
       expect(A.map(twice.lines, ({ action, detail }) => [action, detail])).toEqual([
-        ["Imported items", `Created 1 items and replaced 1 from ${confirmTable.fileName}`],
-        ["Took back an import", `${confirmTable.fileName}: removed 1 item, kept 1 that had changed since`]
+        ["ImportedItems", `Created 1 items and replaced 1 from ${confirmTable.fileName}`],
+        ["TookBackAnImport", `${confirmTable.fileName}: removed 1 item, kept 1 that had changed since`]
       ])
     })
   )
