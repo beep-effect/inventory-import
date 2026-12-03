@@ -14,6 +14,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 /**
  * Dies with `Invariant` on any tagged failure of the step: "`step`: `tag`, `why`".
  *
+ * @category combinators
  * @example items.send(command).pipe(stepDefect({ step: "CreateItems.sendRow", why: "refused for a planned row" }))
  */
 export const stepDefect =

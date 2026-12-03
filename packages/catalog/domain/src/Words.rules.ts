@@ -10,6 +10,7 @@ import { dual } from "effect/Function"
 /**
  * A count with its noun, singular for one and plural for every other number, nought included.
  *
+ * @category formatting
  * @example plural(1, "row", "rows") // "1 row"
  * @example plural(0, "row", "rows") // "0 rows"
  */

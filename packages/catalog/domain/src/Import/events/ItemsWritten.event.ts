@@ -12,7 +12,11 @@ import * as Domain from "@alchemy.run/domain"
 import * as ImportState from "../Import.state.ts"
 import { ItemWriteTotals } from "../values/ItemWriteTotals.value.ts"
 
-/** The server finished writing every item in the staged plan. */
+/**
+ * The server finished writing every item in the staged plan.
+ *
+ * @category models
+ */
 export class Event extends Domain.Event(
   "ItemsWritten",
   {
@@ -22,7 +26,6 @@ export class Event extends Domain.Event(
   { description: "The items for the import's confirmed plan were written" }
 ) {}
 
-/** `ItemsWritten` on the wire. */
 export declare namespace Event {
   export interface Encoded extends ItemWriteTotals.Encoded {
     readonly _tag: "ItemsWritten"
@@ -30,7 +33,11 @@ export declare namespace Event {
   }
 }
 
-/** Mark the standing confirm's change without numbering another change. */
+/**
+ * Mark the standing confirm's change without numbering another change.
+ *
+ * @category combinators
+ */
 export const evolve: {
   (e: Event): (s: ImportState.State) => ImportState.State
   (s: ImportState.State, e: Event): ImportState.State

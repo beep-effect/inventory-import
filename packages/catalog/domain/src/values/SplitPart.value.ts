@@ -24,19 +24,7 @@ const isSplit = S.makeFilter((value: number) => value !== oneItemPart, {
  * @since 0.0.0
  */
 export const SplitPart = S.Int.check(isSplit)
-/**
- * The decoded value of `SplitPart`.
- *
- * @category models
- * @since 0.0.0
- */
 export type SplitPart = typeof SplitPart.Type
-/**
- * The encoded side of `SplitPart`: the same number.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace SplitPart {
   export type Encoded = number
 }
@@ -44,10 +32,10 @@ export declare namespace SplitPart {
 /**
  * A stored part as an Option: none for a row that is one item, else the part. The test is `SplitPart`'s.
  *
+ * @category converting
  * @example splitPartOf(0) // O.none()
  * @example splitPartOf(2) // O.some(2)
  *
- * @category behavior
  * @since 0.0.0
  */
 export const splitPartOf: (part: number) => O.Option<number> = O.liftPredicate(S.is(SplitPart))
@@ -56,9 +44,9 @@ export const splitPartOf: (part: number) => O.Option<number> = O.liftPredicate(S
  * Reads a stored part through `part`, as an Option, and writes it back as the same number: 0 is none, any other
  * number `part` reads is the part. One member a case, as `ActStandingFromUndoneAt` reads an act's `undoneAt`.
  *
+ * @category converting
  * @example S.decodeUnknownSync(optionalPart(S.Int))(0) // O.none()
  *
- * @category models
  * @since 0.0.0
  */
 export const optionalPart = (part: S.Codec<number, number>) =>

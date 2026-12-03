@@ -40,12 +40,6 @@ export class BatchWalked extends S.Opaque<BatchWalked, { readonly brand: unique 
     walk: TakeBackWalk.annotateKey({ description: "What the walk removed, put back and kept, and each kept row" })
   }).annotate({ description: "A take-back's items walked: its counts, its rows' outcomes and its line" })
 ) {}
-/**
- * The encoded side of `BatchWalked`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace BatchWalked {
   export interface Encoded {
     readonly place: InputPlace.Encoded

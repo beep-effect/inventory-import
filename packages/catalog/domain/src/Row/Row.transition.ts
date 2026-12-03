@@ -15,7 +15,7 @@ type Rule = (transition: Transition) => boolean
 /**
  * A row has no decision again only when nothing was under the one taken back.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const ARowIsUndecidedOnlyWhenNothingWasUnder: Rule = ({ before, after }) =>
@@ -24,7 +24,7 @@ export const ARowIsUndecidedOnlyWhenNothingWasUnder: Rule = ({ before, after }) 
 /**
  * A row an act has reached keeps its import and its organization: no step between two reached states changes either.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const ARowNeverChangesImportOrOrganization: Rule = ({ before, after }) =>
@@ -35,7 +35,7 @@ export const ARowNeverChangesImportOrOrganization: Rule = ({ before, after }) =>
 /**
  * Each change to a decided row leaves it with the true length of its sealed history.
  * Using the relation as a starting assumption would turn the numeric bound back into a string-length question.
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const ARowKeepsTheSizeOfBelow: Rule = ({ after }) =>

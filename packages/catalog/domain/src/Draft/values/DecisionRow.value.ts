@@ -35,12 +35,6 @@ export class DecisionRow extends S.Opaque<DecisionRow, { readonly brand: unique 
     by: S.String.pipe(S.annotateKey({ description: "The member who made that act" }))
   }).annotate({ description: "One row's decision as it reads now, and whose act last shaped it" })
 ) {}
-/**
- * The encoded side of `DecisionRow`: the same fields, the decision as its flags.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DecisionRow {
   export interface Encoded {
     readonly row: string

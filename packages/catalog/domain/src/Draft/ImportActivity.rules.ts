@@ -27,7 +27,7 @@ import { plural } from "../Words.rules.ts"
 /**
  * The words recorded when a closed import is reopened.
  *
- * @category behavior
+ * @category formatting
  * @since 0.0.0
  */
 export const reopenedLine = ({ fileName, takenBack }: { readonly fileName: string; readonly takenBack: boolean }) => ({
@@ -40,7 +40,7 @@ export const reopenedLine = ({ fileName, takenBack }: { readonly fileName: strin
 /**
  * The words recorded when an open import is removed.
  *
- * @category behavior
+ * @category formatting
  * @since 0.0.0
  */
 export const removedLine = ({
@@ -65,9 +65,9 @@ const md5Of = (text: string): O.Option<Uint8Array> =>
  * a name-based UUID is made). The same name gives the same key on every store; two names give two keys. Activity reads
  * every line's id as a UUID, so a line keyed by what wrote it is keyed by this.
  *
+ * @category getters
  * @example nameUuidOf("DraftRows:Import/x:matching:2") // O.some("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx")
  *
- * @category behavior
  * @since 0.0.0
  */
 export const nameUuidOf = (name: string): O.Option<string> =>
@@ -91,9 +91,9 @@ export const nameUuidOf = (name: string): O.Option<string> =>
  * line on every store, however often its write is handed. Activity reads every line's id as a UUID, so the key is
  * written as one: `nameUuidOf` of `DraftRows:Import/<import>:matching:<n>`, never equal for two matches of any import.
  *
+ * @category getters
  * @example matchedLineId({ importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55", matching: 2 }) // O.some("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx")
  *
- * @category behavior
  * @since 0.0.0
  */
 export const matchedLineId = ({
@@ -146,10 +146,10 @@ const countsOf = (
  * sentence whether or not the match recorded who made it: who did it is the line's name, apart from its words
  * (Benjamin, 2026-11-30).
  *
+ * @category formatting
  * @example matchedLine({ fileName: "items.csv", columns, before, after, takenBack })
  * // { action: "Matched a column", detail: 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals' }
  *
- * @category behavior
  * @since 0.0.0
  */
 export const matchedLine = (input: {

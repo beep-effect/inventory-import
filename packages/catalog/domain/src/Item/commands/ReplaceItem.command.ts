@@ -28,7 +28,7 @@ import * as ItemReplaced from "../events/ItemReplaced.event.ts"
  * `version` is the version the item has now, so the sender can read the item again before anything is written over
  * it.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class ChangedSince extends Domain.Rejection(
@@ -49,7 +49,7 @@ export class ChangedSince extends Domain.Rejection(
  * `expect` is the version the confirm's plan saw: a replace of anything else is refused. `version` is the id of this
  * replace, new for it.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -80,7 +80,7 @@ export class Command extends Domain.Command(
  * `ItemNotFound` for a key that names another organization than the sender's, an item that is not stored, or one
  * another organization holds; `ChangedSince` when the item is on another version than `expect`.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {

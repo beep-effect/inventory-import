@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 /**
  * Decode and write the text through its codec, keeping the string shape and bounds used by events and text equality.
  *
- * @category rules
+ * @category converting
  * @since 0.0.0
  */
 export const commandText =

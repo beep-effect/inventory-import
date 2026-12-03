@@ -19,14 +19,22 @@ import * as ImportState from "../Import/Import.state.ts"
 import * as ImportConfirmed from "../Import/events/ImportConfirmed.event.ts"
 import { CreateItems } from "./CreateItems.saga.ts"
 
-/** Every committed confirm starts at most one run for its tenant and plan id. */
+/**
+ * Every committed confirm starts at most one run for its tenant and plan id.
+ *
+ * @category models
+ */
 export class WriteOnConfirm extends Domain.Policy(
   "WriteOnConfirm",
   { from: Import, on: [ImportConfirmed.Event] },
   { description: "Start writing the items of a committed confirm" }
 ) {}
 
-/** Schedule the durable writer without waiting for its result. */
+/**
+ * Schedule the durable writer without waiting for its result.
+ *
+ * @category layers
+ */
 export const WriteOnConfirmLive = WriteOnConfirm.toLayer(
   Effect.gen(function* () {
     const writer = yield* CreateItems

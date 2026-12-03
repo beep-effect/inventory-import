@@ -33,7 +33,7 @@ import { BatchCounts } from "./values/ImportBatch.value.ts"
 /**
  * The reason of a ready row whose SKU was stored by someone else before its item was written: today's words.
  *
- * @category behavior
+ * @category constants
  * @since 0.0.0
  */
 export const alreadyThere = "This SKU is already there. It is skipped, not changed."
@@ -42,7 +42,7 @@ export const alreadyThere = "This SKU is already there. It is skipped, not chang
  * The name a confirm's or take-back's line carries when the member record holds no member for who acted: they are no
  * longer a member (Benjamin, 2026-11-30, "A name no member record gives reads A former member").
  *
- * @category behavior
+ * @category constants
  * @since 0.0.0
  */
 export const formerMember = "A former member"
@@ -51,9 +51,9 @@ export const formerMember = "A former member"
  * The reason of a row whose replace was refused because the stored item changed after the confirm (Benjamin,
  * 2026-11-30: the other person's edit stays, and the row is not imported).
  *
+ * @category formatting
  * @example changedAfterConfirm("HB-8") // "HB-8 changed after you confirmed"
  *
- * @category behavior
  * @since 0.0.0
  */
 export const changedAfterConfirm = (sku: string): string => `${sku} changed after you confirmed`
@@ -82,9 +82,9 @@ export type WriteTotals = Pick<ItemWriteTotals, "created" | "updated" | "skipped
  * The key the saga that writes a confirm's items names a row by when it skips it (`CreateItems`): the contract's row
  * id, "row-7", or "row-8.2" for the second item of row 8, a part of 0 meaning none.
  *
+ * @category getters
  * @example skipKeyOf({ rowNumber: 8, part: 2 }) // "row-8.2"
  *
- * @category behavior
  * @since 0.0.0
  */
 export const skipKeyOf = (row: { readonly rowNumber: number; readonly part: number }): RowKey =>
@@ -93,7 +93,7 @@ export const skipKeyOf = (row: { readonly rowNumber: number; readonly part: numb
 /**
  * Why the saga skipped `row` of the plan, if it did: the entry of `done.skipped` that names the row's key.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const skippedOf: {
@@ -118,7 +118,7 @@ export const skippedOf: {
  * - A ready row not skipped is created, an update row not skipped is updated.
  * - A row the plan itself skipped or left out keeps the plan's reason.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const rowCame: {
@@ -158,7 +158,7 @@ export const rowCame: {
  * The batch's counts: created and updated as the saga reports them, already there and not imported counted from the
  * rows' outcomes.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const countsOf: {
@@ -177,9 +177,9 @@ export const countsOf: {
 /**
  * The words of a confirm's line, from its stored counts: today's words.
  *
+ * @category formatting
  * @example importedLine({ created: 2, updated: 1, fileName: "items.csv" }).detail // "Created 2 items and replaced 1 from items.csv"
  *
- * @category behavior
  * @since 0.0.0
  */
 export const importedLine = (input: {
@@ -195,9 +195,9 @@ export const importedLine = (input: {
  * The reason a row whose item a take-back kept carries: its SKU, and that the item had changed since, in the words of
  * today's take-back line ("kept 1 that had changed since"). Its outcome stays what the confirm wrote, as today.
  *
+ * @category formatting
  * @example keptChangedSince("HB-8") // "HB-8 had changed since, so it was kept"
  *
- * @category behavior
  * @since 0.0.0
  */
 export const keptChangedSince = (sku: string): string => `${sku} had changed since, so it was kept`
@@ -206,9 +206,9 @@ export const keptChangedSince = (sku: string): string => `${sku} had changed sin
  * The words of a take-back's line, from what its walk did: today's words. `kept` counts every item kept, created or
  * replaced.
  *
+ * @category formatting
  * @example takenBackLine({ removed: 2, restored: 1, kept: 1, fileName: "items.csv" }).detail // "items.csv: removed 2 items, restored 1 item it had replaced, kept 1 that had changed since"
  *
- * @category behavior
  * @since 0.0.0
  */
 export const takenBackLine = (input: {
@@ -237,9 +237,9 @@ export const takenBackLine = (input: {
  * as a UUID (`nameUuidOf` of `ImportBatches:<stream>:<seq>`), so one event has one line on every store, and the move
  * of these lines to `activity`, which reads every line's id as a UUID, decodes them.
  *
+ * @category getters
  * @example batchLineId({ stream: "Import/0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55", seq: 4 }) // O.some("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx")
  *
- * @category behavior
  * @since 0.0.0
  */
 export const batchLineId = (place: { readonly stream: string; readonly seq: number }): O.Option<string> =>
@@ -258,7 +258,7 @@ type PlannedItem = Extract<PlannedRow, { readonly status: "ready" | "update" }>
  * The values are those of every row that writes an item and was not skipped, stamped `at`, the time the items were
  * written.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const confirmWrote = (input: {
@@ -309,7 +309,7 @@ export const confirmWrote = (input: {
  * its confirm wrote, with `keptChangedSince` as its reason; a row created or updated with no reason is taken back; any
  * other row, a row an earlier take-back kept among them, stays as it is.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const afterWalk: {

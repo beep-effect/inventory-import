@@ -125,7 +125,6 @@ export class Unstaged extends S.Opaque<Unstaged, { readonly brand: unique symbol
     status: S.tag("Unstaged")
   }).annotate({ description: "An import no file was staged for" })
 ) {}
-/** `Unstaged` on the wire. */
 export declare namespace Unstaged {
   export interface Encoded {
     readonly status: "Unstaged"
@@ -190,7 +189,6 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
     )
   }).annotate({ description: "An import that is open for review" })
 ) {}
-/** `Open` on the wire. */
 export declare namespace Open {
   export interface Encoded extends Staged.Encoded {
     readonly status: "Open"
@@ -219,7 +217,6 @@ export class Imported extends S.Opaque<Imported, { readonly brand: unique symbol
     notImported: S.Natural.pipe(S.annotateKey({ description: "Rows its confirm did not import" }))
   }).annotate({ description: "An import that was confirmed: what its confirm did with each row" })
 ) {}
-/** `Imported` on the wire. */
 export declare namespace Imported {
   export interface Encoded extends Staged.Encoded {
     readonly status: "Imported"
@@ -252,7 +249,6 @@ export class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symb
     kept: S.Natural.pipe(S.annotateKey({ description: "Items the take-back kept in force" }))
   }).annotate({ description: "An import that was taken back: what was removed and what was kept" })
 ) {}
-/** `TakenBack` on the wire. */
 export declare namespace TakenBack {
   export interface Encoded extends Staged.Encoded {
     readonly status: "TakenBack"
@@ -287,7 +283,6 @@ export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }
     organizationId: staged.organizationId
   }).annotate({ description: "An import that was removed" })
 ) {}
-/** `Removed` on the wire. */
 export declare namespace Removed {
   export interface Encoded {
     readonly status: "Removed"
@@ -326,14 +321,7 @@ export const State = S.Union([Unstaged, Open, Imported, TakenBack, Removed]).pip
   S.annotate({ description: "Where one import is in its life, with its counts and the number of its last change" }),
   S.toTaggedUnion("status")
 )
-/**
- * One import's state as `State` decodes it: one of its five cases.
- *
- * @category models
- * @since 0.0.0
- */
 export type State = typeof State.Type
-/** `State` on the wire. */
 export declare namespace State {
   export type Encoded = Unstaged.Encoded | Open.Encoded | Imported.Encoded | TakenBack.Encoded | Removed.Encoded
 }
@@ -376,17 +364,10 @@ export const { guards, cases, isAnyOf } = State
 export const Status = LiteralKit(["Unstaged", "Open", "Imported", "TakenBack", "Removed"]).annotate({
   description: "Where an import is in its life, as a status"
 })
-/**
- * The decoded value of `Status`: the `status` of one of `State`'s five cases.
- *
- * @category models
- * @since 0.0.0
- */
 export type Status = typeof Status.Type
 
 const statusMatchesState: Types.Equals<Status, State["status"]> = true
 void statusMatchesState
-/** `Status` on the wire. */
 export declare namespace Status {
   export type Encoded = "Unstaged" | "Open" | "Imported" | "TakenBack" | "Removed"
 }
@@ -413,7 +394,7 @@ export declare namespace Status {
  * ImportState.confirmStands(ImportState.Unstaged.make({})) // => false
  * ```
  *
- * @category behavior
+ * @category predicates
  * @since 0.0.0
  */
 export const confirmStands = (s: State): boolean =>
@@ -439,7 +420,7 @@ export const confirmStands = (s: State): boolean =>
  * ImportState.hasGroupInForce(ImportState.Open.make({ ...open, changes: 1, lastGroup: 1, topGroup: 1 })) // => true
  * ```
  *
- * @category behavior
+ * @category predicates
  * @since 0.0.0
  */
 export const hasGroupInForce = (s: State): boolean =>
@@ -467,7 +448,7 @@ export const hasGroupInForce = (s: State): boolean =>
  * ImportState.itemsBeingTakenBack(ImportState.Open.make({ ...open, changes: 2, tookBackAt: 2, walkedAt: 2 })) // => false
  * ```
  *
- * @category behavior
+ * @category predicates
  * @since 0.0.0
  */
 export const itemsBeingTakenBack = (s: State): boolean =>
@@ -477,7 +458,7 @@ export const itemsBeingTakenBack = (s: State): boolean =>
  * A confirmed import's four outcomes add up to the rows in its file, as its command stated them: created, updated,
  * already as the file says, and not imported.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const OutcomesAddUpToTheRows = (s: State): boolean =>
@@ -486,7 +467,7 @@ export const OutcomesAddUpToTheRows = (s: State): boolean =>
 /**
  * A staged import never has more items in force than its file has rows.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const NoMoreInForceThanRows = (s: State): boolean =>
@@ -495,7 +476,7 @@ export const NoMoreInForceThanRows = (s: State): boolean =>
 /**
  * What says "taken back" has no confirm standing.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const NothingStandsThatWasTakenBack = (s: State): boolean => !State.guards.TakenBack(s) || s.standing === 0
@@ -503,7 +484,7 @@ export const NothingStandsThatWasTakenBack = (s: State): boolean => !State.guard
 /**
  * What a taken-back import has in force is what its take-back kept.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const WhatIsInForceThenIsWhatWasKept = (s: State): boolean => !State.guards.TakenBack(s) || s.inForce === s.kept

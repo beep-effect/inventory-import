@@ -40,12 +40,6 @@ export class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symb
     )
   }).annotate({ description: "One part of a decision a match put out of force" })
 ) {}
-/**
- * The encoded side of `TakenBack`: the same fields, `group` a change or null.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace TakenBack {
   export interface Encoded {
     readonly rowId: string

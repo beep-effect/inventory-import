@@ -69,17 +69,19 @@ class AlreadyPictureRow extends S.Opaque<AlreadyPictureRow, { readonly brand: un
   withoutItem("already").annotate({ description: "A reviewed row with the already outcome in the confirm digest." })
 ) {}
 
-/** One reviewed row and its stored comparison, as captured for the digest. */
+/**
+ * One reviewed row and its stored comparison, as captured for the digest.
+ *
+ * @category models
+ */
 export const ConfirmPictureRow = RowOutcome.mapMembers(() =>
   Tuple.make(ReadyPictureRow, DecisionPictureRow, CannotPictureRow, OutPictureRow, AlreadyPictureRow)
 ).pipe(
   S.annotate({ identifier: "ConfirmPictureRow", description: "One reviewed row captured for the confirm digest." }),
   S.toTaggedUnion("outcome")
 )
-/** A captured review row, by outcome. */
 export type ConfirmPictureRow = typeof ConfirmPictureRow.Type
 
-/** The reviewed row as encoded in the confirm digest's JSON. */
 export declare namespace ConfirmPictureRow {
   interface Row<Outcome extends RowOutcome.Encoded, Update extends boolean> {
     readonly row: RowId.Encoded
@@ -105,7 +107,11 @@ const byRow = Order.mapInput(Order.String, (entry: ConfirmPictureRow) => entry.r
 const encodePicture = S.encodeEffect(ConfirmPictureRow.pipe(S.Array, S.fromJsonString))
 const encodeHex = S.encodeEffect(S.Uint8ArrayFromHex)
 
-/** Capture what the review shows and the exact stored items used for replacements and skips. */
+/**
+ * Capture what the review shows and the exact stored items used for replacements and skips.
+ *
+ * @category getters
+ */
 export const confirmPicture = (input: {
   readonly rows: ReadonlyArray<ReviewedRow>
   readonly storedItems: ReadonlyArray<StoredItem>
@@ -149,6 +155,8 @@ export const confirmPicture = (input: {
  * comparison or a row still waiting for a decision, it also covers the compared item's id, revision and every item field. Rows already imported by
  * this import are identified by their row id and already-there outcome. Author names and storage timestamps
  * are outside the digest.
+ *
+ * @category getters
  */
 export const digestOf = Effect.fn("Confirm.digestOf")(function* (plan: ConfirmPicture): Effect.fn.Return<Digest> {
   // Each stage fails only when our own code is wrong: the picture is ours, and SHA-256 over bytes cannot refuse. No

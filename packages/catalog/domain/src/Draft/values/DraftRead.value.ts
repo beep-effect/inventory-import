@@ -39,12 +39,6 @@ export class DraftRead extends S.Opaque<DraftRead, { readonly brand: unique symb
     description: "The draft's start, its rows, what its matches took back and its place"
   })
 ) {}
-/**
- * The encoded side of `DraftRead`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DraftRead {
   export interface Encoded {
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>

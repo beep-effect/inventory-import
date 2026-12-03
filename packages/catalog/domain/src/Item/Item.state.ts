@@ -18,12 +18,6 @@ import { Fields, Version } from "./ItemText.schema.ts"
 export class Absent extends S.Opaque<Absent, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag("Absent") }).annotate({ description: "An item no import created yet" })
 ) {}
-/**
- * The encoded side of `Absent`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace Absent {
   export interface Encoded {
     readonly status: "Absent"
@@ -47,12 +41,6 @@ export class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>(
     version: Version.pipe(S.annotateKey({ description: "The id of the change that made this record" }))
   }).annotate({ description: "A stored item: its record and the version that made it" })
 ) {}
-/**
- * The encoded side of `Stored`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace Stored {
   export interface Encoded {
     readonly status: "Stored"
@@ -77,12 +65,6 @@ export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }
     organizationId: S.String.pipe(S.annotateKey({ description: "The organization the item was" }))
   }).annotate({ description: "An item a take-back removed" })
 ) {}
-/**
- * The encoded side of `Removed`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace Removed {
   export interface Encoded {
     readonly status: "Removed"
@@ -102,19 +84,7 @@ export const State = S.Union([Absent, Stored, Removed]).pipe(
   S.annotate({ description: "What one item of one organization holds" }),
   S.toTaggedUnion("status")
 )
-/**
- * The decoded value of `State`: `Absent`, `Stored` or `Removed`, told apart by `status`.
- *
- * @category models
- * @since 0.0.0
- */
 export type State = typeof State.Type
-/**
- * The encoded side of `State`: one of its three cases.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace State {
   export type Encoded = Absent.Encoded | Stored.Encoded | Removed.Encoded
 }

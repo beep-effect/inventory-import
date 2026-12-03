@@ -75,7 +75,11 @@ import { memoryDrafts } from "./internal/memoryDrafts.ts"
 import { isOpen, line } from "./internal/memoryState.ts"
 import { memoryUploads } from "./internal/memoryUploads.ts"
 
-/** Everything the catalog keeps, as the twins hold it. */
+/**
+ * Everything the catalog keeps, as the twins hold it.
+ *
+ * @category models
+ */
 export class CatalogState extends S.Opaque<CatalogState, { readonly brand: unique symbol }>()(
   S.Struct({
     uploads: S.Array(MemUpload).pipe(S.withConstructorDefault(Effect.sync(A.empty<MemUpload>))),
@@ -89,7 +93,6 @@ export class CatalogState extends S.Opaque<CatalogState, { readonly brand: uniqu
     activity: S.Array(Activity).pipe(S.withConstructorDefault(Effect.sync(A.empty<Activity>)))
   }).annotate({ identifier: "CatalogState", description: "The records held by the catalog's memory adapters." })
 ) {}
-/** The in-memory catalog state on the wire. */
 export declare namespace CatalogState {
   export interface Encoded {
     readonly uploads: ReadonlyArray<MemUpload.Encoded>
@@ -114,10 +117,18 @@ export declare namespace CatalogState {
   }
 }
 
-/** The state the catalog's twins share, as one `Ref`. */
+/**
+ * The state the catalog's twins share, as one `Ref`.
+ *
+ * @category services
+ */
 export interface CatalogMemoryRefShape extends Ref.Ref<CatalogState> {}
 
-/** The state the catalog's twins share. A test reads it to see what a handler stored. */
+/**
+ * The state the catalog's twins share. A test reads it to see what a handler stored.
+ *
+ * @category services
+ */
 export class CatalogMemoryRef extends Context.Service<CatalogMemoryRef, CatalogMemoryRefShape>()(
   "@inventory/catalog-domain/Catalog.memory/CatalogMemoryRef"
 ) {
@@ -298,7 +309,11 @@ const facetsOf = (items: ReadonlyArray<StoredItem>): ItemFacets => {
 
 // -- The twins ------------------------------------------------------------------------------------------------------
 
-/** `ImportStore` in memory. */
+/**
+ * `ImportStore` in memory.
+ *
+ * @category layers
+ */
 export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef> = Layer.effect(
   ImportStore,
   Effect.gen(function* () {
@@ -370,7 +385,11 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
   })
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
-/** `ItemStore` in memory, over the same items the import store writes. */
+/**
+ * `ItemStore` in memory, over the same items the import store writes.
+ *
+ * @category layers
+ */
 export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = Layer.effect(
   ItemStore,
   Effect.gen(function* () {
@@ -460,7 +479,11 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
   })
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
-/** `SuggestionStore` in memory. */
+/**
+ * `SuggestionStore` in memory.
+ *
+ * @category layers
+ */
 export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogMemoryRef> = Layer.effect(
   SuggestionStore,
   Effect.gen(function* () {
@@ -522,7 +545,11 @@ export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogM
   })
 )
 
-/** `AssistantLog` in memory: the line joins the others. */
+/**
+ * `AssistantLog` in memory: the line joins the others.
+ *
+ * @category layers
+ */
 export const AssistantLogMemory: Layer.Layer<AssistantLog, never, CatalogMemoryRef> = Layer.effect(
   AssistantLog,
   Effect.gen(function* () {
@@ -534,7 +561,11 @@ export const AssistantLogMemory: Layer.Layer<AssistantLog, never, CatalogMemoryR
   })
 )
 
-/** What the catalog in memory is set up with: the model that answers, and how many calls the day allows. */
+/**
+ * What the catalog in memory is set up with: the model that answers, and how many calls the day allows.
+ *
+ * @category models
+ */
 export interface CatalogMemoryOptions {
   readonly answerer: Layer.Layer<Answerer>
   readonly calls: number
@@ -543,12 +574,16 @@ export interface CatalogMemoryOptions {
 /**
  * The catalog in memory as most tests want it: no model, and the day's 40 calls, the access context's
  * `dailyModelCalls` (the domain package does not depend on the access context, so the number is written here).
+ *
+ * @category constants
  */
 export const offline: CatalogMemoryOptions = { answerer: Answerer.off, calls: 40 }
 
 /**
  * Every port of the catalog in memory, and the state they share, set up as `options` says: a test that wants a model
  * passes `Answerer.scripted(...)`, and one that wants the allowance used passes `calls: 0`.
+ *
+ * @category layers
  */
 export const catalogMemoryWith = (options: CatalogMemoryOptions): Layer.Layer<CatalogPorts | CatalogMemoryRef> =>
   Layer.mergeAll(
@@ -560,5 +595,9 @@ export const catalogMemoryWith = (options: CatalogMemoryOptions): Layer.Layer<Ca
     ModelAllowance.memory(options.calls)
   ).pipe(Layer.provideMerge(CatalogMemoryRef.layer))
 
-/** Every port of the catalog in memory, `offline`: no model and the day's 40 calls. */
+/**
+ * Every port of the catalog in memory, `offline`: no model and the day's 40 calls.
+ *
+ * @category layers
+ */
 export const catalogMemory: Layer.Layer<CatalogPorts | CatalogMemoryRef> = catalogMemoryWith(offline)

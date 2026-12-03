@@ -34,7 +34,11 @@ import {
 } from "./CellReading.rules.ts"
 import { DateField } from "./values/DateField.value.ts"
 
-/** Whether the text can be stored as an SKU. */
+/**
+ * Whether the text can be stored as an SKU.
+ *
+ * @category predicates
+ */
 export const isSku = S.is(ItemFields.fields.sku)
 
 const isName = S.is(ItemFields.fields.name)
@@ -42,6 +46,7 @@ const isName = S.is(ItemFields.fields.name)
 /**
  * The cell at a column of a row, when the row reaches that column.
  *
+ * @category getters
  * @example cellAt({ rowNumber: 2, cells: [{ text: "BLT-0042", shown: O.none() }] }, 3) // O.none()
  */
 export const cellAt: {
@@ -52,6 +57,8 @@ export const cellAt: {
 /**
  * What a cell shows, as the person reads it in the file: what Excel displays, else its text; empty for a cell the row
  * ends before.
+ *
+ * @category getters
  */
 export const shownAt: {
   (index: number): (row: StagedRow) => string
@@ -64,6 +71,7 @@ export const shownAt: {
  * What a cell shows with the spaces round it taken off, when that is anything: none for a cell the row ends before,
  * an empty one, or one holding only spaces. For counting filled cells and for showing a few values of a column.
  *
+ * @category getters
  * @example filledAt({ rowNumber: 2, cells: [{ text: "  EA ", shown: O.none() }] }, 0) // O.some("EA")
  */
 export const filledAt: {
@@ -79,11 +87,16 @@ export const filledAt: {
 /**
  * Whether a cell says only that its row adds the file up: "Total", "Totals", "Grand total", with a colon or not.
  *
+ * @category predicates
  * @example isTotalCell({ text: " Grand Total: ", shown: O.none() }) // true
  */
 export const isTotalCell = (cell: StagedCell): boolean => /^(grand\s+)?totals?:?$/i.test(Str.trim(shownText(cell)))
 
-/** Whether a text is blank: empty, or only spaces. */
+/**
+ * Whether a text is blank: empty, or only spaces.
+ *
+ * @category predicates
+ */
 export const isBlank = (text: string): boolean => Str.isEmpty(Str.trim(text))
 
 /** Fields read from a cell's stored text, not from what Excel shows: a cost from the digits, a date cell as ISO. */
@@ -96,6 +109,7 @@ const storedTextFields: ReadonlyArray<Field> = ["unitCost", "firstReceivedOn", "
  * "00123". Spaces round a value are kept: trimming them is a proposal. A cell holding only spaces reads as empty, so
  * the screen says "Empty" instead of showing nothing.
  *
+ * @category getters
  * @example reviewText(O.some({ text: "123", shown: O.some("00123") }), "sku") // "00123"
  */
 export const reviewText: {
@@ -111,17 +125,30 @@ export const reviewText: {
   )
 )
 
-/** Whether a field holds a date. */
+/**
+ * Whether a field holds a date.
+ *
+ * @category predicates
+ */
 export const isDateField = S.is(DateField)
-/** Whether a field holds a whole count: a quantity on hand or a reorder point. */
+/**
+ * Whether a field holds a whole count: a quantity on hand or a reorder point.
+ *
+ * @category predicates
+ */
 export const isCountField = S.is(Field.pick(["quantityOnHand", "reorderPoint"]))
-/** Whether a field holds true or false. */
+/**
+ * Whether a field holds true or false.
+ *
+ * @category predicates
+ */
 export const isBooleanField = S.is(Field.pick(["isActive", "lotTracked"]))
 
 /**
  * The value a cell holds without the spaces round it: what a check of the value reads, what its message quotes, and
  * what a trim proposes. The cell itself keeps its spaces until the person takes the proposal.
  *
+ * @category converting
  * @example cellValue(" BLT-0042 ") // "BLT-0042"
  */
 export const cellValue = (text: string): string => Str.trim(text)
@@ -129,6 +156,7 @@ export const cellValue = (text: string): string => Str.trim(text)
 /**
  * Whether a value has spaces round it: a SKU or a name with them is the same value written another way.
  *
+ * @category predicates
  * @example hasSpacesRound(" BLT-0042") // true
  */
 export const hasSpacesRound = (text: string): boolean => text !== Str.trim(text)
@@ -137,6 +165,7 @@ export const hasSpacesRound = (text: string): boolean => text !== Str.trim(text)
  * A SKU or a unit in capitals, the form the list and the pattern hold: what a cell in other capitals is compared as,
  * and what is proposed for it.
  *
+ * @category converting
  * @example inCapitals("blt-0042") // "BLT-0042"
  */
 export const inCapitals = (text: string): string => Str.toUpperCase(text)
@@ -145,6 +174,7 @@ export const inCapitals = (text: string): string => Str.toUpperCase(text)
  * The words of a name or a description, in lower case: how two cells are told to say the same thing, whatever their
  * capitals and punctuation.
  *
+ * @category converting
  * @example wordsIn("Nylon Coil, 50 m") // ["nylon", "coil", "50", "m"]
  */
 export const wordsIn = (text: string): ReadonlyArray<string> =>
@@ -154,6 +184,7 @@ export const wordsIn = (text: string): ReadonlyArray<string> =>
  * A name read from a description by rule: its words before " for ", a comma or a full stop, each starting with a
  * capital. None when that leaves nothing or more than a name holds.
  *
+ * @category getters
  * @example nameFromDescription("Nylon coil for general use.") // O.some("Nylon Coil")
  */
 export const nameFromDescription = (description: string): O.Option<string> => {
@@ -172,6 +203,7 @@ export const nameFromDescription = (description: string): O.Option<string> => {
  * What a typed value is stored as. A person who types "bx" means BX and one who types "yes" means true, so their own
  * typing is read through the same word lists; a value from the file is changed only through a proposal that says so.
  *
+ * @category converting
  * @example canonical("uom", " bx ") // "BX"
  */
 export const canonical: {
@@ -203,6 +235,7 @@ export const canonical: {
 /**
  * True when the row says it is discontinued and active at once: a date that reads, and Active true or left empty.
  *
+ * @category predicates
  * @example discontinuedYetActive({ ...values, discontinuedOn: "2024-03-01", isActive: "" }) // true
  */
 export const discontinuedYetActive = (values: Readonly<Record<Field, string>>): boolean =>
@@ -212,6 +245,7 @@ export const discontinuedYetActive = (values: Readonly<Record<Field, string>>): 
  * Whether two items of the file say the same in every field, spaces round a value apart: such rows are copies, and
  * rows that share only a SKU clash.
  *
+ * @category predicates
  * @example sameValues(row31.file, row32.file) // true for a row copied with a trailing space
  */
 export const sameValues: {
@@ -230,6 +264,7 @@ type FormRule = { readonly to: string; readonly rule: string }
  * tags in capitals or repeated, a date written out with one reading. Each says the same thing in the form an item
  * stores, and has no second reading.
  *
+ * @category getters
  * @example ruleFor({ field: "uom", text: "bx" }) // Some({ to: "BX", rule: "the same unit in capitals" })
  */
 export const ruleFor = (input: { readonly field: Field; readonly text: string }): O.Option<FormRule> => {

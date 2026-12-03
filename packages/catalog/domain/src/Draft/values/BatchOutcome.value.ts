@@ -35,12 +35,6 @@ export class BatchOutcome extends S.Opaque<BatchOutcome, { readonly brand: uniqu
     decidedBy: DecidedBy.pipe(S.annotateKey({ description: "Who left it out; nobody for every other row" }))
   }).annotate({ description: "What became of one item of the file, counted from what is stored" })
 ) {}
-/**
- * The encoded side of `BatchOutcome`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace BatchOutcome {
   export interface Encoded {
     readonly importId: string

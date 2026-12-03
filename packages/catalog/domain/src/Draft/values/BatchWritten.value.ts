@@ -28,14 +28,7 @@ export const BatchPlanKind = LiteralKit(["confirm", "story"]).annotate({
   identifier: "BatchPlanKind",
   description: "Whether the written items' plan is a confirm's, staged under its id, or a story's own"
 })
-/**
- * The decoded value of `BatchPlanKind`.
- *
- * @category models
- * @since 0.0.0
- */
 export type BatchPlanKind = typeof BatchPlanKind.Type
-/** `BatchPlanKind` in memory. */
 export declare namespace BatchPlanKind {
   export type Encoded = "confirm" | "story"
 }
@@ -52,7 +45,6 @@ export class ConfirmedPlan extends S.Opaque<ConfirmedPlan, { readonly brand: uni
     id: ConfirmId.pipe(S.annotateKey({ description: "The confirm's command id: the key its plan was staged under" }))
   }).annotate({ identifier: "ConfirmedPlan", description: "A confirm's plan, staged under its command id" })
 ) {}
-/** `ConfirmedPlan` in memory. */
 export declare namespace ConfirmedPlan {
   export interface Encoded {
     readonly kind: "confirm"
@@ -72,7 +64,6 @@ export class StoryPlan extends S.Opaque<StoryPlan, { readonly brand: unique symb
     id: S.String.check(S.isMinLength(1)).pipe(S.annotateKey({ description: "The story's own id for the plan" }))
   }).annotate({ identifier: "StoryPlan", description: "A plan a story wrote under its own id, never staged" })
 ) {}
-/** `StoryPlan` in memory. */
 export declare namespace StoryPlan {
   export interface Encoded {
     readonly kind: "story"
@@ -89,14 +80,7 @@ export declare namespace StoryPlan {
 export const BatchPlan = BatchPlanKind.mapMembers(() => Tuple.make(ConfirmedPlan, StoryPlan)).pipe(
   S.toTaggedUnion("kind")
 )
-/**
- * The decoded value of `BatchPlan`.
- *
- * @category models
- * @since 0.0.0
- */
 export type BatchPlan = typeof BatchPlan.Type
-/** `BatchPlan` in memory. */
 export declare namespace BatchPlan {
   export type Encoded = ConfirmedPlan.Encoded | StoryPlan.Encoded
 }
@@ -130,12 +114,6 @@ export class BatchWritten extends S.Opaque<BatchWritten, { readonly brand: uniqu
   static readonly planOf = (id: string): BatchPlan =>
     isConfirmId(id) ? ConfirmedPlan.make({ id }) : StoryPlan.make({ id })
 }
-/**
- * The encoded side of `BatchWritten`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace BatchWritten {
   export interface Encoded {
     readonly place: InputPlace.Encoded

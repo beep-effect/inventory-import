@@ -34,7 +34,7 @@ import { noUndo } from "./values/Undone.value.ts"
  * A row has no command of its own, so the rules about who may change a row are rules of the two decisions that record
  * on it (`Deciding` and `Undoing`): an aggregate's rule may read only what its own commands' middleware provides.
  *
- * @category aggregates
+ * @category models
  * @since 0.0.0
  */
 export class Row extends Domain.Aggregate(

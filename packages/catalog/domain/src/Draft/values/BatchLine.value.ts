@@ -19,19 +19,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 export const BatchAction = LiteralKit(["Imported items", "Took back an import"]).annotate({
   description: "The title of a confirm's or a take-back's line in Activity"
 })
-/**
- * The decoded value of `BatchAction`.
- *
- * @category models
- * @since 0.0.0
- */
 export type BatchAction = typeof BatchAction.Type
-/**
- * The encoded side of `BatchAction`: the same text.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace BatchAction {
   export type Encoded = "Imported items" | "Took back an import"
 }
@@ -59,12 +47,6 @@ export class BatchLine extends S.Opaque<BatchLine, { readonly brand: unique symb
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When what it says was stored" }))
   }).annotate({ description: "One line of Activity for a confirm or a take-back" })
 ) {}
-/**
- * The encoded side of `BatchLine`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace BatchLine {
   export interface Encoded {
     readonly id: string

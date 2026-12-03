@@ -34,12 +34,6 @@ export class BatchTookBack extends S.Opaque<BatchTookBack, { readonly brand: uni
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the take-back was recorded" }))
   }).annotate({ description: "A take-back recorded: who and when, with no count" })
 ) {}
-/**
- * The encoded side of `BatchTookBack`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace BatchTookBack {
   export interface Encoded {
     readonly place: InputPlace.Encoded

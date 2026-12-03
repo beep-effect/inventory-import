@@ -26,6 +26,7 @@ const amountParts = S.decodeUnknownOption(AmountParts)
  * A unit cost as money, from its digits and never through a float: at least two decimals, at most the four an item
  * may have. Text that is not a plain amount stays as it is.
  *
+ * @category formatting
  * @example costText("4.5") // "$4.50"
  * @example costText("1234.0125") // "$1,234.0125"
  * @example costText("TBD") // "TBD"
@@ -48,6 +49,7 @@ export const costText = (text: string): string => {
  * A whole-number count with thousands separators, as the Items table shows a quantity. Text that is not a plain whole
  * number stays as it is, so the person sees what is wrong with it.
  *
+ * @category formatting
  * @example countText("3911") // "3,911"
  * @example countText("12.5") // "12.5"
  */
@@ -62,6 +64,7 @@ export const countText = (text: string): string => {
  * A sum of money to the cent, rounded half up from its digits and never through a float: a stock value, which is a
  * total and not a price. Text that is not a plain amount stays as it is.
  *
+ * @category formatting
  * @example totalText("40259038.2675") // "$40,259,038.27"
  */
 export const totalText = (text: string): string => {

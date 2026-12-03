@@ -50,7 +50,6 @@ export class Untouched extends S.Opaque<Untouched, { readonly brand: unique symb
     status: S.tag("Untouched")
   }).annotate({ description: "A group no act was decided for" })
 ) {}
-/** `Untouched` on the wire. */
 export declare namespace Untouched {
   export interface Encoded {
     readonly status: "Untouched"
@@ -104,7 +103,6 @@ export class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }
     )
   }).annotate({ description: "An act on a group of rows as it was decided, in force or taken back" })
 ) {}
-/** `Decided` on the wire. */
 export declare namespace Decided {
   export interface Encoded {
     readonly status: "Decided"
@@ -130,7 +128,7 @@ export declare namespace Decided {
  *
  * The model's invariants ask it by this name: it is the standing's own guard.
  *
- * @category behavior
+ * @category predicates
  * @since 0.0.0
  */
 export const inForce = (group: Decided): boolean => ActStanding.guards.inForce(group.standing)
@@ -147,14 +145,7 @@ export const State = S.Union([Untouched, Decided]).pipe(
   S.annotate({ description: "What one act on a group of rows holds" }),
   S.toTaggedUnion("status")
 )
-/**
- * The decoded value of `State`: `Untouched` or `Decided`, told apart by `status`.
- *
- * @category models
- * @since 0.0.0
- */
 export type State = typeof State.Type
-/** `State` on the wire. */
 export declare namespace State {
   export type Encoded = Untouched.Encoded | Decided.Encoded
 }

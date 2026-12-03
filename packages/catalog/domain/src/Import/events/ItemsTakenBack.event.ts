@@ -23,7 +23,7 @@ import { TakeBackWalk } from "../values/TakeBackWalk.value.ts"
  * `by` is the member who took the import back: the walk acts as them. Named `ItemsTakenBack` as `ItemsWritten` is
  * named: the confirm's items written, the take-back's items taken back.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -36,12 +36,6 @@ export class Event extends Domain.Event(
   { description: "A take-back's items were walked: what was removed, put back and kept" }
 ) {}
 
-/**
- * `ItemsTakenBack` on the wire.
- *
- * @category events
- * @since 0.0.0
- */
 export declare namespace Event {
   export interface Encoded extends TakeBackWalk.Encoded {
     readonly _tag: "ItemsTakenBack"
@@ -108,7 +102,7 @@ export declare namespace Event {
  * }
  * ```
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {

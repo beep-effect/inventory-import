@@ -39,12 +39,6 @@ export class HistoryRow extends S.Opaque<HistoryRow, { readonly brand: unique sy
     madeOn: S.Int.pipe(S.annotateKey({ description: "The import's matching that decision was made on" }))
   }).annotate({ description: "One act on one row, as the import counted it" })
 ) {}
-/**
- * The encoded side of `HistoryRow`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace HistoryRow {
   export interface Encoded {
     readonly change: number

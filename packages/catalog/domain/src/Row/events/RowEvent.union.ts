@@ -26,14 +26,7 @@ import * as StepUndone from "./StepUndone.event.ts"
 export const RowEvent = S.Union([RowDecided.Event, StepUndone.Event])
   .annotate({ description: "An event a row folds: a decision, or its undo" })
   .pipe(S.toTaggedUnion("_tag"))
-/**
- * The decoded value of `RowEvent`: a `RowDecided` or a `StepUndone` event.
- *
- * @category models
- * @since 0.0.0
- */
 export type RowEvent = typeof RowEvent.Type
-/** `RowEvent` on the wire. */
 export declare namespace RowEvent {
   export type Encoded =
     | {

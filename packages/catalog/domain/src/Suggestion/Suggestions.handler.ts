@@ -50,19 +50,30 @@ import {
 import { SuggestionStore } from "./SuggestionStore.port.ts"
 import { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
+/** @category constants */
 export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
 
 /**
  * Who `RecordSuggestion` is sent as: the person, with `suggester` acting for them, as the model's `CurrentActor`. The
  * code that sends the command provides it where today's code runs the model call inside `asAgent(suggester)`, so the
  * import's `decide` holds the agent to its cap and its event names it.
+ *
+ * @category combinators
  */
 export const asSuggester = (actor: Actor): Actor => Actor.make({ ...actor, agent: O.some(suggester) })
 
-/** Why the rules answered when the organization has used the day's model calls, from the allowance's own words. */
+/**
+ * Why the rules answered when the organization has used the day's model calls, from the allowance's own words.
+ *
+ * @category formatting
+ */
 export const usedUpSentence = (words: string): string => `${words}, so the rules answered.`
 
-/** Why nobody was asked when every open row already has a suggestion, or none can have one. */
+/**
+ * Why nobody was asked when every open row already has a suggestion, or none can have one.
+ *
+ * @category constants
+ */
 export const nothingToAsk = "Nothing was left to suggest, so no model was asked."
 
 const toJson = S.encodeEffect(S.fromJsonString(SuggestDigest))
@@ -79,7 +90,11 @@ const system = A.join(
   "\n"
 )
 
-/** What was worked out for one request, before anything is stored. */
+/**
+ * What was worked out for one request, before anything is stored.
+ *
+ * @category models
+ */
 export class Proposed extends S.Opaque<Proposed, { readonly brand: unique symbol }>()(
   S.Struct({
     suggestions: S.Array(ProposedSuggestion),
@@ -87,7 +102,6 @@ export class Proposed extends S.Opaque<Proposed, { readonly brand: unique symbol
     lines: S.Array(S.String)
   }).annotate({ identifier: "Proposed", description: "Suggestions worked out before storage." })
 ) {}
-/** Proposed suggestions on the wire. */
 export declare namespace Proposed {
   export interface Encoded {
     readonly suggestions: ReadonlyArray<ProposedSuggestion.Encoded>
@@ -101,6 +115,8 @@ export declare namespace Proposed {
  * otherwise, each through the guard. `take` takes one call from the day's allowance and is run only when a model is
  * about to be asked; with no model nothing is taken. Whoever answered is in `answeredBy`, with the reason when it was
  * the rules.
+ *
+ * @category programs
  */
 export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
   readonly source: SuggestSource
@@ -170,6 +186,8 @@ declare namespace Suggested {
  * Asks for suggestions for what is still open in an import and stores the ones that pass the guard, with one audit
  * line, in one batch. A row that has a suggestion keeps it, so a second request stores nothing twice. Answers what
  * this request stored, who answered, and what happened in lines.
+ *
+ * @category programs
  */
 export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
   readonly importId: ImportId

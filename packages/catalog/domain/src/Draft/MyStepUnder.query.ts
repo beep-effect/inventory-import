@@ -21,7 +21,11 @@ import { accessToDraft } from "./DraftAccess.rules.ts"
 import { DraftRows } from "./DraftRows.projection.ts"
 import { UndoLevel } from "./values/UndoLevel.value.ts"
 
-/** The sealed input for undoing a current row decision, identified by its change. */
+/**
+ * The sealed input for undoing a current row decision, identified by its change.
+ *
+ * @category models
+ */
 export class MyStepUnder extends Domain.Query(
   "MyStepUnder",
   {
@@ -37,7 +41,11 @@ export class MyStepUnder extends Domain.Query(
   { description: "The sealed history to bring to an undo of the member's current row decision" }
 ) {}
 
-/** Read the history to bring to the current member's undo. */
+/**
+ * Read the history to bring to the current member's undo.
+ *
+ * @category layers
+ */
 export const MyStepUnderLive = MyStepUnder.toLayer(
   Effect.map(accessToDraft, ({ store, memberOf }) =>
     Effect.fn("MyStepUnder.read")(function* ({

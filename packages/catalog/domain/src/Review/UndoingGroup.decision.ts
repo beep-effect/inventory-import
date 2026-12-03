@@ -41,7 +41,7 @@ import * as UndoGroup from "./commands/UndoGroup.command.ts"
  * It reads the import and the group the command names. The group's instance is keyed by the import's id and the step,
  * as `<importId>/<step>`.
  *
- * @category decisions
+ * @category models
  * @since 0.0.0
  */
 export class UndoingGroup extends Domain.Decision(
