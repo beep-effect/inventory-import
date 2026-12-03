@@ -49,8 +49,8 @@ import { ReadMessage } from "@inventory/catalog-web/Reading/Reader.rules"
 import { ReaderCause } from "@inventory/catalog-web/Reading/values/ReaderCause.value"
 import { StagedRows } from "@inventory/catalog-web/Reading/values/StagedRows.value"
 import { WorkbookDetails } from "@inventory/catalog-web/Reading/values/WorkbookDetails.value"
-import { UploadEnd, cancelUpload, startUpload, uploadState } from "@inventory/catalog-web/Upload"
-import { UploadState } from "@inventory/catalog-web/UploadMachine"
+import { UploadEnd, cancelUpload, startUpload, uploadState } from "@inventory/catalog-web/Upload/Upload.atoms"
+import { UploadFailureStep, UploadState } from "@inventory/catalog-web/Upload/Upload.state"
 import { makeApi } from "@inventory/client/Call.runtime"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
@@ -58,8 +58,8 @@ import { settledBeforeOwnSwitch } from "@inventory/client/Member.runtime"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { leavingApp } from "@inventory/ui/Route.data"
 
-import { catalogClientWith, catalogLayer, importId, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
-import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
+import { catalogClientWith, catalogLayer, importId, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
+import { memberOf, memberStart, sessionStandIn } from "../support/session.ts"
 
 // The browser: its window, the reader's worker (the test says what it has read), and what is asked of the server as the
 // page goes.
@@ -122,7 +122,7 @@ vi.mock("sonner", () => ({
     dismiss: () => undefined
   })
 }))
-vi.mock("../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => null }))
+vi.mock("../../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => null }))
 // What is asked of the server as the page goes, at the app's own edge to the browser's fetch: each method, answered.
 vi.mock("@inventory/client/Http.browser", () => ({
   request: (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -262,6 +262,13 @@ const worldWith = (holdDelete: boolean) =>
 const world = worldWith(false)
 
 describe("an upload", () => {
+  it("keeps the schema names for the end of an upload and the step that failed", () => {
+    expect([S.resolveAnnotations(UploadEnd)?.identifier, S.resolveAnnotations(UploadFailureStep)?.identifier]).toEqual([
+      "UploadEnd",
+      "UploadFailureStep"
+    ])
+  })
+
   it.effect(
     "sends each request with the page's registry, so the API's client names the member its page is for",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {

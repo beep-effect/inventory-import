@@ -18,8 +18,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/component
 
 import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { openWorkbookOf } from "../Import/ImportView.atoms.ts"
-import { startUpload } from "../Upload.atoms.ts"
-import { SheetChooser } from "./SheetChooser.tsx"
+import { SheetChooser } from "./SheetChooser.component.tsx"
+import { startUpload } from "./Upload.atoms.ts"
+
+/** The import whose workbook is open. */
+export type SheetButtonProps = { readonly importId: ImportId }
 
 /**
  * Which sheet of the workbook was read, and a way to read another one. Shows only while the workbook chosen in
@@ -27,9 +30,9 @@ import { SheetChooser } from "./SheetChooser.tsx"
  * file, and the sheet's name is in the review's activity instead. Another sheet is a new upload, so the person goes
  * to the upload screen and watches it there.
  */
-export function SheetButton(props: { readonly importId: ImportId }) {
+export function SheetButton({ importId }: SheetButtonProps) {
   const start = useAtomSet(startUpload)
-  const opened = useAtomValue(openWorkbookOf(props.importId))
+  const opened = useAtomValue(openWorkbookOf(importId))
   return O.match(
     O.filter(opened, (workbook) => A.filter(workbook.sheets, (sheet) => sheet.rowCount > 0).length >= 2),
     {
@@ -49,7 +52,7 @@ export function SheetButton(props: { readonly importId: ImportId }) {
               chosen={workbook.chosen}
               onChoose={(sheet) => {
                 start({ file: workbook.file, sheet: O.some(sheet), onEnd: () => {} })
-                navigate(importAddress(props.importId, "upload"), { replace: false })
+                navigate(importAddress(importId, "upload"), { replace: false })
               }}
             />
           </PopoverContent>
