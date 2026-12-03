@@ -14,7 +14,7 @@ production.
 | What happens | What it deploys |
 | --- | --- |
 | A pull request is opened or pushed to | Its preview, `pr-<number>`, destroyed when it closes |
-| A push to `main` passes CI, and that commit is still `main`'s head | The `staging` stage, at the commit CI checked |
+| A push to `main` passes CI, and no newer commit of `main` has passed CI already | The `staging` stage, at the commit CI checked |
 | A push to `release/<major>.<minor>` passes CI, and the branch's head carries its tag `v<major>.<minor>.<patch>` | Production, at that commit, once the `production` environment's reviewer approves |
 
 ## The version
@@ -147,9 +147,10 @@ A patch never goes the other way: nothing lands on a release branch first.
   environment and secrets, and every step of every job in order: each action by name and version with what it is
   given, each command word for word, each step's own condition, and what each step and each job is told (every variable by
   name, with what is written for it). The shell guard that refuses every stage but a preview is held as a whole
-  script, and run. Staging's "only main's head" and production's "still the release branch's head" are commands
-  (`bun run beep ci main-head` and `ci release-head`, after the install); `test/Ci.test.ts` runs them: main's and
-  the release branch's with a branch on the remote whose name only ends as the real one does, and production's also
+  script, and run. Staging's "unless a newer commit passed" and production's "still the release branch's head" are
+  commands (`bun run beep ci staging-turn` and `ci release-head`, after the install); `test/Ci.test.ts` runs them:
+  staging's with the last passing commit as the one checked, an older one, a newer one and one main never held, the
+  release branch's with a branch on the remote whose name only ends as the real one does, and production's also
   with the branch's head as the commit checked and only a tag whose name ends as the release's does on it. What an
   action does inside is not read. The workflow files are inputs of that test in `turbo.json`, and so are the two
   sources of the model's Worker it reads (`apps/model/src/ModelWorker.main.ts`, `apps/model/src/BackfillWait.data.ts`), so a
@@ -181,7 +182,7 @@ and nothing needs undoing.
 What GitHub has shown so far (read with `gh` on 2026-11-22, nothing changed there): after CI passed on the pushes
 of `main` at 3bc2522, 0c4c5e5 and c1322d6, a "Deploy" run started each time with the event `workflow_run`. In each,
 "Preview", "Remove the preview", "Check the release" and "Production" were skipped, and "Staging" ran: its step
-"Deploy only the commit main is at" passed, and "Deploy staging" failed with `MissingPreviewPassword`, as the
+"Deploy only the commit main is at" (the guard's name until 2026-12-03) passed, and "Deploy staging" failed with `MissingPreviewPassword`, as the
 Staging section below expects. So the trigger and staging's condition work as written for `main`. Nothing has run
 for a release branch: no release has been cut.
 
@@ -205,9 +206,19 @@ by that run, and it is left failing on purpose: a staging that cannot deploy is 
 job that skipped quietly when its secrets are missing would also skip quietly if they were ever removed. The run
 goes green by itself on the first push after the stack is deployed.
 
-It deploys only `main`'s head: a CI run that is run again for an older commit, or that finishes after a newer
-commit's, deploys nothing, so staging never goes backwards. If the newest commit's CI fails, staging stays where it
-was.
+It deploys each commit of `main` that passes CI, unless a newer commit of `main` has passed CI already (Benjamin,
+2026-12-03, [decision](../explorations/ideal-architecture/decisions/2026-12-03-staging-deploys-a-passing-commit-unless-a-newer-one-passed.md)).
+The guard, `bun run beep ci staging-turn`, asks GitHub for the head of `main`'s last passing push run and asks git
+which of the two commits is the newer. A CI run that is run again for an older commit, or that finishes after a
+newer commit's, deploys nothing, so staging never goes backwards. The commit need not still be `main`'s head: until
+2026-12-03 it had to be, and on a day when `main` moved every few minutes no run deployed (staging stayed on
+2026-12-02's commit through all of 2026-12-03). Staging now trails `main` by about one CI run. If the newest
+commit's CI fails, staging stays at the last commit that passed. Not verified on GitHub until a run of `main`
+deploys by it.
+
+Two things it does not mend. GitHub keeps one waiting run for the `deploy-staging` group, so when an older commit's
+run arrives while a newer one's waits, the newer one's is cancelled and the older one deploys nothing: staging
+then waits for the next commit that passes. And two runs never deploy at once: the group still holds them in turn.
 
 Its token is the previews' token, and stays so (Benjamin's choice of 2026-11-22: keep sharing, and say so). A
 Cloudflare token's Workers and D1 permissions cover a whole account, so every preview job holds a token that can
