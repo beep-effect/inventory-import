@@ -179,7 +179,7 @@ describe("the registry of kinds", () => {
   // A slice's web package opens the kinds the app reads of it (explorations/ideal-architecture, 2026-11-30); a library
   // opens the kinds others read of the kit and the form package (goals/ui-grammar, step 8); the client the five others
   // read of it (step 9); the review region the seven others read of it (step 10). The app opens nothing.
-  it("opens from a web package the seven kinds the app reads, from a library the kit's and the form's, from the client five, from the review region seven, and nothing from the app", () => {
+  it("opens from a web package the nine kinds the app reads, from a library the kit's and the form's, from the client five, from the review region seven, and nothing from the app", () => {
     const openedBy = (layer: Layer): ReadonlyArray<string> =>
       A.sort(
         A.map(
@@ -188,13 +188,23 @@ describe("the registry of kinds", () => {
         ),
         Order.String
       )
-    expect(openedBy("web")).toEqual(["atoms", "component", "data", "rules", "runtime", "screen", "state"])
+    expect(openedBy("web")).toEqual([
+      "atoms",
+      "browser",
+      "component",
+      "data",
+      "rules",
+      "runtime",
+      "screen",
+      "state",
+      "value"
+    ])
     expect(openedBy("library")).toEqual(["atoms", "browser", "component", "data", "hook", "rules", "runtime", "value"])
     expect(openedBy("client")).toEqual(["atoms", "browser", "rules", "runtime", "schema"])
     expect(openedBy("review")).toEqual(["atoms", "browser", "component", "data", "hook", "rules", "value"])
     expect(openedBy("app")).toEqual([])
     expect(O.map(R.get(kinds, "value"), (kind) => kind.exportedBy)).toEqual(
-      O.some(["contract", "domain", "library", "review"])
+      O.some(["contract", "domain", "web", "library", "review"])
     )
     expect(O.map(R.get(kinds, "rules"), (kind) => kind.exportedBy)).toEqual(
       O.some(["contract", "domain", "web", "library", "client", "review"])

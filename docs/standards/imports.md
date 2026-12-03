@@ -128,7 +128,9 @@ domain and a contract do (`"./*.port": "./src/*.port.ts"`), with the extension o
 An import then names the file by its path under `src` and its kind: `@inventory/catalog-web/Notices/KeptNotices.component`.
 Which kinds a layer opens is the registry's `exportedBy` (`Kinds.schema.ts`); a slice's web package may open screen,
 component, atoms, runtime, rules, data and state, each only once another package reads a file of that kind
-(explorations/ideal-architecture, 2026-11-30), and the client,
+(explorations/ideal-architecture, 2026-11-30), and value and browser too since step 11 of goals/ui-grammar, where the
+app reads access-web's `SessionView` and its sign-in and storage calls (explorations/module-taxonomy, 2026-12-02);
+the client,
 the review region, the kit and the form package each open the kinds other packages read of them, counted at each
 one's step (the same log, 2026-11-30; the kit and the form package at step 8 of goals/ui-grammar, the client at
 step 9: atoms, runtime, rules, browser and schema; the review region at step 10: value, rules, component, data, atoms,

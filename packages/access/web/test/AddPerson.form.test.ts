@@ -40,6 +40,7 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import type { AddPersonForm } from "@inventory/access-web/AddPerson"
 import { addOpen, addPersonForm, emailMissing, emailRefused, roleRefused } from "@inventory/access-web/AddPerson"
 import { auditEvents } from "@inventory/access-web/AuditEvents"
+import { people } from "@inventory/access-web/internal/People.atoms"
 import { notSentElsewhere } from "@inventory/client/Member.runtime"
 import { sayError } from "@inventory/client/SayError.rules"
 import { installFailureReporting } from "@inventory/client/SayError.runtime"
@@ -52,7 +53,6 @@ import { ActivityId, MemberId, OrganizationId, TraceId, referenceHeader } from "
 import { Invariant } from "@inventory/kernel/Invariant"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { people } from "../src/internal/People.atoms.ts"
 import { submitForm } from "../src/internal/forms.ts"
 import { accessRegistry, mount } from "./Fixtures.ts"
 

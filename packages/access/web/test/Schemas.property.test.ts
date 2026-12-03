@@ -28,11 +28,11 @@ import {
   SwitchRefused
 } from "@inventory/access-web/Session"
 import { ShownForm, SignInForm, SignInRefused, SignUpFieldRefused, SignUpForm } from "@inventory/access-web/SignInForm"
+import { RoleChange, Row } from "@inventory/access-web/internal/People.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { RoleChange, Row } from "../src/internal/People.atoms.ts"
 import { organizationSlugCodecs } from "../src/internal/organizationSlug.ts"
 
 // The names of the schemas and of the client's key as each was made before any file moved: a moved or split file keeps

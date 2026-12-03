@@ -53,3 +53,17 @@ true of main today; what the last builder compares is that each of these stays w
    `StoredFlag`, `EndedSession`, `ReturnPath`, `Some`, `FormPressFailed`, `AddPersonFields` and `BrowserEmail`. Their
    `create(...)` and `annote...("<Name>")` literals are kept byte for byte by each move, as each part's diff shows. The
    stored keys and stored texts were already pinned (`Session.storedKeys.test.ts`, the app's `sessionStoredKeys.test.ts`).
+1. **The registry and the keys.** Decided by dialog on 2026-12-02 (the plan's option A, the recommended one):
+   [access-web opens its value and browser files](../../../explorations/module-taxonomy/decisions/2026-12-02-access-web-opens-its-value-and-browser-files.md),
+   copied unchanged into `explorations/module-taxonomy/decisions/` in this part's commit. `Kinds.schema.ts` adds the
+   web layer (`opensToTheApp`) to `exportedBy` of the value and browser rows, and the comment over `opensToTheApp` says
+   so; hook, main and form stay closed. `docs/laws.md` (pattern-keys), `docs/standards/imports.md` and
+   `docs/architecture.md` (the sentence on what a slice's web package may open) say the two kinds. Two tool tests
+   followed the rows: `Kinds.test.ts` (the web layer opens nine kinds; the value row's `exportedBy` names `web`) and
+   `PatternKeys.test.ts` (the closed kind its refusal case writes is now `./*.hook`, and the list of what a web package
+   opens is nine). access-web's `package.json` gains `./*.screen`, `./*.component`, `./*.atoms`, `./*.runtime`,
+   `./*.data`, `./*.value` and `./*.browser` beside its seven exact keys, which stay in the pattern-keys ledger until
+   the part that moves their last reader; `beep.modules` stays `[]`. With `./*.atoms` open, `laws imports` asked the 4
+   test lines that read `../src/internal/People.atoms.ts` by a relative path to read it by name
+   (`@inventory/access-web/internal/People.atoms`, until part 5 moves it); `bun run imports:fix` wrote them
+   (`AddPerson.form.test.ts`, `People.test.ts` twice, `Schemas.property.test.ts`). No ledger line moved.
