@@ -798,6 +798,7 @@
         "@beep/schema": "workspace:*",
         "@effect/platform-bun": "catalog:",
         "effect": "catalog:",
+        "messageformat": "4.1.0",
         "oxc-parser": "0.161.0",
         "pako": "2.1.0",
         "ts-morph": "28.0.0",

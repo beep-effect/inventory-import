@@ -1,0 +1,10 @@
+{
+  "packages/tooling/tool/cli/src/commands/Deps/Deps.task.ts": 2,
+  "packages/tooling/tool/cli/src/commands/Patches/PatchesBuild.task.ts": 1,
+  "packages/tooling/tool/cli/src/commands/Patches/PatchesCarry.task.ts": 1,
+  "packages/tooling/tool/cli/src/commands/Patches/PatchesProve.task.ts": 2,
+  "packages/tooling/tool/cli/src/commands/Pr/Provenance.schema.ts": 1,
+  "packages/tooling/tool/cli/src/commands/Vendor/VendorCheck.check.ts": 1,
+  "packages/tooling/tool/cli/test/CreatePackage.test.ts": 2,
+  "packages/tooling/tool/cli/test/DocBlock.test.ts": 1
+}

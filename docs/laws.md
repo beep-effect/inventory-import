@@ -392,6 +392,19 @@ copied tests included, with no override.
 `deterministicKeys` rule derives it); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
 `effect/Function`; see `hasRole`; `dual:check`). Schema classes carry a brand and are built with `.make`.
 
+The locale laws use the same per-file ledgers as the words law. Their refusal and ledger tests are in
+`packages/tooling/tool/cli/test/LocaleLaws.test.ts`.
+
+- `bun run beep laws direction-classes` finds physical margin, padding, inset, alignment, border and corner
+  utilities in screen source, including variant prefixes. Use the corresponding logical start or end utility.
+- `bun run beep laws locale-format` holds raw Intl constructors, locale method calls and language-tag literals
+  outside the locale package. A catalog literal uses `satisfies Catalog<typeof Cases>`, a translation uses
+  `Translation`, and an assembled book uses `Book`. Money enters the message as text from `Formatters.money`.
+- `bun run beep laws plural-helpers` finds two-form word choices in conditional expressions and return branches
+  that compare a count with one. Put the choice in the message catalog.
+- `bun run beep laws schema-messages` finds a `message` property in schema annotation and check arguments.
+  A data field named `message` can still describe a wire value.
+
 **How a ledger line follows its file** (`Laws/internal/ledger.ts`, for every law whose ledger lists a number of
 places a file; its tests are `packages/tooling/tool/cli/test/LedgerCarry.test.ts`). A ledger only falls, and it is
 compared with the same ledger where the branch left main, or, in CI's run for a push, at the branch's last passing

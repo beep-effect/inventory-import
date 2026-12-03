@@ -1,0 +1,10 @@
+{
+  "packages/catalog/web/src/Activity/PastImports.data.ts": 2,
+  "packages/catalog/web/src/ItemEdit.form.ts": 2,
+  "packages/catalog/web/src/ItemsPage.screen.tsx": 1,
+  "packages/catalog/web/src/ReviewStep.screen.tsx": 2,
+  "packages/catalog/web/src/UploadStep.screen.tsx": 1,
+  "packages/catalog/web/src/internal/WhyFlagged.tsx": 2,
+  "packages/catalog/web/src/internal/format.tsx": 1,
+  "packages/catalog/web/test/reviewHonesty.test.ts": 2
+}
