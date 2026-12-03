@@ -120,7 +120,7 @@ export const DevToolsWhenAsked = Layer.unwrap(
 ).pipe(Layer.orDie)
 
 /**
- * A fresh D1 database (local workerd, nothing persisted) with every migration applied, in filename order. One value,
+ * A fresh D1 database (local workerd, nothing persisted) with every migration applied, in name order. One value,
  * so the SQL client, Better Auth (which takes the raw binding, `D1Binding`) and the seeding share the database one
  * layer build opens.
  */

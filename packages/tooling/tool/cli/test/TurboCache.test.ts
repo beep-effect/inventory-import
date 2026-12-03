@@ -4,7 +4,8 @@
  * setting shares a secret or replays a result that is no longer true, and nothing else in the check would say so:
  * a build's stored files never hold the workstation's `.dev.vars`; the root depends on no workspace, which would put
  * that workspace's source into every task's hash; the one Node every task runs under is in every hash; and every file
- * of another package the CLI's own tests read is an input of their task, so a change there runs them again.
+ * of another package the CLI's own tests read is an input of their task, so a change there runs them again; and
+ * every package's `encoded:write` reads the CLI's files that write the drift test, and no other CLI file.
  *
  * @packageDocumentation
  */
@@ -23,6 +24,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { decodeJsonc } from "../src/Text.schema.ts"
+import { readImports } from "../src/commands/Laws/internal/importsCode.ts"
 import { compilerProfileSource, rootSources, workspaceManifestGlobs } from "./support/rootSources.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
@@ -30,7 +32,9 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 /** A list of globs, or none where the key is not written. */
 const Globs = S.String.pipe(S.Array, S.OptionFromOptionalKey)
 
-class Task extends S.Opaque<Task, { readonly brand: unique symbol }>()(S.Struct({ inputs: Globs, outputs: Globs })) {}
+class Task extends S.Opaque<Task, { readonly brand: unique symbol }>()(
+  S.Struct({ dependsOn: Globs, inputs: Globs, outputs: Globs })
+) {}
 
 /** A turbo.json, as far as these rules read it. */
 class TurboFile extends S.Opaque<TurboFile, { readonly brand: unique symbol }>()(
@@ -171,6 +175,71 @@ layer(here)("turbo's results, shared between machines", (it) => {
       )
       expect(slow).toContain(`$TURBO_ROOT$/${compilerProfileSource}`)
       expect(slow).toContain("$TURBO_EXTENDS$")
+    })
+  )
+
+  it.effect(
+    "every package's encoded:write hashes the CLI files that write its drift test, and no other CLI file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      const cli = "packages/tooling/tool/cli"
+      // The files Encoded.check.ts reaches by relative imports, itself first, and the workspace packages they name.
+      let seen: ReadonlyArray<string> = A.of(`${cli}/src/commands/Laws/Encoded.check.ts`)
+      let frontier = seen
+      let packages: ReadonlyArray<string> = []
+      while (A.isReadonlyArrayNonEmpty(frontier)) {
+        const specifiers = yield* Effect.forEach(
+          frontier,
+          Effect.fnUntraced(function* (file): Effect.fn.Return<
+            ReadonlyArray<{ readonly file: string; readonly specifier: string }>,
+            RepoError
+          > {
+            const source = yield* repo.text(repo.join(repo.root, file))
+            return A.map(readImports({ file, source }), (specifier) => ({ file, specifier }))
+          }),
+          { concurrency: 1 }
+        )
+        const all = A.flatten(specifiers)
+        packages = A.dedupe(
+          A.appendAll(
+            packages,
+            A.flatMap(all, ({ specifier }) =>
+              Str.startsWith("@beep/")(specifier) ? [A.join(A.take(Str.split(specifier, "/"), 2), "/")] : []
+            )
+          )
+        )
+        const fresh = A.dedupe(
+          A.flatMap(all, ({ file, specifier }) =>
+            Str.startsWith(".")(specifier)
+              ? [repo.relative(repo.resolve(repo.root, repo.dirname(file), specifier), repo.root)]
+              : []
+          )
+        )
+        frontier = A.filter(fresh, (file) => !A.contains(seen, file))
+        seen = A.appendAll(seen, frontier)
+      }
+      const files = yield* turboFiles
+      const task = A.flatMap(files, ({ file, decoded }) =>
+        file === "turbo.json" ? O.toArray(R.get(decoded.tasks, "encoded:write")) : []
+      )
+      const inputs = A.flatMap(task, (one) => one.inputs.pipe(O.toArray, A.flatten))
+      const dependsOn = A.flatMap(task, (one) => one.dependsOn.pipe(O.toArray, A.flatten))
+      // The CLI's files among the inputs are exactly the ones reached: a file left out is a change to the writer that
+      // is replayed, one more is a CLI change that runs every package's check, tests and build again.
+      const prefix = `$TURBO_ROOT$/${cli}/`
+      expect(A.sort(A.filter(inputs, Str.startsWith(prefix)), Str.Order)).toEqual(
+        A.sort(
+          A.map(seen, (file) => `$TURBO_ROOT$/${file}`),
+          Str.Order
+        )
+      )
+      // A workspace package the writer imports reaches the hash through its own transit, the CLI never.
+      expect(A.sort(A.filter(dependsOn, Str.endsWith("#transit")), Str.Order)).toEqual(
+        A.sort(
+          A.map(packages, (name) => `${name}#transit`),
+          Str.Order
+        )
+      )
     })
   )
 })

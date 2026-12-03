@@ -11,8 +11,10 @@ My rules, 2026-12-03. The work is [goals/drizzle](../../goals/drizzle/PLAN.md); 
 `~/YeeBois/references/drizzle-orm`, tag `v1.0.0-rc.6`; what the research found and left unchecked is in
 [the scout](../../goals/drizzle/history/2026-12-03-scout.md).
 
-**Most of this is not built yet.** Today the pins exist (TB-1, held in part) and nothing else: no package depends on Drizzle, no
-`*.table.ts` exists, the migrations are still the fourteen flat files, and Better Auth still runs on its Kysely
+**Most of this is not built yet.** Today the pins exist and are held (TB-1), the laws that place a table and keep
+Drizzle in its place are built (TB-2 to TB-4), the fourteen migrations are re-housed into drizzle-kit's folders and
+`db migrate` makes a local ledger name each both by its folder and by its flat file (TB-13, step 2); nothing else
+is: no package depends on Drizzle, no `*.table.ts` exists, and Better Auth still runs on its Kysely
 dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
 
@@ -38,13 +40,16 @@ an optional peer; that mismatch is accepted
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-drizzle-is-pinned-at-rc6.md)). A package asks
 for each as `"catalog:"`.
 
-Check: partly built. `.syncpackrc.json` keeps all three out of `bun run deps:update` (its `updateGroups`, each with
-how to move it). Once a package asks for one, `bun run version-sync`, in `bun run check`, refuses a version written in
-place of `"catalog:"` ([Versions and configuration kept in step](../sync-commands.md)); `config-sync` only writes
-the three names into the catalog's version group. The rest is held by review alone: nothing in `bun run check` refuses
-a range on the three pins (the `semverGroups` entry that pins them exact is read only by `bun run deps:lint`, which
-no check runs), nor `drizzle-orm` and `drizzle-kit` at two versions, nor the adapter at another version than
-`better-auth`. No step of the plan builds that check yet: it is a new check, which the goal has not been given.
+Check: built. `config-sync:check`, in `bun run check`, refuses each of the three, and `better-auth`, written as a
+range in the root's `catalog`, whatever the `semverGroups` of `.syncpackrc.json` say (its rule pins holds the two
+pairs exact on its own); `drizzle-kit` at another version than `drizzle-orm`, and `@better-auth/drizzle-adapter` at
+another version than `better-auth`; the one that follows in the catalog without its lead; and any of the four declared
+by a package while the catalog does not name it
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md);
+[Versions and configuration kept in step](../sync-commands.md)). `.syncpackrc.json` keeps all three out of
+`bun run deps:update` (its `updateGroups`, each with how to move it). Once a package asks for one,
+`bun run version-sync`, in `bun run check`, refuses a version written in place of `"catalog:"`. Whether a pair moved
+"after reading what changed" is review's.
 
 ### TB-2. A table is its own kind: one table a file
 
@@ -58,7 +63,11 @@ export const itemRow = sqliteTable("itemRow", { ... }, (t) => [ ... ])
 A `relations` kind is added when a query first needs one. drizzle-kit reads a glob of `*.table.ts`, never a barrel
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-table-is-its-own-kind.md)).
 
-Check: not built yet: step 3 adds `table` (and `relations`) to the kinds registry, which `bun run check` reads.
+Check: built in part. `table` and `relations` are kinds of the registry (`Kinds.schema.ts`), held by a host alone,
+so `bun run beep laws block-files`, in `bun run check`, refuses a `.table.ts` or a `.relations.ts` in any other
+layer, and `bun run beep laws boundaries` refuses a `.table.ts` that re-exports anything but another `.table.ts`. That
+a file holds one table, exported under its SQL name, and exports nothing it imported from another file of its host,
+is review's: no law reads a table's declaration.
 
 ### TB-3. Tables live in their context's host
 
@@ -66,15 +75,39 @@ Catalog's tables are in `catalog-host`; access's and Better Auth's in `access-ho
 context's `.table.ts` files, so a foreign key across contexts is typed, and nothing else of that host
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-tables-live-in-each-contexts-host.md)).
 
-Check: not built yet: step 3 adds the one exception to `bun run beep laws boundaries`, with a test for the refusal.
+Check: built. `bun run beep laws boundaries` lets a host declare another context's host and import from it each
+entry whose file is a `.table.ts`, and refuses any other entry of it, a type, a `.relations.ts` and a test's import
+included; a contract, a domain and a web package still may not declare another context's host.
 
 ### TB-4. Drizzle stays out of contract, domain, kernel and web
 
 `drizzle-orm` and `drizzle-kit` are imported only in `@beep/d1`, `@beep/better-auth`, the hosts, the app's server and
 CLI, and `drizzle.config.ts`. One table import in a contract would ship sqlite-core to the browser
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-law-keeps-drizzle-out-of-contract-domain-kernel-and-web.md)).
+Two more places may import Drizzle and a host's tables: the app's server tests, `apps/inventory/test/server/`, for
+step 8's parity test, and the model Worker's source, `apps/model/src/`, which has no browser code; no other folder of
+either app's tests
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-drizzle-is-allowed-in-the-apps-server-tests-and-the-model-worker.md)).
+The app imports a host, any file of it and a type included, only on its server side: its `src/server/`, `cli/` and
+`drizzle.config.ts`, `apps/inventory/test/server/`, and anywhere in `apps/model/`
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-app-imports-a-host-only-on-its-server-side.md)).
+The rest of the app is its browser code, and of `@beep/d1` and `@beep/better-auth` it imports only the browser half,
+`@beep/better-auth/Client` and `/ClientSchema`, as a web package does
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-apps-browser-code-takes-only-a-drivers-browser-half.md)).
 
-Check: not built yet: step 3 adds the law to `bun run check`, with a test for each refusal. It starts at zero.
+Check: built. `bun run beep laws boundaries`, in `bun run check`, refuses a workspace other than those two drivers,
+a host or an app, and the repository's root, that declares `drizzle-orm`, `drizzle-kit` or
+`@better-auth/drizzle-adapter` or maps a `#` alias of its `imports` to one; and an import of any of them, or of an
+entry that loads one (`better-auth/adapters/drizzle`, `@alchemy.run/better-auth/Drizzle`), a type, a `require()` and a
+`#` alias included, in any code file of a workspace (every folder but `node_modules`, a hidden one, `dist` and
+`coverage`) or of the root outside those two drivers, a host, an app's `src/server/` and `cli/`, its
+`drizzle.config.ts`, `apps/inventory/test/server/` and `apps/model/src/` (`drizzleAppPlaces`), each with what to
+write instead. Outside those places the app imports no host's `.table.ts` or `.relations.ts`, and a web package
+imports only `@beep/better-auth/Client` and `/ClientSchema` of those two drivers. Outside the app's server side
+(`hostAppPlaces`) the app imports no entry of a host (`HostOutside`) and no entry of those two drivers but their
+browser half (`BrowserServerHalf`), a type, a test, a `#` alias and a configuration file such as `vite.config.ts`
+included, so a host's adapter or `@beep/d1/Drizzle`, which load Drizzle through another file of their package, stays
+out of the browser. Each starts at zero.
 
 ### TB-5. Stored names stay, and a migration folder is named
 
@@ -165,17 +198,29 @@ The fourteen migrations move byte for byte into `<timestamp>_<old name>/migratio
 one commit, so Alchemy's hash of each is unchanged and nothing runs again; the baseline `snapshot.json` sits in the
 fourteenth folder
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-fourteen-migrations-are-rehoused-byte-for-byte.md)).
-`db migrate` renames the fourteen rows of a local `d1_migrations` ledger to the new paths, once, before it applies
-anything, so local data is kept
-([decision](../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-renames-the-local-ledgers-rows.md)).
+Before it applies anything and again after, `db migrate` makes a local `d1_migrations` ledger name each of the
+fourteen both ways: a row under either the flat name or the folder path gets its missing twin, with that row's applied
+time, and nothing is renamed, so local data is kept. wrangler passes over a row that names no file, so a checkout from
+before the re-housing (flat files) and one after (folders) both find each applied, on every ledger `db migrate` has run
+on: fresh, flat through the fourteen or behind them, half-done, or renamed to folder rows by the earlier build. Each
+run is one statement, all of it or none; a half-done ledger is completed, and a second run adds nothing
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row.md)).
+A ledger written by wrangler alone after the re-housing lacks the flat rows until the next `db migrate`.
 
-Check: not built yet: step 2 adds the slow test that applies the flat folder, then the folders, and finds that no
-migration runs twice.
+Check: built in step 2. `apps/inventory/test/server/MigrationsRehoused.slow.test.ts` reads each folder's hash with
+the installed `@alchemy.run/sql` and finds the flat file's, then migrates a database from the flat folder as
+`v0.7.0` held it (0001 to 0008) and as the commit before the re-housing did (0001 to 0014), then from the folders:
+each applied row keeps its id, hash and time under its folder's name, nothing runs twice, and a second run changes
+nothing. `apps/inventory/cli/test/MigrateLedger.slow.test.ts` runs `db migrate` with the real wrangler on a fresh
+database, on one wrangler made from all fourteen flat files, on one made from the flat files through 0012 (it ends
+with 28 rows), on a half-done ledger and on one the earlier build of step 2 renamed, and a second time on each: after
+every run the configuration from before the re-housing, with all fourteen flat files, and the one after both find
+nothing to apply.
 
 ### TB-14. A rebuild is written by hand, on migration 0008's pattern
 
 drizzle-kit writes the additive migrations. Every rebuild is a `--custom` migration written by hand as
-`0008_item_checks.sql` is: `rowid` copied, children first, `PRAGMA defer_foreign_keys`, triggers made again and the
+migration 0008 (`20261123060612_0008_item_checks/migration.sql`) is: `rowid` copied, children first, `PRAGMA defer_foreign_keys`, triggers made again and the
 search index refilled. No migration contains `PRAGMA foreign_keys`: it does nothing inside a transaction, D1 runs
 a migration as one batch, and a generated rebuild that relies on it deletes cascade children (reproduced on SQLite
 inside a transaction, not yet on D1)
@@ -262,7 +307,7 @@ Check: review, and step 16's reader who did not build it.
 
 | Rules | Step of [goals/drizzle](../../goals/drizzle/PLAN.md) |
 | --- | --- |
-| TB-1 | 1 (partly built: `"catalog:"` and the update groups; the exact pins and the pairing by review, no step yet) |
+| TB-1 | 1, and 3 for the exact pins and the pairs (`config-sync:check`) |
 | TB-13 | 2 |
 | TB-2, TB-3, TB-4 | 3 |
 | TB-15, TB-16 | 4 |

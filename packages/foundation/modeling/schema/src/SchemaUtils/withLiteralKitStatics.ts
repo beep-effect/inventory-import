@@ -1,4 +1,4 @@
-// Vendored from beep-effect 27cb31276e38:packages/foundation/modeling/schema/src/SchemaUtils/withLiteralKitStatics.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/SchemaUtils/withLiteralKitStatics.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Reattach LiteralKit keyed helpers after a schema derivation that builds a new schema.
  *
@@ -7,7 +7,7 @@
  */
 
 import { withStatics } from "./withStatics.ts";
-import type { A } from "@beep/utils";
+import type * as A from "@beep/utils/Array";
 import type * as SchemaAST from "effect/SchemaAST";
 import type { LiteralKit as LiteralKitSchema } from "../LiteralKit/index.ts";
 

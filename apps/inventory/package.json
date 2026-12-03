@@ -39,6 +39,7 @@
     "@base-ui/react": "catalog:",
     "@beep/better-auth": "workspace:*",
     "@beep/browser": "workspace:*",
+    "@beep/cli-help": "workspace:*",
     "@beep/csv": "workspace:*",
     "@beep/d1": "workspace:*",
     "@beep/observability": "workspace:*",
@@ -93,6 +94,7 @@
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88-3b8fa1b",
+    "@alchemy.run/sql": "2.0.0-beta.88-3b8fa1b",
     "@alchemy.run/test": "2.0.0-beta.88",
     "@beep/infra": "workspace:*",
     "@beep/test-throw": "workspace:*",

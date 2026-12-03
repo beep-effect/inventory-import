@@ -138,6 +138,18 @@ describe("an item's values", () => {
   })
 
   it.effect(
+    "a drawn day is a day from year 1000, drawn from the calendar with none thrown away",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
+      // Nearly half the calendar's own draws fall before year 1000; each moves 2000 years on, still a day.
+      const days = yield* Arbitrary.sampleEffect(Arbitrary.schema(IsoDate), { count: 1000, maxDiscards: 0 })
+      expect(A.every(days, onTheCalendar)).toBe(true)
+      expect(isIsoDate("1000-01-01")).toBe(true)
+      expect(isIsoDate("0999-12-31")).toBe(false)
+      expect(isIsoDate("0400-02-29")).toBe(false)
+    })
+  )
+
+  it.effect(
     "a drawn cost is never negative, with at most four decimals and twelve whole digits",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
       const costs = yield* draw(UnitCost)

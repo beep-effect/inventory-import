@@ -13,6 +13,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import type { CheckFailed, RepoError } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
 import { Repo } from "../../Repo.service.ts"
 import { emit } from "../../Report.schema.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
@@ -44,6 +45,10 @@ export const releaseCutCommand = Command.make("cut", { kind }, (args) =>
   Command.withDescription(
     "Cut a release: bump the app's version, write the notes, run check:full, commit and tag. Nothing is pushed"
   ),
+  example({
+    words: "minor",
+    does: "Cuts release/<major>.<minor> from main: bumps the version, writes the notes, checks, commits and tags; pushes nothing"
+  }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -61,7 +66,8 @@ export const releaseVerifyCommand = Command.make("verify", { tag }, (args) =>
 ).pipe(
   Command.withDescription(
     "Whether a tag may deploy production: an annotated v<major>.<minor>.<patch> on origin/release/<major>.<minor>"
-  )
+  ),
+  example({ words: "v1.2.0", does: "Says whether v1.2.0 may deploy production" })
 )
 
 const branch = Argument.String("branch").pipe(Argument.withDescription("The release branch CI passed on"))
@@ -93,11 +99,16 @@ export const releaseVerifyHeadCommand = Command.make(
 ).pipe(
   Command.withDescription(
     "Whether the head of a release branch carries a release tag that may deploy production; none is not an error"
-  )
+  ),
+  example({
+    words: 'release/1.2 "$GITHUB_SHA" --output "$GITHUB_OUTPUT"',
+    does: "Adds tag=<tag> to the step's outputs when the head of release/1.2 carries a tag that may deploy"
+  })
 )
 
 /** The `release` group. */
 export const releaseCommand = Command.make("release").pipe(
   Command.withDescription("Releases: cut one, and check the tag a production deploy starts from"),
+  example({ words: "--help", does: "Lists the release commands" }),
   Command.withSubcommands([releaseCutCommand, releaseVerifyCommand, releaseVerifyHeadCommand])
 )

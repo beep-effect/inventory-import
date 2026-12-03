@@ -113,6 +113,25 @@ describe("the registry of kinds", () => {
     expect(importedBy("form")).toEqual(O.some(["web", "app"]))
   })
 
+  // explorations/ideal-architecture, decisions of 2026-12-03: a table is its own kind, and tables live in each context's
+  // host. Its relations are a kind beside it. Only a host holds either, and a host or the app loads one.
+  it("holds a Drizzle table and its relations in a host and in no other layer", () => {
+    expect(endingOf("packages/catalog/host/src/ItemRow.table.ts")).toEqual(O.some("table"))
+    expect(place({ file: "src/ItemRow.table.ts", layer: "host", ui: false })).toEqual(Placement.cases.Held.make({}))
+    expect(place({ file: "src/Auth.relations.ts", layer: "host", ui: false })).toEqual(Placement.cases.Held.make({}))
+    const others: ReadonlyArray<Layer> = ["contract", "domain", "web", "kernel", "driver", "client", "app", "library"]
+    A.forEach(others, (layer) => {
+      expect(place({ file: "src/ItemRow.table.ts", layer, ui: false })).toEqual(
+        Placement.cases.WrongLayer.make({ ending: "table", heldBy: ["host"] })
+      )
+      expect(place({ file: "src/Auth.relations.ts", layer, ui: false })).toEqual(
+        Placement.cases.WrongLayer.make({ ending: "relations", heldBy: ["host"] })
+      )
+    })
+    expect(importedBy("table")).toEqual(O.some(["host", "app"]))
+    expect(importedBy("relations")).toEqual(O.some(["host", "app"]))
+  })
+
   // The UI layers' batch of kinds (explorations/module-taxonomy, 2026-11-29; the app's two, 2026-11-30): no new kind,
   // more holders. Each holder it adds, and a layer it leaves out of each row, which still refuses the file.
   const batch: ReadonlyArray<readonly [file: string, joins: ReadonlyArray<Layer>, refuses: Layer]> = [

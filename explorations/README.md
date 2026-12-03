@@ -49,6 +49,10 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
 - [fallow](fallow/README.md): how fallow's dead-code, dependency, cycle, duplication, health and changed-code
   analyses, its agent kit and its GitHub Action are adopted without duplicating the repository's own gates. Graduated
   to the goal `fallow` (2026-11-29); its pull request 1 is merged (#138), and pull request 2 (#151) closes it; decision 14 is answered.
+- [identity](identity/README.md): the identity package redesigned for one composer per package
+  (`export const $I = Identity.make("<npm name>")`), with a law that holds every schema, service key and model block
+  to it. Eight research reports, a scratch experiment with the design as tested code, and 26 decisions. Graduated to
+  the goal `identity` (2026-12-03).
 - [repository-acceptance](repository-acceptance/README.md): the five deductions in the inventory importer review.
   Graduated to the goal `repository-acceptance`, which is being built.
 - [effect-test-services](effect-test-services/README.md): where tests and code should use Effect's `TestClock`,
@@ -69,6 +73,11 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
 - [traits](traits/README.md): whether Traits (agent preferences as Markdown files, checked by a decision model
   through MCP) is set up here, as the judge of the rules no law can decide. Four reports, a trial of crispen's
   ladder on 24 files from history, and 24 decisions. Graduated to the goal `traits` (2026-12-03), not yet begun.
+
+- [documentation](documentation/README.md): what a doc comment and a code comment may hold, how the standard is
+  checked and kept true, and how it is published as an API reference. Eleven reports, a trial page on `effect/ui`
+  and twenty-one decisions. Graduated to the goals `doc-standard`, `doc-loop`, `doc-migration` and `doc-site`
+  (2026-12-03), not yet begun.
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.

@@ -25,11 +25,12 @@ import { CacheSettings } from "./Ci.schema.ts"
 import {
   BaseCandidate,
   LedgerBase,
-  MainHead,
-  MainHeadSaid,
   ReferenceMove,
   ReleaseHead,
-  RunnerLine
+  RunnerLine,
+  StagingFacts,
+  StagingSaid,
+  StagingTurn
 } from "./Ci.schema.ts"
 
 const $I = $RepoCliId.create("commands/Ci/Ci.rules")
@@ -249,43 +250,59 @@ export const refAt: {
 )
 
 /**
- * Whether staging may deploy the commit CI checked, from what `git ls-remote origin refs/heads/main` said.
+ * Whether staging deploys the commit CI checked: it does unless a newer commit of main has passed CI already, so
+ * staging never goes back. The last passing commit being the checked one or an older one deploys; a newer one does
+ * not, since its own run deploys it; none listed, or histories that went apart, cannot be judged.
  *
  * @category rules
  */
-export const mainHead = (input: { readonly said: string; readonly checked: string }): MainHead =>
-  O.match(refAt(input.said, "refs/heads/main"), {
-    onNone: (): MainHead => MainHead.cases.Unknown.make({}),
-    onSome: (main): MainHead =>
-      main === input.checked
-        ? MainHead.cases.AtHead.make({})
-        : MainHead.cases.Moved.make({ checked: input.checked, main })
+export const stagingTurn = (facts: StagingFacts): StagingTurn =>
+  O.match(facts.passed, {
+    onNone: (): StagingTurn => StagingTurn.cases.Unknown.make({}),
+    onSome: (passed): StagingTurn =>
+      facts.behind
+        ? StagingTurn.cases.Newest.make({})
+        : facts.ahead
+          ? StagingTurn.cases.Passed.make({ checked: facts.checked, newer: passed })
+          : StagingTurn.cases.Apart.make({ checked: facts.checked, passed })
   })
 
 /**
- * What staging's step hands the runner: `deploy=true` for main's head, `deploy=false` for an older commit.
+ * What staging's step hands the runner: `deploy=true` for the newest commit that passed, `deploy=false` for an older
+ * one, and nothing when the job stops.
  *
  * @category rules
  */
-export const mainHeadOutput: (head: MainHead) => ReadonlyArray<RunnerLine> = MainHead.match({
+export const stagingTurnOutput: (turn: StagingTurn) => ReadonlyArray<RunnerLine> = StagingTurn.match({
   Unknown: () => A.empty(),
-  AtHead: () => A.of(plain({ name: "deploy", value: "true" })),
-  Moved: () => A.of(plain({ name: "deploy", value: "false" }))
+  Newest: () => A.of(plain({ name: "deploy", value: "true" })),
+  Passed: () => A.of(plain({ name: "deploy", value: "false" })),
+  Apart: () => A.empty()
 })
 
 /**
- * What staging's step says, and where: nothing for main's head.
+ * What staging's step says, and where: nothing for the newest commit that passed.
  *
  * @category rendering
  */
-export const mainHeadSaid: (head: MainHead) => O.Option<MainHeadSaid> = MainHead.match({
+export const stagingTurnSaid: (turn: StagingTurn) => O.Option<StagingSaid> = StagingTurn.match({
   Unknown: () =>
-    O.some(MainHeadSaid.cases.Stops.make({ text: "git could not say where main is, so nothing is deployed." })),
-  AtHead: () => O.none(),
-  Moved: ({ checked, main }) =>
     O.some(
-      MainHeadSaid.cases.Says.make({
-        text: `Not deploying ${checked}: main is at ${main} now, and that commit's own CI run deploys staging.`
+      StagingSaid.cases.Stops.make({
+        text: "GitHub listed no passing push run of main, so nothing is deployed."
+      })
+    ),
+  Newest: () => O.none(),
+  Passed: ({ checked, newer }) =>
+    O.some(
+      StagingSaid.cases.Says.make({
+        text: `Not deploying ${checked}: ${newer}, a newer commit of main, passed CI already, and its own run deploys staging.`
+      })
+    ),
+  Apart: ({ checked, passed }) =>
+    O.some(
+      StagingSaid.cases.Stops.make({
+        text: `git could not say which of ${checked} and ${passed}, the last commit of main that passed CI, is newer, so nothing is deployed.`
       })
     )
 })
