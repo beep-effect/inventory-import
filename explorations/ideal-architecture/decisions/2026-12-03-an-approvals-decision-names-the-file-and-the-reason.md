@@ -3,6 +3,8 @@ type: Decision
 title: "the decision an unsafeAssert approval names must contain the file's path and the exact reason"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Assertions.check.ts
 ---
 
 Raised by the sceptic's review of the fix that

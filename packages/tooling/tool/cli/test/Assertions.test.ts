@@ -474,7 +474,7 @@ describe("laws assertions", () => {
         )
         expect(said).toContain(`${head} ${decision}, ${why}. ${write(1)}`)
       }
-      // A decision written in the change and added passes, as Benjamin's answer is written the moment he gives it.
+      // A decision written in the change and added passes, as an answer is written the moment it is given.
       const added = yield* inTree(
         baseline,
         inRepositoryWith({

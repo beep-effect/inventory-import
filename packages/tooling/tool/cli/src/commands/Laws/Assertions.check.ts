@@ -3,23 +3,25 @@
  * the published kit, registry files and the sole unsafeAssert implementation. The first two lists retain their
  * counts in assertions.json; retired own entries are receipts and must hold zero assertions. The helper holds
  * exactly one compiler claim. Each unsafe call has a literal reason counted by file in unsafe-asserts.json, exact
- * against source and held against the base selected by internal/ledger.ts: an approval at or below its count there
+ * against source and held against the base `atBase` selects: an approval at or below its count there
  * passes, and one that is new there or raises its count passes only when its line names an answered decision,
- * `{ "count": n, "decision": "<file>" }`: a file git tracks as a file in the root's `decisions/`, an
- * `explorations/<packet>/decisions/` or a `goals/<goal>/decisions/`, whose frontmatter, as git holds it, says
- * `type: Decision` and `state: answered` (explorations/ideal-architecture, 2026-12-03, "an unsafe-assert approval names
- * its decision"), and whose text, as git holds it and its HTML comments taken out, names the entry's source file path
- * whole, as the ledger's key writes it (no path character just before it, and no word character, `-`, `/` or `.` and
- * a word character just after it), and contains its exact reason (the same, "an approval's decision names the file
- * and the reason"). Both are read in Unicode's composed form with every run of whitespace, as JavaScript's `\s` reads
- * it (the non-breaking space and U+2028 and U+FEFF among it), as one space; case, punctuation and typographic quotes
- * stay exact. A base with no part anywhere holds no approval, so every entry is new against it. The law does not hold
- * what the decision means, and review does: the reason is matched as contained text, so a shorter reason that is a
- * phrase of the decision's text passes, as does a decision that names the path and the reason while it rejects the
- * claim; the pull request that adds an approval names it with its decision in its body. A `decision`
- * on any other line is not read, nor is that of an entry that only moved with a rename git sees. No comment may
- * silence either assertion rule. `cast` of effect/Function, the same claim made as a call that oxlint does not see,
- * is refused outside the hashed kit.
+ * `{ "count": n, "decision": "<file>" }`: a file git tracks as a file in a decisions log, the root's, an
+ * exploration's or a goal's, whose frontmatter, as git holds it, says `type: Decision` and `state: answered`, and
+ * whose text, as git holds it and its HTML comments taken out, names the entry's source file path whole, as the
+ * ledger's key writes it (no path character just before it, and no word character, `-`, `/` or `.` and a word
+ * character just after it: a file is not named by a longer name that starts with it, nor a path by a longer path
+ * that ends with it), and contains its exact reason. Both are read in Unicode's composed form with every run of
+ * whitespace, as JavaScript's `\s` reads it (the non-breaking space and U+2028 and U+FEFF among it), as one space;
+ * case, punctuation and typographic quotes stay exact. A base with no part anywhere holds no approval, so every
+ * entry is new against it. The law does not hold what the decision means, and review does: the reason is matched as
+ * contained text, so a shorter reason that is a phrase of the decision's text passes, as does a decision that names
+ * the path and the reason while it rejects the claim; the pull request that adds an approval names it with its
+ * decision in its body. A `decision` on any other line is not read, nor is that of an entry that only moved with a
+ * rename git sees. No comment may silence either assertion rule. `cast` of effect/Function, the same claim made as a
+ * call that oxlint does not see, is refused outside the hashed kit.
+ *
+ * decision: an-unsafe-assert-approval-names-its-decision
+ * decision: an-approvals-decision-names-the-file-and-the-reason
  *
  * @packageDocumentation
  */
@@ -819,8 +821,8 @@ const pathGoesOn = /^(?:[\w/-]|\.\w)/u
  * Whether `text` names `path` whole somewhere: at an occurrence with no path character just before it (none of
  * A-Z a-z 0-9 _ . / -) and nothing after it that carries the path on (a word character, `-`, `/`, or a `.` before a
  * word character), so a backtick, a quote, a space, a comma, a colon, a sentence's full stop or the text's end may
- * close it, and `src/Identity.ts` is not named by `src/Identity.tsx`, nor `a/b.ts` by `packages/x/a/b.ts`. Every
- * occurrence is tried, not only the first. Both sides are read as `holdsWords` reads them.
+ * close it, while a file is not named by a longer name that starts with it, nor a path by a longer path that ends
+ * with it. Every occurrence is tried, not only the first. Both sides are read as `holdsWords` reads them.
  */
 export const holdsPath: {
   (path: string): (text: string) => boolean

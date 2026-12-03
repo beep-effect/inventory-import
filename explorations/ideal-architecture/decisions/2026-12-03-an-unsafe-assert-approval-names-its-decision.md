@@ -3,6 +3,8 @@ type: Decision
 title: "a new unsafeAssert approval comes in only when its ledger entry names an answered decision"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Assertions.check.ts
 ---
 
 Raised by step 1 of [goals/identity](../../../goals/identity/SPEC.md). Benjamin approved one `unsafeAssert` for the
