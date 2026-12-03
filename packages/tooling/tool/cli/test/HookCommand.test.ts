@@ -11,7 +11,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -216,6 +216,23 @@ layer(services, { timeout: "120 seconds" })("the hooks after an edit, run as Cla
       expect(ran.err).toEqual([
         `${file}  dual:check: 1 places where 0 are allowed, at lines 7; write ${dualPlainSpec.instead}\n1 new breaks in 1 files`
       ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "hook idioms suggests match APIs on stdout and exits successfully",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const folder = yield* planted({
+        "select.ts": `${header}export function select(value: number) { switch (value) { case 1: return true; default: return false } }\n`
+      })
+      const file = path.join(folder, "select.ts")
+      const ran = yield* hooked({ hook: "idioms", stdin: edit(file) })
+      assertSuccess(ran.ended, undefined)
+      expect(ran.err).toEqual([])
+      expect(ran.out).toContain("additionalContext")
+      expect(ran.out).toContain("a switch statement")
+      expect(ran.out).toContain("effect/Match")
     }, Effect.scoped)
   )
 

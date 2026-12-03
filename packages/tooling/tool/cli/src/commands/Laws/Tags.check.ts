@@ -3,12 +3,11 @@
  * `Option.match`, `AsyncResult.isFailure`, a tagged enum's `$is` and `$match`, a schema union's `guards`, `isAnyOf` and
  * `match`, `Schema.is` of one member. And a case is built by its own
  * constructor (`Union.cases.A.make`, a tagged enum's `A(…)`, an error's `.make`), never as an object with a `_tag` key.
- * A hand-written tag names a case as a string the compiler checks only where it narrows; a `switch` over tags that
- * misses a new case draws nothing for it, without a word; and an object built by hand skips what the constructor
+ * A hand-written tag names a case as a string the compiler checks only where it narrows. An object built by hand skips what the constructor
  * checks and brands.
  *
  * What is refused: `x._tag === "A"` with any of `===`, `!==`, `==`, `!=`, on either side, through `?.` and brackets;
- * a `switch` on `x._tag`; the same through anything the tag flows into: a name it was read or assigned into (`const
+ * the same through anything the tag flows into: a name it was read or assigned into (`const
  * tag = x._tag`, `const { _tag } = x`, `const { _tag: kind } = x`, `const tag = x._tag ?? ""`, `t = x._tag`), a place
  * of a list or a record it was put in (`const [t] = [x._tag]`, `const o = { k: x._tag }` then `o.k`), a choice or a
  * template that is only the tag, what a function that hands the tag back answers (`kindOf(x)`, a function declared
@@ -106,7 +105,7 @@ export const TagsFinding = S.TaggedUnion({
     how: HowKind.pipe(
       S.annotateKey({
         description:
-          'How: "===" and its kin, "Switch", "Argument" (a tag handed to a call), "Method" (a method of a tag), "Key" (a record read by a tag), "ObjectLiteral" (an object built with a _tag key) or "IsTagged" (P.isTagged with a tag as a string)'
+          'How: "===" and its kin, "Argument" (a tag handed to a call), "Method" (a method of a tag), "Key" (a record read by a tag), "ObjectLiteral" (an object built with a _tag key) or "IsTagged" (P.isTagged with a tag as a string)'
       })
     )
   },
@@ -173,7 +172,6 @@ const sayHow: (how: HowKind) => string = HowKind.match({
   "!==": (how) => `_tag ${how}`,
   "==": (how) => `_tag ${how}`,
   "!=": (how) => `_tag ${how}`,
-  Switch: () => "switch over a _tag",
   Argument: () => "a _tag handed to a call",
   Method: () => "a method called on a _tag",
   Key: () => "a record read by a _tag",

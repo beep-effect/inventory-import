@@ -67,14 +67,13 @@ const isFunction = (node: Node): boolean => typeIs(node, [...functions])
 const Comparison = LiteralKit(["===", "!==", "==", "!="])
 
 /**
- * How a `_tag` is told apart or built by hand: a comparison by its operator, a switch, a tag handed to a call, a method
+ * How a `_tag` is told apart or built by hand: a comparison by its operator, a tag handed to a call, a method
  * of a tag, a record read by a tag, an object built with a `_tag` key, or `P.isTagged` with a tag as a string.
  *
  * @category schemas
  */
 export const HowKind = LiteralKit([
   ...Comparison.literals,
-  "Switch",
   "Argument",
   "Method",
   "Key",
@@ -95,17 +94,7 @@ export type HowKind = typeof HowKind.Type
 
 /** The encoded value of `HowKind`, written out. */
 export declare namespace HowKind {
-  export type Encoded =
-    | "==="
-    | "!=="
-    | "=="
-    | "!="
-    | "Switch"
-    | "Argument"
-    | "Method"
-    | "Key"
-    | "ObjectLiteral"
-    | "IsTagged"
+  export type Encoded = "===" | "!==" | "==" | "!=" | "Argument" | "Method" | "Key" | "ObjectLiteral" | "IsTagged"
 }
 
 /** The string a literal holds, if it holds one. */
@@ -1005,9 +994,6 @@ const placesIn: {
       if (A.some(A.getSomes([child(node, "left"), child(node, "right")]), tells)) {
         found.push(ByHand.make({ line: lineAt(node.start), how: operator }))
       }
-    }
-    if (node.type === "SwitchStatement" && O.exists(child(node, "discriminant"), tells)) {
-      found.push(ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.Switch }))
     }
     if (typeIs(node, ["CallExpression", "NewExpression"])) {
       // A tag handed over: alone, joined (`A.contains(["Idle"], A.join([x._tag], ""))`, and the join itself), in a

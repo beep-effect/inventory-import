@@ -1143,6 +1143,21 @@
       ],
       "outputs": []
     },
+    // No switch statements, including tests and JSDoc examples. Git selects the code files.
+    "switch:check": {
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // No `_tag` is told apart or built by hand in our own code and every test (`beep laws tags`), with no file
     // excepted: a count per file would let one hand-written tag be swapped for another.
     "tags:check": {

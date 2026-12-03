@@ -38,6 +38,7 @@ import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Report } from "../../Report.schema.ts"
 import { render } from "../../Report.schema.ts"
+import { IdiomHookOutput } from "../IdiomHook/IdiomHook.schema.ts"
 import { collections, collectionsSentence } from "../Laws/Collections.check.ts"
 import { defaults, defaultsSentence, exemptions } from "../Laws/Defaults.check.ts"
 import {
@@ -65,7 +66,9 @@ import {
 } from "../Laws/IdiomRules.check.ts"
 import { checkoutOf } from "../Laws/Scripts.check.ts"
 import { sweepFiles, sweepSentence } from "../Laws/Sweep.check.ts"
+import { SwitchFinding, readSwitches, readsSwitches, switchFindingSentence } from "../Laws/Switch.check.ts"
 import { unionsFiles, unionsSentence } from "../Laws/Unions.check.ts"
+import { LawRead } from "../Laws/internal/budget.ts"
 import { SCHEMA_IDIOM_STATE_ENV, schemaIdiomHookOutput } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
 import { codeFile, posixCksum, schemaFile, typeScriptFile } from "./Hook.rules.ts"
 import type { EditHook, LawHook } from "./Hook.schema.ts"
@@ -192,35 +195,78 @@ const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
   return A.flatten(said)
 })
 
-/**
- * What a hook that refuses says of one payload, judged from `here` (the checkout this program is in): the words of
- * every law that refuses the file, or none. It never fails.
- *
- * @category use-cases
- */
-export const lawHookSays = Effect.fn("EditHook.lawHookSays")(
+const encodeHint = S.encodeEffect(S.fromJsonString(IdiomHookOutput))
+
+/** The advisory switch diagnostics for one file, encoded as Claude Code context. */
+const switchHint = Effect.fn("EditHook.switchHint")(function* (
+  edited: Edited
+): Effect.fn.Return<string, RepoError | S.SchemaError, Repo> {
+  const repo = yield* Repo
+  const file = repo.relative(edited.file, edited.root)
+  if (!readsSwitches(file)) return ""
+  const source = yield* repo.text(edited.file)
+  const read = readSwitches({ file, source })
+  return yield* LawRead.$match(read, {
+    Stopped: () => Effect.succeed(""),
+    Read: ({ found }) =>
+      A.match(found, {
+        onEmpty: () => Effect.succeed(""),
+        onNonEmpty: (statements) =>
+          encodeHint(
+            IdiomHookOutput.make({
+              hookSpecificOutput: {
+                hookEventName: "PostToolUse",
+                additionalContext: A.join(
+                  A.map(
+                    statements,
+                    ({ line, inExample }) =>
+                      switchFindingSentence(SwitchFinding.cases.At.make({ place: `${file}:${line}`, inExample })).text
+                  ),
+                  "\n"
+                )
+              }
+            })
+          )
+      })
+  })
+})
+
+/** A law hook's refusal or advisory output, whether produced here or in the edited file's checkout. */
+const lawHookAnswer = Effect.fn("EditHook.lawHookAnswer")(
   function* (input: {
     readonly hook: LawHook
     readonly payload: string
     readonly here: string
-  }): Effect.fn.Return<O.Option<string>, RepoError | PlatformError.BadArgument, Repo | Platform> {
+  }): Effect.fn.Return<
+    O.Option<Pick<ToolAnswer, "code" | "stderr" | "stdout">>,
+    RepoError | PlatformError.BadArgument,
+    Repo | Platform
+  > {
     const spec = lawHooks[input.hook]
     const edited = yield* editedIn({ payload: input.payload, endings: spec.endings })
     if (O.isNone(edited)) return O.none()
     if (edited.value.root !== input.here) {
-      const answer = yield* askItsCheckout({ hook: input.hook, root: edited.value.root, payload: input.payload })
-      return O.filter(
-        O.flatMap(answer, (answer) => (answer.code === 2 ? O.some(answer.stderr) : O.none())),
-        Str.isNonEmpty
-      )
+      return yield* askItsCheckout({ hook: input.hook, root: edited.value.root, payload: input.payload })
     }
     const said = yield* lawWords({ spec, edited: edited.value })
-    return A.match(said, { onEmpty: O.none, onNonEmpty: (lines) => O.some(A.join(lines, "\n")) })
+    if (A.isReadonlyArrayNonEmpty(said)) return O.some({ code: 2, stderr: A.join(said, "\n"), stdout: "" })
+    if (input.hook !== "idioms") return O.none()
+    const hint = yield* switchHint(edited.value).pipe(Effect.orElseSucceed(() => ""))
+    return O.some({ code: 0, stderr: "", stdout: hint })
   },
   Effect.catchCause((cause) =>
-    Effect.logDebug("An edit hook failed; a hook never stops an edit", cause).pipe(Effect.as(O.none<string>()))
+    Effect.logDebug("An edit hook failed", cause).pipe(
+      Effect.as(O.none<Pick<ToolAnswer, "code" | "stderr" | "stdout">>())
+    )
   )
 )
+
+/** The refusal text an edit hook returns for a payload, if any. */
+export const lawHookSays = (input: Parameters<typeof lawHookAnswer>[0]) =>
+  Effect.map(
+    lawHookAnswer(input),
+    O.flatMap(({ code, stderr }) => (code === 2 && Str.isNonEmpty(stderr) ? O.some(stderr) : O.none()))
+  )
 
 /** The checkout this program is in: git's answer for the folder `hereRepo` starts in. */
 const hereCheckout = Effect.fn("EditHook.hereCheckout")(function* (): Effect.fn.Return<
@@ -233,14 +279,14 @@ const hereCheckout = Effect.fn("EditHook.hereCheckout")(function* (): Effect.fn.
 })
 
 /** Runs `says` from the checkout this program is in; none when it cannot tell which that is, or anything fails. */
-const fromHere = <E>(
-  says: (here: string) => Effect.Effect<O.Option<string>, E, Repo | Platform>
-): Effect.Effect<O.Option<string>, never, Platform> =>
+const fromHere = <Value, E>(
+  says: (here: string) => Effect.Effect<O.Option<Value>, E, Repo | Platform>
+): Effect.Effect<O.Option<Value>, never, Platform> =>
   Effect.flatMap(hereCheckout(), O.match({ onNone: () => Effect.succeedNone, onSome: says })).pipe(
     within(hereRepo),
     Effect.catchCause((cause) =>
       Effect.logDebug("An edit hook could not start; a hook never stops an edit", cause).pipe(
-        Effect.as(O.none<string>())
+        Effect.as(O.none<Value>())
       )
     )
   )
@@ -253,9 +299,17 @@ const fromHere = <E>(
 export const lawHookMain = Effect.fn("EditHook.lawHookMain")(function* (input: {
   readonly hook: LawHook
   readonly payload: string
-}): Effect.fn.Return<void, HookRefused, Platform> {
-  const said = yield* fromHere((here) => lawHookSays({ ...input, here }))
-  if (O.isSome(said)) return yield* refuse(said.value)
+}): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
+  const answer = yield* fromHere((here) => lawHookAnswer({ ...input, here }))
+  if (O.isNone(answer)) return
+  const { code, stderr, stdout } = answer.value
+  if (code === 2 && Str.isNonEmpty(stderr)) return yield* refuse(stderr)
+  if (input.hook === "idioms" && code === 0 && Str.isNonEmpty(stdout)) {
+    const stdio = yield* Stdio.Stdio
+    yield* Stream.run(Stream.make(`${Str.trimEnd(stdout)}\n`), stdio.stdout()).pipe(
+      Effect.catchCause((cause) => Effect.logDebug("The idioms hint could not be printed", cause))
+    )
+  }
 })
 
 /** A variable of the environment, when it is set and not empty. */

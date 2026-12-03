@@ -72,6 +72,7 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import { dual } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -371,16 +372,16 @@ const isConstant = (node: unknown): boolean => {
   const value = unwrapped(node)
   if (!isNode(value)) return false
   if (value.type === syntaxNodeTypes.Literal) return true
-  switch (value.type) {
-    case "TemplateLiteral":
-      return A.every(nodes(value["expressions"]), isConstant)
-    case "ArrayExpression":
-      return (
+  return Match.value(value.type).pipe(
+    Match.when("TemplateLiteral", () => A.every(nodes(value["expressions"]), isConstant)),
+    Match.when(
+      "ArrayExpression",
+      () =>
         A.every(nodes(value["elements"]), isConstant) &&
         nodes(value["elements"]).length === (A.isArray(value["elements"]) ? value["elements"].length : -1)
-      )
-    case "ObjectExpression":
-      return A.every(
+    ),
+    Match.when("ObjectExpression", () =>
+      A.every(
         nodes(value["properties"]),
         (property) =>
           property.type === syntaxNodeTypes.Property &&
@@ -389,13 +390,11 @@ const isConstant = (node: unknown): boolean => {
           property["kind"] === "init" &&
           isConstant(property["value"])
       )
-    case "UnaryExpression":
-      return isConstant(value["argument"])
-    case "BinaryExpression":
-      return isConstant(value["left"]) && isConstant(value["right"])
-    default:
-      return false
-  }
+    ),
+    Match.when("UnaryExpression", () => isConstant(value["argument"])),
+    Match.when("BinaryExpression", () => isConstant(value["left"]) && isConstant(value["right"])),
+    Match.orElse(() => false)
+  )
 }
 
 const isFunctionNode = (node: Node): boolean =>

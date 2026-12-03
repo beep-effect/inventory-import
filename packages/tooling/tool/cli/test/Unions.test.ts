@@ -1,8 +1,5 @@
 /**
- * The law for unions: each place at its file and line with its exact sentence (a `switch`, a discriminator compared by
- * hand with a word some schema declares, an `S.Union` of structs left open), what passes (a `switch` on `_tag`, a word
- * no schema declares, a union closed by `S.toTaggedUnion`), what is not read (tests, the vendored ui, the kit's hashed
- * files), and the ledger that only shrinks.
+ * The union law's discriminator comparisons, open unions and shrinking ledger.
  *
  * @packageDocumentation
  */
@@ -67,8 +64,6 @@ const clean = `out: unions:check OK  no union is told apart by hand or left open
 
 const refused = "err: unions:check FAIL"
 
-const switchWords =
-  "a switch statement: tell the cases with the union's .match (or a LiteralKit's .match), which names each case and is checked for all of them; see docs/standards/schema-first.md, SF-6"
 const compareWords =
   "a discriminator compared by hand with a word: write the union's .match, .matchOrElse, .guards.<case>(x) or .isAnyOf([...])(x), or a LiteralKit's .is.<word>(x); see docs/standards/schema-first.md, SF-6"
 const unionWords =
@@ -81,7 +76,7 @@ export const Status = LiteralKit(["Open", "Done"])
 export const Moved = S.TaggedStruct("Moved", { to: S.String })
 `
 
-/** Source with one place of each form, and a word no schema declares. */
+/** Source with both forms, a switch reported by the separate law, and a word no schema declares. */
 const byHand = `import * as S from "effect/Schema"
 export const a = (x: Row) => x.status === "Open"
 export const b = (x: Row) => "Done" !== x?.kind
@@ -114,11 +109,10 @@ describe("laws unions", () => {
     expect(A.map(read.found, ({ line, form }) => [line, form])).toEqual([
       [2, "Compare"],
       [3, "Compare"],
-      [4, "Switch"],
       [8, "Union"],
       [9, "Compare"]
     ])
-    expect(A.map(read.found, ({ words }) => words)).toEqual([["Open"], ["Done"], ["Open"], [], ["Identifier"]])
+    expect(A.map(read.found, ({ words }) => words)).toEqual([["Open"], ["Done"], [], ["Identifier"]])
     expect(read.declared).toEqual(["A"])
     expect(readUnions({ file: "packages/x/src/s.ts", source: declaring }).declared).toEqual(["Done", "Moved", "Open"])
     expect(readUnions({ file: "packages/x/src/b.ts", source: throughSchemas }).found).toEqual([])
@@ -155,7 +149,6 @@ describe("laws unions", () => {
         `err: apps/y/src/Screen.screen.tsx:1  ${compareWords}`,
         `err: packages/x/src/a.ts:2  ${compareWords}`,
         `err: packages/x/src/a.ts:3  ${compareWords}`,
-        `err: packages/x/src/a.ts:4  ${switchWords}`,
         `err: packages/x/src/a.ts:8  ${unionWords}`
       ])
     })
@@ -163,7 +156,7 @@ describe("laws unions", () => {
 
   describe("the ledger", () => {
     const held: Tree = {
-      [unionsLedger]: json({ "packages/x/src/a.ts": 4 }),
+      [unionsLedger]: json({ "packages/x/src/a.ts": 3 }),
       "packages/x/src/Status.schema.ts": declaring,
       "packages/x/src/a.ts": byHand
     }
@@ -185,7 +178,7 @@ describe("laws unions", () => {
           held,
           inRepositoryAfter({
             "packages/x/src/a.ts": `${byHand}export const c = (x: Row) => x.mode !== "Done"\n`,
-            "packages/x/src/new.ts": "switch (x) {}\n"
+            "packages/x/src/new.ts": 'export const compared = (x: Row) => x.status === "Open"\n'
           })
         )
         expect(report.failed).toBe(true)
@@ -196,7 +189,6 @@ describe("laws unions", () => {
           "err: packages/x/src/a.ts",
           "err: packages/x/src/a.ts:2",
           "err: packages/x/src/a.ts:3",
-          "err: packages/x/src/a.ts:4",
           "err: packages/x/src/a.ts:8",
           "err: packages/x/src/a.ts:10"
         ])
@@ -212,7 +204,7 @@ describe("laws unions", () => {
         )
         expect(printed(report)).toEqual([
           `err: unions:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`,
-          `err: packages/x/src/a.ts  breaks the rule in 1 places, fewer than the 4 ${unionsLedger} holds it to: lower its number to 1`
+          `err: packages/x/src/a.ts  breaks the rule in 1 places, fewer than the 3 ${unionsLedger} holds it to: lower its number to 1`
         ])
       })
     )
@@ -220,7 +212,7 @@ describe("laws unions", () => {
 
   describe("on the file an edit wrote (hook shapes)", () => {
     const held: Tree = {
-      [unionsLedger]: json({ "packages/x/src/a.ts": 4 }),
+      [unionsLedger]: json({ "packages/x/src/a.ts": 3 }),
       "packages/x/src/Status.schema.ts": declaring,
       "packages/x/src/a.ts": byHand
     }
@@ -247,21 +239,20 @@ describe("laws unions", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const after: Tree = {
           "packages/x/src/a.ts": `${byHand}export const c = (x: Row) => x.mode !== "Done"\n`,
-          "packages/x/src/new.ts": "switch (x) {}\n"
+          "packages/x/src/new.ts": 'export const compared = (x: Row) => x.status === "Open"\n'
         }
         const added = yield* inTree(held, onFilesAfter({ after, files: ["packages/x/src/new.ts"] }))
         const grew = yield* inTree(held, onFilesAfter({ after, files: ["packages/x/src/a.ts"] }))
         expect(added.failed).toBe(true)
         expect(printed(added)).toEqual([
           `err: unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`,
-          `err: packages/x/src/new.ts:1  ${switchWords}`
+          `err: packages/x/src/new.ts:1  ${compareWords}`
         ])
         expect(places(grew)).toEqual([
           refused,
           "err: packages/x/src/a.ts",
           "err: packages/x/src/a.ts:2",
           "err: packages/x/src/a.ts:3",
-          "err: packages/x/src/a.ts:4",
           "err: packages/x/src/a.ts:8",
           "err: packages/x/src/a.ts:10"
         ])
@@ -287,38 +278,6 @@ describe("laws unions", () => {
         expect(printed(declared)).toEqual([
           `err: unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`,
           `err: packages/x/src/declared.ts:1  ${compareWords}`
-        ])
-        expect(printed(passed)).toEqual([clean])
-      })
-    )
-
-    it.effect(
-      "keeps a switch only where a schema declares one of its case words, and any switch with a case that is no word",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-        const after: Tree = {
-          "packages/x/src/Status.schema.ts": declaring,
-          "packages/x/src/nodes.ts":
-            'export const v = (n: Node) => {\n  switch (n.type) {\n    case "Identifier":\n    case "Literal":\n      return 1\n    default:\n      return 0\n  }\n}\n',
-          "packages/x/src/kit.ts":
-            'export const v = (r: Row) => {\n  switch (r.status) {\n    case "Open":\n      return 1\n    case "Done":\n      return 2\n  }\n}\n',
-          "packages/x/src/mixed.ts":
-            'export const v = (n: Node) => {\n  switch (n.type) {\n    case "Identifier":\n      return 1\n    case "Done":\n      return 2\n  }\n}\n',
-          "packages/x/src/number.ts":
-            'export const v = (n: number) => {\n  switch (n) {\n    case 1:\n      return 1\n    case "Identifier":\n      return 2\n  }\n}\n'
-        }
-        const counted = yield* inTree(
-          {},
-          onFilesAfter({
-            after,
-            files: ["packages/x/src/kit.ts", "packages/x/src/mixed.ts", "packages/x/src/number.ts"]
-          })
-        )
-        const passed = yield* inTree({}, onFilesAfter({ after, files: ["packages/x/src/nodes.ts"] }))
-        expect(printed(counted)).toEqual([
-          `err: unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`,
-          `err: packages/x/src/kit.ts:2  ${switchWords}`,
-          `err: packages/x/src/mixed.ts:2  ${switchWords}`,
-          `err: packages/x/src/number.ts:2  ${switchWords}`
         ])
         expect(printed(passed)).toEqual([clean])
       })

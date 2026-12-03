@@ -21,7 +21,7 @@ The fast triage questions:
 
 1. Can it fail? Typed tagged error in `Effect`. Can it be missing? `Option`.
 2. Is input external? Decode with `Schema` at the boundary; schema is the source of truth for data shapes.
-3. Touching arrays/objects/strings/booleans or branching on shape? Effect modules (`A`/`R`/`Str`/`Bool`), `Predicate`, `Match`, `A.match` — never native helpers or `switch`. Prefer the flattest equivalent form first. Before I keep an `O.match(...)`, can `O.map`/`O.flatMap`/`O.liftPredicate`/`O.getOrElse` express it more flatly?
+3. Touching arrays/objects/strings/booleans or branching on shape? Use Effect modules (`A`/`R`/`Str`/`Bool`) and `Predicate`. Use the owning union's matcher for variant dispatch and `effect/Match` for open values or additional predicates. Prefer the flattest equivalent form first. Before I keep an `O.match(...)`, can `O.map`/`O.flatMap`/`O.liftPredicate`/`O.getOrElse` express it more flatly?
 4. Defining services, schemas, unions, or Effect-returning functions? Identity composer + `Context.Service`/`Layer`, branded `S.Opaque` for data, `LiteralKit`/`S.toTaggedUnion`, named `Effect.fn`.
 5. At a runtime boundary? `Effect.run*` only at entrypoints/tests, `runMain` owns process exit, `Effect.tryPromise` for promises, `Effect.scoped`/`acquireUseRelease` for resources.
 6. Resilience/observability? `Effect.retry` + `Schedule`, `timeoutOption`/`timeoutOrElse`, explicit concurrency, spans + structured logs from the start, `Config`/`Redacted` for env + secrets.
@@ -52,7 +52,11 @@ Additional checks with no law counterpart below:
 10. Do not finish with failing `check`, `lint`, `test`, or `docgen`.
 11. Do not suffix schema constants with `Schema`; use the domain name.
 12. For non-class schemas, export runtime type aliases with the same name: `export type X = typeof X.Type`.
-13. Do not use native `switch`; use `Match`. For empty/non-empty array branching, prefer `A.match` over manual length checks.
+13. The [switch law](../../../docs/standards/no-switch.md) rejects every native switch statement in code, tests and JSDoc examples in its scope.
+    - Use `.match` for `S.TaggedUnion` and `S.toTaggedUnion`. Use `.matchOrElse` for a deliberate shared fallback.
+    - Use the owning `Data.TaggedEnum`'s `$match`, or `$matchOrElse` if that union exposes it. The installed `Data.taggedEnum` provides `$match`.
+    - Use the `LiteralKit`'s own matcher for its literals. Use `effect/Match` for external values and predicate-based dispatch.
+    - Use `A.match` for empty/non-empty array branching.
 14. All new schemas must be meaningfully annotated: `.pipe($I.annoteSchema("Name", { description }))` for non-class schemas (`LiteralKit` included), `$I.annote("Name", { description })` as a class's trailing argument. Never `.annotate($I.annote(...))`.
 15. Service identifiers must use package composer `.create(...)` and `$I\`MyService\``.
 16. If a schema has properties that are a union of literal strings, it should be a tagged union composed via `LiteralKit`, `.mapMembers`, and `Tuple.evolve`, then finalized with `S.toTaggedUnion`. Use `S.TaggedUnion` only for canonical `_tag` object-union construction.

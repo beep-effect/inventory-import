@@ -132,7 +132,7 @@ type-checks the module and its `test` task runs the example. A line `// =>` afte
 The test compares them, and a wrong value fails `bun run test`. An example imports each Effect module whole, from
 its own path ([effect-imports.md](effect-imports.md)), and the package's own exports by their published path.
 `imports:check` holds these imports. Because the runner copies the example into a test, `try:check` and
-`throw:check` also apply.
+`throw:check` and `switch:check` also apply.
 
 ````ts
 /**

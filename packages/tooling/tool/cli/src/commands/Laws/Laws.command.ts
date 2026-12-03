@@ -129,6 +129,7 @@ import {
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
 import { silenced, silencedSentence } from "./Silenced.check.ts"
 import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
+import { switchFindingSentence, switchStatements } from "./Switch.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
 import { throwSentence, throwStatements } from "./Throw.check.ts"
 import {
@@ -1065,6 +1066,14 @@ export const tagsCommand = Command.make("tags", {}, () => Effect.flatMap(tags(),
   example({ does: "Checks that no code tells a _tag apart or builds one by hand" })
 )
 
+/** `laws switch`: no switch statement in JavaScript, TypeScript or their JSDoc examples. */
+const switchCommand = Command.make("switch", {}, () =>
+  Effect.flatMap(switchStatements(), emit(switchFindingSentence))
+).pipe(
+  Command.withDescription("No switch statement is written in JavaScript, TypeScript or their JSDoc examples"),
+  example({ does: "Checks that no committed code file writes a switch statement" })
+)
+
 /** `laws throw`: no `throw` statement in any code file git would commit, its doc comments' examples included. */
 export const throwCommand = Command.make("throw", {}, () =>
   Effect.flatMap(throwStatements(), emit(throwSentence))
@@ -1123,12 +1132,12 @@ export const uncheckedCommand = Command.make("unchecked", {}, () =>
 /** `laws unions`: no union is told apart by hand or left open, but in the files its ledger names. */
 export const unionsCommand = Command.make("unions", {}, () => Effect.flatMap(unions(), emit(unionsSentence))).pipe(
   Command.withShortDescription(
-    "No switch, no discriminator compared by hand and no S.Union of structs without S.toTaggedUnion in source (SF-6)"
+    "No discriminator compared by hand and no S.Union of structs without S.toTaggedUnion in source (SF-6)"
   ),
   Command.withDescription(
-    "No switch, no discriminator (`kind`, `type`, `status`, …) compared by hand with a word, and no S.Union of structs without S.toTaggedUnion, in code that is not a test (`docs/standards/schema-first.md`, SF-6)"
+    "No discriminator (`kind`, `type`, `status`, …) compared by hand with a word, and no S.Union of structs without S.toTaggedUnion, in code that is not a test (`docs/standards/schema-first.md`, SF-6)"
   ),
-  example({ does: "Checks that no source writes a switch or compares a discriminator by hand" })
+  example({ does: "Checks that no source compares a discriminator by hand" })
 )
 
 /** `laws waits`: no test waits in real time and no source reads the wall clock, but in the files its ledger names. */
@@ -1347,6 +1356,7 @@ export const lawsCommand = Command.make("laws").pipe(
     spanKeysCommand.pipe(withReach("offered to beep-effect")),
     squashCommand.pipe(withReach("offered to beep-effect")),
     swallowCommand.pipe(withReach("offered to beep-effect")),
+    switchCommand.pipe(withReach("offered to beep-effect")),
     tagsCommand.pipe(withReach("offered to beep-effect")),
     testAssertsCommand.pipe(withReach("offered to beep-effect")),
     testBodiesCommand.pipe(withReach("offered to beep-effect")),
