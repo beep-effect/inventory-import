@@ -13,7 +13,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { changeDecidedBy } from "@inventory/catalog-contract/Import/values/Change.value"
-import { decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -129,7 +129,9 @@ export const confirmPlan = (input: {
       ...at,
       reason: why,
       // A row left out because another was kept holds no decision: whoever decided the kept row left it out.
-      decidedBy: ReviewedRow.guards.out(row) ? decidedByPerson(who(leftOutBy(row))) : decidedByNobody
+      decidedBy: ReviewedRow.guards.out(row)
+        ? DecidedBy.cases.person.make({ name: who(leftOutBy(row)) })
+        : DecidedBy.cases.nobody.make({})
     })
   })
   return ConfirmPlan.make({ draft: input.draft, rows })

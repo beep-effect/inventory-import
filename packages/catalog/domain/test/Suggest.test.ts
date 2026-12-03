@@ -14,7 +14,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { matchedByHeading } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -102,7 +102,7 @@ describe("Suggest fixes is offered", () => {
     expect(offersSuggestions({ cannot: 0, mapping: current.mapping, unusedColumns: current.unusedColumns })).toBe(true)
     // With every field filled, the notes column is all that is left over, and nothing can be suggested for it.
     const everyField = A.map(fields, (field, index) =>
-      matchedByHeading({ field, column: ColumnPick.make({ index, header: field, examples: [] }) })
+      ColumnMatch.cases.heading.make({ field, column: ColumnPick.make({ index, header: field, examples: [] }) })
     )
     expect(offersSuggestions({ cannot: 0, mapping: everyField, unusedColumns: current.unusedColumns })).toBe(false)
   })

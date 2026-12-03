@@ -15,7 +15,6 @@
   "packages/catalog/web/test/RemoveImport.test.ts": 1,
   "packages/catalog/web/test/ReviewActStorage.test.ts": 1,
   "packages/catalog/web/test/ReviewDraft.test.ts": 7,
-  "packages/catalog/web/test/ReviewModelFold.fold.test.ts": 10,
   "packages/catalog/web/test/ReviewRules.test.ts": 7,
   "packages/catalog/web/test/SessionAsked.test.ts": 2,
   "packages/catalog/web/test/TabRows.test.ts": 1,
@@ -30,5 +29,6 @@
   "packages/catalog/web/test/support/draftWorldParts.ts": 2,
   "packages/catalog/web/test/support/draftWorldPlay.ts": 2,
   "packages/catalog/web/test/support/fixture.ts": 1,
+  "packages/catalog/web/test/support/reviewModelFold.ts": 10,
   "packages/catalog/web/test/support/session.ts": 1
 }

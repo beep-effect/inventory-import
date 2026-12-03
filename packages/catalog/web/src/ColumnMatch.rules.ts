@@ -9,8 +9,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import { matchedByPerson } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
@@ -68,7 +67,7 @@ export const modelColumnPick = Effect.fnUntraced(function* (input: {
   // result, so there is no reason to scan the file's rows while preparing the command.
   const mapping = matchColumns({ table: StagedTable.make({ ...head, rows: [] }), choices })
   const cleared = A.flatMap(choices, (choice): ReadonlyArray<ColumnMatch> =>
-    O.isNone(choice.column) ? [matchedByPerson({ field: choice.field, column: O.none() })] : []
+    O.isNone(choice.column) ? [ColumnMatch.cases.person.make({ field: choice.field, column: O.none() })] : []
   )
   const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf([...mapping, ...cleared]))
   return MatchColumn.Command.make({ importId, columns, saw: state.matching, opening: state.confirms })
