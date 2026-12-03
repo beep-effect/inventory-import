@@ -66,9 +66,13 @@ export const wordsFor = (formatters: Formatters.Formatters): WordsShape => {
       MutableHashMap.set(
         compiled,
         text,
-        // Placeholders are not isolated for right-to-left text: no shipped language needs it, and the marks would stay
-        // in every string and every cell of a download.
-        O.liftThrowable((source: string) => new MessageFormat(locale, source, { bidiIsolation: "none" }))(text)
+        O.flatMap(
+          // The pseudo-locale's text is made from the English here, so it is made once for each English text.
+          LocaleTag.is["en-XA"](tag) ? pseudo(text) : O.some(text),
+          // Placeholders are not isolated for right-to-left text: no shipped language needs it, and the marks would
+          // stay in every string and every cell of a download.
+          O.liftThrowable((source: string) => new MessageFormat(locale, source, { bidiIsolation: "none" }))
+        )
       )
     }
     return O.flatten(MutableHashMap.get(compiled, text))
@@ -89,7 +93,7 @@ export const wordsFor = (formatters: Formatters.Formatters): WordsShape => {
         en: () => english,
         es: () => O.firstSomeOf([translated("es"), english]),
         "es-MX": () => O.firstSomeOf([translated("es-MX"), translated("es"), english]),
-        "en-XA": () => O.flatMap(english, pseudo)
+        "en-XA": () => english
       })
     }
     return O.match(caseName, {
