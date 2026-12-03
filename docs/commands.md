@@ -103,10 +103,12 @@ ledger rises once for a new rule").
 | `cause-string:check` | No cause made text by `String` outside a test (`docs/standards/errors.md`) |
 | `ceilings:check` | The stage C ceilings of the packages with screens add up to at most the cap |
 | `collections:check` | No native `Map` or `Set`, as a value or as a type, in any code file |
+| `comment-paths:check` | No repository path in a comment, code named in backticks or linked with `{@link}`, but in the files its ledger lists (`docs/laws.md`) |
 | `component-names:check` | Every `.screen.tsx` declaring one component, named for its stem, and every component a `.component.tsx` exports starting with its stem (`docs/standards/building-screens.md`) |
 | `config-sync:check` | The configuration that follows from the workspaces |
 | `configs:check` | The root's own configuration files type-check |
 | `conflict-markers:check` | No line of a merge conflict in any file git would commit, a Markdown code block excepted |
+| `decision-pointers:check` | Each `decision: <slug>` line in a comment naming one file of a `decisions/` folder whose `governs:` list names the file or its declaration, and every `governs:` entry resolving (`docs/laws.md`) |
 | `defaults:check` | No file holding more fallbacks (including an `O.match` whose `onSome` gives its value back, zero-argument synchronous onNone expression arrows returning numbers, empty strings, empty arrays, empty objects, null or undefined in contract/domain/host, and Result.getOrThrow or Effect.runSync member calls in src outside tests), absence checks (including Option/Result/Exit if or ternary guards in tests and unwrapped S.optionalKey in contract/domain/host), Option unwraps or clean-ups outside a schema than its baseline allows, the baseline compared with main's so its numbers only fall, unless the law itself counts more than when main's was written, which the baseline's `reads` says |
 | `deprecated:check` | No deprecated API used, read from every file's types (`docs/standards/deprecated-apis.md`) |
 | `diagnostics:check` | No `@effect-diagnostics` comment |
@@ -119,6 +121,7 @@ ledger rises once for a new rule").
 | `fast-refresh:check` | Every file of screens exporting components only |
 | `fn-return:check` | Every `Effect.fn` generator stating `Effect.fn.Return` |
 | `format:check` | The format check (oxfmt `--check`) |
+| `hazards:check` | Every hazard a line `// hazard:` in a function's body, or the **Gotchas** section of a declaration's doc block, never another spelling (`docs/laws.md`) |
 | `imports:check` | The Effect imports (`imports:fix` repairs code) |
 | `keys:check` | The key scan |
 | `literal-aliases:check` | A named set of words a `LiteralKit` and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
@@ -140,6 +143,7 @@ ledger rises once for a new rule").
 | `private-paths:check` | No home path or private folder in the scratchpad |
 | `promises:check` | No Promise |
 | `props-types:check` | Every exported component taking its props as `<Component>Props` declared in its file (`docs/standards/building-screens.md`) |
+| `provenance:check` | No comment carrying where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number), but in the files its ledger lists (`docs/laws.md`) |
 | `readonly:check` | Every property `readonly` |
 | `refs:check` | Every `ref` a DOM ref or a callback that stays the same across draws |
 | `registry-order:check` | The scripts and `turbo.json` tasks of the root and of the tooling package, each in name order |

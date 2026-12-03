@@ -22,6 +22,18 @@ import { atomNames, atomNamesSentence } from "./AtomNames.check.ts"
 import { blockFiles, blockFilesSentence } from "./BlockFiles.check.ts"
 import { boundaries, boundariesSentence } from "./Boundaries.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
+import {
+  commentLedgers,
+  commentPaths,
+  commentPathsSentence,
+  decisionPointers,
+  decisionPointersSentence,
+  hazards,
+  hazardsSentence,
+  ledgerWrittenSentence,
+  provenance,
+  provenanceSentence
+} from "./Comments.check.ts"
 import { componentNames, componentNamesSentence } from "./ComponentNames.check.ts"
 import { conflictMarkers, conflictMarkersSentence } from "./ConflictMarkers.check.ts"
 import { defaults, defaultsSentence, exemptions } from "./Defaults.check.ts"
@@ -673,6 +685,75 @@ export const nativeArraysCommand = Command.make("native-arrays", { files }, (fla
   ])
 )
 
+/** `laws provenance`: no comment carries a date, a name, a goal, a plan step or a pull request number. */
+export const provenanceCommand = Command.make("provenance", {}, () =>
+  Effect.flatMap(provenance(), emit(provenanceSentence))
+).pipe(
+  Command.withDescription(
+    "No comment carries a date, a person's name, a goal's path or name, a plan step or a pull request number"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`provenance:check`",
+      does: "No comment carrying where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number), but in the files its ledger lists (`docs/laws.md`)"
+    })
+  ])
+)
+
+/** `laws comment-paths`: no comment names a repository path. */
+export const commentPathsCommand = Command.make("comment-paths", {}, () =>
+  Effect.flatMap(commentPaths, emit(commentPathsSentence))
+).pipe(
+  Command.withDescription("No comment names a repository path: code is named in backticks or linked with {@link}"),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`comment-paths:check`",
+      does: "No repository path in a comment, code named in backticks or linked with `{@link}`, but in the files its ledger lists (`docs/laws.md`)"
+    })
+  ])
+)
+
+/** `laws decision-pointers`: each `decision: <slug>` names a decision file whose `governs:` list names it back. */
+export const decisionPointersCommand = Command.make("decision-pointers", {}, () =>
+  Effect.flatMap(decisionPointers(), emit(decisionPointersSentence))
+).pipe(
+  Command.withDescription(
+    "Each decision: <slug> line names one decision file, whose governs list names the file or declaration, and every governs entry resolves"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`decision-pointers:check`",
+      does: "Each `decision: <slug>` line in a comment naming one file of a `decisions/` folder whose `governs:` list names the file or its declaration, and every `governs:` entry resolving (`docs/laws.md`)"
+    })
+  ])
+)
+
+/** `laws hazards`: a hazard is `// hazard:` in a body and **Gotchas** on a declaration. */
+export const hazardsCommand = Command.make("hazards", {}, () => Effect.flatMap(hazards, emit(hazardsSentence))).pipe(
+  Command.withDescription(
+    "A hazard is a line // hazard: in a function's body and the Gotchas section of a declaration's doc block"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`hazards:check`",
+      does: "Every hazard a line `// hazard:` in a function's body, or the **Gotchas** section of a declaration's doc block, never another spelling (`docs/laws.md`)"
+    })
+  ])
+)
+
+/** `laws comment-ledgers`: the comment laws' ledgers written the first time; a written one is left to fall. */
+export const commentLedgersCommand = Command.make("comment-ledgers", {}, () =>
+  Effect.flatMap(commentLedgers(), emit(ledgerWrittenSentence))
+).pipe(
+  Command.withDescription(
+    "Writes each comment law's ledger the first time, from what it finds; a ledger written already only falls"
+  )
+)
+
 /** `laws or-die`: no failure is made a defect unnamed (`Effect.orDie`), but in the files its ledger names. */
 export const orDieCommand = Command.make("or-die", {}, () => Effect.flatMap(orDie(), emit(orDieSentence))).pipe(
   Command.withDescription(
@@ -1221,9 +1302,12 @@ export const lawsCommand = Command.make("laws").pipe(
     boundariesCommand,
     causeStringCommand,
     collectionsCommand,
+    commentLedgersCommand,
+    commentPathsCommand,
     componentNamesCommand,
     configsCommand,
     conflictMarkersCommand,
+    decisionPointersCommand,
     defaultsCommand,
     deprecatedApisCommand,
     diagnosticsCommand,
@@ -1238,6 +1322,7 @@ export const lawsCommand = Command.make("laws").pipe(
     fnReturnCommand,
     formatCommand,
     formatHookCommand,
+    hazardsCommand,
     importsCommand,
     internalsCommand,
     keysCommand,
@@ -1258,6 +1343,7 @@ export const lawsCommand = Command.make("laws").pipe(
     privatePathsCommand,
     promisesCommand,
     propsTypesCommand,
+    provenanceCommand,
     readonlyCommand,
     refCallbacksCommand,
     registryOrderCommand,

@@ -85,6 +85,39 @@ copied tests included, with no override.
   or a version while its schema decodes to a primitive, with the schema to use, once for a field in a session.
   `bun run beep schema-idioms hint <file>` says the same for a whole file, and `lookup <topic>` lists what
   `effect/Schema` ships for a wire type. It refuses nothing: a hint you decline is not repeated.
+- **Comments carry the why, never who, when or where** (the documentation exploration's decisions "a comment
+  carries no provenance", "no path in a comment", "a decision lists what it governs" and "the hazard form";
+  `Laws/Comments.check.ts`, what each reads in the header of `Laws/internal/commentsCode.ts`). Four laws read every
+  comment, line, block and doc block, in every code file git would commit, tests included, leaving out what the
+  shapes laws leave out and the kit's hashed files; code inside a comment (a fenced block, an `@example`, a `///`
+  directive) is not read, and a prose `//` comment stays legal: no law judges prose.
+  - No date, person's name, goal's path or name, plan step or pull request number (`provenance:check`, `bun run beep
+    laws provenance`): who and when live in the decision and in git. A date, a step, a number or a goal's bare name
+    inside backticks is data or a command and passes, as does a line that opens with its step (`Step 1: read the
+    header`) and a goal's name followed by "law". One place a line.
+  - No repository path (`comment-paths:check`, `bun run beep laws comment-paths`): a token with a slash that ends in a
+    file's extension, starts with `./` or `../`, or starts at a top folder (`apps/`, `packages/`, `docs/`, `goals/`,
+    `src/`, `test/` and their kin). Code is named in backticks or linked with `@see {@link X}`. A web address, a
+    package's name (`@beep/schema`), a module's path (`effect/Array`) and a package's key pattern (`./internal/*`)
+    pass. One place a path.
+  - A pointer to a decision is a line of its own, `decision: <slug>` (`decision-pointers:check`, `bun run beep laws
+    decision-pointers`). It names one file `<date>-<slug>.md` of a `decisions/` folder, never an entry of a frozen
+    `DECISIONS.md`, and that decision's frontmatter lists what it governs, one line a file from the root or a
+    declaration in it (`governs:` then `  - <file>` or `  - <file>#<name>`): the file, or the declaration the pointer
+    sits in or stands above. Each entry must name a file that is there and a name it declares at its top. A pointer
+    inside a sentence (`as decision: a-choice says`) is refused: the law could not check it.
+  - A hazard in a function's body is a line `// hazard: <what can go wrong>`, in that spelling; on a declaration it is
+    the **Gotchas** section of its doc block (`hazards:check`, `bun run beep laws hazards`). The mark in a doc block,
+    in a block comment, outside a body, or spelt `Hazard:`, `Warning:`, `Gotcha:`, `Caution:`, `Danger:`, `Beware:`
+    or `Careful:` is refused.
+
+  Each has a ledger (`ledgers/<law>.json`, in each package), written once by `bun run beep laws comment-ledgers`, which
+  leaves a written one alone; it is compared with main's as the bans' ledgers are, and only falls. When it was
+  written, provenance held 1,118 places in 560 files and paths 1,271 in 562; the pointer and hazard ledgers were
+  empty, so no package has those files. A reading of 30 hits of each found one false positive among the provenance
+  hits (a test's fixed instant written as a date) and none among the paths. What they do not see: a person named
+  other than Benjamin, a goal's one-word name without the word goal, a date written another way than `YYYY-MM-DD`, and
+  a path with no slash (`kit.ts`).
 - **Conditions are booleans**: `if (name !== "")`, `if (count > 0)`, `if (O.isSome(row))`. Not
   `if (name)` or `if (row)`: a count of 0 is false.
 - **Effect 4 only**: an API that Effect 4 removed or renamed is an error.

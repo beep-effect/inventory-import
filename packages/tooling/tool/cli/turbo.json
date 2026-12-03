@@ -150,6 +150,25 @@
       ],
       "outputs": []
     },
+    // No comment names a repository path: code is named in backticks or linked (`beep laws comment-paths`;
+    // docs/building.md, "Comments and documentation"), but in the files its ledger lists.
+    "comment-paths:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "$TURBO_ROOT$/**/ledgers/comment-paths.json",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // A screen declares one component, named for its stem, and every component a component file exports starts with
     // its stem (`beep laws component-names`), but in the files its ledger names: every .screen.tsx and .component.tsx
     // of a UI package's src/ and an app's src/web/, which packages are UI read from each package.json, with its ledger
@@ -233,6 +252,26 @@
         "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
+      ],
+      "outputs": []
+    },
+    // Each `decision: <slug>` line names one decision file whose `governs:` list names it, and every `governs:`
+    // entry resolves (`beep laws decision-pointers`): the decision files are inputs too.
+    "decision-pointers:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "$TURBO_ROOT$/**/decisions/*.md",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "$TURBO_ROOT$/**/ledgers/decision-pointers.json",
+        "src/**"
       ],
       "outputs": []
     },
@@ -440,6 +479,24 @@
         "!$TURBO_ROOT$/scratchpad/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
+      ],
+      "outputs": []
+    },
+    // A hazard is `// hazard:` in a body and **Gotchas** on a declaration (`beep laws hazards`).
+    "hazards:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "$TURBO_ROOT$/**/ledgers/hazards.json",
+        "src/**"
       ],
       "outputs": []
     },
@@ -786,6 +843,26 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "$TURBO_ROOT$/**/ledgers/props-types.json",
+        "src/**"
+      ],
+      "outputs": []
+    },
+    // No comment carries a date, a person's name, a goal, a plan step or a pull request number (`beep laws
+    // provenance`), but in the files its ledger lists: the goals' folders name the goals.
+    "provenance:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "$TURBO_ROOT$/goals/**",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "$TURBO_ROOT$/**/ledgers/provenance.json",
         "src/**"
       ],
       "outputs": []
