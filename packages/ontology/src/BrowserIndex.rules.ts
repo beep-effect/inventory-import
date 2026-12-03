@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SemVer from "effect/SemVer"
 
 import type { ClassTerm, DatatypePropertyTerm, ObjectPropertyTerm } from "@beep/vocabulary/Model"
 import { GistProperty, ParentLink, RangeTarget, Vocabulary } from "@beep/vocabulary/Model"
@@ -134,6 +135,11 @@ const project = (source: Vocabulary): ReadonlyArray<Term.Encoded> => {
 export const publicIndex = Effect.gen(function* () {
   const parseOptions = { onExcessProperty: "error", errors: "all" } as const
   const source = yield* S.decodeEffect(Vocabulary, parseOptions)(vocabulary)
-  const version = yield* S.encodeEffect(S.SemVerFromString)(source.version)
-  return yield* S.decodeEffect(Taxonomy, parseOptions)({ version, terms: project(source) })
+  return yield* S.decodeEffect(
+    Taxonomy,
+    parseOptions
+  )({
+    version: SemVer.format(source.version),
+    terms: project(source)
+  })
 }).pipe(Effect.withSpan("Taxonomy.publicIndex"))

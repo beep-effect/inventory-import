@@ -40,7 +40,7 @@ describe("public vocabulary index", () => {
         ...A.map(R.toEntries(source.gist.properties), ([key, property]) => `${property.kind}Property gist:${key}`)
       ]
       const actual = A.map(index.terms, ({ kind, id }) => `${kind} ${id}`)
-      expect(index.version).toBe(vocabulary.version)
+      expect(index.version).toEqual(source.version)
       expect(A.sort(actual, Order.String)).toEqual(A.sort(expected, Order.String))
 
       const expectedMemberships = A.flatMap(R.toEntries(source.schemes), ([key, scheme]) =>
@@ -62,7 +62,7 @@ describe("public vocabulary index", () => {
       const codec = S.fromJsonString(Taxonomy)
       const json = yield* S.encodeEffect(codec)(index)
       const published = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(json)
-      expect(published).toEqual(index)
+      expect(published).toEqual({ ...index, version: vocabulary.version })
       expect(R.keys(index)).toEqual(["version", "terms"])
 
       const ids = A.map(index.terms, (term) => term.id)

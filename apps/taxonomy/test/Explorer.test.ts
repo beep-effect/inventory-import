@@ -9,6 +9,7 @@ import { assert, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
+import * as SemVer from "effect/SemVer"
 import * as Router from "effect/ui/Router"
 import * as HtmlLocator from "effect/ui/html/testing/HtmlLocator"
 import * as HtmlPlay from "effect/ui/html/testing/HtmlPlay"
@@ -36,7 +37,7 @@ const child = Term.make({
   ...sampleClass("inv:Person"),
   relations: [Relation.make({ kind: "Parent", target: parent.id })]
 })
-const taxonomy = Taxonomy.make({ version: "0.2.0", terms: [parent, child] })
+const taxonomy = Taxonomy.make({ version: SemVer.make({ major: 0, minor: 2, patch: 0 }), terms: [parent, child] })
 const localGraph = ExplorerRoute.Graph.href({ params: { id: child.id } })
 const externalGraph = ExplorerRoute.Graph.href({ params: { id: parent.id } })
 const heading = (name: string) => HtmlLocator.role("heading", { name })
@@ -44,7 +45,7 @@ const runtime = Layer.mergeAll(Router.memory({ routes: ExplorerRoute, url: local
 
 it.layer(runtime)("public term navigation", (it) => {
   it.effect(
-    "opens the requested class graph, restores it on Back and handles a missing term",
+    "restores the class graph on Back, preserves focus when reopening a term and handles a missing term",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Play.StepError,
@@ -62,6 +63,13 @@ it.layer(runtime)("public term navigation", (it) => {
       yield* router.back
       yield* play.expect(heading("Parents")).toExist()
       assert.strictEqual(router.location().url, localGraph)
+      const localDetails = ExplorerRoute.Details.href({ params: { id: child.id } })
+      yield* router.navigate(localDetails)
+      yield* play.type(HtmlLocator.role("searchbox", { name: "Search terms" }), child.id)
+      yield* play.focus(HtmlLocator.role("link", { name: /^Person.*inv:Person$/ }))
+      yield* router.navigate(localDetails)
+      yield* play.expect(HtmlLocator.role("navigation", { name: "Taxonomy tree" })).toExist()
+      yield* play.expect(heading("Person")).toBeFocused()
       yield* router.navigate(ExplorerRoute.Details.href({ params: { id: "inv:Missing" } }))
       yield* play.expect(heading("Term not found")).toExist()
     })

@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
 import * as Component from "effect/ui/Component"
 import * as Head from "effect/ui/Head"
@@ -37,6 +38,7 @@ const Message = UiSchema.TaggedEnum({
 })
 
 const searchInput = Html.ref("TaxonomySearch", "input")
+const termHeading = Html.ref("TaxonomyTermHeading", "h2")
 const revealSelected = HtmlCommand.scrollIntoView(selectedTreeLink, () => Component.noop, { block: "nearest" })
 
 const termIdOf = (route: ExplorerRoute): O.Option<string> =>
@@ -76,8 +78,8 @@ const Explorer = Html.component({
       ])
     }).run(revealSelected),
   update: {
-    ChangedRoute: ($, { route }) =>
-      $.evolve({
+    ChangedRoute: ($, { route }) => {
+      const next = $.evolve({
         route,
         query: "",
         routed: true,
@@ -86,7 +88,13 @@ const Explorer = Html.component({
             ...expanded,
             ...A.flatMap(O.toArray(termIdOf(route)), (id) => treePath({ terms: $.props.taxonomy.terms, id }))
           ])
-      }).run(revealSelected),
+      }).run(revealSelected)
+      // The router keeps the same page when a result points to the open term. Clearing
+      // the results removes the focused link, so focus the heading on this path.
+      return Str.isNonEmpty($.model.query) && ExplorerRoute.print(route) === ExplorerRoute.print($.model.route)
+        ? next.run(HtmlCommand.focus(termHeading, () => Component.noop))
+        : next
+    },
     ChangedColorScheme: ($, { dark }) => $.evolve({ dark }),
     Searched: ($, { query }) => $.evolve({ query }),
     ClearedSearch: ($) => $.evolve({ query: "" }).run(HtmlCommand.focus(searchInput, () => Component.noop)),
@@ -119,7 +127,10 @@ const Explorer = Html.component({
     const termId = termIdOf(route)
     const selected = O.flatMap(termId, (id) => findTerm({ id, terms }))
     const found = searchTerms({ terms, query })
-    const focusableHeading = h.h2.attr("tabindex", "-1").attr("autofocus", routed ? "" : undefined)
+    const focusableHeading = h.h2
+      .ref(termHeading)
+      .attr("tabindex", "-1")
+      .attr("autofocus", routed ? "" : undefined)
     const termContent = (term: Term) => {
       const isClass = TermKind.is.Class(term.kind)
       const showGraph = isClass && ExplorerRoute.guards.Graph(route)
@@ -184,7 +195,7 @@ const Explorer = Html.component({
         .class("explorer-header")
         .children(
           h.h1.children(h.a.attr("href", ExplorerRoute.Home.href()).children("ERP Vocabulary")),
-          h.span.class("explorer-version").children(`v${taxonomy.version}`)
+          h.span.class("explorer-version").children(`v${SemVer.format(taxonomy.version)}`)
         ),
       h.div.class("explorer-layout").children(
         h.aside

@@ -77,13 +77,15 @@ export class Term extends S.Opaque<Term, { readonly brand: unique symbol }>()(
     iri: S.NonEmptyString.pipe(S.annotateKey({ description: "The full source IRI." })),
     kind: TermKind.pipe(S.annotateKey({ description: "The kind of term." })),
     label: S.NonEmptyString.pipe(S.annotateKey({ description: "The English preferred label or external name." })),
-    aliases: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "Other names recorded for the term." })),
+    aliases: S.Array(S.NonEmptyString.annotateKey({ description: "One alternate name for the term." })).pipe(
+      S.annotateKey({ description: "Other names recorded for the term." })
+    ),
     definition: S.String.pipe(
       S.annotateKey({ description: "The ratified definition, empty when the external source supplies none." })
     ),
-    relations: S.Array(Relation).pipe(
-      S.annotateKey({ description: "The outgoing statements in the public projection." })
-    )
+    relations: S.Array(
+      Relation.annotateKey({ description: "One outgoing statement about the term." }).pipe(S.Opaque<Relation>())
+    ).pipe(S.annotateKey({ description: "The outgoing statements in the public projection." }))
   }).pipe($I.annoteSchema("Term", { description: "A public vocabulary term with only its reader-facing fields." }))
 ) {
   /** Prefix of this term's qualified identifier. */
@@ -109,8 +111,10 @@ export declare namespace Term {
 /** A public read-only snapshot of the ERP vocabulary. */
 export class Taxonomy extends S.Opaque<Taxonomy, { readonly brand: unique symbol }>()(
   S.Struct({
-    version: S.NonEmptyString.pipe(S.annotateKey({ description: "The version of the canonical vocabulary." })),
-    terms: S.Array(Term).pipe(S.annotateKey({ description: "The vocabulary terms available in this build." }))
+    version: S.SemVerFromString.pipe(S.annotateKey({ description: "The version of the canonical vocabulary." })),
+    terms: S.Array(Term.annotateKey({ description: "One publicly browsable term." }).pipe(S.Opaque<Term>())).pipe(
+      S.annotateKey({ description: "The vocabulary terms available in this build." })
+    )
   }).pipe($I.annoteSchema("Taxonomy", { description: "A public read-only snapshot of the ERP vocabulary." }))
 ) {}
 /** Taxonomy in the generated index. */
