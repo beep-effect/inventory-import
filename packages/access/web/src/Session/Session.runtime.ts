@@ -17,6 +17,8 @@ import * as HttpClientError from "effect/http/HttpClientError"
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import { SessionState, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import { loadChunk } from "@inventory/client/Chunk.browser"
 import { forgetEarly } from "@inventory/client/Early.browser"
 import { request } from "@inventory/client/Http.browser"
 import { navigate } from "@inventory/ui/Route.browser"
@@ -26,12 +28,18 @@ import { rememberSignedIn, takeEnded, wasSignedIn } from "./Session.browser.ts"
 
 const $I = $AccessWebId.create("Session")
 
-const loadDecoder = Effect.tryPromise({
-  try: () => import("./SessionDecode.rules.ts"),
-  catch: (cause) => sessionFailure(cause)
-}).pipe(Effect.withSpan("Session.loadDecoder"))
-
 let decoder: O.Option<Fiber.Fiber<typeof import("./SessionDecode.rules.ts"), SessionFailure>> = O.none()
+
+// A decoder that did not load is the page being older than the server (a deploy replaced its chunk): said as a newer
+// version with Reload (`ChunkNotLoaded`), and forgotten, so the next read asks for it again.
+const loadDecoder = loadChunk(() => import("./SessionDecode.rules.ts")).pipe(
+  Effect.tapError(() =>
+    Effect.sync(() => {
+      decoder = O.none()
+    })
+  ),
+  Effect.withSpan("Session.loadDecoder")
+)
 
 /** Owned by the first session read, after the app installs its runtime and before the request is made. */
 const startDecoder = () => {
@@ -81,8 +89,8 @@ export declare namespace SessionUnreadable {
   }
 }
 
-/** Why the session is not known: the network, or an answer that is not a session. */
-export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable
+/** Why the session is not known: the network, an answer that is not a session, or its decoder's code not loaded. */
+export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable | ChunkNotLoaded
 
 /** What a rejected step of the session's read means: the network's error as itself, anything else an unreadable answer. */
 const sessionFailure = (cause: unknown): SessionFailure =>
