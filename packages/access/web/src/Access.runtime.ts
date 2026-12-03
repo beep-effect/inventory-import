@@ -13,6 +13,7 @@ import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import type { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
 import { makeApiAtoms } from "@inventory/client/Api.runtime"
 import type { SameOrigin } from "@inventory/kernel/SameOrigin"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $AccessWebId } from "./internal/identity.ts"
 
@@ -22,7 +23,7 @@ const $I = $AccessWebId.create("Access")
  * What the whole API can answer on any endpoint, whatever its group: the errors of the two middlewares the app puts
  * on its assembled `Api` (a cross-site refusal, a problem document).
  */
-type AnyEndpointError = HttpApiMiddleware.Error<HttpApiMiddleware.ProblemDetails | SameOrigin>
+type AnyEndpointError = StorageUnavailable | HttpApiMiddleware.Error<HttpApiMiddleware.ProblemDetails | SameOrigin>
 
 /** The typed client for the access context's three groups. */
 export type AccessApiClient = HttpApiClient.Client<

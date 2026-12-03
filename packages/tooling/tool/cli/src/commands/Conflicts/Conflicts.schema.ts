@@ -83,3 +83,93 @@ export declare namespace ReplayedMerge {
     readonly files: ReadonlyArray<string>
   }
 }
+
+/**
+ * What `conflicts merge` does with a file `.gitattributes` gives it: a plan, whose tables merge row by row, or a page
+ * generated from the code, which is never merged as text but written again by its own command.
+ *
+ * @category schemas
+ */
+export const DriverKind = LiteralKit(["plan", "generated"]).pipe(
+  $I.annoteSchema("DriverKind", {
+    description: "What the merge driver does with a file: merges a plan's tables row by row, or keeps a generated page"
+  })
+)
+
+/**
+ * The decoded value of `DriverKind`.
+ *
+ * @category models
+ */
+export type DriverKind = typeof DriverKind.Type
+
+/**
+ * `DriverKind` as it is written.
+ *
+ * @category models
+ */
+export declare namespace DriverKind {
+  export type Encoded = "plan" | "generated"
+}
+
+/**
+ * The rows of one table, merged: the lines in their merged order, and the first cell of each row the two sides
+ * changed in a way the driver cannot settle (none when the table merged clean).
+ *
+ * @category schemas
+ */
+export class MergedRows extends S.Class<MergedRows, { readonly brand: unique symbol }>($I`MergedRows`)(
+  {
+    lines: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The table's rows as merged, a conflict's two rows between git's markers" })
+    ),
+    conflicted: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The first cell of each row both sides changed differently, none when clean" })
+    )
+  },
+  $I.annote("MergedRows", { description: "One table's rows merged row by row, and the rows left in conflict" })
+) {}
+
+/**
+ * `MergedRows` as it is written.
+ *
+ * @category models
+ */
+export declare namespace MergedRows {
+  export interface Encoded {
+    readonly lines: ReadonlyArray<string>
+    readonly conflicted: ReadonlyArray<string>
+  }
+}
+
+/**
+ * A plan's text cut for merging: each table's rows taken out and a marker line left in their place, so git merges the
+ * prose and the headings around them, and the rows of each table in the order they were found.
+ *
+ * @category schemas
+ */
+export class CutPlan extends S.Class<CutPlan, { readonly brand: unique symbol }>($I`CutPlan`)(
+  {
+    skeleton: S.String.pipe(
+      S.annotateKey({ description: "The plan's text with each table's rows as one marker line" })
+    ),
+    tables: S.String.pipe(
+      S.Array,
+      S.Array,
+      S.annotateKey({ description: "Each table's rows, in the order the tables are found" })
+    )
+  },
+  $I.annote("CutPlan", { description: "A plan's prose with its tables' rows taken out, and those rows" })
+) {}
+
+/**
+ * `CutPlan` as it is written.
+ *
+ * @category models
+ */
+export declare namespace CutPlan {
+  export interface Encoded {
+    readonly skeleton: string
+    readonly tables: ReadonlyArray<ReadonlyArray<string>>
+  }
+}

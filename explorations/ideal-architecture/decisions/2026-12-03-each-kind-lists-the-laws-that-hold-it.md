@@ -7,6 +7,8 @@ governs:
   - packages/tooling/tool/cli/src/commands/Docs/Map.check.ts
   - packages/tooling/tool/cli/src/commands/Laws/KindGuides.data.ts
   - packages/tooling/tool/cli/src/commands/Laws/KindGuides.schema.ts
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-03-a-kinds-copy-file-and-laws-live-in-a-file-beside-the-registry#the in-the-registry clause"
 ---
 
 Raised by [goals/reference-grade](../../../goals/reference-grade/SPEC.md), step 10 (the map). He was asked by dialog,

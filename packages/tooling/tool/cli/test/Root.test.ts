@@ -65,6 +65,7 @@ const services = Layer.mergeAll(
 
 /** The groups and commands `beep` mounts, by the name a person types, in order. */
 const mounted = [
+  "agents",
   "app",
   "check",
   "ci",

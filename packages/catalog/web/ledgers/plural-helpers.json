@@ -1,0 +1,17 @@
+{
+  "packages/catalog/web/src/Activity/PastImports.component.tsx": 1,
+  "packages/catalog/web/src/Draft/LeftOver.rules.ts": 3,
+  "packages/catalog/web/src/Import/ImportWords.rules.ts": 4,
+  "packages/catalog/web/src/ItemsPage.screen.tsx": 2,
+  "packages/catalog/web/src/Match/MatchStep.screen.tsx": 1,
+  "packages/catalog/web/src/Reading/Csv.rules.ts": 2,
+  "packages/catalog/web/src/Reading/Xlsx.rules.ts": 5,
+  "packages/catalog/web/src/ResultStep.screen.tsx": 11,
+  "packages/catalog/web/src/ReviewDraft.atoms.ts": 4,
+  "packages/catalog/web/src/ReviewStep.screen.tsx": 2,
+  "packages/catalog/web/src/UploadStep.screen.tsx": 5,
+  "packages/catalog/web/src/internal/SheetChooser.tsx": 1,
+  "packages/catalog/web/src/internal/WhyFlagged.tsx": 1,
+  "packages/catalog/web/test/Reading/readerWarnings.test.ts": 2,
+  "packages/catalog/web/test/reviewParity.test.ts": 1
+}

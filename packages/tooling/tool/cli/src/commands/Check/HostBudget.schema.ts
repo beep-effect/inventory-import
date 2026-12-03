@@ -8,6 +8,10 @@
  * (`~/.config/beep/host-budget.json`, schema `fleet-host-budget/v1`), and last the host itself: the CPUs this process
  * may use (`os.availableParallelism()`, which honours a CPU quota and a cpuset) and its memory.
  *
+ * Those widths are what one run may use when it is the only one. Check runs at the same time on one host share them:
+ * a run that starts beside others takes its part of the CPUs (`sharedWidths`), so four runs on a 12-CPU host start two
+ * tasks with one worker each and not three with three. A run whose caller named turbo's width is taken as it is.
+ *
  * The one thing not to break: a value the caller or CI gave always wins, so CI's runs, which name both widths, are
  * what they were; and `VITEST_MAX_WORKERS` is let through by turbo without being hashed (`passThroughEnv`), so no
  * width enters a cache key.
@@ -70,7 +74,8 @@ export declare namespace WorkerCountText {
 
 /**
  * One width of a check run and where it came from, highest first: the caller's own (`--concurrency` as written, which
- * turbo reads), a variable of the environment, the host's budget file, or derived from the host.
+ * turbo reads), a variable of the environment, the host's budget file, or derived from the host; or this run's part
+ * of one of the last three, when check runs share the host.
  *
  * @category schemas
  */
@@ -83,6 +88,10 @@ export const Width = S.TaggedUnion({
   HostFile: { count: Count.pipe(S.annotateKey({ description: "The width ~/.config/beep/host-budget.json gives" })) },
   Derived: {
     count: Count.pipe(S.annotateKey({ description: "The width derived from this process's CPUs and memory" }))
+  },
+  Shared: {
+    count: Count.pipe(S.annotateKey({ description: "This run's part of the width one run alone would use" })),
+    runs: Count.pipe(S.annotateKey({ description: "The check runs on the host it is shared between, this one too" }))
   }
 }).pipe($I.annoteSchema("Width", { description: "A width of a check run and where it came from" }))
 
@@ -120,7 +129,15 @@ export declare namespace Width {
       readonly count: number
     }
   }
-  export type Encoded = Caller.Encoded | Environment.Encoded | HostFile.Encoded | Derived.Encoded
+  export type Shared = Extract<Width, { readonly _tag: "Shared" }>
+  export namespace Shared {
+    export interface Encoded {
+      readonly _tag: "Shared"
+      readonly count: number
+      readonly runs: number
+    }
+  }
+  export type Encoded = Caller.Encoded | Environment.Encoded | HostFile.Encoded | Derived.Encoded | Shared.Encoded
 }
 
 /** A width as the tool is given it. */
@@ -128,7 +145,8 @@ export const widthText: (width: Width) => string = Width.match({
   Caller: ({ text }) => text,
   Environment: ({ text }) => text,
   HostFile: ({ count }) => `${count}`,
-  Derived: ({ count }) => `${count}`
+  Derived: ({ count }) => `${count}`,
+  Shared: ({ count }) => `${count}`
 })
 
 /** Where a width came from, in words. */
@@ -136,7 +154,8 @@ const widthSource: (width: Width) => string = Width.match({
   Caller: () => "--concurrency",
   Environment: ({ variable }) => variable,
   HostFile: () => "~/.config/beep/host-budget.json",
-  Derived: () => "derived from this host"
+  Derived: () => "derived from this host",
+  Shared: ({ runs }) => `this run's part, ${runs} check runs share this host`
 })
 
 /**
@@ -280,6 +299,37 @@ export const checkWidths = (input: { readonly args: ReadonlyArray<string>; reado
     turbo: O.getOrElse(turbo, () => Width.cases.Derived.make({ count: derived.turbo })),
     vitest: O.getOrElse(vitest, () => Width.cases.Derived.make({ count: derived.vitest }))
   })
+}
+
+/** A width as a count, when it is one: a percentage, and a caller's width that is no count, are none. */
+const widthCount = (width: Width): O.Option<number> =>
+  O.flatMap(S.decodeOption(WorkerCountText)(widthText(width)), S.decodeOption(S.NumberFromString.check(S.isInt())))
+
+/**
+ * The widths of a run that starts beside others: `runs` check runs are on the host, this one too, and each takes its
+ * part of the CPUs one run alone would use (turbo's width times vitest's). Turbo starts about the square root of the
+ * part (at least two tasks, so a check and a lint still go side by side) and each vitest run shares the rest; neither
+ * width is ever raised. A run alone, a run whose caller named turbo's width, and a width that is a percentage are
+ * taken as they are.
+ *
+ * @example sharedWidths({ widths: threeByThree, runs: 2 }) // turbo 2, vitest 2
+ * @example sharedWidths({ widths: threeByThree, runs: 4 }) // turbo 2, vitest 1
+ */
+export const sharedWidths = (input: { readonly widths: CheckWidths; readonly runs: number }): CheckWidths => {
+  const { widths, runs } = input
+  if (runs <= 1 || Width.guards.Caller(widths.turbo)) return widths
+  return O.getOrElse(
+    O.zipWith(widthCount(widths.turbo), widthCount(widths.vitest), (turbo, vitest) => {
+      const part = Math.max(1, Math.floor((turbo * vitest) / runs))
+      const sharedTurbo = Math.min(turbo, Math.max(2, Math.floor(Math.sqrt(part) + 0.5)))
+      const sharedVitest = Math.min(vitest, Math.max(1, Math.floor(part / sharedTurbo)))
+      return CheckWidths.make({
+        turbo: sharedTurbo < turbo ? Width.cases.Shared.make({ count: sharedTurbo, runs }) : widths.turbo,
+        vitest: sharedVitest < vitest ? Width.cases.Shared.make({ count: sharedVitest, runs }) : widths.vitest
+      })
+    }),
+    () => widths
+  )
 }
 
 /** The words turbo is given for its width: none when the caller gave its own, which turbo already reads. */

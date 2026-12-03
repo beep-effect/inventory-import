@@ -485,13 +485,13 @@ describe("the corpus reader, the graph", () => {
 
   it("says one of a count as one: a document, a type, a link", () => {
     const graph = graphOf({
-      documents: read({ path: "docs/a.md", text: "---\ntype: Note\n---\n[gone](gone.md)\n" }),
+      documents: read({ path: "docs/a.md", text: "---\ntype: Upstream Note\n---\n[gone](gone.md)\n" }),
       unread: []
     })
     expect(A.map(graphFindings(graph), (finding) => graphSentence(finding).text)).toEqual([
       "docs graph  1 document in docs/, goals/, explorations/, decisions/ read as one corpus\n" +
-        "docs graph  1 type; 0 documents name none\n" +
-        "    Note: 1\n" +
+        "docs graph  1 type, 0 of them of the fifteen a schema declares; 0 documents name none\n" +
+        "    Upstream Note: 1 (no schema declares it)\n" +
         "docs graph  1 link outside code: 0 to a file or folder that is there (0 of them to a document), 1 to a path where nothing is, 0 outside the repository\n" +
         "docs graph  0 frontmatter blocks are no YAML mapping; 1 link names a path where nothing is",
       "  link to a path where nothing is  docs/a.md:4  gone.md"
@@ -528,7 +528,7 @@ describe("docs graph", () => {
       expect(report.failed).toBe(false)
       expect(ourWords(printed(report))).toEqual([
         "out: docs graph  8 documents in docs/, goals/, explorations/, decisions/ read as one corpus\n" +
-          "docs graph  3 types; 4 documents name none\n" +
+          "docs graph  3 types, 3 of them of the fifteen a schema declares; 4 documents name none\n" +
           "    Note: 2\n" +
           "    Decision: 1\n" +
           "    Goal: 1\n" +

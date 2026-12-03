@@ -64,8 +64,8 @@ const $I = $RepoCliId.create("commands/Deps/Deps.rules")
  * A held group's label as its reason and, after " To move: ", what moves it by hand.
  *
  * @example
- * heldBecause("Pinned as one set. To move: `bun run alchemy:repin -- main`")
- * // { reason: "Pinned as one set.", move: some("`bun run alchemy:repin -- main`") }
+ * heldBecause("Pinned as one set. To move: `bun run beep vendor alchemy repin main`")
+ * // { reason: "Pinned as one set.", move: some("`bun run beep vendor alchemy repin main`") }
  *
  * @category rules
  */
@@ -755,16 +755,16 @@ export const depsSentence: (finding: DepsFinding) => Line = DepsFinding.match({
     ),
   Patched: ({ name, to, appliesTo, folder }) =>
     err(
-      `deps:update STOP  ${name} would move to ${to}, and ${folder} holds patches made for ${appliesTo}. Nothing was moved: bun would install ${name} unpatched. Re-make each patch for the new version or drop it (docs/patches.md, "When a patched dependency moves"), then run \`bun run deps:update\` again`
+      `deps:update STOP  ${name} would move to ${to}, and ${folder} holds patches made for ${appliesTo}. Nothing was moved: bun would install ${name} unpatched. Re-make each patch for the new version or drop it (docs/patches.md, "When a patched dependency moves"), then run \`bun run beep deps update\` again`
     ),
   PatchesUnread: ({ folder }) =>
     err(
-      `deps:update STOP  ${folder}: its patches do not say which package and version they are for (a header with a field missing or empty, or two that disagree), so a dependency they patch could move and be installed unpatched. Nothing was moved. Run \`bun run beep patches check\`, finish the headers, then run \`bun run deps:update\` again`
+      `deps:update STOP  ${folder}: its patches do not say which package and version they are for (a header with a field missing or empty, or two that disagree), so a dependency they patch could move and be installed unpatched. Nothing was moved. Run \`bun run beep patches check\`, finish the headers, then run \`bun run beep deps update\` again`
     ),
   Installed: () => out("deps:update  bun install ran: bun.lock and node_modules follow the new versions"),
   InstallFailed: ({ files, output }) =>
     err(
-      `deps:update FAIL  bun install did not finish, so the ${files} files written (the package.json files, what version-sync brought along, bun.lock) are put back as they were. node_modules may be half installed: \`bun install\` puts it back. Fix what bun said, then run \`bun run deps:update\` again. bun said:\n${output}`
+      `deps:update FAIL  bun install did not finish, so the ${files} files written (the package.json files, what version-sync brought along, bun.lock) are put back as they were. node_modules may be half installed: \`bun install\` puts it back. Fix what bun said, then run \`bun run beep deps update\` again. bun said:\n${output}`
     ),
   Synced: ({ line }) => line
 })
@@ -929,7 +929,7 @@ export const depsUpdate: {
       yield* Effect.forEach(plan.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
       yield* settle(Plan.make({ checked: asks.length, drifts: plan.drifts, problems: [] }), {
         command: "deps:update",
-        repair: "bun run deps:update",
+        repair: "bun run beep deps update",
         mode
       })
       const following = yield* versionSyncPlan()

@@ -1,0 +1,135 @@
+/**
+ * `agents capture`: the coding-agent record on the machine, as commands of the repository's CLI. The one thing not to
+ * break: capture reads only the enrolled repositories' sessions and writes only to the local outbox; nothing it does
+ * leaves the machine.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import * as S from "effect/Schema"
+import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
+import type * as Digest from "effect/crypto/Digest"
+
+import { Redactor } from "@beep/agent-record-model/Redactor"
+import { SourceReader } from "@beep/agent-record-model/SourceReader"
+import { helpTreeCommand } from "@beep/cli-help/Mount"
+
+import type { LedgerUnreadable, OutboxUnwritable } from "./AgentRecordTool.errors.ts"
+import { CaptureStopped, EnrollmentUnreadable } from "./AgentRecordTool.errors.ts"
+import { capture, captureSentence } from "./Capture.task.ts"
+import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
+import { door, example, examples } from "./Door.data.ts"
+import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
+import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
+import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
+import { enrollCommand, sendCommand } from "./Transfer.command.ts"
+
+/** The folders the record uses on this machine, each from its flag or from the home folder. */
+const folders = Effect.fn("agents.folders")(function* (given: {
+  readonly enrollment: O.Option<string>
+  readonly data: O.Option<string>
+  readonly projects: O.Option<string>
+}): Effect.fn.Return<
+  { readonly enrollment: string; readonly data: string; readonly projects: string },
+  Config.ConfigError,
+  Path.Path
+> {
+  const path = yield* Path.Path
+  const home = yield* Config.String("HOME")
+  return {
+    enrollment: O.getOrElse(given.enrollment, () => path.join(home, ".config", "agent-record", "enrollment.json")),
+    data: O.getOrElse(given.data, () => path.join(home, ".local", "share", "agent-record")),
+    projects: O.getOrElse(given.projects, () => path.join(home, ".claude", "projects"))
+  }
+})
+
+/** The machine's enrollment, read from its file. */
+const readEnrollment = Effect.fn("agents.readEnrollment")(function* (
+  file: string
+): Effect.fn.Return<LocalEnrollment, EnrollmentUnreadable, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const text = yield* fs
+    .readFileString(file)
+    .pipe(Effect.mapError((error) => EnrollmentUnreadable.make({ file, reason: error.message })))
+  return yield* S.decodeEffect(LocalEnrollmentFromJson)(text).pipe(
+    Effect.mapError((error) => EnrollmentUnreadable.make({ file, reason: error.message }))
+  )
+})
+
+/** `agents capture`. */
+export const agentsCaptureCommand = Command.make(
+  "capture",
+  {
+    enrollment: Flag.String("enrollment").pipe(
+      Flag.withDescription(
+        "The enrollment file, an absolute path: the person and machine, and each repository with its clones (default ~/.config/agent-record/enrollment.json)"
+      ),
+      Flag.optional
+    ),
+    data: Flag.String("data").pipe(
+      Flag.withDescription(
+        "The folder the outbox and the capture ledger are kept in, an absolute path (default ~/.local/share/agent-record)"
+      ),
+      Flag.optional
+    ),
+    projects: Flag.String("projects").pipe(
+      Flag.withDescription("Claude Code's projects folder, an absolute path (default ~/.claude/projects)"),
+      Flag.optional
+    )
+  },
+  Effect.fnUntraced(function* (args): Effect.fn.Return<
+    void,
+    | Config.ConfigError
+    | ConfigProvider.SourceError
+    | CaptureStopped
+    | EnrollmentUnreadable
+    | LedgerUnreadable
+    | OutboxUnwritable,
+    FileSystem.FileSystem | Path.Path | Digest.Digest
+  > {
+    const where = yield* folders(args)
+    const enrollment = yield* readEnrollment(where.enrollment)
+    const reader = yield* makeClaudeCodeReader({ projects: where.projects, enrollment })
+    const secrets = yield* machineSecrets
+    const summary = yield* capture({ enrollment, data: where.data }).pipe(
+      Effect.provideService(SourceReader, reader),
+      Effect.provideService(Redactor, makeRedactor({ machineSecrets: secrets })),
+      Effect.catchTag("SourceUnreadable", (error) => Effect.fail(CaptureStopped.make({ reason: error.message })))
+    )
+    yield* Console.log(captureSentence(summary))
+  })
+).pipe(
+  Command.withDescription(
+    "Capture the enrolled repositories' Claude Code sessions, sub-agent and workflow files included, into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine"
+  ),
+  examples([
+    { does: "Captures what is new since the last run into ~/.local/share/agent-record/outbox" },
+    {
+      words: "--enrollment /home/me/enrollment.json --data /home/me/record",
+      does: "Captures with an enrollment file and a data folder of your own"
+    }
+  ])
+)
+
+/** The agent record's CLI, `bun run beep agents`. */
+export const agentsCommand = Command.make("agents").pipe(
+  Command.withDescription("Capture, enroll and send the coding-agent record"),
+  example({ words: "--help", does: "Lists the agents commands" }),
+  Command.withSubcommands(
+    A.make(
+      agentsCaptureCommand,
+      enrollCommand,
+      sendCommand,
+      helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })
+    )
+  )
+)

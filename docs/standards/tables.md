@@ -18,7 +18,10 @@ Drizzle in its place are built (TB-2 to TB-4), the fourteen migrations are re-ho
 built (step 4): `@beep/d1` depends on Drizzle and holds the `Drizzle` service with its bridge into `D1.batch`
 (TB-15), the reader of a refused check's name and the driver's death by it (TB-16), and the `date` and `bigint` column types
 (TB-17). Step 5 built the check helper, `@beep/d1/DrizzleCheck`, which derives a column's named check from its schema
-(TB-8 to TB-10). Nothing else is: no `*.table.ts` exists, no store queries through Drizzle, and Better Auth still runs on its
+(TB-8 to TB-10). Step 6 declared access's nine tables as stored today, one `*.table.ts` each in `access-host`, with
+`Auth.relations.ts` and the tests that hold them to the database (TB-2, TB-5, TB-10, TB-17). Step 7 declared
+catalog's 25 tables and compared each with migrated D1. No store
+queries through Drizzle, and Better Auth still runs on its
 Kysely dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
 
@@ -38,19 +41,20 @@ The [Drizzle skill](../agents.md) is drizzle-kit's own; where it and this page d
 ### TB-1. drizzle-orm and drizzle-kit are pinned exactly, and move together
 
 `drizzle-orm` and `drizzle-kit` are exactly `1.0.0-rc.6` in the root's `catalog`, and move by hand as one pair, in
-one commit, after reading what changed. `@better-auth/drizzle-adapter` is exactly the version of `better-auth` (the
-one `better-auth` itself depends on) and moves with it. `@alchemy.run/better-auth` asks for exactly `1.0.0-rc.5` as
+one commit, after reading what changed. `@better-auth/drizzle-adapter` and `@better-auth/core` are exactly the version of `better-auth` (the
+ones `better-auth` itself depends on) and move with it; the core's `diffSchema` is read by access-host's test
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-better-auth-core-is-pinned-for-its-own-schema-diff.md)). `@alchemy.run/better-auth` asks for exactly `1.0.0-rc.5` as
 an optional peer; that mismatch is accepted
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-drizzle-is-pinned-at-rc6.md)). A package asks
 for each as `"catalog:"`.
 
-Built. `config-sync:check`, in `bun run check`, refuses each of the three, and `better-auth`, written as a
-range in the root's `catalog`, whatever the `semverGroups` of `.syncpackrc.json` say (its rule pins holds the two
-pairs exact on its own); `drizzle-kit` at another version than `drizzle-orm`, and `@better-auth/drizzle-adapter` at
-another version than `better-auth`; the one that follows in the catalog without its lead; and any of the four declared
+Built. `config-sync:check`, in `bun run check`, refuses each of the four, and `better-auth`, written as a
+range in the root's `catalog`, whatever the `semverGroups` of `.syncpackrc.json` say (its rule pins holds the three
+pairs exact on its own); `drizzle-kit` at another version than `drizzle-orm`, and `@better-auth/drizzle-adapter` or
+`@better-auth/core` at another version than `better-auth`; the one that follows in the catalog without its lead; and any of the five declared
 by a package while the catalog does not name it
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md);
-[Versions and configuration kept in step](../sync-commands.md)). `.syncpackrc.json` keeps all three out of
+[Versions and configuration kept in step](../sync-commands.md)). `.syncpackrc.json` keeps all four out of
 `bun run beep deps update` (its `updateGroups`, each with how to move it). Once a package asks for one,
 `bun run version-sync`, in `bun run check`, refuses a version written in place of `"catalog:"`. Whether a pair moved
 "after reading what changed" is review's.
@@ -73,7 +77,10 @@ Built in part. `table` and `relations` are kinds of the registry (`Kinds.schema.
 so `bun run beep laws block-files`, in `bun run check`, refuses a `.table.ts` or a `.relations.ts` in any other
 layer, and `bun run beep laws boundaries` refuses a `.table.ts` that re-exports anything but another `.table.ts`. That
 a file holds one table, exported under its SQL name, and exports nothing it imported from another file of its host,
-is review's: no law reads a table's declaration.
+is held by its host's test (step 6): `packages/access/host/test/AuthTables.test.ts` reads every `*.table.ts` of the
+host and asserts each exports one table, under the file's name in camelCase, with that SQL name. Catalog's
+`CatalogTables.test.ts` holds the same rule for its 25 files and their exact package entries. No law reads a
+table's declaration.
 
 Check: `bun run beep laws block-files`, `bun run beep laws boundaries`
 
@@ -128,8 +135,13 @@ with no casing transform. A new migration folder is `<timestamp>_<snake_case nam
 one keeps its old name after the timestamp
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-stored-names-stay-and-migration-folders-are-named.md)).
 
-Not built yet. Step 8's `db make-migrations --name` requires the name, and its `--check` reports a table that
-disagrees with the database the migrations build.
+Built in part (step 6). A host's tests hold its table files to the database the migrations build:
+`declaredShape(table)` (`@beep/d1/DrizzleShape`) reads what a Drizzle table declares, `D1Test.storedShape(name)`
+(`@beep/d1/D1Test`) reads the same shape from SQLite (`PRAGMA table_info`, `foreign_key_list`, `index_list` with
+`index_xinfo`, and the checks in `sqlite_master`), both decoded by `@beep/d1/StoredTable`; access's slow test
+(`AccessTables.slow.test.ts`) asserts they are equal for every table, and `AuthTables.test.ts` that every column key
+equals its stored name. Catalog's `CatalogTables.slow.test.ts` and `CatalogTables.test.ts` hold the same two rules,
+including literal defaults, the partial expiry index and the NOCASE SKU index. Not built: step 8's `db make-migrations --name`, which requires the name, and its `--check`.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
@@ -140,7 +152,7 @@ beside it, the check helper deriving what it can (TB-8). Schemas are never deriv
 gives plain structs, with no brands and null for Option
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-schema-is-the-source-the-table-sits-beside-it.md)).
 
-Not built yet. Step 8 adds the parity test in `apps/inventory` (each table's columns equal its row schema's
+Access and catalog each round-trip a row of every declared table through Drizzle on local D1. Step 8 adds the parity test in `apps/inventory` (each table's columns equal its row schema's
 encoded fields) and `db make-migrations --check` (the tables against a database built from the migrations).
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
@@ -179,14 +191,23 @@ object, a `bigint`, a union with such a member) derives no check (`derivedCheck`
 `holds` writes the rule as SQL: the column through Drizzle, quoted as SQLite quotes a name, and every literal as SQL
 text with `'` doubled, never a bound value. A length counts what the schema counts (UTF-16 code units), which SQLite
 cannot count: the fewest is held by the text's bytes and the most by its characters, exact for ASCII text and weaker
-beyond it, never stricter. `allOf` folds a hand-written rule into the same check. `packages/drivers/d1/test/DrizzleCheck.test.ts`
-holds the SQL text for each kind of schema and what it leaves out;
+beyond it, never stricter. An integer is SQLite's integer, which takes more than `isInt`: `isInt` takes only
+JavaScript's safe integers (to 2^53 − 1), while an INTEGER column stores any whole number below 2^63 as an integer, so
+a check with no end of range on that side takes the whole numbers from 2^53 to below 2^63 that its schema refuses;
+2^63 and beyond stay reals and are refused. A number literal or end is typed and written as SQLite stores it: a
+whole number above -2^63 and below 2^63 as an integer with every digit (JavaScript writes 2^62 as
+4611686018427388000, which SQLite would read as another integer), any other as a real, so a list holding 1e21 takes
+1e21 on an INTEGER or NUMERIC column. `allOf` folds a hand-written rule into the same check.
+`packages/drivers/d1/test/DrizzleCheck.test.ts` holds the SQL text for each kind of schema and what it leaves out;
 `packages/drivers/d1/test/DrizzleCheck.slow.test.ts`, on local workerd, makes tables with the `CREATE TABLE`
 drizzle-kit would write for the helper's checks and runs a property for each helper: a list, an integer range, a
 nullable one, a range of reals, a length and a bit each take exactly the values their schema takes and refuse the
 rest (a length over ASCII text; over text of any code points, every text its schema takes), each refusal dying as
-`D1CheckRefused` with the helper's name. Not built: step 15's law (TB-7); the property twin of a hand-written rule is
-each table's own (step 12).
+`D1CheckRefused` with the helper's name. The property on the nullable integer with no upper end (`order`) draws no
+whole number beyond the safe integers; a test of its own writes 2^53, 2^53 + 2 and 2^62 there and sees each taken, and
+2^63 and 10^300 refused. Another writes a list of 1e21, -2^63, 2^62 and 2 on an INTEGER and a NUMERIC column, and a
+range from 2^62, and sees each take exactly what its schema takes. Not built: step 15's law (TB-7); the property twin
+of a hand-written rule is each table's own (step 12).
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
@@ -228,8 +249,11 @@ checks the whole name the same way (`WrittenCheckName`): a hyphen, four parts, a
 `CheckName` (`@beep/d1/D1Check`, step 4) encodes, so the driver reads a refused helper-built check back into the same
 parts (`DrizzleCheck.test.ts`, a property over every `CheckName`; the slow test's refusals die with the helper's
 name). `misnamedChecks(table)` lists a table's checks whose name is not a `CheckName`, names another table, or names
-a column the table does not have; a table's test asserts it is empty. Not built: step 15's law refusing a check of
-another form.
+a column the table does not have; a table's test asserts it is empty (access's, step 6: `AuthTables.test.ts`). The two
+checks the migrations store on access's tables are unnamed; their table files declare them under this rule's names,
+and the database keeps them unnamed until step 12 rebuilds those tables. Not built: step 15's law refusing a check of
+another form. Catalog's tests check all 48 existing conditions, their absent stored names and their TB-10
+declaration names.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
@@ -399,8 +423,16 @@ Built in part. The two column types are `date` and `bigint` of `@beep/d1/Drizzle
 the row schema's encoded value (ISO text, a number), and a `Date` given to `date` is written as its ISO text.
 `packages/drivers/d1/test/Drizzle.slow.test.ts` writes both through a plain `drizzle-orm/d1` instance on the binding,
 reads `typeof` text and integer back, reads them unchanged through effect-d1, and compares a `where` on the date as
-text; `test/Drizzle.test.ts` writes a `Date` through the column. Not run: Better Auth's adapter on them. Step 6 declares the tables with the `diffSchema` test against Better Auth's expected schema;
-step 9 moves both Workers, with sign-in, sign-up by invitation and sign-out seen on screen; step 12 ships the checks
+text; `test/Drizzle.test.ts` writes a `Date` through the column. Step 6 declared the tables, as stored today, in
+`access-host`: `AuthTables.test.ts` runs Better Auth's own `diffSchema` against its expected schema for the app's
+options and finds nothing to add or change, and `AccessTables.slow.test.ts` holds each table to the database the
+migrations build and sends one row of each through a Drizzle insert and select, its `date` and `bigint` columns
+included. Its Drizzle adapter answers `user.emailVerified` as stored, 0 or 1, where Kysely gives `false` or `true`;
+that is accepted, and step 9's sign-in proof asserts the value that comes back
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-better-auths-drizzle-adapter-answers-emailverified-as-stored.md)).
+The row schemas of the eight auth tables stay internal to `access-host` until a store uses them
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-auth-row-schemas-stay-internal-until-a-store-uses-them.md)).
+Not run: Better Auth's adapter on them. Step 9 moves both Workers, with sign-in, sign-up by invitation and sign-out seen on screen; step 12 ships the checks
 and the index with the query-plan test.
 
 Check: `bun run test`
@@ -419,7 +451,7 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), and at step 16 of goals/dri
 | The FTS5 search table `itemSearch` | a migration | Drizzle has no virtual table |
 | The search triggers `item_search_insert`, `item_search_update` and `item_search_delete` | a migration (0001, made again in 0008) | Drizzle has no trigger |
 | The trigger `confirmPlanGeneration` on `confirmPlan` | a migration (0013) | Drizzle has no trigger |
-| The deferrable foreign key | a migration | Drizzle cannot declare `DEFERRABLE` |
+| The deferral of the cascading reference from `confirmPlanPiece` to `confirmPlan` | migration 0012, checked in `CatalogTables.slow.test.ts` | Drizzle cannot declare `DEFERRABLE` |
 | Every table rebuild | a `--custom` migration | TB-14 |
 
 ## The steps that build the checks

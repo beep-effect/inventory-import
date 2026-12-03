@@ -1,0 +1,32 @@
+{
+  "name": "@beep/agent-record-ingest",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The append-only R2 ingest Worker for the coding-agent record",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/agent-record-model": "workspace:*",
+    "@beep/identity": "workspace:*",
+    "@cloudflare/workers-types": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "drivers"
+  }
+}

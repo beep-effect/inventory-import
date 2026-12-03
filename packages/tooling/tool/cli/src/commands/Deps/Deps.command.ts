@@ -28,7 +28,7 @@ export const depsUpdateCommand = Command.make("update", { dryRun }, (flags) =>
     "Move every dependency of every package to its newest version, except the ones .syncpackrc.json holds back"
   ),
   Command.withDescription(
-    "Move every dependency of every package to its newest version, except the ones `.syncpackrc.json` holds back (each is named with its reason and how to move it), run `version-sync -- --write`, then `bun install` once, and say what moved from which version to which; a failed install puts every file back. `-- --dry-run` lists the moves and writes nothing. `deps:lint` and `deps:outdated` (syncpack) read the same packages and the same held list."
+    "Move every dependency of every package to its newest version, except the ones `.syncpackrc.json` holds back (each is named with its reason and how to move it), run `version-sync --write`, then `bun install` once, and say what moved from which version to which; a failed install puts every file back. `--dry-run` lists the moves and writes nothing. `deps lint` and `deps outdated` (syncpack) read the same packages and the same held list."
   ),
   examples([
     { words: "--dry-run", does: "Says which dependencies would move and which are held, and writes nothing" },

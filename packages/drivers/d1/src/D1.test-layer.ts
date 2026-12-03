@@ -16,12 +16,15 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import type * as SqlClient from "effect/sql/SqlClient"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 import * as Statement from "effect/sql/Statement"
 
 import type { D1Database } from "@cloudflare/workers-types"
@@ -30,7 +33,11 @@ import { getPlatformProxy, unstable_splitSqlQuery } from "wrangler"
 import { D1Error } from "./D1.errors.ts"
 import { D1, D1Binding } from "./D1.service.ts"
 import { Drizzle } from "./Drizzle.service.ts"
+import { IndexPart, StoredTable } from "./StoredTable.schema.ts"
 import { $D1Id } from "./internal/identity.ts"
+import { partOf } from "./internal/indexPart.ts"
+import { inOrder } from "./internal/shapeOrder.ts"
+import { checksIn, indexPartsIn, sqlText } from "./internal/sqlText.ts"
 
 const $I = $D1Id.create("D1Test")
 
@@ -156,6 +163,89 @@ const runSqlFile = Effect.fnUntraced(function* ({
   }
 })
 
+/** A table's or an index's own row of `sqlite_master`: the statement that made it. */
+class MasterRow extends S.Opaque<MasterRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sql: S.String.pipe(S.annotateKey({ description: "The CREATE statement, as SQLite keeps it" }))
+  }).pipe($I.annoteSchema("MasterRow", { description: "One row of sqlite_master" }))
+) {}
+
+/** One row of `PRAGMA table_info`. */
+class ColumnInfo extends S.Opaque<ColumnInfo, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The column's name" })),
+    type: S.String.pipe(S.annotateKey({ description: "The declared type, as written" })),
+    notnull: S.Int.pipe(S.annotateKey({ description: "1 when the column refuses NULL" })),
+    dflt_value: S.NullOr(S.String).pipe(S.annotateKey({ description: "The default as written, or null" })),
+    pk: S.Int.pipe(S.annotateKey({ description: "The column's place in the primary key, 0 when not in it" }))
+  }).pipe($I.annoteSchema("ColumnInfo", { description: "One row of PRAGMA table_info" }))
+) {}
+
+/** One row of `PRAGMA foreign_key_list`: one column of one foreign key. */
+class ForeignKeyInfo extends S.Opaque<ForeignKeyInfo, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.Int.pipe(S.annotateKey({ description: "Which foreign key of the table" })),
+    seq: S.Int.pipe(S.annotateKey({ description: "The column's place in the key" })),
+    table: S.String.pipe(S.annotateKey({ description: "The table pointed at" })),
+    from: S.String.pipe(S.annotateKey({ description: "The column that points" })),
+    to: S.String.pipe(S.annotateKey({ description: "The column pointed at" })),
+    on_update: S.String.pipe(S.annotateKey({ description: "What changing the parent's key does" })),
+    on_delete: S.String.pipe(S.annotateKey({ description: "What deleting the parent does" }))
+  }).pipe($I.annoteSchema("ForeignKeyInfo", { description: "One row of PRAGMA foreign_key_list" }))
+) {}
+
+/** One row of `PRAGMA index_list`. */
+class IndexInfo extends S.Opaque<IndexInfo, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The index's name" })),
+    unique: S.Int.pipe(S.annotateKey({ description: "1 when the index is unique" })),
+    origin: S.String.pipe(S.annotateKey({ description: "c: CREATE INDEX; u: a UNIQUE constraint; pk: the key" })),
+    partial: S.Int.pipe(S.annotateKey({ description: "1 when the index has a WHERE" }))
+  }).pipe($I.annoteSchema("IndexInfo", { description: "One row of PRAGMA index_list" }))
+) {}
+
+/** One row of `PRAGMA index_xinfo`: one part of an index's key, or a column it carries. */
+class IndexPartInfo extends S.Opaque<IndexPartInfo, { readonly brand: unique symbol }>()(
+  S.Struct({
+    seqno: S.Int.pipe(S.annotateKey({ description: "The part's place in the index" })),
+    cid: S.Int.pipe(S.annotateKey({ description: "The column's place in the table; -2 for an expression" })),
+    name: S.NullOr(S.String).pipe(S.annotateKey({ description: "The column's name; null for an expression" })),
+    desc: S.Int.pipe(S.annotateKey({ description: "1 when the part is descending" })),
+    coll: S.String.pipe(S.annotateKey({ description: "The part's collation" })),
+    key: S.Int.pipe(S.annotateKey({ description: "1 for a part of the key, 0 for a column the index carries" }))
+  }).pipe($I.annoteSchema("IndexPartInfo", { description: "One row of PRAGMA index_xinfo" }))
+) {}
+
+/** A name as SQLite quotes it: in double quotes, each double quote in it doubled. */
+const quotedName = (name: string): string => `"${Str.replaceAll('"', '""')(name)}"`
+
+const withoutRowidWords = /\)\s*WITHOUT\s+ROWID\s*;?\s*$/iu
+const whereClause = /\)\s+WHERE\s+([\s\S]+?)\s*;?\s*$/iu
+
+/**
+ * Rows of one statement, decoded by `Row`: a failure of the statement or of the decode is a `D1Error`.
+ */
+const rowsOf = <Row extends S.Constraint>(Row: Row) =>
+  Effect.fnUntraced(function* (
+    statement: Effect.Effect<ReadonlyArray<unknown>, SqlError.SqlError>
+  ): Effect.fn.Return<ReadonlyArray<Row["Type"]>, D1Error, Row["DecodingServices"]> {
+    const rows = yield* statement.pipe(Effect.mapError(D1Error.atExecution))
+    return yield* S.decodeEffect(S.Array(Row))(rows).pipe(Effect.mapError(D1Error.during("decode", 0)))
+  })
+
+/** The failure of a read that found nothing where SQLite always has something. */
+const missing = (what: string): D1Error => new Cause.NoSuchElementError(what).pipe(D1Error.atExecution)
+
+/** The statement that made `name`, a table or an index, from `sqlite_master`. */
+const madeBy = Effect.fnUntraced(function* (name: string): Effect.fn.Return<string, D1Error, SqlClient.SqlClient> {
+  const sql = yield* SqlClient.SqlClient
+  const rows = yield* rowsOf(MasterRow)(sql`SELECT sql FROM sqlite_master WHERE name = ${name}`)
+  return yield* O.match(A.head(rows), {
+    onNone: () => Effect.fail(missing(`No table or index named ${name}`)),
+    onSome: (row) => Effect.succeed(row.sql)
+  })
+})
+
 /**
  * Builds and seeds test databases.
  *
@@ -172,6 +262,122 @@ export class D1Test {
         yield* runSqlFile({ db, file })
       }).pipe(Effect.withSpan("D1Test.seed"))
     ).pipe(Layer.provide([NodeFileSystem.layer, NodePath.layer]))
+
+  /**
+   * What the database holds of `table`, read from SQLite itself: `PRAGMA table_info`, `foreign_key_list`,
+   * `index_list` and `index_xinfo`, and its checks and index expressions from the statements `sqlite_master` keeps.
+   * An index SQLite made for the primary key is left out (the columns hold the key); one made for a UNIQUE constraint
+   * is a unique constraint. Compared with `declaredShape` (`@beep/d1/DrizzleShape`), it says whether a table file
+   * declares what the migrations built.
+   */
+  static readonly storedShape = Effect.fnUntraced(function* (
+    table: string
+  ): Effect.fn.Return<StoredTable, D1Error, SqlClient.SqlClient> {
+    const sql = yield* SqlClient.SqlClient
+    const quoted = quotedName(table)
+    const created = yield* madeBy(table)
+    const columns = yield* rowsOf(ColumnInfo)(sql.unsafe(`PRAGMA table_info(${quoted})`))
+    const names = A.map(columns, (column) => column.name)
+    const keyColumns = yield* rowsOf(ForeignKeyInfo)(sql.unsafe(`PRAGMA foreign_key_list(${quoted})`))
+    const keys = A.map(R.values(A.groupBy(keyColumns, (column) => `${column.id}`)), (parts) =>
+      A.sort(
+        parts,
+        Order.mapInput(Order.Number, (part: ForeignKeyInfo) => part.seq)
+      )
+    )
+    const indexes = yield* rowsOf(IndexInfo)(sql.unsafe(`PRAGMA index_list(${quoted})`))
+    const made = A.filter(indexes, (index) => index.origin === "c")
+    const madeIndexes = yield* Effect.forEach(
+      made,
+      Effect.fnUntraced(function* (index): Effect.fn.Return<Record<string, unknown>, D1Error, SqlClient.SqlClient> {
+        const statement = yield* madeBy(index.name)
+        const texts = indexPartsIn(statement)
+        const parts = yield* rowsOf(IndexPartInfo)(sql.unsafe(`PRAGMA index_xinfo(${quotedName(index.name)})`))
+        const keyParts = A.sort(
+          A.filter(parts, (part) => part.key === 1),
+          Order.mapInput(Order.Number, (part: IndexPartInfo) => part.seqno)
+        )
+        return {
+          name: index.name,
+          unique: index.unique === 1,
+          parts: yield* Effect.forEach(
+            keyParts,
+            (part) =>
+              O.match(O.fromNullOr(part.name), {
+                onNone: () =>
+                  O.match(A.get(texts, part.seqno), {
+                    onNone: () => Effect.fail(missing(`No part ${part.seqno} in ${index.name}`)),
+                    onSome: (text) => Effect.succeed(partOf({ text, columns: names }))
+                  }),
+                onSome: (name) =>
+                  Effect.succeed(
+                    IndexPart.cases.Column.make({ name, collation: part.coll, descending: part.desc === 1 })
+                  )
+              }),
+            { concurrency: 1 }
+          ),
+          ...R.getSomes({
+            where: O.flatMap(
+              O.filter(O.some(statement), () => index.partial === 1),
+              (text) =>
+                O.flatMap(O.fromNullishOr(whereClause.exec(text)), (found) =>
+                  O.map(O.fromNullishOr(found[1]), (where) => sqlText(where, names))
+                )
+            )
+          })
+        }
+      }),
+      { concurrency: 1 }
+    )
+    const uniques = yield* Effect.forEach(
+      A.filter(indexes, (index) => index.origin === "u"),
+      Effect.fnUntraced(function* (index): Effect.fn.Return<Record<string, unknown>, D1Error, SqlClient.SqlClient> {
+        const parts = yield* rowsOf(IndexPartInfo)(sql.unsafe(`PRAGMA index_xinfo(${quotedName(index.name)})`))
+        return {
+          columns: A.getSomes(
+            A.map(
+              A.sort(
+                A.filter(parts, (part) => part.key === 1),
+                Order.mapInput(Order.Number, (part: IndexPartInfo) => part.seqno)
+              ),
+              (part) => O.fromNullOr(part.name)
+            )
+          )
+        }
+      }),
+      { concurrency: 1 }
+    )
+    const read = {
+      table,
+      columns: A.map(columns, (column) => ({
+        name: column.name,
+        type: column.type,
+        notNull: column.notnull === 1,
+        defaultValue: column.dflt_value,
+        primaryKey: column.pk
+      })),
+      foreignKeys: A.map(keys, (parts) => {
+        const first = A.headNonEmpty(parts)
+        return {
+          columns: A.map(parts, (part) => part.from),
+          foreignTable: first.table,
+          foreignColumns: A.map(parts, (part) => part.to),
+          onDelete: first.on_delete,
+          onUpdate: first.on_update
+        }
+      }),
+      indexes: madeIndexes,
+      uniques,
+      checks: A.map(checksIn(created), (check) => ({
+        ...R.getSomes({ name: check.name }),
+        sql: sqlText(check.sql, names)
+      })),
+      withoutRowid: withoutRowidWords.test(created)
+    }
+    return yield* S.decodeUnknownEffect(StoredTable)(read).pipe(
+      Effect.mapBoth({ onSuccess: inOrder, onFailure: D1Error.during("decode", 0) })
+    )
+  })
 
   /**
    * A fresh in-memory D1 with every migration and seed applied: `D1`, `D1Client`, `SqlClient`, `D1Binding`, and

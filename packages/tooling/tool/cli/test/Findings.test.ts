@@ -15,7 +15,9 @@ import * as S from "effect/Schema"
 import { expectTypeOf } from "vitest"
 
 import type { Line } from "../src/Report.schema.ts"
+import { TypeFinding, TypeHeld, typeSentence } from "../src/commands/Docs/DocumentTypes.check.ts"
 import { FolderCount, OkfFinding, okfSentence } from "../src/commands/Docs/Okf.check.ts"
+import { RetypeFinding, retypeSentence } from "../src/commands/Docs/Retype.task.ts"
 import { AtomBuildsFinding, atomBuildsSentence } from "../src/commands/Laws/AtomBuilds.check.ts"
 import { AtomNamesFinding, atomNamesSentence } from "../src/commands/Laws/AtomNames.check.ts"
 import { BlockFilesFinding, blockFilesSentence } from "../src/commands/Laws/BlockFiles.check.ts"
@@ -1036,27 +1038,13 @@ members<OkfFinding>("docs check, OKF 0.3", OkfFinding, okfSentence, {
     OkfFinding.cases.LogOrder.make({ file: "docs/log.md", line: 7, date: "2026-12-03", previous: "2026-12-01" }),
     "err: docs:check FAIL  docs/log.md:7 dates a group 2026-12-03, after one dated 2026-12-01: a log.md has one group a day, the newest\n    first (OKF 0.3, §9; docs/laws.md)."
   ],
-  UnknownStatus: [
-    OkfFinding.cases.UnknownStatus.make({
-      file: "goals/g/SPEC.md",
-      line: 4,
-      folder: "goals",
-      status: '"activ"',
-      named: ["active", "done", "dropped"]
-    }),
-    'err: docs:check FAIL  goals/g/SPEC.md:4 gives `status` "activ", which goals/README.md does not name: a document of goals/\n    is active, done or dropped (docs/laws.md).'
-  ],
-  StatusesUnnamed: [
-    OkfFinding.cases.StatusesUnnamed.make({ folder: "explorations" }),
-    'err: docs:check FAIL  explorations/README.md does not say which statuses a document of explorations/ may have, and some give one: write them\n    in backticks after `status`, as "`status` (`active`, `done` or `dropped`)" (docs/laws.md).'
-  ],
   NothingRead: [
     OkfFinding.cases.NothingRead.make({}),
     "err: docs:check FAIL  no document of docs/, goals/, explorations/ or decisions/ was read, so nothing was held to OKF 0.3: run it\n    in the repository, where git lists them."
   ],
-  Undeclared: [
-    OkfFinding.cases.Undeclared.make({ folders: ["goals", "explorations", "decisions"] }),
-    "out: docs:check  note: goals/, explorations/ and decisions/ have no index.md at the root declaring okf_version, which OKF 0.3 asks of each bundle (a SHOULD, §8.1); not refused"
+  NoRootIndex: [
+    OkfFinding.cases.NoRootIndex.make({ folders: ["goals", "explorations", "decisions"] }),
+    'err: docs:check FAIL  goals/, explorations/ and decisions/ have no index.md at the root declaring okf_version: each folder of\n    the corpus is a bundle whose root index.md says `okf_version: "0.3"`, a heading and a link to what the\n    folder holds, and lists no packet (OKF 0.3, §8.1; docs/laws.md).'
   ],
   Held: [
     OkfFinding.cases.Held.make({
@@ -1067,6 +1055,78 @@ members<OkfFinding>("docs check, OKF 0.3", OkfFinding, okfSentence, {
       reserved: 1
     }),
     "out: docs:check OK  3 documents held to OKF 0.3: 2 in docs/, 1 in decisions/; 1 of them an index.md or a log.md, held to the format's rule for one"
+  ]
+})
+
+members<TypeFinding>("docs check, the schemas of the document types", TypeFinding, typeSentence, {
+  UnknownType: [
+    TypeFinding.cases.UnknownType.make({ file: "docs/a.md", line: 2, written: "Tooling Guide" }),
+    'err: docs:check FAIL  docs/a.md:2 gives `type` "Tooling Guide", which no schema declares. A document\'s type is one of\n' +
+      "    Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note or Glossary; a new one needs its schema and the owner's word (docs/laws.md)."
+  ],
+  UndeclaredKey: [
+    TypeFinding.cases.UndeclaredKey.make({
+      file: "goals/g/PLAN.md",
+      line: 5,
+      type: "Plan",
+      key: "status",
+      carries: ["type", "title", "description"],
+      may: ["from"]
+    }),
+    "err: docs:check FAIL  goals/g/PLAN.md:5 gives a Plan the key `status`, which the type does not declare: a Plan carries\n" +
+      "    `type`, `title` and `description` and may carry `from`; take `status` out, or spell it as one of those (docs/laws.md)."
+  ],
+  MissingKey: [
+    TypeFinding.cases.MissingKey.make({
+      file: "explorations/e/README.md",
+      line: 2,
+      type: "Exploration",
+      key: "next",
+      expected: "text"
+    }),
+    "err: docs:check FAIL  explorations/e/README.md:2 is an Exploration with no `next`, which every Exploration carries: give it, text\n" +
+      "    (docs/laws.md)."
+  ],
+  WrongShape: [
+    TypeFinding.cases.WrongShape.make({
+      file: "goals/g/SPEC.md",
+      line: 5,
+      type: "Goal",
+      key: "status",
+      written: '"activ"',
+      expected: "active, done or dropped"
+    }),
+    'err: docs:check FAIL  goals/g/SPEC.md:5 gives `status` "activ", which a Goal does not take: its `status` is\n' +
+      "    active, done or dropped (docs/laws.md)."
+  ],
+  ReadmeWords: [
+    TypeFinding.cases.ReadmeWords.make({
+      folder: "goals",
+      key: "status",
+      type: "Goal",
+      named: [],
+      declared: ["active", "done", "dropped"]
+    }),
+    "err: docs:check FAIL  goals/README.md names no word for `status`, and the schema of a Goal\n" +
+      "    declares active, done or dropped: the schema is the one source, so write its words in backticks after\n" +
+      '    `status`, as "`status` (`active`, `done` or `dropped`)" (docs/laws.md).'
+  ],
+  Held: [
+    TypeFinding.cases.Held.make({
+      types: [TypeHeld.make({ type: "Decision", documents: 2 }), TypeHeld.make({ type: "Index", documents: 1 })]
+    }),
+    "out: docs:check OK  3 documents held to the schema of their type: 2 Decision, 1 Index"
+  ]
+})
+
+members<RetypeFinding>("docs retype", RetypeFinding, retypeSentence, {
+  Retyped: [
+    RetypeFinding.cases.Retyped.make({ file: "docs/kit.md", line: 2, from: "Component Guide", to: "Guide" }),
+    "out: docs retype  docs/kit.md:2  Component Guide -> Guide"
+  ],
+  Unchanged: [
+    RetypeFinding.cases.Unchanged.make({ from: ["Scope", "note"], to: "Reference" }),
+    "out: docs retype  no document needs retyping from Scope, note to Reference; nothing changed"
   ]
 })
 

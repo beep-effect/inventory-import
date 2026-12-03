@@ -1,0 +1,188 @@
+/**
+ * The merge driver as git runs it, and its registration. `conflicts merge` reads the base, this side and the other
+ * side git wrote out, writes the merge into this side's file, and fails when something is left in conflict, which git
+ * reads as a conflict. `conflicts install` writes the driver into the clone's git configuration.
+ *
+ * The one thing not to break: the driver says nothing on standard output, since `git merge-tree` prints its own answer
+ * there and the census reads it.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as O from "effect/Option"
+
+import { CheckFailed, RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import { DriverKind } from "./Conflicts.schema.ts"
+import { driverCommand, driverKindOf, driverName, driverWords, rewriteOf } from "./Driver.data.ts"
+import { commonHeadings, cutPlan, keyedOnce, mergeRows, putBack } from "./PlanMerge.rules.ts"
+
+/** The three files git wrote, and the path of the file they are versions of. */
+interface DriverInput {
+  readonly base: string
+  readonly ours: string
+  readonly theirs: string
+  readonly path: string
+}
+
+/** `git merge-file` on three texts: the merge, and whether git left a conflict in it. */
+const mergeFile = Effect.fn("Driver.mergeFile")(function* (input: {
+  readonly ours: string
+  readonly base: string
+  readonly theirs: string
+  readonly scratch: string
+}): Effect.fn.Return<readonly [string, boolean], RepoError, Repo> {
+  const repo = yield* Repo
+  const files = A.map(["ours", "base", "theirs"] as const, (side) => `${input.scratch}.${side}`)
+  yield* Effect.forEach(
+    A.zip(files, [input.ours, input.base, input.theirs]),
+    ([file, text]) => repo.write(file, text),
+    {
+      concurrency: 1,
+      discard: true
+    }
+  )
+  const merged = yield* repo.run("git", ["merge-file", "-p", "-L", "ours", "-L", "base", "-L", "theirs", ...files])
+  yield* Effect.forEach(files, repo.remove, { concurrency: 1, discard: true })
+  if (merged.code < 0 || merged.code > 127)
+    return yield* RepoError.make({ path: input.scratch, message: `git merge-file could not merge: ${merged.stderr}` })
+  return [merged.stdout, merged.code !== 0] as const
+})
+
+/**
+ * A plan merged: each table the three sides share, by its heading, row by row, and the rest by git; the whole file by
+ * git when a table's marker lands inside a conflict of the prose.
+ */
+const mergePlan = Effect.fn("Driver.mergePlan")(function* (
+  input: DriverInput & { readonly texts: readonly [string, string, string] }
+): Effect.fn.Return<readonly [string, ReadonlyArray<string>, boolean], RepoError, Repo> {
+  const [baseText, oursText, theirsText] = input.texts
+  const scratch = `${input.ours}.beep-merge`
+  const common = commonHeadings({ base: baseText, ours: oursText, theirs: theirsText })
+  const keyed = A.filter(common, (_, index) =>
+    A.every(input.texts, (text) => pipe(A.get(cutPlan({ text, headings: common }).tables, index), O.exists(keyedOnce)))
+  )
+  const base = cutPlan({ text: baseText, headings: keyed })
+  const ours = cutPlan({ text: oursText, headings: keyed })
+  const theirs = cutPlan({ text: theirsText, headings: keyed })
+  const rowsAt = (tables: ReadonlyArray<ReadonlyArray<string>>) => (index: number) =>
+    O.getOrElse(A.get(tables, index), A.empty<string>)
+  const tables = A.map(ours.tables, (rows, index) =>
+    mergeRows({ base: rowsAt(base.tables)(index), ours: rows, theirs: rowsAt(theirs.tables)(index) })
+  )
+  const [skeleton, proseLeft] = yield* mergeFile({
+    base: base.skeleton,
+    ours: ours.skeleton,
+    theirs: theirs.skeleton,
+    scratch
+  })
+  const text = putBack({ skeleton, tables })
+  if (O.isNone(text)) {
+    const [whole, left] = yield* mergeFile({ base: baseText, ours: oursText, theirs: theirsText, scratch })
+    return [whole, A.empty<string>(), left] as const
+  }
+  return [text.value, A.flatMap(tables, (table) => table.conflicted), proseLeft] as const
+})
+
+/** A plan's file merged from the three versions git wrote, written into this side's file, and what is left. */
+const mergePlanFile = Effect.fn("Driver.mergePlanFile")(function* (
+  input: DriverInput
+): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
+  const repo = yield* Repo
+  const base = repo.resolve(repo.cwd, input.base)
+  const ours = repo.resolve(repo.cwd, input.ours)
+  const theirs = repo.resolve(repo.cwd, input.theirs)
+  const texts = yield* Effect.all([repo.text(base), repo.text(ours), repo.text(theirs)], { concurrency: 3 })
+  const [text, rows, proseLeft] = yield* mergePlan({ ...input, ours, texts })
+  yield* repo.write(ours, text)
+  if (A.isReadonlyArrayEmpty(rows) && !proseLeft) return A.empty<Line>()
+  const rowWords = A.isReadonlyArrayEmpty(rows) ? "" : `rows both sides changed differently: ${A.join(rows, ", ")}; `
+  return [
+    err(
+      `conflicts merge FAIL  ${input.path}: ${rowWords}${proseLeft ? "prose both sides changed" : "the prose merged"}`
+    )
+  ]
+})
+
+/**
+ * The driver: the file of `path` merged from the three versions git wrote, written into this side's file. A plan's
+ * tables merge row by row and say nothing when clean; a generated page keeps this side's text and says, as a note,
+ * which command writes it again. A line that fails the merge (`failsTheMerge`) names the rows and prose left in
+ * conflict.
+ *
+ * @category tasks
+ */
+export const mergeDriver = Effect.fn("Driver.merge")(function* (
+  input: DriverInput
+): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
+  return yield* DriverKind.match(driverKindOf(input.path), {
+    generated: () =>
+      Effect.succeed([
+        out(
+          `conflicts merge: ${input.path} is generated, kept as this side wrote it; write it again with ${O.getOrElse(rewriteOf(input.path), () => "its command")} after the merge`
+        )
+      ]),
+    plan: () => mergePlanFile(input)
+  })
+})
+
+/**
+ * Whether a line of the driver fails the merge: a note (`out`) does not, a conflict left (`err`) does.
+ *
+ * @category rules
+ */
+export const failsTheMerge = (line: Line): boolean => line.to === "Err"
+
+/** The two values the driver's registration writes under its name. */
+const registration: ReadonlyArray<readonly [string, string]> = [
+  ["name", driverWords],
+  ["driver", driverCommand]
+]
+
+/**
+ * Registers the driver in this clone's git configuration, the same values each time; outside a git clone it says so
+ * and writes nothing.
+ *
+ * @category tasks
+ */
+export const installDriver = Effect.fn("Driver.install")(function* (): Effect.fn.Return<
+  ReadonlyArray<Line>,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const inside = yield* repo.run("git", ["rev-parse", "--git-dir"])
+  if (inside.code !== 0) return [out("conflicts install: not a git clone, nothing registered")]
+  const answers = yield* Effect.forEach(
+    registration,
+    ([key, value]) => repo.run("git", ["config", "--local", `merge.${driverName}.${key}`, value]),
+    { concurrency: 1 }
+  )
+  const failed = A.findFirst(answers, (answer) => answer.code !== 0)
+  if (O.isSome(failed))
+    return yield* RepoError.make({
+      path: "git config",
+      message: `git config could not register the driver: ${failed.value.stderr}`
+    })
+  return [out(`conflicts install OK  merge.${driverName}.driver is ${driverCommand}`)]
+})
+
+/**
+ * The driver as git runs it: every line on standard error, and a failure (exit 1, a conflict to git) when a line
+ * fails the merge.
+ *
+ * @category tasks
+ */
+export const runDriver = Effect.fn("Driver.run")(function* (
+  input: DriverInput
+): Effect.fn.Return<void, RepoError | CheckFailed, Repo> {
+  const lines = yield* mergeDriver(input)
+  yield* Effect.forEach(lines, (line) => Console.error(line.text), { concurrency: 1, discard: true })
+  if (A.some(lines, failsTheMerge)) return yield* CheckFailed.make({})
+})

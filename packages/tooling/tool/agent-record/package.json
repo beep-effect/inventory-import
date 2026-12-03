@@ -1,0 +1,47 @@
+{
+  "name": "@beep/agent-record",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The agent record on the machine: capture of each harness's own session files for the enrolled repositories into a local outbox, with a receipt for each source on each run, behind bun run beep agents",
+  "license": "MIT",
+  "bin": {
+    "agent-record": "./src/bin.main.ts"
+  },
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./Capture": "./src/Capture.task.ts",
+    "./CaptureLedger": "./src/CaptureLedger.schema.ts",
+    "./ClaudeCodeReader": "./src/ClaudeCodeReader.service.ts",
+    "./LocalEnrollment": "./src/LocalEnrollment.schema.ts",
+    "./Redaction": "./src/Redaction.service.ts",
+    "./AgentRecordTool": "./src/AgentRecordTool.errors.ts"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/agent-record-model": "workspace:*",
+    "@beep/cli-help": "workspace:*",
+    "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@effect/platform-bun": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261129.0-beta",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "tooling",
+    "kind": "tool"
+  }
+}

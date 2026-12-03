@@ -1032,7 +1032,9 @@ export const tagSentence: (finding: TagFinding) => Line = TagFinding.match({
   NotAVersion: ({ tag }) =>
     refused([`"${tag}" is not a release tag (v<major>.<minor>.<patch>): only a release tag deploys production`]),
   NotAnnotated: ({ tag }) =>
-    refused([`${tag} is a lightweight tag: \`bun run release\` makes an annotated one, and only that deploys`]),
+    refused([
+      `${tag} is a lightweight tag: \`bun run beep release cut\` makes an annotated one, and only that deploys`
+    ]),
   NotOnBranch: ({ branch, tag }) =>
     refused([
       `${tag} is not on ${branch} as the remote holds it: a release tag deploys only from its own release branch, never from main`
@@ -1042,7 +1044,7 @@ export const tagSentence: (finding: TagFinding) => Line = TagFinding.match({
       `${tag} is on a commit main holds: main never deploys production, and a release commit is on its release branch only`
     ]),
   NotAReleaseCommit: ({ tag, why }) =>
-    refused([`${tag} is not on a release commit as \`bun run release\` makes one: ${why}`]),
+    refused([`${tag} is not on a release commit as \`bun run beep release cut\` makes one: ${why}`]),
   OtherLine: ({ branch, tag }) =>
     refused([
       `${tag} is not a release of ${branch}, the branch CI passed on: a release deploys only from the head of its own line's branch`

@@ -1,0 +1,562 @@
+/**
+ * The closed list of document types and the schema of each one's frontmatter: fifteen, and no other. A document of
+ * `docs/`, `goals/`, `explorations/` or the root `decisions/` names one in `type`, and its frontmatter decodes with that
+ * type's schema: every key the type requires, any key it allows, and no other. A new type is a schema here and the
+ * owner's word.
+ *
+ * Each schema carries what every file of its type carries as required, and what some carry as allowed: the files as
+ * they were when the list closed. The keys a later change adds, moves or removes (`from`, an exploration's `goals`)
+ * stay allowed where they are used until that change. The union is closed on `type` with `S.toTaggedUnion`, so each
+ * case is a schema the check asks for by name.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { DecisionFrontmatter } from "../Decisions/Decisions.schema.ts"
+import { Reach } from "../Laws/Reach.schema.ts"
+import {
+  DocumentDay,
+  DocumentPath,
+  DocumentText,
+  ExplorationStage,
+  ExplorationStatus,
+  Generated,
+  GoalStatus,
+  PageStatus,
+  Tags,
+  WordList,
+  choicesSaid,
+  closedFields
+} from "./FrontmatterValue.schema.ts"
+
+const $I = $RepoCliId.create("commands/Docs/DocumentType.schema")
+
+/**
+ * The fifteen document types, by how many files each held when the list closed.
+ *
+ * @category schemas
+ */
+export const DocumentTypeName = LiteralKit([
+  "Decision",
+  "History",
+  "Reference",
+  "Research",
+  "Plan",
+  "Goal",
+  "Standard",
+  "Brief",
+  "Exploration",
+  "Capture",
+  "Decisions",
+  "Index",
+  "Guide",
+  "Note",
+  "Glossary"
+]).pipe($I.annoteSchema("DocumentTypeName", { description: "A document type: the value of a document's `type`" }))
+
+/** The decoded value of `DocumentTypeName`. */
+export type DocumentTypeName = typeof DocumentTypeName.Type
+
+/** The encoded value of `DocumentTypeName`, written out. */
+export declare namespace DocumentTypeName {
+  export type Encoded =
+    | "Decision"
+    | "History"
+    | "Reference"
+    | "Research"
+    | "Plan"
+    | "Goal"
+    | "Standard"
+    | "Brief"
+    | "Exploration"
+    | "Capture"
+    | "Decisions"
+    | "Index"
+    | "Guide"
+    | "Note"
+    | "Glossary"
+}
+
+const verified = Generated.pipe(
+  S.annotate({ expected: "a mapping of by (the reviewer) and at (an ISO 8601 time)" }),
+  S.annotateKey({ description: "Who reviewed the page and when" }),
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
+)
+const title = DocumentText.pipe(S.annotateKey({ description: "What the document is, in a line" }))
+const description = DocumentText.pipe(S.annotateKey({ description: "What it holds, in a sentence or two" }))
+const tags = Tags.pipe(
+  S.annotateKey({ description: "Free words that group it" }),
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
+)
+const from = DocumentPath.pipe(
+  S.annotateKey({ description: "The packet or goal it comes from, until links are typed" }),
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
+)
+const pageStatus = PageStatus.pipe(
+  S.annotateKey({ description: "Where the page stands; an unreviewed page is draft" }),
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
+)
+const reach = Reach.pipe(
+  S.annotate({ expected: choicesSaid(Reach.literals) }),
+  S.annotateKey({ description: "What another project can take of it: kit, offered to the kit, beep-effect or own" }),
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
+)
+
+/**
+ * A lane's record of a goal's step: what it measured, what it left, what waits on whom.
+ *
+ * @category schemas
+ */
+export class HistoryFrontmatter extends S.Opaque<HistoryFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("History").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    from,
+    date: DocumentDay.pipe(
+      S.annotateKey({ description: "The day the lane wrote it, when the name does not say" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
+  }).pipe(
+    closedFields,
+    $I.annoteSchema("HistoryFrontmatter", { description: "The frontmatter of a goal's history file" })
+  )
+) {}
+
+/** The encoded value of `HistoryFrontmatter`, written out. */
+export declare namespace HistoryFrontmatter {
+  export interface Encoded {
+    readonly type: "History"
+    readonly title: string
+    readonly description: string
+    readonly from?: string
+    readonly date?: string
+  }
+}
+
+/**
+ * A page to look things up in: a list, a table, an inventory, a scope.
+ *
+ * @category schemas
+ */
+export class ReferenceFrontmatter extends S.Opaque<ReferenceFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Reference").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    tags,
+    from
+  }).pipe(closedFields, $I.annoteSchema("ReferenceFrontmatter", { description: "The frontmatter of a reference page" }))
+) {}
+
+/** The encoded value of `ReferenceFrontmatter`, written out. */
+export declare namespace ReferenceFrontmatter {
+  export interface Encoded {
+    readonly type: "Reference"
+    readonly title: string
+    readonly description: string
+    readonly tags?: ReadonlyArray<string>
+    readonly from?: string
+  }
+}
+
+/**
+ * A numbered research report of an exploration.
+ *
+ * @category schemas
+ */
+export class ResearchFrontmatter extends S.Opaque<ResearchFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Research").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    tags,
+    from
+  }).pipe(closedFields, $I.annoteSchema("ResearchFrontmatter", { description: "The frontmatter of a research report" }))
+) {}
+
+/** The encoded value of `ResearchFrontmatter`, written out. */
+export declare namespace ResearchFrontmatter {
+  export interface Encoded {
+    readonly type: "Research"
+    readonly title: string
+    readonly description: string
+    readonly tags?: ReadonlyArray<string>
+    readonly from?: string
+  }
+}
+
+/**
+ * A goal's plan: its steps and their status.
+ *
+ * @category schemas
+ */
+export class PlanFrontmatter extends S.Opaque<PlanFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Plan").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    from
+  }).pipe(closedFields, $I.annoteSchema("PlanFrontmatter", { description: "The frontmatter of a goal's plan" }))
+) {}
+
+/** The encoded value of `PlanFrontmatter`, written out. */
+export declare namespace PlanFrontmatter {
+  export interface Encoded {
+    readonly type: "Plan"
+    readonly title: string
+    readonly description: string
+    readonly from?: string
+  }
+}
+
+/**
+ * A goal's specification: work with a definition of done, where it stands and where it comes from.
+ *
+ * @category schemas
+ */
+export class GoalFrontmatter extends S.Opaque<GoalFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Goal").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    status: GoalStatus.pipe(S.annotateKey({ description: "Where the goal stands: active, done or dropped" })),
+    from: DocumentPath.pipe(
+      S.annotateKey({ description: "The exploration whose decisions it logs, or the goal it carries on" })
+    )
+  }).pipe(closedFields, $I.annoteSchema("GoalFrontmatter", { description: "The frontmatter of a goal's SPEC" }))
+) {}
+
+/** The encoded value of `GoalFrontmatter`, written out. */
+export declare namespace GoalFrontmatter {
+  export interface Encoded {
+    readonly type: "Goal"
+    readonly title: string
+    readonly description: string
+    readonly status: GoalStatus.Encoded
+    readonly from: string
+  }
+}
+
+/**
+ * A standard: the rules of one subject, each with its check.
+ *
+ * @category schemas
+ */
+export class StandardFrontmatter extends S.Opaque<StandardFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Standard").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    tags,
+    status: pageStatus,
+    verified,
+    reach
+  }).pipe(closedFields, $I.annoteSchema("StandardFrontmatter", { description: "The frontmatter of a standard" }))
+) {}
+
+/** The encoded value of `StandardFrontmatter`, written out. */
+export declare namespace StandardFrontmatter {
+  export interface Encoded {
+    readonly type: "Standard"
+    readonly title: string
+    readonly description: string
+    readonly tags?: ReadonlyArray<string>
+    readonly status?: PageStatus.Encoded
+    readonly verified?: Generated.Encoded
+    readonly reach?: Reach.Encoded
+  }
+}
+
+/**
+ * An exploration's brief: the problem, the appetite, the sketch and the map of goals.
+ *
+ * @category schemas
+ */
+export class BriefFrontmatter extends S.Opaque<BriefFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Brief").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description
+  }).pipe(
+    closedFields,
+    $I.annoteSchema("BriefFrontmatter", { description: "The frontmatter of an exploration's brief" })
+  )
+) {}
+
+/** The encoded value of `BriefFrontmatter`, written out. */
+export declare namespace BriefFrontmatter {
+  export interface Encoded {
+    readonly type: "Brief"
+    readonly title: string
+    readonly description: string
+  }
+}
+
+/**
+ * An exploration's README: the question, where it stands, how far it is shaped and what comes next.
+ *
+ * @category schemas
+ */
+export class ExplorationFrontmatter extends S.Opaque<ExplorationFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Exploration").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    status: ExplorationStatus.pipe(
+      S.annotateKey({ description: "Where the exploration stands: active, parked, graduated or dropped" })
+    ),
+    stage: ExplorationStage.pipe(
+      S.annotateKey({ description: "How far its question is shaped: capture, research, shape or graduated" })
+    ),
+    next: DocumentText.pipe(S.annotateKey({ description: "What comes next, in a sentence" })),
+    goals: WordList.pipe(
+      S.annotateKey({ description: "The goals it graduated to, until they are printed from the goals" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
+  }).pipe(
+    closedFields,
+    $I.annoteSchema("ExplorationFrontmatter", { description: "The frontmatter of an exploration's README" })
+  )
+) {}
+
+/** The encoded value of `ExplorationFrontmatter`, written out. */
+export declare namespace ExplorationFrontmatter {
+  export interface Encoded {
+    readonly type: "Exploration"
+    readonly title: string
+    readonly description: string
+    readonly status: ExplorationStatus.Encoded
+    readonly stage: ExplorationStage.Encoded
+    readonly next: string
+    readonly goals?: ReadonlyArray<string>
+  }
+}
+
+/**
+ * An exploration's capture: the owner's words, kept as said.
+ *
+ * @category schemas
+ */
+export class CaptureFrontmatter extends S.Opaque<CaptureFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Capture").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    from
+  }).pipe(
+    closedFields,
+    $I.annoteSchema("CaptureFrontmatter", { description: "The frontmatter of an exploration's capture" })
+  )
+) {}
+
+/** The encoded value of `CaptureFrontmatter`, written out. */
+export declare namespace CaptureFrontmatter {
+  export interface Encoded {
+    readonly type: "Capture"
+    readonly title: string
+    readonly description: string
+    readonly from?: string
+  }
+}
+
+/**
+ * A frozen log of decisions, written before each decision became a file of its own.
+ *
+ * @category schemas
+ */
+export class DecisionsFrontmatter extends S.Opaque<DecisionsFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Decisions").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description
+  }).pipe(
+    closedFields,
+    $I.annoteSchema("DecisionsFrontmatter", { description: "The frontmatter of a frozen log of decisions" })
+  )
+) {}
+
+/** The encoded value of `DecisionsFrontmatter`, written out. */
+export declare namespace DecisionsFrontmatter {
+  export interface Encoded {
+    readonly type: "Decisions"
+    readonly title: string
+    readonly description: string
+  }
+}
+
+/**
+ * A folder's README that says how its packets are laid out; not the reserved `index.md`, which names no type.
+ *
+ * @category schemas
+ */
+export class IndexFrontmatter extends S.Opaque<IndexFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Index").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description
+  }).pipe(
+    closedFields,
+    $I.annoteSchema("IndexFrontmatter", { description: "The frontmatter of a folder's README of type Index" })
+  )
+) {}
+
+/** The encoded value of `IndexFrontmatter`, written out. */
+export declare namespace IndexFrontmatter {
+  export interface Encoded {
+    readonly type: "Index"
+    readonly title: string
+    readonly description: string
+  }
+}
+
+/**
+ * A page that shows how to do or find something: a walk-through, a playbook, a folder's guide, a lesson.
+ *
+ * @category schemas
+ */
+export class GuideFrontmatter extends S.Opaque<GuideFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Guide").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    tags,
+    status: pageStatus,
+    verified,
+    generated: Generated.pipe(
+      S.annotateKey({ description: "Who wrote the page and when, when a tool or a model wrote it" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    reach
+  }).pipe(closedFields, $I.annoteSchema("GuideFrontmatter", { description: "The frontmatter of a guide" }))
+) {}
+
+/** The encoded value of `GuideFrontmatter`, written out. */
+export declare namespace GuideFrontmatter {
+  export interface Encoded {
+    readonly type: "Guide"
+    readonly title: string
+    readonly description: string
+    readonly tags?: ReadonlyArray<string>
+    readonly status?: PageStatus.Encoded
+    readonly generated?: Generated.Encoded
+    readonly verified?: Generated.Encoded
+    readonly reach?: Reach.Encoded
+  }
+}
+
+/**
+ * A note: what to send upstream, or a record kept beside the work.
+ *
+ * @category schemas
+ */
+export class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Note").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    tags,
+    from
+  }).pipe(closedFields, $I.annoteSchema("NoteFrontmatter", { description: "The frontmatter of a note" }))
+) {}
+
+/** The encoded value of `NoteFrontmatter`, written out. */
+export declare namespace NoteFrontmatter {
+  export interface Encoded {
+    readonly type: "Note"
+    readonly title: string
+    readonly description: string
+    readonly tags?: ReadonlyArray<string>
+    readonly from?: string
+  }
+}
+
+/**
+ * The glossary of the trade's words.
+ *
+ * @category schemas
+ */
+export class GlossaryFrontmatter extends S.Opaque<GlossaryFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Glossary").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    tags: Tags.pipe(S.annotateKey({ description: "Free words that group it, which the one glossary gives" }))
+  }).pipe(closedFields, $I.annoteSchema("GlossaryFrontmatter", { description: "The frontmatter of the glossary" }))
+) {}
+
+/** The encoded value of `GlossaryFrontmatter`, written out. */
+export declare namespace GlossaryFrontmatter {
+  export interface Encoded {
+    readonly type: "Glossary"
+    readonly title: string
+    readonly description: string
+    readonly tags: ReadonlyArray<string>
+  }
+}
+
+/**
+ * A document's frontmatter decoded by the schema of its `type`: one of the fifteen, closed on `type`.
+ *
+ * @category schemas
+ */
+export const DocumentFrontmatter = DocumentTypeName.mapMembers(() =>
+  Tuple.make(
+    DecisionFrontmatter,
+    HistoryFrontmatter,
+    ReferenceFrontmatter,
+    ResearchFrontmatter,
+    PlanFrontmatter,
+    GoalFrontmatter,
+    StandardFrontmatter,
+    BriefFrontmatter,
+    ExplorationFrontmatter,
+    CaptureFrontmatter,
+    DecisionsFrontmatter,
+    IndexFrontmatter,
+    GuideFrontmatter,
+    NoteFrontmatter,
+    GlossaryFrontmatter
+  )
+).pipe(
+  S.toTaggedUnion("type"),
+  $I.annoteSchema("DocumentFrontmatter", { description: "A document's frontmatter, decoded by the schema of its type" })
+)
+
+/** The decoded value of `DocumentFrontmatter`. */
+export type DocumentFrontmatter = typeof DocumentFrontmatter.Type
+
+/** The encoded value of `DocumentFrontmatter`, written out. */
+export declare namespace DocumentFrontmatter {
+  export type Encoded =
+    | DecisionFrontmatter.Encoded
+    | HistoryFrontmatter.Encoded
+    | ReferenceFrontmatter.Encoded
+    | ResearchFrontmatter.Encoded
+    | PlanFrontmatter.Encoded
+    | GoalFrontmatter.Encoded
+    | StandardFrontmatter.Encoded
+    | BriefFrontmatter.Encoded
+    | ExplorationFrontmatter.Encoded
+    | CaptureFrontmatter.Encoded
+    | DecisionsFrontmatter.Encoded
+    | IndexFrontmatter.Encoded
+    | GuideFrontmatter.Encoded
+    | NoteFrontmatter.Encoded
+    | GlossaryFrontmatter.Encoded
+}

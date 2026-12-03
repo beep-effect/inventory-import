@@ -81,8 +81,21 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   `bun run check` refuses an edit). Product decisions go in the root's `decisions/` in his voice ("I chose; the agent
   recommended the same" or "I chose against the recommendation"). Architecture decisions go in the exploration's
   `decisions/`. The frontmatter is `type: Decision`, `title`, `date` and `state` (`open`, `answered` or
-  `superseded`); `bun run beep decisions list` prints them, and `bun run beep decisions move` moves an entry a
-  branch added to a frozen log. A sub-agent or headless run hands the question and options up under
+  `superseded`), and a decision `main` does not hold yet also says who chose (`chose: benjamin`, or `orchestrator`
+  when he delegated it), how it was asked (`asked: dialog`, `chat` or `delegated`), the labels offered (`options:`, a
+  list), the one recommended (`recommended:`) and the answer (`answer:`, one of the labels, or his own words when he
+  answered outside them); an open one carries `options` and `recommended` only (both examples are in
+  `.agents/skills/grill-with-docs/ADR-FORMAT.md`; `bun run check` refuses a new decision without them). `bun run beep
+  decisions list` prints them, `bun run beep decisions list --against <packet>` those taken against the
+  recommendation, and `bun run beep decisions move` moves an entry a
+  branch added to a frozen log. A decision `main` holds as answered is never edited (`bun run check` refuses it; a
+  link's target may be repaired and `governs:` follows the code): a change of mind is a new answered file whose
+  `supersedes:` names the old one by its path without `.md` (`#<part>` for one part of it; an open decision supersedes
+  nothing), and `bun run beep decisions supersede <new file>` marks the old one. Omit the dialog’s ` (Recommended)`
+  suffix from every stored label. For a question with several answers, offer the sets as labels (for example, “All
+  four” and “The first three”) and write one label each in `recommended` and `answer`. A decision that `main` holds
+  as answered or superseded cannot gain any of these fields. One that `main` holds as open may gain them when
+  answered; any supplied fields must be valid. A sub-agent or headless run hands the question and options up under
   **Needs Benjamin**. The orchestrator asks him with its own tool. The hand-back states the pull request address, if
   there is one, and whether anything needs him. If nothing does, say "Nothing needs Benjamin."
 - **Sign-ins.** Follow [Asking Benjamin](AGENTS.md#sign-ins-and-credentials). Try the 1Password service account with

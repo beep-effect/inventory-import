@@ -1,5 +1,5 @@
 ---
-type: Tooling Guide
+type: Guide
 title: Looking at a deployed stage
 description: For one stage - how to read its plan, its drift, its logs and its state, each with the exact command; which of the two Cloudflare accounts Alchemy, cf and the dashboard reach, and how to pick one; what the deploy workflow's plan step and its guard do; who may open a preview; and what none of these commands may be run by.
 tags: [tooling, deploy, operations]
@@ -170,11 +170,11 @@ A stage sends when its GitHub environment holds the collector's address, and the
 it asks for one:
 
 ```bash
-gh variable set TELEMETRY_COLLECTOR_URL --env staging --repo kriegcloud/inventory-import
+gh variable set TELEMETRY_COLLECTOR_URL --env staging --repo beep-effect/inventory-import
 ```
 
 ```bash
-gh secret set TELEMETRY_COLLECTOR_AUTHORIZATION --env staging --repo kriegcloud/inventory-import
+gh secret set TELEMETRY_COLLECTOR_AUTHORIZATION --env staging --repo beep-effect/inventory-import
 ```
 
 The address is the collector's base, `https://` and no query (`https://otlp.example.test/otlp`): the stack adds

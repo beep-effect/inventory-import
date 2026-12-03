@@ -324,7 +324,7 @@ export declare namespace DocTwinForm {
  *
  * @category models
  */
-export const DocAboutVia = LiteralKit(["AboutClass", "AboutProperty", "AboutScheme", "AboutPath"]).pipe(
+export const DocAboutVia = LiteralKit(["Class", "Property", "Scheme", "Path"]).pipe(
   $I.annoteSchema("DocAboutVia", {
     description: "The helper that points a schema at the ontology: aboutClass, aboutProperty, aboutScheme or aboutPath"
   })
@@ -343,7 +343,7 @@ export type DocAboutVia = typeof DocAboutVia.Type
  * @category models
  */
 export declare namespace DocAboutVia {
-  export type Encoded = "AboutClass" | "AboutProperty" | "AboutScheme" | "AboutPath"
+  export type Encoded = "Class" | "Property" | "Scheme" | "Path"
 }
 
 /**

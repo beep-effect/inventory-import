@@ -223,7 +223,7 @@ const nextSteps = (input: {
           ]
         : [],
       [
-        `CI tests it through bun run check:ci with every workspace; a --filter line in .github/workflows/ci.yml or proofs-nightly.yml is only for a job of its own`,
+        `CI tests it through bun run beep check run --tier ci with every workspace; a --filter line in .github/workflows/ci.yml or proofs-nightly.yml is only for a job of its own`,
         `add it to the Layout block of docs/architecture.md and to its family's table there`
       ]
     ]),

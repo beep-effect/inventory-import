@@ -1,0 +1,149 @@
+/**
+ * The errors the record's ports fail with, each saying in words what went wrong and where.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { ObjectKey } from "./Evidence.schema.ts"
+import { WitnessTable } from "./Witness.schema.ts"
+import { $AgentRecordModelId } from "./internal/identity.ts"
+
+const $I = $AgentRecordModelId.create("AgentRecord")
+
+/**
+ * A harness's store could not be read: missing permission, a file that vanished mid-read, a store locked by its
+ * harness.
+ *
+ * @category errors
+ */
+export class SourceUnreadable extends S.TaggedError<SourceUnreadable, { readonly brand: unique symbol }>(
+  $I`SourceUnreadable`
+)(
+  "SourceUnreadable",
+  {
+    file: S.NonEmptyString.pipe(S.annotateKey({ description: "The file or store that could not be read" })),
+    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why, in words" }))
+  },
+  $I.annoteError<SourceUnreadable>("SourceUnreadable", { description: "A harness's store could not be read" })
+) {
+  /** The file and the reason, in one sentence. */
+  override get message(): string {
+    return `Could not read ${this.file}: ${this.reason}`
+  }
+}
+
+/** `SourceUnreadable` on the wire. */
+export declare namespace SourceUnreadable {
+  export interface Encoded {
+    readonly _tag: "SourceUnreadable"
+    readonly file: string
+    readonly reason: string
+  }
+}
+
+/**
+ * Why the store of evidence refused a write: the key already holds an object (the record is append only), or the
+ * writer's token may not do it.
+ *
+ * @category models
+ */
+export const RefusalReason = LiteralKit(["exists", "forbidden"]).pipe(
+  $I.annoteSchema("RefusalReason", { description: "Why the store of evidence refused a write" })
+)
+export type RefusalReason = typeof RefusalReason.Type
+export declare namespace RefusalReason {
+  export type Encoded = RefusalReason
+}
+
+/**
+ * The store of evidence refused a write or a delete.
+ *
+ * @category errors
+ */
+export class EvidenceRefused extends S.TaggedError<EvidenceRefused, { readonly brand: unique symbol }>(
+  $I`EvidenceRefused`
+)(
+  "EvidenceRefused",
+  {
+    key: ObjectKey.pipe(S.annotateKey({ description: "The object refused" })),
+    reason: RefusalReason.pipe(S.annotateKey({ description: "Why" }))
+  },
+  $I.annoteError<EvidenceRefused>("EvidenceRefused", { description: "The store of evidence refused a write" })
+) {
+  /** The key and the reason, in one sentence. */
+  override get message(): string {
+    return RefusalReason.match(this.reason, {
+      exists: () => `${this.key} is already stored, and the record is never overwritten`,
+      forbidden: () => `${this.key} may not be changed under this token`
+    })
+  }
+}
+
+/** `EvidenceRefused` on the wire. */
+export declare namespace EvidenceRefused {
+  export interface Encoded {
+    readonly _tag: "EvidenceRefused"
+    readonly key: string
+    readonly reason: RefusalReason.Encoded
+  }
+}
+
+/**
+ * The store of evidence holds no object under a key.
+ *
+ * @category errors
+ */
+export class EvidenceMissing extends S.TaggedError<EvidenceMissing, { readonly brand: unique symbol }>(
+  $I`EvidenceMissing`
+)(
+  "EvidenceMissing",
+  { key: ObjectKey.pipe(S.annotateKey({ description: "The key asked for" })) },
+  $I.annoteError<EvidenceMissing>("EvidenceMissing", { description: "No object is stored under a key" })
+) {
+  /** The key, in one sentence. */
+  override get message(): string {
+    return `Nothing is stored under ${this.key}`
+  }
+}
+
+/** `EvidenceMissing` on the wire. */
+export declare namespace EvidenceMissing {
+  export interface Encoded {
+    readonly _tag: "EvidenceMissing"
+    readonly key: string
+  }
+}
+
+/**
+ * A Witness table could not be read.
+ *
+ * @category errors
+ */
+export class TableUnreadable extends S.TaggedError<TableUnreadable, { readonly brand: unique symbol }>(
+  $I`TableUnreadable`
+)(
+  "TableUnreadable",
+  {
+    table: WitnessTable.pipe(S.annotateKey({ description: "The table" })),
+    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why, in words" }))
+  },
+  $I.annoteError<TableUnreadable>("TableUnreadable", { description: "A Witness table could not be read" })
+) {
+  /** The table and the reason, in one sentence. */
+  override get message(): string {
+    return `Could not read the ${this.table} table: ${this.reason}`
+  }
+}
+
+/** `TableUnreadable` on the wire. */
+export declare namespace TableUnreadable {
+  export interface Encoded {
+    readonly _tag: "TableUnreadable"
+    readonly table: WitnessTable.Encoded
+    readonly reason: string
+  }
+}

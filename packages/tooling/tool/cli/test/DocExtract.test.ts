@@ -340,7 +340,8 @@ describe("docs model", () => {
         ["Reading x", "ts", "ts"]
       ])
       expect(point.tags.category).toBe("models")
-      expect(point.category).toEqual({ role: "models", from: "Written" })
+      // An interface's role is generated from its form; the tag as written stays in its tags.
+      expect(point.category).toEqual({ role: "models", from: "Generated" })
 
       // An import alias reaches the declaration it names; a member link reaches the member; a web address and a link
       // in a fence are no links.
