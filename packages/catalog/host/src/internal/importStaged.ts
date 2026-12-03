@@ -37,7 +37,6 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
         const head = yield* Draft.stagedHead(draft)
         const chunks = yield* findChunks(Scope.make({ org: organizationId, id: draft.id }))
         const rows = A.flatMap(chunks, (chunk) => chunk.rowsJson)
-        // Decoded from what is stored: not checked again.
         return StagedTable.make({ ...head, rows })
       },
       storageRefused({ step: "Imports.table", during: "read" })

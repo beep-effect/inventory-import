@@ -77,7 +77,6 @@ export declare namespace ItemRow {
 /** The item a row holds: its two stocking columns read as one value (the table's CHECK refuses the impossible pair). */
 export const storedItem = (row: ItemRow): StoredItem => {
   const { discontinuedOn, isActive, ...rest } = row
-  // Decoded from the row: not checked again.
   return StoredItem.make({ ...rest, stocking: stockingOf({ isActive, discontinuedOn }) })
 }
 
