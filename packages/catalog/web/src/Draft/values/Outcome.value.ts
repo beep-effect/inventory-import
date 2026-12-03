@@ -1,0 +1,31 @@
+/**
+ * How the queue of review acts settles a refusal of the model's, or waits for what it needs to know.
+ *
+ * @packageDocumentation
+ */
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/** How the queue settles a refusal or waits for information it needs. */
+export const Outcome = LiteralKit([
+  "Held",
+  "HeldThenSentAgain",
+  "ByTheGroupsRows",
+  "SentAgainWithout",
+  "PressAgain",
+  "StaysUntil",
+  "NamedAndDropped",
+  "NotSaved"
+]).annotate({ description: "The queue's disposition for a review command refusal" })
+export type Outcome = typeof Outcome.Type
+export declare namespace Outcome {
+  export type Encoded =
+    | "Held"
+    | "HeldThenSentAgain"
+    | "ByTheGroupsRows"
+    | "SentAgainWithout"
+    | "PressAgain"
+    | "StaysUntil"
+    | "NamedAndDropped"
+    | "NotSaved"
+}

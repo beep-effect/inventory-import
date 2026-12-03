@@ -15,7 +15,7 @@ import { member } from "@inventory/client/Member.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"
 import { kept } from "@inventory/review/Kept/Kept.atoms"
 
-import * as DraftState from "../Draft.state.ts"
+import { MemberRef } from "../Draft/values/MemberRef.value.ts"
 import { keyOf, listOf, sameNotice } from "./Notices.rules.ts"
 import type { Notice } from "./values/Notice.value.ts"
 import { NoticesKept } from "./values/NoticesKept.value.ts"
@@ -27,7 +27,7 @@ export const noticesOf = perKey((key: string) =>
 
 /** Where this tab's notices for the member signed in are kept; none while nobody is, or before its id is its own. */
 const noticesHere = Atom.readable((get): O.Option<string> =>
-  O.map(O.all({ of: get(member), tab: get(thisTab) }), ({ of, tab }) => keyOf(DraftState.MemberRef.of(of), tab))
+  O.map(O.all({ of: get(member), tab: get(thisTab) }), ({ of, tab }) => keyOf(MemberRef.of(of), tab))
 )
 
 /** What this tab says to the member signed in, until they dismiss it. */

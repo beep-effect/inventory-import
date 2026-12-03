@@ -13,7 +13,7 @@ diagram is a name in that code. Where the code and this page disagree, the code 
 
 ## 1. What is stored
 
-From `migrations/0001_init.sql` and `packages/catalog/contract/src/Item/Item.read.ts`.
+From `migrations/20261118191225_0001_init/migration.sql` and `packages/catalog/contract/src/Item/Item.read.ts`.
 
 ```mermaid
 erDiagram
@@ -135,15 +135,21 @@ values inside the item, stored as JSON text and decoded through their Schemas. E
 point at a row of another. A file on its way in sits in `importUpload` and `importUploadChunk` (not drawn) until it is
 whole, and then becomes an `importDraft` with the same id.
 
-**Coming, not built: the tables in Drizzle.** Today every table is hand-written SQL in the fourteen flat files of
-`migrations/`, and the hosts query it with hand-written `sql` templates through `@beep/d1`.
+**Coming, not built: the tables in Drizzle.** Today every table is hand-written SQL in the fourteen migrations of
+`migrations/`, one folder each (`<time>_<name>/migration.sql`, re-housed byte for byte for drizzle-kit), and the hosts query it with hand-written `sql` templates through `@beep/d1`.
 [goals/drizzle](../goals/drizzle/PLAN.md) (Benjamin, 2026-12-03) declares each stored table once, as a Drizzle
 `*.table.ts` in its context's host (catalog's in `catalog-host`, access's and Better Auth's in `access-host`) beside
 the row schema that stays its source, with every invariant a check can hold. drizzle-kit then generates the
-migrations over the same fourteen, re-housed byte for byte one folder each, Alchemy still applies them, and the
+migrations after those fourteen, Alchemy still applies them, and the
 stores move to Drizzle's builders through a `@beep/d1/Drizzle` service, every atomic write still one D1 batch. No
 stored name or row changes. The rules, each with the step that builds its check, are in
-[the tables standard](standards/tables.md). So far only the versions are pinned in the root catalog.
+[the tables standard](standards/tables.md). So far the versions are pinned in the root catalog (`config-sync:check`
+holds them exact and paired), the migrations are re-housed, and the laws wait for the first table: the kinds `table` and `relations`, a host's
+alone; a host reading another context's `.table.ts` files and nothing else of that host; Drizzle refused outside its
+two drivers, the hosts, the app's `src/server/`, `cli/` and `drizzle.config.ts`, `apps/inventory/test/server/` and
+`apps/model/src/`; and the app's browser code, everything outside its server side (those places and the rest of
+`apps/model/`), importing no host and only `@beep/better-auth/Client` and `/ClientSchema` of the two drivers
+(`bun run beep laws boundaries`). No table file exists yet.
 
 ## 2. One row through the import
 
@@ -319,7 +325,7 @@ apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own
                         service's setup, telemetry, security headers, worker.main.ts entry.
   src/web/              React app: the shell, the Activity page, the composition of the contexts' screens. Calls the
                         API through a client derived from src/api. Never imports src/server.
-  migrations/           D1 (SQLite) migrations, applied in filename order.
+  migrations/           D1 (SQLite) migrations, one folder each (<time>_<name>/migration.sql), applied in name order.
   test/                 Unit tests (`*.slow.test.ts` need workerd, D1 or sign-in).
   public/samples/       The sample files the Upload step offers.
   cli/                  The app's own commands (`bun cli/src/bin.main.ts <group> <command>`, run by the package.json
@@ -514,7 +520,7 @@ local file, imported from `@beep/schema/Wire` and listed under `local` in that p
 No law checks this test. A review holds it until a law does.
 
 **The kind of a file.** A file's ending names its kind: `Import.aggregate.ts` is an aggregate, `Uom.value.ts` a
-value. The registry of kinds (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`) holds 62 kinds, says
+value. The registry of kinds (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`) holds 65 kinds, says
 which layers may hold each, and names no file by its path. Every package has a layer: a context's four by the
 `beep.layer` of its `package.json`, an app by its folder, and the rest by that field or their family (the kernel, a
 driver, the client, the review kit, the infrastructure, the ontology, a tool, a library). `bun run beep laws block-files` refuses
@@ -530,7 +536,7 @@ each package's `src`, tests, `internal/` and vendored files left out:
 | --- | --- | --- | --- |
 | contract | 3 | `value` 43, `read` 11, `id` 6, `payload` 6, `rejection` 3, `contract` 2, `port` 1, `rules` 1 | `command`, `external`, `schema` |
 | domain | 3 | `value` 41, `rules` 24, `event` 14, `command` 12, `port` 9, `transition` 8, `handler` 7, `api` 5, `aggregate` 4, `decision` 4, `state` 4, `union` 4, `rejection` 3, `context` 2, `handlers` 2, `id` 2, `memory` 2, `middleware` 2, `model` 2, `ports` 2, `view` 2, `metrics` 1, `reference` 1 | `compaction`, `external`, `policy`, `projection`, `query`, `rewrite`, `saga`, `schema`, `sealed`, `stream` |
-| host | 2 | `adapter` 11, `host` 2, `http` 2, `test-layer` 2, `config` 1, `metrics` 1, `route` 1 | `cli`, `cron`, `mcp`, `singleton`, `toolkit` |
+| host | 2 | `adapter` 11, `host` 2, `http` 2, `test-layer` 2, `config` 1, `metrics` 1, `route` 1 | `cli`, `cron`, `mcp`, `relations`, `singleton`, `table`, `toolkit` |
 | web | 2 | `screen` 15, `atoms` 8, `state` 4, `form` 3, `runtime` 3, `data` 2, `rules` 2 | `browser`, `component`, `hook`, `main`, `value` |
 | kernel | 1 | `schema` 6, `context` 2, `middleware` 2, `errors` 1, `id` 1, `port` 1, `rules` 1, `vocab` 1 | `service` |
 | driver | 3 | `schema` 4, `service` 4, `errors` 3, `test-layer` 3, `config` 2, `hook` 1, `metrics` 1 | `rules` |

@@ -7,6 +7,13 @@
  *   `deps:lint`, `deps:outdated` and `deps:update` see every package;
  * - `catalog`: the version group of `.syncpackrc.json` that holds dependencies to `catalog:` lists every name of the
  *   root's `catalog`, so `deps:lint` refuses one written as a version in a package.json;
+ * - `pins`: an entry of the root's `catalog` that the first `semverGroups` entry naming it pins exact (`"range": ""`)
+ *   is written as an exact version, never a range, and each pair of `heldTogether` (drizzle-orm and drizzle-kit;
+ *   better-auth and its Drizzle adapter) is written at one exact version whatever `.syncpackrc.json` says, its
+ *   follower never in the catalog without its lead, and neither declared by a package while the catalog does not name
+ *   it, which `deps:lint` alone never ran in a check
+ *   (explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md). Each is a problem
+ *   for a person: no command knows which version was meant;
  * - `coverage`: every folder with a `package.json` under `apps` and `packages` fits a `workspaces` pattern, and every
  *   pattern names at least one;
  * - `paths`: a `$schema`, an `extends` and a path in a script name a file that exists; one that does not, and would
@@ -41,6 +48,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { Manifest } from "../../Repo.schema.ts"
 import type { Workspace } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Found, FoundBlock, SyncText } from "../../Sync.rules.ts"
@@ -148,6 +156,115 @@ export declare namespace TurboFile {
     readonly tasks: { readonly [key: string]: unknown }
   }
 }
+
+/**
+ * One entry of the `semverGroups` of `.syncpackrc.json`: the dependencies it names (a name, or a pattern with `*` and
+ * `**`) and the range it holds them to, `""` for an exact version. syncpack gives a dependency the first entry that
+ * names it.
+ *
+ * @category schemas
+ */
+export class SemverGroup extends S.Class<SemverGroup, { readonly brand: unique symbol }>($I`SemverGroup`)(
+  {
+    dependencies: S.String.pipe(
+      S.Array,
+      S.annotateKey({ description: "The dependencies it names, each a name or a pattern" }),
+      S.withDecodingDefaultKey(Effect.succeed([]))
+    ),
+    range: S.String.pipe(
+      S.annotateKey({ description: "The range it holds them to: the empty string for an exact version" }),
+      S.OptionFromOptionalKey
+    ),
+    isIgnored: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether syncpack leaves what it names alone" }),
+      S.withDecodingDefaultKey(Effect.succeed(false))
+    )
+  },
+  $I.annote("SemverGroup", { description: "An entry of syncpack's semverGroups: what it names and the range it holds" })
+) {}
+/** `SemverGroup` on the wire. */
+export declare namespace SemverGroup {
+  export interface Encoded {
+    readonly dependencies?: ReadonlyArray<string>
+    readonly range?: string
+    readonly isIgnored?: boolean
+  }
+}
+
+/**
+ * The part of `.syncpackrc.json` the pins follow from: its `semverGroups`, in order.
+ *
+ * @category schemas
+ */
+export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique symbol }>($I`SyncpackFile`)(
+  {
+    semverGroups: SemverGroup.pipe(
+      S.Array,
+      S.annotateKey({ description: "The semver groups, the first that names a dependency being its group" }),
+      S.withDecodingDefaultKey(Effect.succeed([]))
+    )
+  },
+  $I.annote("SyncpackFile", { description: "The semverGroups of .syncpackrc.json" })
+) {}
+/** `SyncpackFile` on the wire. */
+export declare namespace SyncpackFile {
+  export interface Encoded {
+    readonly semverGroups?: ReadonlyArray<SemverGroup.Encoded>
+  }
+}
+
+/**
+ * Two dependencies of the root's catalog that are written at one version: `follows` at the version of `lead`, for the
+ * reason `why` gives.
+ *
+ * @category schemas
+ */
+export class HeldTogether extends S.Class<HeldTogether, { readonly brand: unique symbol }>($I`HeldTogether`)(
+  {
+    lead: S.String.pipe(S.annotateKey({ description: "The dependency whose version the other is written at" })),
+    follows: S.String.pipe(S.annotateKey({ description: "The dependency written at the lead's version" })),
+    why: S.String.pipe(S.annotateKey({ description: "Why the two move together, as the refusal says it" }))
+  },
+  $I.annote("HeldTogether", { description: "Two catalog dependencies written at one version, and why" })
+) {}
+/** `HeldTogether` on the wire. */
+export declare namespace HeldTogether {
+  export interface Encoded {
+    readonly lead: string
+    readonly follows: string
+    readonly why: string
+  }
+}
+
+/**
+ * The pairs of the root's catalog held at one version (explorations/ideal-architecture/decisions/
+ * 2026-12-03-config-sync-holds-the-exact-pins.md; `docs/standards/tables.md`, TB-1). A pair is asked when the catalog
+ * names both.
+ *
+ * @category constants
+ */
+export const heldTogether: ReadonlyArray<HeldTogether> = [
+  HeldTogether.make({
+    lead: "drizzle-orm",
+    follows: "drizzle-kit",
+    why: "drizzle-kit writes the migrations and the snapshot that drizzle-orm's tables are compared with, so the two move as one pair"
+  }),
+  HeldTogether.make({
+    lead: "better-auth",
+    follows: "@better-auth/drizzle-adapter",
+    why: "the adapter is the one better-auth itself depends on, so it moves with better-auth and never alone"
+  })
+]
+
+/** A version written exactly: `1.0.0-rc.6`, `4.2.0`, with no operator, wildcard or second bound. */
+const ExactVersion = S.String.check(
+  S.isPattern(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/, { expected: "an exact version" })
+).pipe($I.annoteSchema("ExactVersion", { description: "A version written exactly, with no range" }))
+
+/** A specifier that names no registry version: `catalog:`, `workspace:*`, `file:…`, an address. */
+const ProtocolSpecifier = S.String.check(S.isPattern(/^[a-z][a-z+.-]*:/, { expected: "a protocol specifier" })).pipe(
+  $I.annoteSchema("ProtocolSpecifier", { description: "A specifier with a protocol, which is no registry range" })
+)
 
 type SyncSpan = { readonly start: number; readonly end: number }
 type DriftWords = { readonly what: string; readonly found: string; readonly expected: string; readonly text: string }
@@ -319,6 +436,119 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
         A.map(body, (member) => `${inner}${member}`),
         ",\n"
       )}\n${span.indent}}`
+    })
+  })
+
+  // pins: an entry of the root's catalog whose semverGroups entry pins it exact is written as an exact version, and
+  // each pair of `heldTogether` the catalog names is written at one version. No command can know which version was
+  // meant, so each is a problem for a person.
+  const pinsPlan = Effect.fn("ConfigSync.pins")(function* (): Effect.fn.Return<Plan, RepoError> {
+    const catalog = objectOf("catalog")(rootPackage.text)
+    if (O.isNone(catalog)) return nothing
+    const entries = entriesOf(catalog.value)(rootPackage.text)
+    const config = yield* readIfThere(repo.join(repo.root, ".syncpackrc.json"))
+    const groups = O.isNone(config)
+      ? A.empty<SemverGroup>()
+      : (yield* decodeJsonc(SyncpackFile)(config.value.file, config.value.text)).semverGroups
+    const lineOf = (found: Found) => lineAt(rootPackage.text)(found.start)
+    // The group syncpack gives a name: the first that names it, when it pins exact and is not ignored.
+    const exactGroupOf = (name: string): O.Option<SemverGroup> =>
+      O.filter(
+        A.findFirst(groups, (group) => A.some(group.dependencies, (pattern) => fits(pattern)(name))),
+        (group) => !group.isIgnored && O.contains(group.range, "")
+      )
+    // Each name of a pair is held exact whatever .syncpackrc.json says, so a commit that widens a pin cannot turn the
+    // rule off by editing, ignoring or removing the group that names it.
+    const heldNames = A.dedupe(A.flatMap(heldTogether, (pair) => [pair.lead, pair.follows]))
+    const pinned = A.flatMap(entries, ([name, value]) =>
+      O.toArray(
+        O.orElse(
+          O.flatMap(exactGroupOf(name.value), (group) =>
+            O.map(
+              A.findFirst(group.dependencies, (pattern) => fits(pattern)(name.value)),
+              (pattern) => ({
+                name,
+                value,
+                why: `.syncpackrc.json pins it exact (the semverGroups entry that names "${pattern}")`
+              })
+            )
+          ),
+          () =>
+            A.contains(heldNames, name.value)
+              ? O.some({
+                  name,
+                  value,
+                  why: "config-sync holds it exact, as one of a pair written at one version (docs/standards/tables.md, TB-1)"
+                })
+              : O.none()
+        )
+      )
+    )
+    const ranged = A.filter(
+      pinned,
+      ({ value }) => !S.is(ExactVersion)(value.value) && !S.is(ProtocolSpecifier)(value.value)
+    )
+    const rangeProblems = A.map(ranged, ({ name, value, why }) => {
+      const bare = Str.replace(/^[\^~=v]+/, "")(value.value)
+      const write = S.is(ExactVersion)(bare) ? `write "${bare}"` : "write the exact version it is held at"
+      return Problem.make({
+        file: rootPackage.file,
+        message: `line ${lineOf(value)}: the catalog's "${name.value}" is "${value.value}", a range, and ${why}: ${write}`
+      })
+    })
+    // A name of a pair is held only in the catalog: one declared by a package while the catalog does not name it would
+    // escape both the range and the pair, and version-sync too.
+    const catalogNames = A.map(entries, ([name]) => name.value)
+    const rootDeclares = yield* repo.json(Manifest)(rootPackage.file)
+    const declarers = A.prepend(
+      A.map(workspaces, (workspace) => ({
+        file: repo.relative(repo.join(workspace.dir, "package.json"), repo.root),
+        names: Manifest.dependencyNames(workspace.manifest)
+      })),
+      { file: rootPackage.file, names: Manifest.dependencyNames(rootDeclares) }
+    )
+    const outsideProblems = A.flatMap(declarers, ({ file, names }) =>
+      A.map(
+        A.filter(A.dedupe(names), (name) => A.contains(heldNames, name) && !A.contains(catalogNames, name)),
+        (name) =>
+          Problem.make({
+            file,
+            message: `declares "${name}", which the root's catalog does not name: it is held there at one exact version with its pair (docs/standards/tables.md, TB-1). Write it in the catalog and ask for it as "catalog:"`
+          })
+      )
+    )
+    // The one that follows is never in the catalog without its lead, or the pair is asked of nothing.
+    const loneProblems = A.flatMap(heldTogether, (pair) =>
+      A.contains(catalogNames, pair.follows) && !A.contains(catalogNames, pair.lead)
+        ? A.map(
+            A.filter(entries, ([name]) => name.value === pair.follows),
+            ([, value]) =>
+              Problem.make({
+                file: rootPackage.file,
+                message: `line ${lineOf(value)}: the catalog names "${pair.follows}" but not "${pair.lead}": ${pair.why}. Write "${pair.lead}" in the catalog at the same version`
+              })
+          )
+        : A.empty<Problem>()
+    )
+    const versionOf = (wanted: string): O.Option<Found> =>
+      O.map(
+        A.findFirst(entries, ([name]) => name.value === wanted),
+        ([, value]) => value
+      )
+    const pairs = A.flatMap(heldTogether, (pair) =>
+      O.toArray(O.all({ pair: O.some(pair), lead: versionOf(pair.lead), follows: versionOf(pair.follows) }))
+    )
+    const pairProblems = A.map(
+      A.filter(pairs, ({ lead, follows }) => lead.value !== follows.value),
+      ({ pair, lead, follows }) =>
+        Problem.make({
+          file: rootPackage.file,
+          message: `line ${lineOf(follows)}: the catalog's "${pair.follows}" is "${follows.value}" and "${pair.lead}" is "${lead.value}": ${pair.why}. Write both at one version`
+        })
+    )
+    return Plan.make({
+      checked: pinned.length + pairs.length + declarers.length,
+      problems: A.flatten([rangeProblems, pairProblems, loneProblems, outsideProblems])
     })
   })
 
@@ -751,11 +981,12 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
 
   const sources = yield* sourcesPlan()
   const catalogued = yield* catalogPlan()
+  const pins = yield* pinsPlan()
   const tasks = yield* tasksPlan()
   const vendored = yield* vendoredPlan()
   return mergePlans(
     A.flatten<ReadonlyArray<ReadonlyArray<Plan>>>([
-      [sources, catalogued, coverage, paths],
+      [sources, catalogued, pins, coverage, paths],
       solutions,
       scripts,
       [tasks, vendored]

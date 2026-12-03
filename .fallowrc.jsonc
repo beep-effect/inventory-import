@@ -133,6 +133,20 @@
     "complexity-file-lines": "warn",
     "introduced-clone-group": "warn"
   },
+  // The four kit packages are vendored from beep-effect whole file by file (vendor.json; never edited here but by a
+  // recorded patch), so a class's members are beep-effect's API, used there: LocalDate's toString and toDateTime have
+  // no caller here and cannot be removed here. The one local file among them, schema's Wire.schema.ts, holds no class.
+  "overrides": [
+    {
+      "files": [
+        "packages/foundation/primitive/types/src/**",
+        "packages/foundation/modeling/identity/src/**",
+        "packages/foundation/modeling/schema/src/**",
+        "packages/foundation/modeling/utils/src/**"
+      ],
+      "rules": { "unused-class-members": "off" }
+    }
+  ],
   // The patch tests' prover fixtures repeat on purpose: each aggregate under packages/patches/test/ stands alone as
   // one case the patch must be shown to handle (docs/patches.md), so two cases alike in part are not a clone to share.
   "duplicates": { "ignore": ["packages/foundation/ui-system/ui/src/components/**", "packages/patches/test/**"] },

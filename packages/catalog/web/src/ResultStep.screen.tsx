@@ -62,10 +62,10 @@ import type { RecordColumn } from "@inventory/ui/components/data-table/data-tabl
 import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
 
 import { catalogKeys } from "./Catalog.data.ts"
+import { leftOverLines } from "./Draft/LeftOver.rules.ts"
 import { importView, reopenImport, takeBackImport } from "./Imports.atoms.ts"
 import { followDraft, namingLeftOver, rowsLeftOver } from "./ReviewDraft.atoms.ts"
 import { OutcomePill, Text, download, importWords, notImportedColumn, when } from "./internal/format.tsx"
-import { leftOverLines } from "./internal/leftOver.ts"
 import { importAddress } from "./internal/route.ts"
 
 /** The rows the result shows: all of them, or those of one outcome. */

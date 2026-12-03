@@ -182,6 +182,14 @@ copied tests included, with no override.
 - **Optional properties**: never pass `undefined` for an optional property. In our own types there is none but a
   React component's props: the field is an `Option`. Where another library's API has one, spread it from the Option:
   `...O.match(x, { onNone: () => ({}), onSome: (x) => ({ x }) })`.
+- **Pinned versions stay exact** (Benjamin, 2026-12-03, "config-sync holds the exact pins"; `docs/sync-commands.md`,
+  rule pins): `config-sync:check` refuses an entry of the root's `catalog` written as a range (`^1.0.0-rc.6`) where
+  the first `semverGroups` entry of `.syncpackrc.json` that names it pins it exact, and names the version to write; it
+  holds the four names of its two pairs exact whatever that file says; and it refuses `drizzle-kit` at another version
+  than `drizzle-orm`, `@better-auth/drizzle-adapter` at another version than `better-auth`, the follower in the
+  catalog without its lead, and a name of a pair declared by a package while the catalog does not name it
+  (`docs/standards/tables.md`, TB-1). Each is a problem no command repairs. Its tests are
+  `packages/tooling/tool/cli/test/ConfigSync.test.ts`, "the pins".
 - **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })`, a helper returning `XShape` or a `Pick` of it ends `return { member, … }` the
@@ -490,6 +498,19 @@ ledger part, so a base from before the marker is still a base.
   open to that layer (`exportedBy`). It resolves an import as node does, the key as written first, then the pattern
   with the longest prefix, so `@inventory/catalog-domain/Review/commands/DecideRow.command` is a command's file, and a
   screen that loads a port, a handler or an in-memory twin through a pattern is refused as through a key of its own.
+  A host may declare another context's host and import from it each entry whose file is a `.table.ts`, and nothing
+  else of it, a type, a `.relations.ts` and a test's import included, so a foreign key across contexts is typed
+  (`docs/standards/tables.md`, TB-3); a `.table.ts` re-exports only another `.table.ts`. Drizzle (`drizzle-orm`,
+  `drizzle-kit`, `@better-auth/drizzle-adapter`) is declared, or mapped by a `#` alias, only by `@beep/d1`,
+  `@beep/better-auth`, a host and an app, never the root, and it and the entries that load it
+  (`better-auth/adapters/drizzle`, `@alchemy.run/better-auth/Drizzle`) are imported, a type, a `require()` and a `#`
+  alias included, only in those two drivers, a host, an app's `src/server/` and `cli/`, its `drizzle.config.ts`,
+  `apps/inventory/test/server/` and `apps/model/src/` (`drizzleAppPlaces`); anywhere else, any code file of a contract, a domain, the kernel, a web package, a package's configuration or the
+  root, it is refused with what to write instead (TB-4). Outside those places the app imports no host's `.table.ts`
+  or `.relations.ts`, and a web package imports only `@beep/better-auth/Client` and `/ClientSchema` of the two drivers.
+  The app imports a host, any entry and a type included, only on its server side: its `src/server/`, `cli/` and
+  `drizzle.config.ts`, `apps/inventory/test/server/` and all of `apps/model/` (`hostAppPlaces`); the rest of it, its
+  browser code, imports of the two drivers only that browser half too, each refusal saying where to move the file.
   Its tests are `packages/tooling/tool/cli/test/Boundaries.test.ts`.
 - **`laws exports`** (run by the kit's own `check`, from its folder) holds the kit's keys into its vendored folders
   exact: every file under `src/components` and `src/hooks` has one key, every key names a file that exists, and no

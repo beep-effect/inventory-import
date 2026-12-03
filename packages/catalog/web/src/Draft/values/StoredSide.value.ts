@@ -1,0 +1,39 @@
+/**
+ * One decision of one row, as this browser keeps it.
+ *
+ * @packageDocumentation
+ */
+
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
+import { emptyWhenLeftOut } from "@beep/schema/Wire"
+
+import { StoredDecision } from "./StoredDecision.value.ts"
+import { StoredSeveral } from "./StoredSeveral.value.ts"
+
+/** One decision of one row, as this browser keeps it. */
+export class StoredSide extends S.Opaque<StoredSide, { readonly brand: unique symbol }>()(
+  S.Struct({
+    decision: StoredDecision,
+    madeOn: S.Int,
+    dates: emptyWhenLeftOut(S.Record(S.String, S.Int), { empty: {}, isEmpty: R.isEmptyReadonlyRecord }),
+    seen: StoredSeveral,
+    here: S.Boolean,
+    overtaken: S.Boolean,
+    refused: S.OptionFromNullOr(S.String)
+  }).annotate({
+    description: "One decision of a row of the person's the server has not taken, as this browser keeps it"
+  })
+) {}
+export declare namespace StoredSide {
+  export interface Encoded {
+    readonly decision: StoredDecision.Encoded
+    readonly madeOn: number
+    readonly dates?: Readonly<Record<string, number>>
+    readonly seen: StoredSeveral.Encoded
+    readonly here: boolean
+    readonly overtaken: boolean
+    readonly refused: string | null
+  }
+}

@@ -91,11 +91,43 @@
     // removes it when the package no longer needs one. Git ignores the file (goals/merge-conflicts, step 3); its
     // `check`, `test` and `build` wait for this task, and its output is the file, so a replay puts it back. The task
     // is the package's own (goals/ci-cache, step 7): it reads the package's files, including the package.json whose
-    // exports name the test's imports, the formatter's settings that order them, and the CLI that writes it, so a
-    // change elsewhere leaves its hash, and its package's, as they were.
+    // exports name the test's imports, the formatter's settings that order them, and the CLI files that write it (the
+    // ones `Encoded.check.ts` imports, and the two workspace packages they import, through their `transit`). Not the
+    // whole CLI: its `transit` would give every package's check, tests and build a new hash on any change to the CLI
+    // (runs 47092699397 and 47092671471). `TurboCache.test.ts` holds the list to the imports.
     "encoded:write": {
-      "dependsOn": ["@beep/repo-cli#patches:installed", "@beep/repo-cli#transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.oxfmtrc.json", "$TURBO_ROOT$/.gitignore"],
+      "dependsOn": ["@beep/repo-cli#patches:installed", "@beep/identity#transit", "@beep/schema#transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.oxfmtrc.json",
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Cli.errors.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/GitAnswer.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Repo.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Repo.service.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Report.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Specifier.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Sync.rules.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Text.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/EffectImports.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Encoded.check.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Shapes.check.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/budget.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/effectImportsCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/effectImportsJudge.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/importPathsCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/importsCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/lines.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts"
+      ],
       "outputs": ["test/Encoded.types.test.ts"]
     },
     // The nightly's longer search of a whole model (`*.explore.test.ts`, the "explore" project): every short sequence

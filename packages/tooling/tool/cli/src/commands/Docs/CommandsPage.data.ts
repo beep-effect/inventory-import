@@ -73,7 +73,7 @@ export const pageEnd: string = A.join(
     '`kill "$(cat .dev.pid)"`, and wait the 8 to 10 seconds it takes to answer:',
     "`until curl -s -o /dev/null localhost:5174/api/v1/system/status; do sleep 1; done` (any answer counts, a 401 too).",
     "Never `pkill -f` or `pgrep -f` a string that is also in the command you are typing (`pkill -f vite`): it matches your",
-    "shell. After a change to `migrations/0001_init.sql`, a copy that has run plain Vite needs `bun run db:reset` once, and",
+    "shell. After a change to `migrations/20261118191225_0001_init/migration.sql`, a copy that has run plain Vite needs `bun run db:reset` once, and",
     "one that has run `bun run dev` needs `.alchemy/state` and `.alchemy/local` deleted once.",
     "",
     "**Running with AI turned off**, without opening `apps/inventory/.dev.vars`: back it up, append the override (a later line",
