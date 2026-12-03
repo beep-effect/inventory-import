@@ -16,8 +16,9 @@
   // The root has no alchemy dependency, so fallow's alchemy plugin does not read the root stack file as an entry.
   // The Traits server started from .mcp.json and .codex/config.toml loads traits.ts; no code imports it.
   "supportEntry": ["alchemy.run.ts", "traits.ts"],
-  // The kernel's type tests are read by the type-check, not imported; the catalog's handlers are checked at compile time.
-  "dynamicallyLoaded": ["packages/*/test/**/*.types.ts", "packages/catalog/domain/src/Catalog.handlers.ts"],
+  // A package's type tests (`test/**/*.types.ts`, at any depth of packages/) are read by the type-check, not imported;
+  // the catalog's handlers are checked at compile time.
+  "dynamicallyLoaded": ["packages/**/test/**/*.types.ts", "packages/catalog/domain/src/Catalog.handlers.ts"],
   // index.html loads it by URL from public/.
   "ignoreUnresolvedImports": ["/theme-init.js"],
   // @shadcn/lint is an oxlint plugin, loaded by name from .oxlintrc.shadcn.jsonc; fallow-similar-code is the companion
@@ -80,6 +81,8 @@
       "packages/foundation/modeling/agent-record-model/tsconfig.test.json",
       "packages/foundation/modeling/csv/tsconfig.json",
       "packages/foundation/modeling/csv/tsconfig.test.json",
+      "packages/foundation/modeling/identity-next/tsconfig.json",
+      "packages/foundation/modeling/identity-next/tsconfig.test.json",
       "packages/foundation/modeling/identity/tsconfig.json",
       "packages/foundation/modeling/identity/tsconfig.test.json",
       "packages/foundation/modeling/schema/tsconfig.json",

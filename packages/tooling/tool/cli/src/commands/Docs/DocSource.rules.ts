@@ -17,11 +17,13 @@
  */
 
 import * as A from "effect/Array"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -29,17 +31,25 @@ import { ts } from "ts-morph"
 
 import type { BlockProblem } from "./DocBlock.rules.ts"
 import { fenceStretches, readBlock } from "./DocBlock.rules.ts"
+import type { Imports } from "./DocFacets.rules.ts"
+import { annotationsOf, facetsOf, importsOf, kindOfFile, overloadsOf, printSignature } from "./DocFacets.rules.ts"
 import type { WrittenLink } from "./DocLinks.rules.ts"
 import { isUrlTarget, writtenLink, writtenLinks } from "./DocLinks.rules.ts"
 import type {
+  DocAnnotations,
   DocApi,
   DocBucket,
   DocDiagnostic,
+  DocForm,
   DocLink,
   DocLinkSymbol,
+  DocModule,
+  DocOverload,
   DocRange,
   DocScope,
-  DocSeeTag
+  DocSeeTag,
+  DocTwin,
+  DocTwinForm
 } from "./DocModel.schema.ts"
 import { DocCategory, DocLinkResolution } from "./DocModel.schema.ts"
 
@@ -63,9 +73,18 @@ export interface SourceContext {
  * @category models
  */
 export interface SourceReading {
+  readonly module: ModuleParts
   readonly apis: ReadonlyArray<DocApi.Encoded>
   readonly diagnostics: ReadonlyArray<DocDiagnostic.Encoded>
 }
+
+/**
+ * The parts of a module's record a file gives: its kind and its module block, each link of the block still
+ * unresolved.
+ *
+ * @category models
+ */
+export type ModuleParts = Pick<DocModule.Encoded, "kind" | "description" | "examples" | "tags" | "see" | "links">
 
 /**
  * The resolution a link holds until the model resolves it.
@@ -76,8 +95,6 @@ export const unresolvedLink: DocLink.Encoded["resolution"] = DocLinkResolution.c
   reason: "not-found",
   candidates: []
 })
-
-const signatureFlags = ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseSingleQuotesForStringLiteralType
 
 // A block read, with its links tied to their declarations.
 interface Block {
@@ -99,7 +116,19 @@ interface RecordInput {
   readonly sourcePath: ReadonlyArray<string | number>
   readonly range: DocRange.Encoded
   readonly block: O.Option<Block>
+  readonly facets: Facets
 }
+
+// The facets a record is given beside its block: its form, the role its form decides, its overloads and its
+// annotation.
+interface Facets {
+  readonly form: O.Option<DocForm.Encoded>
+  readonly role: O.Option<DocCategory.Encoded>
+  readonly overloads: ReadonlyArray<DocOverload.Encoded>
+  readonly annotations: O.Option<DocAnnotations.Encoded>
+}
+
+const noFacets: Facets = { form: O.none(), role: O.none(), overloads: [], annotations: O.none() }
 
 const emptyBlock: Pick<DocApi.Encoded, "description" | "examples" | "tags" | "see" | "links"> = {
   description: { lead: null, whenToUse: null, details: null, gotchas: null },
@@ -358,6 +387,7 @@ const blockOf =
 const signatureOf =
   (context: SourceContext) =>
   (named: { readonly name: string; readonly node: ts.Node }): string | null => {
+    const print = printSignature({ checker: context.checker, root: context.root })(named)
     const lines = O.match(
       O.map(O.fromNullishOr(context.checker.getSymbolAtLocation(named.node)), (symbol) =>
         (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : context.checker.getAliasedSymbol(symbol)
@@ -365,21 +395,7 @@ const signatureOf =
       {
         onNone: () => A.empty<string>(),
         onSome: (symbol) =>
-          A.dedupe(
-            A.map(context.checker.getTypeOfSymbolAtLocation(symbol, named.node).getCallSignatures(), (signature) => {
-              const printed = context.checker.signatureToString(
-                signature,
-                named.node,
-                signatureFlags,
-                ts.SignatureKind.Call
-              )
-              const shown = Str.replaceAll(
-                `${context.root}/`,
-                "./"
-              )(Str.replace(/import\((?:"[^"]+"|'[^']+')\)\./g, "")(printed))
-              return `declare function ${named.name}${shown}`
-            })
-          )
+          A.dedupe(A.map(context.checker.getTypeOfSymbolAtLocation(symbol, named.node).getCallSignatures(), print))
       }
     )
     return A.isReadonlyArrayEmpty(lines) ? null : A.join(lines, "\n")
@@ -497,7 +513,7 @@ const recordOf =
         links: block.links
       })
     })
-    const category = parts.tags.category
+    const written = parts.tags.category
     return {
       id: `${input.scope}:${input.bucket ?? "none"}:${apiFqn}`,
       scope: input.scope,
@@ -522,12 +538,15 @@ const recordOf =
               usage: input.apiName
             }
           : null,
-      kind: null,
-      form: null,
-      category: category !== null && isCategory(category) ? { role: category, from: "written" } : null,
-      overloads: [],
+      kind: O.getOrNull(kindOfFile(context.file)),
+      form: O.getOrNull(input.facets.form),
+      category: O.match(input.facets.role, {
+        onSome: (role) => ({ role, from: "generated" as const }),
+        onNone: () => (written !== null && isCategory(written) ? { role: written, from: "written" as const } : null)
+      }),
+      overloads: input.facets.overloads,
       twins: [],
-      annotations: null
+      annotations: O.getOrNull(input.facets.annotations)
     }
   }
 
@@ -539,6 +558,10 @@ interface Root {
   readonly docHost: ts.Node
   readonly rangeNode: ts.Node
   readonly membersHost: ts.Node
+  /** The declaration its facets are read from: itself, or the one a name passed on names. */
+  readonly declaration: O.Option<ts.Node>
+  /** A `const` or a class can hold twins; a type alias or an interface can be one. */
+  readonly twin: "holds" | DocTwinForm.Encoded | "none"
 }
 
 const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> => {
@@ -552,7 +575,9 @@ const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> => {
               nameNode: declaration.name,
               docHost: declaration,
               rangeNode: declaration,
-              membersHost: declaration
+              membersHost: declaration,
+              declaration: O.some(declaration),
+              twin: "holds"
             })
           : O.none()
       )
@@ -566,7 +591,9 @@ const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> => {
         nameNode: statement.name,
         docHost: statement,
         rangeNode: statement,
-        membersHost: statement
+        membersHost: statement,
+        declaration: O.some(statement),
+        twin: ts.isClassDeclaration(statement) ? "holds" : "none"
       }
     ]
   }
@@ -578,11 +605,83 @@ const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> => {
         nameNode: statement.name,
         docHost: statement,
         rangeNode: statement,
-        membersHost: statement
+        membersHost: statement,
+        declaration: O.some(statement),
+        twin: ts.isInterfaceDeclaration(statement) ? "interface" : "type"
       }
     ]
   }
   return A.empty<Root>()
+}
+
+// A type, an interface or a namespace at the root of a file, by its record's place, which may be a value's twin.
+interface TwinCandidate {
+  readonly index: number
+  readonly name: string
+  readonly form: DocTwinForm.Encoded
+  readonly node: ts.Node
+  readonly sourcePath: ReadonlyArray<string | number>
+}
+
+const twinFlags = ts.TypeFormatFlags.UseSingleQuotesForStringLiteralType
+
+// The records of a file with each twin folded into the record of the `const` or class it shares a name with: the
+// value is the record, and a type alias, an interface and a namespace of its name are its twins, in their order. A
+// namespace's declarations keep their records, inside the value's name.
+const mergeTwins = (input: {
+  readonly apis: ReadonlyArray<DocApi.Encoded>
+  readonly holders: MutableHashMap.MutableHashMap<string, number>
+  readonly twinCandidates: ReadonlyArray<TwinCandidate>
+  readonly checker: ts.TypeChecker
+}): ReadonlyArray<DocApi.Encoded> => {
+  const folded = A.filter(input.twinCandidates, (candidate) => MutableHashMap.has(input.holders, candidate.name))
+  if (A.isReadonlyArrayEmpty(folded)) return input.apis
+  const dropped = MutableHashSet.fromIterable(A.map(folded, (candidate) => candidate.index))
+  const twinsOf = MutableHashMap.empty<number, ReadonlyArray<DocTwin.Encoded>>()
+  A.forEach(folded, (candidate) =>
+    A.forEach(
+      O.toArray(
+        O.flatMap(MutableHashMap.get(input.holders, candidate.name), (holder) =>
+          O.map(A.get(input.apis, candidate.index), (record) => ({ holder, record }))
+        )
+      ),
+      ({ holder, record }) => {
+        const twin: DocTwin.Encoded = {
+          form: candidate.form,
+          signature:
+            candidate.form === "namespace" ||
+            !(ts.isInterfaceDeclaration(candidate.node) || ts.isTypeAliasDeclaration(candidate.node))
+              ? null
+              : input.checker.typeToString(
+                  input.checker.getTypeAtLocation(candidate.node.name),
+                  candidate.node,
+                  twinFlags
+                ),
+          source: {
+            file: record.source.file,
+            path: [...candidate.sourcePath, candidate.name],
+            range: record.source.range
+          },
+          hasBlock: O.isSome(jsDocOf(candidate.node))
+        }
+        MutableHashMap.set(
+          twinsOf,
+          holder,
+          A.append(
+            O.getOrElse(MutableHashMap.get(twinsOf, holder), () => A.empty<DocTwin.Encoded>()),
+            twin
+          )
+        )
+      }
+    )
+  )
+  return A.filterMap(input.apis, (api, index) =>
+    MutableHashSet.has(dropped, index)
+      ? Result.failVoid
+      : Result.succeed(
+          O.match(MutableHashMap.get(twinsOf, index), { onNone: () => api, onSome: (twins) => ({ ...api, twins }) })
+        )
+  )
 }
 
 /**
@@ -606,6 +705,68 @@ export const readSource = (input: {
       diagnostics = A.appendAll(diagnostics, result.diagnostics)
       return result.block
     })
+  // The value of each name a `const` or a class declares, by its record's place, and each type, interface and
+  // namespace at the root that may be a twin of one.
+  const holders = MutableHashMap.empty<string, number>()
+  let twinCandidates = A.empty<TwinCandidate>()
+  // The imports of each file a declaration is in: a name passed on is read in its own file.
+  const importsByFile = MutableHashMap.empty<string, Imports>()
+  const importsFor = (file: ts.SourceFile): Imports =>
+    O.getOrElse(MutableHashMap.get(importsByFile, file.fileName), () => {
+      const found = importsOf(file)
+      MutableHashMap.set(importsByFile, file.fileName, found)
+      return found
+    })
+  const facets = (of: {
+    readonly nameNode: ts.Node
+    readonly declaration: ts.Node
+    readonly dual: O.Option<{ readonly name: string; readonly range: DocRange.Encoded }>
+  }): Facets => {
+    const { nameNode, declaration } = of
+    const imports = importsFor(declaration.getSourceFile())
+    return O.match(facetsOf({ imports, checker: context.checker })(declaration), {
+      onNone: () => noFacets,
+      onSome: (found): Facets => {
+        const overloads =
+          found.form === "dual" && O.isSome(of.dual) && ts.isVariableDeclaration(declaration)
+            ? overloadsOf({ checker: context.checker, root: context.root })({
+                name: of.dual.value.name,
+                nameNode,
+                declaration,
+                range: of.dual.value.range
+              })
+            : A.empty<DocOverload.Encoded>()
+        const form: DocForm.Encoded =
+          found.form === "dual" && A.isReadonlyArrayEmpty(overloads) ? "function" : found.form
+        return {
+          form: O.some(form),
+          role: found.role,
+          overloads,
+          annotations:
+            form === "schema" || form === "class" || form === "constant"
+              ? annotationsOf(imports)(declaration)
+              : O.none()
+        }
+      }
+    })
+  }
+  // The module's own block, with its kind.
+  const moduleBlockOf = (file: ts.SourceFile): ModuleParts => {
+    const host: ts.Node = O.getOrElse(A.head(file.statements), () => file.endOfFileToken)
+    const doc = A.findFirst(A.filter(ts.getJSDocCommentsAndTags(host), ts.isJSDoc), isModuleBlock)
+    const kind = O.getOrNull(kindOfFile(context.file))
+    return O.match(read(doc), {
+      onNone: () => ({ kind, ...emptyBlock }),
+      onSome: (block) => ({
+        kind,
+        description: block.reading.description,
+        examples: block.reading.examples,
+        tags: block.reading.tags,
+        see: block.see,
+        links: block.links
+      })
+    })
+  }
   const addMembers = (owner: {
     readonly members: ReadonlyArray<Member>
     readonly parentApiName: string
@@ -629,7 +790,8 @@ export const readSource = (input: {
           memberPath,
           sourcePath,
           range: member.range,
-          block: read(O.some(member.doc))
+          block: read(O.some(member.doc)),
+          facets: noFacets
         })
       )
       addMembers({ ...owner, members: member.members, memberPath, sourcePath })
@@ -656,9 +818,19 @@ export const readSource = (input: {
         memberPath: [],
         sourcePath: namespace.sourcePath,
         range: rangeOf(namespace.node),
-        block: read(jsDocOf(namespace.node))
+        block: read(jsDocOf(namespace.node)),
+        facets: { ...noFacets, form: O.some("namespace") }
       })
     )
+    if (A.isReadonlyArrayEmpty(namespace.outer)) {
+      twinCandidates = A.append(twinCandidates, {
+        index: apis.length - 1,
+        name: namespace.node.name.text,
+        form: "namespace",
+        node: namespace.node,
+        sourcePath: namespace.sourcePath
+      })
+    }
     const body = namespace.node.body
     if (body === undefined || !ts.isModuleBlock(body)) return
     let declarationIndex = 0
@@ -691,7 +863,8 @@ export const readSource = (input: {
           memberPath: [],
           sourcePath,
           range: rangeOf(statement),
-          block: read(jsDocOf(statement))
+          block: read(jsDocOf(statement)),
+          facets: facets({ nameNode: statement.name, declaration: statement, dual: O.none() })
         })
       )
       addMembers({
@@ -722,9 +895,29 @@ export const readSource = (input: {
         memberPath: [],
         sourcePath,
         range: rangeOf(root.rangeNode),
-        block: O.orElse(read(jsDocOf(root.docHost)), () => root.statementBlock)
+        block: O.orElse(read(jsDocOf(root.docHost)), () => root.statementBlock),
+        facets: O.match(root.declaration, {
+          onNone: () => noFacets,
+          onSome: (declaration) =>
+            facets({
+              nameNode: root.nameNode,
+              declaration,
+              dual: O.some({ name: root.name, range: rangeOf(root.rangeNode) })
+            })
+        })
       })
     )
+    const index = apis.length - 1
+    if (root.twin === "holds") MutableHashMap.set(holders, root.name, index)
+    else if (root.twin !== "none") {
+      twinCandidates = A.append(twinCandidates, {
+        index,
+        name: root.name,
+        form: root.twin,
+        node: root.rangeNode,
+        sourcePath
+      })
+    }
     addMembers({
       members: declarationMembers(root.membersHost),
       parentApiName: root.name,
@@ -735,6 +928,7 @@ export const readSource = (input: {
   }
   const overloaded = MutableHashSet.empty<string>()
   const signature = signatureOf(context)
+  const moduleParts = moduleBlockOf(sourceFile)
   A.forEach(sourceFile.statements, (statement) => {
     if (ts.isExportDeclaration(statement)) {
       const clause = statement.exportClause
@@ -753,7 +947,8 @@ export const readSource = (input: {
             memberPath: [],
             sourcePath: ["namespaces", namespaceIndex],
             range: rangeOf(statement),
-            block: read(jsDocOf(statement))
+            block: read(jsDocOf(statement)),
+            facets: { ...noFacets, form: O.some("namespace") }
           })
         )
         namespaceIndex += 1
@@ -777,6 +972,8 @@ export const readSource = (input: {
           docHost: specifier,
           rangeNode: specifier,
           membersHost: specifier,
+          declaration: O.flatMap(target, declarationOf),
+          twin: "none",
           signature: typeOnly ? null : signature({ name, node: specifier.name }),
           statementBlock
         })
@@ -806,7 +1003,11 @@ export const readSource = (input: {
       })
     )
   })
-  return { apis, diagnostics }
+  return {
+    module: moduleParts,
+    apis: mergeTwins({ apis, holders, twinCandidates, checker: context.checker }),
+    diagnostics
+  }
 }
 
 interface ExportMatch {
