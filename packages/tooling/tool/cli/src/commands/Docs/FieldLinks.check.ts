@@ -41,10 +41,12 @@ const nonGoalDestinations = (input: {
 /** Render the same edge findings in the graph and in the documents check. */
 export const fieldReport = Effect.fn("Docs.fieldReport")(function* ({
   check,
-  inherited = HashSet.empty<string>()
+  inherited = HashSet.empty<string>(),
+  confirmationsReported = []
 }: {
   readonly check: boolean
   readonly inherited?: HashSet.HashSet<string>
+  readonly confirmationsReported?: ReadonlyArray<string>
 }): Effect.fn.Return<number, CheckFailed | RepoError, Corpus> {
   const corpus = yield* Corpus
   const graph = yield* corpus.graph
@@ -58,7 +60,11 @@ export const fieldReport = Effect.fn("Docs.fieldReport")(function* ({
       ),
       ...(!check && field.name === "from" ? nonGoalDestinations({ graph, values }) : []),
       ...A.flatMap(findings, ({ from, line, written, target }) => {
-        if (FieldTarget.guards.Resolved(target)) return []
+        if (
+          FieldTarget.guards.Resolved(target) ||
+          (field.name === "confirms" && A.contains(confirmationsReported, from))
+        )
+          return []
         const awaiting = field.name === "from" && HashSet.has(inherited, from) && FieldTarget.guards.WrongKind(target)
         const say = check && !awaiting && !FieldTarget.guards.Legacy(target) ? err : out
         return [

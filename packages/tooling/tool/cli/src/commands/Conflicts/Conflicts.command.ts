@@ -17,6 +17,7 @@ import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
 import { census } from "./Conflicts.task.ts"
 import { installDriver, runDriver } from "./Driver.task.ts"
+import { regeneratePages } from "./Regenerate.task.ts"
 
 /** `conflicts census`. */
 export const conflictsCensusCommand = Command.make(
@@ -68,10 +69,10 @@ export const conflictsMergeCommand = Command.make(
   runDriver
 ).pipe(
   Command.withShortDescription(
-    "The merge driver git runs for a plan or a generated page: a plan's tables merged row by row, a generated page kept"
+    "The merge driver git runs for a plan or a generated page: a plan's tables merged row by row, a generated page deferred until commit"
   ),
   Command.withDescription(
-    "The merge driver the attributes file names (`merge=beep`) and `conflicts install` registers. For a plan, each table is merged row by row, a row known by its first cell: a row one side changed is taken, rows both sides add at a table's end are both kept in the order of their steps, a row both sides changed is merged cell by cell, and a cell both sides changed differently leaves the row between git's markers; the prose around the tables is merged as `git merge-file` merges it, and a plan whose tables differ in number, or repeat a first cell, is merged whole by `git merge-file`. A generated page (`docs/commands.md`, `docs/map.md`) is never merged as text: this side's page is kept, and the note names the command that writes it again, which `docs:check` asks for until it is run. It writes the merge into the second file and says everything on standard error; exit 1 is a conflict to git. Git gives it the four values; a person runs `conflicts install` instead."
+    "The merge driver the attributes file names (`merge=beep`) and `conflicts install` registers. For a plan, each table is merged row by row, a row known by its first cell: a row one side changed is taken, rows both sides add at a table's end are both kept in the order of their steps, a row both sides changed is merged cell by cell, and a cell both sides changed differently leaves the row between git's markers; the prose around the tables is merged as `git merge-file` merges it, and a plan whose tables differ in number, or repeat a first cell, is merged whole by `git merge-file`. A generated page (`docs/commands.md`, `docs/map.md`) is never merged as text: this side's page stands until the commit hook writes it from the merged sources. It writes the merge into the second file and says everything on standard error; exit 1 is a conflict to git. Git gives it the four values; a person runs `conflicts install` instead."
   ),
   examples([
     {
@@ -85,18 +86,33 @@ export const conflictsMergeCommand = Command.make(
 export const conflictsInstallCommand = Command.make("install", {}, () =>
   Effect.flatMap(installDriver(), emit<Line>(identity))
 ).pipe(
-  Command.withShortDescription(
-    "Register the merge driver for plans and generated pages in this clone's git configuration"
-  ),
+  Command.withShortDescription("Register the plan merge driver and hooks that regenerate pages before a merge commit"),
   Command.withDescription(
-    "Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, which every worktree of the clone shares. `bun install` runs it through the root's `prepare` line, so a clone registers it once; it writes the same values each time, and outside a git clone it says so and writes nothing."
+    "Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, and the pre-merge-commit and pre-commit hooks, shared by its worktrees. With Git 2.54+, a clean merge regenerates both pages. If either changes, git merge --continue includes the staged pages in the commit. After a real conflict, stage the resolution and commit normally to regenerate them. `bun install` runs it through the root's `prepare` line, so a clone registers it once; it writes the same values each time, and outside a git clone it says so and writes nothing."
   ),
   examples([{ does: "Registers the merge driver in this clone" }])
+)
+
+/** The command the two merge commit hooks share. */
+const regenerateCommand = Command.make(
+  "regenerate",
+  {
+    automatic: Flag.Boolean("automatic").pipe(
+      Flag.withDescription("Git pre-merge-commit hook: stop for git merge --continue if the staged pages change"),
+      Flag.withDefault(false)
+    )
+  },
+  ({ automatic }) => regeneratePages(automatic)
+).pipe(
+  Command.withDescription("Write the generated pages from the resolved merge and stage them for its commit"),
+  example({ does: "Regenerates and stages the commands and map pages" })
 )
 
 /** The `conflicts` group. */
 export const conflictsCommand = Command.make("conflicts").pipe(
   Command.withDescription("Where merges conflict, measured from git"),
   example({ words: "--help", does: "Lists the commands that measure merge conflicts" }),
-  Command.withSubcommands(A.make(conflictsCensusCommand, conflictsInstallCommand, conflictsMergeCommand))
+  Command.withSubcommands(
+    A.make(conflictsCensusCommand, conflictsInstallCommand, conflictsMergeCommand, regenerateCommand)
+  )
 )

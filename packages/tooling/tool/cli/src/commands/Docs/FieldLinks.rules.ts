@@ -13,7 +13,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { legacyValues } from "../Decisions/Decisions.data.ts"
-import { decisionFile, resolveDecisionFile } from "../Decisions/Decisions.schema.ts"
+import { DecisionId, decisionFile, resolveDecisionFile } from "../Decisions/Decisions.schema.ts"
 import type { Document } from "./Corpus.schema.ts"
 import { Edge, FieldTarget, Frontmatter } from "./Corpus.schema.ts"
 import { DocumentFrontmatter, DocumentIdentifier, DocumentTypeName, linkFields } from "./DocumentType.schema.ts"
@@ -103,6 +103,14 @@ const edgesOf = (input: {
         target: missing("expected a text identifier")
       })
     const written = entry
+    if (field.name === "confirms" && (!A.isArray(raw) || O.isNone(S.decodeOption(DecisionId)(written))))
+      return Edge.cases.Field.make({
+        from: document.path,
+        line,
+        field: field.name,
+        written,
+        target: missing("expected a list of whole decision identifiers")
+      })
     const value = field.name === "goals" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(written) ? `goals/${written}` : written
     const kept = A.some(
       legacyValues,

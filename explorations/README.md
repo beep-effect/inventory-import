@@ -32,6 +32,9 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
   decisions supersede <new file>` marks each old one with `superseded_by:`, and `state: superseded` when the whole is
   replaced. A packet begun before 2026-11-29 also has a `DECISIONS.md`,
   frozen: `bun run check` refuses an edit to it (merge-conflicts, "the eight existing logs are frozen").
+  Record Benjamin's confirmation as a new dated, answered decision in his words. Under `confirms:`, list the
+  whole decisions he confirms, each quoted path without `.md` once. Leave the earlier files intact.
+  Run `bun run beep decisions list --unconfirmed` to see which delegated choices still await confirmation.
 - `BRIEF.md`: Problem, Appetite, Sketch, Rabbit holes, No-gos and a Map (goal slugs, the first slice, "later, when
   <gate>", each part citing existing code or marked NET-NEW).
 
