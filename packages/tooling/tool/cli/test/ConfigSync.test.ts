@@ -837,6 +837,54 @@ describe("config-sync", () => {
     )
 
     it.effect(
+      "holds Better Auth's core at better-auth's version, refuses it alone in the catalog, and passes it equal",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const apart: ReadonlyArray<readonly [string, string]> = [
+          ["better-auth", "1.7.29"],
+          ["@better-auth/core", "1.7.28"]
+        ]
+        const moved = yield* run(
+          {
+            "package.json": catalogRoot(apart),
+            ".syncpackrc.json": syncpack({ entries: apart, semverGroups: exactGroups }),
+            ...kernel
+          },
+          {}
+        )
+        expect(moved.before).toEqual([
+          "err: config-sync FAIL  1 problem needs a person, and no command repairs it",
+          'err:   package.json: line 6: the catalog\'s "@better-auth/core" is "1.7.28" and "better-auth" is "1.7.29": the core is the one better-auth itself depends on, and the auth tables\' test reads its schema diff, so it moves with better-auth and never alone. Write both at one version'
+        ])
+        const alone: ReadonlyArray<readonly [string, string]> = [["@better-auth/core", "1.7.29"]]
+        const lone = yield* run(
+          {
+            "package.json": catalogRoot(alone),
+            ".syncpackrc.json": syncpack({ entries: alone, semverGroups: exactGroups }),
+            ...kernel
+          },
+          {}
+        )
+        expect(lone.before).toEqual([
+          "err: config-sync FAIL  1 problem needs a person, and no command repairs it",
+          'err:   package.json: line 5: the catalog names "@better-auth/core" but not "better-auth": the core is the one better-auth itself depends on, and the auth tables\' test reads its schema diff, so it moves with better-auth and never alone. Write "better-auth" in the catalog at the same version'
+        ])
+        const equal: ReadonlyArray<readonly [string, string]> = [
+          ["better-auth", "1.7.29"],
+          ["@better-auth/core", "1.7.29"]
+        ]
+        const held = yield* run(
+          {
+            "package.json": catalogRoot(equal),
+            ".syncpackrc.json": syncpack({ entries: equal, semverGroups: exactGroups }),
+            ...kernel
+          },
+          {}
+        )
+        expect(held.failed).toBe(false)
+      })
+    )
+
+    it.effect(
       "holds a pair exact with no syncpack group, and refuses a name of a pair declared outside the catalog or a follower alone",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         // The drizzle group is gone from .syncpackrc.json, drizzle-kit is taken out of the catalog and asked for as a
