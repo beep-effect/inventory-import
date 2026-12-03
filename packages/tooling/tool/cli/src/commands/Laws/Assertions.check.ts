@@ -843,8 +843,9 @@ const uncommented = Str.replace(/<!--[\s\S]*?(?:-->|$)/gu, " ")
  * What the decision `approval` names says of it: the file's place, then the entry git's index holds at that path
  * exactly, its frontmatter, read from that entry with the reader `decisions list` uses, and its text, its HTML comments
  * taken out (`uncommented`), which must name `file` whole (the ledger's key, from the root: the entry's path now;
- * `holdsPath`) and contain `reason` word for word, whitespace and Unicode form apart (`holdsWords`). A decision comes in as git holds it, since CI reads only what is committed: a file never added, one
- * git ignores, a folder or a link is no decision here, even when what it leads to reads as one.
+ * `holdsPath`) and contain `reason` word for word, whitespace and Unicode form apart (`holdsWords`). A decision comes
+ * in as git holds it, since CI reads only what is committed: a file never added, one git ignores, a folder or a link
+ * is no decision here, even when what it leads to reads as one.
  */
 const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* ({
   approval,
