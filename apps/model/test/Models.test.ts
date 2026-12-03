@@ -38,7 +38,6 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { CatalogHosted } from "@inventory/model-app/CatalogHost"
 import { HostedModels, modelsOn } from "@inventory/model-app/Models"
-import { UsageHosted, usageLayerOptions } from "@inventory/model-app/UsageHost"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
@@ -47,6 +46,7 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
+import { UsageHosted, usageLayerOptions } from "../src/Usage.host.ts"
 import { CatalogTwins, PeopleStillIn, saidPerCall } from "./support/binding.ts"
 
 /** Every served Api of the Worker, yielded once in process, each in its own model's context, on what `layer` builds. */
