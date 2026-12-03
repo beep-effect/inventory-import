@@ -182,7 +182,9 @@ describe("the sign-in rows' boundary values", () => {
         emailVerified: 1,
         image: null,
         createdAt: "2026-11-13T00:00:00.000Z",
-        updatedAt: "2026-11-13T00:00:00.000Z"
+        updatedAt: "2026-11-13T00:00:00.000Z",
+        language: null,
+        timeZone: null
       })
       expect(Redacted.value(user.email)).toBe("sam@hidden.test")
       const printedUser = yield* printed(user)

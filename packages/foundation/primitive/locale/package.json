@@ -10,6 +10,7 @@
     "./package.json": "./package.json",
     "./LocaleTag": "./src/LocaleTag.schema.ts",
     "./Reader": "./src/Reader.schema.ts",
+    "./ReaderRequest": "./src/ReaderRequest.ts",
     "./Entry": "./src/Entry.schema.ts",
     "./Catalog": "./src/Catalog.ts",
     "./Formatters": "./src/Formatters.ts",

@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/locale": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
     "better-auth": "catalog:",
