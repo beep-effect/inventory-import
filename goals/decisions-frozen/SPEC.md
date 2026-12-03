@@ -58,10 +58,16 @@ that invents an answer or a recommendation for an old file. The typed links betw
 
 ## Open, Benjamin's
 
-Deferred by [the brief matches](../../explorations/knowledge-format/decisions/2026-12-03-the-brief-matches.md):
-whether the 80 product decisions of the root `decisions/` fall under the freeze, and what the old file's `state`
-reads once it is marked (step 1); whether who chose and what was recommended become fields (step 2); how his
-confirmation of a delegated choice is recorded (step 3).
+Answered on 2026-12-03 as the goals began: the freeze covers every decision, the 83 product decisions of the root
+and the 26 filed under goals included
+([decision](../../explorations/knowledge-format/decisions/2026-12-03-the-freeze-covers-every-decision.md)); a
+decision superseded whole reads `state: superseded` and one superseded in part stays `answered`
+([decision](../../explorations/knowledge-format/decisions/2026-12-03-a-superseded-decisions-state.md)); who chose,
+the options, the recommendation and the answer are fields a new decision must carry
+([decision](../../explorations/knowledge-format/decisions/2026-12-03-who-chose-is-fields-on-a-new-decision.md)).
+
+Still deferred: the names and shapes of those fields (step 2); how Benjamin's confirmation of a delegated choice
+is recorded (step 3).
 
 ## Decisions
 

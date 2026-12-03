@@ -21,7 +21,7 @@ file each in `decisions/`.
 
 None. The brief is signed (`decisions/2026-12-03-the-brief-matches.md`) and the packet graduated to the goal
 [`traits`](../../goals/traits/SPEC.md), which came from the brief. Deferred, each with its reason in the brief's last
-section: the launcher's install at session start, a larger corpus with Benjamin reading a sample, and `derive_trait`
+section: a larger corpus with Benjamin reading a sample, and `derive_trait`
 as an overlap test.
 
 ## Trail
@@ -39,3 +39,6 @@ as an overlap test.
   and 5 reworded (30 of 32 findings true), the trait file as the rule with one standard, traits saved by dialog,
   checks advisory before a commit, both agents, the existing key, setup only. The brief written.
 - 2026-12-03: Benjamin: "The brief matches." Graduated to the goal `traits`; the trial worktree removed.
+- 2026-12-03: three decisions while the goal was built: `traits.ts` a fallow support entry, the server started
+  without its launcher (the deferred install question, answered), and `excludes`, which Traits 0.5.17 does not
+  apply, said in the standard and shipped.

@@ -14,7 +14,8 @@
     "packages/tooling/package.json"
   ],
   // The root has no alchemy dependency, so fallow's alchemy plugin does not read the root stack file as an entry.
-  "supportEntry": ["alchemy.run.ts"],
+  // The Traits server started from .mcp.json and .codex/config.toml loads traits.ts; no code imports it.
+  "supportEntry": ["alchemy.run.ts", "traits.ts"],
   // The kernel's type tests are read by the type-check, not imported; the catalog's handlers are checked at compile time.
   "dynamicallyLoaded": ["packages/*/test/**/*.types.ts", "packages/catalog/domain/src/Catalog.handlers.ts"],
   // index.html loads it by URL from public/.
