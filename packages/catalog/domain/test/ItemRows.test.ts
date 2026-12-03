@@ -1,7 +1,9 @@
 /**
  * `ItemRows` on the item rows' twin in memory, two ways. Through the handler its Layer builds, with each event handed
  * twice, as a host that delivers at least once may hand it: a create writes one row, a replace keeps one copy of
- * what was there, and a restore and a removal leave the rows as the first delivery left them. And on the memory host,
+ * what was there, and a restore and a removal leave the rows as the first delivery left them. A batch is one
+ * organization's, so it may hold several items: each item's events apply in their order, a mixed batch handed again
+ * writes nothing, and a batch with another organization's item dies with nothing written. And on the memory host,
  * with the item's own commands sent through `CatalogApi`: what the item's events say is what its rows hold once the
  * projection has caught up with each command. Said plainly: tests of what is written, not a proof; the projection
  * has no rule the prover reads.
@@ -13,11 +15,14 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -40,18 +45,20 @@ import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import type { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import type { ChangedSince } from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
 import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ItemRowsInput } from "../src/Item/ItemRows.projection.ts"
-import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
+import { ItemRows, ItemRowsLive, writeOf } from "../src/Item/ItemRows.projection.ts"
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
@@ -61,7 +68,6 @@ const first = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const second = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56")
 const prairie = { organizationId: "org_prairie", sku: "BLT-0042" }
 const bolt = itemKeyOf(prairie)
-const stream = `Item/${bolt}`
 
 // The record as each import's file has it. Nothing here reads inside the text.
 const asFirst = '{"sku":"BLT-0042","name":"Steel Bolt","unitCost":"3"}'
@@ -113,18 +119,18 @@ const copyOfFirst = ReplacedCopy.make({
   restored: false
 })
 
-/** The input the host hands the handler for the bolt's event at `seq`, its `seq`th. */
-const input: {
-  (seq: number): (event: ItemRowsInput["event"]) => ItemRowsInput
-  (event: ItemRowsInput["event"], seq: number): ItemRowsInput
-} = dual(2, (event: ItemRowsInput["event"], seq: number): ItemRowsInput => ({
-  key: Item.ref(bolt),
+/** The input the host hands the handler for an item's event at `seq`, under the organization the item is of. */
+const inputOf: {
+  (item: string, seq: number): (event: ItemRowsInput["event"]) => ItemRowsInput
+  (event: ItemRowsInput["event"], item: string, seq: number): ItemRowsInput
+} = dual(3, (event: ItemRowsInput["event"], item: string, seq: number): ItemRowsInput => ({
+  key: "org_prairie",
   route: undefined,
-  source: Item.ref(bolt),
+  source: Item.ref(item),
   event,
   envelope: {
-    id: bolt,
-    stream,
+    id: item,
+    stream: `Item/${item}`,
     seq,
     at: DateTime.makeUnsafe(Date.UTC(2026, 10, 29)),
     commandId: `command-${seq}`,
@@ -133,6 +139,12 @@ const input: {
   state: undefined,
   position: seq
 }))
+
+/** The input the host hands the handler for the bolt's event at `seq`, its `seq`th. */
+const input: {
+  (seq: number): (event: ItemRowsInput["event"]) => ItemRowsInput
+  (event: ItemRowsInput["event"], seq: number): ItemRowsInput
+} = dual(2, (event: ItemRowsInput["event"], seq: number): ItemRowsInput => inputOf(event, bolt, seq))
 
 /**
  * Hands each batch to the handler `ItemRowsLive` builds over the twin, in order, and answers what the twin holds. The
@@ -201,6 +213,104 @@ describe("ItemRows, each event handed twice to its handler", () => {
       const gone = yield* handed([input(created, 1), remove])
       expect(HashMap.size(gone.rows)).toBe(0)
     })
+  )
+})
+
+// A second item of the same organization, and the bolt's SKU in another organization.
+const nut = itemKeyOf({ organizationId: "org_prairie", sku: "NUT-0007" })
+const nutCreated = ItemCreated.Event.make({ ...created, row: 8, fields: '{"sku":"NUT-0007"}', version: "n1" })
+const nutRemoved = ItemRemoved.Event.make({ importId: first })
+const lakesideBolt = itemKeyOf({ organizationId: "org_lakeside", sku: "BLT-0042" })
+
+describe("ItemRows, one organization's batch of several items", () => {
+  it.effect(
+    "two items' events in one batch, the bolt's in their order, write what each item's events say",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const state = yield* handed([
+        input(created, 1),
+        inputOf(nutCreated, nut, 1),
+        input(replaced, 2),
+        inputOf(nutRemoved, nut, 2),
+        input(restored, 3)
+      ])
+      expect(HashMap.get(state.rows, bolt)).toEqual(O.some(rowAsFirst))
+      expect(HashMap.has(state.rows, nut)).toBe(false)
+      expect(state.copies).toEqual([ReplacedCopy.make({ ...copyOfFirst, restored: true })])
+    })
+  )
+
+  it.effect(
+    "a mixed batch handed twice writes once, and so does one handed again over a later batch it overlaps",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const mixed = [input(created, 1), inputOf(nutCreated, nut, 1), input(replaced, 2)]
+      const twice = yield* handed(mixed, mixed)
+      expect(twice.copies).toEqual([copyOfFirst])
+      expect(HashMap.size(twice.rows)).toBe(2)
+      expect(HashSet.size(twice.marks)).toBe(3)
+      // The first batch handed again after a later one, starting inside it: the nut's removal stays written.
+      const overlapping = yield* handed(mixed, [inputOf(nutRemoved, nut, 2), input(restored, 3)], [...mixed])
+      expect(HashMap.get(overlapping.rows, bolt)).toEqual(O.some(rowAsFirst))
+      expect(HashMap.has(overlapping.rows, nut)).toBe(false)
+      expect(overlapping.copies).toEqual([ReplacedCopy.make({ ...copyOfFirst, restored: true })])
+    })
+  )
+
+  it("routes every item's events to the organization its instance names: 70 new items, one key", () => {
+    const route = ItemRows.definition.keyOf?.Item
+    if (typeof route !== "function") return expect.fail("ItemRows routes the Item's events by keyOf")
+    const keyOfItem = (item: string) =>
+      route({ event: created, source: Item.ref(item), state: undefined, envelope: inputOf(created, item, 1).envelope })
+    const items = A.makeBy(70, (index) => itemKeyOf({ organizationId: "org_prairie", sku: `BBB-${index + 1}` }))
+    expect(A.dedupe(A.map(items, keyOfItem))).toEqual(["org_prairie"])
+    expect(keyOfItem(lakesideBolt)).toBe("org_lakeside")
+  })
+
+  it.effect(
+    "one batch of 70 items' creates is one write of the store, and stores 70 rows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const writes = yield* Ref.make(0)
+      const counted = Layer.effect(
+        ItemRowStore,
+        Effect.map(Effect.service(ItemRowStore), (inner) =>
+          ItemRowStore.of({
+            ...inner,
+            write: dual(
+              2,
+              (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.Effect<void, StorageUnavailable> =>
+                Effect.andThen(
+                  Ref.update(writes, (n) => n + 1),
+                  inner.write(self, organizationId)
+                )
+            )
+          })
+        )
+      ).pipe(Layer.provideMerge(itemRowsMemory))
+      const built = yield* Layer.build(ItemRowsLive.pipe(Layer.provideMerge(counted)))
+      const runtime = yield* Layer.build(RuntimeContext.phantom)
+      const batch = A.makeBy(70, (index) => {
+        const item = itemKeyOf({ organizationId: "org_prairie", sku: `BBB-${index + 1}` })
+        return inputOf(ItemCreated.Event.make({ ...created, row: index + 1 }), item, 1)
+      })
+      yield* Context.get(built, ItemRows).handle(batch).pipe(Effect.provideContext(runtime))
+      const calls = yield* Ref.get(writes)
+      const stored = yield* Ref.get(Context.get(built, ItemRowsMemory).ref)
+      expect(calls).toBe(1)
+      expect(HashMap.size(stored.rows)).toBe(70)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a batch with another organization's item dies, and writes none of it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const built = yield* Layer.build(itemRowsMemory)
+      const store = Context.get(built, ItemRowStore)
+      const stray = inputOf(ItemCreated.Event.make({ ...created, organizationId: "org_lakeside" }), lakesideBolt, 1)
+      const exit = yield* Effect.exit(store.write(A.map([inputOf(nutCreated, nut, 1), stray], writeOf), "org_prairie"))
+      expect(Exit.hasDies(exit)).toBe(true)
+      const state = yield* Ref.get(Context.get(built, ItemRowsMemory).ref)
+      expect(HashMap.size(state.rows)).toBe(0)
+      expect(HashSet.size(state.marks)).toBe(0)
+    }, Effect.scoped)
   )
 })
 

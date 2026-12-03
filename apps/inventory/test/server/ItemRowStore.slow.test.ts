@@ -9,6 +9,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Order from "effect/Order"
@@ -113,10 +114,15 @@ const itemOf = (of: { readonly organizationId: string; readonly sku: string }) =
   return { item, created, replaced, restored, removed, secondOverFirst }
 }
 
+/** One call of `write`: one organization's writes, of one item or several, as `ItemRows` hands a batch of its key. */
+type Call = { readonly organizationId: string; readonly writes: ReadonlyArray<ItemRowWrite> }
+const ofPrairie = (writes: ReadonlyArray<ItemRowWrite>): Call => ({ organizationId: prairie, writes })
+const ofNorthline = (writes: ReadonlyArray<ItemRowWrite>): Call => ({ organizationId: northline, writes })
+
 type Case = {
   readonly name: string
-  /** The calls of `write`, in order, each one item's writes; `skus` makes every SKU of the case its own. */
-  readonly calls: (sku: (name: string) => string) => ReadonlyArray<ReadonlyArray<ItemRowWrite>>
+  /** The calls of `write`, in order; `sku` makes every SKU of the case its own. */
+  readonly calls: (sku: (name: string) => string) => ReadonlyArray<Call>
   /** What is checked beyond the twin's answer, on the D1 store's holdings by organization. */
   readonly holds?: (held: { readonly prairie: Held; readonly northline: Held }) => void
 }
@@ -126,14 +132,14 @@ const nothing: Held = { rows: [], copies: [], marks: [] }
 const cases: ReadonlyArray<Case> = [
   {
     name: "an empty call writes nothing, and nothing is read",
-    calls: () => [[]],
+    calls: () => [ofPrairie([])],
     holds: (held) => expect(held).toEqual({ prairie: nothing, northline: nothing })
   },
   {
     name: "a create handed twice, in one call and in two, writes one row and one mark",
     calls: (sku) => {
       const bolt = itemOf({ organizationId: prairie, sku: sku("BLT") })
-      return [[bolt.created(1), bolt.created(1)], [bolt.created(1)]]
+      return [ofPrairie([bolt.created(1), bolt.created(1)]), ofPrairie([bolt.created(1)])]
     },
     holds: (held) => {
       expect([held.prairie.rows.length, held.prairie.marks.length]).toEqual([1, 1])
@@ -145,7 +151,7 @@ const cases: ReadonlyArray<Case> = [
     calls: (sku) => {
       const bolt = itemOf({ organizationId: prairie, sku: sku("BLT") })
       const replace = bolt.replaced({ seq: 2, ...bolt.secondOverFirst })
-      return [[bolt.created(1)], [replace], [bolt.created(1), replace]]
+      return [ofPrairie([bolt.created(1)]), ofPrairie([replace]), ofPrairie([bolt.created(1), replace])]
     },
     holds: (held) => {
       expect(A.map(held.prairie.rows, (row) => row.version)).toEqual(["v2"])
@@ -163,7 +169,7 @@ const cases: ReadonlyArray<Case> = [
         bolt.replaced({ seq: 2, ...bolt.secondOverFirst }),
         bolt.restored({ seq: 3, importId: secondImport, fields: asFirst, version: "v1" })
       ]
-      return [batch, batch]
+      return [ofPrairie(batch), ofPrairie(batch)]
     },
     holds: (held) => {
       expect(A.map(held.prairie.rows, (row) => [row.fields, row.version])).toEqual([[asFirst, "v1"]])
@@ -176,7 +182,7 @@ const cases: ReadonlyArray<Case> = [
     calls: (sku) => {
       const bolt = itemOf({ organizationId: prairie, sku: sku("BLT") })
       return [
-        [
+        ofPrairie([
           bolt.created(1),
           bolt.replaced({ seq: 2, ...bolt.secondOverFirst }),
           bolt.replaced({
@@ -188,7 +194,7 @@ const cases: ReadonlyArray<Case> = [
             version: "v3"
           }),
           bolt.restored({ seq: 4, importId: secondImport, fields: asFirst, version: "v1" })
-        ]
+        ])
       ]
     },
     holds: (held) => expect(A.map(held.prairie.copies, (copy) => copy.restored)).toEqual([false, false])
@@ -197,7 +203,7 @@ const cases: ReadonlyArray<Case> = [
     name: "a removal deletes the row and, handed again after a later create, deletes nothing more",
     calls: (sku) => {
       const bolt = itemOf({ organizationId: prairie, sku: sku("BLT") })
-      return [[bolt.created(1)], [bolt.removed(2)], [bolt.created(3)], [bolt.removed(2)]]
+      return A.map([[bolt.created(1)], [bolt.removed(2)], [bolt.created(3)], [bolt.removed(2)]], ofPrairie)
     },
     holds: (held) => {
       expect(A.map(held.prairie.rows, (row) => row.item)).toHaveLength(1)
@@ -211,15 +217,32 @@ const cases: ReadonlyArray<Case> = [
       const ours = itemOf({ organizationId: prairie, sku: same })
       const theirs = itemOf({ organizationId: northline, sku: same })
       return [
-        [theirs.created(1), theirs.replaced({ seq: 2, ...theirs.secondOverFirst })],
-        [ours.created(1), ours.replaced({ seq: 2, ...ours.secondOverFirst })],
-        [ours.restored({ seq: 3, importId: secondImport, fields: asFirst, version: "v1" })]
+        ofNorthline([theirs.created(1), theirs.replaced({ seq: 2, ...theirs.secondOverFirst })]),
+        ofPrairie([ours.created(1), ours.replaced({ seq: 2, ...ours.secondOverFirst })]),
+        ofPrairie([ours.restored({ seq: 3, importId: secondImport, fields: asFirst, version: "v1" })])
       ]
     },
     holds: (held) => {
       expect(A.map(held.prairie.copies, (copy) => copy.restored)).toEqual([true])
       expect(A.map(held.northline.copies, (copy) => copy.restored)).toEqual([false])
       expect(A.map(held.northline.rows, (row) => row.version)).toEqual(["v2"])
+    }
+  },
+  {
+    name: "two items' writes in one call, each item's in order, and the call handed again over a later one it overlaps, write each place once",
+    calls: (sku) => {
+      const bolt = itemOf({ organizationId: prairie, sku: sku("BLT") })
+      const nut = itemOf({ organizationId: prairie, sku: sku("NUT") })
+      const first = [bolt.created(1), nut.created(1), bolt.replaced({ seq: 2, ...bolt.secondOverFirst })]
+      const nutGone = nut.removed(2)
+      const later = [nutGone, bolt.restored({ seq: 3, importId: secondImport, fields: asFirst, version: "v1" })]
+      return [ofPrairie(first), ofPrairie(later), ofPrairie([...first, nutGone])]
+    },
+    holds: (held) => {
+      expect(A.map(held.prairie.rows, (row) => [row.fields, row.version])).toEqual([[asFirst, "v1"]])
+      expect(A.map(held.prairie.copies, (copy) => copy.restored)).toEqual([true])
+      expect(held.prairie.marks.length).toBe(5)
+      expect(held.northline).toEqual(nothing)
     }
   }
 ]
@@ -314,12 +337,12 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
         const run = yield* Effect.sync(() => Str.slice(0, 8)(SecureRandom.uuidV4Unsafe()))
         const calls = testCase.calls((name) => `${name}-${run}`)
         for (const call of calls) {
-          yield* twin.write(call)
-          yield* d1.write(call)
+          yield* twin.write(call.writes, call.organizationId)
+          yield* d1.write(call.writes, call.organizationId)
         }
         const items = A.dedupe(
           A.flatMap(calls, (call) =>
-            A.map(call, (w) =>
+            A.map(call.writes, (w) =>
               ItemRowWrite.match(w, {
                 Created: (c) => c.row.item,
                 Replaced: (r) => r.copy.item,
@@ -353,4 +376,32 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
       })
     )
   }
+
+  it.effect(
+    "a call under one organization with another organization's item dies on both, and neither writes any of it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | S.SchemaError,
+      Layer.Success<typeof rowDatabase> | Scope.Scope
+    > {
+      const d1 = yield* ItemRowStore
+      const memory = yield* Layer.build(itemRowsMemory)
+      const twin = Context.get(memory, ItemRowStore)
+      const { ref } = Context.get(memory, ItemRowsMemory)
+      const run = yield* Effect.sync(() => Str.slice(0, 8)(SecureRandom.uuidV4Unsafe()))
+      const ours = itemOf({ organizationId: prairie, sku: `BLT-${run}` })
+      const theirs = itemOf({ organizationId: northline, sku: `BLT-${run}` })
+      const mixed = [ours.created(1), theirs.created(1)]
+      const onTwin = yield* Effect.exit(twin.write(mixed, prairie))
+      const onD1 = yield* Effect.exit(d1.write(mixed, prairie))
+      expect([Exit.hasDies(onTwin), Exit.hasDies(onD1)]).toEqual([true, true])
+      for (const organizationId of organizations) {
+        const items = [ours.item, theirs.item]
+        const actual = yield* heldOnD1({ organizationId, items: A.filter(items, Str.startsWith(`${organizationId}/`)) })
+        expect(actual).toEqual(nothing)
+        const inMemory = yield* heldInMemory({ ref, organizationId, items })
+        expect(inMemory).toEqual(nothing)
+      }
+    })
+  )
 })

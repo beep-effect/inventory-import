@@ -170,7 +170,8 @@ export const CreateItemsLive = CreateItems.toLayer(
       )
       // A piece: its rows sent side by side, the rows of one SKU one after another in the file's order (the second
       // finds what the first stored, as it always has), then one wait until `ItemRows` has written every row sent, so
-      // the piece's outcomes are recorded only once the stored rows a take-back reads are there.
+      // the piece's outcomes are recorded only once the stored rows a take-back reads are there. Each row's wait follows
+      // its item's events to the organization's key of `ItemRows` and holds until that key has handled them.
       const writePiece = Effect.fn("CreateItems.writePiece")(function* (
         rows: ReadonlyArray<PlannedReady | PlannedUpdate>
       ): Effect.fn.Return<ReadonlyArray<WriteOutcome>> {

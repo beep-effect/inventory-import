@@ -1,5 +1,5 @@
 /**
- * Where `ItemRows` writes what one item's events say: the item's row, the copy a replace put aside, the record a
+ * Where `ItemRows` writes what one organization's item events say: the item's row, the copy a replace put aside, the record a
  * take-back put back, and the removal. Read as a namespace named `ItemRowStore`. It speaks the model's own words: the
  * record is the item's one text and the version is the id of the change that made it, as the `Item` aggregate holds
  * them. What the stored table makes of either (its columns, today's `revision` number) is the adapter's, at its
@@ -26,8 +26,14 @@ import type { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
  * @since 0.0.0
  */
 export interface ItemRowStoreShape {
-  /** Writes one item's writes, in order, each at most once by its place. */
-  readonly write: (writes: ReadonlyArray<ItemRowWrite>) => Effect.Effect<void, StorageUnavailable>
+  /**
+   * Writes one organization's writes, of one item or several, in order, each at most once by its place. A write of an
+   * item another organization's instance names is never made.
+   */
+  readonly write: {
+    (organizationId: string): (self: ReadonlyArray<ItemRowWrite>) => Effect.Effect<void, StorageUnavailable>
+    (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.Effect<void, StorageUnavailable>
+  }
   /**
    * The version each of the items is on now in one organization, as the last write left its row. An item with no row
    * there (never created, removed, or another organization's) is not in the answer.
@@ -51,13 +57,16 @@ export interface ItemRowStoreShape {
  * `versions` reads what the rows hold now; the confirm planner stages it with a plan, so a batch later replaces an item
  * only on the version the person reviewed against.
  *
- * `write` is handed one item's writes in the order of its events, and writes them as one batch: on D1 one batch per
- * item, never across items. A write whose place was written before writes nothing, so a batch handed twice, whole or
- * in part, leaves what the first left.
+ * `write` is handed one organization's writes, as `ItemRows` (keyed by the organization) batches them: up to 100 of
+ * its events, of several items, each item's in the order of its events. It writes them as one batch: on D1 one atomic
+ * batch, every statement naming that organization. A write whose place was written before writes nothing, so a batch
+ * handed twice, whole or in part, or one that overlaps a later batch, leaves what the first left.
  *
  * **Gotchas**
  *
- * It never fails: a store that cannot write dies, and the host hands the batch again (decision 19).
+ * It never fails: a store that cannot write dies, and the host hands the batch again (decision 19). A write of an item
+ * whose instance names another organization, or a create whose row names one, dies too: it is a routing defect, and
+ * nothing of it is written.
  *
  * @category services
  * @since 0.0.0

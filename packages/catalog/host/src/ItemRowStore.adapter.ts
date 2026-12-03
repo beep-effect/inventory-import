@@ -1,9 +1,11 @@
 /**
- * The ItemRows projection on D1. One call writes one item's writes as one atomic batch, each write's statements
+ * The ItemRows projection on D1. One call writes one organization's writes, of one item or several, as one atomic
+ * batch, each write's statements
  * conditional on the absence of its event's marker and the marker inserted after them, so a write handed twice,
  * whole or in part, writes once (decision 18). It writes `itemRow` and `itemRowCopy`, its own tables, never today's
  * `item` or `importReplaced`, until move 4 (decision of 2026-11-29, "Own tables until move 4"). Every statement names
- * the item's organization first.
+ * the organization the call is for first: `ItemRows` is keyed by it (decision of 2026-12-03, "ItemRows is keyed by the
+ * organization").
  *
  * @packageDocumentation
  */
@@ -28,7 +30,7 @@ import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowSt
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
-import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+import { ItemRowWrite, isOfOrganization, itemOfWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 import type { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -39,12 +41,6 @@ import { storageRefused } from "./internal/storage.ts"
 type LookupError = S.SchemaError | SqlError.SqlError
 
 const projection = "ItemRows"
-
-class OwnerRow extends S.Opaque<OwnerRow, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: ItemRow.fields.organizationId }).annotate({
-    description: "The organization an item's rows or its ItemRows markers are kept under"
-  })
-) {}
 
 class VersionsAsked extends S.Opaque<VersionsAsked, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -62,28 +58,19 @@ class VersionRow extends S.Opaque<VersionRow, { readonly brand: unique symbol }>
 /** The most items one read names: each piece is one bound value json_each reads, so D1's bound-parameter limit holds. */
 const mostAsked = 500
 
-/** The item a write is of. */
-const itemOf = (write: ItemRowWrite): ItemInstance =>
-  ItemRowWrite.match(write, {
-    Created: (w) => w.row.item,
-    Replaced: (w) => w.copy.item,
-    Restored: (w) => w.item,
-    Removed: (w) => w.item
-  })
-
 /**
  * ItemRowStore over the D1 binding.
  *
  * **Details**
  *
- * The organization of a write is its create's, when the same call carries it, and otherwise the one the item's row or
- * its earlier markers are kept under: the markers name the item in `importId`, so a write that comes after a removal
- * still finds it.
+ * The organization of every write is the call's, the key `ItemRows` handed the batch under. The writes run in the
+ * order given, so two writes of one item in one call apply one after the other, each against what the one before it
+ * left. The marker still names the item in `importId`, as the rows written under the first version left it.
  *
  * **Gotchas**
  *
- * A write of an item that has neither a create in the call nor anything stored dies: with no organization there is
- * nowhere to keep its marker. An item's stream begins with its create, so the projection never hands one.
+ * A call with a write whose item's instance names another organization, or a create whose row does, dies before any
+ * statement runs: it is a routing defect, and writing it would put one organization's row under another.
  *
  * @category layers
  * @since 0.0.0
@@ -94,36 +81,11 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
     const sql = yield* SqlClient.SqlClient
     const { batch } = yield* D1
 
-    const findOwners = SqlSchema.findAll({
-      Request: S.String,
-      Result: OwnerRow,
-      execute: (item) => sql`SELECT organizationId FROM itemRow WHERE item = ${item}
-        UNION SELECT organizationId FROM projectionMarker WHERE projection = ${projection} AND importId = ${item}
-        LIMIT 2`
-    })
-
     const findVersions = SqlSchema.findAll({
       Request: VersionsAsked,
       Result: VersionRow,
       execute: ({ organizationId, items }) => sql`SELECT item, version FROM itemRow
         WHERE organizationId = ${organizationId} AND item IN (SELECT value FROM json_each(${items}))`
-    })
-
-    const organizationOf = Effect.fn("ItemRowStore.organizationOf")(function* (of: {
-      readonly item: ItemInstance
-      readonly writes: ReadonlyArray<ItemRowWrite>
-    }): Effect.fn.Return<string, LookupError> {
-      const { item, writes } = of
-      const created = A.findFirst(writes, (w) =>
-        ItemRowWrite.guards.Created(w) && w.row.item === item ? O.some(w.row.organizationId) : O.none()
-      )
-      if (O.isSome(created)) return created.value
-      const owners = yield* findOwners(item)
-      // Two organizations under one instance cannot be told apart: refuse rather than choose one.
-      const owner = O.filter(A.head(owners), () => O.isNone(A.get(owners, 1)))
-      if (O.isNone(owner))
-        return yield* Effect.die(Invariant.make({ message: `ItemRows cannot resolve the organization of ${item}` }))
-      return owner.value.organizationId
     })
 
     const statementsOf: {
@@ -133,7 +95,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
       2,
       (write: ItemRowWrite, organizationId: string): ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>> => {
         const place: WritePlace = write.place
-        const item = itemOf(write)
+        const item = itemOfWrite(write)
         const pending = (query: Statement.Statement<unknown>) =>
           D1.statement({ Request: S.Void, Result: NoRows, execute: () => query })(undefined)
         const fresh = sql`NOT EXISTS (SELECT 1 FROM projectionMarker WHERE organizationId = ${organizationId}
@@ -194,19 +156,19 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
       }
     )
 
-    const write: ItemRowStoreShape["write"] = Effect.fn("ItemRowStore.write")(
-      function* (writes: ReadonlyArray<ItemRowWrite>): Effect.fn.Return<void, D1Error | LookupError> {
-        const statements = yield* Effect.forEach(
-          writes,
-          (w) =>
-            Effect.map(organizationOf({ item: itemOf(w), writes }), (organizationId) =>
-              statementsOf(w, organizationId)
-            ),
-          { concurrency: 1 }
-        )
-        yield* batch(A.flatten(statements))
-      },
-      storageRefused({ step: "ItemRowStore.write", during: "write" })
+    const write: ItemRowStoreShape["write"] = dual(
+      2,
+      Effect.fn("ItemRowStore.write")(
+        function* (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.fn.Return<void, D1Error> {
+          const stray = A.findFirst(self, (w) => !isOfOrganization(w, organizationId))
+          if (O.isSome(stray))
+            return yield* Effect.die(
+              Invariant.make({ message: `ItemRows handed ${itemOfWrite(stray.value)} under ${organizationId}` })
+            )
+          yield* batch(A.flatMap(self, (w) => statementsOf(w, organizationId)))
+        },
+        storageRefused({ step: "ItemRowStore.write", during: "write" })
+      )
     )
 
     const versions: ItemRowStoreShape["versions"] = dual(
