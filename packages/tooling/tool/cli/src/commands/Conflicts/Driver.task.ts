@@ -122,13 +122,13 @@ export const mergeDriver = Effect.fn("Driver.merge")(function* (
   input: DriverInput
 ): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
   return yield* DriverKind.match(driverKindOf(input.path), {
-    generated: () =>
+    Generated: () =>
       Effect.succeed([
         out(
           `conflicts merge: ${input.path} is generated, kept as this side wrote it; write it again with ${O.getOrElse(rewriteOf(input.path), () => "its command")} after the merge`
         )
       ]),
-    plan: () => mergePlanFile(input)
+    Plan: () => mergePlanFile(input)
   })
 })
 

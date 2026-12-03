@@ -1,6 +1,6 @@
 /**
  * A sample of each record of the five layers decodes, and a run's settings refuse to be filled in: a setting left
- * out is refused, never read as a default, and "unknown" must be written.
+ * out is refused, never read as a default, and "Unknown" must be written.
  *
  * @packageDocumentation
  */
@@ -24,33 +24,33 @@ import { RunSettings, WitnessRow } from "@beep/agent-record-model/Witness"
 const hash = Str.repeat("a", 64)
 const commit = Str.repeat("b", 40)
 const at = "2026-12-03T10:00:00.000Z"
-const unknown = { kind: "unknown" }
+const unknown = { kind: "Unknown" }
 const writer = { person: "octocat", machine: "dankstation", account: unknown }
 const source = {
-  harness: "claude-code",
+  harness: "ClaudeCode",
   repository: "example/widgets",
   root: "/home/someone/.claude/projects/-home-someone-widgets",
-  capture: { kind: "appendOnly" }
+  capture: { kind: "AppendOnly" }
 }
 const segment = {
   source,
   writer,
   file: "0000-session.jsonl",
-  cursor: { kind: "bytes", from: 0, to: 512 },
+  cursor: { kind: "Bytes", from: 0, to: 512 },
   sha256: hash,
   size: 512,
   capturedAt: at
 }
 const settings = {
-  modelAsked: { kind: "known", value: "model-a" },
-  modelAnswered: { kind: "known", value: "model-a" },
-  effort: { kind: "known", value: "medium" },
+  modelAsked: { kind: "Known", value: "model-a" },
+  modelAnswered: { kind: "Known", value: "model-a" },
+  effort: { kind: "Known", value: "medium" },
   ultracode: unknown,
-  fastMode: { kind: "known", value: false },
-  harnessVersion: { kind: "known", value: "1.0.0" },
+  fastMode: { kind: "Known", value: false },
+  harnessVersion: { kind: "Known", value: "1.0.0" },
   route: unknown
 }
-const session = { harness: "claude-code", sessionId: "s-1" }
+const session = { harness: "ClaudeCode", sessionId: "s-1" }
 const row = { session, turn: 0, at, parsedBy: "claude-code@1", evidence: [hash] }
 
 const decodes =
@@ -64,18 +64,55 @@ describe("a sample of each record decodes", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       yield* decodes(Enrollment)([{ person: "octocat", machine: "dankstation", repositories: ["example/widgets"] }])
       yield* decodes(Manifest)([
-        { writer, createdAt: at, segments: [segment], redactions: [{ kind: "githubToken", count: 2 }] }
+        { writer, createdAt: at, segments: [segment], redactions: [{ kind: "GitHubToken", count: 2 }] }
       ])
       yield* decodes(Receipt)([
-        { source, writer, ranAt: at, coverage: { kind: "covered", segments: 1, size: 512 } },
-        { source, writer, ranAt: at, coverage: { kind: "idle" } },
-        { source, writer, ranAt: at, coverage: { kind: "unparsed", reason: "the file is not JSON lines" } },
-        { source, writer, ranAt: at, coverage: { kind: "absent" } }
+        { source, writer, ranAt: at, coverage: { kind: "Covered", segments: 1, size: 512 } },
+        { source, writer, ranAt: at, coverage: { kind: "Idle" } },
+        { source, writer, ranAt: at, coverage: { kind: "Unparsed", reason: "the file is not JSON lines" } },
+        { source, writer, ranAt: at, coverage: { kind: "Absent" } }
       ])
       yield* decodes(Tombstone)([
-        { erased: { kind: "session", ...session }, reason: "asked to", by: writer, erasedAt: at, objects: 3 },
-        { erased: { kind: "secret", fingerprint: hash }, reason: "a key slipped", by: writer, erasedAt: at, objects: 1 }
+        { erased: { kind: "Session", ...session }, reason: "asked to", by: writer, erasedAt: at, objects: 3 },
+        { erased: { kind: "Secret", fingerprint: hash }, reason: "a key slipped", by: writer, erasedAt: at, objects: 1 }
       ])
+    })
+  )
+
+  it.effect(
+    "reads the original manifest and receipt spellings and writes current tags without changing a source path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const originalWriter = { ...writer, account: { kind: "unknown" } }
+      const originalSource = {
+        ...source,
+        root: "/archive/unknown",
+        harness: "claude-code",
+        capture: { kind: "appendOnly" }
+      }
+      const oldSegment = {
+        ...segment,
+        source: originalSource,
+        writer: originalWriter,
+        cursor: { kind: "bytes", from: 0, to: 512 }
+      }
+      const read = yield* S.decodeUnknownEffect(Manifest)({
+        writer: originalWriter,
+        createdAt: at,
+        segments: [oldSegment],
+        redactions: [{ kind: "githubToken", count: 2 }]
+      })
+      const next = yield* S.encodeEffect(Manifest)(read)
+      expect(next.writer.account.kind).toBe("Unknown")
+      expect(next.segments[0].source).toEqual({ ...source, root: "/archive/unknown" })
+      expect(next.segments[0].cursor.kind).toBe("Bytes")
+      expect(next.redactions).toEqual([{ kind: "GitHubToken", count: 2 }])
+      const receipt = yield* S.decodeUnknownEffect(Receipt)({
+        source: originalSource,
+        writer: originalWriter,
+        ranAt: at,
+        coverage: { kind: "idle" }
+      })
+      expect((yield* S.encodeEffect(Receipt)(receipt)).coverage.kind).toBe("Idle")
     })
   )
 
@@ -87,28 +124,28 @@ describe("a sample of each record decodes", () => {
         writer,
         repository: "example/widgets",
         worktree: unknown,
-        branch: { kind: "known", value: "main" },
+        branch: { kind: "Known", value: "main" },
         settings,
         startedAt: at,
         parsedBy: "claude-code@1",
         evidence: [hash]
       },
-      { kind: "turn", ...row, role: "person" },
+      { kind: "turn", ...row, role: "Person" },
       {
         kind: "modelCall",
         ...row,
-        model: { kind: "known", value: "model-a" },
+        model: { kind: "Known", value: "model-a" },
         effort: unknown,
         usage: { input: 10, output: 20, cacheRead: 0, cacheWrite: 5 }
       },
-      { kind: "toolCall", ...row, tool: "Bash", failed: { kind: "known", value: false } },
+      { kind: "toolCall", ...row, tool: "Bash", failed: { kind: "Known", value: false } },
       { kind: "skillUse", ...row, skill: "grilling" },
       { kind: "spawn", ...row, child: "agent-1", agentType: unknown },
       { kind: "wait", ...row, waited: 37_500 },
       { kind: "compaction", ...row },
       {
         kind: "unread",
-        harness: "claude-code",
+        harness: "ClaudeCode",
         file: "odd.jsonl",
         reason: "line 3 is not JSON",
         parsedBy: "claude-code@1",
@@ -119,12 +156,12 @@ describe("a sample of each record decodes", () => {
 
   it.effect("Claim: one of each kind", () =>
     decodes(Claim)(
-      A.map(["sameRun", "partOf", "spawnedBy"], (kind) => ({
+      A.map(["SameRun", "PartOf", "SpawnedBy"], (kind) => ({
         kind,
         left: session,
-        right: { harness: "t3-code", sessionId: "t-1" },
+        right: { harness: "T3Code", sessionId: "t-1" },
         rule: { name: "own-ids", version: 1 },
-        trust: "recorded"
+        trust: "Recorded"
       }))
     )
   )
@@ -132,16 +169,16 @@ describe("a sample of each record decodes", () => {
   it.effect("Outcome: a merge, a rework, a revert and a unit of work", () =>
     decodes(Outcome)([
       {
-        kind: "merge",
+        kind: "Merge",
         repository: "example/widgets",
         merge: commit,
         mergedAt: at,
         pullRequest: 7,
-        checks: [{ name: "check", conclusion: "unknown" }]
+        checks: [{ name: "check", conclusion: "Unknown" }]
       },
-      { kind: "rework", repository: "example/widgets", merge: commit, by: commit, lines: 4, at },
-      { kind: "revert", repository: "example/widgets", merge: commit, by: commit },
-      { kind: "unit", repository: "example/widgets", unitKind: "goal", id: "widgets-fast" }
+      { kind: "Rework", repository: "example/widgets", merge: commit, by: commit, lines: 4, at },
+      { kind: "Revert", repository: "example/widgets", merge: commit, by: commit },
+      { kind: "Unit", repository: "example/widgets", unitKind: "goal", id: "widgets-fast" }
     ])
   )
 
@@ -149,8 +186,8 @@ describe("a sample of each record decodes", () => {
     decodes(Link)([
       {
         session,
-        target: { kind: "merge", repository: "example/widgets", merge: commit },
-        evidence: [{ kind: "gitFact", detail: "the session's branch is the pull request's head" }],
+        target: { kind: "Merge", repository: "example/widgets", merge: commit },
+        evidence: [{ kind: "GitFact", detail: "the session's branch is the pull request's head" }],
         confidence: 0.9,
         rule: { name: "branch-match", version: 1 }
       }
@@ -171,18 +208,18 @@ describe("a run's settings take no default", () => {
     const read = decode({ ...settings, effort: unknown, ultracode: unknown })
     assertSome(
       O.map(read, ({ effort, ultracode }) => [effort.kind, ultracode.kind]),
-      ["unknown", "unknown"]
+      ["Unknown", "Unknown"]
     )
   })
 
   it("refuses a known setting with no value", () => {
-    assertNone(decode({ ...settings, fastMode: { kind: "known" } }))
+    assertNone(decode({ ...settings, fastMode: { kind: "Known" } }))
   })
 })
 
 describe("the store's refusals say why", () => {
   it("names an overwrite as one", () => {
-    const refused = EvidenceRefused.make({ key: ObjectKey.make("evidence/a/b"), reason: "exists" })
+    const refused = EvidenceRefused.make({ key: ObjectKey.make("evidence/a/b"), reason: "Exists" })
     expect(refused.message).toBe("evidence/a/b is already stored, and the record is never overwritten")
   })
 })

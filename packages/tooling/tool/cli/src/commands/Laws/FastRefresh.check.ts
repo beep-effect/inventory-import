@@ -59,10 +59,13 @@ const isRead = (file: string): boolean =>
 const Profile = S.fromJsonString(
   S.Struct({
     $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),
+    // literal-case: oxlint configuration value
     plugins: S.Tuple([S.Literal("react")]).pipe(S.annotateKey({ description: "The one plugin the rule is in" })),
+    // literal-case: oxlint configuration value
     categories: S.Record(S.String, S.Literal("off")).pipe(
       S.annotateKey({ description: "Every category of other rules, off" })
     ),
+    // literal-case: oxlint configuration value
     rules: S.Struct({ "react/only-export-components": S.Literal("error") }).pipe(
       S.annotateKey({ description: "The one rule, an error" })
     )

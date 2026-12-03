@@ -17,7 +17,16 @@ import { cstKey, messageFromCST, parseCST } from "messageformat/cst"
 
 import type { ListedSource, ListedSpec } from "./listed.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, nodesIn, specifierName, stringValueOf } from "./tryCode.ts"
+import {
+  objectPropertyNodeType,
+  child,
+  isNode,
+  nameOf,
+  nodes,
+  nodesIn,
+  specifierName,
+  stringValueOf
+} from "./tryCode.ts"
 
 /** Run a reader on every node, collecting its offsets, including repeated places on a line. */
 const offsetsIn =
@@ -335,7 +344,7 @@ export const formatOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read
     )
       return [node.start]
     if (
-      node.type === "Property" &&
+      node.type === objectPropertyNodeType &&
       /(?:^|\/)vite\.config\.[cm]?[jt]s$/.test(read.file) &&
       property(node) === "format" &&
       O.exists(child(node, "value"), (v) => /^es$/.test(textOf(v)))

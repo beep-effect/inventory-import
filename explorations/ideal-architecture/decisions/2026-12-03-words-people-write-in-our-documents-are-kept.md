@@ -3,6 +3,13 @@ type: Decision
 title: "Words people write by hand in our documents keep their spelling"
 date: 2026-12-03
 state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "Keep, people write them"
+  - "Rename and rewrite every file"
+recommended: "Keep, people write them"
+answer: "Keep, people write them"
 ---
 
 Raised by [goals/pascal-case-literals](../../../goals/pascal-case-literals/SPEC.md), from its census. He was asked by

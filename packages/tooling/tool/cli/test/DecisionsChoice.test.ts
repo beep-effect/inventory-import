@@ -92,18 +92,18 @@ const meaning =
 
 describe("agreement, computed in one place", () => {
   it("is agree when the answer is the recommendation", () => {
-    expect(agreementOf({ recommended: O.some("Fields"), answer: O.some("Fields") })).toBe("agree")
+    expect(agreementOf({ recommended: O.some("Fields"), answer: O.some("Fields") })).toBe("Agree")
   })
   it("is against when the answer is another option", () => {
-    expect(agreementOf({ recommended: O.some("Fields"), answer: O.some("A sentence") })).toBe("against")
+    expect(agreementOf({ recommended: O.some("Fields"), answer: O.some("A sentence") })).toBe("Against")
   })
   it("is against when Benjamin answered outside the options, in his own words", () => {
-    expect(agreementOf({ recommended: O.some("Fields"), answer: O.some("Neither: a table") })).toBe("against")
+    expect(agreementOf({ recommended: O.some("Fields"), answer: O.some("Neither: a table") })).toBe("Against")
   })
   it("is unknown when a decision carries neither field, or only one", () => {
-    expect(agreementOf({ recommended: O.none(), answer: O.none() })).toBe("unknown")
-    expect(agreementOf({ recommended: O.some("Fields"), answer: O.none() })).toBe("unknown")
-    expect(agreementOf({ recommended: O.none(), answer: O.some("Fields") })).toBe("unknown")
+    expect(agreementOf({ recommended: O.none(), answer: O.none() })).toBe("Unknown")
+    expect(agreementOf({ recommended: O.some("Fields"), answer: O.none() })).toBe("Unknown")
+    expect(agreementOf({ recommended: O.none(), answer: O.some("Fields") })).toBe("Unknown")
   })
 })
 
@@ -111,7 +111,7 @@ describe("the who-chose fields of one decision", () => {
   it("are read each by its own schema", () => {
     const read = choiceOf({ chose: "benjamin", asked: "chat", options: ["a", "b"], recommended: "a", answer: "b" })
     expect(read.unread).toEqual([])
-    expect(agreementOf(read.choice)).toBe("against")
+    expect(agreementOf(read.choice)).toBe("Against")
     assertFalse(S.is(OfferedOptions)(["a", "a"]))
     expect(A.map(choiceOf({ chose: "agent", options: "a, b", answer: 3 }).unread, (one) => one.key)).toEqual([
       "chose",

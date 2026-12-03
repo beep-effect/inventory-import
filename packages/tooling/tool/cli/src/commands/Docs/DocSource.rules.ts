@@ -561,7 +561,7 @@ interface Root {
   /** The declaration its facets are read from: itself, or the one a name passed on names. */
   readonly declaration: O.Option<ts.Node>
   /** A `const` or a class can hold twins; a type alias or an interface can be one. */
-  readonly twin: "holds" | DocTwinForm.Encoded | "none"
+  readonly twin: "Holds" | DocTwinForm.Encoded | "None"
 }
 
 const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> => {
@@ -577,7 +577,7 @@ const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> => {
               rangeNode: declaration,
               membersHost: declaration,
               declaration: O.some(declaration),
-              twin: "holds"
+              twin: "Holds"
             })
           : O.none()
       )
@@ -593,7 +593,7 @@ const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> => {
         rangeNode: statement,
         membersHost: statement,
         declaration: O.some(statement),
-        twin: ts.isClassDeclaration(statement) ? "holds" : "none"
+        twin: ts.isClassDeclaration(statement) ? "Holds" : "None"
       }
     ]
   }
@@ -908,8 +908,8 @@ export const readSource = (input: {
       })
     )
     const index = apis.length - 1
-    if (root.twin === "holds") MutableHashMap.set(holders, root.name, index)
-    else if (root.twin !== "none") {
+    if (root.twin === "Holds") MutableHashMap.set(holders, root.name, index)
+    else if (root.twin !== "None") {
       twinCandidates = A.append(twinCandidates, {
         index,
         name: root.name,
@@ -973,7 +973,7 @@ export const readSource = (input: {
           rangeNode: specifier,
           membersHost: specifier,
           declaration: O.flatMap(target, declarationOf),
-          twin: "none",
+          twin: "None",
           signature: typeOnly ? null : signature({ name, node: specifier.name }),
           statementBlock
         })

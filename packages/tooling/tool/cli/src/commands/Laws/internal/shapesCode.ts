@@ -56,7 +56,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Node } from "./tryCode.ts"
-import { children, isNode, typeIs } from "./tryCode.ts"
+import { objectPropertyNodeType, children, isNode, typeIs } from "./tryCode.ts"
 
 /** The names a helper's parameter takes when it is the value the helper acts on. */
 export const subjectNames: ReadonlyArray<string> = ["cause", "error", "self", "input"]
@@ -1027,7 +1027,7 @@ const helpersUnnamed = (all: ReadonlyArray<Node>): ReadonlyArray<number> =>
       const object = unwrapped(returned)
       if (!isNode(object) || object.type !== "ObjectExpression") return [returned.start]
       return A.flatMap(nodesIn(object["properties"]), (property) => {
-        const shorthand = property.type === "Property" && property["shorthand"] === true
+        const shorthand = property.type === objectPropertyNodeType && property["shorthand"] === true
         const typed = O.exists(nameOf(property["key"]), (member) =>
           O.exists(declaratorBefore(all, member, property.start), (declarator) =>
             typedAsMember(declarator, shape.value, member)
@@ -1058,7 +1058,7 @@ const endpointsInline = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
     if (!isNode(object) || object.type !== "ObjectExpression") return []
     return A.flatMap(nodesIn(object["properties"]), (property) => {
       const inner = unwrapped(property["value"])
-      return property.type === "Property" &&
+      return property.type === objectPropertyNodeType &&
         isNode(inner) &&
         inner.type === "CallExpression" &&
         O.isSome(effectFnBody(inner))
@@ -1119,7 +1119,7 @@ export const servicesUnshaped = (program: Node): ReadonlyArray<number> => {
         }
         for (const property of nodesIn(object.value["properties"])) {
           const key = nameOf(property["key"])
-          const shorthand = property.type === "Property" && property["shorthand"] === true
+          const shorthand = property.type === objectPropertyNodeType && property["shorthand"] === true
           const typed = O.exists(key, (member) =>
             O.exists(declaratorBefore(all, member, property.start), (declarator) =>
               typedAsMember(declarator, shape, member)
@@ -1400,7 +1400,7 @@ export const innerNotDual = (program: Node): ReadonlyArray<number> => {
   })
   const members = A.flatMap(ownObjects(all), (object) =>
     A.flatMap(nodesIn(object["properties"]), (property): ReadonlyArray<number> =>
-      property.type === "Property" && !hookKeyed(property) && O.exists(memberFunction(property), takesTwo)
+      property.type === objectPropertyNodeType && !hookKeyed(property) && O.exists(memberFunction(property), takesTwo)
         ? [property.start]
         : []
     )

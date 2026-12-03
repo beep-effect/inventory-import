@@ -90,7 +90,7 @@ export declare namespace ReplayedMerge {
  *
  * @category schemas
  */
-export const DriverKind = LiteralKit(["plan", "generated"]).pipe(
+export const DriverKind = LiteralKit(["Plan", "Generated"]).pipe(
   $I.annoteSchema("DriverKind", {
     description: "What the merge driver does with a file: merges a plan's tables row by row, or keeps a generated page"
   })
@@ -109,7 +109,7 @@ export type DriverKind = typeof DriverKind.Type
  * @category models
  */
 export declare namespace DriverKind {
-  export type Encoded = "plan" | "generated"
+  export type Encoded = "Plan" | "Generated"
 }
 
 /**

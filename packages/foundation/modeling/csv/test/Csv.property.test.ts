@@ -33,6 +33,7 @@ const runs = { arbitrary: { runs: 200 } }
 const readWith = (delimiter: CsvDelimiter) => CsvReadOptions.make({ delimiter: CsvFixedDelimiter.make({ delimiter }) })
 
 // Text over the characters that matter to CSV, so quotes, delimiters and line breaks meet often.
+// literal-case: literal characters of the CSV input under test
 const messyText = Arbitrary.schema(S.Literals(['"', ",", "\r", "\n", " ", "a", "é", "😀", ";"]).pipe(S.Array))
 
 describe("round trip", () => {

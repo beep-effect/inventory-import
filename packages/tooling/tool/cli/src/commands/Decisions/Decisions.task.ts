@@ -159,9 +159,9 @@ export const listAgainst = Effect.fn("Decisions.listAgainst")(function* (
     (one) => one.row
   )
   const by = (agreement: Agreement) => A.filter(answered, (row) => agreementOf(row.choice) === agreement)
-  const against = by(Agreement.Enum.against)
-  const unknown = by(Agreement.Enum.unknown)
-  const agree = by(Agreement.Enum.agree)
+  const against = by(Agreement.Enum.Against)
+  const unknown = by(Agreement.Enum.Unknown)
+  const agree = by(Agreement.Enum.Agree)
   const where = A.isReadonlyArrayEmpty(packets)
     ? "every decisions folder"
     : A.join(

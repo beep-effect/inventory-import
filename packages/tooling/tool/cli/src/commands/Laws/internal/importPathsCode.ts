@@ -37,7 +37,7 @@ import {
 import type { Hit } from "./effectImportsJudge.ts"
 import { BoundName } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
-import { nameOf, nodes, typeIs } from "./tryCode.ts"
+import { objectPropertyNodeType, nameOf, nodes, typeIs } from "./tryCode.ts"
 
 /** One workspace package: its name, its folder from the root, and its `exports`. */
 export interface Owner {
@@ -79,6 +79,7 @@ export const reactNames: Readonly<Record<string, string>> = {
   "react-dom/static": "ReactDOMStatic"
 }
 
+// literal-case: file extensions
 const codeEndings = [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs"] as const
 
 /** `a/b/../c/./d` as `a/c/d`. */
@@ -576,7 +577,10 @@ const reactEdits: {
       ({ node, parent }): Edit => {
         const name = nameOf(node)
         const next = renames[name] ?? name
-        const shorthand = O.exists(parent, (above) => above.type === "Property" && above["shorthand"] === true)
+        const shorthand = O.exists(
+          parent,
+          (above) => above.type === objectPropertyNodeType && above["shorthand"] === true
+        )
         return { start: node.start, end: node.end, replacement: shorthand ? `${name}: ${next}` : next }
       }
     )

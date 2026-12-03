@@ -45,7 +45,7 @@ import {
 } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
+import { objectPropertyNodeType, child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/tagsCode")
 
@@ -266,7 +266,7 @@ interface Env {
   readonly judged: WeakMap<Node, Judged>
   /** Each function written here, with its own names at the end of it. */
   readonly inside: WeakMap<Node, Env>
-  readonly declared: WeakMap<Node, boolean | "being read">
+  readonly declared: WeakMap<Node, boolean | "BeingRead">
 }
 
 /** What one expression is, in one place: each answer kept once it has been asked for. */
@@ -704,7 +704,7 @@ const declaredReads: {
   const pass = start.pass
   if (pass.readers.has(declaration)) return true
   const known = start.declared.get(declaration)
-  if (known === "being read") pass.assumed.add(declaration)
+  if (known === "BeingRead") pass.assumed.add(declaration)
   if (known !== undefined) return known === true
   if (reading.current.depth() >= asideDepth || reading.current.nesting() >= asideNesting) {
     pass.assumed.add(declaration)
@@ -712,7 +712,7 @@ const declaredReads: {
     return false
   }
   if (!tick({})) return false
-  start.declared.set(declaration, "being read")
+  start.declared.set(declaration, "BeingRead")
   const reads = reading.current.following(declaration.start, false, () => returnsTag(declaration, start))
   start.declared.set(declaration, reads)
   if (reads && pass.assumed.has(declaration)) {
@@ -1056,7 +1056,7 @@ const placesIn: {
     }
     if (node.type === "ObjectExpression") {
       for (const property of nodes(node["properties"])) {
-        if (property.type === "Property" && isTagKey(property, "key")) {
+        if (property.type === objectPropertyNodeType && isTagKey(property, "key")) {
           found.push(ByHand.make({ line: lineAt(property.start), how: HowKind.Enum.ObjectLiteral }))
         }
       }

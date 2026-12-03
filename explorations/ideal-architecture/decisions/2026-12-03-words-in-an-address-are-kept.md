@@ -3,6 +3,13 @@ type: Decision
 title: "Words in a page's address keep their spelling"
 date: 2026-12-03
 state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "Keep URL words"
+  - "Rename query values only"
+recommended: "Keep URL words"
+answer: "Keep URL words"
 ---
 
 Raised by [goals/pascal-case-literals](../../../goals/pascal-case-literals/SPEC.md), from its census. He was asked by

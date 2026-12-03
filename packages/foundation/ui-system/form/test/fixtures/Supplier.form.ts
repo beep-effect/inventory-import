@@ -91,6 +91,7 @@ const ClosedOnField = fieldCodec(S.Option(ClosedDate))({
 }).pipe($I.annoteSchema("ClosedOnField", { description: "The closure date as typed, if given" }))
 
 /** The countries a supplier is in. */
+// literal-case: ISO country codes
 const Country = S.Literals(["US", "CA"])
 
 const supplierDetails = {

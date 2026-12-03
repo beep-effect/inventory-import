@@ -21,8 +21,8 @@ import { wordsFor } from "@beep/locale/Words"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 const Reason = S.TaggedUnion({
-  missing: { field: S.String },
-  notOneOf: { field: S.String, value: S.String, count: S.Int }
+  Missing: { field: S.String },
+  NotOneOf: { field: S.String, value: S.String, count: S.Int }
 })
 
 /** A translated entry a person wrote and reviewed, from its English. */
@@ -38,32 +38,32 @@ const written =
 const reasons = {
   cases: Reason,
   en: {
-    missing: "{$field} is empty.",
-    notOneOf:
+    Missing: "{$field} is empty.",
+    NotOneOf:
       '.input {$count :integer}\n.match $count\none {{{$field} "{$value}" is not the one choice.}}\n* {{{$field} "{$value}" is not one of the {$count} choices.}}'
   },
-  es: { missing: written("{$field} is empty.")("{$field} está vacío.") },
+  es: { Missing: written("{$field} is empty.")("{$field} está vacío.") },
   "es-MX": {
-    notOneOf: written('{$field} "{$value}" is not one of the {$count} choices.')(
+    NotOneOf: written('{$field} "{$value}" is not one of the {$count} choices.')(
       '{$field} "{$value}" no es una de las {$count} opciones.'
     )
   }
 } satisfies Book<typeof Reason>
 
-const Heading = LiteralKit(["needs", "ready"])
+const Heading = LiteralKit(["Needs", "Ready"])
 
 const headings = {
   cases: Heading,
-  en: { needs: "Needs a decision", ready: "Ready" },
-  es: { ready: written("Ready")("Lista") },
+  en: { Needs: "Needs a decision", Ready: "Ready" },
+  es: { Ready: written("Ready")("Lista") },
   "es-MX": {}
 } satisfies Book<typeof Heading>
 
 const wordsOf = (tag: LocaleTag) =>
   wordsFor(Formatters.make(Reader.make({ tag, zone: DateTime.zoneMakeNamedUnsafe("America/Mexico_City") })))
 
-const missing = Reason.cases.missing.make({ field: "Cost" })
-const notOneOf = Reason.cases.notOneOf.make({ field: "Unit", value: "box", count: 3 })
+const missing = Reason.cases.Missing.make({ field: "Cost" })
+const notOneOf = Reason.cases.NotOneOf.make({ field: "Unit", value: "box", count: 3 })
 
 describe("Words.say", () => {
   it("says a case in English", () => {
@@ -103,31 +103,31 @@ describe("Words.say", () => {
 
   it("says the words of a flat LiteralKit table", () => {
     const words = wordsOf("es")
-    expect([words.say("needs", headings), words.say("ready", headings)]).toEqual(["Needs a decision", "Lista"])
+    expect([words.say("Needs", headings), words.say("Ready", headings)]).toEqual(["Needs a decision", "Lista"])
   })
 
   it("shows a variable the case does not give as MessageFormat 2's own mark", () => {
-    const fieldless = { ...reasons, en: { ...reasons.en, missing: "{$name} is empty." } }
+    const fieldless = { ...reasons, en: { ...reasons.en, Missing: "{$name} is empty." } }
     expect(wordsOf("en").say(missing, fieldless)).toBe("{$name} is empty.")
   })
 
   it("shows English that does not compile as the case's name in braces", () => {
-    const unreadable = { ...reasons, en: { ...reasons.en, missing: "{$field is empty." } }
-    expect(wordsOf("en").say(missing, unreadable)).toBe("{missing}")
+    const unreadable = { ...reasons, en: { ...reasons.en, Missing: "{$field is empty." } }
+    expect(wordsOf("en").say(missing, unreadable)).toBe("{Missing}")
   })
 
   it("refuses, by type, a case of another union in both forms", () => {
-    const Other = S.TaggedUnion({ gone: {} })
+    const Other = S.TaggedUnion({ Gone: {} })
     const words = wordsOf("en")
     // @ts-expect-error a case of another union.
-    const dataFirst = words.say(Other.cases.gone.make({}), reasons)
+    const dataFirst = words.say(Other.cases.Gone.make({}), reasons)
     // @ts-expect-error a case of another union, the book first.
-    const dataLast = words.say(reasons)(Other.cases.gone.make({}))
+    const dataLast = words.say(reasons)(Other.cases.Gone.make({}))
     expect([dataFirst, dataLast]).toEqual(["{?}", "{?}"])
   })
 
   it("passes over a translation that is not MessageFormat 2 and says the next language's text", () => {
-    const broken = { ...reasons, es: { missing: written("{$field} is empty.")("{$field está vacío.") } }
+    const broken = { ...reasons, es: { Missing: written("{$field} is empty.")("{$field está vacío.") } }
     expect([wordsOf("es").say(missing, broken), wordsOf("es-MX").say(missing, broken)]).toEqual([
       "Cost is empty.",
       "Cost is empty."
@@ -135,37 +135,37 @@ describe("Words.say", () => {
   })
 })
 
-const Field = LiteralKit(["quantity", "cost"])
+const Field = LiteralKit(["Quantity", "Cost"])
 
 const fields = {
   cases: Field,
-  en: { quantity: "Quantity", cost: "Cost" },
-  es: { quantity: written("Quantity")("Cantidad"), cost: written("Cost")("Costo") },
+  en: { Quantity: "Quantity", Cost: "Cost" },
+  es: { Quantity: written("Quantity")("Cantidad"), Cost: written("Cost")("Costo") },
   "es-MX": {}
 } satisfies Book<typeof Field>
 
 const Line = S.TaggedUnion({
-  imported: { when: S.DateTimeUtc },
-  costs: { amount: S.BigDecimal },
-  empty: { field: Field }
+  Imported: { when: S.DateTimeUtc },
+  Costs: { amount: S.BigDecimal },
+  Empty: { field: Field }
 })
 
 const lines = {
   cases: Line,
-  en: { imported: "Imported on {$when}.", costs: "Costs {$amount}.", empty: "{$field} is empty." },
+  en: { Imported: "Imported on {$when}.", Costs: "Costs {$amount}.", Empty: "{$field} is empty." },
   es: {
-    imported: written("Imported on {$when}.")("Importado el {$when}."),
-    costs: written("Costs {$amount}.")("Cuesta {$amount}."),
-    empty: written("{$field} is empty.")("{$field} está vacío.")
+    Imported: written("Imported on {$when}.")("Importado el {$when}."),
+    Costs: written("Costs {$amount}.")("Cuesta {$amount}."),
+    Empty: written("{$field} is empty.")("{$field} está vacío.")
   },
   "es-MX": {},
   parameters: { field: ({ value, say }) => say(value, fields) }
 } satisfies Book<typeof Line>
 
 describe("Words.say writes each parameter before it enters the message", () => {
-  const when = Line.cases.imported.make({ when: DateTime.makeUnsafe("2026-01-05T12:00:00Z") })
-  const costs = Line.cases.costs.make({ amount: BigDecimal.make(123450n, 2) })
-  const empty = Line.cases.empty.make({ field: "quantity" })
+  const when = Line.cases.Imported.make({ when: DateTime.makeUnsafe("2026-01-05T12:00:00Z") })
+  const costs = Line.cases.Costs.make({ amount: BigDecimal.make(123450n, 2) })
+  const empty = Line.cases.Empty.make({ field: "Quantity" })
 
   it("writes an instant as its day and time in the reader's zone", () => {
     expect([wordsOf("en").say(when, lines), wordsOf("es-MX").say(when, lines)]).toEqual([

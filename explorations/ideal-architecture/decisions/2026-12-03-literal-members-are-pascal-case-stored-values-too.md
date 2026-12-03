@@ -3,6 +3,14 @@ type: Decision
 title: "Literal and tag members are PascalCase, stored and sent values too"
 date: 2026-12-03
 state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "Rename everywhere"
+  - "Rename in code, keep stored"
+  - "Skip stored unions for now"
+recommended: "Rename everywhere"
+answer: "Rename everywhere"
 ---
 
 Raised by Benjamin, who asked for every literal union and discriminated union of ours to use Effect's PascalCase

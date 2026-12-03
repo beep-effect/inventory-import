@@ -218,7 +218,7 @@ describe("a choice", () => {
     const { country } = opened()
     const worded = drawn(
       country,
-      React.createElement(FormChoiceField<"US" | "CA">, {
+      React.createElement(FormChoiceField<SupplierValues["country"]>, {
         label: "Country",
         choices: ["US", "CA"],
         labelOf: (choice) => (choice === "US" ? "United States" : "Canada")
@@ -229,7 +229,7 @@ describe("a choice", () => {
     )
     const plain = drawn(
       country,
-      React.createElement(FormChoiceField<"US" | "CA">, { label: "Country", choices: ["US", "CA"] })
+      React.createElement(FormChoiceField<SupplierValues["country"]>, { label: "Country", choices: ["US", "CA"] })
     )
     expect(plain).toContain(">US</option>")
   })
@@ -237,7 +237,7 @@ describe("a choice", () => {
   it("says a refusal put on it under it, and marks it invalid", () => {
     const { form, country } = opened()
     const choice = () =>
-      drawn(country, React.createElement(FormChoiceField<"US" | "CA">, { label: "Country", choices: ["US", "CA"] }))
+      drawn(country, React.createElement(FormChoiceField<SupplierValues["country"]>, { label: "Country", choices: ["US", "CA"] }))
     expect(choice()).not.toContain('aria-invalid="true"')
     supplierForm.put(form, "onServer", Problems.make({ fields: { country: "Acme Foam does not sell in Canada." } }))
     const markup = choice()
@@ -258,7 +258,7 @@ describe("changes made through bound controls", () => {
     const markup = () =>
       drawn(
         country,
-        React.createElement(FormChoiceField<"US" | "CA">, {
+        React.createElement(FormChoiceField<SupplierValues["country"]>, {
           label: "Country",
           choices: ["US", "CA"],
           labelOf: (choice) => (choice === "US" ? "United States" : "Canada")
@@ -534,6 +534,7 @@ interface Drawn {
  */
 const drawnForm = Effect.fn("drawnForm")(function* (drawing: {
   readonly values: SupplierValues
+  // literal-case: names of the supplier form fields
   readonly order: ReadonlyArray<"name" | "leadDays">
 }): Effect.fn.Return<Drawn, never, Scope.Scope> {
   happened.steps.length = 0
@@ -635,6 +636,7 @@ const openedOnRefusal = Effect.fn("openedOnRefusal")(function* (
     listeners: supplierForm.opening(problems),
     onSubmitMeta: {}
   })
+  // literal-case: names of the supplier form fields
   const order = ["leadDays", "name"] as const
   // The boxes are registered before the form mounts, as React draws a form's boxes before it mounts the form.
   // This child scope closes after the fields, even though the form mounts after them.

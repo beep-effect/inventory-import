@@ -67,14 +67,17 @@ const leftOut: ReadonlyArray<string> = [".agents/", `${scratchpadFolder}/`]
 class Profile extends S.Opaque<Profile, { readonly brand: unique symbol }>()(
   S.Struct({
     $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),
+    // literal-case: oxlint configuration value
     plugins: S.Tuple([S.Literal("typescript")]).pipe(S.annotateKey({ description: "The one plugin the rule is in" })),
     options: S.Struct({
       typeAware: S.Literal(true).pipe(S.annotateKey({ description: "The rule reads types" }))
     }).pipe(S.annotateKey({ description: "How oxlint runs" })),
+    // literal-case: oxlint configuration value
     categories: S.Record(S.String, S.Literal("off")).pipe(
       S.annotateKey({ description: "Every category of other rules, off" })
     ),
     rules: S.Struct({
+      // literal-case: oxlint configuration value
       "typescript/no-deprecated": S.Literal("error").pipe(S.annotateKey({ description: "The rule, as an error" }))
     }).pipe(S.annotateKey({ description: "The one rule" }))
   }).pipe($I.annoteSchema("Profile", { description: "The deprecated-API profile: one rule, an error, no exception" }))

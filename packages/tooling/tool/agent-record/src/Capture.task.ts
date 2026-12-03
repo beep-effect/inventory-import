@@ -223,12 +223,12 @@ export const capture = Effect.fn("capture")(function* (input: {
       if (O.isNone(chunk)) break
       const read = yield* sha256(chunk.value.bytes)
       // A file rewritten whole is kept again only when its bytes changed.
-      if (Cursor.guards.whole(chunk.value.cursor) && O.exists(last, (previous) => previous.read === read)) break
+      if (Cursor.guards.Whole(chunk.value.cursor) && O.exists(last, (previous) => previous.read === read)) break
       const kept = yield* keep({ source, file, cursor: chunk.value.cursor, bytes: chunk.value.bytes })
       segments.push(kept.segment)
       redactions.push(...kept.redactions)
       entry = O.some(LedgerEntry.make({ root: source.root, file, cursor: chunk.value.cursor, read }))
-      if (!Cursor.guards.bytes(chunk.value.cursor)) break
+      if (!Cursor.guards.Bytes(chunk.value.cursor)) break
       after = O.some(chunk.value.cursor)
     }
     const captured: FileCapture = { segments, redactions, entry }
@@ -334,10 +334,10 @@ export const capture = Effect.fn("capture")(function* (input: {
   const count = (is: (coverage: Coverage) => boolean) => A.filter(receipts, (one) => is(one.coverage)).length
   return CaptureSummary.make({
     run,
-    covered: count(Coverage.guards.covered),
-    idle: count(Coverage.guards.idle),
-    unparsed: count(Coverage.guards.unparsed),
-    absent: count(Coverage.guards.absent),
+    covered: count(Coverage.guards.Covered),
+    idle: count(Coverage.guards.Idle),
+    unparsed: count(Coverage.guards.Unparsed),
+    absent: count(Coverage.guards.Absent),
     segments: segments.length,
     size: ByteSize.bytes(A.reduce(segments, 0, (total, segment) => total + Number(ByteSize.toBigInt(segment.size)))),
     unjudged: A.reduce(bySource, 0, (total, one) => total + one.unjudged)

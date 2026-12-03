@@ -3,6 +3,13 @@ type: Decision
 title: "An acronym in a PascalCase member is cased as one word"
 date: 2026-12-03
 state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "Word case: Csv, Sku"
+  - "All caps: CSV, SKU"
+recommended: "Word case: Csv, Sku"
+answer: "Word case: Csv, Sku"
 ---
 
 Raised by [goals/pascal-case-literals](../../../goals/pascal-case-literals/SPEC.md). He was asked by dialog, with

@@ -3,6 +3,14 @@ type: Decision
 title: "A literal member that mirrors a name keeps that name's spelling"
 date: 2026-12-03
 state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "Keep, they mirror a name"
+  - "Rename members, map to the name"
+  - "Rename the names too"
+recommended: "Keep, they mirror a name"
+answer: "Keep, they mirror a name"
 ---
 
 Raised by [goals/pascal-case-literals](../../../goals/pascal-case-literals/SPEC.md), from its census. He was asked by

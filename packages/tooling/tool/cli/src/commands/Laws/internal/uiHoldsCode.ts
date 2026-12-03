@@ -90,7 +90,7 @@ import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, parsedAs } from "./tryCode.ts"
+import { objectPropertyNodeType, child, isNode, nameOf, nodes, parsedAs } from "./tryCode.ts"
 import { CapitalName, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/uiHoldsCode")
@@ -382,7 +382,7 @@ const isConstant = (node: unknown): boolean => {
       return A.every(
         nodes(value["properties"]),
         (property) =>
-          property.type === "Property" &&
+          property.type === objectPropertyNodeType &&
           property["computed"] !== true &&
           property["method"] !== true &&
           property["kind"] === "init" &&

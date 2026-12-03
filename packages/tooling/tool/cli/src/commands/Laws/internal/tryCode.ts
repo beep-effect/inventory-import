@@ -76,6 +76,9 @@ export const specifierName = (node: O.Option<Node>): string =>
     onNone: () => "",
     onSome: (named) => (named.type === "Literal" ? O.getOrElse(stringValueOf(named), () => "") : nameOf(named))
   })
+/** ESTree’s object-property node type, also used by oxc-parser. */
+export const objectPropertyNodeType = "Property"
+
 /** Whether a node is of one of these types. */
 export const typeIs: {
   (types: ReadonlyArray<string>): (node: Node) => boolean

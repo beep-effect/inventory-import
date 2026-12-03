@@ -15,7 +15,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { Node } from "./tryCode.ts"
-import { child, children, nameOf, nodes, nodesIn } from "./tryCode.ts"
+import { objectPropertyNodeType, child, children, nameOf, nodes, nodesIn } from "./tryCode.ts"
 
 /** The node itself, or the expression a pair of brackets holds. */
 const unwrapped = (node: Node): Node =>
@@ -144,7 +144,7 @@ const onSomeOf = (handlers: Node): O.Option<Node> =>
         A.findFirst(
           nodes(handlers["properties"]),
           (property) =>
-            property.type === "Property" &&
+            property.type === objectPropertyNodeType &&
             property["computed"] !== true &&
             O.match(child(property, "key"), { onNone: () => false, onSome: (key) => nameOf(key) === "onSome" })
         ),

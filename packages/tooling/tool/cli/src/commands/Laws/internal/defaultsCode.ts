@@ -31,7 +31,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { linesOf } from "./lines.ts"
 import { isIdentityMatch } from "./loopLawsCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode } from "./tryCode.ts"
+import { objectPropertyNodeType, child, children, isNode } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/defaultsCode")
 
@@ -310,7 +310,7 @@ const bindingHas: {
 } = dual(2, (node: Node, name: string): boolean => {
   if (named(node, name)) return true
   if (node.type === "AssignmentPattern") return O.exists(child(node, "left"), (left) => bindingHas(left, name))
-  if (node.type === "Property") return O.exists(child(node, "value"), (value) => bindingHas(value, name))
+  if (node.type === objectPropertyNodeType) return O.exists(child(node, "value"), (value) => bindingHas(value, name))
   if (node.type === "ObjectPattern" || node.type === "ArrayPattern" || node.type === "RestElement")
     return A.some(children(node), (child) => bindingHas(child, name))
   return false
@@ -448,7 +448,7 @@ const kindOf: {
     if (isIdentityMatch(node)) return O.some(DefaultsKind.Enum.Fallback)
     if (
       business &&
-      node.type === "Property" &&
+      node.type === objectPropertyNodeType &&
       node["computed"] !== true &&
       propertyIs(node, "onNone") &&
       // Inside an O.match that gives its value back, the whole call is the one place, counted there.
