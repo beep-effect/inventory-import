@@ -1,5 +1,5 @@
 /**
- * The corpus held by `docs check` (goals/documents-graph, step 2): a fixture tree for each refusal (frontmatter YAML
+ * The corpus held by `docs check`: a fixture tree for each refusal (frontmatter YAML
  * cannot read, one that is one value, a list or empty, and a body link to a path where nothing is), each built so the
  * check would pass it if the refusal were missing, and one for what must still pass (no frontmatter block, a link in a
  * code span and in a fence, a link to a folder, an anchor, an external link). The corpus is what git would commit: a
