@@ -28,6 +28,8 @@ import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
 import { corpusCheck, corpusSentence } from "./Corpus.check.ts"
 import type { Corpus } from "./Corpus.service.ts"
 import { CorpusLive } from "./Corpus.service.ts"
+import { DocExtractorLive } from "./DocExtract.service.ts"
+import { docsModel, modelSentence } from "./DocModel.task.ts"
 import { docsGraph, graphSentence } from "./Graph.task.ts"
 import { helpFindings, helpSentence, helpTargets } from "./Help.check.ts"
 import { lawsPageOrder, lawsPageSentence } from "./LawsPage.check.ts"
@@ -204,6 +206,49 @@ const docsGraphCommand = Command.make("graph", {}, () =>
 )
 
 /**
+ * `docs model [--package <folder or name>] [--force]`: the documentation model of every package, or of one, read from
+ * the sources' syntax trees and written to `.data/docs/`. It fails only when a package cannot be read; each link that
+ * resolves to no record is listed, not refused.
+ */
+const docsModelCommand = Command.make(
+  "model",
+  {
+    package: Flag.String("package").pipe(
+      Flag.withDescription(
+        "One package to read, by its folder (packages/catalog/domain) or its name; every package when left out"
+      ),
+      Flag.optional
+    ),
+    force: Flag.Boolean("force").pipe(
+      Flag.withDescription("Write the model even when its sources are unchanged since it was last written"),
+      Flag.withDefault(false)
+    )
+  },
+  (flags) =>
+    Effect.flatMap(Layer.build(DocExtractorLive), (extractor) =>
+      Effect.provideContext(
+        Effect.flatMap(docsModel({ package: flags.package, force: flags.force }), emit(modelSentence)),
+        extractor
+      )
+    )
+).pipe(
+  Command.withShortDescription(
+    "The documentation model of every package, or of one: a record for each module and export, each link resolved; written to .data/docs/"
+  ),
+  Command.withDescription(
+    "Read every package under `packages/` and `apps/` (or the one `--package` names, by folder or name) from its syntax trees with ts-morph, never importing a module, and write the documentation model to `.data/docs/model.json` (one package: `.data/docs/<folder with - for />.json`; `.data/` is git-ignored): a record for each module and for each export, namespace and member, its block split into lead, When to use, Details and Gotchas, its `**Example** (Title)` fences, its tags and its links resolved to a record. A model whose sources are unchanged is not written again unless `--force`; each link that resolves to no record is printed with its file and line. What in a block breaks the layout is kept in its record's diagnostics, an example heading with the title inside the bold among it. Fails only when a package cannot be read."
+  ),
+  examples([
+    { does: "Writes .data/docs/model.json, the model of every package, when its sources changed" },
+    {
+      words: "--package packages/catalog/domain",
+      does: "Writes the model of one package, .data/docs/packages-catalog-domain.json"
+    },
+    { words: "--force", does: "Writes the model of every package even when its sources are unchanged" }
+  ])
+)
+
+/**
  * The `docs` group, under the root command it is given.
  *
  * @param root - The root command, read when a command of the group runs.
@@ -213,5 +258,11 @@ export const docsCommand = (root: () => Command.Command.Any) =>
   Command.make("docs").pipe(
     Command.withDescription("The repository's documents"),
     example({ words: "--help", does: "Lists the documents' commands" }),
-    Command.withSubcommands([docsCheckCommand(root), docsCommandsCommand(root), docsGraphCommand, docsMapCommand(root)])
+    Command.withSubcommands([
+      docsCheckCommand(root),
+      docsCommandsCommand(root),
+      docsGraphCommand,
+      docsMapCommand(root),
+      docsModelCommand
+    ])
   )
