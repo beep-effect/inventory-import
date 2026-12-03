@@ -58,5 +58,8 @@ const ReplacedCopyFromRow = CopyRow.pipe(
   S.annotate({ identifier: "ReplacedCopyFromRow", description: "An itemRowCopy row not put back, read as its copy" })
 )
 
+/** The fields selected when reading a replaced copy. */
+export const copyFields = CopyRow.fields
+
 /** Stored rows read by HeldItems. */
 export const heldItemRows = { created: ItemRowFromCreated, copy: ReplacedCopyFromRow }

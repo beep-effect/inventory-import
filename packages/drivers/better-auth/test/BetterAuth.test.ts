@@ -9,6 +9,7 @@ import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
@@ -81,7 +82,7 @@ describe("the session answer", () => {
   const decode = S.decodeUnknownEffect(AuthSessionAnswer)
   const session = AuthSession.make({
     userId: AuthUserId.make("u1"),
-    email: AuthEmail.make("dana@example-works.test"),
+    email: Result.getOrThrow(S.decodeResult(AuthEmail)("dana@example-works.test")),
     activeOrganizationId: O.none(),
     expiresAt: DateTime.makeUnsafe("2026-12-04T09:30:00.000Z")
   })
@@ -130,7 +131,10 @@ describe("the session answer", () => {
       expect(emailAtLimit).toHaveLength(254)
       const baseline = yield* wire
       const decoded = yield* decode({ ...baseline, user: { email: emailAtLimit } })
-      assertSome(decoded, AuthSession.make({ ...session, email: AuthEmail.make(emailAtLimit) }))
+      assertSome(
+        decoded,
+        AuthSession.make({ ...session, email: Result.getOrThrow(S.decodeResult(AuthEmail)(emailAtLimit)) })
+      )
     })
   )
 

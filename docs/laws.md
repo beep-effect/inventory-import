@@ -40,7 +40,11 @@ copied tests included, with no override.
   a key outside the who-chose fields that `main` lacks added, `governs:` changed, added or taken away (it follows the code that cites the decision:
   `explorations/knowledge-format/decisions/2026-12-03-the-freeze-skips-governs.md`), a link's destination changed (its
   text and every other character kept; an autolink's address is its text, and stays), and the marks
-  `bun run beep decisions supersede` writes. A change of mind is a new decision whose `supersedes:` lists what it
+  `bun run beep decisions supersede` writes. An answered or superseded file may move when exactly one new decision
+  file matches under those same rules, that file matches only one missing decision, and every link to it resolves
+  ([the rename decision](../explorations/documentation/decisions/2026-12-03-a-frozen-decision-may-be-renamed-with-its-words-unchanged.md)).
+  The who-chose law counts that unique new path as held by `main`.
+  A change of mind is a new decision whose `supersedes:` lists what it
   replaces by identifier, its path without `.md`, a part after `#` (`decisions/2026-11-29-a#the second clause`); each
   entry must name a decision file other than its own, and no ring of decisions may each supersede the next whole;
   a decision whose state is `open` supersedes nothing (its `supersedes:` is refused, and the command marks nothing for
@@ -53,6 +57,15 @@ copied tests included, with no override.
   (`Decisions/Decisions.data.ts`); adding one is Benjamin's decision. The frozen logs
   stay held by their hash. Its tests are `packages/tooling/tool/cli/test/DecisionsFrozen.test.ts`, the nine edits
   made to decisions on `main` after they landed among them.
+- **A decision's file name is the only one of its name** (Benjamin, 2026-12-03, "Unique file names (Recommended)",
+  explorations/documentation/decisions/2026-12-03-decision-file-names-are-unique-across-the-repository.md;
+  `docs:check`, `Decisions/Decisions.check.ts`): no two files of the `decisions/` folders under `explorations/`,
+  `goals/` and the root `decisions/` share a slug, the file name without its date, so a `decision: <slug>` pointer
+  (under "Comments carry the why") names one file; both laws read the slug by one rule, `slugOfFile`. A pointer
+  qualified by its packet was rejected. Each refusal names the slug and every file that has it. Give each its
+  packet's name in the slug (`2026-12-03-the-documentation-brief-matches.md`) with `git mv`, and follow every link to
+  it. The law has no ledger: ten of the eleven files that shared a slug on 2026-12-03 were renamed so, the eleventh
+  (agent-metrics' brief) keeping a slug now its own, and it starts at none.
 - **A defect is named at its place** (decided for Benjamin by the orchestrator, 2026-12-01;
   `docs/standards/errors.md`; goals/reference-grade, step 6): no `Effect.orDie` or `Effect.orDieWith` in any code file
   under `apps/` and `packages/` that is not a test (`or-die:check`, `bun run beep laws or-die`). A failure a person can
@@ -112,7 +125,8 @@ copied tests included, with no override.
   `answer` (one of them, or Benjamin's own words outside the options; the orchestrator's answer is always one of
   them). An open one carries `options` and `recommended`, and `chose`, `asked` or `answer` on it is refused.
   `chose: orchestrator` goes with `asked: delegated` and nothing else. A decision `main` holds is never refused for
-  lacking them, and none is backfilled; whatever of them any decision carries is held to the same shapes. Omit the
+  lacking them, including after a move the freeze recognises. A copy whose original remains is new and must carry
+  the required fields. Every choice field present must have the same shape. Omit the
   dialog’s ` (Recommended)` suffix from every stored label. For a question with several answers, offer the sets as
   labels (for example, “All four” and “The first three”) and write one label each in `recommended` and `answer`. A
   decision that `main` holds as answered or superseded cannot gain any of these fields. One that `main` holds as open

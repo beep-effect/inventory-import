@@ -30,7 +30,7 @@ The 582 citations in code and an address for a ruling inside a frozen log are la
 
 ## Constraints
 
-- Each step is its own pull request, and `bun run check` passes on each.
+- Each step is its own pull request, and `bun run check` passes on each. Steps 6 and 7 use [separate pull requests for the tested command and its output](../../explorations/knowledge-format/decisions/2026-12-03-three-migrations-use-separate-sweep-prs.md).
 - A step prints what disagrees before anything fails: a finding becomes a refusal only in a pull request that
   leaves `main` clean of it.
 - A pass that rewrites many documents is a sweep (`docs/standards/sweeps.md`): its command alone, rerun and never

@@ -770,7 +770,7 @@ export declare namespace LegacyValue {
 
 /**
  * What `docs check` finds of the decisions: a frozen log changed or gone, a new log, a decision file misnamed or
- * without its frontmatter, or all of it held.
+ * without its frontmatter, a file name two decision files share, or all of it held.
  *
  * @category schemas
  */
@@ -783,6 +783,12 @@ export const DecisionsFinding = S.TaggedUnion({
   Unreadable: {
     file: fileKey,
     field: S.String.pipe(S.annotateKey({ description: "The frontmatter field that is missing or wrong" }))
+  },
+  SharedName: {
+    slug: S.String.pipe(
+      S.annotateKey({ description: "The slug, the file name without its date and `.md`, that more than one has" })
+    ),
+    files: S.Array(fileKey).pipe(S.annotateKey({ description: "Each decision file of that name, from the root" }))
   },
   LinkUnread: {
     file: fileKey,
@@ -852,6 +858,7 @@ export declare namespace DecisionsFinding {
     | IrregularPath.Encoded
     | { readonly _tag: "Misnamed"; readonly file: string }
     | { readonly _tag: "Unreadable"; readonly file: string; readonly field: string }
+    | { readonly _tag: "SharedName"; readonly slug: string; readonly files: ReadonlyArray<string> }
     | {
         readonly _tag: "LinkUnread"
         readonly file: string
@@ -942,6 +949,9 @@ export const FreezeFinding = S.TaggedUnion({
   },
   Removed: {
     file: fileKey,
+    matches: S.Array(fileKey).pipe(
+      S.annotateKey({ description: "Matching new paths when a unique move cannot be established" })
+    ),
     base: S.NonEmptyString.pipe(
       S.annotateKey({ description: "The commit the decision was compared with: where the branch left main" })
     )
@@ -996,7 +1006,12 @@ export declare namespace FreezeFinding {
         readonly key: string
       }
     | { readonly _tag: "FrontmatterLost"; readonly file: string; readonly base: string }
-    | { readonly _tag: "Removed"; readonly file: string; readonly base: string }
+    | {
+        readonly _tag: "Removed"
+        readonly file: string
+        readonly base: string
+        readonly matches: ReadonlyArray<string>
+      }
     | { readonly _tag: "Uncompared"; readonly problem: string }
     | { readonly _tag: "NotCompared"; readonly why: string }
     | { readonly _tag: "Held"; readonly decisions: number }
