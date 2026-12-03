@@ -1,5 +1,5 @@
 /**
- * Where an import's step lives in the address. The address helpers themselves are in @/ui-kit/Route.hook.
+ * Where an import and its step live in the address: what an address names, and the address of an import's step.
  *
  * @packageDocumentation
  */
@@ -9,20 +9,10 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { parameter } from "@beep/browser/Dom.browser"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
-/** The steps of an import an address can name, in the order the page shows them. */
-export const ImportStep = LiteralKit(["upload", "match", "review", "result"]).annotate({
-  description: "The step of an import an address names"
-})
-/** One of the four `ImportStep` names. */
-export type ImportStep = typeof ImportStep.Type
-/** `ImportStep` in the address. */
-export declare namespace ImportStep {
-  export type Encoded = "upload" | "match" | "review" | "result"
-}
+import { ImportStep } from "./values/ImportStep.value.ts"
 
 /** The step an address names, if it names one of the four: any other text there names none. */
 export const stepInAddress = (params: URLSearchParams): O.Option<ImportStep> =>

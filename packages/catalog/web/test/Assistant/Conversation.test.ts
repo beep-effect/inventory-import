@@ -16,14 +16,14 @@ import { HideChange, SortChange } from "@inventory/catalog-contract/Assistant/va
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { answeredByLine } from "@inventory/catalog-web/Assistant/AnsweredBy.rules"
 import { answererName, lastAnsweredByRules } from "@inventory/catalog-web/Assistant/Conversation.rules"
+import { Applied } from "@inventory/catalog-web/Assistant/values/Applied.value"
+import { Entry } from "@inventory/catalog-web/Assistant/values/Entry.value"
+import { Patch } from "@inventory/catalog-web/Assistant/values/Patch.value"
+import { Sort } from "@inventory/catalog-web/Assistant/values/Sort.value"
+import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { readConversation } from "../../src/Assistant/Conversation.browser.ts"
-import { Applied } from "../../src/Assistant/values/Applied.value.ts"
-import { Entry } from "../../src/Assistant/values/Entry.value.ts"
-import { Patch } from "../../src/Assistant/values/Patch.value.ts"
-import { Sort } from "../../src/Assistant/values/Sort.value.ts"
-import { ViewState } from "../../src/Assistant/values/ViewState.value.ts"
 
 const entry = (answeredBy: AnsweredBy | null): Entry =>
   Entry.make({

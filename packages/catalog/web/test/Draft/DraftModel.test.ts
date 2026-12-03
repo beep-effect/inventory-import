@@ -45,6 +45,8 @@ import {
   attemptQueuedReviewAct,
   sendQueuedReviewAct
 } from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
+import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+import { ActWaiting } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { liveReview, liveReviewPress, liveReviewWaiting } from "@inventory/catalog-web/LiveReview.atoms"
 import { forgetReads } from "@inventory/client/Api.runtime"
 import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
@@ -52,8 +54,6 @@ import { Member } from "@inventory/kernel/Member"
 import { Act } from "@inventory/review/Draft/values/Act.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 
-import { QueuedReviewAct } from "../../src/Draft/values/QueuedReviewAct.value.ts"
-import { ActWaiting } from "../../src/Draft/values/ReviewActEntry.value.ts"
 import { modelWorld } from "../support/modelWorld.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")

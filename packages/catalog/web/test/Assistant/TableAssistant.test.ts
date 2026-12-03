@@ -23,6 +23,12 @@ import { conversationKey } from "@inventory/catalog-web/Assistant/Conversation.r
 import { assistantPresentOf, assistantScreenOf } from "@inventory/catalog-web/Assistant/TableAssistant.atoms"
 import { askingFrom, stillAsked } from "@inventory/catalog-web/Assistant/TableAssistant.runtime"
 import { suggestionsFor, tableView, whoAnswered } from "@inventory/catalog-web/Assistant/TableView.rules"
+import { AskedFrom } from "@inventory/catalog-web/Assistant/values/AskedFrom.value"
+import { AssistantScreen } from "@inventory/catalog-web/Assistant/values/AssistantScreen.value"
+import { emptyConversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
+import { Sort } from "@inventory/catalog-web/Assistant/values/Sort.value"
+import { ViewFilter } from "@inventory/catalog-web/Assistant/values/ViewFilter.value"
+import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
 import { keptColumns } from "@inventory/catalog-web/ItemsPage"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -31,12 +37,6 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { writeConversation } from "../../src/Assistant/Conversation.browser.ts"
-import { AskedFrom } from "../../src/Assistant/values/AskedFrom.value.ts"
-import { AssistantScreen } from "../../src/Assistant/values/AssistantScreen.value.ts"
-import { emptyConversation } from "../../src/Assistant/values/Conversation.value.ts"
-import { Sort } from "../../src/Assistant/values/Sort.value.ts"
-import { ViewFilter } from "../../src/Assistant/values/ViewFilter.value.ts"
-import { ViewState } from "../../src/Assistant/values/ViewState.value.ts"
 
 // The page's module asks how wide the window is when it is first read: a desk-wide page with no sidebar cookie.
 vi.hoisted(() => {

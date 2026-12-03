@@ -64,12 +64,12 @@ import { RecordsTable } from "@inventory/ui/components/data-table/data-table-rec
 
 import { catalogKeys } from "./Catalog.data.ts"
 import { leftOverLines } from "./Draft/LeftOver.rules.ts"
+import { importAddress } from "./Import/ImportAddress.rules.ts"
 import { importWords } from "./Import/ImportWords.data.ts"
 import { notImportedColumn } from "./Import/ImportWords.rules.ts"
 import { importView, reopenImport, takeBackImport } from "./Imports.atoms.ts"
 import { ResultTableOutcome, ResultTableText } from "./Result/ResultTable.component.tsx"
 import { followDraft, namingLeftOver, rowsLeftOver } from "./ReviewDraft.atoms.ts"
-import { importAddress } from "./internal/route.ts"
 
 /** The rows the result shows: all of them, or those of one outcome. */
 const Filter = LiteralKit(["all", ...OutcomeKind.literals]).annotate({

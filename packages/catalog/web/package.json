@@ -23,7 +23,6 @@
     "./Upload": "./src/Upload.atoms.ts",
     "./CsvCorpus": "./test/csvCorpus.ts",
     "./XlsxParityCases": "./test/xlsxParityCases.ts",
-    "./Route": "./src/internal/route.ts",
     "./UploadMachine": "./src/Upload.state.ts",
     "./*.screen": "./src/*.screen.tsx",
     "./*.component": "./src/*.component.tsx",
@@ -31,7 +30,8 @@
     "./*.runtime": "./src/*.runtime.ts",
     "./*.rules": "./src/*.rules.ts",
     "./*.data": "./src/*.data.ts",
-    "./*.state": "./src/*.state.ts"
+    "./*.state": "./src/*.state.ts",
+    "./*.value": "./src/*.value.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

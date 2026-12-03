@@ -33,9 +33,9 @@ import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/nativ
 
 import { useColumnMatch } from "./ColumnMatch.hook.ts"
 import { modelColumnMapping } from "./ColumnMatch.rules.ts"
+import { importAddress } from "./Import/ImportAddress.rules.ts"
 import { notImportedColumn } from "./Import/ImportWords.rules.ts"
 import { followMatchReviewOf, importReviewOf } from "./Imports.atoms.ts"
-import { importAddress } from "./internal/route.ts"
 
 const howWords = ColumnMatch.match({
   heading: () => "By its heading",

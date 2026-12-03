@@ -95,6 +95,7 @@ import { MemberRef } from "./Draft/values/MemberRef.value.ts"
 import { Named } from "./Draft/values/Named.value.ts"
 import { Said } from "./Draft/values/Said.value.ts"
 import { TakenBackAt } from "./Draft/values/TakenBackAt.value.ts"
+import { importAddress } from "./Import/ImportAddress.rules.ts"
 import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
 import {
   changeView,
@@ -105,7 +106,6 @@ import {
   putConfirmed,
   viewWith
 } from "./Imports.atoms.ts"
-import { importAddress } from "./internal/route.ts"
 
 // The region and its atom share the exact state object. Keep its wire codec but preserve decoded identity in make.
 const HeldReviewState = ReviewState.pipe(

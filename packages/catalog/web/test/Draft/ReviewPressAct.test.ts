@@ -14,14 +14,13 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import { queueReviewPress } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
+import type { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
 import { storedChoice } from "@inventory/catalog-web/ImportReview"
 import { RequestId } from "@inventory/kernel/Ids"
 import { Act } from "@inventory/review/Draft/values/Act.value"
 import { ActPart } from "@inventory/review/Draft/values/ActPart.value"
 import { Patch } from "@inventory/review/Draft/values/Patch.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
-
-import type { QueuedReviewAct } from "../../src/Draft/values/QueuedReviewAct.value.ts"
 
 const at = {
   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"),

@@ -18,7 +18,7 @@ import { Code } from "@inventory/ui/Code.component"
 import { whenShort } from "@inventory/ui/Dates.rules"
 import { ProposedValue } from "@inventory/ui/ProposedValue.component"
 
-import { importAddress } from "../internal/route.ts"
+import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { confidenceOf, proposedBy } from "./ImportDecisions.rules.ts"
 
 /** What the item cell takes: its row, one changed value. */

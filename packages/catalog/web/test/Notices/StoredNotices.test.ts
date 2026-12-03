@@ -17,14 +17,14 @@ import * as TestClock from "effect/testing/TestClock"
 import { vi } from "vitest"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
 import { noticeSentence, withNotice } from "@inventory/catalog-web/Notices/Notices.rules"
 import { leaveTakenUp } from "@inventory/catalog-web/Notices/Notices.runtime"
+import { Notice } from "@inventory/catalog-web/Notices/values/Notice.value"
+import { noticesFromText, noticesText } from "@inventory/catalog-web/Notices/values/NoticesKept.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import { MemberRef } from "../../src/Draft/values/MemberRef.value.ts"
-import { Notice } from "../../src/Notices/values/Notice.value.ts"
-import { noticesFromText, noticesText } from "../../src/Notices/values/NoticesKept.value.ts"
 import { importId, registryOnTestClock, registryStart } from "../support/catalog.ts"
 import { memberOf, memberStart } from "../support/session.ts"
 

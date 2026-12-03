@@ -17,8 +17,8 @@ import { vi } from "vitest"
 
 import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { importAddress, importInAddress, stepInAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
 import { openImports, removeImport } from "@inventory/catalog-web/Imports"
-import { importAddress, importInAddress, stepInAddress } from "@inventory/catalog-web/Route"
 import { settle, testTime } from "@inventory/client/TestWorld"
 
 import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"

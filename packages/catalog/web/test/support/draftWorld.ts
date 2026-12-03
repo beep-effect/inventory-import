@@ -23,10 +23,9 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import type { Draft, MadeOn, RowChanges, Several } from "@inventory/catalog-web/Draft/Draft.state"
 import { DraftEvent, emptyDraft, sameDecision } from "@inventory/catalog-web/Draft/Draft.state"
 import { shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
-
-import type { Picture } from "../../src/Draft/values/Picture.value.ts"
-import type { TakenBackAt } from "../../src/Draft/values/TakenBackAt.value.ts"
-import type { Waiting } from "../../src/Draft/values/Waiting.value.ts"
+import type { Picture } from "@inventory/catalog-web/Draft/values/Picture.value"
+import type { TakenBackAt } from "@inventory/catalog-web/Draft/values/TakenBackAt.value"
+import type { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
 
 export type Value = O.Option<SavedDecisions[string]>
 

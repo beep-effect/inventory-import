@@ -49,11 +49,12 @@ import {
 
 import { openedOf } from "./Catalog/Drawn.rules.ts"
 import { LazyScreen } from "./Catalog/LazyScreen.component.tsx"
+import { importAddress, importInAddress, stepInAddress } from "./Import/ImportAddress.rules.ts"
+import { ImportStep } from "./Import/values/ImportStep.value.ts"
 import { followRemoval, importTable, importView, importViewShown } from "./Imports.atoms.ts"
 import { ReviewStepSkeleton } from "./Review/ReviewStepSkeleton.component.tsx"
 import { UploadStep } from "./UploadStep.screen.tsx"
 import { SheetButton } from "./internal/SheetButton.tsx"
-import { ImportStep, importAddress, importInAddress, stepInAddress } from "./internal/route.ts"
 
 // The steps after Upload are separate chunks: the first screen does not wait for the review table's code. While one
 // is on its way the person sees a skeleton of that step, in its own boxes.

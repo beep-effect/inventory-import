@@ -15,7 +15,7 @@ import { whenShort } from "@inventory/ui/Dates.rules"
 import type { Tone } from "@inventory/ui/StatusPill.component"
 import { StatusPill } from "@inventory/ui/StatusPill.component"
 
-import { importAddress } from "../internal/route.ts"
+import { importAddress } from "../Import/ImportAddress.rules.ts"
 
 /** What the file cell takes: its row, one confirmed import. */
 export type PastImportsTableFileProps = PastImport

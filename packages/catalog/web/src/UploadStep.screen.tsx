@@ -54,7 +54,9 @@ import { pastImportRows, pastImportShortColumnList } from "./Activity/PastImport
 import { catalogRuntime } from "./Catalog.runtime.ts"
 import { resultOf } from "./Catalog/Drawn.rules.ts"
 import { NewerVersion } from "./Catalog/NewerVersion.component.tsx"
+import { importAddress } from "./Import/ImportAddress.rules.ts"
 import { leftToDecide } from "./Import/ImportWords.rules.ts"
+import { ImportStep } from "./Import/values/ImportStep.value.ts"
 import { giveView, openImports as openImportsRead, pastImports, removeImport } from "./Imports.atoms.ts"
 import { UploadEnd, cancelUpload, startUpload, uploadState } from "./Upload.atoms.ts"
 import {
@@ -66,7 +68,6 @@ import {
   isStoppable,
   progressOf
 } from "./Upload.state.ts"
-import { ImportStep, importAddress } from "./internal/route.ts"
 
 /**
  * What the picker offers: the spreadsheets the reader takes, and the ones it recognises to say how to convert them

@@ -13,8 +13,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ImportStep } from "@inventory/catalog-web/Route"
-import { importAddress, importInAddress, stepInAddress } from "@inventory/catalog-web/Route"
+import { importAddress, importInAddress, stepInAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
+import { ImportStep } from "@inventory/catalog-web/Import/values/ImportStep.value"
 
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
 

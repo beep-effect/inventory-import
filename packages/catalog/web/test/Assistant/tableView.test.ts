@@ -31,11 +31,10 @@ import {
   describe as say,
   takeBack
 } from "@inventory/catalog-web/Assistant/ViewPatch.rules"
-
-import { Patch } from "../../src/Assistant/values/Patch.value.ts"
-import { Sort } from "../../src/Assistant/values/Sort.value.ts"
-import { ViewFilter } from "../../src/Assistant/values/ViewFilter.value.ts"
-import { ViewState } from "../../src/Assistant/values/ViewState.value.ts"
+import { Patch } from "@inventory/catalog-web/Assistant/values/Patch.value"
+import { Sort } from "@inventory/catalog-web/Assistant/values/Sort.value"
+import { ViewFilter } from "@inventory/catalog-web/Assistant/values/ViewFilter.value"
+import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
 
 const columnStart = { sortable: true, hideable: true, operators: [], values: [] }
 const column = (input: (typeof CatalogColumn)["~type.make.in"]): CatalogColumn => CatalogColumn.make(input)

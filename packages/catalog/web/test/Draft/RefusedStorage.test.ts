@@ -20,14 +20,14 @@ import { onTestFinished, vi } from "vitest"
 
 import { throwInTest } from "@beep/test-throw"
 
+import { emptyConversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
 import { takeUpGoneTabs } from "@inventory/catalog-web/Draft/Draft.runtime"
 import { askBeforeLeaving } from "@inventory/catalog-web/Draft/Leaving.atoms"
+import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
 import { notices } from "@inventory/catalog-web/Notices/Notices.atoms"
 import { leaveTakenUp } from "@inventory/catalog-web/Notices/Notices.runtime"
 
 import { readConversation, writeConversation } from "../../src/Assistant/Conversation.browser.ts"
-import { emptyConversation } from "../../src/Assistant/values/Conversation.value.ts"
-import { MemberRef } from "../../src/Draft/values/MemberRef.value.ts"
 import { importId, registryFor, registryStart } from "../support/catalog.ts"
 import { memberOf, memberStart } from "../support/session.ts"
 

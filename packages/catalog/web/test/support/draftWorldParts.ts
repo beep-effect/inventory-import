@@ -26,12 +26,12 @@ import { DraftEffect, DraftEvent, over, sameDecision } from "@inventory/catalog-
 import { linesShown, shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
 import { lineGroups, lineSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
+import { Keep } from "@inventory/catalog-web/Draft/values/Keep.value"
+import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
+import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+import { Said } from "@inventory/catalog-web/Draft/values/Said.value"
+import type { Side } from "@inventory/catalog-web/Draft/values/Side.value"
 
-import { Keep } from "../../src/Draft/values/Keep.value.ts"
-import { LinePick } from "../../src/Draft/values/LinePick.value.ts"
-import { Named } from "../../src/Draft/values/Named.value.ts"
-import { Said } from "../../src/Draft/values/Said.value.ts"
-import type { Side } from "../../src/Draft/values/Side.value.ts"
 import type { Save, Snapshot, Value, World, WorldState, Writer } from "./draftWorld.ts"
 import { updateWorld } from "./draftWorld.ts"
 

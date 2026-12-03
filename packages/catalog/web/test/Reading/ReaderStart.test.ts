@@ -18,9 +18,9 @@ import * as R from "effect/Record"
 import * as Stream from "effect/Stream"
 
 import { ReadMessage } from "@inventory/catalog-web/Reading/Reader.rules"
+import { ReadRequest } from "@inventory/catalog-web/Reading/values/ReadRequest.value"
 
 import { reader } from "../../src/Reading/Reader.browser.ts"
-import { ReadRequest } from "../../src/Reading/values/ReadRequest.value.ts"
 
 /** Every worker entry of the package's source, by its address: what Vite finds as a file. */
 const entries = A.map(R.keys(import.meta.glob("../../src/**/*.main.ts")), (path) => new URL(path, import.meta.url).href)
