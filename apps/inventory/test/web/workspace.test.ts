@@ -29,7 +29,7 @@ import { openRoot, settle } from "./support/root.ts"
 const mounted: Array<unknown> = []
 vi.mock("@effect/atom-react", { spy: true })
 // The pages, each by its name: this test is about what is above them.
-vi.mock("@inventory/catalog-web/ImportPage", () => ({ ImportPage: () => "THE IMPORT PAGE" }))
+vi.mock("@inventory/catalog-web/Import/ImportPage.screen", () => ({ ImportPage: () => "THE IMPORT PAGE" }))
 vi.mock("@inventory/catalog-web/ItemsPage", () => ({ ItemsPage: () => "THE ITEMS PAGE" }))
 vi.mock("@inventory/access-web/People/PeoplePage.screen", () => ({ PeoplePage: () => "THE PEOPLE PAGE" }))
 vi.mock("@/pages/ActivityPage.screen", () => ({ ActivityPage: () => "THE ACTIVITY PAGE" }))

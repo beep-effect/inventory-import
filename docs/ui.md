@@ -46,7 +46,7 @@ only where it means something.
   and sits in a `.rules.ts` file; a type or a schema class named `...Words` is a table's shape and sits anywhere
   (`words:check`, `bun run beep laws words`; its ledger lists today's places, `importWords` among them until
   catalog-web's step moves it).
-- **An import reads as steps**, and the app's already does (`packages/catalog/web/src/ImportPage.screen.tsx`): Upload, Match (our field
+- **An import reads as steps**, and the app's already does (`packages/catalog/web/src/Import/ImportPage.screen.tsx`): Upload, Match (our field
   on the left, the file's column on the right, required fields marked; headers are matched by name, ignoring case,
   spaces and punctuation, and the step opens by itself only when a required field found no column; Review waits
   until every required field has a column and names the ones left), Review (the views "Needs you N · Can't fix here

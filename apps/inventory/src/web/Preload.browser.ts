@@ -23,7 +23,7 @@ import { apiPrefix } from "../api/v1/Version.data.ts"
 export const workspace: ChunkLoad<typeof import("./Workspace.component.tsx")> = () =>
   import("./Workspace.component.tsx")
 
-const importPage: ChunkLoad<unknown> = () => import("@inventory/catalog-web/ImportPage")
+const importPage: ChunkLoad<unknown> = () => import("@inventory/catalog-web/Import/ImportPage.screen")
 
 /** The import page's code, and the code of the step the address names. */
 const importCode = (step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown>> =>

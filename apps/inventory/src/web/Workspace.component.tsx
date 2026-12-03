@@ -71,8 +71,8 @@ export declare namespace AppPath {
 
 // Each page is its own chunk, fetched when it is first opened: the shell loads without the review table, the
 // spreadsheet reader or the other pages.
-const importPage: ChunkLoad<typeof import("@inventory/catalog-web/ImportPage")> = () =>
-  import("@inventory/catalog-web/ImportPage")
+const importPage: ChunkLoad<typeof import("@inventory/catalog-web/Import/ImportPage.screen")> = () =>
+  import("@inventory/catalog-web/Import/ImportPage.screen")
 // A page whose code did not load (a deploy replaced it) reads "A newer version is out" in its place (LazyScreen).
 const importPageScreen = loadChunk(importPage).pipe(Effect.map((module) => module.ImportPage))
 // A signed-in person most likely lands on the import page: its code is fetched with this chunk, not after it. An

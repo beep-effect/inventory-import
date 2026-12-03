@@ -203,7 +203,7 @@ turns `created` into `takenBack` only where nobody has changed the item since.
 ## 3. One import through its steps
 
 From `packages/catalog/host/src/ImportStore.adapter.ts` (`importDraft.status`, `commit`, `takeBack`, `reopen`, `remove`) and
-`packages/catalog/web/src/ImportPage.screen.tsx` (the steps Upload, Match, Review, Result).
+`packages/catalog/web/src/Import/ImportPage.screen.tsx` (the steps Upload, Match, Review, Result).
 
 ```mermaid
 stateDiagram-v2
@@ -287,7 +287,7 @@ sign-in secret into `.dev.vars` the first time).
   one click away in the user menu ("Sign in as a test account"). After a sign-out that tab shows the sign-in page. A
   production build always shows the sign-in page, and offers no test accounts.
 - **The import of a file of items**, in four steps, each its own file in `@inventory/catalog-web` (`packages/catalog/web/src/`), on the page
-  `packages/catalog/web/src/ImportPage.screen.tsx` (the import and its step are in the address, so a refresh lands on the same step):
+  `packages/catalog/web/src/Import/ImportPage.screen.tsx` (the import and its step are in the address, so a refresh lands on the same step):
 
   | Step | File | What it does |
   | --- | --- | --- |

@@ -8,7 +8,6 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./ImportPage": "./src/ImportPage.screen.tsx",
     "./UploadStep": "./src/UploadStep.screen.tsx",
     "./MatchStep": "./src/MatchStep.screen.tsx",
     "./ReviewStep": "./src/ReviewStep.screen.tsx",
