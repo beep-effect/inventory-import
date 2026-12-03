@@ -12,12 +12,13 @@ import * as R from "effect/Record"
 
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
-import { byCode, signUpClosed, tooManyAttempts } from "./AuthWords.data.ts"
+import { byCode, signInAsRefused, signUpClosed, tooManyAttempts } from "./AuthWords.data.ts"
 import { AuthStep } from "./values/AuthStep.value.ts"
 
 /** Said, by the step asked, of a refusal with no code the app knows. */
 const notDone = AuthStep.match({
   "sign-in": () => "You were not signed in. Try again.",
+  "sign-in-as": () => signInAsRefused,
   "sign-up": () => "The account was not made. Try again.",
   "sign-out": () => "You were not signed out. Try again.",
   "create-organization": () => "The organization was not made. Try again.",
@@ -25,8 +26,8 @@ const notDone = AuthStep.match({
 })
 
 /**
- * The person's sentence for a Better Auth refusal: too many attempts first, then the sentence for its code, then a
- * session that ended (outside the sign-in page), a closed sign-up, no answer at all, and last what did not happen.
+ * The person's sentence for a Better Auth refusal: too many attempts first, then a test account the menu could not
+ * sign in as, then the sentence for its code, then a session that ended (outside the sign-in page), a closed sign-up, no answer at all, and last what did not happen.
  *
  * @example authSentence({ refused, step: "sign-in" }) // "The email or password is wrong. Check both, then sign in again."
  */
@@ -38,6 +39,9 @@ export const authSentence = ({
   readonly step: AuthStep
 }): string => {
   if (O.contains(refused.status, 429)) return tooManyAttempts
+  // A test account the menu could not sign in as has its own sentence, whatever the code: the person typed nothing to
+  // check. With no answer at all, the connection is what to check.
+  if (AuthStep.is["sign-in-as"](step) && O.isSome(refused.status)) return signInAsRefused
   // A code the app has a sentence for; no code, or one it does not know, is said by the status, then by the step.
   const known = O.flatMap(refused.code, (code) => R.get(byCode, code))
   if (O.isSome(known)) return known.value
