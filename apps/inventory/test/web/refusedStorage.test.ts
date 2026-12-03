@@ -15,7 +15,7 @@ import { vi } from "vitest"
 
 import { throwInTest } from "@beep/test-throw"
 
-import { sessionEnded, signedOutHere, wasSignedIn } from "@inventory/access-web/Session"
+import { sessionEnded, signedOutHere, wasSignedIn } from "@inventory/access-web/Session/Session.browser"
 import { theme } from "@inventory/ui/Theme.atoms"
 
 const refused = (): never => throwInTest(new DOMException("The operation is insecure.", "SecurityError"))

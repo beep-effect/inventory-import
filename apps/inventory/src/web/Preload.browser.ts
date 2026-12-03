@@ -51,7 +51,7 @@ const pageCode: {
     : path === "/activity"
       ? [() => import("@/pages/ActivityPage.screen")]
       : path === "/people"
-        ? [() => import("@inventory/access-web/People")]
+        ? [() => import("@inventory/access-web/People/PeoplePage.screen")]
         : importCode(step)
 )
 

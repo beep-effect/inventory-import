@@ -47,7 +47,7 @@ only pages that exist) and `ThemeToggle`. The shared screen pieces are in `packa
 from: in `packages/catalog/web/src`, `ItemsPage.screen.tsx` (a list the server pages, with search and the assistant),
 `ItemEditor.screen.tsx` (an optimistic edit) and the import's four steps (`UploadStep.screen.tsx`,
 `MatchStep.screen.tsx`, `ReviewStep.screen.tsx`, `ResultStep.screen.tsx`, put together by `ImportPage.screen.tsx`);
-in `packages/access/web/src`, `People.screen.tsx`; in `src/web/pages`, `ActivityPage.screen.tsx`.
+in `packages/access/web/src`, `People/PeoplePage.screen.tsx` (its table's cells in `People/PeopleTable.component.tsx`, its columns in `People/PeopleTable.atoms.ts`); in `src/web/pages`, `ActivityPage.screen.tsx`.
 `@inventory/review` (`packages/review`) holds the review grid and the one-decision-at-a-time queue for a phone: use it before
 writing anything similar.
 The upload's atoms (`startUpload`, `uploadState`, `cancelUpload` in `packages/catalog/web/src/Upload.atoms.ts`) read

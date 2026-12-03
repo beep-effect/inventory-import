@@ -48,7 +48,7 @@ browser ── cookie inventory.session_token ──> Worker
   organization picker at the top of the sidebar switches with the plugin's `set-active`, which checks membership
   on the server. A refused switch
   clears the active organization (Better Auth's behaviour); the person then acts in their earliest one.
-- **The browser** (`@inventory/access-web/Session`, set up by the app's `src/web/lib/Actor.atoms.ts`) asks once per page load: `GET /api/v1/identity/session` answers status,
+- **The browser** (`@inventory/access-web/Session/Session.atoms`, set up through `Session/Session.runtime` by the app's `src/web/lib/Actor.atoms.ts`) asks once per page load: `GET /api/v1/identity/session` answers status,
   email, actor, organizations and the sign-in features, held by the `session` atom (never asked again on its own).
   At the first read, the atom starts loading the shared session decoder on the installed page runtime alongside the
   request. The decoder reads the response text through the session contract. A signed-out visit logs no failed request.
@@ -178,7 +178,7 @@ whatever headers it sends.
 ## Not done
 
 - No email: no verification, password reset or invitation links (each needs an email provider). An admin adds a
-  person who has already signed up, by their email, on the People page (`@inventory/access-web/People`); someone with
+  person who has already signed up, by their email, on the People page (`@inventory/access-web/People/PeoplePage.screen`); someone with
   no account yet cannot be invited.
 - No second factor, passkeys or social sign-in, and no list of sessions a person can see and end. The write-up's
   "To make this production-ready" says why, and what would come first.

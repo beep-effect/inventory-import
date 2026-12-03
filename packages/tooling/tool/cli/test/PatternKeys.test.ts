@@ -86,7 +86,7 @@ const oneFile = ({
 }) =>
   `err: ${place}  "${key}": "${target}" names one file: a UI package exports one pattern key for each kind it opens. Instead, ${advice}`
 
-const webOpens = "state, rules, screen, atoms, runtime, data, component"
+const webOpens = "value, state, rules, screen, atoms, runtime, data, component, browser"
 
 describe("laws pattern-keys", () => {
   it.effect(
@@ -156,8 +156,8 @@ describe("laws pattern-keys", () => {
         {
           "package.json": root,
           ...webPackage({
-            // A value stays closed in a slice's web package (2026-11-30).
-            "./*.value": "./src/*.value.ts",
+            // A hook stays closed in a slice's web package (2026-11-30; value and browser opened at step 11).
+            "./*.hook": "./src/*.hook.ts",
             // The pilot's key with the maker's old `.ts` target.
             "./*.component": "./src/*.component.ts",
             "./*.atoms": { import: "./src/*.atoms.ts" }
@@ -174,7 +174,7 @@ describe("laws pattern-keys", () => {
       expect(said).toEqual([
         broken,
         `err: packages/client/package.json:8  "./*.value" is not the pattern key of a kind a client package opens (schema, rules, atoms, runtime, browser; Kinds.schema.ts, exportedBy): write "./*.<kind>" for one of them, or take the key out`,
-        `err: ${webManifest}:10  "./*.value" is not the pattern key of a kind a web package opens (${webOpens}; Kinds.schema.ts, exportedBy): write "./*.<kind>" for one of them, or take the key out`,
+        `err: ${webManifest}:10  "./*.hook" is not the pattern key of a kind a web package opens (${webOpens}; Kinds.schema.ts, exportedBy): write "./*.<kind>" for one of them, or take the key out`,
         `err: ${webManifest}:11  "./*.component": "./src/*.component.ts" is not the target the registry writes for that kind: write "./*.component": "./src/*.component.tsx" (patternKey, Kinds.schema.ts)`,
         `err: ${webManifest}:12  "./*.atoms" has a target that is not one path (a conditional export): a UI package's key names its kind's files, as "./*.component": "./src/*.component.tsx"`
       ])

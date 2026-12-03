@@ -26,6 +26,7 @@ import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { loadChunk } from "@inventory/client/Chunk.browser"
 import type { FileMoved } from "@inventory/client/File.browser"
 import { fileBytes } from "@inventory/client/File.browser"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { ReaderProgress } from "../protocol.ts"
 
@@ -246,8 +247,11 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
   const { file } = input
   const metadata = { name: file.name, size: file.size }
   const { name: fileName, size } = yield* S.decodeEffect(FileMetadata)(metadata).pipe(
-    Effect.catch((error) =>
-      metadata.size === 0 ? Effect.fail(fileProblem.emptyFile({ fileName: metadata.name })) : Effect.die(error)
+    // A browser's File has a name and a whole count of bytes: only an empty one is refused, and is the file's problem.
+    Effect.catchTag("SchemaError", () =>
+      metadata.size === 0
+        ? Effect.fail(fileProblem.emptyFile({ fileName: metadata.name }))
+        : Effect.die(Invariant.make({ message: "The browser's file name and size did not read" }))
     )
   )
   if (ByteSize.isGreaterThan(size, ByteSize.bytes(maxFileBytes.csv))) {

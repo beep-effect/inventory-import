@@ -95,3 +95,21 @@ first-parent line that reaches `857877c6`.
 - **The verdict**: the step does not pass. Over the 50 merges after the landing merge, one conflicted in a generated
   test and three in pages of `docs/`, and the plans conflicted 18 times after them. The row stays `doing`. The fixes
   proposed are in the close-out pull request's body; none is built, since each changes a rule.
+
+# What was decided, 2026-12-03
+
+Benjamin answered the three questions above the same day (each recommendation, through the orchestrator's dialog):
+
+- [Plans](../../../explorations/merge-conflicts/decisions/2026-12-03-plan-law-against-main.md): the plan law is
+  compared with main. A row of a plan already on main changes only in its status cell, rows may be added, and no line
+  of its prose is changed or added; a branch whose changed files are all Markdown is not compared, so a plan's owner
+  still reshapes it. Step 11.
+- [The two one-off causes](../../../explorations/merge-conflicts/decisions/2026-12-03-laws-page-sorted-and-no-tracked-ignored-file.md):
+  `docs/laws.md`'s list of laws in name order, held by `docs:check` (step 12), and no tracked file that `.gitignore`
+  names (step 13).
+- [Research 01](../../../explorations/merge-conflicts/decisions/2026-12-03-census-reproduces-research-01.md): the SPEC
+  item is ticked with its two differences named.
+
+Steps 11 to 13 are a pull request each, and none of them changes `PLAN.md`: the pull request that closes them marks
+them done. **Step 7 stays `doing` until a fresh count passes**: `bun run beep conflicts census --after <the last of
+the three merges> --limit 50`, run once 50 merges have landed after it.

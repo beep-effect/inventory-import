@@ -1,6 +1,6 @@
 # Effect module index: testing
 
-Generated from effect 4.1.7 by `bun run beep effect-idioms index --write`. Do not edit by hand.
+Generated from effect 4.2.0 by `bun run beep effect-idioms index --write`. Do not edit by hand.
 
 | Module | Summary | Repo home |
 | --- | --- | --- |
@@ -14,3 +14,4 @@ Generated from effect 4.1.7 by `bun run beep effect-idioms index --write`. Do no
 | `effect/testing/TestClock` | Controllable `Clock` service for tests. |  |
 | `effect/testing/TestConsole` | Provides a test implementation of the Effect `Console` service. |  |
 | `effect/testing/TestSchema` | Provides helpers for testing Schema behavior. |  |
+| `effect/testing/TestTerminal` | Provides scripted terminal input and captures displayed text for tests. |  |

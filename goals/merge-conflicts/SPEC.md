@@ -46,7 +46,9 @@ change to what a law counts. Conflicts between two feature branches in the same 
       order fail `bun run check`.
 - [x] `docs/standards/` holds the sweep standard, and `bun run beep pr open` refuses a second pull request labelled
       `sweep` while one is open.
-- [ ] `bun run beep conflicts census` reproduces research 01's counts on the commit it measured.
+- [x] `bun run beep conflicts census` reproduces research 01's counts on the commit it measured, but two: source and
+      tests 259 (research 01: 253) and bookkeeping only 98 (99), from the rule that sorts a file into its kind
+      ([decision](../../explorations/merge-conflicts/decisions/2026-12-03-census-reproduces-research-01.md)).
 - [ ] Over the 50 merges after step 7 lands, the census reports no merge that conflicted in a log, plan, ledger,
       generated test or root registry only.
 

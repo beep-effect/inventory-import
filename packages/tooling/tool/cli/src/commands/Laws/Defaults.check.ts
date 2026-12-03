@@ -147,7 +147,7 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "Browser Storage.getItem returns null for any missing key; this test twin shares that browser API boundary across all test pages (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/access/web/src/Session.atoms.ts",
+    file: "packages/access/web/src/Session/Session.atoms.ts",
     kinds: ["absence"],
     why: "the browser's own API: window and document are undefined where no page is (Benjamin, 2026-11-26)"
   },

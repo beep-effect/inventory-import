@@ -1,4 +1,4 @@
-// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/identity/test/SchemaStatics.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect 27cb31276e38:packages/foundation/modeling/identity/test/SchemaStatics.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { preserve } from "../src/internal/schemaStatics.ts";
 import { $SchemaId } from "@beep/identity/packages";
 import { it } from "@effect/vitest";
