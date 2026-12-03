@@ -153,7 +153,13 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       yield* plant({ machine: "one", files: [common, keep] })
       yield* plant({
         machine: "two",
-        files: [common, { file: "split.jsonl", bytes: left, from: 0 }, { file: "split.jsonl", bytes: right, from: cut }]
+        files: [
+          common,
+          { file: "embedded.jsonl", bytes: body, from: 0 },
+          ...A.makeBy(12, (n) => ({ file: `embedded-${n}.jsonl`, bytes: bytesOf(`${n}-${secret}`), from: 0 })),
+          { file: "split.jsonl", bytes: left, from: 0 },
+          { file: "split.jsonl", bytes: right, from: cut }
+        ]
       })
       yield* spawner.string(cmd(["rebuild"]))
       const earlier = yield* keys("witness/")
@@ -203,20 +209,27 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       })
       strictEqual(tombstone.by.person, "operator")
       const fp = yield* digest(bytesOf(secret))
-      const byFingerprint = yield* spawner.string(
-        cmd([
-          "erase",
-          "--fingerprint",
-          fp,
-          "--byte-length",
-          String(bytesOf(secret).length),
-          "--reason",
-          "synthetic missed redaction"
-        ])
-      )
+      const fingerprintCommand = cmd([
+        "erase",
+        "--fingerprint",
+        fp,
+        "--byte-length",
+        String(bytesOf(secret).length),
+        "--reason",
+        "synthetic missed redaction"
+      ])
+      const orphan = bytesOf("unscanned boundary")
+      const orphanKey = `evidence/example/two/${run}/segments/${yield* digest(orphan)}.seg`
+      yield* Effect.promise(() => bucket.put(orphanKey, orphan))
+      const inventoryBefore = yield* keys("")
+      assertTrue((yield* spawner.exitCode(fingerprintCommand)) !== 0)
+      const inventoryAfter = yield* keys("")
+      deepStrictEqual(inventoryAfter, inventoryBefore)
+      yield* Effect.promise(() => bucket.delete(orphanKey))
+      const byFingerprint = yield* spawner.string(fingerprintCommand)
       assertTrue(Str.includes("Erase complete")(byFingerprint))
       const remaining = yield* keys("evidence/")
-      for (const piece of [left, right]) {
+      for (const piece of [left, right, body]) {
         const hash = yield* digest(piece)
         assertTrue(!A.contains(remaining, `evidence/example/two/${run}/segments/${hash}.seg`))
       }

@@ -93,7 +93,7 @@ export const eraseHandlers = (env: IngestBindings) => {
     HttpApiError.InternalServerError
   > {
     const object = yield* read(journal)
-    if (O.isNone(object) || object.value.customMetadata?.state === "complete") return O.none()
+    if (O.isNone(object) || object.value.customMetadata?.state === "Complete") return O.none()
     const batch = yield* textOf(object.value).pipe(Effect.flatMap(S.decodeEffect(json)), Effect.mapError(failed))
     if (yield* head(`erase/complete/${batch.operation}`).pipe(Effect.map(O.isSome))) return O.none()
     return O.some({ batch, object: object.value })
@@ -179,7 +179,7 @@ export const eraseHandlers = (env: IngestBindings) => {
             try: () =>
               bucket.put(journal, encoded, {
                 onlyIf,
-                customMetadata: { state: "active", operation: payload.operation }
+                customMetadata: { state: "Active", operation: payload.operation }
               }),
             catch: failed
           })
@@ -192,13 +192,17 @@ export const eraseHandlers = (env: IngestBindings) => {
           params,
           request
         }): Effect.fn.Return<
-          void,
+          boolean,
           HttpApiError.Unauthorized | HttpApiError.InternalServerError | HttpApiError.Conflict
         > {
           const by = yield* operator(request.headers.authorization)
           const { batch, object } = yield* load(params.operation)
-          if (yield* head(`erase/tombstones/${batch.operation}`).pipe(Effect.map(O.isSome))) return
-          for (const edit of batch.edits) {
+          if (yield* head(`erase/tombstones/${batch.operation}`).pipe(Effect.map(O.isSome))) return true
+          const progressKey = `erase/progress/${batch.operation}`
+          const progress = yield* read(progressKey)
+          const first = O.isSome(progress) ? yield* textOf(progress.value).pipe(Effect.map(Number)) : 0
+          const edits = A.take(A.drop(batch.edits, first), 12)
+          for (const edit of edits) {
             const retained = O.fromUndefinedOr(edit.retained)
             const old = yield* read(edit.key)
             if (O.isSome(retained)) {
@@ -228,6 +232,12 @@ export const eraseHandlers = (env: IngestBindings) => {
               yield* drop(edit.key)
             }
           }
+          const next = first + edits.length
+          if (next < batch.edits.length) {
+            const onlyIf = O.isSome(progress) ? { etagMatches: progress.value.etag } : { etagDoesNotMatch: "*" }
+            yield* Effect.tryPromise({ try: () => bucket.put(progressKey, String(next), { onlyIf }), catch: failed })
+            return false
+          }
           const tombstone = Tombstone.make({
             erased: batch.erased,
             reason: batch.reason,
@@ -237,6 +247,7 @@ export const eraseHandlers = (env: IngestBindings) => {
           })
           const encoded = yield* S.encodeEffect(S.fromJsonString(Tombstone))(tombstone).pipe(Effect.mapError(failed))
           yield* put({ key: `erase/tombstones/${batch.operation}`, text: encoded })
+          return true
         })
       )
       .handle(
@@ -281,7 +292,7 @@ export const eraseHandlers = (env: IngestBindings) => {
             try: () =>
               bucket.put(journal, batch.operation, {
                 onlyIf: { etagMatches: object.etag },
-                customMetadata: { state: "complete" }
+                customMetadata: { state: "Complete" }
               }),
             catch: failed
           })

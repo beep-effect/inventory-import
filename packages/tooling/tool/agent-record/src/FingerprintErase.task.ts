@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 import type * as Digest from "effect/crypto/Digest"
 
 import { TextSetting } from "@beep/agent-record-model/Common"
@@ -33,9 +34,9 @@ interface Range {
   readonly object: LocalEvidence
 }
 const byOffset = Order.mapInput(Num.Order, (range: Range) => range.from)
-const incomplete = () =>
+const incomplete = (key: string) =>
   RebuildStopped.make({
-    reason: "A capture range is missing or ambiguous. Its boundary could not be scanned. No erase started."
+    reason: `A capture range is missing or ambiguous at ${key}. Its boundary could not be scanned. No erase started.`
   })
 
 /** Include every physical replica of a matching range without joining different snapshots, people or files. */
@@ -55,13 +56,16 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
     const matches = yield* scanChunks({ target, chunks: [{ bytes, key: object.key }] })
     standalone = HashSet.union(standalone, matches)
   }
+  let referenced = HashSet.empty<string>()
   const ranges: Array<Range> = []
   for (const { sender, run, manifest } of snapshot.captures) {
     const prefix = `evidence/${sender.person}/${sender.machine}/${run}`
     for (const [index, segment] of manifest.segments.entries()) {
+      const key = `${prefix}/segments/${segment.sha256}.seg`
+      referenced = HashSet.add(referenced, key)
       if (!Cursor.guards.Bytes(segment.cursor)) continue
-      const object = HashMap.get(snapshot.objects, `${prefix}/segments/${segment.sha256}.seg`)
-      if (O.isNone(object)) return yield* incomplete()
+      const object = HashMap.get(snapshot.objects, key)
+      if (O.isNone(object)) return yield* incomplete(key)
       const account = segment.writer.account
       const source = A.join(
         A.map(
@@ -88,6 +92,9 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
       })
     }
   }
+  for (const object of HashMap.values(snapshot.objects)) {
+    if (Str.endsWith(object.key, ".seg") && !HashSet.has(referenced, object.key)) return yield* incomplete(object.key)
+  }
   let joined = HashSet.empty<string>()
   for (const group of R.values(A.groupBy(ranges, (range) => range.source))) {
     let prior: Range | undefined
@@ -95,8 +102,9 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
     const aliases = A.groupBy(group, (range): string => `${range.from}:${range.to}:${range.object.digest}`)
     const ordered = A.sort(A.map(R.values(aliases), A.headNonEmpty), byOffset)
     for (const range of ordered) {
-      if (range.from !== (prior?.to ?? 0) || range.to < range.from) return yield* incomplete()
+      if (range.from !== (prior?.to ?? 0) || range.to < range.from) return yield* incomplete(range.object.key)
       const bytes = yield* fs.readFile(range.object.path)
+      if (bytes.length !== range.to - range.from) return yield* incomplete(range.object.key)
       const key = `${range.from}:${range.to}:${range.object.digest}`
       // A crossing window needs at most length-1 new bytes and length-1 earlier bytes.
       const boundary = yield* scanChunks({
@@ -128,19 +136,23 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
     const prefix = `evidence/${sender.person}/${sender.machine}/${run}`
     const key = `${prefix}/manifest.json`
     const old = HashMap.get(snapshot.objects, key)
-    if (O.isNone(old)) return yield* incomplete()
+    if (O.isNone(old)) return yield* incomplete(key)
     const retained = A.filter(
       manifest.segments,
       (segment, index) =>
         !HashSet.has(standalone, `${prefix}/segments/${segment.sha256}.seg`) &&
         !HashSet.has(joined, `${prefix}:${index}`)
     )
+    if (HashSet.has(standalone, key) && A.isReadonlyArrayNonEmpty(retained))
+      return yield* RebuildStopped.make({
+        reason: "The fingerprint matches a manifest that also describes surviving evidence. No erase started."
+      })
     if (retained.length === manifest.segments.length) continue
     const kept = HashSet.fromIterable(A.map(retained, (segment) => segment.sha256))
     for (const segment of manifest.segments) {
       if (HashSet.has(kept, segment.sha256)) continue
       const blob = HashMap.get(snapshot.objects, `${prefix}/segments/${segment.sha256}.seg`)
-      if (O.isNone(blob)) return yield* incomplete()
+      if (O.isNone(blob)) return yield* incomplete(key)
       edits = HashMap.set(edits, blob.value.key, EraseEdit.make({ key: blob.value.key, before: blob.value.digest }))
     }
     const replacement =

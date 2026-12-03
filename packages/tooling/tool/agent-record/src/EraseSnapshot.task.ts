@@ -35,9 +35,9 @@ export interface EraseSnapshot {
   readonly captures: ReadonlyArray<StoredCapture>
 }
 
-const stopped = () =>
+const stopped = (location: string) =>
   RebuildStopped.make({
-    reason: "Evidence could not be fully read or decoded. No erase started; coverage is incomplete."
+    reason: `Evidence could not be fully read or decoded at ${location}. No erase started; coverage is incomplete.`
   })
 const manifestJson = S.fromJsonString(Manifest)
 const location = S.Tuple([GitHubLogin, MachineName, RunName, EvidenceFile])
@@ -60,26 +60,30 @@ export const eraseSnapshot = Effect.fn("agents.eraseSnapshot")(function* (
   const captures: Array<StoredCapture> = []
   let cursor: string | undefined
   do {
-    const page = yield* client.list({ query: cursor === undefined ? {} : { cursor } }).pipe(Effect.mapError(stopped))
+    const page = yield* client
+      .list({ query: cursor === undefined ? {} : { cursor } })
+      .pipe(Effect.mapError(() => stopped("the evidence listing")))
     for (const key of page.keys) {
       const [prefix, personPart, machinePart, runPart, ...rest] = Str.split(key, "/")
-      if (prefix !== "evidence") return yield* stopped()
+      if (prefix !== "evidence") return yield* stopped("an unrecognized evidence key")
       const [person, machine, run, file] = yield* S.decodeUnknownEffect(location)([
         personPart,
         machinePart,
         runPart,
         A.join(rest, "/")
-      ]).pipe(Effect.mapError(stopped))
-      const bytes = yield* client.read({ query: { person, machine, run, file } }).pipe(Effect.mapError(stopped))
+      ]).pipe(Effect.mapError(() => stopped("an unrecognized evidence key")))
+      const bytes = yield* client
+        .read({ query: { person, machine, run, file } })
+        .pipe(Effect.mapError(() => stopped(key)))
       const hex = yield* hasher.digestHex(Digest.sha256, bytes)
       const digest = Sha256.make(hex)
-      if (Str.startsWith(file, "segments/") && file !== `segments/${digest}.seg`) return yield* stopped()
+      if (Str.startsWith(file, "segments/") && file !== `segments/${digest}.seg`) return yield* stopped(key)
       const stored = path.join(directory, digest)
       yield* fs.writeFile(stored, bytes)
       objects = HashMap.set(objects, key, { key, path: stored, digest })
       if (file === "manifest.json") {
         const manifest = yield* S.decodeEffect(manifestJson)(new TextDecoder().decode(bytes)).pipe(
-          Effect.mapError(stopped)
+          Effect.mapError(() => stopped(key))
         )
         captures.push({ sender: EvidenceSender.make({ person, machine }), run, manifest })
       }
@@ -89,7 +93,7 @@ export const eraseSnapshot = Effect.fn("agents.eraseSnapshot")(function* (
   for (const capture of captures) {
     const prefix = `evidence/${capture.sender.person}/${capture.sender.machine}/${capture.run}/segments/`
     if (A.some(capture.manifest.segments, (segment) => !HashMap.has(objects, `${prefix}${segment.sha256}.seg`)))
-      return yield* stopped()
+      return yield* stopped(`${prefix} (missing referenced segment)`)
   }
   return { objects, captures }
 })

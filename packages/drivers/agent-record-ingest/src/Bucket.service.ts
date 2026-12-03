@@ -115,7 +115,7 @@ export const bucketLayer = (env: IngestBindings) =>
         const sender = yield* identify(credential)
         const key = evidenceKey({ sender, run, file })
         const journal = yield* Effect.tryPromise({ try: () => env.EVIDENCE.head("erase/current"), catch: failed })
-        if (S.is(S.Literal("active"))(journal?.customMetadata?.state)) {
+        if (S.is(S.Literal("Active"))(journal?.customMetadata?.state)) {
           const complete = yield* Effect.tryPromise({
             try: () => env.EVIDENCE.head(`erase/complete/${journal?.customMetadata?.operation}`),
             catch: failed

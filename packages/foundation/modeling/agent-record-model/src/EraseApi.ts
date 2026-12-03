@@ -78,7 +78,11 @@ const errors = [HttpApiError.Unauthorized, HttpApiError.Conflict, HttpApiError.I
 export const eraseGroup = HttpApiGroup.make("erase").add(
   HttpApiEndpoint.get("status", "/erase", { success: EraseStatus, error: errors }),
   HttpApiEndpoint.post("start", "/erase", { payload: EraseBatch, error: errors }),
-  HttpApiEndpoint.post("apply", "/erase/:operation/apply", { params: { operation: Sha256 }, error: errors }),
+  HttpApiEndpoint.post("apply", "/erase/:operation/apply", {
+    params: { operation: Sha256 },
+    success: S.Boolean,
+    error: errors
+  }),
   HttpApiEndpoint.post("finish", "/erase/:operation/finish", {
     params: { operation: Sha256 },
     query: { generation: S.String.check(S.isUUID(4)) },

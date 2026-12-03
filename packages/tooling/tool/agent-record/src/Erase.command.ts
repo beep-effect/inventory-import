@@ -165,9 +165,12 @@ const runErase = Effect.fn("agents.erase")(function* (input: {
         Effect.mapError(() => stop("Could not confirm the erase journal. Rerun the same command to check its state."))
       )
   }
-  yield* client
-    .apply({ params: { operation } })
-    .pipe(Effect.mapError(() => stop("Could not confirm the evidence edits. Rerun this erase to resume.")))
+  let applied = false
+  while (!applied) {
+    applied = yield* client
+      .apply({ params: { operation } })
+      .pipe(Effect.mapError(() => stop("Could not confirm the evidence edits. Rerun this erase to resume.")))
+  }
   const published = yield* publishSharedRebuild(url)
   yield* client
     .finish({ params: { operation }, query: { generation: published.generation } })
