@@ -12,7 +12,7 @@ interface Env {
   readonly ABUSE_LIMIT: RateLimit
   /**
    * The service binding to the model's Worker (Models.ts), which the stack declares under `bun run dev`,
-   * `bun run dev:alchemy` and deployed. Absent under plain Vite (`bun run --cwd apps/inventory dev`; wrangler.jsonc
+   * `bun run beep infra dev` and deployed. Absent under plain Vite (`bun run --cwd apps/inventory dev`; wrangler.jsonc
    * declares none): the models run in memory there.
    */
   readonly MODEL?: Fetcher
