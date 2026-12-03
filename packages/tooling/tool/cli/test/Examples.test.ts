@@ -210,6 +210,25 @@ describe("docs examples", () => {
   )
 
   it.effect(
+    "replaces obsolete examples with a cacheable empty result for a workspace that runs the task",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const run = ExamplesRun.make({ write: true, only: O.some("packages/a") })
+      const result = yield* inTree(
+        {
+          ...tree("export const a = 1\n"),
+          "packages/a/package.json": json({
+            name: "@x/a",
+            scripts: { "examples:write": "beep-cli docs examples --write --package ." }
+          }),
+          "packages/a/test/doc-examples/a.test.ts": "// obsolete\n"
+        },
+        writing(run)
+      )
+      expect(result.files).toEqual(["packages/a/test/doc-examples/empty.txt"])
+    })
+  )
+
+  it.effect(
     "without --write says what is missing, and refuses a fence it cannot make a test",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const missing = yield* inTree(tree(passing), writing(ExamplesRun.make({ write: false, only: O.none() })))
