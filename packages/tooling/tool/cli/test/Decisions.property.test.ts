@@ -16,6 +16,7 @@ import {
   ChoiceKey,
   ChoiceRow,
   ChoiceText,
+  ConfirmedDecisions,
   Decision,
   DecisionId,
   DecisionReference,
@@ -43,6 +44,7 @@ import { MainBase } from "../src/commands/Docs/AgainstMain.schema.ts"
 
 describe("the decisions' schemas", () => {
   it("generate only valid values", () => {
+    new TestSchema.Asserts(ConfirmedDecisions).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DecisionId).arbitrary().verifyGeneration()
     new TestSchema.Asserts(PartName).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DecisionReference).arbitrary().verifyGeneration()

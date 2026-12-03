@@ -148,7 +148,7 @@ const boundValuesFit = (values: number): Effect.Effect<void, D1Error> =>
  *
  * **Example** (A write built with Drizzle, in one batch with a hand-written one)
  *
- * ```ts
+ * ```ts broken
  * import { D1, NoRows } from "@beep/d1/D1"
  * import { Drizzle } from "@beep/d1/Drizzle"
  *

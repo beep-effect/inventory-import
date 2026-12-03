@@ -1,6 +1,6 @@
 ---
 name: documentation
-description: Write or change a doc block, an example or a comment in this repository's TypeScript to its documentation standard - the block's layout (lead, When to use, Details, Gotchas, titled examples, four tags), a dual's shared and per-overload blocks, a schema's lead taken from its annotation, the thirteen categories and their tests, `ts` and `ts check` fences, and comments with no date, name, path or step. Use when writing or reviewing JSDoc, @category tags, code examples in comments, or line comments.
+description: Write or change a doc block, an example or a comment in this repository's TypeScript to its documentation standard - the block's layout (lead, When to use, Details, Gotchas, titled examples, four tags), a dual's shared and per-overload blocks, a schema's lead taken from its annotation, the thirteen categories and their tests, `ts`, `ts check` and `ts broken` fences, and comments with no date, name, path or step. Use when writing or reviewing JSDoc, @category tags, code examples in comments, or line comments.
 ---
 
 # Documentation
@@ -136,12 +136,17 @@ export class ConfirmStillSaving extends Domain.Rejection(
 ) {}
 ```
 
-## 4. Examples: `ts` runs, `ts check` only type-checks
+## 4. Examples and their fence marks
 
 An example is `**Example** (Title)` over one fence. A `ts` fence is type-checked and run as a test; a `// =>` line
 after an expression is its expected value. Its imports follow `docs/standards/effect-imports.md`, and the package's
 own code comes by its published path (`@inventory/catalog-domain/Words.rules`). It holds no `try` or `throw`. Keep an
 example only when it shows what the signature does not; a one-line call that teaches nothing is left out.
+
+The test tier runs the generated `ts` examples. An existing example that fails carries `ts broken` on the fence
+until fixed. The runner skips it. `bun run beep laws unrun-examples` checks `ts broken` and `ts check` separately
+for each file. Fixing a broken fence gives the file no additional service allowance. The migration takes the broken
+count to zero, after which the law refuses the mark.
 
 A fence whose code needs a service a test cannot give (D1, a signed-in session, a model) opens as `ts check`: it is
 type-checked, not run, and counted. `StageUpload` (`Import/StageUpload.port.ts`) is the hosted catalog's staging
