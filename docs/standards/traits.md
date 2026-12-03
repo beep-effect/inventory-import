@@ -65,8 +65,9 @@ trait's file, a decision file that names it in `explorations/traits/decisions/`,
 `derive_trait` may be called with `approved` unset to test a draft for overlap with the stored traits; it is never
 called with `approved: true`. A sub-agent or a headless run hands the draft up under **Needs Benjamin**
 ([decision](../../explorations/traits/decisions/2026-12-03-a-trait-is-saved-by-dialog.md)). A new trait is held to the
-bar the first five met before it is trusted: of the files known to break it, three in four found; at most one finding
-in four wrong; two runs alike ([decision](../../explorations/traits/decisions/2026-12-03-pass-bar.md)).
+bar the first five met before it is trusted: of the files known to break it, at least three in four flagged; at most one
+violation finding in four wrong on a hand check; a second run agreeing on at least nine chunks in ten; inconclusives
+counted apart ([decision](../../explorations/traits/decisions/2026-12-03-pass-bar.md)).
 
 ## The check
 
@@ -74,18 +75,32 @@ in four wrong; two runs alike ([decision](../../explorations/traits/decisions/20
 pins). There is no command: a check runs when an agent calls the tool.
 
 - **Where it is set up.** `.mcp.json` for Claude Code and `.codex/config.toml` for Codex start
-  `node_modules/.bin/traits` from the repository's root, on the node the repository pins. The skill is
+  the package's server file, `node_modules/traits/dist/main.js`, from the repository's root, on the node the repository pins. The skill is
   `.agents/skills/traits`, linked for both.
-- **Its configuration** is the root `traits.ts`: the decision model, and the files never read (`.repos`, `.claude`,
-  scratch folders, built files and the vendored kit; git-ignored files are left out by Traits itself).
+- **Its configuration** is the root `traits.ts`: the decision model, the language model, and `excludes`, the files
+  a check should never read (`.repos`, `.claude`, scratch folders, built files, generated files and the vendored
+  kit).
+- **`excludes` is not applied yet.** Traits 0.5.17 hands the list to Effect's `FileSystem.glob` as an `exclude`
+  option, and Effect 4.2.0's glob has no such option, so the list is dropped without a word. Only git-ignored files
+  are left out, by Traits itself. A copy of a file known to break a trait, put in the kit's `hooks` folder, was
+  judged and found ([setup notes](../../goals/traits/history/2026-12-03-setup.md)). So an `include` never covers
+  the vendored kit (`packages/foundation/ui-system/ui/src/components` and `hooks`, and each package with a
+  `vendor.json`), a `generated` folder or `.claude/`: name the files you changed, never a folder above them
+  ([decision](../../explorations/traits/decisions/2026-12-03-excludes-not-applied-said-and-shipped.md)).
+- **The language model** is `openai/gpt-6.1-sol` at low reasoning effort, the setup guide's default, on the same
+  key. Only `derive_trait` calls it, the overlap test of TR-5 included; `check_traits` never does.
 - **The model** is `perplexity/pplx-decider-v1.2`, named by its version, because it gives the same answer on every
   call. The setup guide's default, `~typesafe/jev-latest`, does not: one identical request ten times gave a violation
   probability from 0.49 to 0.70. Never return to it because a guide or an update suggests it
   ([decision](../../explorations/traits/decisions/2026-12-03-decision-model-is-pplx-decider.md)).
 - **The key** is a 1Password reference in the server's entry, turned into the key by `op run` for that process only.
   Nothing is written to a file ([decision](../../explorations/traits/decisions/2026-12-03-existing-key-standing.md)).
-- **What starting costs.** The server runs `bun install --frozen-lockfile` in the checkout before it starts; with
-  nothing to install it answered in two to six seconds (goals/traits, PLAN.md).
+- **What starting costs.** It answered `tools/list` in 1.3 s on each of three starts. The entries start the server
+  file, not the package's launcher `node_modules/.bin/traits`: the launcher runs `bun install --frozen-lockfile` in
+  the checkout before every start (2.2 s to 6.4 s), the root's `prepare` included and the key in that process
+  ([decision](../../explorations/traits/decisions/2026-12-03-server-starts-without-the-launcher.md),
+  [setup notes](../../goals/traits/history/2026-12-03-setup.md)). An upgrade of `traits` re-checks that path. A new
+  worktree needs `bun install` once before the server can start in it.
 - **Its database**, `.agents/traits/traits.sqlite`, is git-ignored.
 
 ## What it cannot see
@@ -94,5 +109,7 @@ pins). There is no command: a check runs when an agent calls the tool.
   piece by piece.
 - It judges what the file shows. Whether a schema exists elsewhere, or what another file imports, it does not know.
 - On the 24 files it was tried on, 30 of 32 findings were true, one wrong and one arguable; one of the ten files
-  known to break a trait was not found. Those are two sub-agents' readings of a small sample
-  ([research 04](../../explorations/traits/research/04-the-five-traits.md)).
+  known to break a trait was not found. One sub-agent judged every finding and nobody checked its
+  verdicts; the file not found is one whose label two sub-agents did not agree on. It is a small sample
+  ([research 03](../../explorations/traits/research/03-why-the-trial-missed.md),
+  [research 04](../../explorations/traits/research/04-the-five-traits.md)).

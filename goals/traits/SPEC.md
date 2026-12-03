@@ -2,7 +2,7 @@
 type: Goal
 title: "traits"
 description: Traits set up in one pull request as the advisory judge of five crispen rules no law can decide, on a decision model that answers the same every call, for Claude Code and Codex.
-status: done
+status: active
 from: explorations/traits
 ---
 
@@ -55,12 +55,11 @@ from `effect-first-development` or `schema-first-development`; an edit to those 
       passes.
 - [x] One `check_traits` call on `packages/review/src/Draft/values/Counts.value.ts` was made in a Claude Code session
       and one in a Codex session; the pull request quotes what each returned.
-- [x] The time the server takes to start, its `bun install --frozen-lockfile` included, is written down: 2.2 s to
-      6.4 s ([history](history/2026-12-03-setup.md); a plan on `main` takes no new prose from a code branch).
+- [ ] The time the server takes to start, its `bun install --frozen-lockfile` included, is written in PLAN.md.
 
 ## Decisions
 
-All in [the exploration's `decisions/`](../../explorations/traits/decisions/), 24 files, all answered;
+All in [the exploration's `decisions/`](../../explorations/traits/decisions/), 27 files, all answered;
 `bun run beep decisions list explorations/traits` prints them. The ones this goal builds on:
 
 - [a trait holds only a rule no law can decide](../../explorations/traits/decisions/2026-12-03-judgement-rules-only.md)

@@ -32,7 +32,7 @@
       "command": "sh",
       "args": [
         "-c",
-        "cd \"$(git rev-parse --show-toplevel)\" && PATH=\"$HOME/.local/share/mise/shims:$PATH\" exec op run -- node_modules/.bin/traits"
+        "cd \"$(git rev-parse --show-toplevel)\" && PATH=\"$HOME/.local/share/mise/shims:$PATH\" exec op run -- node node_modules/traits/dist/main.js"
       ],
       "env": {
         "OPENROUTER_API_KEY": "op://BEEP_SECRETS/BEEP_SECRETS/AI_OPENROUTER_API_KEY"

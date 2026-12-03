@@ -36,5 +36,9 @@ These rules win over the upstream skill (`explorations/traits/decisions/`):
   trait (`2026-12-03-judgement-rules-only.md`).
 - **In a trait file, quote `subject` and `purpose`.** A colon in an unquoted value stops the file from parsing, and
   the server then refuses every read until it is repaired.
-- **A failed check is not a clean one.** If the server did not start (no 1Password session, no network), say "traits
-  not checked" in the hand-back; never write that the files passed.
+- **Name files, never a folder.** Traits 0.5.17 does not apply the `excludes` of `traits.ts` (Effect 4.2.0's glob
+  drops the option), so an `include` that covers the vendored kit, a `generated` folder or `.claude/` gets them
+  judged. Pass the paths of the files you changed.
+- **A failed check is not a clean one.** If the server did not start (no `node_modules` in a new worktree before
+  `bun install`, no 1Password session, no network), say "traits not checked" in the hand-back; never write that the
+  files passed.

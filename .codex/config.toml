@@ -22,12 +22,12 @@ args = ["-c", "cd \"$(git rev-parse --show-toplevel)\" && exec node_modules/.bin
 env = { FALLOW_TELEMETRY_DISABLED = "1", FALLOW_UPDATE_CHECK = "off" }
 disabled_tools = ["fix_apply", "submit_feedback"]
 
-# The Traits server (goals/traits): the binary of the version the root catalog pins, started from the repository's root
+# The Traits server (goals/traits): the server file of the version the root catalog pins, started from the repository's root
 # on the node the repository pins. `op run` turns the key's reference into the key for this process only; nothing is
 # written to a file. Its rules are .agents/traits/, its configuration the root traits.ts.
 [mcp_servers.traits]
 command = "sh"
-args = ["-c", "cd \"$(git rev-parse --show-toplevel)\" && PATH=\"$HOME/.local/share/mise/shims:$PATH\" exec op run -- node_modules/.bin/traits"]
+args = ["-c", "cd \"$(git rev-parse --show-toplevel)\" && PATH=\"$HOME/.local/share/mise/shims:$PATH\" exec op run -- node node_modules/traits/dist/main.js"]
 env = { OPENROUTER_API_KEY = "op://BEEP_SECRETS/BEEP_SECRETS/AI_OPENROUTER_API_KEY" }
 
 # Skills live in .agents/skills (linked into .claude/skills and .codex/skills); each is switched on by name, as in

@@ -399,7 +399,7 @@
         "@beep/identity": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
-        "@effect/ai-openrouter": "4.2.0",
+        "@effect/ai-openrouter": "catalog:",
         "effect": "catalog:",
       },
       "devDependencies": {
