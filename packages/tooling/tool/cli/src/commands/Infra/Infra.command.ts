@@ -27,6 +27,8 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { CheckFailed } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { emit } from "../../Report.schema.ts"
+import { runTool } from "../../Tool.task.ts"
+import { tools } from "../../Tools.data.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import type { DumpStopped } from "./DatabaseDump.task.ts"
 import { databaseDump } from "./DatabaseDump.task.ts"
@@ -198,10 +200,24 @@ export const infraExportCommand = Command.make(
   ])
 )
 
+/** `infra dev`: the Dev stack on Alchemy's local providers, empty on every start. */
+export const infraDevCommand = Command.make("dev", {}, () => runTool(tools.infraDev)).pipe(
+  Command.withDescription(
+    "The app's Dev stack on Alchemy's local providers (packages/infra/src/InventoryDev.stack.ts), empty on every start; it reaches no account"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep infra dev`",
+      does: "The same stack as `bun run dev`, empty on every start: its state is in memory and it reads no `.dev.vars`. `bun run two-reviewers -- --expect chosen` starts it. What its trial showed is in `goals/alchemy-uptake/PLAN.md`"
+    })
+  ])
+)
+
 /** The `infra` group. */
 export const infraCommand = Command.make("infra").pipe(
   Command.withDescription(
-    "What is deployed: the owner's setup before a first deploy, the guard on a plan, and a dump of a stage's database"
+    "What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally"
   ),
-  Command.withSubcommands([infraSetupCommand, infraPlanCheckCommand, infraExportCommand])
+  Command.withSubcommands([infraSetupCommand, infraPlanCheckCommand, infraExportCommand, infraDevCommand])
 )

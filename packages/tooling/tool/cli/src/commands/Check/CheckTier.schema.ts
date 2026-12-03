@@ -59,3 +59,13 @@ export const tierTasks = CheckTier.match({
     "build"
   ]
 })
+
+/**
+ * The tasks `check proofs` gives turbo: the models' proofs, Verify's search, the fold and a sample of the mutants, as
+ * `bun run proofs` ran them; with `--nightly`, the walks and every mutant too, nothing replayed, as
+ * `bun run proofs:nightly` ran them.
+ *
+ * @example proofsTasks(false) // ["prove", "verify", "fold", "mutants:sample"]
+ */
+export const proofsTasks = (nightly: boolean): ReadonlyArray<string> =>
+  nightly ? ["prove", "verify", "fold", "explore", "mutants", "--force"] : ["prove", "verify", "fold", "mutants:sample"]
