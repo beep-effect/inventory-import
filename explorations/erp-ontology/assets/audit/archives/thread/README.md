@@ -14,4 +14,4 @@ description: Records of earlier foundational-auditor runs of the thin thread, ke
 - `orun-2026-11-22T23:30:00Z` (2026-11-22): the second run, pinned to `a645f59`, with decisions 102 to 106 and 48 quotations. 70
   hypotheses, 11 analysed, 15 proposals; the adversary failed all 15, 13 on the same null-discriminator point. The
   branch moved while it ran, so its pin is stale. Decision 107 makes the audit advisory;
-  [report 15](../../../research/15-audit-findings.md) holds the findings. No run is live under `thread/work`.
+  [report 15](../../../../research/15-audit-findings.md) holds the findings. No run is live under `thread/work`.
