@@ -40,7 +40,7 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 
 ## Packets
 
-Every packet has graduated (ideal-architecture and observability on 2026-11-29). Each stays the home of its research and
+Each packet stays the home of its research and
 its decisions, and each graduated packet's `decisions/` folder keeps taking the decisions its goals ask for.
 
 A decision reaching outside its own packet may name a goal, a numbered step or an exploration in one
@@ -50,6 +50,7 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   packages, shipped with Alchemy. Graduated on 2026-11-29 to eighteen goals, eleven done; every step of its order of
   work has its goal, and the first deploy (`infra`) waits on Benjamin's Cloudflare login. Its DECISIONS.md stays the
   binding architecture log.
+- [ERP taxonomy browser](erp-taxonomy-browser/README.md) (graduated): a FOLIO-style tree and class graph for exploring the ERP vocabulary with Effect UI. The [browser goal](../goals/erp-taxonomy-browser/SPEC.md) follows its signed brief.
 - [erp-ontology](erp-ontology/README.md): a vocabulary for an operations ERP that this repository's records point
   at. Graduated to the goal `erp-vocabulary`, whose thin thread is built; slice 1 is built and merged as the goal
   `party-slice` (pull request 23), and the slices after it are not specified.
