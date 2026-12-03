@@ -7,7 +7,7 @@ import type * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
-import { AccessClient } from "@inventory/access-web/Access"
+import { AccessClient } from "@inventory/access-web/Access.runtime"
 import { provideApi } from "@inventory/client/Api.runtime"
 
 /** A registry owned by the test scope. */

@@ -17,7 +17,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { AddPerson } from "@inventory/access-contract/People/People.payload"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { AccessClient } from "@inventory/access-web/Access"
+import { AccessClient } from "@inventory/access-web/Access.runtime"
 import { AddPersonForm } from "@inventory/access-web/AddPerson"
 import {
   SessionUnreadable,

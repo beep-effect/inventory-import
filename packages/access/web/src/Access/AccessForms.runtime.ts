@@ -17,7 +17,7 @@ import { sayCause, sayError, sayRequestIssue } from "@inventory/client/SayError.
 import type { PathIssue } from "@inventory/form/Form.rules"
 import { makeForms } from "@inventory/form/Form.runtime"
 
-import { $AccessWebId } from "./identity.ts"
+import { $AccessWebId } from "../internal/identity.ts"
 
 const $I = $AccessWebId.create("Forms")
 

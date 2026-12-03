@@ -63,14 +63,14 @@ import {
 import { FieldGroup } from "@inventory/ui/components/field"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 
+import { roleCapabilities, roleWords } from "./Access.data.ts"
+import { reportFormPress } from "./Access/AccessForms.runtime.ts"
 import { addOpen, addPersonForm } from "./AddPerson.form.ts"
 import { actor as signedIn } from "./Session.atoms.ts"
 import type { PersonRow } from "./internal/People.atoms.ts"
 import { changeRole, people, peopleRows, remove, setRole } from "./internal/People.atoms.ts"
-import { reportFormPress } from "./internal/forms.ts"
-import { roleCapabilities, roleWords } from "./internal/roleWords.ts"
 
-const roleChoice = (role: Role): string => `${roleWords(role)}: ${roleCapabilities(role)}`
+const roleChoice = (role: Role): string => `${roleWords[role]}: ${roleCapabilities[role]}`
 
 const roles: ReadonlyArray<{ readonly value: Role; readonly label: string }> = A.map(Role.literals, (value) => ({
   value,
@@ -188,7 +188,7 @@ const peopleColumns = Atom.readable((get): ReadonlyArray<ListColumn<PersonRow>> 
       label: "Role",
       width: O.some(260),
       // Admin, Editor, Viewer: in the order of what each may do, and alphabetical too.
-      value: O.some(({ person }) => roleWords(person.role)),
+      value: O.some(({ person }) => roleWords[person.role]),
       facet: true,
       cell: O.some(({ person, saving }) =>
         admin && O.isSome(person.email) ? (
@@ -210,7 +210,7 @@ const peopleColumns = Atom.readable((get): ReadonlyArray<ListColumn<PersonRow>> 
             ))}
           </NativeSelect>
         ) : (
-          roleWords(person.role)
+          roleWords[person.role]
         )
       )
     },

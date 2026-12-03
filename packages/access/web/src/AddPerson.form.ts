@@ -25,9 +25,10 @@ import { ofMember } from "@inventory/client/Member.atoms"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { Role } from "@inventory/kernel/Role"
 
+import { accessKeys } from "./Access.data.ts"
 import type { AccessApiClient } from "./Access.runtime.ts"
-import { accessApi, accessKeys } from "./Access.runtime.ts"
-import { accessForms } from "./internal/forms.ts"
+import { accessApi } from "./Access.runtime.ts"
+import { accessForms } from "./Access/AccessForms.runtime.ts"
 import { $AccessWebId } from "./internal/identity.ts"
 
 const $I = $AccessWebId.create("AddPerson")

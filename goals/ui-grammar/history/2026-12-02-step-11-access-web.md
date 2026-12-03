@@ -67,3 +67,27 @@ true of main today; what the last builder compares is that each of these stays w
    test lines that read `../src/internal/People.atoms.ts` by a relative path to read it by name
    (`@inventory/access-web/internal/People.atoms`, until part 5 moves it); `bun run imports:fix` wrote them
    (`AddPerson.form.test.ts`, `People.test.ts` twice, `Schemas.property.test.ts`). No ledger line moved.
+2. **Access/.** Git renames: `internal/forms.ts` is `Access/AccessForms.runtime.ts` (`accessForms`, `submitForm`,
+   `reportFormPress`; `FormPressFailed` and the rest private as before; `create("Forms")` unchanged, its identity import
+   now `../internal/identity.ts`) and `internal/pageContext.ts` is `Access/PageContext.runtime.ts` (`withPageContext`,
+   unchanged), a file of its own so the first download's `Session.atoms.ts` still pulls in no form code.
+   `internal/roleWords.ts` is deleted: `roleWords` and `roleCapabilities` are tables in `Access.data.ts`
+   (`{ viewer: "Viewer", ... } as const satisfies Record<Role, string>`, `Role` imported as a type only, so the file
+   has still no import at run time), and each call `roleWords(x)` is `roleWords[x]` (People 3, SignIn 1).
+   `Access.runtime.ts` lost its hand-on `export { accessKeys }`; its 3 readers (`AddPerson.form.ts`,
+   `AuditEvents.screen.tsx`, `internal/People.atoms.ts`) import `Access.data.ts`. The `./Access` key went; its 3
+   readers outside `src` read `@inventory/access-web/Access.runtime` (the app's `lib/Api.runtime.ts`, `test/Fixtures.ts`,
+   `test/Schemas.property.test.ts`, the last added by part 0). Relative lines rewritten inside `src`: 8 files
+   (`AddPerson.form`, `AuditEvents.screen`, `internal/People.atoms`, `internal/firstOrganization` (named in the plan's
+   file list but not in its step 2; missed at first, and the type-check said so), `Session.atoms`, `SignIn.form`,
+   `SignIn.screen`, `People.screen`). Tests read the two runtime files by key
+   (`@inventory/access-web/Access/AccessForms.runtime` in `People`, `AddPerson.form` and `SignIn.form` tests,
+   `.../Access/PageContext.runtime` in `SignIn.form`). `beep.modules` is `["Access"]`.
+
+   Lines fallen: block-files 4 (`Access.runtime.ts`, `internal/forms.ts`, `internal/pageContext.ts`,
+   `internal/roleWords.ts`; 16 to 12); words `internal/roleWords.ts` 1 (2 to 1); pattern-keys `Access.runtime.ts` 1
+   (7 to 6). Proven by breaking once: `roleWords.viewer` spelled `Viewers`, 2 People tests failed. Nothing tested
+   `roleCapabilities`, so `People.test.ts` gained three lines: the admin's role box says "Viewer: can look", "Editor:
+   can import" and "Admin: can manage people"; with `editor` spelled `may import`, that test failed (1 of 7). (A first
+   break, `can imports`, passed: the expected text is a part of it.) Run after the part: the 15 laws of the plan, the
+   access-web (196), catalog-web (619) and app (48 files) tests, `check:changed`.

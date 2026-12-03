@@ -16,8 +16,6 @@ import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 
 import { $AccessWebId } from "./internal/identity.ts"
 
-export { accessKeys } from "./Access.data.ts"
-
 const $I = $AccessWebId.create("Access")
 
 /**

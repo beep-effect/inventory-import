@@ -22,7 +22,8 @@ import type { ListColumn } from "@inventory/ui/ListTable.component"
 import { ListTable } from "@inventory/ui/ListTable.component"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 
-import { accessApi, accessKeys } from "./Access.runtime.ts"
+import { accessKeys } from "./Access.data.ts"
+import { accessApi } from "./Access.runtime.ts"
 
 type AuditEvent = AuditTrail[number]
 

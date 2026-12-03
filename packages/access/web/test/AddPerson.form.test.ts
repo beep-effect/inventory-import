@@ -37,6 +37,7 @@ import { AddPerson, AddPersonOutcome } from "@inventory/access-contract/People/P
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import type { AddPersonForm } from "@inventory/access-web/AddPerson"
 import { addOpen, addPersonForm, emailMissing, emailRefused, roleRefused } from "@inventory/access-web/AddPerson"
 import { auditEvents } from "@inventory/access-web/AuditEvents"
@@ -53,7 +54,6 @@ import { ActivityId, MemberId, OrganizationId, TraceId, referenceHeader } from "
 import { Invariant } from "@inventory/kernel/Invariant"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { submitForm } from "../src/internal/forms.ts"
 import { accessRegistry, mount } from "./Fixtures.ts"
 
 const success = vi.hoisted(() => vi.fn())

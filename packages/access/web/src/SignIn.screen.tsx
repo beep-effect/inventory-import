@@ -31,12 +31,12 @@ import { Input } from "@inventory/ui/components/input"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { Spinner } from "@inventory/ui/components/spinner"
 
+import { roleWords } from "./Access.data.ts"
+import { reportFormPress } from "./Access/AccessForms.runtime.ts"
+import { withPageContext } from "./Access/PageContext.runtime.ts"
 import { ShownForm, shortestPassword, signInForm, signUpForm } from "./SignIn.form.ts"
 import { authSentence } from "./internal/authWords.ts"
 import { createOrganization } from "./internal/firstOrganization.ts"
-import { reportFormPress } from "./internal/forms.ts"
-import { withPageContext } from "./internal/pageContext.ts"
-import { roleWords } from "./internal/roleWords.ts"
 
 /** Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. */
 const preloadAuth = Atom.fn((_: void) =>
@@ -47,7 +47,7 @@ const preloadAuth = Atom.fn((_: void) =>
 
 /** Where the account belongs, and as what: one line per organization ("Admin, Example Works (test)"). */
 const membershipsOf = (account: TestAccount) =>
-  A.map(account.memberships, (membership) => `${roleWords(membership.role)}, ${membership.organizationName}`)
+  A.map(account.memberships, (membership) => `${roleWords[membership.role]}, ${membership.organizationName}`)
 
 /** Which of the page's two forms is shown. */
 const shownForm = Atom.make<ShownForm>("sign-in")

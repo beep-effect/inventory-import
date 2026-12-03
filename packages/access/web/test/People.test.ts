@@ -23,6 +23,7 @@ import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin } from "@inventory/access-contract/People/People.rejection"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { addOpen, addPersonForm } from "@inventory/access-web/AddPerson"
 import { auditEvents } from "@inventory/access-web/AuditEvents"
 import { PeoplePage } from "@inventory/access-web/People"
@@ -37,7 +38,6 @@ import type { ListTable } from "@inventory/ui/ListTable.component"
 import * as Dialogs from "@inventory/ui/components/dialog"
 import { NativeSelect } from "@inventory/ui/components/native-select"
 
-import { submitForm } from "../src/internal/forms.ts"
 import { accessRegistry, mount } from "./Fixtures.ts"
 
 const toast = vi.hoisted(() => vi.fn())
@@ -257,6 +257,11 @@ it.effect.each([
       assert(React.isValidElement<React.ComponentProps<typeof NativeSelect>>(samRole), "Sam has a role selector")
       expect(samRole.type).toBe(NativeSelect)
       expect(samRole.props).toMatchObject({ "aria-label": "Role of Sam Okafor", disabled: false, value: "viewer" })
+      // Each choice says the role's label and what the role may do.
+      const choices = ReactDOMServer.renderToStaticMarkup(samRole)
+      expect(choices).toContain("Viewer: can look")
+      expect(choices).toContain("Editor: can import")
+      expect(choices).toContain("Admin: can manage people")
       assert(O.isSome(removeColumn), "Remove column is present")
       const { cell: removeCell } = removeColumn.value
       assert(O.isSome(removeCell), "Remove column has a cell")

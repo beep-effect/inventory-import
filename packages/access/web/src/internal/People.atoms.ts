@@ -23,8 +23,9 @@ import { optimisticChange } from "@inventory/client/Optimistic.rules"
 import type { MemberId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
+import { accessKeys } from "../Access.data.ts"
 import type { AccessApiClient, AccessClient } from "../Access.runtime.ts"
-import { accessApi, accessKeys } from "../Access.runtime.ts"
+import { accessApi } from "../Access.runtime.ts"
 import { $AccessWebId } from "./identity.ts"
 
 const $I = $AccessWebId.create("People")

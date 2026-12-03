@@ -15,7 +15,6 @@
     "./*.data": "./src/*.data.ts",
     "./*.value": "./src/*.value.ts",
     "./*.browser": "./src/*.browser.ts",
-    "./Access": "./src/Access.runtime.ts",
     "./Session": "./src/Session.atoms.ts",
     "./SignIn": "./src/SignIn.screen.tsx",
     "./SignInForm": "./src/SignIn.form.ts",
@@ -60,6 +59,8 @@
     "family": "context",
     "context": "access",
     "layer": "web",
-    "modules": []
+    "modules": [
+      "Access"
+    ]
   }
 }
