@@ -361,8 +361,8 @@ ledger part, so a base from before the marker is still a base.
   of the module only, nor a component bound with `let` or `var` (the finder reads `const`), nor a `memo(Inner)` the
   screen does not draw. Every component a component file
   exports, by its declared name and each name it is exported under, is its stem or starts with it (`PageHeader`,
-  `PageHeaderContent`, `PageHeaderSkeleton`); a component it does not export passes, the app's `lazyScreen` constants
-  among them, and nothing declared inside its functions is read. A component's skeleton is `<Component>Skeleton` in
+  `PageHeaderContent`, `PageHeaderSkeleton`); a component it does not export passes, and nothing declared inside its
+  functions is read. A component's skeleton is `<Component>Skeleton` in
   that component's file; a screen's is its own `<Screen>Skeleton.component.tsx` in the screen's module
   (`ReviewStepSkeleton.component.tsx` exports `ReviewStepSkeleton`). A skeleton's sentence gives both homes, unless it
   is named for the screen it sits in. The stem is the file's name before its ending, never its folder (`Notices/KeptNotices.component.tsx`).

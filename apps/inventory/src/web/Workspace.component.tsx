@@ -20,7 +20,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { session, sessionView } from "@inventory/access-web/Session/Session.atoms"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { lazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.atoms"
+import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 import { askBeforeLeaving } from "@inventory/catalog-web/Draft/Leaving.atoms"
 import { importViewShown } from "@inventory/catalog-web/Imports"
 import { KeptNotices } from "@inventory/catalog-web/Notices/KeptNotices.component"
@@ -72,21 +72,19 @@ export declare namespace AppPath {
 // spreadsheet reader or the other pages.
 const importPage: ChunkLoad<typeof import("@inventory/catalog-web/ImportPage")> = () =>
   import("@inventory/catalog-web/ImportPage")
-// A page whose code did not load (a deploy replaced it) reads "A newer version is out" in its place (lazyScreen).
-const ImportPage = lazyScreen(loadChunk(importPage).pipe(Effect.map((module) => module.ImportPage)))
+// A page whose code did not load (a deploy replaced it) reads "A newer version is out" in its place (LazyScreen).
+const importPageScreen = loadChunk(importPage).pipe(Effect.map((module) => module.ImportPage))
 // A signed-in person most likely lands on the import page: its code is fetched with this chunk, not after it. An
 // import the address names is already on its way (`Preload.browser.ts` asks for its view and rows early).
 if (window.location.pathname === "/") prefetchChunk(importPage)
-const ItemsPage = lazyScreen(
-  loadChunk(() => import("@inventory/catalog-web/ItemsPage")).pipe(Effect.map((module) => module.ItemsPage))
+const itemsPageScreen = loadChunk(() => import("@inventory/catalog-web/ItemsPage")).pipe(
+  Effect.map((module) => module.ItemsPage)
 )
-const ActivityPage = lazyScreen(
-  loadChunk(() => import("@/pages/ActivityPage.screen")).pipe(Effect.map((module) => module.ActivityPage))
+const activityPageScreen = loadChunk(() => import("@/pages/ActivityPage.screen")).pipe(
+  Effect.map((module) => module.ActivityPage)
 )
-const PeoplePage = lazyScreen(
-  loadChunk(() => import("@inventory/access-web/People/PeoplePage.screen")).pipe(
-    Effect.map((module) => module.PeoplePage)
-  )
+const peoplePageScreen = loadChunk(() => import("@inventory/access-web/People/PeoplePage.screen")).pipe(
+  Effect.map((module) => module.PeoplePage)
 )
 
 /**
@@ -272,11 +270,12 @@ function WorkspaceFrame(props: { readonly current: AppPage; readonly params: URL
         <SessionNotice />
         <div className="min-h-0 flex-1">
           <React.Suspense fallback={<PageSkeleton path={current.path} params={params} />}>
+            {/* One slot, four pages: each keyed by its path, so a switch starts the other page afresh. */}
             {AppPath.match(current.path, {
-              "/": () => <ImportPage />,
-              "/items": () => <ItemsPage />,
-              "/activity": () => <ActivityPage />,
-              "/people": () => <PeoplePage />
+              "/": () => <LazyScreen key="/" screen={importPageScreen} props={{}} />,
+              "/items": () => <LazyScreen key="/items" screen={itemsPageScreen} props={{}} />,
+              "/activity": () => <LazyScreen key="/activity" screen={activityPageScreen} props={{}} />,
+              "/people": () => <LazyScreen key="/people" screen={peoplePageScreen} props={{}} />
             })}
           </React.Suspense>
         </div>

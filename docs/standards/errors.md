@@ -100,9 +100,10 @@ can do about it.
   out. Reload to carry on." with a Reload button, and the page never reloads by itself; a chosen file that can no
   longer be read is `FileMoved` (`fileBytes` from `@inventory/client/File.browser`) and reads "The file was moved or changed,
   choose it again." Both words are in `sayError` (`newerVersion`; its button is `reloadAction` in `@inventory/client/Toast.browser`). A screen that is its own chunk is
-  `lazyScreen(loadChunk(() => import("…")).pipe(Effect.map((module) => module.Screen)))` from
-  `@inventory/catalog-web/Catalog/LazyScreen.atoms`, never `React.lazy`: one that did not load draws `NewerVersion` in its place, not
-  a blank page. A chunk fetched ahead is `prefetchChunk(load)` (`@inventory/client/Chunk.browser`), never `void import(…)`: one
+  declared once at the top of its module as `loadChunk(() => import("…")).pipe(Effect.map((module) => module.Screen))`
+  and drawn as `<LazyScreen screen={…} props={{ … }} />` from `@inventory/catalog-web/Catalog/LazyScreen.component`
+  (with a `key` of its own where one slot draws one screen or another), never `React.lazy`: one that did not load
+  draws `NewerVersion` in its place, not a blank page. A chunk fetched ahead is `prefetchChunk(load)` (`@inventory/client/Chunk.browser`), never `void import(…)`: one
   that does not load is logged at Debug, and no rejection goes unhandled. `React.lazy` stays only where a package
   cannot import both the client and the UI: the two data-table filters in `packages/foundation/ui-system/ui` and the
   review's phone drawer.
