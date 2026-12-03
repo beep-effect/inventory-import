@@ -26,9 +26,9 @@ import {
   over,
   sameDecision
 } from "@inventory/catalog-web/Draft.state"
+import { decisionsIn } from "@inventory/catalog-web/Draft/DraftNaming.rules"
+import { keptForm } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
 
-import { decisionsIn } from "../../src/internal/draftNaming.ts"
-import { keptForm } from "../../src/internal/storedWaiting.ts"
 import type { Value, World } from "./draftWorld.ts"
 import { Command, change, regionShows, updateWorld, valueOf, writerAtStart } from "./draftWorld.ts"
 import {

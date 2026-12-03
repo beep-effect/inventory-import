@@ -14,10 +14,7 @@ import * as R from "effect/Record"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
 import * as DraftState from "../Draft.state.ts"
-import { partsOf, withParts } from "./draftParts.ts"
-
-export const noSides: DraftState.Sides = {}
-export const noRows: DraftState.RowChanges = {}
+import { partsOf, withParts } from "./DraftParts.rules.ts"
 
 /** The person's decisions, without when and over what they were made. */
 export const changesOf = (sides: DraftState.Sides): DraftState.RowChanges => R.map(sides, (side) => side.decision)
@@ -240,9 +237,6 @@ export const decidedAgain: {
         }))
       }
 )
-
-/** The most decisions a row may name as what it may be written over, as the contract bounds it. */
-export const overBound = 50
 
 // -- What the screen shows -------------------------------------------------------------------------------------------
 

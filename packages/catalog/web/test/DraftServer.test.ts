@@ -48,15 +48,14 @@ import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/Sugge
 import { step } from "@inventory/catalog-web/Draft.rules"
 import type { Draft } from "@inventory/catalog-web/Draft.state"
 import { DraftEffect, DraftEvent, emptyDraft } from "@inventory/catalog-web/Draft.state"
+import { shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
+import { keptForm } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
-
-import { shown } from "../src/internal/draftHolds.ts"
-import { waiting } from "../src/internal/draftSends.ts"
-import { keptForm } from "../src/internal/storedWaiting.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 

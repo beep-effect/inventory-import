@@ -25,7 +25,7 @@ import {
   sameDecision,
   thenStep as then
 } from "../Draft.state.ts"
-import { confirming, holdingBack } from "./draftConfirm.ts"
+import { confirming, holdingBack } from "./DraftConfirm.rules.ts"
 import {
   changeLatest,
   decidedAgain,
@@ -37,13 +37,13 @@ import {
   putLine,
   shown,
   sidesOf
-} from "./draftHolds.ts"
-import { withSides } from "./draftLines.ts"
-import { partsNamed } from "./draftParts.ts"
-import { arriving, closing, letGo } from "./draftPictures.ts"
-import { deciding, picking, takingUpAll } from "./draftPresses.ts"
-import { answering, answeringStray, failing, withoutSentParts } from "./draftSaves.ts"
-import { landingUnknown, notLanded, outWith, sending, withoutStray } from "./draftSends.ts"
+} from "./DraftHolds.rules.ts"
+import { withSides } from "./DraftLines.rules.ts"
+import { partsNamed } from "./DraftParts.rules.ts"
+import { arriving, closing, letGo } from "./DraftPictures.rules.ts"
+import { deciding, picking, takingUpAll } from "./DraftPresses.rules.ts"
+import { answering, answeringStray, failing, withoutSentParts } from "./DraftSaves.rules.ts"
+import { landingUnknown, notLanded, outWith, sending, withoutStray } from "./DraftSends.rules.ts"
 
 /** How a confirm that was not made ends: where its rows go back to, and the step from there. */
 type NotConfirmedBy = {

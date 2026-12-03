@@ -10,7 +10,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import { inFileOrder, rowLabel } from "./internal/leftOver.ts"
+import { inFileOrder, rowLabel } from "./LeftOver.rules.ts"
 
 /** The groups in force before the undo: each one's change and its rows. */
 interface Before {

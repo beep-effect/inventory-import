@@ -37,9 +37,9 @@ import {
   notSaved,
   over
 } from "@inventory/catalog-web/Draft.state"
+import { shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
 
-import { shown } from "../src/internal/draftHolds.ts"
-import { waiting } from "../src/internal/draftSends.ts"
 import type { World } from "./support/draftWorld.ts"
 import { Choices, Command, accepted, kept, out, regionShows } from "./support/draftWorld.ts"
 import { broken, dispatch, holds, opened, play, quiet, run } from "./support/draftWorldPlay.ts"
@@ -148,7 +148,7 @@ describe("the orderings that lost or hid a decision", () => {
     // save after all. She empties the row on the reopened picture and reloads, so the stray's answer never comes. Her
     // "empty" stood only over what the reopened picture showed, not over what the stray may have stored, so the server
     // judged it decided since and the line said her own "out" was someone else's. A decision now stands over what a
-    // save still out but no longer waited for carried of the row (`deciding`, in src/internal/draftPresses.ts).
+    // save still out but no longer waited for carried of the row (`deciding`, in src/Draft/DraftPresses.rules.ts).
     const C = Command.cases
     expect(
       broken([

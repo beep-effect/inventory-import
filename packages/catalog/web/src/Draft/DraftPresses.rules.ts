@@ -1,6 +1,6 @@
 /**
  * The person's own presses on a draft: a row decided, a side of a line picked, kept decisions taken up.
- * Its package's own: the events of the draft (`draftEvents.ts`) take a press through it.
+ * Its package's own: the events of the draft (`DraftTransition.rules.ts`) take a press through it.
  *
  * @packageDocumentation
  */
@@ -24,23 +24,13 @@ import {
   sameDecision
 } from "../Draft.state.ts"
 import { Line, Side } from "../Draft.state.ts"
-import type { Book } from "./draftHolds.ts"
-import {
-  editing,
-  isHeld,
-  knownOf,
-  latest,
-  overBound,
-  putLine,
-  putUnsent,
-  shown,
-  shownSide,
-  sidesOf
-} from "./draftHolds.ts"
-import { withSides } from "./draftLines.ts"
-import { againstImport, decisionsIn, joined, leaving, saidByImport } from "./draftNaming.ts"
-import { datesOf } from "./draftParts.ts"
-import { sending } from "./draftSends.ts"
+import { overBound } from "./DraftHolds.data.ts"
+import type { Book } from "./DraftHolds.rules.ts"
+import { editing, isHeld, knownOf, latest, putLine, putUnsent, shown, shownSide, sidesOf } from "./DraftHolds.rules.ts"
+import { withSides } from "./DraftLines.rules.ts"
+import { againstImport, decisionsIn, joined, leaving, saidByImport } from "./DraftNaming.rules.ts"
+import { datesOf } from "./DraftParts.rules.ts"
+import { sending } from "./DraftSends.rules.ts"
 
 // -- The person's own presses ----------------------------------------------------------------------------------------
 
@@ -126,7 +116,7 @@ export const picking: {
   (book: Book, pick: LinePick): (draft: Draft) => void
 } = dual(3, (draft: Draft, book: Book, { keep, rowId }: LinePick): void => {
   // This tab's decision of the row is on its way: its answer may change what the server holds, and a pick made now
-  // could be undone by it. The line's picks wait for that answer (`lineWords`), and a press made anyway does nothing.
+  // could be undone by it. The line's picks wait for that answer (`lineSentence`), and a press made anyway does nothing.
   if (R.has(Draft.flying(draft), rowId)) return
   const line = R.get(book.lines, rowId)
   const sides = sidesOf(book, rowId)

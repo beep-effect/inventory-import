@@ -14,7 +14,8 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 
 import type { Draft, RowChanges, RowDecision, Waiting } from "../Draft.state.ts"
 import { Named, hasDecision, sameDecision } from "../Draft.state.ts"
-import { changesOf, noRows } from "./draftHolds.ts"
+import { noRows } from "./DraftHolds.data.ts"
+import { changesOf } from "./DraftHolds.rules.ts"
 
 /** One decision of one row. */
 export type OfRow = readonly [rowId: string, decision: O.Option<RowDecision>]

@@ -90,6 +90,7 @@
     "context": "catalog",
     "layer": "web",
     "modules": [
+      "Draft",
       "Items",
       "Notices",
       "Reading",

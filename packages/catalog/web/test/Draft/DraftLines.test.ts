@@ -35,13 +35,12 @@ import {
   Waiting,
   emptyDraft
 } from "@inventory/catalog-web/Draft.state"
-
-import type { LineShown } from "../src/internal/draftHolds.ts"
-import { shown } from "../src/internal/draftHolds.ts"
-import { decisionsIn } from "../src/internal/draftNaming.ts"
-import { waiting } from "../src/internal/draftSends.ts"
-import { lineGroups, lineWords, linesAsk } from "../src/internal/leftOver.ts"
-import { keptForm, waitingFromText } from "../src/internal/storedWaiting.ts"
+import type { LineShown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+import { shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+import { decisionsIn } from "@inventory/catalog-web/Draft/DraftNaming.rules"
+import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
+import { lineGroups, lineSentence, linesAsk } from "@inventory/catalog-web/Draft/LeftOver.rules"
+import { keptForm, waitingFromText } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
 
 type Decision = SavedDecisions[string]
 
@@ -518,7 +517,7 @@ describe("the lines as they are said", () => {
   })
 
   it("offer a member who can only view the picks that send nothing", () => {
-    const { actions } = lineWords({ rowId: "row-1", line: since(out), canDecide: false })
+    const { actions } = lineSentence({ rowId: "row-1", line: since(out), canDecide: false })
     expect(A.map(actions, (action) => action.label)).toEqual(["Keep theirs"])
   })
 
@@ -529,7 +528,7 @@ describe("the lines as they are said", () => {
       going: O.none(),
       since: false
     }
-    const { text } = lineWords({ rowId: "row-4", line, canDecide: true })
+    const { text } = lineSentence({ rowId: "row-4", line, canDecide: true })
     expect([
       Str.includes("This tab")(text),
       Str.includes("Your closed tab 1")(text),
@@ -548,7 +547,7 @@ describe("the lines as they are said", () => {
       going: O.none(),
       since: false
     }
-    const { text } = lineWords({ rowId: "row-4", line, canDecide: true })
+    const { text } = lineSentence({ rowId: "row-4", line, canDecide: true })
     expect([
       Str.includes("This tab")(text),
       Str.includes("Your closed tab:")(text),

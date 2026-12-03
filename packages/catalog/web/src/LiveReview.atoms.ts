@@ -56,9 +56,10 @@ import { catalogKeys } from "./Catalog.data.ts"
 import { catalogModel } from "./Catalog.runtime.ts"
 import { rememberReviewWaiting } from "./Draft.atoms.ts"
 import { Keep, LinePick, Side } from "./Draft.state.ts"
+import type { LineShown } from "./Draft/DraftHolds.rules.ts"
+import { staysAfterUndo } from "./Draft/UndoStays.rules.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
 import { importView, importReviewOf as liveReview } from "./Imports.atoms.ts"
-import { staysAfterUndo } from "./UndoStays.rules.ts"
 import type { QueuedReviewAct } from "./internal/QueuedReviewAct.schema.ts"
 import {
   ActHeld,
@@ -68,7 +69,6 @@ import {
   ReviewActEntry,
   ReviewActState
 } from "./internal/QueuedReviewAct.schema.ts"
-import type { LineShown } from "./internal/draftHolds.ts"
 import { Retry, retryQueuedReviewAct } from "./internal/retryQueuedReviewAct.ts"
 import { Outcome } from "./internal/reviewActOutcome.ts"
 import { acknowledgeAct, resumeActs } from "./internal/reviewActQueue.ts"

@@ -33,13 +33,13 @@ import {
   Waiting,
   emptyDraft
 } from "@inventory/catalog-web/Draft.state"
+import type { LineShown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+import { linesShown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+import { lineGroups, lineSentence, linesDrawn, takeBackLine } from "@inventory/catalog-web/Draft/LeftOver.rules"
+import { waitingFromText } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
 import { noticeWords } from "@inventory/catalog-web/Notices/Notices.rules"
 
-import { Notice } from "../src/Notices/values/Notice.value.ts"
-import type { LineShown } from "../src/internal/draftHolds.ts"
-import { linesShown } from "../src/internal/draftHolds.ts"
-import { lineGroups, lineWords, linesDrawn, takeBackLine } from "../src/internal/leftOver.ts"
-import { waitingFromText } from "../src/internal/storedWaiting.ts"
+import { Notice } from "../../src/Notices/values/Notice.value.ts"
 
 type Decision = SavedDecisions[string]
 
@@ -112,7 +112,7 @@ const wordsOfA: {
   (draft: Draft, canDecide: boolean): O.Option<LineWords>
 } = dual(2, (draft: Draft, canDecide: boolean): O.Option<LineWords> =>
   O.map(R.get(linesShown(draft), "a"), (line) => {
-    const { actions, text } = lineWords({ rowId: "a", line, canDecide })
+    const { actions, text } = lineSentence({ rowId: "a", line, canDecide })
     return { text, labels: A.map(actions, (action) => action.label) }
   })
 )
@@ -203,7 +203,7 @@ describe("a member who can only view", () => {
       going: O.none(),
       since: true
     }
-    expect(A.map(lineWords({ rowId: "row-1", line, canDecide: false }).actions, (one) => one.label)).toEqual([
+    expect(A.map(lineSentence({ rowId: "row-1", line, canDecide: false }).actions, (one) => one.label)).toEqual([
       "Keep theirs"
     ])
     const groups = lineGroups({ lines: { "row-1": line, "row-2": line }, canDecide: false })

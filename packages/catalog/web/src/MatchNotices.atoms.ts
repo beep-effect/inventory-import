@@ -24,9 +24,9 @@ import { hasRole } from "@inventory/kernel/Role"
 
 import { dismissalsKey, takeBackDismissals } from "./Draft.atoms.ts"
 import * as DraftState from "./Draft.state.ts"
+import { decidedAgain, inFileOrder, matchSentence } from "./Draft/LeftOver.rules.ts"
 import { liveReview } from "./LiveReview.atoms.ts"
 import { takenPartsSentence } from "./TakeBack.rules.ts"
-import { decidedAgain, inFileOrder, matchWords } from "./internal/leftOver.ts"
 
 /** One line per matching, field and kind of decision, until its rows are decided again or the line is dismissed. */
 const matchNoticesOf = (input: {
@@ -69,7 +69,7 @@ const matchNoticesOf = (input: {
         : O.none()
     )
     // A match saved before names were recorded has none: the same words, without it.
-    const lead = matchWords({
+    const lead = matchSentence({
       by,
       field: part.field,
       matched: movedTo,

@@ -97,6 +97,9 @@ import {
   changesBetween,
   notSaved
 } from "./Draft.state.ts"
+import { linesShown, shown } from "./Draft/DraftHolds.rules.ts"
+import { waiting } from "./Draft/DraftSends.rules.ts"
+import { leftOverLines, namedSentence, rowsSentence, takeBackLine } from "./Draft/LeftOver.rules.ts"
 import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
 import {
   changeView,
@@ -107,9 +110,6 @@ import {
   putConfirmed,
   viewWith
 } from "./Imports.atoms.ts"
-import { linesShown, shown } from "./internal/draftHolds.ts"
-import { waiting } from "./internal/draftSends.ts"
-import { leftOverLines, namedWords, rowsWords, takeBackLine } from "./internal/leftOver.ts"
 import { importAddress } from "./internal/route.ts"
 
 // The region and its atom share the exact state object. Keep its wire codec but preserve decoded identity in make.
@@ -374,13 +374,13 @@ const perform = (input: {
           }),
         DecidedSince: ({ rows }) =>
           void toast.error(rows.length === 1 ? "1 row was decided since" : `${rows.length} rows were decided since`, {
-            description: `Someone else or another tab decided ${rowsWords(rows)} while your decision waited, so it was not saved over theirs. The import's review asks you which stands.`
+            description: `Someone else or another tab decided ${rowsSentence(rows)} while your decision waited, so it was not saved over theirs. The import's review asks you which stands.`
           }),
         // Not written, and what is saved may be an earlier decision of the person's as a match left it: not said as
         // somebody else's.
         SavedOtherwise: ({ rows }) =>
           void toast.error(rows.length === 1 ? "1 row was not saved" : `${rows.length} rows were not saved`, {
-            description: `What is saved of ${rowsWords(rows)} is not what you last decided, so your decision was not saved over it. The import's review asks you which stands.`
+            description: `What is saved of ${rowsSentence(rows)} is not what you last decided, so your decision was not saved over it. The import's review asks you which stands.`
           }),
         AcceptsTakenBack: ({ accepts }) =>
           void toast.error(
@@ -408,7 +408,7 @@ const perform = (input: {
             {
               duration: Number.POSITIVE_INFINITY,
               closeButton: true,
-              description: `The import was confirmed, and opened again, before ${one ? "it was" : "they were"} saved, so ${one ? "it was" : "they were"} not sent: ${namedWords(named)}. The review shows the import as it is now.`
+              description: `The import was confirmed, and opened again, before ${one ? "it was" : "they were"} saved, so ${one ? "it was" : "they were"} not sent: ${namedSentence(named)}. The review shows the import as it is now.`
             }
           )
         }

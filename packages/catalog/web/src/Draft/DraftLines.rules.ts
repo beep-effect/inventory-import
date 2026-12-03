@@ -12,20 +12,20 @@ import * as R from "effect/Record"
 
 import { Draft, Line, Side } from "../Draft.state.ts"
 import { eachDecision, sameDecision } from "../Draft.state.ts"
-import type { Book } from "./draftHolds.ts"
+import { overBound } from "./DraftHolds.data.ts"
+import type { Book } from "./DraftHolds.rules.ts"
 import {
   editing,
   holdsNothing,
   isHeld,
   knownOf,
   knows,
-  overBound,
   ownSide,
   putLine,
   putUnsent,
   sidesOf,
   standsOver
-} from "./draftHolds.ts"
+} from "./DraftHolds.rules.ts"
 
 // -- The lines -------------------------------------------------------------------------------------------------------
 
@@ -52,7 +52,7 @@ const together: {
 
 /**
  * Sides with more of them: two closed tabs' same decision as one. A closed tab's beside this tab's same one stays, so
- * that it is still there when this tab decides the row again; it is read once (`lineWords`), and goes with this tab's.
+ * that it is still there when this tab decides the row again; it is read once (`lineSentence`), and goes with this tab's.
  */
 export const withSides: {
   (sides: ReadonlyArray<Side>, more: ReadonlyArray<Side>): ReadonlyArray<Side>

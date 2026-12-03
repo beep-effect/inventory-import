@@ -11,10 +11,7 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
-
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { decisionFromFlags, editsInFieldOrder } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -27,7 +24,12 @@ import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { Named, RowDecision } from "../Draft.state.ts"
 import { Keep, LinePick, Side, sameDecision } from "../Draft.state.ts"
 import { takenPartsSentence } from "../TakeBack.rules.ts"
-import type { LineShown } from "./draftHolds.ts"
+import type { LineShown } from "./DraftHolds.rules.ts"
+import { linesAtOnce } from "./LeftOver.data.ts"
+import { Asked } from "./values/Asked.value.ts"
+import { LineAction } from "./values/LineAction.value.ts"
+import { LineGroup } from "./values/LineGroup.value.ts"
+import { LinesAction } from "./values/LinesAction.value.ts"
 
 const label = (field: string): string =>
   O.match(R.get<string, string>(fieldLabels, field), { onNone: () => field, onSome: identity })
@@ -64,9 +66,9 @@ const decided = (decision: RowDecision): string => {
 /**
  * One row's decision in words, or what an empty one means: "left out", "kept the stored item", "no decision".
  *
- * @example decisionWords(O.some(leftOut)) // "left out"
+ * @example decisionSentence(O.some(leftOut)) // "left out"
  */
-export const decisionWords = (change: O.Option<RowDecision>): string =>
+export const decisionSentence = (change: O.Option<RowDecision>): string =>
   O.match(
     O.filter(change, (decision) => !Eq.equals(decision, decisionFromFlags({}))),
     { onNone: () => "no decision", onSome: decided }
@@ -76,49 +78,35 @@ export const decisionWords = (change: O.Option<RowDecision>): string =>
  * The person's own decision of a row in words, where an empty one is a decision taken back: "left out", "took your
  * decision back". For a line that begins "you" or "yours".
  *
- * @example mineWords(O.none()) // "took your decision back"
+ * @example mineSentence(O.none()) // "took your decision back"
  */
-const mineWords = (change: O.Option<RowDecision>): string =>
+const mineSentence = (change: O.Option<RowDecision>): string =>
   O.match(change, { onNone: () => "took your decision back", onSome: decided })
 
 /** A row as the person knows it: "Row 12". */
 export const rowLabel = (id: string): string => `Row ${Str.replace(/^row-/, "")(id)}`
 
-/** One press a row's line offers: which answer of it stands, and the words on the button. */
-export class LineAction extends S.Opaque<LineAction, { readonly brand: unique symbol }>()(
-  S.Struct({ keep: Keep, label: S.String }).annotate({
-    identifier: "LineAction",
-    description: "The choice and button label for one decision line"
-  })
-) {}
-export declare namespace LineAction {
-  export interface Encoded {
-    readonly keep: Keep.Encoded
-    readonly label: string
-  }
-}
-
 /** A decision in words, with the server's sentence in brackets where it refused it. */
-const sideWords = (side: Side): string =>
+const sideSentence = (side: Side): string =>
   O.match(side.refused, {
-    onNone: () => mineWords(side.decision),
-    onSome: (reason) => `${mineWords(side.decision)} (not saved: ${Str.replace(/\.$/, "")(reason)})`
+    onNone: () => mineSentence(side.decision),
+    onSome: (reason) => `${mineSentence(side.decision)} (not saved: ${Str.replace(/\.$/, "")(reason)})`
   })
 
 type RefusedSide = Side & { readonly refused: O.Some<string> }
 const isRefused = (side: Side): side is RefusedSide => O.isSome(side.refused)
 
 /** The words of a line with nothing but refused decisions: there is nothing to pick between. */
-const refusedWords = (sides: ReadonlyArray<RefusedSide>): string =>
+const refusedSentence = (sides: ReadonlyArray<RefusedSide>): string =>
   A.match(sides, {
     onEmpty: () => "",
     onNonEmpty: ([one, ...others]) =>
       A.isReadonlyArrayNonEmpty(others)
         ? A.join(
-            A.map(sides, (side) => ` ${side.here ? "This tab" : "Your closed tab"}: ${sideWords(side)}.`),
+            A.map(sides, (side) => ` ${side.here ? "This tab" : "Your closed tab"}: ${sideSentence(side)}.`),
             ""
           )
-        : ` ${one.here ? "you" : "in a closed tab you"} ${mineWords(one.decision)}. Not saved: ${one.refused.value}`
+        : ` ${one.here ? "you" : "in a closed tab you"} ${mineSentence(one.decision)}. Not saved: ${one.refused.value}`
   })
 
 /**
@@ -129,9 +117,9 @@ const refusedWords = (sides: ReadonlyArray<RefusedSide>): string =>
  * decision needs an editor, and a decision the server refused is never offered to be sent. While this tab's decision of
  * the row is on its way, nothing is offered: its answer may change what the server holds, and the line says so.
  *
- * @example lineWords({ rowId: "row-12", line, canDecide: false }).actions // [{ keep: Keep.cases.Theirs.make({}), label: "Keep theirs" }]
+ * @example lineSentence({ rowId: "row-12", line, canDecide: false }).actions // [{ keep: Keep.cases.Theirs.make({}), label: "Keep theirs" }]
  */
-export const lineWords = (input: {
+export const lineSentence = (input: {
   readonly rowId: string
   readonly line: LineShown
   readonly canDecide: boolean
@@ -143,7 +131,7 @@ export const lineWords = (input: {
   const refused = A.filter(sides, isRefused)
   if (refused.length === sides.length) {
     return {
-      text: `${row}:${refusedWords(refused)}${waits}`,
+      text: `${row}:${refusedSentence(refused)}${waits}`,
       actions: O.isSome(going) ? [] : [LineAction.make({ keep: Keep.cases.Theirs.make({}), label: "Dismiss" })]
     }
   }
@@ -162,17 +150,17 @@ export const lineWords = (input: {
   )
   const several = closed.length > 1
   const own = O.match(here, {
-    onSome: (side) => ` ${A.isReadonlyArrayNonEmpty(closed) ? "This tab" : "Yours"}: ${sideWords(side)}.`,
+    onSome: (side) => ` ${A.isReadonlyArrayNonEmpty(closed) ? "This tab" : "Yours"}: ${sideSentence(side)}.`,
     onNone: () =>
-      O.match(going, { onNone: () => "", onSome: (decision) => ` This tab: ${mineWords(decision)} (being saved).` })
+      O.match(going, { onNone: () => "", onSome: (decision) => ` This tab: ${mineSentence(decision)} (being saved).` })
   })
-  const others = A.map(closed, (side, at) => ` Your closed tab${several ? ` ${at + 1}` : ""}: ${sideWords(side)}.`)
+  const others = A.map(closed, (side, at) => ` Your closed tab${several ? ` ${at + 1}` : ""}: ${sideSentence(side)}.`)
   const saved = O.match(theirs, {
     onNone: () => "",
     onSome: (decision) =>
       since
-        ? ` decided since by someone else or another tab: ${decisionWords(decision)}.`
-        : ` saved now: ${decisionWords(decision)}.`
+        ? ` decided since by someone else or another tab: ${decisionSentence(decision)}.`
+        : ` saved now: ${decisionSentence(decision)}.`
   })
   const pick: {
     (label: string): (side: Side) => LineAction
@@ -209,16 +197,6 @@ export const lineWords = (input: {
   }
 }
 
-/**
- * What a line asks: whose decision stands where somebody decided the row since, or where what is saved is none of the
- * person's decisions alive and this tab cannot tell who saved it; which tab's; or only to let a refused one go.
- */
-const Asked = LiteralKit(["since", "saved", "tabs", "refused"]).annotate({
-  identifier: "Asked",
-  description: "The question a group of decision lines asks"
-})
-type Asked = typeof Asked.Type
-
 const askedBy = (line: LineShown): Asked =>
   !A.some(line.sides, Side.isGood)
     ? Asked.Enum.refused
@@ -227,43 +205,6 @@ const askedBy = (line: LineShown): Asked =>
         ? Asked.Enum.since
         : Asked.Enum.saved
       : Asked.Enum.tabs
-
-/** One press that settles several lines: the words on the button, and a pick on each. */
-export class LinesAction extends S.Opaque<LinesAction, { readonly brand: unique symbol }>()(
-  S.Struct({ label: S.String, picks: S.Array(LinePick) }).annotate({
-    identifier: "LinesAction",
-    description: "A button label and the picks that settle multiple decision lines"
-  })
-) {}
-export declare namespace LinesAction {
-  export interface Encoded {
-    readonly label: string
-    readonly picks: ReadonlyArray<LinePick.Encoded>
-  }
-}
-
-/** The lines that ask the same: what they ask, each as it is said, and the presses that settle many. */
-export class LineGroup extends S.Opaque<LineGroup, { readonly brand: unique symbol }>()(
-  S.Struct({
-    asked: Asked,
-    lines: S.Array(S.Struct({ rowId: S.String, text: S.String, actions: S.Array(LineAction) })),
-    all: S.Array(LinesAction)
-  }).annotate({
-    identifier: "LineGroup",
-    description: "Decision lines that ask the same question and their bulk choices"
-  })
-) {}
-export declare namespace LineGroup {
-  export interface Encoded {
-    readonly asked: Asked
-    readonly lines: ReadonlyArray<{
-      readonly rowId: string
-      readonly text: string
-      readonly actions: ReadonlyArray<LineAction.Encoded>
-    }>
-    readonly all: ReadonlyArray<LinesAction.Encoded>
-  }
-}
 
 /** A press on every line that offers it, where more than one does. */
 const onAll: {
@@ -305,15 +246,12 @@ export const lineGroups = (input: {
       tabs: canDecide ? onAll(own, "Keep this tab's") : onAll(theirs, "Keep what is saved"),
       refused: onAll(theirs, "Dismiss")
     }
-    const lines = A.map(of, ([rowId, line]) => ({ rowId, ...lineWords({ rowId, line, canDecide }) }))
+    const lines = A.map(of, ([rowId, line]) => ({ rowId, ...lineSentence({ rowId, line, canDecide }) }))
     return [LineGroup.make({ asked, lines, all: alls[asked] })]
   })
 }
 
 const rowsCounted = (count: number): string => (count === 1 ? "1 row" : `${count} rows`)
-
-/** How many lines of one kind are drawn at first, and how many more each press of the button below them draws. */
-export const linesAtOnce = 10
 
 /**
  * The lines of one kind as they are drawn: the first `drawn` of them, and the press that draws more, with its words,
@@ -378,10 +316,10 @@ export const linesTitle = (groups: ReadonlyArray<LineGroup>): string => {
  * What a match did to the field whose decisions it took back: matched again, cleared, or moved off its column, led by
  * whoever matched. A match whose event has no recorded name says the same words without it (Benjamin, 2026-11-30).
  *
- * @example matchWords({ by: O.none(), field: "sku", matched: O.none(), reads: O.some(false) })
+ * @example matchSentence({ by: O.none(), field: "sku", matched: O.none(), reads: O.some(false) })
  * // "The column of SKU was cleared"
  */
-export const matchWords = ({
+export const matchSentence = ({
   by,
   field,
   matched,
@@ -414,11 +352,11 @@ export const matchWords = ({
  * What one match took back, in a sentence: who did what to which field's column, how many decisions of which kind, and
  * on which rows (the first ten by number, the rest counted).
  *
- * @example takeBackWords({ by: "Marcus", field: "sku", kind: "stored", count: 2, rows: ["row-4", "row-9"] })
+ * @example takeBackSentence({ by: "Marcus", field: "sku", kind: "stored", count: 2, rows: ["row-4", "row-9"] })
  * // "Marcus matched SKU again: 2 keep-or-replace answers were taken back, on rows 4 and 9."
  */
-export const takeBackWords = (taken: MatchTakeBack): string =>
-  takenPartsSentence({ ...taken, lead: matchWords({ ...taken, by: O.some(taken.by) }) })
+export const takeBackSentence = (taken: MatchTakeBack): string =>
+  takenPartsSentence({ ...taken, lead: matchSentence({ ...taken, by: O.some(taken.by) }) })
 
 /** True when a row's stored decision has that part again: it was decided again since the match took it back. */
 export const decidedAgain: {
@@ -454,7 +392,7 @@ export const takeBackLine = (input: {
   const count = taken.count - (taken.rows.length - rows.length)
   if (count <= 0) return O.none()
   const after = canDecide ? "Each row shows what it reads now, to decide again." : "Each row shows what it reads now."
-  return O.some(`${takeBackWords({ ...taken, rows, count })} ${after}`)
+  return O.some(`${takeBackSentence({ ...taken, rows, count })} ${after}`)
 }
 
 /** A row's number in the file: 12 of "row-12". */
@@ -489,15 +427,15 @@ export const leftOverLines = (named: Named): ReadonlyArray<NamedLine> =>
   A.flatMap(inFileOrder(named.rows), ([id, change]) => {
     const instead = O.match(R.get(named.theirs, id), {
       onNone: () => "",
-      onSome: (theirs) => ` (saved instead: ${decisionWords(theirs)})`
+      onSome: (theirs) => ` (saved instead: ${decisionSentence(theirs)})`
     })
     const beside = O.match(R.get(named.beside, id), { onNone: A.empty, onSome: identity })
     return [
-      { id, row: rowLabel(id), decided: `${mineWords(change)}${instead}` },
+      { id, row: rowLabel(id), decided: `${mineSentence(change)}${instead}` },
       ...A.map(beside, (other, at) => ({
         id: `${id}:${at}`,
         row: rowLabel(id),
-        decided: `${mineWords(other)}, in another tab of yours`
+        decided: `${mineSentence(other)}, in another tab of yours`
       }))
     ]
   })
@@ -505,9 +443,9 @@ export const leftOverLines = (named: Named): ReadonlyArray<NamedLine> =>
 /**
  * The decisions named, as one sentence's list: "Row 12: you left out; Row 31: you took your decision back".
  *
- * @example namedWords({ rows: { "row-12": O.some(leftOut) }, beside: {}, theirs: {} }) // "Row 12: you left out"
+ * @example namedSentence({ rows: { "row-12": O.some(leftOut) }, beside: {}, theirs: {} }) // "Row 12: you left out"
  */
-export const namedWords = (named: Named): string =>
+export const namedSentence = (named: Named): string =>
   A.join(
     A.map(leftOverLines(named), (line) => `${line.row}: you ${line.decided}`),
     "; "
@@ -516,9 +454,9 @@ export const namedWords = (named: Named): string =>
 /**
  * The rows named, by number alone, in the file's order: "Row 12, row 31".
  *
- * @example rowsWords(["row-31", "row-12"]) // "Row 12, row 31"
+ * @example rowsSentence(["row-31", "row-12"]) // "Row 12, row 31"
  */
-export const rowsWords = (rows: ReadonlyArray<string>): string =>
+export const rowsSentence = (rows: ReadonlyArray<string>): string =>
   A.join(
     A.map(A.sort(rows, Order.mapInput(Order.Number, rowNumber)), (id, at) =>
       at === 0 ? rowLabel(id) : Str.replace(/^Row/, "row")(rowLabel(id))

@@ -30,8 +30,7 @@ import type {
   Waiting
 } from "@inventory/catalog-web/Draft.state"
 import { DraftEvent, emptyDraft, sameDecision } from "@inventory/catalog-web/Draft.state"
-
-import { shown } from "../../src/internal/draftHolds.ts"
+import { shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 
 export type Value = O.Option<SavedDecisions[string]>
 

@@ -1,6 +1,6 @@
 /**
  * The pictures of the import a draft follows: one that arrives, one that closes the import, and letting go.
- * Its package's own: the events of the draft (`draftEvents.ts`) follow a picture through it.
+ * Its package's own: the events of the draft (`DraftTransition.rules.ts`) follow a picture through it.
  *
  * @packageDocumentation
  */
@@ -29,11 +29,12 @@ import {
   thenStep as then,
   typedSkus
 } from "../Draft.state.ts"
-import { holdingBack, reached } from "./draftConfirm.ts"
-import { editing, holdsNothing, latest, noneLiveSince, overBound, shown } from "./draftHolds.ts"
-import { lined } from "./draftLines.ts"
-import { againstImport, decisionsIn, joined, leaving, saidByImport } from "./draftNaming.ts"
-import { sending, waiting } from "./draftSends.ts"
+import { holdingBack, reached } from "./DraftConfirm.rules.ts"
+import { overBound } from "./DraftHolds.data.ts"
+import { editing, holdsNothing, latest, noneLiveSince, shown } from "./DraftHolds.rules.ts"
+import { lined } from "./DraftLines.rules.ts"
+import { againstImport, decisionsIn, joined, leaving, saidByImport } from "./DraftNaming.rules.ts"
+import { sending, waiting } from "./DraftSends.rules.ts"
 
 // -- Pictures --------------------------------------------------------------------------------------------------------
 

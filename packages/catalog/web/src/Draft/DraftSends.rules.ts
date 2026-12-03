@@ -13,9 +13,10 @@ import * as R from "effect/Record"
 
 import type { RowDecision, Sides } from "../Draft.state.ts"
 import { Draft, DraftEffect, Flight, Side, Stepped, Waiting, deltaOf, eachDecision, only } from "../Draft.state.ts"
-import { changeLatest, changesOf, editing, latest, noSides, noneLive, overBound } from "./draftHolds.ts"
-import { lined } from "./draftLines.ts"
-import { firstSent, matchWithin, oldestOf } from "./draftParts.ts"
+import { noSides, overBound } from "./DraftHolds.data.ts"
+import { changeLatest, changesOf, editing, latest, noneLive } from "./DraftHolds.rules.ts"
+import { lined } from "./DraftLines.rules.ts"
+import { firstSent, matchWithin, oldestOf } from "./DraftParts.rules.ts"
 
 // -- Sends -----------------------------------------------------------------------------------------------------------
 

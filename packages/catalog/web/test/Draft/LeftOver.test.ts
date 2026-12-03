@@ -9,8 +9,7 @@ import * as O from "effect/Option"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { Named } from "@inventory/catalog-web/Draft.state"
-
-import { decisionWords, leftOverLines } from "../src/internal/leftOver.ts"
+import { decisionSentence, leftOverLines } from "@inventory/catalog-web/Draft/LeftOver.rules"
 
 describe("the rows left over", () => {
   it("are named in the file's order, each with what the person had decided", () => {
@@ -48,8 +47,8 @@ describe("the rows left over", () => {
     const typed = decisionFromFlags({ edits: { unitCost: "4.58", name: "Steel Tube 1in" } })
     const stored = decisionFromFlags({ edits: { name: "Steel Tube 1in", unitCost: "4.58" } })
     const said = "typed Name: Steel Tube 1in; typed Unit cost: 4.58"
-    expect(decisionWords(O.some(typed))).toBe(said)
-    expect(decisionWords(O.some(stored))).toBe(said)
+    expect(decisionSentence(O.some(typed))).toBe(said)
+    expect(decisionSentence(O.some(stored))).toBe(said)
     expect(leftOverLines(Named.make({ rows: { "row-3": O.some(typed) }, beside: {}, theirs: {} }))).toEqual([
       { id: "row-3", row: "Row 3", decided: said }
     ])

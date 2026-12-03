@@ -1,6 +1,6 @@
 /**
  * A draft's confirm: what is sent with it, and what holds it back until a newer picture is read.
- * Its package's own: the events of the draft (`draftEvents.ts`) confirm through it.
+ * Its package's own: the events of the draft (`DraftTransition.rules.ts`) confirm through it.
  *
  * @packageDocumentation
  */
@@ -26,10 +26,10 @@ import {
   only,
   sameDecision
 } from "../Draft.state.ts"
-import { changesOf, shown } from "./draftHolds.ts"
-import { lined } from "./draftLines.ts"
-import { matchWithin, oldestOf } from "./draftParts.ts"
-import { sending } from "./draftSends.ts"
+import { changesOf, shown } from "./DraftHolds.rules.ts"
+import { lined } from "./DraftLines.rules.ts"
+import { matchWithin, oldestOf } from "./DraftParts.rules.ts"
+import { sending } from "./DraftSends.rules.ts"
 
 /** Why a confirm is held back: the revision its newer picture is at, the accepts taken back, and the server's words. */
 interface HoldWhy {

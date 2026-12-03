@@ -12,8 +12,9 @@ import * as S from "effect/Schema"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { Line, Named, Side, Waiting } from "@inventory/catalog-web/Draft.state"
+import { fileNameOf, storedFromText, toStored, toWaiting } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
 
-import { StoredWaiting, fileNameOf, storedFromText, toStored, toWaiting } from "../src/internal/storedWaiting.ts"
+import { StoredWaiting } from "../../src/Draft/values/StoredWaiting.value.ts"
 
 const out = decisionFromFlags({ out: true })
 const kept = decisionFromFlags({ kept: true })

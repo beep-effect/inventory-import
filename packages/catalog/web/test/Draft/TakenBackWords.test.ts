@@ -32,6 +32,7 @@ import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAcce
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { DraftEvent } from "@inventory/catalog-web/Draft.state"
+import { takeBackSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
 import { heldBackSentence } from "@inventory/catalog-web/ImportWords"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import {
@@ -46,8 +47,7 @@ import {
 import { takenPartsSentence } from "@inventory/catalog-web/TakeBack.rules"
 import { settle, testTime } from "@inventory/client/TestWorld"
 
-import { takeBackWords } from "../src/internal/leftOver.ts"
-import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
+import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
 
 // What is said to the person, title and description.
 const page = vi.hoisted(() => {
@@ -229,7 +229,7 @@ describe("a Replace and a Keep-stored taken back because another column than the
       const t = yield* world({ id, parts: { takenBack } })
       t.registry.mount(takeBacksNamed(id))
       yield* settle
-      expect(A.map(t.registry.get(takeBacksNamed(id)), takeBackWords)).toEqual([
+      expect(A.map(t.registry.get(takeBacksNamed(id)), takeBackSentence)).toEqual([
         "Marcus matched Unit cost again: 2 keep-or-replace answers were taken back, on rows 7 and 9."
       ])
     })

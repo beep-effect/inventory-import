@@ -32,10 +32,10 @@ import {
   over,
   sameDecision
 } from "@inventory/catalog-web/Draft.state"
+import { linesShown, shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
+import { lineGroups, lineSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
 
-import { linesShown, shown } from "../../src/internal/draftHolds.ts"
-import { waiting } from "../../src/internal/draftSends.ts"
-import { lineGroups, lineWords } from "../../src/internal/leftOver.ts"
 import type { Save, Snapshot, Value, World, WorldState, Writer } from "./draftWorld.ts"
 import { updateWorld } from "./draftWorld.ts"
 
@@ -556,7 +556,7 @@ export const dispatchIn: {
   // A line says a row was decided since by somebody else or another tab only where one of them wrote what it says is
   // stored (or that, as a match left it). This tab's own earlier write is never said as theirs.
   for (const [row, line] of R.toEntries(linesShown(world.current.draft))) {
-    const { text } = lineWords({ rowId: row, line, canDecide: true })
+    const { text } = lineSentence({ rowId: row, line, canDecide: true })
     O.map(
       O.filter(line.theirs, () => Str.includes("decided since by someone else")(text)),
       (theirs) =>
@@ -815,7 +815,7 @@ export const pickOn: {
   O.match(R.get(linesShown(world.current.draft), row), {
     onNone: A.empty,
     onSome: (line) => {
-      const { actions } = lineWords({ rowId: row, line, canDecide: true })
+      const { actions } = lineSentence({ rowId: row, line, canDecide: true })
       const action = which === "theirs" ? A.last(actions) : A.get(actions, which === "first" ? 0 : 1)
       return O.match(action, { onNone: A.empty, onSome: (one) => [LinePick.make({ rowId: row, keep: one.keep })] })
     }

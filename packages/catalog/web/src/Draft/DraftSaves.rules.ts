@@ -1,6 +1,6 @@
 /**
- * A draft's saves: what each answer of the server does to the rows that were out (what is sent is `draftSends.ts`).
- * Its package's own: the events of the draft (`draftEvents.ts`) answer through it.
+ * A draft's saves: what each answer of the server does to the rows that were out (what is sent is `DraftSends.rules.ts`).
+ * Its package's own: the events of the draft (`DraftTransition.rules.ts`) answer through it.
  *
  * @packageDocumentation
  */
@@ -11,8 +11,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 
 import * as DraftState from "../Draft.state.ts"
-import { confirming, holdingBack } from "./draftConfirm.ts"
-import type { LineShown } from "./draftHolds.ts"
+import { confirming, holdingBack } from "./DraftConfirm.rules.ts"
+import type { LineShown } from "./DraftHolds.rules.ts"
 import {
   changeLatest,
   changesOf,
@@ -23,13 +23,13 @@ import {
   ownSide,
   putLine,
   sidesOf
-} from "./draftHolds.ts"
-import { lined, withSides } from "./draftLines.ts"
-import type { OfRow } from "./draftNaming.ts"
-import { againstImport, leaving, naming } from "./draftNaming.ts"
-import { dateOf, partsNamed, partsOf, withParts } from "./draftParts.ts"
-import { letGo } from "./draftPictures.ts"
-import { landingUnknown, outWith, sending, withoutStray } from "./draftSends.ts"
+} from "./DraftHolds.rules.ts"
+import { lined, withSides } from "./DraftLines.rules.ts"
+import type { OfRow } from "./DraftNaming.rules.ts"
+import { againstImport, leaving, naming } from "./DraftNaming.rules.ts"
+import { dateOf, partsNamed, partsOf, withParts } from "./DraftParts.rules.ts"
+import { letGo } from "./DraftPictures.rules.ts"
+import { landingUnknown, outWith, sending, withoutStray } from "./DraftSends.rules.ts"
 
 // -- Saves -----------------------------------------------------------------------------------------------------------
 
