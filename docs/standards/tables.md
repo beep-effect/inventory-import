@@ -16,7 +16,8 @@ Drizzle in its place are built (TB-2 to TB-4), the fourteen migrations are re-ho
 `db migrate` makes a local ledger name each both by its folder and by its flat file (TB-13, step 2), and the driver is
 built (step 4): `@beep/d1` depends on Drizzle and holds the `Drizzle` service with its bridge into `D1.batch`
 (TB-15), the reader of a refused check's name and the driver's death by it (TB-16), and the `date` and `bigint` column types
-(TB-17). Nothing else is: no `*.table.ts` exists, no store queries through Drizzle, and Better Auth still runs on its
+(TB-17). Step 5 built the check helper, `@beep/d1/DrizzleCheck`, which derives a column's named check from its schema
+(TB-8 to TB-10). Nothing else is: no `*.table.ts` exists, no store queries through Drizzle, and Better Auth still runs on its
 Kysely dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
 
@@ -165,7 +166,26 @@ The helper is small and ours, beside the tables, borrowing beep-effect's `@beep/
 goes upstream so that package can replace it later, and sending it is Benjamin's
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-check-helper-is-thin-and-local.md)).
 
-Not built yet: step 5 builds the helper with its tests; step 15's law (TB-7).
+Built in part (step 5). The helper is `@beep/d1/DrizzleCheck` (`packages/drivers/d1/src/DrizzleCheck.rules.ts`),
+in the driver rather than a foundation package because TB-4 keeps `drizzle-orm` out of every foundation package; a
+host's table imports it as it imports `@beep/d1/DrizzleColumn`. `ruleOf` reads a column's schema on its encoded side
+into a `ColumnRule` (`@beep/d1/CheckRule`): a `LiteralKit` or any `S.Literals` becomes a list, `isInt` an integer,
+`isGreaterThan`, `isGreaterThanOrEqualTo`, `isLessThan`, `isLessThanOrEqualTo` and `isBetween` a range (the tighter
+end kept), `isMinLength`, `isMaxLength` and `isBetweenLength` a length, a `null` member (an `Option` stored as NULL)
+the NULL branch, a union its members. A filter it does not read (a pattern, `isFinite`, `isMultipleOf`, a count of
+code points) is left out, so the check says less, never more; a schema whose encoded side it cannot read at all (an
+object, a `bigint`, a union with such a member) derives no check (`derivedCheck` gives none, `ruleOf` gives `None`).
+`holds` writes the rule as SQL: the column through Drizzle, quoted as SQLite quotes a name, and every literal as SQL
+text with `'` doubled, never a bound value. A length counts what the schema counts (UTF-16 code units), which SQLite
+cannot count: the fewest is held by the text's bytes and the most by its characters, exact for ASCII text and weaker
+beyond it, never stricter. `allOf` folds a hand-written rule into the same check. `packages/drivers/d1/test/DrizzleCheck.test.ts`
+holds the SQL text for each kind of schema and what it leaves out;
+`packages/drivers/d1/test/DrizzleCheck.slow.test.ts`, on local workerd, makes tables with the `CREATE TABLE`
+drizzle-kit would write for the helper's checks and runs a property for each helper: a list, an integer range, a
+nullable one, a range of reals, a length and a bit each take exactly the values their schema takes and refuse the
+rest (a length over ASCII text; over text of any code points, every text its schema takes), each refusal dying as
+`D1CheckRefused` with the helper's name. Not built: step 15's law (TB-7); the property twin of a hand-written rule is
+each table's own (step 12).
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
@@ -176,7 +196,21 @@ STRICT table. So every INTEGER and TEXT column whose schema fixes the type gets 
 named check. Each guard is subject to TB-11
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-every-typed-column-gets-a-type-guard.md)).
 
-Not built yet: step 5's helper writes the guard; step 15's law (TB-7).
+Built in part (step 5). Every check `ruleOf` derives starts with the guard: `typeof(col) = 'text'` for a
+string, `'integer'` for `isInt` or a list of integers and booleans, `IN ('integer', 'real')` for any other number
+(`typeGuard` writes it alone). A list of literals of several types is one branch for each type, its guard and its own
+literals (`(typeof(col) = 'text' AND col IN ('a')) OR (typeof(col) = 'integer' AND col IN (1))`), because SQLite
+compares in the column's affinity and a TEXT column's `'1'` equals `1`. The guard is written for the column's
+affinity (`affinityOf`, SQLite's rules on the declared type): D1 binds every number as a real, which an INTEGER or
+NUMERIC column stores whole as an integer but a REAL column keeps a real, so on a REAL column an integer is
+`typeof(col) = 'real' AND col = CAST(col AS INTEGER)` (on a BLOB column `IN ('integer', 'real')` and whole). Where an
+affinity turns a value into another type (a number on a TEXT column, a text of digits on an INTEGER one) the stored
+value would not read back as its schema's, and the guard refuses it. On a TEXT column the guard holds NULL out; on a
+column of another type it holds the other types out too.
+`DrizzleCheck.slow.test.ts` shows an integer column refusing reals and words, a real column refusing words, an
+integer on a REAL column taking exactly its whole numbers, a list of `"a"` and `1` refusing the text `'1'`, and
+Better Auth's `date` column (`@beep/d1/DrizzleColumn`, NUMERIC) taking every instant `D1Instant` writes and refusing
+every number. Not built: step 15's law (TB-7).
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
@@ -186,7 +220,15 @@ In our camelCase, as the indexes are named: `item_uom_known`, `item_quantityOnHa
 `importBatchRow_takeBack_together`. The name is what a log line or a test matches, never a row
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-check-is-named-table-column-rule.md)).
 
-Not built yet: step 5's naming function writes it; step 15's law refuses a check of another form.
+Built in part (step 5). `checkName({ table, column, rule })` (`@beep/d1/DrizzleCheck`) writes the name, each
+part a literal the type checks: a part of another form, or one held in a `string`, does not compile. `derivedCheck`
+checks the whole name the same way (`WrittenCheckName`): a hyphen, four parts, an empty part or a name held in a
+`string` does not compile where a check is built either. It writes what
+`CheckName` (`@beep/d1/D1Check`, step 4) encodes, so the driver reads a refused helper-built check back into the same
+parts (`DrizzleCheck.test.ts`, a property over every `CheckName`; the slow test's refusals die with the helper's
+name). `misnamedChecks(table)` lists a table's checks whose name is not a `CheckName`, names another table, or names
+a column the table does not have; a table's test asserts it is empty. Not built: step 15's law refusing a check of
+another form.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 

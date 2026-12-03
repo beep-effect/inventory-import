@@ -105,11 +105,17 @@ export declare namespace CheckName {
 /** What SQLite writes before the name of the check that refused a write; the name ends at the next `:` or the end. */
 const refusal = /CHECK constraint failed: ([^\s:]+)(?::|$)/
 
-const decodeName = S.decodeUnknownOption(CheckName)
+/**
+ * The parts of a name, when it is a check's name of ours: how the driver reads a refused check's name, and how the
+ * check helper (`misnamedChecks`) reads the names it wrote, so the two read the same form.
+ *
+ * @category rules
+ */
+export const checkNameOf: (name: string) => O.Option<CheckName> = S.decodeUnknownOption(CheckName)
 
 /** The check a message names, if it names one of ours. */
 const namedIn = (message: string): O.Option<CheckName> =>
-  O.flatMap(O.fromNullishOr(refusal.exec(message)?.[1]), decodeName)
+  O.flatMap(O.fromNullishOr(refusal.exec(message)?.[1]), checkNameOf)
 
 /** How far down a chain of causes the reader looks: D1's own error sits four links below `D1Error`. */
 const deepest = 8
