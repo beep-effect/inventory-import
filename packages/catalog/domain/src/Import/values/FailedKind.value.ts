@@ -12,13 +12,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const FailedKind = LiteralKit(["confirm", "takeBack"]).annotate({
+export const FailedKind = LiteralKit(["Confirm", "TakeBack"]).annotate({
   identifier: "FailedKind",
   description: "The write that died on our side: a confirm or a take-back"
 })
 export type FailedKind = typeof FailedKind.Type
 export declare namespace FailedKind {
-  export type Encoded = "confirm" | "takeBack"
+  export type Encoded = "Confirm" | "TakeBack"
 }
 
 /**
@@ -29,6 +29,6 @@ export declare namespace FailedKind {
  * @category constants
  */
 export const failedAction: { readonly [Kind in FailedKind]: string } = {
-  confirm: "ImportFailed",
-  takeBack: "TakeBackFailed"
+  Confirm: "ImportFailed",
+  TakeBack: "TakeBackFailed"
 }

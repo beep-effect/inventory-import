@@ -736,7 +736,7 @@ it.effect(
         name: "Items",
         position: 1,
         sheetCount: 1,
-        reason: "chosenByPerson",
+        reason: "ChosenByPerson",
         explanation: "Chosen sheet"
       })
     })

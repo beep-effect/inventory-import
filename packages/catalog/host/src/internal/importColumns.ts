@@ -159,12 +159,12 @@ export const columnsOf = (
           MatchContention | S.SchemaError | SqlError.SqlError | D1Error | StorageUnavailable
         > {
           const found = yield* findDraft(Scope.make({ org, id: draft.id }))
-          if (O.isNone(found) || !DraftStatus.is.Open(found.value.status)) return "closed" as const
+          if (O.isNone(found) || !DraftStatus.is.Open(found.value.status)) return "Closed" as const
           const current = found.value
           const before = yield* S.decodeEffect(ChoicesJson)(current.choicesJson)
           // Choices that are already so are not a change: no audit line and no new revision.
           if (A.some(before, (old) => old.field === choice.field && sameColumn(old.column, choice.column))) {
-            return "same" as const
+            return "Same" as const
           }
           const head = yield* Draft.stagedHead(current)
           const stored = yield* decisions(draft.id, org)
@@ -215,12 +215,12 @@ export const columnsOf = (
             dropLists({ org, write: activity })
           ])
           // Only the draft's own update answers a row, and only when this batch was the match.
-          if (A.some(answers, A.isReadonlyArrayNonEmpty)) return "saved" as const
+          if (A.some(answers, A.isReadonlyArrayNonEmpty)) return "Saved" as const
           return yield* MatchContention.make({})
         })
         return yield* attempt().pipe(
           Effect.retry({ schedule: Schedule.recurs(draftTries - 1), while: S.is(MatchContention) }),
-          Effect.catchTag("MatchContention", () => Effect.succeed("busy" as const))
+          Effect.catchTag("MatchContention", () => Effect.succeed("Busy" as const))
         )
       },
       storageRefused({ step: "Imports.matchColumn", during: "Write" })

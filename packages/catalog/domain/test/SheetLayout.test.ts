@@ -20,8 +20,8 @@ import {
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/WorkbookFormat.value"
 
-const t = (text: string): Cell => (Str.isEmpty(text) ? emptyCell : Cell.make({ type: "text", text }))
-const n = (value: number): Cell => Cell.make({ type: "number", text: numberText(value) })
+const t = (text: string): Cell => (Str.isEmpty(text) ? emptyCell : Cell.make({ type: "Text", text }))
+const n = (value: number): Cell => Cell.make({ type: "Number", text: numberText(value) })
 /** A sheet of `rows`, with what `extra` says Excel knows besides: merges and hidden columns. */
 const gridWith: {
   (extra: Partial<SheetGrid>): (rows: ReadonlyArray<ReadonlyArray<Cell>>) => SheetGrid
@@ -116,7 +116,7 @@ describe("describeWorkbook", () => {
         name: "Items",
         position: 2,
         sheetCount: 2,
-        reason: "onlySheetWithData",
+        reason: "OnlySheetWithData",
         explanation: "It is the only sheet with data."
       })
     })
@@ -144,7 +144,7 @@ describe("describeWorkbook", () => {
         name: "Stock",
         position: 3,
         sheetCount: 3,
-        reason: "onlyHiddenSheetsHaveData",
+        reason: "OnlyHiddenSheetsHaveData",
         explanation: "Only hidden sheets have data; this one has the most."
       })
       expect(A.map(table.rows, (row) => ({ rowNumber: row.rowNumber, cells: row.cells }))).toEqual([
@@ -174,7 +174,7 @@ describe("describeWorkbook", () => {
       assertTrue(S.is(WorkbookFormat)(table.format), "expected a workbook")
       expect(table.format.chosen).toMatchObject({
         name: "Items",
-        reason: "mostData",
+        reason: "MostData",
         explanation: 'It has the most data (3 rows, 2 columns). Another sheet also has data: "Read me" (5 rows).'
       })
     })
@@ -186,7 +186,7 @@ describe("describeWorkbook", () => {
       const g = gridWith(
         [
           [t("Group"), t("SKU"), t("Qty")],
-          [t("Fasteners"), t("HB-M8-30"), Cell.make({ type: "empty", text: "", formula: "=B2*2" })],
+          [t("Fasteners"), t("HB-M8-30"), Cell.make({ type: "Empty", text: "", formula: "=B2*2" })],
           [emptyCell, t("FW-M8"), n(3)]
         ],
         { hiddenColumns: [1], merges: [{ firstRow: 2, lastRow: 3, firstColumn: 0, lastColumn: 0 }] }

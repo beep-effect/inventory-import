@@ -202,7 +202,7 @@ const applied: {
     takenBack: HashMap.set(state.takenBack, key, named),
     places: HashMap.set(state.places, key, write.at)
   }
-  if (!DraftWriteKind.guards.removed(write.kind)) return next
+  if (!DraftWriteKind.guards.Removed(write.kind)) return next
   return {
     ...next,
     starts: HashMap.remove(next.starts, key),

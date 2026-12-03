@@ -185,7 +185,7 @@ layer(TypedApp)("an import of items", (it) => {
         .pipe(marcus)
       expect(page.total).toBeGreaterThan(0)
       expect(
-        A.every(page.data, (item) => Number(digits(item.unitCost)) > 500 && item.category === "finished-goods")
+        A.every(page.data, (item) => Number(digits(item.unitCost)) > 500 && item.category === "FinishedGoods")
       ).toBe(true)
       const facets = yield* client.items.facets().pipe(marcus)
       expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])

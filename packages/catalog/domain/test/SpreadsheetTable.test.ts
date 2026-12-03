@@ -26,7 +26,7 @@ const workbookFormat = WorkbookFormat.fromSheets({
     name: "Items",
     position: 1,
     sheetCount: 1,
-    reason: "onlySheetWithData",
+    reason: "OnlySheetWithData",
     explanation: "The only sheet."
   })
 })
@@ -40,7 +40,7 @@ const table = (pair: Pick<SpreadsheetTable, "kind" | "format">) => ({
   notes: []
 })
 const agrees = (one: SpreadsheetTable): boolean =>
-  Match.valueTags(one.format, { csv: () => FileKind.is.Csv(one.kind), xlsx: () => FileKind.is.Xlsx(one.kind) })
+  Match.valueTags(one.format, { Csv: () => FileKind.is.Csv(one.kind), Xlsx: () => FileKind.is.Xlsx(one.kind) })
 
 describe("a table's kind and its format", () => {
   it("are a table when they agree, as every reader builds them", () => {

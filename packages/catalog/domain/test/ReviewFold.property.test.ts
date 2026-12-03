@@ -168,6 +168,7 @@ describe("one patch on a row's decision", () => {
 
 // Any instances: six rows, each with or without a decision of its own (made by laying patches on a row that says
 // nothing, so it is a decision a person can reach), and up to six group acts numbered in the order generated.
+// literal-case: These values are row identifiers in the import fixture.
 const Rows = S.Literals(["row-1", "row-2", "row-3", "row-4", "row-5", "row-6"])
 const rowIds = Rows.literals
 const Patches = S.Array(Patch).check(S.isMaxLength(4))

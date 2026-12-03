@@ -1883,7 +1883,7 @@ describe("a save worked out again because something it read changed, and a colum
               ): Effect.fn.Return<Decided, StorageUnavailable> {
                 if (MutableRef.updateAndGet(tries, (n) => n + 1) > 1) return yield* inner.decide(...args)
                 yield* Effect.orDie(match("Net cost"))
-                return Decided.cases.itemsChanged.make({})
+                return Decided.cases.ItemsChanged.make({})
               })
               return perform(self, actor, delta, read, expected)
             }

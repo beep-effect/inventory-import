@@ -501,7 +501,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
           audit: line
         })
       )
-      expect(taken).toEqual(TookBack.cases.tookBack.make({}))
+      expect(taken).toEqual(TookBack.cases.TookBack.make({}))
       const refused = yield* items.edit({ params: { id }, payload }).pipe(Effect.result)
       assertTrue(Result.isFailure(refused), "editing a removed item must fail")
       assertTrue(S.is(ItemNotFound)(refused.failure), "the removed item must return ItemNotFound")

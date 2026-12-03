@@ -712,7 +712,7 @@ describe("a draft that keeps changing under a request", () => {
                 const perform = Effect.fn("overtaken.matchColumn")(function* (
                   ..._args: Parameters<ImportStore["Service"]["matchColumn"]>
                 ): Effect.fn.Return<ChoicesSaved> {
-                  return yield* Effect.succeed("busy" as const)
+                  return yield* Effect.succeed("Busy" as const)
                 })
                 return perform(self, actor, choice, detail, compare)
               }
@@ -730,7 +730,7 @@ describe("a draft that keeps changing under a request", () => {
                   ..._args: Parameters<ImportStore["Service"]["decide"]>
                 ): Effect.fn.Return<Decided> {
                   MutableRef.update(tried, (n) => n + 1)
-                  return yield* Effect.succeed(Decided.cases.rematched.make({}))
+                  return yield* Effect.succeed(Decided.cases.Rematched.make({}))
                 })
                 return perform(self, actor, delta, read, expected)
               }
@@ -809,13 +809,13 @@ describe("a draft that keeps changing under a request", () => {
                 const perform = Effect.fn("overtaken.decide")(function* (
                   ..._args: Parameters<ImportStore["Service"]["decide"]>
                 ): Effect.fn.Return<Decided> {
-                  return yield* Effect.succeed(Decided.cases.itemsChanged.make({}))
+                  return yield* Effect.succeed(Decided.cases.ItemsChanged.make({}))
                 })
                 return perform(self, actor, delta, read, expected)
               }
             ),
             commit: Effect.fn("overtaken.commit")(function* (): Effect.fn.Return<Confirmed> {
-              return yield* Effect.succeed(Confirmed.cases.itemsChanged.make({}))
+              return yield* Effect.succeed(Confirmed.cases.ItemsChanged.make({}))
             })
           })
           const fixture = yield* InstrumentedImports
@@ -1008,17 +1008,17 @@ describe("what changes between a judgement of the decisions and its write", () =
    */
   const windowed: {
     (
-      between: "stock" | "suggest"
-    ): (step: "decide" | "commit") => Effect.Effect<Windowed, WindowedError | StorageUnavailable, WindowedNeeds>
+      between: "Stock" | "Suggest"
+    ): (step: "Decide" | "Commit") => Effect.Effect<Windowed, WindowedError | StorageUnavailable, WindowedNeeds>
     (
-      step: "decide" | "commit",
-      between: "stock" | "suggest"
+      step: "Decide" | "Commit",
+      between: "Stock" | "Suggest"
     ): Effect.Effect<Windowed, WindowedError | StorageUnavailable, WindowedNeeds>
   } = dual(
     2,
     Effect.fn("windowed")(function* (
-      step: "decide" | "commit",
-      between: "stock" | "suggest"
+      step: "Decide" | "Commit",
+      between: "Stock" | "Suggest"
     ): Effect.fn.Return<Windowed, WindowedError | StorageUnavailable, WindowedNeeds> {
       const plain = yield* importsEndpoints
       const inner = yield* ImportStore
@@ -1077,7 +1077,7 @@ describe("what changes between a judgement of the decisions and its write", () =
         MutableRef.update(tries, (n) => n + 1)
         if (!MutableRef.get(waiting)) return Effect.void
         MutableRef.set(waiting, false)
-        return between === "stock" ? stock : suggest
+        return between === "Stock" ? stock : suggest
       })
       const windowedStore = ImportStore.of({
         ...inner,
@@ -1093,7 +1093,7 @@ describe("what changes between a judgement of the decisions and its write", () =
             const perform = Effect.fn("windowed.decide")(function* (
               ...args: Parameters<ImportStore["Service"]["decide"]>
             ): Effect.fn.Return<Decided, StorageUnavailable> {
-              if (step === "decide") yield* once
+              if (step === "Decide") yield* once
               return yield* inner.decide(...args)
             })
             return perform(self, actor, delta, read, expected)
@@ -1102,7 +1102,7 @@ describe("what changes between a judgement of the decisions and its write", () =
         commit: Effect.fn("windowed.commit")(function* (
           write: ConfirmWrite
         ): Effect.fn.Return<Confirmed, StorageUnavailable> {
-          if (step === "commit") yield* once
+          if (step === "Commit") yield* once
           return yield* inner.commit(write)
         })
       })
@@ -1121,7 +1121,7 @@ describe("what changes between a judgement of the decisions and its write", () =
         RevisionAhead | WindowedError | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
-        const { imports, view, params, tries } = yield* windowed("decide", "stock")
+        const { imports, view, params, tries } = yield* windowed("Decide", "Stock")
         const saved = yield* imports
           .decide({
             params,
@@ -1146,7 +1146,7 @@ describe("what changes between a judgement of the decisions and its write", () =
         RevisionAhead | AcceptsTakenBack | DraftMoved | WindowedError | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
-        const { imports, view, params, matched, tries } = yield* windowed("commit", "stock")
+        const { imports, view, params, matched, tries } = yield* windowed("Commit", "Stock")
         const confirmed = yield* imports
           .commit({
             params,
@@ -1175,7 +1175,7 @@ describe("what changes between a judgement of the decisions and its write", () =
         RevisionAhead | WindowedError | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
-        const { imports, view, params, tries } = yield* windowed("decide", "suggest")
+        const { imports, view, params, tries } = yield* windowed("Decide", "Suggest")
         const saved = yield* imports
           .decide({
             params,
@@ -1200,7 +1200,7 @@ describe("what changes between a judgement of the decisions and its write", () =
           RevisionAhead | AcceptsTakenBack | DraftMoved | WindowedError | StorageUnavailable,
           SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
         > {
-          const { imports, view, params, matched, tries } = yield* windowed("commit", "suggest")
+          const { imports, view, params, matched, tries } = yield* windowed("Commit", "Suggest")
           const confirmed = yield* imports
             .commit({
               params,
@@ -1226,7 +1226,7 @@ describe("what changes between a judgement of the decisions and its write", () =
 describe("what a judgement read, and whether it is still so", () => {
   const item = { id: "00000000-0000-4000-8000-000000000401", sku: "AAA-0002", revision: 1 }
   const suggestion = "00000000-0000-4000-8000-000000000402"
-  const read = ItemsAsRead.cases.performed.make({
+  const read = ItemsAsRead.cases.Performed.make({
     keys: ["AAA-0002"],
     items: [{ id: ItemId.make(item.id), revision: 1 }],
     created: [{ rowNumber: 3, part: 0 }],

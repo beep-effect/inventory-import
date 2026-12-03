@@ -71,8 +71,8 @@ export const failedOf = (deps: Pick<ImportStoreKit, "sql" | "run" | "Ids">) => {
     function* (write: FailedWrite): Effect.fn.Return<boolean, D1Error> {
       const line = write.line
       const written = yield* FailedWrite.match(write, {
-        confirm: (tried) => run(confirmLine({ line, draft: tried.draft, confirms: tried.confirms })),
-        takeBack: (tried) => run(takeBackLine({ line, draft: tried.draft, takeBack: tried.takeBack }))
+        Confirm: (tried) => run(confirmLine({ line, draft: tried.draft, confirms: tried.confirms })),
+        TakeBack: (tried) => run(takeBackLine({ line, draft: tried.draft, takeBack: tried.takeBack }))
       })
       return A.isReadonlyArrayNonEmpty(written)
     },
@@ -84,7 +84,7 @@ export const failedOf = (deps: Pick<ImportStoreKit, "sql" | "run" | "Ids">) => {
     Request: S.Struct({ org: S.String, confirm: S.String }),
     Result: Ids,
     execute: (r) => sql`SELECT id FROM activity WHERE organizationId = ${r.org} AND id = ${r.confirm}
-        AND action = ${failedAction.confirm}`
+        AND action = ${failedAction.Confirm}`
   })
 
   const confirmFailed = Effect.fn("Imports.confirmFailed")(

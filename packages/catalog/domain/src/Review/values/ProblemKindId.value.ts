@@ -17,25 +17,25 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  * @category constants
  */
 export const problemKinds = [
-  { id: "missing", label: "Missing", tone: "blocker" },
-  { id: "column", label: "No column", tone: "blocker" },
-  { id: "stored", label: "SKU in use", tone: "blocker" },
-  { id: "sku", label: "SKU", tone: "blocker" },
-  { id: "name", label: "Name", tone: "blocker" },
-  { id: "category", label: "Category", tone: "blocker" },
-  { id: "uom", label: "Unit", tone: "blocker" },
-  { id: "cost", label: "Cost", tone: "blocker" },
-  { id: "number", label: "Number", tone: "blocker" },
-  { id: "dimensions", label: "Dimensions", tone: "blocker" },
-  { id: "vendors", label: "Vendors", tone: "blocker" },
-  { id: "boolean", label: "True or false", tone: "decision" },
-  { id: "date", label: "Date", tone: "decision" },
-  { id: "discontinued", label: "Discontinued", tone: "decision" },
-  { id: "tags", label: "Tags", tone: "decision" },
-  { id: "spaces", label: "Spaces", tone: "decision" },
-  { id: "changed", label: "Stored differs", tone: "decision" },
-  { id: "clash", label: "SKU clash", tone: "decision" },
-  { id: "duplicate", label: "Copy", tone: "decision" }
+  { id: "Missing", label: "Missing", tone: "Blocker" },
+  { id: "Column", label: "No column", tone: "Blocker" },
+  { id: "Stored", label: "SKU in use", tone: "Blocker" },
+  { id: "Sku", label: "SKU", tone: "Blocker" },
+  { id: "Name", label: "Name", tone: "Blocker" },
+  { id: "Category", label: "Category", tone: "Blocker" },
+  { id: "Uom", label: "Unit", tone: "Blocker" },
+  { id: "Cost", label: "Cost", tone: "Blocker" },
+  { id: "Number", label: "Number", tone: "Blocker" },
+  { id: "Dimensions", label: "Dimensions", tone: "Blocker" },
+  { id: "Vendors", label: "Vendors", tone: "Blocker" },
+  { id: "Boolean", label: "True or false", tone: "Decision" },
+  { id: "Date", label: "Date", tone: "Decision" },
+  { id: "Discontinued", label: "Discontinued", tone: "Decision" },
+  { id: "Tags", label: "Tags", tone: "Decision" },
+  { id: "Spaces", label: "Spaces", tone: "Decision" },
+  { id: "Changed", label: "Stored differs", tone: "Decision" },
+  { id: "Clash", label: "SKU clash", tone: "Decision" },
+  { id: "Duplicate", label: "Copy", tone: "Decision" }
 ] as const
 /**
  * The id of one kind of problem (`problemKinds`): what a row's problem is filed under on the screen and in the API.
@@ -49,23 +49,23 @@ export const ProblemKindId = LiteralKit(A.map(problemKinds, (kind) => kind.id)).
 export type ProblemKindId = typeof ProblemKindId.Type
 export declare namespace ProblemKindId {
   export type Encoded =
-    | "missing"
-    | "column"
-    | "stored"
-    | "sku"
-    | "name"
-    | "category"
-    | "uom"
-    | "cost"
-    | "number"
-    | "dimensions"
-    | "vendors"
-    | "boolean"
-    | "date"
-    | "discontinued"
-    | "tags"
-    | "spaces"
-    | "changed"
-    | "clash"
-    | "duplicate"
+    | "Missing"
+    | "Column"
+    | "Stored"
+    | "Sku"
+    | "Name"
+    | "Category"
+    | "Uom"
+    | "Cost"
+    | "Number"
+    | "Dimensions"
+    | "Vendors"
+    | "Boolean"
+    | "Date"
+    | "Discontinued"
+    | "Tags"
+    | "Spaces"
+    | "Changed"
+    | "Clash"
+    | "Duplicate"
 }

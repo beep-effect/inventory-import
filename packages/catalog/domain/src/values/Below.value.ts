@@ -52,13 +52,13 @@ export declare namespace Below {
  * @category models
  * @since 0.0.0
  */
-export const BelowKind = LiteralKit(["nothing", "cut", "sealed"]).annotate({
+export const BelowKind = LiteralKit(["Nothing", "Cut", "Sealed"]).annotate({
   identifier: "BelowKind",
   description: "What a row keeps below its decisions: nothing, a history let go, or a sealed history"
 })
 export type BelowKind = typeof BelowKind.Type
 export declare namespace BelowKind {
-  export type Encoded = "nothing" | "cut" | "sealed"
+  export type Encoded = "Nothing" | "Cut" | "Sealed"
 }
 
 /**
@@ -68,14 +68,14 @@ export declare namespace BelowKind {
  * @since 0.0.0
  */
 export class NothingBelow extends S.Opaque<NothingBelow, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("nothing") }).annotate({
+  S.Struct({ kind: S.tag("Nothing") }).annotate({
     identifier: "NothingBelow",
     description: "Nothing below a row's decisions"
   })
 ) {}
 export declare namespace NothingBelow {
   export interface Encoded {
-    readonly kind: "nothing"
+    readonly kind: "Nothing"
   }
 }
 
@@ -86,14 +86,14 @@ export declare namespace NothingBelow {
  * @since 0.0.0
  */
 export class CutBelow extends S.Opaque<CutBelow, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("cut") }).annotate({
+  S.Struct({ kind: S.tag("Cut") }).annotate({
     identifier: "CutBelow",
     description: "A history below a row that was let go"
   })
 ) {}
 export declare namespace CutBelow {
   export interface Encoded {
-    readonly kind: "cut"
+    readonly kind: "Cut"
   }
 }
 
@@ -105,7 +105,7 @@ export declare namespace CutBelow {
  */
 export class SealedBelow extends S.Opaque<SealedBelow, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("sealed"),
+    kind: S.tag("Sealed"),
     seal: S.String.check(S.isPattern(/^-?[0-9]/, { expected: "a seal, which starts with a number" })).pipe(
       S.annotateKey({ description: "The sealed history, as `seal` wrote it" })
     )
@@ -113,7 +113,7 @@ export class SealedBelow extends S.Opaque<SealedBelow, { readonly brand: unique 
 ) {}
 export declare namespace SealedBelow {
   export interface Encoded {
-    readonly kind: "sealed"
+    readonly kind: "Sealed"
     readonly seal: string
   }
 }
@@ -147,19 +147,20 @@ export declare namespace BelowState {
 export const BelowStateFromText = S.Union([
   S.Literal("").pipe(
     S.decodeTo(NothingBelow, {
-      decode: SchemaGetter.transform(() => ({ kind: "nothing" as const })),
+      decode: SchemaGetter.transform(() => ({ kind: "Nothing" as const })),
       encode: SchemaGetter.transform((): "" => "")
     })
   ),
+  // literal-case: The stored row history uses this sentinel in its lock and replay format.
   S.Literal(CUT).pipe(
     S.decodeTo(CutBelow, {
-      decode: SchemaGetter.transform(() => ({ kind: "cut" as const })),
+      decode: SchemaGetter.transform(() => ({ kind: "Cut" as const })),
       encode: SchemaGetter.transform((): typeof CUT => CUT)
     })
   ),
   S.String.check(S.isPattern(/^-?[0-9]/, { expected: "a seal, which starts with a number" })).pipe(
     S.decodeTo(SealedBelow, {
-      decode: SchemaGetter.transform((seal: string) => ({ kind: "sealed" as const, seal })),
+      decode: SchemaGetter.transform((seal: string) => ({ kind: "Sealed" as const, seal })),
       encode: SchemaGetter.transform(({ seal }: SealedBelow.Encoded) => seal)
     })
   )

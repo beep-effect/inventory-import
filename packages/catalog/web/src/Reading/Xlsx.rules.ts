@@ -68,11 +68,11 @@ const toCell: {
 } = dual(2, (cell: XlsxRow["cells"][number], system: XlsxDateSystem): Cell => {
   const empty = (): Cell => withShown(emptyCell, O.none(), cell.formula)
   return XlsxValue.match(cell.value, {
-    Text: ({ text }) => withShown(Str.isEmpty(text) ? emptyCell : { type: "text", text }, O.none(), cell.formula),
-    Boolean: ({ value }) => withShown({ type: "boolean", text: value ? "TRUE" : "FALSE" }, O.none(), cell.formula),
-    Error: ({ code }) => withShown({ type: "error", text: code }, O.none(), cell.formula),
+    Text: ({ text }) => withShown(Str.isEmpty(text) ? emptyCell : { type: "Text", text }, O.none(), cell.formula),
+    Boolean: ({ value }) => withShown({ type: "Boolean", text: value ? "TRUE" : "FALSE" }, O.none(), cell.formula),
+    Error: ({ code }) => withShown({ type: "Error", text: code }, O.none(), cell.formula),
     Number: ({ value }) =>
-      withShown({ type: "number", text: numberText(value) }, XlsxCell.shown(cell, system), cell.formula),
+      withShown({ type: "Number", text: numberText(value) }, XlsxCell.shown(cell, system), cell.formula),
     Date: ({ serial }) => {
       const at = XlsxCalendar.fromSerial(serial, system)
       const text = dateText({
@@ -84,7 +84,7 @@ const toCell: {
         M: at.minute,
         S: at.second
       })
-      return withShown({ type: "date", text }, XlsxCell.shown(cell, system), cell.formula)
+      return withShown({ type: "Date", text }, XlsxCell.shown(cell, system), cell.formula)
     },
     Blank: empty,
     Unreadable: empty

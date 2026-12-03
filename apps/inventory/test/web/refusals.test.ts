@@ -29,7 +29,7 @@ describe("the usage model's member Api, as the page meets it", () => {
   })
 
   it("says the records not reached in words: nothing could be loaded", () => {
-    const said = sayError(StorageUnavailable.make({ during: "read" }), { fields: {} })
+    const said = sayError(StorageUnavailable.make({ during: "Read" }), { fields: {} })
     expect([said.title, said.sentence]).toEqual([
       "The records could not be reached",
       "Nothing could be loaded just now. Try again in a moment."

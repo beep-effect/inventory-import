@@ -195,7 +195,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       scope: { readonly org: OrganizationId; readonly id: string; readonly write: string },
       read: ItemsAsRead
     ): Effect.fn.Return<ReadonlyArray<Pending<readonly []>>, S.SchemaError> {
-      if (ItemsAsRead.guards.skipped(read)) return []
+      if (ItemsAsRead.guards.Skipped(read)) return []
       // What a judgement read is put whatever the draft's revision: the guard that reads it is what holds the save.
       const atAnyRevision = { expected: O.none<number>(), expectedSaves: O.none<number>() }
       const keys = yield* textPieces(read.keys)
@@ -369,11 +369,11 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         if (sets.length + cleared.length === 0) {
           const open = yield* run(openRevision(Scope.make({ org, id: draft.id })))
           return O.match(A.head(open), {
-            onNone: () => Decided.cases.closed.make({}),
+            onNone: () => Decided.cases.Closed.make({}),
             onSome: (row) =>
               movedOn(row)
-                ? Decided.cases.moved.make({})
-                : Decided.cases.saved.make({ revision: row.revision, changed: false })
+                ? Decided.cases.Moved.make({})
+                : Decided.cases.Saved.make({ revision: row.revision, changed: false })
           })
         }
         const write = yield* random.uuidV4()
@@ -408,15 +408,15 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         // Only the two reads answer rows: the open draft's, before the revision was moved and after.
         const found = A.flatten(answers)
         return O.match(O.all([A.get(found, 0), A.get(found, 1)]), {
-          onNone: () => Decided.cases.closed.make({}),
+          onNone: () => Decided.cases.Closed.make({}),
           onSome: ([before, after]) =>
             before.choicesJson !== choices
-              ? Decided.cases.rematched.make({})
+              ? Decided.cases.Rematched.make({})
               : movedOn(before)
-                ? Decided.cases.moved.make({})
+                ? Decided.cases.Moved.make({})
                 : !before.itemsSame
-                  ? Decided.cases.itemsChanged.make({})
-                  : Decided.cases.saved.make({ revision: after.revision, changed: after.revision > before.revision })
+                  ? Decided.cases.ItemsChanged.make({})
+                  : Decided.cases.Saved.make({ revision: after.revision, changed: after.revision > before.revision })
         })
       },
       storageRefused({ step: "Imports.decide", during: "Write" })

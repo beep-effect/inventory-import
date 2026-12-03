@@ -236,7 +236,7 @@ layer(stores)("D1 confirm", (it) => {
           audit: line
         })
       )
-      expect(outcome).toEqual(TookBack.cases.tookBack.make({}))
+      expect(outcome).toEqual(TookBack.cases.TookBack.make({}))
       const after = yield* imports.changes(organizationId)
       expect(after).toEqual(A.map(before, (row) => ({ ...row, takenBack: true })))
     })
@@ -410,7 +410,7 @@ layer(stores)("D1 confirm", (it) => {
           audit: auditLine
         })
       )
-      expect(reversed).toEqual(TookBack.cases.tookBack.make({}))
+      expect(reversed).toEqual(TookBack.cases.TookBack.make({}))
       const changes = yield* imports.changes(org)
       expect(
         A.map(

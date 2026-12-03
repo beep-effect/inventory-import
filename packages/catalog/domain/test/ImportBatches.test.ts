@@ -260,7 +260,7 @@ const walkedEvent = ItemsTakenBack.Event.make({
   restored: 0,
   kept: 0,
   keptReplaced: 1,
-  keptRows: [ItemKept.make({ row: rowOf(3), why: "replacedChangedSince" })],
+  keptRows: [ItemKept.make({ row: rowOf(3), why: "ReplacedChangedSince" })],
   by: "ana"
 })
 const takenBackEvent = ImportTakenBack.Event.make({
@@ -346,7 +346,7 @@ describe("ImportBatches on an isolated model, from the import's own events", () 
           plan: planId,
           created: 1,
           updated: 0,
-          skipped: [ItemWriteSkip.make({ row: rowOf(3), why: "changedSince" })]
+          skipped: [ItemWriteSkip.make({ row: rowOf(3), why: "ChangedSince" })]
         })
       )
       expect(O.getOrThrow(batchOf(written)).counts).toEqual(
@@ -433,8 +433,8 @@ describe("ImportBatchStore, from what the saga reports it did", () => {
           created: 0,
           updated: 0,
           skipped: [
-            ItemWriteSkip.make({ row: rowOf(2), why: "alreadyThere" }),
-            ItemWriteSkip.make({ row: rowOf(3), why: "changedSince" })
+            ItemWriteSkip.make({ row: rowOf(2), why: "AlreadyThere" }),
+            ItemWriteSkip.make({ row: rowOf(3), why: "ChangedSince" })
           ]
         })
       )

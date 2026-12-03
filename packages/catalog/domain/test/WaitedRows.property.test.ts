@@ -72,62 +72,63 @@ const item = { category: "packaging", uom: "EA", quantity_on_hand: "10" }
 const runs = MutableRef.make(0)
 
 const picks = {
-  replaceSack: { stored: "Replace", edits: { name: "Sack" } },
-  keepSack: { stored: "Keep", edits: { name: "Sack" } },
-  sack: { edits: { name: "Sack" } },
-  out: { out: true },
-  nothing: {},
-  replace: { stored: "Replace" },
-  keep: { stored: "Keep" },
-  both: { stored: "Replace", accepted: ["unitCost"] }
+  ReplaceSack: { stored: "Replace", edits: { name: "Sack" } },
+  KeepSack: { stored: "Keep", edits: { name: "Sack" } },
+  Sack: { edits: { name: "Sack" } },
+  Out: { out: true },
+  Nothing: {},
+  Replace: { stored: "Replace" },
+  Keep: { stored: "Keep" },
+  Both: { stored: "Replace", accepted: ["unitCost"] }
 } satisfies Record<string, RowDecisionFlags.Encoded>
 
-const Who = S.Literals(["dana", "marcus"])
+const Who = S.Literals(["Dana", "Marcus"])
 type Who = typeof Who.Type
 const rowPress = {
   who: Who,
+  // literal-case: These are the existing fixture row identifiers.
   row: S.Literals(["row-2", "row-3"]),
-  pick: S.Literals(["replaceSack", "keepSack", "sack", "out", "nothing", "replace", "keep", "both"])
+  pick: S.Literals(["ReplaceSack", "KeepSack", "Sack", "Out", "Nothing", "Replace", "Keep", "Both"])
 }
 class Save extends S.Opaque<Save, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("save"), ...rowPress, lost: S.Boolean }).annotate({
+  S.Struct({ kind: S.tag("Save"), ...rowPress, lost: S.Boolean }).annotate({
     identifier: "Save",
     description: "A save that may have lost its reply"
   })
 ) {}
 
 class Live extends S.Opaque<Live, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("live"), ...rowPress }).annotate({
+  S.Struct({ kind: S.tag("Live"), ...rowPress }).annotate({
     identifier: "Live",
     description: "A live row press followed by a fresh read"
   })
 ) {}
 
 const StepKind = LiteralKit([
-  "save",
-  "live",
-  "read",
-  "matchCost",
-  "matchCostBack",
-  "matchSku",
-  "matchSkuBack",
-  "stock",
-  "unstock",
-  "confirm"
+  "Save",
+  "Live",
+  "Read",
+  "MatchCost",
+  "MatchCostBack",
+  "MatchSku",
+  "MatchSkuBack",
+  "Stock",
+  "Unstock",
+  "Confirm"
 ]).annotate({ description: "What happened while a row decision could be waiting" })
 
 const Step = StepKind.mapMembers(() =>
   Tuple.make(
     Save,
     Live,
-    S.Struct({ kind: S.tag("read"), who: Who }),
-    S.Struct({ kind: S.tag("matchCost") }),
-    S.Struct({ kind: S.tag("matchCostBack") }),
-    S.Struct({ kind: S.tag("matchSku") }),
-    S.Struct({ kind: S.tag("matchSkuBack") }),
-    S.Struct({ kind: S.tag("stock") }),
-    S.Struct({ kind: S.tag("unstock") }),
-    S.Struct({ kind: S.tag("confirm") })
+    S.Struct({ kind: S.tag("Read"), who: Who }),
+    S.Struct({ kind: S.tag("MatchCost") }),
+    S.Struct({ kind: S.tag("MatchCostBack") }),
+    S.Struct({ kind: S.tag("MatchSku") }),
+    S.Struct({ kind: S.tag("MatchSkuBack") }),
+    S.Struct({ kind: S.tag("Stock") }),
+    S.Struct({ kind: S.tag("Unstock") }),
+    S.Struct({ kind: S.tag("Confirm") })
   )
 ).pipe(S.toTaggedUnion("kind"))
 type Step = typeof Step.Type
@@ -160,7 +161,7 @@ type Press = { readonly who: string; readonly at: number }
 type Held = { readonly decision: RowDecision; readonly authorId: string; readonly savedAt: number }
 
 const rows = ["row-2", "row-3"] as const
-const members: Readonly<Record<Who, Member>> = { dana, marcus }
+const members: Readonly<Record<Who, Member>> = { Dana: dana, Marcus: marcus }
 
 /** One run: the sacks staged with SKUs of its own, and each step done in turn as its person. */
 const played = Effect.fnUntraced(function* (
@@ -225,8 +226,8 @@ const played = Effect.fnUntraced(function* (
     return screen
   })
   const screens = yield* Ref.make<Readonly<Record<Who, Screen>>>({
-    dana: yield* readScreen(dana),
-    marcus: yield* readScreen(marcus)
+    Dana: yield* readScreen(dana),
+    Marcus: yield* readScreen(marcus)
   })
   const stocks = yield* Ref.make<ReadonlyArray<ImportId>>([])
   const held = Effect.map(Ref.get(ref), (state): Readonly<Record<string, Held>> =>
@@ -401,19 +402,19 @@ const played = Effect.fnUntraced(function* (
       Ref.update(clock, (at) => at + 1).pipe(
         Effect.andThen(() =>
           Step.match(step, {
-            save,
-            live,
-            read: ({ who }) =>
+            Save: save,
+            Live: live,
+            Read: ({ who }) =>
               Effect.flatMap(readScreen(members[who]), (screen) =>
                 Ref.update(screens, (all) => ({ ...all, [who]: screen }))
               ),
-            matchCost: () => match("unitCost", "Net cost"),
-            matchCostBack: () => match("unitCost", "unit_cost"),
-            matchSku: () => match("sku", "Alt code"),
-            matchSkuBack: () => match("sku", "sku"),
-            stock: () => stock,
-            unstock: () => unstock,
-            confirm: () => confirm
+            MatchCost: () => match("unitCost", "Net cost"),
+            MatchCostBack: () => match("unitCost", "unit_cost"),
+            MatchSku: () => match("sku", "Alt code"),
+            MatchSkuBack: () => match("sku", "sku"),
+            Stock: () => stock,
+            Unstock: () => unstock,
+            Confirm: () => confirm
           })
         )
       ),
@@ -435,7 +436,7 @@ describe("a row that waited, over any order of saves, lost answers, matches, ite
   })
 })
 
-const example = [Step.cases.save.make({ who: "dana", row: "row-2", pick: "sack", lost: false })]
+const example = [Step.cases.Save.make({ who: "Dana", row: "row-2", pick: "Sack", lost: false })]
 const beforeWrite = Invariant.make({ message: "Injected defect before the decision write" })
 const withDecide = (
   replacement: Effect.Effect<Decided>
@@ -464,6 +465,6 @@ layer(withDecide(Effect.die(beforeWrite)))("a defective save", (it) => {
   )
 })
 
-layer(withDecide(Effect.succeed(Decided.cases.closed.make({}))))("a refused save", (it) => {
+layer(withDecide(Effect.succeed(Decided.cases.Closed.make({}))))("a refused save", (it) => {
   it.effect("accepts the typed refusal and checks that the row stays unchanged", () => played(example))
 })

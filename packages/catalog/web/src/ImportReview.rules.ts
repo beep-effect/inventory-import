@@ -50,8 +50,8 @@ import { dimensionsCellText, tagsCellText, vendorsCellText } from "./internal/it
 // The catalog's own words for a problem's tone, a proposal's source and its confidence, in the review region's words:
 // the catalog keeps its words until its own kits are renamed.
 const regionTone: Record<Problem["tone"], ProblemTone> = {
-  blocker: ProblemTone.Enum.Blocker,
-  decision: ProblemTone.Enum.Decision
+  Blocker: ProblemTone.Enum.Blocker,
+  Decision: ProblemTone.Enum.Decision
 }
 const regionSource: Record<Proposal["by"], FixSource> = { Model: FixSource.Enum.Model, Rule: FixSource.Enum.Rule }
 const regionConfidence: Record<Proposal["confidence"], RegionConfidence> = {
@@ -87,8 +87,8 @@ const toFix: {
     by: O.some(regionSource[proposal.by]),
     confidence: O.some(regionConfidence[proposal.confidence]),
     kind: proposal.kind,
-    group: O.some(ProblemKindId.is.spaces(proposal.kind) ? `${proposal.field}:trim` : proposal.group),
-    label: ProblemKindId.is.spaces(proposal.kind) ? O.some(trimLabel) : O.none(),
+    group: O.some(ProblemKindId.is.Spaces(proposal.kind) ? `${proposal.field}:trim` : proposal.group),
+    label: ProblemKindId.is.Spaces(proposal.kind) ? O.some(trimLabel) : O.none(),
     why: {
       basis: proposal.basis,
       // What each value means, when the values do not speak for themselves ("2024-04-06 (month first)"): the words on
@@ -174,7 +174,7 @@ const choicesFor: {
   ): O.Option<{ readonly ask: string; readonly choices: ReadonlyArray<Choice> }> => {
     if (O.isSome(problem.proposal) || A.isReadonlyArrayEmpty(problem.choices)) return O.none()
     return O.map(problem.field, (field) => ({
-      ask: ProblemKindId.is.changed(problem.kind)
+      ask: ProblemKindId.is.Changed(problem.kind)
         ? "Keep or replace"
         : O.match(problem.ask, {
             onNone: () => `Choose ${field === "sku" ? "sku" : fieldWords[field]}`,
@@ -184,7 +184,7 @@ const choicesFor: {
         Choice.make({
           value,
           label: O.match(R.get(storedWords, value), { onNone: () => value, onSome: (label) => label }),
-          note: ProblemKindId.is.changed(problem.kind)
+          note: ProblemKindId.is.Changed(problem.kind)
             ? O.flatMap(R.get(sideOf, value), (side) => sideNote(differences, side))
             : O.none()
         })
@@ -213,7 +213,7 @@ export const toRegionProblem: {
     options: { readonly withoutRivals: boolean; readonly stored: ReadonlyArray<StoredDifference> }
   ): RegionProblem => {
     const pick = choicesFor(problem, options.stored)
-    const column = ProblemKindId.is.changed(problem.kind) ? O.some(storedChoice) : problem.field
+    const column = ProblemKindId.is.Changed(problem.kind) ? O.some(storedChoice) : problem.field
     // A pick between equal buttons, else the proposal, else a value to type into its column.
     const answer = O.match(O.all({ pick, column }), {
       onSome: ({ pick, column }): ProblemAnswer => ({ kind: "Pick", column, choices: pick.choices }),

@@ -31,7 +31,7 @@ const readingBoxes: DimensionsDraft.Encoded = { length: "1", width: "1", height:
 
 /** The reader's sentence for the cell these boxes write, or none when it reads. */
 const sentenceOf = (boxes: DimensionsDraft.Encoded): O.Option<string> =>
-  Read.$match({ ok: () => O.none<string>(), bad: ({ message }) => O.some(message) })(
+  Read.$match({ Ok: () => O.none<string>(), Bad: ({ message }) => O.some(message) })(
     readDimensions(dimensionsCell(boxes))
   )
 

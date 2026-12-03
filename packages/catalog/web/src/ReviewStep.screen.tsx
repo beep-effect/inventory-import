@@ -190,7 +190,7 @@ const kindsAtom = Atom.make(regionKinds)
 const wordsAtom = Atom.make(reviewStepWords)
 // The catalog's own word for how rule fixes come in, in the review region's word: the catalog keeps its word until its
 // own kit is renamed.
-const ruleFixesAtom = Atom.make(ruleFixes === "apply" ? RegionRuleFixMode.Enum.Apply : RegionRuleFixMode.Enum.Propose)
+const ruleFixesAtom = Atom.make(ruleFixes === "Apply" ? RegionRuleFixMode.Enum.Apply : RegionRuleFixMode.Enum.Propose)
 /** True while the person signed in may look at an import but not decide on it: the page's own rule, as an atom. */
 const lookingOnly = Atom.map(member, (signedIn) => !O.exists(signedIn, (actor) => hasRole(actor.role, "editor")))
 
@@ -238,7 +238,7 @@ const recheckOf = perKey((id: ImportId) =>
         // The check knows the typed values and not the keep-or-replace answer: once that is given, what is still open
         // is what the review of every decision says (the row's own problem).
         const answered = O.exists(R.get(asked.cells, storedChoice), isStoredAnswer)
-        if (O.exists(problem, (open) => ProblemKindId.is.changed(open.kind)) && answered)
+        if (O.exists(problem, (open) => ProblemKindId.is.Changed(open.kind)) && answered)
           return ReviewRow.problemOf(asked.row)
         // The check never asks keep-or-replace (`recheckRow`), so no stored values are named here.
         return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))

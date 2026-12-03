@@ -133,7 +133,7 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
     })
   }
   // One call from the day's allowance, taken before the call is made, and only when there is a model to ask.
-  const call = ModelAvailability.is.on(answerer.status) ? yield* input.take : taken
+  const call = ModelAvailability.is.On(answerer.status) ? yield* input.take : taken
   const byRules = (reason: string): Proposed => {
     const checked = guard({ source: input.source, answer: answerByRules(asked), by: suggestedByRule })
     return Proposed.make({

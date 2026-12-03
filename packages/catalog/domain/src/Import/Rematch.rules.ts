@@ -973,8 +973,8 @@ export const stillAsRead =
     readonly suggestions: ReadonlyArray<string>
   }): boolean =>
     ItemsAsRead.match(read, {
-      skipped: () => true,
-      performed: (performed) => {
+      Skipped: () => true,
+      Performed: (performed) => {
         const keys = HashSet.fromIterable(performed.keys)
         const under = A.filter(now.items, (item) => HashSet.has(keys, skuKey(item)))
         const sameItems =

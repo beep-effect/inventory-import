@@ -199,9 +199,9 @@ export function SignedIn(props: { readonly title: string; readonly children: Rea
         SessionView.match(view, {
           SignedOut: signInPage,
           // In development the first test account is about to sign in: the placeholder, not a form that vanishes.
-          loading: () => (probablySignedOut && !(import.meta.env.DEV && !signedOutHere()) ? signInPage() : <Waiting />),
+          Loading: () => (probablySignedOut && !(import.meta.env.DEV && !signedOutHere()) ? signInPage() : <Waiting />),
           NoOrganization: () => <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />,
-          ready: () => <Waiting />
+          Ready: () => <Waiting />
         })
       )}
     </AppShell>

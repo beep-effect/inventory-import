@@ -222,7 +222,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       expect((yield* client.items.list().pipe(marcus)).length).toBe(before)
       // On the revision the draft is at, the same write goes in, the unsent rows with it.
       const written = yield* store.commit(write(moved.revision))
-      expect(written.kind).toBe("confirmed")
+      expect(written.kind).toBe("Confirmed")
       const after = yield* client.imports.get({ params }).pipe(marcus)
       expect([after.status, after.revision, R.keys(after.decisions)]).toEqual([
         "imported",

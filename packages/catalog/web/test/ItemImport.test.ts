@@ -174,7 +174,7 @@ describe("items_messy.csv", () => {
       expect(A.map(fixed, (row) => row.rowNumber)).toEqual([
         8, 9, 18, 48, 60, 63, 69, 75, 111, 136, 173, 179, 182, 183, 190, 197, 198
       ])
-      expect(A.every(fixed, (row) => row.status === "ready")).toBe(true)
+      expect(A.every(fixed, (row) => row.status === "Ready")).toBe(true)
       expect(
         A.every(
           A.flatMap(fixed, (row) => row.changes),
@@ -260,7 +260,7 @@ describe("a row discontinued yet active", () => {
       const table = yield* messyTable
       for (const line of [45, 164]) {
         const asked = rowOf(reviewOf(table, {}, []), line)
-        const about = A.filter(asked.problems, (problem) => problem.kind === "discontinued")
+        const about = A.filter(asked.problems, (problem) => problem.kind === "Discontinued")
         expect(about.length, `row ${line}`).toBe(1)
         const expectedSome13 = O.flatMap(A.head(about), (p) => p.proposal)
         assertTrue(O.isSome(expectedSome13), "expected O.flatMap(A.head(about), (p) => p.proposal)")

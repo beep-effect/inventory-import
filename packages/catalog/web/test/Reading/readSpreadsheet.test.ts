@@ -266,7 +266,7 @@ describe("Workbook", () => {
         ["Old prices", "veryHidden", 2],
         ["Bay 2", "visible", 3]
       ])
-      expect(table.format.chosen).toMatchObject({ name: "Items", position: 3, sheetCount: 6, reason: "mostData" })
+      expect(table.format.chosen).toMatchObject({ name: "Items", position: 3, sheetCount: 6, reason: "MostData" })
       expect(table.format.chosen.explanation).toContain('"Bay 2" (3 rows)')
       expect(O.map(noteOf(table, "HiddenSheets"), (n) => n.message)).toEqual(
         O.some(
@@ -285,7 +285,7 @@ describe("Workbook", () => {
         sheet: O.some("Lookup")
       })
       assertTrue(S.is(WorkbookFormat)(table.format), "expected a workbook")
-      expect(table.format.chosen).toMatchObject({ name: "Lookup", reason: "chosenByPerson" })
+      expect(table.format.chosen).toMatchObject({ name: "Lookup", reason: "ChosenByPerson" })
       expect(texts(rowAt(table, 2))).toEqual(["Each", "One piece"])
     })
   )

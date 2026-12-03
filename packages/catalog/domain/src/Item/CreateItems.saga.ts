@@ -151,13 +151,13 @@ export const CreateItemsLive = CreateItems.toLayer(
             return {
               outcome: CreateItem.Outcome.is.Created(receipt.reply.outcome)
                 ? WriteOutcome.cases.Created.make({})
-                : WriteOutcome.cases.Skipped.make({ detail: ItemWriteSkip.make({ row: key, why: "alreadyThere" }) }),
+                : WriteOutcome.cases.Skipped.make({ detail: ItemWriteSkip.make({ row: key, why: "AlreadyThere" }) }),
               receipt: O.some(receipt)
             }
           }
           const recorded = O.flatten(R.get(versions, key))
           const changed: Sent = {
-            outcome: WriteOutcome.cases.Skipped.make({ detail: ItemWriteSkip.make({ row: key, why: "changedSince" }) }),
+            outcome: WriteOutcome.cases.Skipped.make({ detail: ItemWriteSkip.make({ row: key, why: "ChangedSince" }) }),
             receipt: O.none()
           }
           if (O.isNone(recorded)) return changed

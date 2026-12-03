@@ -863,6 +863,7 @@ const kinds: ReadonlyArray<RowDecisionFlags.Encoded> = [
 class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
   S.Struct({
     match: S.Boolean.pipe(S.annotateKey({ description: "A match, or else a decision" })),
+    // literal-case: These are field keys as they appear in the stored record.
     field: S.Literals(["sku", "name", "uom", "unitCost", "quantityOnHand"]).pipe(
       S.annotateKey({ description: "The field matched" })
     ),

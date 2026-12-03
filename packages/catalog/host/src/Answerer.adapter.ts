@@ -101,8 +101,8 @@ export const AnswererOpenRouter = Layer.effect(
   Effect.gen(function* () {
     const openRouter = yield* OpenRouter
     const status: AnswererShape["status"] = ModelStatus.match(openRouter.status, {
-      On: () => "on" as const,
-      Off: ({ why }) => OffReason.match(why, { NoKey: () => "NoKey" as const, Disabled: () => "off" as const })
+      On: () => "On" as const,
+      Off: ({ why }) => OffReason.match(why, { NoKey: () => "NoKey" as const, Disabled: () => "Off" as const })
     })
     const ask: AnswererShape["ask"] = dual(
       2,

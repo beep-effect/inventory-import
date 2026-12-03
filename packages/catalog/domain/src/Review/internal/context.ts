@@ -156,8 +156,8 @@ export const makeContext = (input: {
       (row) => dateReadings(row.file[field])
     )
     return {
-      dayFirst: A.countBy(readings, DateReadings.$is("dayFirst")),
-      monthFirst: A.countBy(readings, DateReadings.$is("monthFirst"))
+      dayFirst: A.countBy(readings, DateReadings.$is("DayFirst")),
+      monthFirst: A.countBy(readings, DateReadings.$is("MonthFirst"))
     }
   }
   const used = keepSome(mapping, (match) => O.map(matchedColumn(match), (column) => column.index))

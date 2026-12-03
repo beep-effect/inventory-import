@@ -60,7 +60,7 @@ const Around = Layer.effect(
     const commit: ImportStoreShape["commit"] = (write) =>
       Effect.suspend(() =>
         MutableRef.get(itemsKeepChanging)
-          ? Effect.succeed(Confirmed.cases.itemsChanged.make({}))
+          ? Effect.succeed(Confirmed.cases.ItemsChanged.make({}))
           : O.match(MutableRef.get(beforeCommit), {
               onNone: () => inner.commit(write),
               onSome: (run) => {

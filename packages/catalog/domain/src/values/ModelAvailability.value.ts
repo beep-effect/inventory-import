@@ -12,11 +12,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const ModelAvailability = LiteralKit(["on", "NoKey", "off"]).annotate({
+export const ModelAvailability = LiteralKit(["On", "NoKey", "Off"]).annotate({
   identifier: "ModelAvailability",
   description: "Whether a model can be asked now: on, noKey (no key is set) or off (AI is turned off)"
 })
 export type ModelAvailability = typeof ModelAvailability.Type
 export declare namespace ModelAvailability {
-  export type Encoded = "on" | "NoKey" | "off"
+  export type Encoded = "On" | "NoKey" | "Off"
 }

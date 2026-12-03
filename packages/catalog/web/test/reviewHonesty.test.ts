@@ -62,7 +62,7 @@ const sampleRows: {
   (name: string, storedItems: ReadonlyArray<ItemFields>): Effect.Effect<SampleRows>
 } = dual(2, (name: string, storedItems: ReadonlyArray<ItemFields>): Effect.Effect<SampleRows> =>
   Effect.map(stage(sample(name)), (table) => {
-    const decisions = firstDecisions({ table, choices: [], mode: "propose", itemsOf: itemsOfRow })
+    const decisions = firstDecisions({ table, choices: [], mode: "Propose", itemsOf: itemsOfRow })
     const current = review({ ...noHistory, table, choices: [], decisions, storedItems })
     return { current, decisions, rows: toRegionRows(current, decisions) }
   })

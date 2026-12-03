@@ -30,11 +30,17 @@ import { tableOf } from "./support.ts"
 
 class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: CSV sku strings from the source file.
     sku: S.Literals(["AAA-0001", "AAA-0002", "aaa-0003", "AAA-0004", ""]),
+    // literal-case: CSV item names from the source file.
     name: S.Literals(["Oak Crate", "Steel Bolt", ""]),
+    // literal-case: CSV category text from the source file.
     category: S.Literals(["packaging", "components", "Misc"]),
+    // literal-case: CSV unit spellings from the source file.
     uom: S.Literals(["EA", "bx", "KG"]),
+    // literal-case: CSV money text from the source file.
     unit_cost: S.Literals(["12.50", "3", "-2", "about 4"]),
+    // literal-case: CSV quantity text from the source file.
     quantity_on_hand: S.Literals(["10", "1.5", ""]),
     out: S.Boolean
   })
@@ -107,7 +113,7 @@ describe("a plan a confirm can be handed", () => {
   )
 
   it("refuses a reason of spaces alone, and one past what a store writes", () => {
-    const at = { status: "already", rowNumber: 2, part: 0, sku: "AAA-0001", name: "Oak Crate" }
+    const at = { status: "Already", rowNumber: 2, part: 0, sku: "AAA-0001", name: "Oak Crate" }
     expect(S.is(PlannedRow)({ ...at, reason: "SKU AAA-0001 is already there." })).toBe(true)
     expect(S.is(PlannedRow)({ ...at, reason: "   " })).toBe(false)
     expect(S.is(PlannedRow)({ ...at, reason: Str.repeat(maxReason)("x") })).toBe(true)

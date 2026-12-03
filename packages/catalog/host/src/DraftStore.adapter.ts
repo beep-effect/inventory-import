@@ -375,10 +375,10 @@ export const DraftStoreD1 = Layer.effect(
         WHERE organizationId = ${organizationId} AND id = ${importId} AND actorId = ${by}`
       // A staging that must consume an unfinished upload is written only while the upload is there.
       const stageGate = DraftWriteKind.match(input.kind, {
-        staged: ({ start: one, fromUpload }) => (fromUpload ? sql`AND EXISTS (${uploading(one.activity.by)})` : sql``),
-        acted: () => sql``,
-        reopened: () => sql``,
-        removed: () => sql``
+        Staged: ({ start: one, fromUpload }) => (fromUpload ? sql`AND EXISTS (${uploading(one.activity.by)})` : sql``),
+        Acted: () => sql``,
+        Reopened: () => sql``,
+        Removed: () => sql``
       })
       const startDraft = (start: DraftStart) =>
         D1.statement({
@@ -492,7 +492,7 @@ export const DraftStoreD1 = Layer.effect(
         ),
         pending(sql`UPDATE importDraft SET draftChange = ${input.at.change}, draftStanding = ${input.at.standing}
           WHERE organizationId = ${organizationId} AND id = ${importId} AND ${fresh}`),
-        ...(DraftWriteKind.guards.removed(input.kind)
+        ...(DraftWriteKind.guards.Removed(input.kind)
           ? [
               ...A.map(removedChildren, erase),
               pending(sql`DELETE FROM importDraft

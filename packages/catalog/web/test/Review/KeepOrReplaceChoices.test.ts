@@ -15,8 +15,8 @@ import { toRegionProblem } from "@inventory/catalog-web/ImportReview"
 import { Choice } from "@inventory/review/Region/values/Choice.value"
 
 const changed = Problem.make({
-  kind: "changed",
-  tone: "decision",
+  kind: "Changed",
+  tone: "Decision",
   field: O.some("sku"),
   message: "SKU SHH-9574 is already there with other values.",
   ask: O.none(),

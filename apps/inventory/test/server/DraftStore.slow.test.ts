@@ -69,17 +69,17 @@ const at = "2026-11-17T00:00:00.000Z"
 const org = "org_prairie"
 const upload = {
   by: dana,
-  action: "Uploaded a file",
+  action: "UploadedAFile",
   detail: "draft-rows.csv: 2 rows staged, nothing imported yet"
 } as const
 const reopened = {
   by: marcus,
-  action: "Reopened an import",
+  action: "ReopenedAnImport",
   detail: "draft-rows.csv: to fix the rows that were not imported"
 } as const
 const removed = {
   by: dana,
-  action: "Removed an import",
+  action: "RemovedAnImport",
   detail: "draft-rows.csv: 2 rows, every item it created had been taken back"
 } as const
 
@@ -129,7 +129,7 @@ const scenario = (importId: ImportId) => {
     DraftWrite.make({
       importId,
       place: InputPlace.make({ stream: `Import/${importId}`, seq }),
-      at: DraftPlace.make({ change, standing: "open" }),
+      at: DraftPlace.make({ change, standing: "Open" }),
       kind: ActedWrite.make({}),
       facts: [],
       decisions: [],
@@ -215,13 +215,13 @@ const scenario = (importId: ImportId) => {
       decisionHistory: [undoneStep, groupStep]
     }),
     close: draft(6, 5, {
-      facts: [DraftFact.cases.Stood.make({ change: 5, standing: "imported" })],
-      at: DraftPlace.make({ change: 5, standing: "imported" })
+      facts: [DraftFact.cases.Stood.make({ change: 5, standing: "Imported" })],
+      at: DraftPlace.make({ change: 5, standing: "Imported" })
     }),
     reopen: draft(7, 6, { kind: ReopenedWrite.make({ activity: DraftActivity.make(reopened) }) }),
     remove: draft(8, 7, {
       kind: RemovedWrite.make({ activity: DraftActivity.make(removed) }),
-      at: DraftPlace.make({ change: 7, standing: "removed" })
+      at: DraftPlace.make({ change: 7, standing: "Removed" })
     })
   }
 }
@@ -321,12 +321,12 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         const countFirst = order === "count-first"
         const group = DraftWrite.make({
           ...writes.group,
-          at: DraftPlace.make({ change: countFirst ? 2 : 1, standing: "open" }),
+          at: DraftPlace.make({ change: countFirst ? 2 : 1, standing: "Open" }),
           decisionHistory: countFirst ? [ownStep, groupStep] : [ownStep]
         })
         const counted = DraftWrite.make({
           ...writes.counted,
-          at: DraftPlace.make({ change: countFirst ? 1 : 2, standing: "open" }),
+          at: DraftPlace.make({ change: countFirst ? 1 : 2, standing: "Open" }),
           decisionHistory: countFirst ? [ownStep] : [ownStep, groupStep]
         })
         const cases = [
@@ -551,7 +551,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         id: O.getOrThrow(matchedLineId({ importId: id, matching: 1 })),
         by: dana,
         byName: "Dana at the press",
-        action: "Matched a column",
+        action: "MatchedAColumn",
         detail
       })
       // A match that recorded no name, by a member the record no longer held when DraftRows named it.
@@ -559,7 +559,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         id: O.getOrThrow(matchedLineId({ importId: id, matching: 2 })),
         by: marcus,
         byName: "A former member",
-        action: "Matched a column",
+        action: "MatchedAColumn",
         detail: `Unit cost reads column E "Unit Cost" in ${id}-again.csv`
       })
       const withLine = DraftWrite.make({ ...match, matched: [recorded] })

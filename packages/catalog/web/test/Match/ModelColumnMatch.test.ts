@@ -91,12 +91,12 @@ describe("a model column match", () => {
       const moved = yield* modelColumnPick({ ...pick, column: O.some(2) })
       const after = yield* S.decodeEffect(ColumnsText)(moved.columns)
       expect(after.name).toEqual({ kind: "column", index: 2 })
-      expect(after.description).toEqual({ kind: "notMatched" })
+      expect(after.description).toEqual({ kind: "NotMatched" })
       expect(after.sku).toEqual({ kind: "column", index: 0 })
 
       const missing = yield* modelColumnPick({ ...pick, column: O.some(99) })
       const cleared = yield* S.decodeEffect(ColumnsText)(missing.columns)
-      expect(cleared.name).toEqual({ kind: "noneOnPurpose" })
+      expect(cleared.name).toEqual({ kind: "NoneOnPurpose" })
     })
   )
 

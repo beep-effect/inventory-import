@@ -202,8 +202,8 @@ const decodeVendors = S.decodeUnknownOption(VendorsCell)
 const encodeVendors = S.encodeOption(VendorsCell)
 
 export type Read<A> = Data.TaggedEnum<{
-  readonly ok: { readonly value: A }
-  readonly bad: { readonly message: string }
+  readonly Ok: { readonly value: A }
+  readonly Bad: { readonly message: string }
 }>
 
 /**
@@ -211,7 +211,7 @@ export type Read<A> = Data.TaggedEnum<{
  *
  * @category models
  */
-export type ReadOk<A> = Data.TaggedEnum.Value<Read<A>, "ok">
+export type ReadOk<A> = Data.TaggedEnum.Value<Read<A>, "Ok">
 
 interface ReadOfAny extends Data.TaggedEnum.WithGenerics<1> {
   readonly taggedEnum: Read<this["A"]>
@@ -225,8 +225,8 @@ interface ReadOfAny extends Data.TaggedEnum.WithGenerics<1> {
 export const Read = Data.taggedEnum<ReadOfAny>()
 
 // Taken out of the enum once: every cell of a file that holds JSON is read through these.
-const { bad: makeBad, ok: makeOk } = Read
-const isOk = Read.$is("ok")
+const { Bad: makeBad, Ok: makeOk } = Read
+const isOk = Read.$is("Ok")
 const ok = <A>(value: A): Read<A> => makeOk({ value })
 const bad = <A>(message: string): Read<A> => makeBad({ message })
 
@@ -460,10 +460,10 @@ const monthOf = (word: string): number => {
 const fullYear = (text: string): number => (text.length === 2 ? 2000 + Number(text) : Number(text))
 
 export type DateReadings = Data.TaggedEnum<{
-  readonly none: {}
-  readonly dayFirst: { readonly date: string }
-  readonly monthFirst: { readonly date: string }
-  readonly both: { readonly dayFirst: string; readonly monthFirst: string }
+  readonly None: {}
+  readonly DayFirst: { readonly date: string }
+  readonly MonthFirst: { readonly date: string }
+  readonly Both: { readonly dayFirst: string; readonly monthFirst: string }
 }>
 
 /**
@@ -480,13 +480,13 @@ const readingsOf = (input: {
   O.match(input.dayFirst, {
     onNone: () =>
       O.match(input.monthFirst, {
-        onNone: () => DateReadings.none(),
-        onSome: (date) => DateReadings.monthFirst({ date })
+        onNone: () => DateReadings.None(),
+        onSome: (date) => DateReadings.MonthFirst({ date })
       }),
     onSome: (dayFirst) =>
       O.match(input.monthFirst, {
-        onNone: () => DateReadings.dayFirst({ date: dayFirst }),
-        onSome: (monthFirst) => DateReadings.both({ dayFirst, monthFirst })
+        onNone: () => DateReadings.DayFirst({ date: dayFirst }),
+        onSome: (monthFirst) => DateReadings.Both({ dayFirst, monthFirst })
       })
   })
 
@@ -534,7 +534,7 @@ export const dateReadings = (text: string): DateReadings => {
       monthFirst: O.none()
     })
   }
-  return DateReadings.none()
+  return DateReadings.None()
 }
 
 /**

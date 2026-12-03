@@ -32,9 +32,9 @@ import { StoredResult } from "./values/StoredResult.value.ts"
  */
 export const resultCountsOf = (latest: StoredResult): ResultCounts =>
   StoredResult.match(latest, {
-    notConfirmed: () => notConfirmed,
-    writing: ({ importedBy, importedAt }) => writing({ importedBy, importedAt }),
-    written: ({ importedBy, importedAt, outcomes, fixed }) =>
+    NotConfirmed: () => notConfirmed,
+    Writing: ({ importedBy, importedAt }) => writing({ importedBy, importedAt }),
+    Written: ({ importedBy, importedAt, outcomes, fixed }) =>
       written({
         importedBy,
         importedAt,

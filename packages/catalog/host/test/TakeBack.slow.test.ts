@@ -148,10 +148,10 @@ layer(stores)("D1 take-back", (it) => {
           audit: line
         })
       )
-      expect(TookBack.guards.tookBack(outcome)).toBe(true)
-      const failureLine = yield* audit(failedAction.takeBack)
+      expect(TookBack.guards.TookBack(outcome)).toBe(true)
+      const failureLine = yield* audit(failedAction.TakeBack)
       const wroteFailure = yield* store.failed(
-        FailedWrite.cases.takeBack.make({
+        FailedWrite.cases.TakeBack.make({
           draft: replacement,
           takeBack,
           line: failureLine
@@ -250,7 +250,7 @@ layer(stores)("D1 take-back", (it) => {
           audit: line
         })
       )
-      expect(TookBack.guards.tookBack(outcome)).toBe(true)
+      expect(TookBack.guards.TookBack(outcome)).toBe(true)
       const after = yield* imports.takeBackState(draft, organizationId)
       expect([after.keptCount, after.kept, after.changedCount, after.removable]).toEqual([21, expected, 0, 0])
     })

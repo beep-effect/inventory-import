@@ -20,13 +20,13 @@ import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome
  * @category models
  * @since 0.0.0
  */
-export const StoredResultKind = LiteralKit(["notConfirmed", "writing", "written"]).annotate({
+export const StoredResultKind = LiteralKit(["NotConfirmed", "Writing", "Written"]).annotate({
   identifier: "StoredResultKind",
   description: "No confirm of the import is stored, its items are being written, or they are written"
 })
 export type StoredResultKind = typeof StoredResultKind.Type
 export declare namespace StoredResultKind {
-  export type Encoded = "notConfirmed" | "writing" | "written"
+  export type Encoded = "NotConfirmed" | "Writing" | "Written"
 }
 
 const importedBy = S.String.pipe(
@@ -64,14 +64,14 @@ export declare namespace FixedCounts {
  * @since 0.0.0
  */
 export class NotConfirmedResult extends S.Opaque<NotConfirmedResult, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("notConfirmed") }).annotate({
+  S.Struct({ kind: S.tag("NotConfirmed") }).annotate({
     identifier: "NotConfirmedResult",
     description: "No confirm of the import is stored for the organization"
   })
 ) {}
 export declare namespace NotConfirmedResult {
   export interface Encoded {
-    readonly kind: "notConfirmed"
+    readonly kind: "NotConfirmed"
   }
 }
 
@@ -82,14 +82,14 @@ export declare namespace NotConfirmedResult {
  * @since 0.0.0
  */
 export class WritingResult extends S.Opaque<WritingResult, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("writing"), importedBy, importedAt }).annotate({
+  S.Struct({ kind: S.tag("Writing"), importedBy, importedAt }).annotate({
     identifier: "WritingResult",
     description: "The latest confirm is stored and its items are being written"
   })
 ) {}
 export declare namespace WritingResult {
   export interface Encoded {
-    readonly kind: "writing"
+    readonly kind: "Writing"
     readonly importedBy: string
     readonly importedAt: DateTime.Utc
   }
@@ -103,7 +103,7 @@ export declare namespace WritingResult {
  */
 export class WrittenResult extends S.Opaque<WrittenResult, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("written"),
+    kind: S.tag("Written"),
     importedBy,
     importedAt,
     outcomes: S.Array(RowOutcome).pipe(S.annotateKey({ description: "Every row's outcome, by row then part" })),
@@ -115,7 +115,7 @@ export class WrittenResult extends S.Opaque<WrittenResult, { readonly brand: uni
 ) {}
 export declare namespace WrittenResult {
   export interface Encoded {
-    readonly kind: "written"
+    readonly kind: "Written"
     readonly importedBy: string
     readonly importedAt: DateTime.Utc
     readonly outcomes: ReadonlyArray<RowOutcome.Encoded>

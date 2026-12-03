@@ -93,18 +93,18 @@ export const memoryDrafts = ({
         const org = actor.organizationId
         const found = A.findFirst(state.drafts, sameDraft(org, draft.id))
         if (O.isNone(found) || !DraftStatus.is.Open(found.value.draft.status))
-          return [Decided.cases.closed.make({}), state]
+          return [Decided.cases.Closed.make({}), state]
         // Checked against other choices than the draft has now: a match came between, and nothing is saved.
-        if (found.value.draft.choicesJson !== draft.choicesJson) return [Decided.cases.rematched.make({}), state]
+        if (found.value.draft.choicesJson !== draft.choicesJson) return [Decided.cases.Rematched.make({}), state]
         // Its rows that waited were compared at another revision than the draft is at, or another save has named a row
         // since (one that changed nothing moves no revision): nothing is saved.
         const now = ComparedAt.make({ revision: found.value.draft.revision, saves: found.value.saves })
         if (O.exists(expected, (at) => at.revision !== now.revision || at.saves !== now.saves)) {
-          return [Decided.cases.moved.make({}), state]
+          return [Decided.cases.Moved.make({}), state]
         }
         // Judged against stored items, created rows or suggestions that changed since (a Replace or Keep-stored across a
         // re-match): nothing is saved.
-        if (!stillAsRead(read)(readNow(state, org, draft.id))) return [Decided.cases.itemsChanged.make({}), state]
+        if (!stillAsRead(read)(readNow(state, org, draft.id))) return [Decided.cases.ItemsChanged.make({}), state]
         const stored = found.value
         const differs = A.some(
           sets,
@@ -122,7 +122,7 @@ export const memoryDrafts = ({
         })
         const named = sets.length + delta.clear.length > 0
         return [
-          Decided.cases.saved.make({ revision, changed: differs || clears }),
+          Decided.cases.Saved.make({ revision, changed: differs || clears }),
           mapDraft(state, org, draft.id, (entry) => ({
             ...entry,
             decisions,
@@ -167,12 +167,12 @@ export const memoryDrafts = ({
         const attempt = Effect.gen(function* () {
           const state = yield* Ref.get(ref)
           const found = A.findFirst(state.drafts, sameDraft(org, draft.id))
-          if (O.isNone(found) || !DraftStatus.is.Open(found.value.draft.status)) return O.some<ChoicesSaved>("closed")
+          if (O.isNone(found) || !DraftStatus.is.Open(found.value.draft.status)) return O.some<ChoicesSaved>("Closed")
           const entry = found.value
           const before = yield* S.decodeEffect(ChoicesJson)(entry.draft.choicesJson)
           // Choices that are already so are not a change: no audit line and no new revision.
           if (A.some(before, (old) => old.field === choice.field && sameColumn(old.column, choice.column))) {
-            return O.some<ChoicesSaved>("same")
+            return O.some<ChoicesSaved>("Same")
           }
           const head = yield* Draft.stagedHead(entry.draft)
           const plan = yield* planMatch({
@@ -214,7 +214,7 @@ export const memoryDrafts = ({
               draft: { ...held.draft, choicesJson, moves: plan.moves, takenBack: kept, revision: plan.at }
             }))
             return [
-              O.some("saved"),
+              O.some("Saved"),
               {
                 ...next,
                 activity: A.append(
@@ -236,7 +236,7 @@ export const memoryDrafts = ({
         // As the D1 store: a try overtaken by any change (a save, a match, an item) is worked out again, at most
         // `draftTries` times, then answered as busy with nothing written.
         const done = yield* Effect.repeat(attempt, { until: O.isSome, times: draftTries - 1 })
-        return O.match(done, { onNone: (): ChoicesSaved => "busy", onSome: identity })
+        return O.match(done, { onNone: (): ChoicesSaved => "Busy", onSome: identity })
       },
       Effect.catchTag("SchemaError", () =>
         Effect.die(
