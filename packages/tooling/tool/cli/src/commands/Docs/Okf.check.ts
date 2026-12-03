@@ -3,9 +3,9 @@
  * `Corpus` service reads, the root `decisions/` among them, each folder a bundle, read once. It replaced the OKF
  * skill's Bash validator for 0.2, which is no longer run.
  *
- * What it holds is what OKF 0.3 calls a conformant bundle (§11.1), read strictly, the two rules the knowledge format
- * exploration decided beyond it, that the frontmatter is YAML and every document has a type, and the statuses a goal
- * and an exploration may have:
+ * What it holds is what OKF 0.3 calls a conformant bundle (§11.1), read strictly, and the rules the knowledge format
+ * exploration decided beyond it, that the frontmatter is YAML, every document has a type, and every folder is a
+ * declared bundle:
  *
  * - **Every document names its `type`.** OKF lets a file with no frontmatter or no `type` pass as "not a concept"
  *   (§3.2); here each is refused, with the file and the line. The frontmatter itself is a YAML mapping, fenced by lines
@@ -15,18 +15,13 @@
  *   then "0.3", the version the bundles are held to), `title`, `description`, `license` and keys of our own, never a
  *   key OKF defines for a concept; a `log.md` has no frontmatter, and its dates, the level-two headings, are written
  *   `YYYY-MM-DD`, newest first.
- * - **A goal's and an exploration's `status` is one its folder's README names**: the words in backticks after
- *   `status`, as "`status` (`active`, `done` or `dropped`)". Every document of those two folders that gives a `status`
- *   is held, a reserved file aside, and a README that names none is refused once one of its folder's documents gives
- *   one. The README's body is not in the graph, which keeps a document's frontmatter, links and headings and not its
- *   text, so it is read from the tree, and only when the graph holds it. The documentation's own pages and the
- *   decisions keep no list of statuses, so theirs is not held; a decision's `state` is the decisions' check's.
+ * - **Every folder the corpus reads is a declared bundle**: its root has an `index.md` whose frontmatter declares
+ *   `okf_version`. The format asks it of each bundle (a SHOULD, §8.1); here a folder without one is refused.
  *
- * What OKF leaves to its readers is not refused (§11.2): an unknown `type`, an unknown key, a `status` outside the
- * format's three (the goals' and explorations' own statuses stay as they are), the shape of `tags`, `generated`,
- * `verified`, `sources` and the rest, and a broken link (the corpus part refuses one, as our own rule). A bundle whose
- * root has no `index.md` declaring `okf_version` is printed as a note: the format asks it (a SHOULD, §8.1) and refuses
- * nothing for it. A schema for each type is not held here.
+ * What OKF leaves to its readers is not refused here (§11.2): an unknown `type`, an unknown key, a `status` outside the
+ * format's three, and a broken link. Our own rules hold them in their own parts: the corpus part refuses a link to
+ * nothing, and the types part (`typesCheck`) holds each document to the schema of its type, its keys and their shapes
+ * with it.
  *
  * @packageDocumentation
  */
@@ -48,7 +43,6 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { CalendarDay } from "@beep/schema/LocalDate"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
@@ -162,23 +156,6 @@ export declare namespace TypeFault {
   export type Encoded = "Absent" | "Empty" | "NotText"
 }
 
-/**
- * The folders whose README names the statuses a document in them may have.
- *
- * @category schemas
- */
-export const StatusFolder = CorpusFolder.pick(["goals", "explorations"]).pipe(
-  $I.annoteSchema("StatusFolder", { description: "A folder whose README names the statuses its documents may have" })
-)
-
-/** The decoded value of `StatusFolder`. */
-export type StatusFolder = typeof StatusFolder.Type
-
-/** The encoded value of `StatusFolder`, written out. */
-export declare namespace StatusFolder {
-  export type Encoded = "goals" | "explorations"
-}
-
 const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from the repository's root" }))
 const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted from 1 at the top of the file" }))
 const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
@@ -204,8 +181,8 @@ export declare namespace FolderCount {
 }
 
 /**
- * What `docs check` finds against OKF 0.3: each refusal with its file and line, the note on bundles whose root
- * declares no version, or that the corpus holds.
+ * What `docs check` finds against OKF 0.3: each refusal with its file and line, the bundles whose root declares no
+ * version, or that the corpus holds.
  *
  * @category schemas
  */
@@ -244,18 +221,8 @@ export const OkfFinding = S.TaggedUnion({
     date: CalendarDay.pipe(S.annotateKey({ description: "The date on this line" })),
     previous: CalendarDay.pipe(S.annotateKey({ description: "The date of the heading before it" }))
   },
-  UnknownStatus: {
-    file: fileKey,
-    line: lineKey,
-    folder: StatusFolder.pipe(S.annotateKey({ description: "The folder whose README names the statuses" })),
-    status: S.NonEmptyString.pipe(S.annotateKey({ description: "What `status` holds, said" })),
-    named: S.NonEmptyArray(S.String).pipe(S.annotateKey({ description: "The statuses the folder's README names" }))
-  },
-  StatusesUnnamed: {
-    folder: StatusFolder.pipe(S.annotateKey({ description: "The folder whose README names no statuses" }))
-  },
   NothingRead: {},
-  Undeclared: {
+  NoRootIndex: {
     folders: S.NonEmptyArray(CorpusFolder).pipe(
       S.annotateKey({ description: "The bundles whose root has no index.md declaring okf_version" })
     )
@@ -354,34 +321,16 @@ export declare namespace OkfFinding {
       readonly previous: string
     }
   }
-  export type UnknownStatus = Extract<OkfFinding, { readonly _tag: "UnknownStatus" }>
-  export namespace UnknownStatus {
-    export interface Encoded {
-      readonly _tag: "UnknownStatus"
-      readonly file: string
-      readonly line: number
-      readonly folder: StatusFolder.Encoded
-      readonly status: string
-      readonly named: readonly [string, ...ReadonlyArray<string>]
-    }
-  }
-  export type StatusesUnnamed = Extract<OkfFinding, { readonly _tag: "StatusesUnnamed" }>
-  export namespace StatusesUnnamed {
-    export interface Encoded {
-      readonly _tag: "StatusesUnnamed"
-      readonly folder: StatusFolder.Encoded
-    }
-  }
   export type NothingRead = Extract<OkfFinding, { readonly _tag: "NothingRead" }>
   export namespace NothingRead {
     export interface Encoded {
       readonly _tag: "NothingRead"
     }
   }
-  export type Undeclared = Extract<OkfFinding, { readonly _tag: "Undeclared" }>
-  export namespace Undeclared {
+  export type NoRootIndex = Extract<OkfFinding, { readonly _tag: "NoRootIndex" }>
+  export namespace NoRootIndex {
     export interface Encoded {
-      readonly _tag: "Undeclared"
+      readonly _tag: "NoRootIndex"
       readonly folders: readonly [CorpusFolder.Encoded, ...ReadonlyArray<CorpusFolder.Encoded>]
     }
   }
@@ -403,10 +352,8 @@ export declare namespace OkfFinding {
     | NoSection.Encoded
     | LogDate.Encoded
     | LogOrder.Encoded
-    | UnknownStatus.Encoded
-    | StatusesUnnamed.Encoded
     | NothingRead.Encoded
-    | Undeclared.Encoded
+    | NoRootIndex.Encoded
     | Held.Encoded
 }
 
@@ -418,10 +365,6 @@ const cite = (section: string): string => `(OKF 0.3, ${section}; docs/laws.md)`
 /** Names in a sentence: `a`, `a and b`, `a, b and c`. */
 const said = (names: A.NonEmptyReadonlyArray<string>): string =>
   names.length === 1 ? A.headNonEmpty(names) : `${A.join(A.initNonEmpty(names), ", ")} and ${A.lastNonEmpty(names)}`
-
-/** Names in a sentence as choices: `a`, `a or b`, `a, b or c`. */
-const choices = (names: A.NonEmptyReadonlyArray<string>): string =>
-  names.length === 1 ? A.headNonEmpty(names) : `${A.join(A.initNonEmpty(names), ", ")} or ${A.lastNonEmpty(names)}`
 
 /** Why a document names no type, said. */
 const typeFaultSaid: (fault: TypeFault) => string = TypeFault.match({
@@ -483,24 +426,16 @@ export const okfSentence: (finding: OkfFinding) => Line = OkfFinding.match({
       `${file}:${line} dates a group ${date}, after one dated ${previous}: a log.md has one group a day, the newest\n` +
         `    first ${cite("§9")}.`
     ),
-  UnknownStatus: ({ file, line, folder, status, named }) =>
-    fail(
-      `${file}:${line} gives \`status\` ${status}, which ${folder}/README.md does not name: a document of ${folder}/\n` +
-        `    is ${choices(named)} (docs/laws.md).`
-    ),
-  StatusesUnnamed: ({ folder }) =>
-    fail(
-      `${folder}/README.md does not say which statuses a document of ${folder}/ may have, and some give one: write them\n` +
-        `    in backticks after \`status\`, as "\`status\` (\`active\`, \`done\` or \`dropped\`)" (docs/laws.md).`
-    ),
   NothingRead: () =>
     fail(
       "no document of docs/, goals/, explorations/ or decisions/ was read, so nothing was held to OKF 0.3: run it\n" +
         "    in the repository, where git lists them."
     ),
-  Undeclared: ({ folders }) =>
-    out(
-      `docs:check  note: ${said(A.map(folders, (folder) => `${folder}/`))} ${folders.length === 1 ? "has" : "have"} no index.md at the root declaring okf_version, which OKF 0.3 asks of each bundle (a SHOULD, §8.1); not refused`
+  NoRootIndex: ({ folders }) =>
+    fail(
+      `${said(A.map(folders, (folder) => `${folder}/`))} ${folders.length === 1 ? "has" : "have"} no index.md at the root declaring okf_version: each folder of\n` +
+        `    the corpus is a bundle whose root index.md says \`okf_version: "${okfVersion}"\`, a heading and a link to what the\n` +
+        `    folder holds, and lists no packet ${cite("§8.1")}.`
     ),
   Held: ({ folders, reserved }) =>
     out(
@@ -655,127 +590,52 @@ const documentFindings = (document: Document): ReadonlyArray<OkfFinding> =>
     })
   })
 
-/**
- * The statuses a README names: the words in backticks between `status` and the bracket that closes them, over as many
- * lines as they take.
- *
- * @category rules
- */
-export const statusesNamed = (readme: string): ReadonlyArray<string> =>
-  A.flatMap(A.fromNullishOr(/`status` \(([^)]*)\)/.exec(readme)?.[1]), (words) =>
-    A.filterMap(A.fromIterable(Str.matchAll(/`([^`]+)`/g)(words)), (match) =>
-      Result.fromNullishOr(match[1], () => match)
-    )
-  )
-
-/**
- * The document's `status` and its line, when it is held: a document of a folder that names statuses, not reserved,
- * whose frontmatter has the key, even with no value, which no README names.
- */
-const statusOf = (
-  document: Document
-): O.Option<{ readonly folder: StatusFolder; readonly line: number; readonly value: unknown }> => {
-  const frontmatter = document.frontmatter
-  if (O.isSome(reservedOf(document.path)) || !Frontmatter.guards.Mapping(frontmatter)) return O.none()
-  return O.flatMap(S.decodeUnknownOption(StatusFolder)(document.folder), (folder) =>
-    O.map(R.get(frontmatter.fields, "status"), (value) => ({
-      folder,
-      line: lineOfKey({ keys: frontmatter.keys, key: "status" }),
-      value
-    }))
-  )
-}
-
-/**
- * The refusals of the statuses: each held document whose `status` its folder's README does not name, and each such
- * README that names none while a document of its folder gives one.
- */
-const statusFindings = (input: {
-  readonly documents: ReadonlyArray<Document>
-  readonly named: HashMap.HashMap<StatusFolder, ReadonlyArray<string>>
-}): ReadonlyArray<OkfFinding> => {
-  const held = A.filterMap(input.documents, (document) =>
-    Result.fromOption(
-      O.map(statusOf(document), (status) => ({ ...status, file: document.path })),
-      () => document
-    )
-  )
-  const namedOf = (folder: StatusFolder): ReadonlyArray<string> =>
-    O.getOrElse(HashMap.get(input.named, folder), A.empty<string>)
-  const unknown = A.filterMap(held, ({ folder, line, value, file }) => {
-    const named = namedOf(folder)
-    return A.isReadonlyArrayNonEmpty(named) && !(P.isString(value) && A.contains(named, value))
-      ? Result.succeed(OkfFinding.cases.UnknownStatus.make({ file, line, folder, status: valueSaid(value), named }))
-      : Result.failVoid
-  })
-  const unnamed = A.filterMap(StatusFolder.literals, (folder) =>
-    A.isReadonlyArrayEmpty(namedOf(folder)) && A.some(held, (status) => status.folder === folder)
-      ? Result.succeed(OkfFinding.cases.StatusesUnnamed.make({ folder }))
-      : Result.failVoid
-  )
-  return A.appendAll(unknown, unnamed)
-}
-
 /** Whether a bundle's root `index.md` declares a version. */
 const declares = (document: Document): boolean =>
   Frontmatter.guards.Mapping(document.frontmatter) &&
   O.exists(R.get(document.frontmatter.fields, "okf_version"), isGiven)
 
 /**
- * The corpus held to OKF 0.3: each refusal in the order of the documents' paths, then each status its folder's README
- * does not name and each README that names none, the note naming the bundles whose root declares no version, and when
- * nothing is refused, how many documents of each folder were held. `named` gives the statuses each folder's README
- * names; a folder it leaves out names none.
+ * The corpus held to OKF 0.3: each refusal in the order of the documents' paths, then the bundles whose root declares
+ * no version, and when nothing is refused, how many documents of each folder were held.
  *
  * @category rules
  */
-export const okfFindings = (input: {
-  readonly graph: DocumentGraph
-  readonly named: HashMap.HashMap<StatusFolder, ReadonlyArray<string>>
-}): ReadonlyArray<OkfFinding> => {
-  const { graph, named } = input
+export const okfFindings = (graph: DocumentGraph): ReadonlyArray<OkfFinding> => {
   const documents = A.sort(
     graph.documents.pipe(HashMap.values, A.fromIterable),
     Order.mapInput(Order.String, (document: Document) => document.path)
   )
-  if (A.isReadonlyArrayEmpty(documents)) return [OkfFinding.cases.NothingRead.make({})]
-  const refused = A.appendAll(A.flatMap(documents, documentFindings), statusFindings({ documents, named }))
+  const byDocument = A.isReadonlyArrayEmpty(documents)
+    ? [OkfFinding.cases.NothingRead.make({})]
+    : A.flatMap(documents, documentFindings)
   const folders = A.filterMap(CorpusFolder.literals, (folder) => {
     const count = A.filter(documents, (document) => document.folder === folder).length
     return count === 0 ? Result.failVoid : Result.succeed(FolderCount.make({ folder, documents: count }))
   })
   const undeclared = A.filter(
-    A.map(folders, ({ folder }) => folder),
+    CorpusFolder.literals,
     (folder) => !O.exists(HashMap.get(graph.documents, `${folder}/index.md`), declares)
   )
-  const note = A.isReadonlyArrayNonEmpty(undeclared) ? [OkfFinding.cases.Undeclared.make({ folders: undeclared })] : []
-  if (A.isReadonlyArrayNonEmpty(refused)) return A.appendAll(refused, note)
+  const refused = A.isReadonlyArrayNonEmpty(undeclared)
+    ? A.append(byDocument, OkfFinding.cases.NoRootIndex.make({ folders: undeclared }))
+    : byDocument
+  if (A.isReadonlyArrayNonEmpty(refused)) return refused
   const reserved = A.filter(documents, (document) => O.isSome(reservedOf(document.path))).length
-  return A.append(note, OkfFinding.cases.Held.make({ folders, reserved }))
+  return [OkfFinding.cases.Held.make({ folders, reserved })]
 }
 
 /**
- * Reads the corpus and holds it to OKF 0.3. The README of each folder whose statuses are held is read from the tree
- * when the graph holds it, since the graph keeps no document's text; one that cannot be read names no status.
+ * Reads the corpus and holds it to OKF 0.3.
  *
  * @category rules
  */
 export const okfCheck = Effect.fn("Okf.check")(function* (): Effect.fn.Return<
   ReadonlyArray<OkfFinding>,
   RepoError,
-  Corpus | Repo
+  Corpus
 > {
   const corpus = yield* Corpus
-  const repo = yield* Repo
   const graph = yield* corpus.graph
-  const readmes = yield* Effect.forEach(
-    A.filter(StatusFolder.literals, (folder) => HashMap.has(graph.documents, `${folder}/README.md`)),
-    (folder) =>
-      Effect.map(
-        repo.text(repo.join(repo.root, folder, "README.md")).pipe(Effect.orElseSucceed(() => "")),
-        (text) => [folder, statusesNamed(text)] as const
-      ),
-    { concurrency: 2 }
-  )
-  return okfFindings({ graph, named: HashMap.fromIterable(readmes) })
+  return okfFindings(graph)
 })

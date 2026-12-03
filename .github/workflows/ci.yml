@@ -297,8 +297,8 @@ jobs:
   # The slow tests (workerd, a real D1 database, sign-in), which turbo replays until what they read changes; the one
   # test that calls a real service (`test:live`), which it never replays; and the data grid typed on in a real browser.
   # The app's slow tests are two halves, a runner each (`SLOW_SHARD`, which the app's `slowShard` reads): on one
-  # runner they took 451 to 606 s of a job of 541 to 745 s, the longest of the run. The first half runs with everything
-  # else of this job; the second runs alone.
+  # runner they took 451 to 606 s of a job of 541 to 745 s, the longest of the run. WriteLimits in the first half takes 255 to 368 s on cold runs. Give it
+  # the runner alone; the shorter second half shares its runner with the other suites and the browser grid.
   slow:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
@@ -307,14 +307,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - half: "1/2"
+          - half: "2/2"
             name: Slow tests and the data grid
             tasks: test:slow test:live
             filter: ""
             artifact: turbo-runs-slow
             grid: true
-          - half: "2/2"
-            name: The app's slow tests, the second half
+          - half: "1/2"
+            name: The app's slow tests, the first half
             tasks: test:slow
             filter: --filter=@inventory/app
             artifact: turbo-runs-slow-2
@@ -373,7 +373,7 @@ jobs:
       # Google Chrome as 24.04's does). The browser says its version first,
       # so a path that is wrong fails on that line with the path in it.
       # It runs when the slow tests failed as well, so a red run says whether the grid still stores what is typed; the
-      # job still fails on their failure. Not on a cancelled run, and on the first half only.
+      # job still fails on their failure. Not on a cancelled run, and on the second half only.
       - name: Type on the data grid
         if: ${{ !cancelled() && matrix.grid && steps.profile.outputs.run != 'false' }}
         run: |
@@ -399,7 +399,7 @@ jobs:
   # sign-in, or anything they depend on (Benjamin, 2026-11-29: "On relevant pull requests"); `check profile` says which,
   # from its table of jobs, and names the first file that decided it. A push is never asked, so it always runs there.
   # `--expect chosen` holds the review on the model ("Row 14 stays whole", and Dana's screen saying so once the undo has
-  # landed), played on the local two-Worker stack (`bun run dev:alchemy`).
+  # landed), played on the local two-Worker stack (`bun run beep infra dev`).
   two-reviewers:
     name: Two reviewers on one draft
     runs-on: ubuntu-latest

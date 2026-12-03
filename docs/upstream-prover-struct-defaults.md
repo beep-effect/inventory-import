@@ -1,5 +1,5 @@
 ---
-type: Upstream Note
+type: Note
 title: "For the authors of @alchemy.run/domain: let the prover read a struct's constructor defaults"
 description: The text of a report for upstream with the repository's fifth patch, to the prover. What the prover reads of State.make today, which defaults the patch makes it read, which it refuses by name, and how the patch was tested.
 tags: [tooling, dependencies, patches, verify]

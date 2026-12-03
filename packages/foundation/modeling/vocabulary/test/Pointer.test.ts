@@ -402,6 +402,8 @@ describe("reading a Model.Class", () => {
 })
 
 describe("reading marks that are not well formed", () => {
+  // A mark here is written as code the type-checker does not read would write it: typed as a plain record, since
+  // `term`, `path` and `noTerm` are declared to Effect's annotations (`Pointer.ts`) and a malformed one is refused there.
   it("reports two keys at one position", () => {
     const both = S.String.annotateKey({ ...noTerm("Screen"), ...aboutProperty("lib:title") })
     expect(readKeyMark(both.ast)).toEqual({ kind: "Several", keys: ["term", "noTerm"] })
@@ -431,7 +433,8 @@ describe("reading marks that are not well formed", () => {
   })
 
   it("reports a hand-written term that is not a CURIE", () => {
-    const reading = readKeyMark(S.String.pipe(S.annotateKey({ term: 5 })).ast)
+    const mark: Readonly<Record<string, unknown>> = { term: 5 }
+    const reading = readKeyMark(S.String.pipe(S.annotateKey(mark)).ast)
     expect(reading).toMatchObject({ kind: "Malformed", key: "term" })
   })
 
@@ -458,13 +461,15 @@ describe("reading marks that are not well formed", () => {
       const message = 'Expected no excess property\n  at ["slice"]'
       expect(refusal.message).toBe(message)
       const expected = MalformedMark.make({ key: "noTerm", message })
-      expect(readKeyMark(S.String.annotateKey({ noTerm }).ast)).toEqual(expected)
-      expect(readSchemaMark(S.String.annotate({ noTerm }).ast)).toEqual(expected)
+      const mark: Readonly<Record<string, unknown>> = { noTerm }
+      expect(readKeyMark(S.String.annotateKey(mark).ast)).toEqual(expected)
+      expect(readSchemaMark(S.String.annotate(mark).ast)).toEqual(expected)
     })
   )
 
   it("reports a deferred reason with no slice", () => {
-    const noSlice = readKeyMark(S.String.annotateKey({ noTerm: { reason: "Deferred" } }).ast)
+    const mark: Readonly<Record<string, unknown>> = { noTerm: { reason: "Deferred" } }
+    const noSlice = readKeyMark(S.String.annotateKey(mark).ast)
     expect(noSlice).toMatchObject({ kind: "Malformed", key: "noTerm" })
   })
 
@@ -481,18 +486,19 @@ describe("reading marks that are not well formed", () => {
       const message = 'Expected no excess property\n  at [0]["node"]'
       expect(refusal.message).toBe(message)
       const expected = MalformedMark.make({ key: "path", message })
-      expect(readKeyMark(S.String.annotateKey({ path }).ast)).toEqual(expected)
-      expect(readSchemaMark(S.String.annotate({ path }).ast)).toEqual(expected)
+      const mark: Readonly<Record<string, unknown>> = { path }
+      expect(readKeyMark(S.String.annotateKey(mark).ast)).toEqual(expected)
+      expect(readSchemaMark(S.String.annotate(mark).ast)).toEqual(expected)
     })
   )
 
   it("requires a value step in both annotation stores and allows it to stand alone", () => {
-    const empty = { path: [] }
+    const empty: Readonly<Record<string, unknown>> = { path: [] }
     const missing = MalformedMark.make({ key: "path", message: "Missing key\n  at [0]" })
     expect(readKeyMark(S.String.annotateKey(empty).ast)).toEqual(missing)
     expect(readSchemaMark(S.String.annotate(empty).ast)).toEqual(missing)
 
-    const valueOnly = { path: [{ property: "lib:loanStatus" }] }
+    const valueOnly: Readonly<Record<string, unknown>> = { path: [{ property: "lib:loanStatus" }] }
     const expected = PathReading.make({
       path: LiftRoute.make({ nodes: [], value: ValueStepRead.make({ property: "lib:loanStatus" }) })
     })
@@ -515,25 +521,28 @@ describe("reading marks that are not well formed", () => {
         value: ValueStepRead.make({ property: "lib:loanStatus" })
       })
     })
-    expect(readKeyMark(S.String.annotateKey({ path }).ast)).toEqual(expected)
+    const mark: Readonly<Record<string, unknown>> = { path }
+    expect(readKeyMark(S.String.annotateKey(mark).ast)).toEqual(expected)
   })
 
   it("reports a path that has a value step before a node step", () => {
     const path = [{ property: "lib:loanStatus" }, { property: "lib:loanOf", node: "lib:Loan" }]
-    expect(readKeyMark(S.String.annotateKey({ path }).ast)).toMatchObject({ kind: "Malformed", key: "path" })
+    const mark: Readonly<Record<string, unknown>> = { path }
+    expect(readKeyMark(S.String.annotateKey(mark).ast)).toMatchObject({ kind: "Malformed", key: "path" })
   })
 
   it("reports a path that explicitly sets reverse to false", () => {
     const path = [{ property: "lib:loanOf", node: "lib:Loan", reverse: false }, { property: "lib:loanStatus" }]
-    expect(readKeyMark(S.String.annotateKey({ path }).ast)).toMatchObject({ kind: "Malformed", key: "path" })
+    const mark: Readonly<Record<string, unknown>> = { path }
+    expect(readKeyMark(S.String.annotateKey(mark).ast)).toMatchObject({ kind: "Malformed", key: "path" })
   })
 
   it("reads undefined as absent and null as malformed in both annotation stores", () => {
-    const absent = { term: undefined }
+    const absent: Readonly<Record<string, unknown>> = { term: undefined }
     expect(readKeyMark(S.String.annotateKey(absent).ast)).toEqual(none)
     expect(readSchemaMark(S.String.annotate(absent).ast)).toEqual(none)
 
-    const malformed = { term: null }
+    const malformed: Readonly<Record<string, unknown>> = { term: null }
     expect(readKeyMark(S.String.annotateKey(malformed).ast)).toMatchObject({ kind: "Malformed", key: "term" })
     expect(readSchemaMark(S.String.annotate(malformed).ast)).toMatchObject({ kind: "Malformed", key: "term" })
   })

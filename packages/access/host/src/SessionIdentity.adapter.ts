@@ -37,7 +37,7 @@ import { authSettings } from "./Auth.config.ts"
 import { SessionLookupLive } from "./SessionLookup.adapter.ts"
 import { decodedSeededAccounts, testAccountPassword } from "./TestAccounts.config.ts"
 import { $AccessHostId } from "./internal/identity.ts"
-import { signedIn } from "./internal/signedIn.ts"
+import { requestSession, signedIn } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
 
 const $I = $AccessHostId.create("SessionIdentity")
@@ -118,7 +118,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I`Sess
             pwnedPasswordCheck: settings.pwnedPasswordCheck,
             signUp: signUpOfferOf(settings.signUp)
           })
-          const session = yield* auth.session(headers).pipe(sessionRefused)
+          const session = yield* requestSession({ auth, headers }).pipe(sessionRefused)
           const user = yield* signedIn(session)
           return yield* accessHandlers
             .sessionState({ user, features })

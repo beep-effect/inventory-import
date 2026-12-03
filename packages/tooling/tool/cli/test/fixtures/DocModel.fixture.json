@@ -79,7 +79,7 @@
         "description": "A member's role: viewer, editor or admin.",
         "examples": ["\"editor\""],
         "default": null,
-        "about": { "via": "AboutScheme", "term": "inv:MemberRoleScheme" }
+        "about": { "via": "Scheme", "term": "inv:MemberRoleScheme" }
       }
     },
     {

@@ -17,7 +17,7 @@ import * as Str from "effect/String"
 import { Repo } from "../src/Repo.service.ts"
 import { CheckedOut } from "../src/commands/Pr/CheckedOut.service.ts"
 import { refusalFor } from "../src/commands/Pr/PrHook.rules.ts"
-import { prHookOutput, prHookSays } from "../src/commands/Pr/PrHook.task.ts"
+import { prHookOutput, prHookSays, scriptHookOutput } from "../src/commands/Pr/PrHook.task.ts"
 import { claudeSettingsSource } from "./support/rootSources.ts"
 import { inTree, json } from "./support/tree.ts"
 
@@ -55,7 +55,7 @@ describe("what the hook refuses", () => {
     "gh pr merge 12 --merge --auto",
     "gh pr merge 12 --merge --auto --match-head-commit abc",
     "gh pr merge 12 --merge --match-head-commit abc",
-    "gh -R kriegcloud/inventory-import pr merge 12",
+    "gh -R beep-effect/inventory-import pr merge 12",
     "cd x && gh pr merge 12 --merge"
   ])("refuses %s", (command) => {
     expect(refused(command)).toBe(true)
@@ -132,29 +132,68 @@ describe("the hook program", () => {
     assertNone(prHookOutput(json({ tool_name: "Bash", tool_input: {} })))
   })
 
-  it.effect(
-    "says the refusal, and nothing for a command it lets through",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const saidFor = (stdin: string) =>
-        prHookSays(stdin).pipe(
-          Effect.provideService(
-            CheckedOut,
-            CheckedOut.of({
-              branchIn: Effect.fn("test.noBranch")(function* (): Effect.fn.Return<O.Option<string>> {
-                return O.none()
+  it.effect("says the refusal, and nothing for a command it lets through", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const saidFor = (stdin: string) =>
+          prHookSays(stdin).pipe(
+            Effect.provideService(
+              CheckedOut,
+              CheckedOut.of({
+                branchIn: Effect.fn("test.noBranch")(function* (): Effect.fn.Return<O.Option<string>> {
+                  return O.none()
+                })
               })
-            })
+            )
           )
-        )
-      const refusal = yield* saidFor(payload("gh pr create --fill"))
-      const quiet = yield* saidFor(payload("gh pr view 1"))
-      expect(
-        Str.startsWith("Refused: a pull request's body is written with the repository's command")(
-          O.getOrElse(refusal, () => "")
-        )
-      ).toBe(true)
-      assertNone(quiet)
-    })
+        const refusal = yield* saidFor(payload("gh pr create --fill"))
+        const quiet = yield* saidFor(payload("gh pr view 1"))
+        expect(
+          Str.startsWith("Refused: a pull request's body is written with the repository's command")(
+            O.getOrElse(refusal, () => "")
+          )
+        ).toBe(true)
+        assertNone(quiet)
+      })
+    )
+  )
+})
+
+/** A Bash payload that starts in a folder. */
+const payloadIn = ({ command, cwd }: { readonly command: string; readonly cwd: string }) =>
+  json({ tool_name: "Bash", tool_input: { command }, cwd, session_id: "s" })
+
+/** A root `package.json` with its `beep` script, and a package's that keeps a name the root gave up. */
+const rootAndPackage = {
+  "package.json": json({ name: "root", workspaces: ["packages/*"], scripts: { beep: "bun run beep", check: "x" } }),
+  "packages/x/package.json": json({ name: "x", scripts: { "test:slow": "vitest run --project slow" } })
+}
+
+describe("the redirect of a root script that has left package.json", () => {
+  it.effect(
+    "answers at the root with the command to run instead, and lets a package's own script, a kept name and a change of folder through",
+    () =>
+      inTree(
+        rootAndPackage,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const atRoot = (command: string) => scriptHookOutput(payloadIn({ command, cwd: repo.root }))
+          const answer = yield* atRoot("bun run docs:check && bun run check")
+          expect(O.getOrElse(answer, () => "")).toContain("Run instead:\n  bun run beep docs check && bun run check")
+          const quiet = yield* Effect.all(
+            [
+              atRoot("bun run check"),
+              atRoot("bun run beep docs check"),
+              atRoot("cd packages/x && bun run test:slow"),
+              scriptHookOutput(payloadIn({ command: "bun run test:slow", cwd: repo.join(repo.root, "packages/x") })),
+              scriptHookOutput(payload("bun run docs:check"))
+            ],
+            { concurrency: 1 }
+          )
+          expect(A.filter(quiet, O.isSome)).toEqual([])
+        })
+      )
   )
 })
 
@@ -190,6 +229,27 @@ describe("hook bash, as Claude Code starts it", () => {
           expect([view.code, view.stdout, view.stderr]).toEqual([0, "", ""])
           expect([other.code, other.stdout, other.stderr]).toEqual([0, "", ""])
           expect([unreadable.code, unreadable.stderr]).toEqual([0, ""])
+        })
+      ),
+    { timeout: 30_000 }
+  )
+
+  it.effect(
+    "answers a removed root script with exit 2 and the command to run instead",
+    () =>
+      inTree(
+        rootAndPackage,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const said = yield* repo.run("bun", [BIN, "hook", "bash"], {
+            stdin: payloadIn({ command: "bun run docs:check", cwd: repo.root })
+          })
+          const kept = yield* repo.run("bun", [BIN, "hook", "bash"], {
+            stdin: payloadIn({ command: "bun run check", cwd: repo.root })
+          })
+          expect(said.code).toBe(2)
+          expect(said.stderr).toContain("bun run beep docs check")
+          expect([kept.code, kept.stderr]).toEqual([0, ""])
         })
       ),
     { timeout: 30_000 }

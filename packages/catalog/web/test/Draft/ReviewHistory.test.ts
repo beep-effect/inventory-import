@@ -29,7 +29,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { followDraft, reviewLocal, reviewState } from "@inventory/catalog-web/ReviewDraft.atoms"
 import { libraryClockFaked, settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -169,8 +169,8 @@ const visit: {
       open: dual(2, (revision: number, decisions: SavedDecisions): void => {
         server.current = { ...server.current, revision: revision }
         server.current = { ...server.current, decisions: decisions }
-        registry.set(importView(id), viewAt({ id, revision, decisions }))
-        registry.mount(importViewShown(id))
+        registry.set(importViewOf(id), viewAt({ id, revision, decisions }))
+        registry.mount(importViewShownOf(id))
         registry.mount(reviewLocal(id))
         registry.mount(followDraft(id))
         registry.mount(reviewState(id))

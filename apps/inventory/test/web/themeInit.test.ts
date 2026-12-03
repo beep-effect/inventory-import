@@ -29,6 +29,7 @@ const browserWith = (input: { readonly kept: Record<string, string>; readonly de
     addEventListener: () => undefined,
     removeEventListener: () => undefined
   })
+  vi.stubGlobal("navigator", { languages: ["es-MX", "en"] })
   vi.stubGlobal("localStorage", localStorage)
   vi.stubGlobal("matchMedia", matchMedia)
   vi.stubGlobal("window", { localStorage, matchMedia })
@@ -66,6 +67,17 @@ const shownBy = Effect.fnUntraced(function* (input: {
 afterEach(() => {
   vi.unstubAllGlobals()
 })
+
+it.live.each([
+  ["es", "es"],
+  ["en-XA", "es-MX"]
+] as const)(
+  "paints the hint %s as %s before the bundle",
+  Effect.fnUntraced(function* ([hint, expected]): Effect.fn.Return<void> {
+    yield* paintedBy({ kept: { "reader-language": hint }, deviceDark: false })
+    expect(document.documentElement.lang).toBe(expected)
+  })
+)
 
 const stored = [
   ["Dark", false, "dark"],

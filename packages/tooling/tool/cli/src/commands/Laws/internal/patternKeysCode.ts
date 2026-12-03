@@ -300,10 +300,9 @@ const isInternalDeny = (key: string): boolean =>
 const bareFolder = (dir: string): string => (Str.endsWith("/")(dir) ? Str.slice(0, -1)(dir) : dir)
 
 /**
- * The file a target names, from the root: `./src/Upload.state.ts` of `packages/catalog/web` is
- * `packages/catalog/web/src/Upload.state.ts`.
+ * The path from the repository root to the file named by a package export.
  *
- * @example targetFile({ dir: "packages/catalog/web/", target: "./src/Upload.state.ts" }) // "packages/catalog/web/src/Upload.state.ts"
+ * @example targetFile({ dir: "example/", target: "./entry" }) // "example/entry"
  */
 export const targetFile = ({ dir, target }: { readonly dir: string; readonly target: string }): string =>
   `${bareFolder(dir)}/${Str.startsWith("./")(target) ? Str.slice(2)(target) : target}`
@@ -311,7 +310,7 @@ export const targetFile = ({ dir, target }: { readonly dir: string; readonly tar
 /**
  * What one export key of the UI package in `dir` (from the root), of layer `layer`, is to the law.
  *
- * @example readKey({ dir: "packages/catalog/web", layer: "web", key: "./UploadMachine", target: "./src/Upload.state.ts" }) // Exact
+ * @example readKey({ dir: "example", layer: "web", key: "./Entry", target: "./entry" }) // Exact
  * @category rules
  */
 export const readKey = ({
@@ -407,7 +406,7 @@ export const openerOf = ({
  * What to write instead of an exact key whose target is `target`, in the package in `dir`, of layer `layer`: the
  * pattern key of the kind its ending names when the package opens it; otherwise why no key may name it.
  *
- * @example exactAdvice({ target: "./src/Upload.atoms.ts", dir: "packages/catalog/web", layer: "web" }) // 'write the kind\'s one key, "./*.atoms": "./src/*.atoms.ts", and import the file by its path under src'
+ * @example exactAdvice({ target: "./src/Example.atoms.ts", dir: "example", layer: "web" }) // 'write the kind\'s one key, "./*.atoms": "./src/*.atoms.ts", and import the file by its path under src'
  * @category rules
  */
 export const exactAdvice = ({

@@ -9,6 +9,72 @@ architecture-wide doctrine. Package-local decisions belong in the affected
 package README or agent guidance. High-bar `shared/*` exports require promotion
 records, not decision-log entries.
 
+In this repository the `DECISIONS.md` logs are frozen: each decision is its own file, `decisions/<date>-<slug>.md` in
+the root, a packet or a goal, with `type`, `title`, `date` and `state` in its frontmatter (`CLAUDE.md`, "Decisions by
+dialog"). The entry shape below is that file's body.
+
+## Who chose: the five fields of a new decision
+
+A decision `main` does not hold yet also says who chose it and how, in five
+frontmatter fields, so `bun run beep decisions list --against <packet>` can
+print the decisions taken against the recommendation:
+
+- `chose:` is `benjamin`, or `orchestrator` when he delegated the choice.
+- `asked:` is how the question was put: `dialog` (the harness's ask tool),
+  `chat`, or `delegated` (with `chose: orchestrator`, and only then).
+- `options:` is the list of the labels offered, word for word, each different.
+- `recommended:` is one of them, word for word.
+- `answer:` is one of them, or Benjamin's own words when he answered outside
+  the options (which counts as against the recommendation). The
+  orchestrator's answer is always one of them.
+
+Omit the dialog’s ` (Recommended)` suffix from every stored label. For a question with several answers, offer the
+sets as labels (for example, “All four” and “The first three”) and write one label each in `recommended` and
+`answer`. A decision that `main` holds as answered or superseded cannot gain any of these fields. One that `main`
+holds as open may gain them when answered; any supplied fields must be valid.
+
+Agreement is computed, never written: `agree` when `answer` is `recommended`,
+`against` otherwise, and `unknown` for a decision without the fields (every
+one written before them; none is backfilled). The sentence "I chose; the agent
+recommended the same" may stay in the body. `bun run beep docs check` refuses a new
+decision that lacks a field, a recommendation that is none of the options, and
+a field on an open decision that only an answer can fill.
+
+An answered decision:
+
+```md
+---
+type: Decision
+title: "Who chose is fields on a new decision"
+date: 2026-12-04
+state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "Fields, required on new decisions"
+  - "A sentence in the body"
+recommended: "Fields, required on new decisions"
+answer: "Fields, required on new decisions"
+---
+```
+
+An open decision carries `options` and `recommended` only; `chose`, `asked`
+and `answer` are added in the same file when it is answered (a decision `main`
+holds as open may still be answered in place):
+
+```md
+---
+type: Decision
+title: "Which of two readings a date column takes"
+date: 2026-12-04
+state: open
+options:
+  - "Day first, as 41 of 44 rows read"
+  - "Month first"
+recommended: "Day first, as 41 of 44 rows read"
+---
+```
+
 ## Entry shape
 
 Append a dated section:
@@ -29,15 +95,26 @@ Rationale:
 why the chosen rule preserves modularity, optionality, or boundary clarity.}
 ```
 
-When revising older doctrine, update the old entry too:
+When revising older doctrine, never edit the old entry: once `main` holds a
+decision as answered, `bun run beep docs check` refuses a change to it (a link's
+target may still be repaired, and `governs:` follows the code that cites it).
+Write the change of mind as a new decision file whose frontmatter names what it
+replaces, whole or one part of it, by its path without `.md`; it supersedes
+nothing while its own `state` is `open`:
 
 ```md
-- **Status:** Superseded
-- **Superseded-by:** [YYYY-MM-DD: New Decision Title](#yyyy-mm-dd-new-decision-title)
+supersedes:
+  - "explorations/<packet>/decisions/YYYY-MM-DD-old-decision"
+  - "decisions/YYYY-MM-DD-other-decision#the part it replaces, in your words"
 ```
 
-For retirements, follow `11-evolution-and-deprecation.md`: mark the original
-entry superseded when applicable and append the new retirement decision.
+Then run `bun run beep decisions supersede <new file>`: it marks each old
+decision with `superseded_by:`, and sets its `state: superseded` only when the
+whole of it is replaced.
+
+For retirements, follow `11-evolution-and-deprecation.md`: write the new
+retirement decision with `supersedes:` naming the original, and let the command
+mark the original.
 
 ## When to add a DECISIONS entry
 

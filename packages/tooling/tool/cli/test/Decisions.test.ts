@@ -12,7 +12,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { decisions, decisionsSentence, frozenPath } from "../src/commands/Decisions/Decisions.check.ts"
-import { entriesOf, field, rowEntry, slugOf } from "../src/commands/Decisions/Decisions.rules.ts"
+import { entriesOf, field, isDecisionFile, rowEntry, slugOf } from "../src/commands/Decisions/Decisions.rules.ts"
 import { PacketFolder } from "../src/commands/Decisions/Decisions.schema.ts"
 import { listDecisions, moveDecisions, moveSentence } from "../src/commands/Decisions/Decisions.task.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -46,7 +46,7 @@ describe("docs check, the decisions", () => {
         Effect.andThen(freeze([log]), checked)
       )
       expect(printed(report)).toEqual([
-        "out: docs:check OK  1 frozen logs are as they were frozen; 1 decision files are named and say their state"
+        "out: docs:check OK  1 frozen logs are as they were frozen; 1 decision files are named and say their state; 0 entries of supersedes: are answered by superseded_by:"
       ])
     })
   )
@@ -109,6 +109,22 @@ describe("docs check, the decisions", () => {
       ])
     })
   )
+
+  it.effect(
+    "reports a decision file whose frontmatter is never closed as unreadable, and reads no field from its body",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const file = "goals/b/decisions/2026-11-29-unclosed.md"
+      const report = yield* inTree(
+        { [file]: '---\ntype: Decision\ntitle: "One thing"\ndate: 2026-11-29\nstate: answered\n\nAnswer: yes.\n' },
+        checked
+      )
+      expect(printed(report)).toEqual(
+        A.map(["type", "title", "date", "state"], (name) =>
+          expect.stringContaining(`docs:check FAIL  ${file} has no usable '${name}' in its frontmatter.`)
+        )
+      )
+    })
+  )
 })
 
 describe("the decisions' rules", () => {
@@ -116,6 +132,14 @@ describe("the decisions' rules", () => {
     expect(field("title")('---\ntitle: "A \\"quoted\\" one"\n---\n')).toEqual(O.some('A "quoted" one'))
     expect(field("state")("---\nstate: open\n---\nstate: later\n")).toEqual(O.some("open"))
     expect(field("state")("state: open\n")).toEqual(O.none())
+  })
+
+  it("takes every Markdown file of a decisions folder as a decision but the folder's reserved index", () => {
+    expect(isDecisionFile("decisions/2026-12-03-a.md")).toBe(true)
+    expect(isDecisionFile("explorations/e/decisions/2026-12-03-a.md")).toBe(true)
+    expect(isDecisionFile("decisions/index.md")).toBe(false)
+    expect(isDecisionFile("explorations/e/decisions/index.md")).toBe(false)
+    expect(isDecisionFile("decisions/an-index.md")).toBe(true)
   })
 
   it("makes a slug of sixty characters at most, cut at a word", () => {

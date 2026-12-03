@@ -45,14 +45,14 @@ only pages that exist) and `ThemeToggle`. The shared screen pieces are in `packa
 `@inventory/ui`: `PageHeader` (a page's title row), `StatusPill` (status as words and colour), `TableSearch` and
 `Code`. `TableAssistant` is the catalog's (`packages/catalog/web/src/Assistant/TableAssistant.component.tsx`). The pages to copy
 from: in `packages/catalog/web/src`, `ItemsPage.screen.tsx` (a list the server pages, with search and the assistant),
-`ItemEditor.screen.tsx` (an optimistic edit) and the import's four steps (`UploadStep.screen.tsx`,
-`MatchStep.screen.tsx`, `ReviewStep.screen.tsx`, `ResultStep.screen.tsx`, put together by `ImportPage.screen.tsx`);
+`ItemEditor.screen.tsx` (an optimistic edit) and the import's four steps (`Upload/UploadStep.screen.tsx`,
+`Match/MatchStep.screen.tsx`, `ReviewStep.screen.tsx`, `ResultStep.screen.tsx`, put together by `Import/ImportPage.screen.tsx`);
 in `packages/access/web/src`, `People/PeoplePage.screen.tsx` (its table's cells in `People/PeopleTable.component.tsx`, its columns in `People/PeopleTable.atoms.ts`); in `src/web/pages`, `ActivityPage.screen.tsx`.
 `@inventory/review` (`packages/review`) holds the review grid and the one-decision-at-a-time queue for a phone: use it before
 writing anything similar.
-The upload's atoms (`startUpload`, `uploadState`, `cancelUpload` in `packages/catalog/web/src/Upload.atoms.ts`) read
+The upload's atoms (`startUpload`, `uploadState`, `cancelUpload` in `packages/catalog/web/src/Upload/Upload.atoms.ts`) read
 a chosen CSV or Excel file in a worker and send its rows to the server in pieces, with progress, Cancel and
-`SheetChooser` (`packages/catalog/web/src/internal/SheetChooser.tsx`) for the sheet: never write another reader.
+`SheetChooser` (`packages/catalog/web/src/Upload/SheetChooser.component.tsx`) for the sheet: never write another reader.
 The rest of a screen's behaviour: `useSavedProgress` from `@inventory/review/SavedProgress/SavedProgress.hook` (a refresh loses
 nothing), `sayError` from `@inventory/client/SayError.rules` (words for any failure) and `toastError` from
 `@inventory/client/Toast.browser` (the same words as a toast), `newRequestId` from `@inventory/client/Call.runtime`
@@ -96,9 +96,8 @@ or `.is.<word>`, so a new case is a compile error at every screen that draws it.
 `x.kind === "word"` or `x.status !== "word"`, never a lookup record keyed by the word or `Match.value` over the tag:
 `unions:check` refuses the first two, and the edit hook (`hook shapes`) says so at once with the line; the other two
 are the same hand branch and clear nothing. A screen's own state that carries data and lives only in memory may be a
-`Data.TaggedEnum`, branched with its `$match`; a flag with no data is a `LiteralKit` wherever it lives. A word the
-person reads comes from the schema's file (`defaultReviewWords`, `importWords`), never a second
-table in the screen.
+`Data.TaggedEnum`, branched with its `$match`; a flag with no data is a `LiteralKit` wherever it lives. Screens read
+shared labels from the data tables that own them, including `defaultReviewWords` and `importWords`.
 
 ## What the design lints fail
 

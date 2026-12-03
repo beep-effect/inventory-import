@@ -36,6 +36,8 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { KeptScript } from "../../RootScripts/RootScripts.schema.ts"
+
 const $I = $RepoCliId.create("commands/Laws/internal/scriptsCode")
 
 /**
@@ -50,7 +52,8 @@ export const ScriptsKind = LiteralKit([
   "PackageScript",
   "GitHubScript",
   "InlineEval",
-  "LongRun"
+  "LongRun",
+  "RootScript"
 ]).pipe($I.annoteSchema("ScriptsKind", { description: "What kind of place runs a script instead of a command" }))
 
 /**
@@ -66,7 +69,14 @@ export type ScriptsKind = typeof ScriptsKind.Type
  * @category models
  */
 export declare namespace ScriptsKind {
-  export type Encoded = "ScriptFile" | "ScriptsFolder" | "PackageScript" | "GitHubScript" | "InlineEval" | "LongRun"
+  export type Encoded =
+    | "ScriptFile"
+    | "ScriptsFolder"
+    | "PackageScript"
+    | "GitHubScript"
+    | "InlineEval"
+    | "LongRun"
+    | "RootScript"
 }
 
 /**
@@ -199,6 +209,23 @@ export interface ScriptLine {
   readonly runs: string
 }
 
+/** The line of a `package.json` a script's name is on, from 1; the scripts block's own line when it is not found. */
+const scriptLineOf = (text: string) => {
+  const lines = Str.split("\n")(text)
+  const block = O.getOrElse(
+    A.findFirstIndex(lines, (line) => /^\s*"scripts"\s*:/.test(line)),
+    () => 0
+  )
+  return (name: string): number =>
+    O.getOrElse(
+      O.map(
+        A.findFirstIndex(A.drop(lines, block), (line) => Str.startsWith(`"${name}"`)(Str.trimStart(line))),
+        (index) => block + index + 1
+      ),
+      () => block + 1
+    )
+}
+
 /**
  * Each line of a `package.json`'s scripts that runs a file or inline code through an interpreter, with the line of
  * the file it is on; none for a file that is not JSON (`O.none()`).
@@ -207,24 +234,40 @@ export interface ScriptLine {
  */
 export const scriptLines = (text: string): O.Option<ReadonlyArray<ScriptLine>> =>
   O.map(S.decodeOption(Manifest)(text), (manifest) => {
-    const lines = Str.split("\n")(text)
-    const block = O.getOrElse(
-      A.findFirstIndex(lines, (line) => /^\s*"scripts"\s*:/.test(line)),
-      () => 0
-    )
-    const lineOf = (name: string): number =>
-      O.getOrElse(
-        O.map(
-          A.findFirstIndex(A.drop(lines, block), (line) => Str.startsWith(`"${name}"`)(Str.trimStart(line))),
-          (index) => block + index + 1
-        ),
-        () => block + 1
-      )
+    const lineOf = scriptLineOf(text)
     return A.filterMap(R.toEntries(manifest.scripts), ([name, value]) =>
       O.match(lineRuns(value), {
         onNone: () => Result.failVoid,
         onSome: (runs) => Result.succeed<ScriptLine>({ line: lineOf(name), name, runs })
       })
+    )
+  })
+
+/**
+ * The names of a `package.json`'s scripts; none for a file that is not JSON (`O.none()`).
+ *
+ * @example scriptNames('{"scripts":{"check":"x"}}') // O.some(["check"])
+ */
+export const scriptNames = (text: string): O.Option<ReadonlyArray<string>> =>
+  O.map(S.decodeOption(Manifest)(text), (manifest) => R.keys(manifest.scripts))
+
+/** One name of the root `package.json` that is not on the closed list: its line in the file and its name. */
+export interface ExtraScript {
+  readonly line: number
+  readonly name: string
+}
+
+/**
+ * Each script of the root `package.json` whose name is not one of `KeptScript`'s, with the line it is on; none for a
+ * file that is not JSON (`O.none()`).
+ *
+ * @example extraRootScripts('{"scripts":{"check":"x","docs:check":"y"}}') // O.some([{ line: 1, name: "docs:check" }])
+ */
+export const extraRootScripts = (text: string): O.Option<ReadonlyArray<ExtraScript>> =>
+  O.map(S.decodeOption(Manifest)(text), (manifest) => {
+    const lineOf = scriptLineOf(text)
+    return A.filterMap(R.keys(manifest.scripts), (name) =>
+      S.is(KeptScript)(name) ? Result.failVoid : Result.succeed<ExtraScript>({ line: lineOf(name), name })
     )
   })
 

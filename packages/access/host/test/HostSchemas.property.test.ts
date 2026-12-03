@@ -1,13 +1,18 @@
 /**
- * The host's own schemas generate only values they accept (docs/standards/schema-first.md, SF-7).
+ * The host's own schemas generate only values they accept (docs/standards/schema-first.md, SF-7), and the sign-in
+ * rows decode a secret or an email to a `Redacted` and a millisecond count to a moment (SF-2).
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { InvalidAuthBaseUrl } from "@inventory/access-host/AuthOptions"
@@ -24,6 +29,17 @@ import {
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
+import {
+  AuthAccountRow,
+  InvitationRow,
+  MemberRow,
+  OrganizationRow,
+  RateLimitRow,
+  SessionRow,
+  UserRow,
+  VerificationRow
+} from "../src/internal/authRows.ts"
+
 const runs = { runs: 50 }
 
 describe("every host schema generates only valid values", () => {
@@ -34,6 +50,14 @@ describe("every host schema generates only valid values", () => {
   it("SeededMembership", () => new TestSchema.Asserts(SeededMembership).arbitrary().verifyGeneration(runs))
   it("SeededAccount", () => new TestSchema.Asserts(SeededAccount).arbitrary().verifyGeneration(runs))
   it("SeedList", () => new TestSchema.Asserts(SeedList).arbitrary().verifyGeneration(runs))
+  it("OrganizationRow", () => new TestSchema.Asserts(OrganizationRow).arbitrary().verifyGeneration(runs))
+  it("MemberRow", () => new TestSchema.Asserts(MemberRow).arbitrary().verifyGeneration(runs))
+  it("UserRow", () => new TestSchema.Asserts(UserRow).arbitrary().verifyGeneration(runs))
+  it("SessionRow", () => new TestSchema.Asserts(SessionRow).arbitrary().verifyGeneration(runs))
+  it("AuthAccountRow", () => new TestSchema.Asserts(AuthAccountRow).arbitrary().verifyGeneration(runs))
+  it("VerificationRow", () => new TestSchema.Asserts(VerificationRow).arbitrary().verifyGeneration(runs))
+  it("InvitationRow", () => new TestSchema.Asserts(InvitationRow).arbitrary().verifyGeneration(runs))
+  it("RateLimitRow", () => new TestSchema.Asserts(RateLimitRow).arbitrary().verifyGeneration(runs))
 })
 
 describe("the test account seed", () => {
@@ -89,4 +113,93 @@ describe("the test account seed", () => {
       [{ memberId: "mem_tom", organizationId: "org_northline", role: null }]
     ])
   })
+})
+
+/** A decoded row as JSON text, as a log line would print it. */
+const printed = S.encodeEffect(S.fromJsonString(S.Unknown))
+
+describe("the sign-in rows' boundary values", () => {
+  it.effect(
+    "decode a token, a hash, a proof and an email to a Redacted that prints none of them, and encode the text back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const stored = {
+        id: "acc_secret",
+        accountId: "usr_secret",
+        providerId: "credential",
+        userId: "usr_secret",
+        accessToken: "access-hidden",
+        refreshToken: null,
+        idToken: "id-hidden",
+        accessTokenExpiresAt: null,
+        refreshTokenExpiresAt: null,
+        scope: null,
+        password: "salt:hash-hidden",
+        createdAt: "2026-11-13T00:00:00.000Z",
+        updatedAt: "2026-11-13T00:00:00.000Z"
+      }
+      const account = yield* S.decodeEffect(AuthAccountRow)(stored)
+      expect(O.map(account.password, Redacted.value)).toEqual(O.some("salt:hash-hidden"))
+      expect(O.map(account.accessToken, Redacted.value)).toEqual(O.some("access-hidden"))
+      expect(account.refreshToken).toEqual(O.none())
+      const printedAccount = yield* printed(account)
+      expect(printedAccount).not.toMatch(/hidden/)
+      const encodedAccount = yield* S.encodeEffect(AuthAccountRow)(account)
+      expect(encodedAccount).toEqual(stored)
+
+      const session = yield* S.decodeEffect(SessionRow)({
+        id: "ses_secret",
+        expiresAt: "2026-11-20T00:00:00.000Z",
+        token: "token-hidden",
+        createdAt: "2026-11-13T00:00:00.000Z",
+        updatedAt: "2026-11-13T00:00:00.000Z",
+        ipAddress: null,
+        userAgent: null,
+        userId: "usr_secret",
+        activeOrganizationId: null
+      })
+      expect(Redacted.value(session.token)).toBe("token-hidden")
+      expect(String(session.token)).not.toMatch(/hidden/)
+
+      const verification = yield* S.decodeEffect(VerificationRow)({
+        id: "ver_secret",
+        identifier: "reset-password:token-hidden",
+        value: "proof-hidden",
+        expiresAt: "2026-11-20T00:00:00.000Z",
+        createdAt: "2026-11-13T00:00:00.000Z",
+        updatedAt: "2026-11-13T00:00:00.000Z"
+      })
+      expect([Redacted.value(verification.identifier), Redacted.value(verification.value)]).toEqual([
+        "reset-password:token-hidden",
+        "proof-hidden"
+      ])
+      const printedVerification = yield* printed(verification)
+      expect(printedVerification).not.toMatch(/hidden/)
+
+      const user = yield* S.decodeEffect(UserRow)({
+        id: "usr_secret",
+        name: "Sam Secret",
+        email: "sam@hidden.test",
+        emailVerified: 1,
+        image: null,
+        createdAt: "2026-11-13T00:00:00.000Z",
+        updatedAt: "2026-11-13T00:00:00.000Z",
+        language: null,
+        timeZone: null
+      })
+      expect(Redacted.value(user.email)).toBe("sam@hidden.test")
+      const printedUser = yield* printed(user)
+      expect(printedUser).not.toMatch(/hidden/)
+    })
+  )
+
+  it.effect(
+    "decode rateLimit's last request from milliseconds to a moment and encode it back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const stored = { id: "rl_1", key: "203.0.113.7/sign-in/email", count: 3, lastRequest: 1_763_000_000_123 }
+      const row = yield* S.decodeEffect(RateLimitRow)(stored)
+      expect(DateTime.toEpochMillis(row.lastRequest)).toBe(1_763_000_000_123)
+      const encoded = yield* S.encodeEffect(RateLimitRow)(row)
+      expect(encoded).toEqual(stored)
+    })
+  )
 })

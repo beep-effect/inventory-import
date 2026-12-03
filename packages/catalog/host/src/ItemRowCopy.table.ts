@@ -1,0 +1,38 @@
+/**
+ * The stored columns and constraints of `itemRowCopy`.
+ *
+ * @packageDocumentation
+ */
+
+import { sql } from "drizzle-orm"
+import { check, foreignKey, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
+
+import { organization } from "@inventory/access-host/Organization.table"
+
+/**
+ * A version saved by the item projection at a replacement's stream position.
+ *
+ * @category tables
+ */
+export const itemRowCopy = sqliteTable(
+  "itemRowCopy",
+  {
+    organizationId: text("organizationId").notNull(),
+    item: text("item").notNull(),
+    stream: text("stream").notNull(),
+    seq: integer("seq").notNull(),
+    importId: text("importId").notNull(),
+    confirm: text("confirm").notNull(),
+    replacedById: text("replacedById").notNull(),
+    fields: text("fields").notNull(),
+    version: text("version").notNull(),
+    replacedBy: text("replacedBy").notNull(),
+    restored: integer("restored").notNull().default(0)
+  },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.item, t.stream, t.seq] }),
+    foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
+    index("itemRowCopy_restoring").on(t.organizationId, t.item, t.importId, t.restored, t.replacedBy),
+    check("itemRowCopy_restored_bit", sql`${t.restored} IN (0, 1)`)
+  ]
+)

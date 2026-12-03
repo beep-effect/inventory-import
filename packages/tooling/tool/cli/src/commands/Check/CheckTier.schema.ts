@@ -13,7 +13,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 const $I = $RepoCliId.create("commands/Check/CheckTier.schema")
 
 /**
- * A tier of the check: `loop` (`bun run check`, before every push), `ci` (`bun run check:ci`, CI's `rest` job) or
+ * A tier of the check: `loop` (`bun run check`, before every push), `ci` (`bun run beep check run --tier ci`, CI's `rest` job) or
  * `full` (`bun run check:full`, before a release).
  *
  * @category schemas
@@ -64,8 +64,8 @@ export const tierTasks = CheckTier.match({
 
 /**
  * The tasks `check proofs` gives turbo: the models' proofs, Verify's search, the fold and a sample of the mutants, as
- * `bun run proofs` ran them; with `--nightly`, the walks and every mutant too, nothing replayed, as
- * `bun run proofs:nightly` ran them.
+ * `bun run beep check proofs` ran them; with `--nightly`, the walks and every mutant too, nothing replayed, as
+ * `bun run beep check proofs --nightly` ran them.
  *
  * @example proofsTasks(false) // ["prove", "verify", "fold", "mutants:sample"]
  */

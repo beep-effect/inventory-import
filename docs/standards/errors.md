@@ -33,7 +33,7 @@ can do about it.
   from the server alike. A server step that stages a file answers 200 with `StagingOutcome(made)`, a `Schema.Result` of
   what it made or the `FileProblem`, and its endpoint's errors keep only what is not the file. Copy the endpoints and
   their handler from the import's upload steps (`packages/catalog/domain/src/Import/Imports.handler.ts`), and the screen from the Upload step
-  (`packages/catalog/web/src/UploadStep.screen.tsx`: `fileProblemTitles[kind]`, then the problem, then what to do). Check: a bad
+  (`packages/catalog/web/src/Upload/UploadStep.screen.tsx`: `fileProblemTitle(kind, "items")` gives the heading, “This file has no items” for an empty file. The problem and what to do follow). Check: a bad
   file sent to the step answers 200 with `"_tag":"Failure"` holding the `FileProblem`, and the screen says what is
   wrong, then what to do.
 - **The model's failures have plain sentences**: no key, a key refused or out of credit (not "try again": it says AI
@@ -89,7 +89,7 @@ can do about it.
   `Effect.logError("The file reader stopped", cause)`; the Worker's entry answers 500 with the security headers and an
   empty body, and logs "The app could not answer" with the cause (`unanswered` in `apps/inventory/src/server/App.layer.ts`);
   the CLI prints `sayEnding(cause)` (`packages/tooling/tool/cli/src/Ending.rules.ts`) and `runMain` prints nothing.
-  Check: `packages/catalog/web/test/Reading/ReaderWorker.test.ts`, `packages/catalog/web/test/UploadOwner.test.ts` ("an upload
+  Check: `packages/catalog/web/test/Reading/ReaderWorker.test.ts`, `packages/catalog/web/test/Upload/UploadOwner.test.ts` ("an upload
   whose reader failed"), `apps/inventory/test/server/Crashes.test.ts` and `packages/tooling/tool/cli/test/Ending.test.ts`.
 - **A stack crosses only between our own ends**: a defect carried from the reader worker to the page, the cause of a
   wrapped driver error that is only logged, and a cause kept for the console are `S.Defect({ includeStack: true })`.

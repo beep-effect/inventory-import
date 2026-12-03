@@ -71,7 +71,7 @@ export class NotOnThisMachine extends S.TaggedError<NotOnThisMachine, { readonly
 ) {
   /** What to do about it. */
   override get message(): string {
-    return `The local stack runs only as \`bun run dev\` or \`bun run dev:alchemy\`, for a dev_<user> stage, and "${this.stage}" was started another way. It keeps its state on this machine, so anything it made in an account would be lost track of. Deploy with \`bunx alchemy deploy --stage <name>\` from the root.`
+    return `The local stack runs only as \`bun run dev\` or \`bun run beep infra dev\`, for a dev_<user> stage, and "${this.stage}" was started another way. It keeps its state on this machine, so anything it made in an account would be lost track of. Deploy with \`bunx alchemy deploy --stage <name>\` from the root.`
   }
 }
 

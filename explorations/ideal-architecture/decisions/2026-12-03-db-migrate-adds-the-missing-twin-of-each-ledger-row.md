@@ -3,6 +3,8 @@ type: Decision
 title: "db migrate adds the missing twin of each ledger row"
 date: 2026-12-03
 state: answered
+supersedes:
+  - "explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones"
 ---
 
 Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md), step 2. As built under

@@ -1,6 +1,6 @@
 /**
  * Every runnable thing in this repository is an effect/cli command on a CLI's `bin.main.ts`: no `.mjs` or `.sh`
- * script where an effect/cli module can stand in its place (`docs/standards/commands-only.md`). The law refuses three
+ * script where an effect/cli module can stand in its place (`docs/standards/commands-only.md`). The law refuses four
  * kinds of place, each counted in the file it is in:
  *
  * 1. A script file, among the files git would commit: a name ending `.mjs`, `.cjs`, `.js`, `.sh`, `.bash`, `.zsh`,
@@ -12,6 +12,8 @@
  *    `run:` with `node -e`, `bun -e`, `python -c` or `python3 -c`, and a `run:` block of more than 5 lines, blank
  *    lines and comments not counted. Each is 1 place in that workflow. How a workflow and a line are read, and what
  *    that reading cannot see, is in `internal/scriptsCode.ts`.
+ * 4. A script of the root `package.json` whose name is not one of `KeptScript`'s: the list is closed, and every
+ *    other command is reached through `bun run beep`. Each extra name is 1 place in that `package.json`.
  *
  * One list, `scriptsExceptions`: each path that keeps its scripts on purpose, with why; each given by the repository's
  * owner, and an exception that names no file fails the run. The law has no ledger: the places it found were each ported
@@ -44,13 +46,25 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out, render } from "../../Report.schema.ts"
 import { InsideCheckout, isCoveredBy, readLine } from "../../Text.schema.ts"
+import { KeptScript } from "../RootScripts/RootScripts.schema.ts"
 import { committedFiles } from "./internal/listed.ts"
-import { ScriptsKind, runLinesAllowed, scriptFileKind, scriptLines, workflowPlaces } from "./internal/scriptsCode.ts"
+import {
+  ScriptsKind,
+  extraRootScripts,
+  runLinesAllowed,
+  scriptFileKind,
+  scriptLines,
+  workflowPlaces
+} from "./internal/scriptsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Scripts.rules")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/commands-only.md"
+
+/** The decision that closed the root's list of scripts, from the root: a new name needs one like it. */
+const closedListDecision =
+  "explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md"
 
 /** One path that keeps its scripts on purpose: a file, or a folder with its closing slash, and why. */
 export interface ScriptsException {
@@ -162,7 +176,9 @@ const insteadOf: (kind: ScriptsKind) => string = ScriptsKind.match({
   InlineEval: () =>
     `a run: with inline code for an interpreter: let the step run a command (bun run beep ci <step>); ${writeACommand}`,
   LongRun: () =>
-    `a run: block of more than ${runLinesAllowed} lines, blank lines and comments not counted: keep at most ${runLinesAllowed} lines of glue and let them run a command (bun run beep ci <step>); ${writeACommand}`
+    `a run: block of more than ${runLinesAllowed} lines, blank lines and comments not counted: keep at most ${runLinesAllowed} lines of glue and let them run a command (bun run beep ci <step>); ${writeACommand}`,
+  RootScript: () =>
+    `the root package.json keeps only the ${KeptScript.literals.length} names of its closed list (${A.join(KeptScript.literals, ", ")}); reach any other command as bun run beep <group> <command>. A new root name needs a decision of Benjamin's first, as ${closedListDecision} says`
 })
 
 /** What the law leaves, as the output names it each time. */
@@ -181,7 +197,7 @@ export const scriptsSentence = (exceptions: ReadonlyArray<ScriptsException>): ((
   ScriptsFinding.match({
     Clean: () =>
       out(
-        `scripts:check OK  every runnable thing is a command: no script file, interpreter line or inline script (${notRead(exceptions)})`
+        `scripts:check OK  every runnable thing is a command: no script file, interpreter line or inline script, and the root keeps the ${KeptScript.literals.length} names of its closed list (${notRead(exceptions)})`
       ),
     Refused: ({ broken }) =>
       broken
@@ -208,15 +224,22 @@ const placesIn = Effect.fn("Scripts.placesIn")(function* (
   )
   if (isManifest(file)) {
     const text = yield* repo.text(repo.join(repo.root, file))
+    const extras = file === "package.json" ? O.getOrElse(extraRootScripts(text), () => []) : []
+    const atRoot = A.appendAll(
+      named,
+      A.map(extras, ({ line, name }) =>
+        ScriptsFinding.cases.At.make({ place: `${file}:${line}`, kind: "RootScript", what: `"${name}"` })
+      )
+    )
     return O.match(scriptLines(text), {
       onNone: () =>
         A.append(
-          named,
+          atRoot,
           ScriptsFinding.cases.Unread.make({ place: file, why: "is not JSON, so its scripts could not be read" })
         ),
       onSome: (lines) =>
         A.appendAll(
-          named,
+          atRoot,
           A.map(lines, ({ line, name, runs }) =>
             ScriptsFinding.cases.At.make({
               place: `${file}:${line}`,

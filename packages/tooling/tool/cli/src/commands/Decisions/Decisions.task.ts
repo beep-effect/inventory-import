@@ -8,24 +8,27 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { candidates, frozenPath } from "./Decisions.check.ts"
+import { frontmatterOf } from "../Docs/Corpus.rules.ts"
+import { Frontmatter } from "../Docs/Corpus.schema.ts"
+import { choiceOf } from "./Choice.rules.ts"
+import { frozenPath, inventory, irregularSentence } from "./Decisions.check.ts"
 import type { Entry } from "./Decisions.rules.ts"
 import {
   baseName,
+  decisionOf,
   diffLines,
   entriesOf,
-  field,
   fileText,
   folderFor,
   folderOf,
@@ -34,18 +37,17 @@ import {
   rowEntry,
   slugOf
 } from "./Decisions.rules.ts"
-import { Decision, Frozen, MoveFinding } from "./Decisions.schema.ts"
+import { Agreement, ChoiceRow, DecisionState, Frozen, MoveFinding, agreementOf, isOffered } from "./Decisions.schema.ts"
+import { stateOf } from "./Supersession.rules.ts"
 
-/** A decision file's frontmatter, decoded as a `Decision`; none when a field is missing or its state is no state. */
-const decisionOf = (input: { readonly file: string; readonly text: string }): O.Option<Decision> =>
-  O.flatMap(
-    O.all({
-      title: field("title")(input.text),
-      date: field("date")(input.text),
-      state: field("state")(input.text)
-    }),
-    (said) => S.decodeUnknownOption(Decision)({ file: input.file, ...said })
-  )
+/**
+ * A packet's decisions folder: `<packet>/decisions`, or the root's own `decisions` when the packet named is it.
+ *
+ * @example decisionsFolderOf("explorations/knowledge-format") // "explorations/knowledge-format/decisions"
+ * @example decisionsFolderOf("decisions") // "decisions"
+ * @category rules
+ */
+export const decisionsFolderOf = (packet: string): string => (packet === "decisions" ? packet : `${packet}/decisions`)
 
 /**
  * The decisions of the packets named (all of them when none is), a folder at a time: each with its date, its state
@@ -55,10 +57,13 @@ const decisionOf = (input: { readonly file: string; readonly text: string }): O.
  */
 export const listDecisions = Effect.fn("Decisions.list")(function* (
   packets: ReadonlyArray<string>
-): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
   const repo = yield* Repo
   const wanted = A.map(packets, (packet) => `${packet}/decisions`)
-  const found = yield* candidates
+  const { files: found, irregular } = yield* inventory(
+    A.isReadonlyArrayEmpty(packets) ? undefined : A.map(packets, decisionsFolderOf)
+  )
+  const skipped = A.map(irregular, (path) => `Skipped ${irregularSentence(path)}`)
   const files = A.filter(
     found,
     (file) => isDecisionFile(file) && (A.isReadonlyArrayEmpty(wanted) || A.contains(wanted, folderOf(file)))
@@ -77,7 +82,7 @@ export const listDecisions = Effect.fn("Decisions.list")(function* (
       })),
     { concurrency: 1 }
   )
-  if (A.isReadonlyArrayEmpty(rows)) return A.of("No decision files.")
+  if (A.isReadonlyArrayEmpty(rows)) return A.append(skipped, "No decision files.")
   return pipe(
     A.groupBy(rows, (row) => row.folder),
     R.toEntries,
@@ -87,8 +92,100 @@ export const listDecisions = Effect.fn("Decisions.list")(function* (
         A.map(held, (row) => row.line),
         `${folder}/`
       )
-    )
+    ),
+    (lines) => A.appendAll(skipped, lines)
   )
+})
+
+/** One answered decision of the list against the recommendation, as two lines: the decision, then its fields. */
+const againstLines = (row: ChoiceRow): ReadonlyArray<string> => {
+  const { choice } = row
+  const said = (value: O.Option<string>): string =>
+    O.match(value, { onNone: () => "(not said)", onSome: (text) => `"${text}"` })
+  const outside = O.isNone(choice.options)
+    ? " (offered options unknown)"
+    : O.exists(choice.answer, (label) => !isOffered({ options: choice.options, label }))
+      ? O.contains(choice.chose, "benjamin")
+        ? " (outside the options: Benjamin answered in his own words)"
+        : " (outside the options)"
+      : ""
+  const who: string = O.getOrElse(choice.chose, () => "(not said)")
+  const how = O.match(choice.asked, { onNone: () => "", onSome: (asked) => `, asked: ${asked}` })
+  return [
+    `  ${row.file}  ${row.title}`,
+    `      recommended: ${said(choice.recommended)}; answer: ${said(choice.answer)}${outside}; chose: ${who}${how}`
+  ]
+}
+
+/**
+ * The answered decisions of the packets named (every decisions folder when none is), by their agreement with the
+ * recommendation: those taken against it, each with what was recommended, what was answered and who chose; then how
+ * many it cannot tell, each file listed (a decision without the fields, as every one written before them is); then how
+ * many agree. An open decision has no answer yet and is only counted. Agreement is `agreementOf`'s.
+ *
+ * @category tasks
+ */
+export const listAgainst = Effect.fn("Decisions.listAgainst")(function* (
+  packets: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const wanted = A.map(
+    A.filter(packets, (packet) => /^(?:decisions|(?:explorations|goals)\/(?!\.{1,2}$)[^/]+)$/.test(packet)),
+    decisionsFolderOf
+  )
+  const { files: found, irregular } = yield* inventory(A.isReadonlyArrayEmpty(packets) ? undefined : wanted)
+  const files = A.filter(found, isDecisionFile)
+  const read = yield* Effect.forEach(
+    files,
+    (file) =>
+      Effect.map(repo.text(repo.join(repo.root, file)), (text) => {
+        const frontmatter = frontmatterOf(text)
+        const fields = Frontmatter.guards.Mapping(frontmatter) ? frontmatter.fields : R.empty<string, unknown>()
+        return {
+          state: stateOf(fields),
+          row: ChoiceRow.make({
+            file,
+            title: typeof fields.title === "string" ? fields.title : baseName(file),
+            choice: choiceOf(fields).choice
+          })
+        }
+      }),
+    { concurrency: 1 }
+  )
+  const answered = A.map(
+    A.filter(read, (one) =>
+      O.exists(one.state, (state) => DecisionState.is.answered(state) || DecisionState.is.superseded(state))
+    ),
+    (one) => one.row
+  )
+  const by = (agreement: Agreement) => A.filter(answered, (row) => agreementOf(row.choice) === agreement)
+  const against = by(Agreement.Enum.against)
+  const unknown = by(Agreement.Enum.unknown)
+  const agree = by(Agreement.Enum.agree)
+  const where = A.isReadonlyArrayEmpty(packets)
+    ? "every decisions folder"
+    : A.join(
+        A.map(packets, (packet) => `${decisionsFolderOf(packet)}/`),
+        ", "
+      )
+  const open = A.length(A.filter(read, (one) => O.exists(one.state, DecisionState.is.open)))
+  const unread = A.filter(read, (one) => O.isNone(one.state))
+  return A.flatten([
+    [
+      `${where}: ${A.length(answered)} answered decisions, ${A.length(against)} taken against the recommendation, ${A.length(unknown)} it cannot tell, ${A.length(agree)} agree; ${open} open, not answered yet, left out`
+    ],
+    A.map(irregular, (path) => `Skipped ${irregularSentence(path)}`),
+    A.map(
+      unread,
+      (one) => `  ${one.row.file}: unreadable state; write open, answered or superseded. Left out of the counts.`
+    ),
+    [`Taken against the recommendation (${A.length(against)}):`],
+    A.flatMap(against, againstLines),
+    [`Cannot tell, without the who-chose fields (${A.length(unknown)}):`],
+    A.map(unknown, (row) => `  ${row.file}`),
+    [`Agree with the recommendation (${A.length(agree)}):`],
+    A.map(agree, (row) => `  ${row.file}`)
+  ])
 })
 
 /**

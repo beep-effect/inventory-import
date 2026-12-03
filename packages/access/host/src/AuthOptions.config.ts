@@ -1,6 +1,6 @@
 /**
  * Better Auth's configuration, in one place for the Worker (SignIn.route.ts), the schema script
- * (`bun run auth:schema`, apps/inventory/cli/src/commands/Auth/AuthSchema.command.ts) and the tests, so the tables the migration creates are the tables this config needs.
+ * (`bun run beep app auth schema`, apps/inventory/cli/src/commands/Auth/AuthSchema.command.ts) and the tests, so the tables the migration creates are the tables this config needs.
  *
  * The one thing not to break: the organisation plugin shares the app's `organization` and `member` tables, and
  * its roles are exactly the app's three. `member.role` has a CHECK constraint, so a fourth role is refused by the
@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 
 import type { BetterAuthOptions } from "better-auth"
 import { verifyPassword } from "better-auth/crypto"
@@ -25,7 +26,9 @@ import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
 import { HookRefused, hook } from "@beep/better-auth/Hooks"
+import { Shipped } from "@beep/locale/LocaleTag"
 
+import { ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
@@ -243,6 +246,31 @@ export const authRules = (input: AuthRulesInput) => {
   const window = Duration.toSeconds(rateLimitWindow)
   return {
     appName: "Inventory",
+    user: {
+      additionalFields: {
+        language: {
+          type: [...Shipped.literals],
+          returned: false,
+          required: false,
+          validator: { input: S.toStandardSchemaV1(Shipped) }
+        },
+        timeZone: {
+          type: "string",
+          required: false,
+          returned: false,
+          validator: {
+            input: S.toStandardSchemaV1(
+              ZoneName.pipe(
+                S.decodeTo(S.String, {
+                  decode: SchemaGetter.transform((zone) => zone.id),
+                  encode: SchemaGetter.forbiddenEncoding
+                })
+              )
+            )
+          }
+        }
+      }
+    },
     // Unset locally: Better Auth then takes the origin of each request, so any dev or preview port works.
     ...addressOptions,
     basePath: "/api/auth",
@@ -374,6 +402,15 @@ export const authRules = (input: AuthRulesInput) => {
         allowUserToCreateOrganization: true,
         organizationLimit: 5,
         schema: {
+          organization: {
+            additionalFields: {
+              defaultLanguage: {
+                type: [...Shipped.literals],
+                required: false,
+                validator: { input: S.toStandardSchemaV1(Shipped) }
+              }
+            }
+          },
           // The app's `member.name` is NOT NULL; the hook below fills it. Reads prefer the user's current name.
           member: { additionalFields: { name: { type: "string", required: false, input: false } } }
         },

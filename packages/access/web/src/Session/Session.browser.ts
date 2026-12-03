@@ -168,6 +168,7 @@ export const leavePage = (): void => {
 
 /** The page as nobody's: forgotten as signed in, signed out in this tab, said to the other tabs, and left. */
 const leaveSignedOut = (): void => {
+  sharedStorage.remove("reader-language")
   rememberSignedIn(false)
   rememberSignedOut(true)
   sayChanged()
@@ -202,6 +203,7 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
     Effect.matchEffect({
       onSuccess: () =>
         Effect.sync(() => {
+          sharedStorage.remove("reader-language")
           rememberSignedOut(false)
           sayChanged()
           leavePage()

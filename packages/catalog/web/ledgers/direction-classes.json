@@ -1,0 +1,7 @@
+{
+  "packages/catalog/web/src/Assistant/TableAssistant.component.tsx": 3,
+  "packages/catalog/web/src/ItemsPage.screen.tsx": 3,
+  "packages/catalog/web/src/ResultStep.screen.tsx": 1,
+  "packages/catalog/web/src/ReviewStep.screen.tsx": 2,
+  "packages/catalog/web/src/internal/WhyFlagged.tsx": 1
+}

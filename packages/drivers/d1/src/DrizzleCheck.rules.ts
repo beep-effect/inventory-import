@@ -21,6 +21,7 @@
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import type * as S from "effect/Schema"
@@ -30,7 +31,7 @@ import * as Str from "effect/String"
 import type { SQL } from "drizzle-orm"
 import { sql } from "drizzle-orm"
 import type { AnySQLiteColumn, CheckBuilder, SQLiteTable } from "drizzle-orm/sqlite-core"
-import { check, getTableConfig } from "drizzle-orm/sqlite-core"
+import { SQLiteDialect, check, getTableConfig } from "drizzle-orm/sqlite-core"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -38,6 +39,7 @@ import type { Affinity, CheckLiteral, StoredType } from "./CheckRule.schema.ts"
 import { Bound, ColumnRule, ValueRule } from "./CheckRule.schema.ts"
 import type { CheckName } from "./D1Check.schema.ts"
 import { checkNameOf } from "./D1Check.schema.ts"
+import { mentionsColumn } from "./internal/sqlText.ts"
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The name
@@ -139,7 +141,7 @@ export const checkName = <const T extends string, const C extends string, const 
 
 /**
  * The names of the checks on `table` that the driver would not read back as its own: a name that is not a
- * `CheckName`, one whose table is another table, or one whose column the table does not have. A table's test asserts
+ * `CheckName`, one whose table is another table, or a duplicate, or one whose column is absent from the table or predicate. A table's test asserts
  * this is empty.
  *
  * @category rules
@@ -147,12 +149,23 @@ export const checkName = <const T extends string, const C extends string, const 
 export const misnamedChecks = (table: SQLiteTable): ReadonlyArray<string> => {
   const { name, columns, checks } = getTableConfig(table)
   const columnNames = HashSet.fromIterable(A.map(columns, (column) => column.name))
+  const seen = MutableHashSet.empty<string>()
+  const dialect = new SQLiteDialect()
   return A.map(
-    A.filter(
-      checks,
-      (built) =>
-        !O.exists(checkNameOf(built.name), (parts) => parts.table === name && HashSet.has(columnNames, parts.column))
-    ),
+    A.filter(checks, (built) => {
+      const repeated = MutableHashSet.has(seen, built.name)
+      MutableHashSet.add(seen, built.name)
+      return (
+        repeated ||
+        !O.exists(
+          checkNameOf(built.name),
+          (parts) =>
+            parts.table === name &&
+            HashSet.has(columnNames, parts.column) &&
+            mentionsColumn(dialect.sqlToQuery(built.value, "indexes").sql, parts.column)
+        )
+      )
+    }),
     (built) => built.name
   )
 }
@@ -172,9 +185,21 @@ const typed = (types: A.NonEmptyReadonlyArray<StoredType>): ValueRule =>
     maxLength: O.none()
   })
 
-/** What `typeof()` answers for a literal as SQLite stores it: a boolean is stored as 1 or 0. */
+/** 2^63: SQLite's integers are 64-bit, so a whole number this far from 0 or further is stored as a real on every column. */
+const int64Edge = 2 ** 63
+
+/**
+ * What `typeof()` answers for a literal as SQLite stores it: a boolean is stored as 1 or 0, and a number is an integer
+ * only when it is whole and within SQLite's 64-bit integers (above -2^63, below 2^63). A whole number beyond them, such
+ * as 1e21, stays a real on an INTEGER or NUMERIC column, and a guard of `'integer'` would refuse it where its schema
+ * takes it.
+ */
 const typeOfLiteral = (literal: CheckLiteral): StoredType =>
-  P.isString(literal) ? "text" : P.isNumber(literal) && !Number.isInteger(literal) ? "real" : "integer"
+  P.isString(literal)
+    ? "text"
+    : P.isNumber(literal) && !(Number.isInteger(literal) && Math.abs(literal) < int64Edge)
+      ? "real"
+      : "integer"
 
 /**
  * The rules that hold exactly these literals: one for each stored type, its guard and the literals of that type. Kept
@@ -450,9 +475,18 @@ export const ruleOf = (schema: S.Top): O.Option<ColumnRule> => read({ ast: Schem
 /** Text as an SQL string literal: in single quotes, each `'` in it doubled. */
 const quoted = (text: string): string => `'${Str.replaceAll("'", "''")(text)}'`
 
-/** A literal as SQL text: a quoted string, a number as JavaScript writes it, a boolean as 1 or 0. */
+/**
+ * A number as SQL text. A whole number SQLite stores as an integer is written with every digit, since SQLite reads
+ * those digits as that exact integer: JavaScript writes 2^62 as 4611686018427388000, which SQLite reads as an integer
+ * 96 above it, and a check would refuse 2^62 where its schema takes it. Any other number is written as JavaScript
+ * writes it, which SQLite reads as a real, the same real.
+ */
+const numberText = (value: number): string =>
+  Number.isInteger(value) && Math.abs(value) < int64Edge ? BigInt(value).toString() : `${value}`
+
+/** A literal as SQL text: a quoted string, a number by `numberText`, a boolean as 1 or 0. */
 const literalText = (literal: CheckLiteral): string =>
-  P.isString(literal) ? quoted(literal) : P.isBoolean(literal) ? (literal ? "1" : "0") : `${literal}`
+  P.isString(literal) ? quoted(literal) : P.isBoolean(literal) ? (literal ? "1" : "0") : numberText(literal)
 
 /** How parts are joined: by `AND` or `OR`, and whether each part goes in parentheses when there are several. */
 interface Joining {
@@ -473,7 +507,7 @@ const joinedBy = (parts: Joining): SQL =>
 
 /** One end of a range as one comparison. */
 const endOf = (end: { readonly column: AnySQLiteColumn; readonly bound: Bound; readonly above: boolean }): SQL =>
-  sql`${end.column} ${sql.raw(end.above ? (end.bound.exclusive ? ">" : ">=") : end.bound.exclusive ? "<" : "<=")} ${sql.raw(`${end.bound.value}`)}`
+  sql`${end.column} ${sql.raw(end.above ? (end.bound.exclusive ? ">" : ">=") : end.bound.exclusive ? "<" : "<=")} ${sql.raw(numberText(end.bound.value))}`
 
 /** A range's ends as comparisons, the lower first. */
 const rangeParts = (ends: {

@@ -1,0 +1,39 @@
+/**
+ * Cells of the Result step's table that draw more than a word: a value of the file, or "Not set" where the file left
+ * it empty, and where a row stands as a pill.
+ *
+ * @packageDocumentation
+ */
+
+import * as Str from "effect/String"
+
+import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import { NotSet } from "@inventory/ui/NotSet.component"
+import type { Tone } from "@inventory/ui/StatusPill.component"
+import { StatusPill } from "@inventory/ui/StatusPill.component"
+
+import { importWords } from "../Import/ImportWords.data.ts"
+
+/** What a value cell takes: the file's text for it. */
+export type ResultTableTextProps = { readonly value: string }
+
+/** A cell's text, or "Not set" in grey when the file left it empty. */
+export function ResultTableText(props: ResultTableTextProps) {
+  return Str.isEmpty(Str.trim(props.value)) ? <NotSet /> : <>{props.value}</>
+}
+
+const outcomeTone = {
+  created: "Success",
+  updated: "Success",
+  already: "Neutral",
+  notImported: "Danger",
+  takenBack: "Outline"
+} as const satisfies Record<OutcomeKind, Tone>
+
+/** What the outcome cell takes: what the confirm did with the row. */
+export type ResultTableOutcomeProps = { readonly outcome: OutcomeKind }
+
+/** Where a row stands, in words and colour. */
+export function ResultTableOutcome(props: ResultTableOutcomeProps) {
+  return <StatusPill tone={outcomeTone[props.outcome]}>{importWords[props.outcome]}</StatusPill>
+}
