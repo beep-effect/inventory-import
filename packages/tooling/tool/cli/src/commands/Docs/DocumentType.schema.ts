@@ -249,6 +249,14 @@ export const linkFields = [
     targets: ["Term"],
     inverse: "Narrower",
     property: O.some("skos:broader")
+  },
+  {
+    name: "decides",
+    schema: DocumentPath,
+    kind: "Decides",
+    targets: ["Goal", "Step", "Exploration"],
+    inverse: "DecidedBy",
+    property: O.none<string>()
   }
 ] as const
 
