@@ -5,6 +5,7 @@
  */
 
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { $ReviewId } from "../../internal/identity.ts"
@@ -21,9 +22,12 @@ const $I = $ReviewId.create("ReviewDecision")
 export const ReviewDecisionFromFlags = DecisionFlags.pipe(
   S.decodeTo(
     ReviewDecision,
-    SchemaTransformation.transform({
-      decode: decisionFromFlags,
-      encode: (decision) => DecisionFlags.make(flagsFromDecision(decision), { disableChecks: true })
+    // The flags are made with their checks on: a decision whose flags they refuse fails its encode, typed.
+    SchemaTransformation.makeTransformation({
+      decode: SchemaGetter.transform(decisionFromFlags),
+      encode: SchemaGetter.transformEffect((decision: ReviewDecision.Encoded) =>
+        DecisionFlags.makeEffect(flagsFromDecision(decision))
+      )
     })
   ),
   $I.annoteSchema("ReviewDecisionFromFlags", { description: "A decision, stored as the flags drafts hold" })
