@@ -21,3 +21,4 @@ while the orchestrator session reported that Benjamin had delegated decisions to
 - Lands with: [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md), step 10.
 - Reverse: rename the two props and the two `RegionInput` fields, and change their 5 callers and
   `docs/review-table.md`. Nothing stored or shown changes.
+- Confirmed: Benjamin confirmed this by dialog with the orchestrator on 2026-12-02.
