@@ -28,6 +28,7 @@ import {
   commentPathsSentence,
   decisionPointers,
   decisionPointersSentence,
+  firstLedger,
   hazards,
   hazardsSentence,
   ledgerWrittenSentence,
@@ -132,6 +133,7 @@ import { unchecked, uncheckedSentence } from "./Unchecked.check.ts"
 import { unions, unionsSentence } from "./Unions.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
 import { words, wordsSentence } from "./Words.check.ts"
+import type { ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
 import { uiPackages } from "./internal/uiPackages.ts"
 
@@ -988,32 +990,41 @@ export const waitsCommand = Command.make("waits", {}, () =>
   example({ does: "Checks that no test sleeps and no source reads the clock with DateTime.nowUnsafe" })
 )
 
+const openingLedger = {
+  write: Flag.Boolean("write").pipe(
+    Flag.withDescription("Write the opening ledger while main holds no shard"),
+    Flag.withDefault(false)
+  )
+}
+const localeLaw = (spec: ListedSpec) => (write: boolean) =>
+  write
+    ? Effect.flatMap(firstLedger(spec), (result) => emit(ledgerWrittenSentence)([result]))
+    : Effect.flatMap(listedLaw(spec), emit(listedSentence(spec)))
+
 /** Run the locale-format law against its ledger. */
-const formatLawCommand = Command.make("locale-format", {}, () =>
-  Effect.flatMap(listedLaw(formatSpec), emit(listedSentence(formatSpec)))
-).pipe(
+const formatLawCommand = Command.make("locale-format", openingLedger, ({ write }) => localeLaw(formatSpec)(write)).pipe(
   Command.withDescription(formatSpec.rule),
   example({ does: "Reader formatting goes through @beep/locale and catalogs are checked against their cases" })
 )
 
 /** Run the plural-helpers law against its ledger. */
-const pluralLawCommand = Command.make("plural-helpers", {}, () =>
-  Effect.flatMap(listedLaw(pluralSpec), emit(listedSentence(pluralSpec)))
+const pluralLawCommand = Command.make("plural-helpers", openingLedger, ({ write }) =>
+  localeLaw(pluralSpec)(write)
 ).pipe(Command.withDescription(pluralSpec.rule), example({ does: "Plural words come from the catalog" }))
 
 /** Run the schema-messages law against its ledger. */
-const messageLawCommand = Command.make("schema-messages", {}, () =>
-  Effect.flatMap(listedLaw(messageSpec), emit(listedSentence(messageSpec)))
+const messageLawCommand = Command.make("schema-messages", openingLedger, ({ write }) =>
+  localeLaw(messageSpec)(write)
 ).pipe(
   Command.withDescription(messageSpec.rule),
   example({ does: "Schema annotations describe values and a catalog words their issues" })
 )
 
 /** Run the direction-classes law against its ledger. */
-const directionLawCommand = Command.make("direction-classes", {}, () =>
+const directionLawCommand = Command.make("direction-classes", openingLedger, ({ write }) =>
   Effect.flatMap(uiPackages(), (packages) => {
     const spec = directionSpecFor(packages)
-    return Effect.flatMap(listedLaw(spec), emit(listedSentence(spec)))
+    return localeLaw(spec)(write)
   })
 ).pipe(Command.withDescription(directionRule), example({ does: "Screen layout uses logical directions" }))
 

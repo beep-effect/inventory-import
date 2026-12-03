@@ -1,12 +1,10 @@
 {
   "packages/tooling/tool/cli/src/Sync.schema.ts": 3,
-  "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyCeiling.rules.ts": 1,
   "packages/tooling/tool/cli/src/commands/Check/CheckAffects.schema.ts": 1,
   "packages/tooling/tool/cli/src/commands/Check/CheckChanged.schema.ts": 2,
   "packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts": 3,
   "packages/tooling/tool/cli/src/commands/Check/CheckReplay.command.ts": 1,
   "packages/tooling/tool/cli/src/commands/CreatePackage/CreatePackage.rules.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Decisions/Decisions.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Deps/Deps.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Docs/Graph.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Docs/Okf.check.ts": 1,

@@ -1,10 +1,9 @@
 {
-  "packages/foundation/ui-system/ui/src/TableSkeleton.component.tsx": 2,
+  "packages/foundation/ui-system/ui/src/TableSkeleton.component.tsx": 1,
   "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-cell-variants.tsx": 3,
   "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-context-menu.tsx": 2,
   "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-features.ts": 1,
   "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-paste-dialog.tsx": 2,
   "packages/foundation/ui-system/ui/src/components/data-grid/use-data-grid.ts": 1,
-  "packages/foundation/ui-system/ui/src/components/data-table/data-table-frame-skeleton.tsx": 1,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-pagination.tsx": 1
 }
