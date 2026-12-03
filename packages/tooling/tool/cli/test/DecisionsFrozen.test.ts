@@ -162,7 +162,7 @@ describe("the freeze lets through", () => {
   const body = "Question: which?\n\nAnswer: this, as [the report](../research/01-report.md) found.\n"
 
   it("a key main lacks, added", () => {
-    const after = decision({ front: ["state: answered", "chose: Benjamin"], body })
+    const after = decision({ front: ["state: answered", "reversal: Write a new decision"], body })
     expect(against(decision({ body }), after)).toEqual([])
   })
 
@@ -1119,7 +1119,10 @@ describe("the freeze in a pull request's run, once main has merged the branch to
             // The branch adds a key main lacks to another answered decision.
             branchWrites: repo.write(
               repo.join(repo.root, other),
-              decision({ front: ["state: answered", "chose: Benjamin"], body: "Question: which?\n\nAnswer: this.\n" })
+              decision({
+                front: ["state: answered", "reversal: Write a new decision"],
+                body: "Question: which?\n\nAnswer: this.\n"
+              })
             ),
             branchOlder
           })
