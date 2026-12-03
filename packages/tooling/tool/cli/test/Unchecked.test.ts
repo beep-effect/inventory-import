@@ -103,6 +103,25 @@ export const O = other.pipe({ decode: () => Item.make(v, { disableChecks: true }
     ).toEqual([3, 5])
   })
 
+  it("passes a make of the encoded side, a draft, and nothing else of its shape", () => {
+    const at = (source: string) => readUnchecked({ file: "packages/x/src/a.ts", source }).found
+    expect(
+      at(`export const opening = S.toEncoded(schema).make(initial, { disableChecks: true })
+export const wrapped = (S.toEncoded(schema)).make(initial, { disableChecks: true })
+`)
+    ).toEqual([])
+    // A class's or a struct's make, the typed side's, another receiver's toEncoded, or another method, is still a place.
+    expect(
+      at(`export const a = Item.make(v, { disableChecks: true })
+export const b = S.Struct(fields).make(v, { disableChecks: true })
+export const c = S.toType(schema).make(v, { disableChecks: true })
+export const d = other.toEncoded(schema).make(v, { disableChecks: true })
+export const e = S.toEncoded(schema).makeUnsafe(v, { disableChecks: true })
+export const f = S.toEncoded(Item.make(v, { disableChecks: true })).make(w)
+`)
+    ).toEqual([1, 2, 3, 4, 5, 6])
+  })
+
   it.effect(
     "passes a tree whose unchecked constructors are all inside a schema's decode",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

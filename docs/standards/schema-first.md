@@ -379,7 +379,9 @@ unchecked constructor, `X.make({…}, { disableChecks: true })`, stays only insi
 `S.decodeTo` or `S.decode`, or of a `SchemaTransformation`, where the value was just decoded by the schema the
 transformation starts from. A row read from storage is decoded that way too, its mapper a codec. This replaces the
 sentence of R6 ([shape-rules](../../goals/shape-rules/SPEC.md)) that kept the unchecked constructor for data "not
-validated yet".
+validated yet". The encoded side is not such a value: `S.toEncoded(X).make({…}, { disableChecks: true })` builds a draft, such as a
+form's opening, where a blank is meant not to be valid yet, and the draft is decoded through `X` on submit (2026-12-03,
+[decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-encoded-side-is-not-a-place.md)).
 
 ```ts
 // Refused: the value is typed as Item and may not be one.
@@ -404,6 +406,6 @@ what a person sees is mine to decide first.
 
 Check: `bun run unchecked:check` (`bun run beep laws unchecked`), part of `bun run check`, reads every property named
 `disableChecks` in every code file under `apps/` and `packages/` that is not a test, and refuses each one outside a
-schema's decode, from the syntax tree. A test is not read: it builds a refused value on purpose. Its ledger
+schema's decode or a `make` of `S.toEncoded(X)`, from the syntax tree. A test is not read: it builds a refused value on purpose. Its ledger
 (`ledgers/unchecked.json`, in each package) holds the 214 places of 2026-12-01, and only falls. What it does not see
 is in the header of `Laws/internal/uncheckedCode.ts`.
