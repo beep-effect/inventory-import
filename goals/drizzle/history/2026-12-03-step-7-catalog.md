@@ -74,3 +74,20 @@ Catalog-host passed 97 fast tests in 12 files and 43 slow tests in nine files. T
 | B7 | The projection marker describes its stored `importId` as the item key for ItemRows and the import ID for DraftRows and ImportBatches. `CatalogRows.test.ts` reads that description from the key. |
 
 Before the fixes, the focused driver tests had three failures and the catalog row examples had 24. The foreign-key negative control ran separately against local workerd. The generated batch and change rows now draw values that satisfy the same relationships as the checked fixtures.
+
+## Seen on screen
+
+On a fresh local database (plain Vite on port 5178, `db migrate` applied, signed in as Dana Whitfield), after the review
+fixes and with `main` merged in:
+
+- Clicked "Use items_messy.csv". Review read "200 rows read · 20 values fixed for you", Needs a decision 24, Cannot
+  import 21, Ready 155, All 200, and the button "Import 155, skip 45".
+- Clicked it. The confirmation read "Import 155 items?" with "Download the 45 rows not imported (CSV)".
+- Clicked "Import 155 items". Result read "Imported items_messy.csv", Not imported 45, Imported 155, Already there 0,
+  All 200, with "Take back this import".
+- "View items" read "155 items", the first row Brass Washer M6, AAT-7076, $26.99, 2,455 BX.
+
+Not seen on screen: "Suggest fixes" (no model key in this copy, so the suggestion store's adapter was not driven from
+the screen; its statements are compared by the review and run by the package's tests), a take-back, and a second
+import. The browser console showed the catalog model's WebSocket reads closing on plain Vite; whether `main` shows the
+same there was not compared.
