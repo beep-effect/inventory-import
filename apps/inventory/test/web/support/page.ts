@@ -50,6 +50,7 @@ interface Page {
   readonly locks: ReadonlyArray<string>
   /** The requests that asked who is signed in, oldest first: each is answered when the test says. */
   readonly asked: ReadonlyArray<{
+    readonly headers: Readonly<Record<string, string>>
     readonly answer: { (status: number): (body: string) => void; (body: string, status: number): void }
     readonly fail: () => void
   }>
@@ -81,6 +82,7 @@ vi.mock("effect/http/FetchHttpClient", () => ({
     HttpClient.make((request) =>
       Effect.callback<HttpClientResponse.HttpClientResponse, HttpClientError.HttpClientError>((resume) => {
         MutableRef.get(open)?.({
+          headers: request.headers,
           answer: dual(2, (body: string, status: number): void =>
             resume(
               Effect.succeed(
@@ -254,7 +256,7 @@ export const signedInAs = ({
 }): string =>
   sessionJson(
     Ready.make({
-      email: AccountEmail.make(`${who}@example.com`),
+      email: Result.getOrThrow(S.decodeResult(AccountEmail)(`${who}@example.com`)),
       actor: Member.make({
         id: MemberId.make(`mem_${who}`),
         name: DisplayName.make(who),
@@ -271,5 +273,7 @@ export const signedInAs = ({
 export const nobody = sessionJson(SignedOut.make({ features }))
 /** The session's answer when the account named by `email` is in no organization. */
 export const inNoOrganizationAs = (email: string): string =>
-  sessionJson(NoOrganization.make({ email: AccountEmail.make(email), organizations: [], features }))
+  sessionJson(
+    NoOrganization.make({ email: Result.getOrThrow(S.decodeResult(AccountEmail)(email)), organizations: [], features })
+  )
 export const inNoOrganization = inNoOrganizationAs("dana@example.com")

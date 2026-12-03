@@ -1,5 +1,5 @@
 /**
- * Sets the theme class before first paint so the page never flashes the wrong one.
+ * Sets the theme and likely reader language before first paint.
  * A file rather than an inline script, so the content security policy can forbid inline scripts.
  *
  * @packageDocumentation
@@ -11,3 +11,27 @@ try {
     document.documentElement.classList.add("dark")
   }
 } catch (e) {}
+
+;(() => {
+  // This hint is local to this browser. The decoded session supplies the authoritative language.
+  let language
+  try {
+    language = localStorage.getItem("reader-language")
+  } catch {}
+  const root = document.documentElement
+  const shipped = (root.dataset.readerLanguages || root.lang).split(" ")
+  if (!language || !shipped.includes(language)) {
+    language = root.lang
+    for (const preference of navigator.languages) {
+      const parts = preference.toLowerCase().split("-")
+      const regional = shipped.find((tag) => tag.toLowerCase() === parts.slice(0, 2).join("-"))
+      const match = regional || shipped.find((tag) => tag === parts[0])
+      if (match) {
+        language = match
+        break
+      }
+    }
+  }
+  document.documentElement.lang = language
+  Object.assign(window, { initialReaderLanguage: language })
+})()

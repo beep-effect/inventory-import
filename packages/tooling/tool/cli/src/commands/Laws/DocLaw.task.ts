@@ -23,7 +23,7 @@ import type { Line } from "../../Report.schema.ts"
 import { emit, err, out } from "../../Report.schema.ts"
 import { checkRun } from "../Check/CheckRunner.task.ts"
 import type { CheckRunFailed } from "../Check/CheckSummary.schema.ts"
-import { HostBudget } from "../Check/HostBudget.service.ts"
+import type { HostBudget } from "../Check/HostBudget.service.ts"
 import { linkResolver } from "../Docs/DocLinks.rules.ts"
 import { DocModel } from "../Docs/DocModel.schema.ts"
 import { docBlocks } from "./DocBlocks.check.ts"
@@ -55,11 +55,10 @@ const modelWorkspaces = Effect.fn("DocLaw.modelWorkspaces")(function* (): Effect
   Repo
 > {
   const repo = yield* Repo
-  const workspaces = yield* Effect.filter(
-    yield* repo.workspaces,
-    (pkg) => repo.exists(repo.join(pkg.dir, "tsconfig.json")),
-    { concurrency: 8 }
-  )
+  const packages = yield* repo.workspaces
+  const workspaces = yield* Effect.filter(packages, (pkg) => repo.exists(repo.join(pkg.dir, "tsconfig.json")), {
+    concurrency: 8
+  })
   const missing = A.filter(workspaces, (pkg) => !R.has(pkg.manifest.scripts, "docs:model"))
   if (A.isReadonlyArrayNonEmpty(missing)) {
     return yield* RepoError.make({
@@ -254,4 +253,4 @@ export const documentationLaw = (law: DocLaw) =>
       yield* checkRun(["turbo", "run", `${law}:check`])
       yield* documentationLedgers({ ...flags, law: O.some(law) })
     }
-  }, Effect.provide(HostBudget.layer))
+  })

@@ -1244,7 +1244,8 @@ export const ledgerOnMain = Effect.fn("ledger.ledgerOnMain")(function* (
     if (O.isNone(commit) || Str.isEmpty(commit.value)) {
       return yield* RepoError.make({ path: shard, message: `could not read the current main tip at ${ref}` })
     }
-    return A.isReadonlyArrayNonEmpty(yield* ledgerPathsAt({ commit: commit.value, shard }))
+    const paths = yield* ledgerPathsAt({ commit: commit.value, shard })
+    return A.isReadonlyArrayNonEmpty(paths)
   }
   return yield* RepoError.make({
     path: shard,

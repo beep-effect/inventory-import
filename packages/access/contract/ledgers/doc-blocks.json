@@ -8,6 +8,7 @@
   "packages/access/contract/src/Session/SessionState.read.ts": 5,
   "packages/access/contract/src/Session/values/Membership.value.ts": 1,
   "packages/access/contract/src/Session/values/OrganizationChoice.value.ts": 1,
+  "packages/access/contract/src/Session/values/ReaderSettings.value.ts": 2,
   "packages/access/contract/src/Session/values/SignInFeatures.value.ts": 2,
   "packages/access/contract/src/Session/values/TestAccount.value.ts": 1,
   "packages/access/contract/src/Session/values/TestAccountsOffer.value.ts": 1,

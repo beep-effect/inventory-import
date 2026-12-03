@@ -37,7 +37,7 @@ import { IndexPart, StoredTable } from "./StoredTable.schema.ts"
 import { $D1Id } from "./internal/identity.ts"
 import { partOf } from "./internal/indexPart.ts"
 import { inOrder } from "./internal/shapeOrder.ts"
-import { checksIn, indexPartsIn } from "./internal/sqlText.ts"
+import { checksIn, indexPartsIn, sqlText } from "./internal/sqlText.ts"
 
 const $I = $D1Id.create("D1Test")
 
@@ -170,7 +170,7 @@ class MasterRow extends S.Opaque<MasterRow, { readonly brand: unique symbol }>()
   }).pipe($I.annoteSchema("MasterRow", { description: "One row of sqlite_master" }))
 ) {}
 
-/** One row of `PRAGMA table_info`. */
+/** One row of `PRAGMA table_xinfo`. */
 class ColumnInfo extends S.Opaque<ColumnInfo, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The column's name" })),
@@ -178,7 +178,7 @@ class ColumnInfo extends S.Opaque<ColumnInfo, { readonly brand: unique symbol }>
     notnull: S.Int.pipe(S.annotateKey({ description: "1 when the column refuses NULL" })),
     dflt_value: S.NullOr(S.String).pipe(S.annotateKey({ description: "The default as written, or null" })),
     pk: S.Int.pipe(S.annotateKey({ description: "The column's place in the primary key, 0 when not in it" }))
-  }).pipe($I.annoteSchema("ColumnInfo", { description: "One row of PRAGMA table_info" }))
+  }).pipe($I.annoteSchema("ColumnInfo", { description: "One row of PRAGMA table_xinfo" }))
 ) {}
 
 /** One row of `PRAGMA foreign_key_list`: one column of one foreign key. */
@@ -264,7 +264,7 @@ export class D1Test {
     ).pipe(Layer.provide([NodeFileSystem.layer, NodePath.layer]))
 
   /**
-   * What the database holds of `table`, read from SQLite itself: `PRAGMA table_info`, `foreign_key_list`,
+   * What the database holds of `table`, read from SQLite itself: `PRAGMA table_xinfo`, `foreign_key_list`,
    * `index_list` and `index_xinfo`, and its checks and index expressions from the statements `sqlite_master` keeps.
    * An index SQLite made for the primary key is left out (the columns hold the key); one made for a UNIQUE constraint
    * is a unique constraint. Compared with `declaredShape` (`@beep/d1/DrizzleShape`), it says whether a table file
@@ -276,7 +276,7 @@ export class D1Test {
     const sql = yield* SqlClient.SqlClient
     const quoted = quotedName(table)
     const created = yield* madeBy(table)
-    const columns = yield* rowsOf(ColumnInfo)(sql.unsafe(`PRAGMA table_info(${quoted})`))
+    const columns = yield* rowsOf(ColumnInfo)(sql.unsafe(`PRAGMA table_xinfo(${quoted})`))
     const names = A.map(columns, (column) => column.name)
     const keyColumns = yield* rowsOf(ForeignKeyInfo)(sql.unsafe(`PRAGMA foreign_key_list(${quoted})`))
     const keys = A.map(R.values(A.groupBy(keyColumns, (column) => `${column.id}`)), (parts) =>
@@ -319,7 +319,10 @@ export class D1Test {
           ...R.getSomes({
             where: O.flatMap(
               O.filter(O.some(statement), () => index.partial === 1),
-              (text) => O.flatMap(O.fromNullishOr(whereClause.exec(text)), (found) => O.fromNullishOr(found[1]))
+              (text) =>
+                O.flatMap(O.fromNullishOr(whereClause.exec(text)), (found) =>
+                  O.map(O.fromNullishOr(found[1]), (where) => sqlText(where, names))
+                )
             )
           })
         }
@@ -365,7 +368,10 @@ export class D1Test {
       }),
       indexes: madeIndexes,
       uniques,
-      checks: A.map(checksIn(created), (check) => ({ ...R.getSomes({ name: check.name }), sql: check.sql })),
+      checks: A.map(checksIn(created), (check) => ({
+        ...R.getSomes({ name: check.name }),
+        sql: sqlText(check.sql, names)
+      })),
       withoutRowid: withoutRowidWords.test(created)
     }
     return yield* S.decodeUnknownEffect(StoredTable)(read).pipe(

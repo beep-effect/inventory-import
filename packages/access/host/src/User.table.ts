@@ -24,7 +24,9 @@ export const user = sqliteTable(
     emailVerified: integer("emailVerified").notNull(),
     image: text("image"),
     createdAt: date("createdAt").notNull(),
-    updatedAt: date("updatedAt").notNull()
+    updatedAt: date("updatedAt").notNull(),
+    language: text("language"),
+    timeZone: text("timeZone")
   },
   (t) => [index("user_email_lower_idx").on(sql`lower(${t.email})`)]
 )

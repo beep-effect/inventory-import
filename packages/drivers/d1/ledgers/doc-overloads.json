@@ -1,3 +1,4 @@
 {
-  "packages/drivers/d1/src/D1.errors.ts": 2
+  "packages/drivers/d1/src/D1.errors.ts": 2,
+  "packages/drivers/d1/src/internal/sqlText.ts": 4
 }

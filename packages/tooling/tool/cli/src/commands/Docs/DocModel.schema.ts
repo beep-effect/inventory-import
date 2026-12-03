@@ -1207,7 +1207,9 @@ export class DocModule extends S.Opaque<DocModule, { readonly brand: unique symb
     tags: DocTags.pipe(S.annotateKey({ description: "The module block's tags as written" })),
     see: S.Array(DocSeeTag).pipe(S.annotateKey({ description: "The module block's @see tags, each link resolved" })),
     links: S.Array(DocLink).pipe(S.annotateKey({ description: "The {@link} of the module block's prose, resolved" })),
-    signatureLinks: S.optionalKey(S.Array(DocLink)).pipe(
+    signatureLinks: DocLink.pipe(
+      S.Array,
+      S.optionalKey,
       S.annotateKey({ description: "The links in overload blocks declared in this module" })
     ),
     diagnostics: S.Array(DocDiagnostic).pipe(S.annotateKey({ description: "The checker's findings in the file" }))

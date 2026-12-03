@@ -48,7 +48,10 @@ Design in this order. Do not start from the UI.
 Models often write Effect 3 from memory. This repo uses Effect 4.2. Before using an API you have not already seen in
 this repo, check it in `node_modules/effect/src/` or the guides in `node_modules/effect/ai-docs/src/`.
 
-- Services: `class X extends Context.Service<X, Shape>()("@inventory/app/server/X") { static readonly layer =
+Import `$I` from the package's `src/internal/identity.ts` ([Identity](standards/identity.md)).
+A package not yet swept still uses the old composer.
+
+- Services: `class X extends Context.Service<X, Shape>()($I.id("X")) { static readonly layer =
   Layer.effect(X, ...) }`.
 - Errors a caller can act on are `Schema.TaggedError`s in the function's error type. Everything else is a defect
   (`Effect.orDie`). Never `throw`, never `try/catch` around Effects.
@@ -76,6 +79,9 @@ the `Row/`, `Group/` and `Item/` modules in the same shape, the four `Review/*.d
 `Catalog.api.ts`). Verify proves its rules from the code of `decide` and `evolve`, so that code is written for two
 readers. Before changing one of those files, read [docs/verify.md](verify.md).
 
+- A named event keeps its literal first argument and takes its annotations last, as in
+  `Domain.Event("OneCounted", fields, $I.named("OneCounted", { description: "One more was counted on a shelf" }))`.
+  A decision uses its class name in the record. A request context keeps its literal key and a relation takes no name.
 - **`.make` everywhere, a `decide` included**: an event or a rejection is built with `X.make(...)` in `*.aggregate.ts`
   and `*.decision.ts` as in every other file, and no file turns a diagnostic off. The prover reads `X.make(...)` as the
   instance it builds, through the repository's third patch to it (`docs/patches.md`).
@@ -160,7 +166,7 @@ The API runs in workerd, locally and deployed. Measured in this repo:
 - **No filesystem.** Read uploaded files in the browser, or send their text in a JSON payload. Do not use multipart
   persistence.
 - **Spreadsheets (.csv, .xlsx)**: the reader is installed; do not write another. `startUpload` from
-  `@inventory/catalog-web/Upload` (an atom: set it to the chosen file; `uploadState` is its progress, `cancelUpload` its Cancel)
+  `@inventory/catalog-web/Upload/Upload.atoms` takes an upload request with the file, a sheet choice and an `onEnd` callback. It
   reads a chosen .csv or .xlsx in a worker into one table with typed cells and Notes, then sends its rows to the
   server in pieces (`POST /api/v1/imports/uploads`, then the chunks, then finish), with its progress and Cancel;
   `SheetChooser` picks the sheet. Pattern 7 in `docs/patterns.md` has the shape, the limits and the samples.
@@ -172,7 +178,7 @@ The API runs in workerd, locally and deployed. Measured in this repo:
   prints `.dev.vars`: the app and the project's scripts read it themselves. New bindings are
   declared in `wrangler.jsonc` and typed in `src/server/env.d.ts`; each new variable goes in `.dev.vars.example`.
 - **Security headers** are in `public/_headers` (static files) and `src/server/Security.rules.ts` (API): nothing from
-  another origin, no inline `<script>`. Check `bun run preview` if you add anything that loads a resource.
+  another origin, no inline `<script>`. Check `bun run start` if you add anything that loads a resource.
 - A request whose payload does not match its Schema gets a `400` problem document naming every wrong field and its
   rule (`HttpApiMiddleware.ProblemDetails` on the `Api`). Bound every string in a payload (`Schema.isMaxLength`).
   Problems in a person's data are not request errors: review every row with a pure function, write the good ones in
@@ -239,7 +245,7 @@ Comments are for the next person who has to change this, not for the compiler. E
   `@see {@link X} for <purpose>`.
 - **Every export has one `@category`** of the thirteen; where the declaration decides it, it is generated. A dual has
   one shared block and a short block on each overload naming its form, with one example in it.
-- **Every exported schema has `.annotate({ description })`**, and an API payload field a person can leave out, or
+- **An exported plain schema ends with `$I.annotate("Name", { description })` in its pipe**, and an API payload field a person can leave out, or
   whose name is unclear, has `annotateKey` (with `messageMissingKey`): the same text is the code's doc, the OpenAPI
   document's and the model's. The description is the lead of the schema's doc block. Required on every new schema.
 - **Every source module opens with a JSDoc header, never a `//` comment**: two or three lines on the file's role and

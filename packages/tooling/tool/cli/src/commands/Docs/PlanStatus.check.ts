@@ -11,7 +11,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
@@ -26,6 +25,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { MarkdownTableRow } from "../../Text.schema.ts"
+import { tableLines } from "./Markdown.rules.ts"
 
 const $I = $RepoCliId.create("commands/Docs/PlanStatus.check")
 
@@ -150,25 +150,32 @@ export const holds = (cell: string): boolean => O.exists(S.decodeOption(StatusCe
  *
  * @category rules
  */
-export const statusCells = (text: string): ReadonlyArray<{ readonly line: number; readonly cell: string }> => {
-  const lines = Str.split("\n")(text)
-  return A.flatMap(lines, (line, index) => {
-    const heading = pipe(
-      cellsOf(line),
-      O.filter(() => pipe(A.get(lines, index + 1), O.exists(isRule))),
-      O.flatMap(A.findFirstIndex(isStatusHeading))
-    )
-    if (O.isNone(heading)) return []
-    const rows = A.takeWhile(A.drop(lines, index + 2), (row) => O.isSome(cellsOf(row)))
-    return A.map(rows, (row, offset) => ({
-      line: index + 3 + offset,
-      cell: pipe(
-        cellsOf(row),
-        O.flatMap(A.get(heading.value)),
-        O.getOrElse(() => "")
-      )
-    }))
-  })
+export const statusCells = (text: string): ReadonlyArray<{ readonly line: number; readonly cell: string }> =>
+  A.flatMap(A.fromIterable(planTables({ text, first: 1 })), (table) =>
+    O.match(table.status, {
+      onNone: () => [],
+      onSome: (column) => A.map(table.rows, (row) => ({ line: row.line, cell: row.cells[column] ?? "" }))
+    })
+  )
+
+/** The tables outside fenced examples, with their physical line numbers. */
+export function* planTables({ text, first }: { readonly text: string; readonly first: number }) {
+  const lines = tableLines(text)
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? ""
+    if (!isRule(lines[i + 1] ?? "")) continue
+    const heading = cellsOf(line)
+    if (O.isNone(heading)) continue
+    const start = i + first
+    const rows: Array<{ readonly line: number; readonly cells: ReadonlyArray<string> }> = []
+    i++
+    while (i + 1 < lines.length) {
+      const cells = cellsOf(lines[i + 1] ?? "")
+      if (O.isNone(cells)) break
+      rows.push({ line: ++i + first, cells: cells.value })
+    }
+    yield { line: start, heading: heading.value, status: A.findFirstIndex(heading.value, isStatusHeading), rows }
+  }
 }
 
 /**

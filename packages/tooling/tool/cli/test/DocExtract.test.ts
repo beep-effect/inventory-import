@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -309,7 +310,6 @@ describe("docs model", () => {
         [source]:
           'import { dual } from "effect/Function"\nimport type {Calls} from "../auxiliary"\nexport const plus: Calls = dual(2,(x:number,y:number)=>x+y)'
       }
-      const run = docsModel({ package: O.some("packages/fixture"), force: false })
       const listing = repoRunLayer(() =>
         Effect.succeed(
           toolAnswer({ code: 0, bytes: new Uint8Array(), stdout: A.join(R.keys(fixture), "\0"), stderr: "" })
@@ -319,15 +319,22 @@ describe("docs model", () => {
         fixture,
         Effect.gen(function* () {
           const repo = yield* Repo
+          const repoContext = yield* Layer.build(listing)
+          const extractor = yield* Layer.build(DocExtractorLive).pipe(Effect.provideContext(repoContext))
+          const run = docsModel({ package: O.some("packages/fixture"), force: false }).pipe(
+            Effect.provideContext(Context.merge(repoContext, extractor))
+          )
           yield* run
           yield* repo.write(repo.join(repo.root, auxiliary), Str.replace("plus(1,2)", "unrelated(1,2)")(calls))
-          expect(A.map(A.take(yield* run, 1), ModelFinding.guards.Written)).toEqual([true])
+          const afterSource = yield* run
+          expect(A.map(A.take(afterSource, 1), ModelFinding.guards.Written)).toEqual([true])
           yield* repo.write(
             repo.join(repo.root, base),
             json({ compilerOptions: { ...compilerOptions, strict: false } })
           )
-          expect(A.map(A.take(yield* run, 1), ModelFinding.guards.Written)).toEqual([true])
-        }).pipe(Effect.provide(DocExtractorLive), Effect.provide(listing))
+          const afterConfig = yield* run
+          expect(A.map(A.take(afterConfig, 1), ModelFinding.guards.Written)).toEqual([true])
+        })
       )
     })
   )

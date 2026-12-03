@@ -470,7 +470,8 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         for (const [filename, content] of inputs) {
           const path = repo.relative(filename, repo.root)
           if (!MutableHashMap.has(computed, path)) {
-            MutableHashMap.set(computed, path, yield* repo.sha256(encoder.encode(content)))
+            const hash = yield* repo.sha256(encoder.encode(content))
+            MutableHashMap.set(computed, path, hash)
           }
         }
       }

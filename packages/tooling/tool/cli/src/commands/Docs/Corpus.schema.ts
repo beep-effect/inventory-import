@@ -18,6 +18,8 @@ import * as S from "effect/Schema"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { LinkField } from "./DocumentType.schema.ts"
+
 const $I = $RepoCliId.create("commands/Docs/Corpus.schema")
 
 /**
@@ -108,6 +110,9 @@ export const Frontmatter = S.TaggedUnion({
     fields: S.Record(S.String, S.Unknown).pipe(
       S.annotateKey({ description: "Each top-level key with its value as the YAML parser gave it" })
     ),
+    itemLines: S.Record(S.String, S.Array(FileLine)).pipe(
+      S.annotateKey({ description: "The line of each sequence entry" })
+    ),
     keys: S.Record(S.String, FileLine).pipe(
       S.annotateKey({ description: "The line of each top-level key in the file" })
     )
@@ -140,6 +145,7 @@ export declare namespace Frontmatter {
     export interface Encoded {
       readonly _tag: "Mapping"
       readonly fields: { readonly [key: string]: unknown }
+      readonly itemLines: { readonly [key: string]: ReadonlyArray<number> }
       readonly keys: { readonly [key: string]: number }
     }
   }
@@ -385,6 +391,9 @@ export class Document extends S.Opaque<Document, { readonly brand: unique symbol
     ),
     frontmatter: Frontmatter.pipe(S.annotateKey({ description: "Its frontmatter as YAML reads it" })),
     links: S.Array(BodyLink).pipe(S.annotateKey({ description: "The links of its body, in the order written" })),
+    steps: S.Record(S.String, S.NonEmptyArray(FileLine)).pipe(
+      S.annotateKey({ description: "The numbered rows of a plan by first cell" })
+    ),
     headings: S.Array(WrittenHeading).pipe(
       S.annotateKey({ description: "The headings of its body, outside code, in the order written" })
     )
@@ -398,18 +407,83 @@ export declare namespace Document {
     readonly folder: CorpusFolder.Encoded
     readonly type: O.Option<string>
     readonly frontmatter: Frontmatter.Encoded
+    readonly steps: { readonly [key: string]: readonly [number, ...ReadonlyArray<number>] }
     readonly links: ReadonlyArray<BodyLink.Encoded>
     readonly headings: ReadonlyArray<WrittenHeading.Encoded>
   }
 }
 
+/** The outcome of resolving a written field value against the corpus. */
+export const FieldTarget = S.TaggedUnion({
+  Resolved: {
+    path: fileKey,
+    part: anchorKey,
+    line: S.Option(FileLine).pipe(S.annotateKey({ description: "The numbered plan row, when named" }))
+  },
+  Missing: { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why the identifier cannot be resolved" })) },
+  WrongKind: { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "The kind the field actually names" })) },
+  Ambiguous: { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "The rows sharing a step number" })) },
+  Legacy: { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why the frozen value stays a finding" })) }
+}).pipe($I.annoteSchema("FieldTarget", { description: "The target of a link field or its refusal" }))
+
+/** The decoded value of `FieldTarget`. */
+export type FieldTarget = typeof FieldTarget.Type
+
+/** Each outcome as written. */
+export declare namespace FieldTarget {
+  export type Resolved = Extract<FieldTarget, { readonly _tag: "Resolved" }>
+  export namespace Resolved {
+    export interface Encoded {
+      readonly _tag: "Resolved"
+      readonly path: string
+      readonly part: O.Option<string>
+      readonly line: O.Option<number>
+    }
+  }
+  export type Missing = Extract<FieldTarget, { readonly _tag: "Missing" }>
+  export namespace Missing {
+    export interface Encoded {
+      readonly _tag: "Missing"
+      readonly reason: string
+    }
+  }
+  export type WrongKind = Extract<FieldTarget, { readonly _tag: "WrongKind" }>
+  export namespace WrongKind {
+    export interface Encoded {
+      readonly _tag: "WrongKind"
+      readonly reason: string
+    }
+  }
+  export type Legacy = Extract<FieldTarget, { readonly _tag: "Legacy" }>
+  export namespace Legacy {
+    export interface Encoded {
+      readonly _tag: "Legacy"
+      readonly reason: string
+    }
+  }
+  export type Ambiguous = Extract<FieldTarget, { readonly _tag: "Ambiguous" }>
+  export namespace Ambiguous {
+    export interface Encoded {
+      readonly _tag: "Ambiguous"
+      readonly reason: string
+    }
+  }
+  export type Encoded = Resolved.Encoded | Missing.Encoded | WrongKind.Encoded | Legacy.Encoded | Ambiguous.Encoded
+}
+
 /**
- * An edge of the graph: one document pointing at another. Today only a link of a body; a link a frontmatter field
- * writes is a case of its own when the fields are typed (goals/documents-graph, step 5).
+ * A body link between documents or a typed field with its resolution outcome.
  *
  * @category schemas
  */
 export const Edge = S.TaggedUnion({
+  Field: {
+    from: fileKey,
+    line: lineKey,
+    field: LinkField.pipe(S.annotateKey({ description: "The frontmatter key" })),
+    written: S.String.pipe(S.annotateKey({ description: "The value as written" })),
+    target: FieldTarget.pipe(S.annotateKey({ description: "The result of resolving the identifier" }))
+  },
   Body: {
     from: fileKey,
     to: RootPath.pipe(S.annotateKey({ description: "The document it points at, from the repository's root" })),
@@ -433,7 +507,18 @@ export declare namespace Edge {
       readonly anchor: O.Option<string>
     }
   }
-  export type Encoded = Body.Encoded
+  export type Field = Extract<Edge, { readonly _tag: "Field" }>
+  export namespace Field {
+    export interface Encoded {
+      readonly _tag: "Field"
+      readonly from: string
+      readonly line: number
+      readonly field: LinkField.Encoded
+      readonly written: string
+      readonly target: FieldTarget.Encoded
+    }
+  }
+  export type Encoded = Body.Encoded | Field.Encoded
 }
 
 /**

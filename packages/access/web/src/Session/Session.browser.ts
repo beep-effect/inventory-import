@@ -168,6 +168,7 @@ export const leavePage = (): void => {
 
 /** The page as nobody's: forgotten as signed in, signed out in this tab, said to the other tabs, and left. */
 const leaveSignedOut = (): void => {
+  sharedStorage.remove("reader-language")
   rememberSignedIn(false)
   rememberSignedOut(true)
   sayChanged()
@@ -189,7 +190,7 @@ const refusedAs =
  * the caller's to say, in the app's sentence for its code. A client that did not load signs nobody out or in.
  */
 export const signInAs = Effect.fn("Session.signInAs")(function* (
-  account: Credentials.Encoded
+  account: Pick<Credentials, "email" | "password">
 ): Effect.fn.Return<void, SessionRefused | ChunkNotLoaded> {
   const signedOut = yield* auth.signOut.pipe(
     Effect.as(true),
@@ -202,6 +203,7 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
     Effect.matchEffect({
       onSuccess: () =>
         Effect.sync(() => {
+          sharedStorage.remove("reader-language")
           rememberSignedOut(false)
           sayChanged()
           leavePage()
@@ -230,7 +232,7 @@ export const signOut: Effect.Effect<void, SessionRefused | ChunkNotLoaded> = aut
  * makes. For the app's development sign-in as the first test account; the page then asks who is signed in again.
  */
 export const signInWithPassword = Effect.fn("Session.signInWithPassword")(function* (
-  account: Credentials.Encoded
+  account: Pick<Credentials, "email" | "password">
 ): Effect.fn.Return<void, BetterAuthRefused | ChunkNotLoaded> {
   yield* auth.signIn(Credentials.make(account))
 })

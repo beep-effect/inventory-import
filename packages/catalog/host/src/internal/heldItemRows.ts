@@ -1,0 +1,65 @@
+/**
+ * Decoders for the item projection and the copies available to a take-back.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+
+import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
+
+class CreatedRow extends S.Opaque<CreatedRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    item: ItemRow.fields.item,
+    organizationId: ItemRow.fields.organizationId,
+    createdBy: ItemRow.fields.createdBy,
+    importId: ItemRow.fields.importId,
+    confirm: ItemRow.fields.confirm,
+    sourceRow: ItemRow.fields.row,
+    sourcePart: ItemRow.fields.part,
+    fields: ItemRow.fields.fields,
+    version: ItemRow.fields.version
+  }).annotate({ description: "An item's row as itemRow stores it: its origin under the table's column names" })
+) {}
+
+class CopyRow extends S.Opaque<CopyRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    item: ReplacedCopy.fields.item,
+    importId: ReplacedCopy.fields.importId,
+    confirm: ReplacedCopy.fields.confirm,
+    replacedById: ReplacedCopy.fields.by,
+    fields: ReplacedCopy.fields.fields,
+    version: ReplacedCopy.fields.version,
+    replacedBy: ReplacedCopy.fields.replacedBy
+  }).annotate({ description: "A copy as itemRowCopy stores it, one not put back" })
+) {}
+
+const ItemRowFromCreated = CreatedRow.pipe(
+  S.decodeTo(S.toType(ItemRow), {
+    decode: SchemaGetter.transform(({ sourceRow, sourcePart, ...row }) =>
+      ItemRow.make({ ...row, row: sourceRow, part: sourcePart })
+    ),
+    encode: SchemaGetter.forbidden(
+      () => "An item row is written by the ItemRows projection, never back into a read row"
+    )
+  }),
+  S.annotate({ identifier: "ItemRowFromCreated", description: "An itemRow row read as the item row it holds" })
+)
+
+const ReplacedCopyFromRow = CopyRow.pipe(
+  S.decodeTo(S.toType(ReplacedCopy), {
+    decode: SchemaGetter.transform(({ replacedById, ...copy }) =>
+      ReplacedCopy.make({ ...copy, by: replacedById, restored: false })
+    ),
+    encode: SchemaGetter.forbidden(() => "A copy is written by the ItemRows projection, never back into a read row")
+  }),
+  S.annotate({ identifier: "ReplacedCopyFromRow", description: "An itemRowCopy row not put back, read as its copy" })
+)
+
+/** The fields selected when reading a replaced copy. */
+export const copyFields = CopyRow.fields
+
+/** Stored rows read by HeldItems. */
+export const heldItemRows = { created: ItemRowFromCreated, copy: ReplacedCopyFromRow }

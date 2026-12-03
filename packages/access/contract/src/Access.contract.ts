@@ -11,6 +11,8 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import * as OpenApi from "effect/http-api/OpenApi"
 
+import { Shipped } from "@beep/locale/LocaleTag"
+
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
 import { MemberId } from "@inventory/kernel/Ids"
@@ -45,6 +47,9 @@ export class IdentityApi extends HttpApiGroup.make("identity")
         OpenApi.Description,
         "Open: it answers for nobody too, so the page can show sign-in without a failed request. Always 200; `status` says whether nobody is signed in, someone is signed in but in no organization, or a member is ready to act."
       ),
+    HttpApiEndpoint.put("setLanguage", "/language", { payload: Shipped, error: StorageUnavailable })
+      .middleware(Identity)
+      .annotate(OpenApi.Summary, "Save the signed-in person's language"),
     HttpApiEndpoint.get("members", "/members", {
       success: S.Array(
         S.suspend(() => Member).annotateKey({ description: "One member of the caller's organization" })

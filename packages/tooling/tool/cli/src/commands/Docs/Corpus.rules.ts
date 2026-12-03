@@ -22,6 +22,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { YAMLMap } from "yaml"
 import { LineCounter, isAlias, isMap, isScalar, isSeq, parseDocument } from "yaml"
 
 import {
@@ -36,7 +37,9 @@ import {
   LinkTarget,
   UnreadDocument
 } from "./Corpus.schema.ts"
+import { fieldEdges } from "./FieldLinks.rules.ts"
 import { readBody } from "./Markdown.rules.ts"
+import { planSteps } from "./PlanChanges.check.ts"
 
 /**
  * The folder of the corpus a path is a document of: a Markdown file under `docs/`, `goals/`, `explorations/` or the
@@ -164,8 +167,10 @@ const startOf = (node: unknown): O.Option<number> =>
  *
  * @category rules
  */
-export const frontmatterOf = (text: string): Frontmatter => {
-  const lines = linesOf(text)
+export const frontmatterOf = (
+  input: string | { readonly text: string; readonly inspectMapping: (mapping: YAMLMap) => void }
+): Frontmatter => {
+  const lines = linesOf(P.isString(input) ? input : input.text)
   return Block.$match(blockOf(lines), {
     None: () => Frontmatter.cases.Absent.make({}),
     Unclosed: () =>
@@ -203,9 +208,20 @@ export const frontmatterOf = (text: string): Frontmatter => {
               }),
               reason: `the key on this line is ${keySaid(untexted.value.key)}, not text`
             })
+          if (!P.isString(input)) input.inspectMapping(contents)
           const keys = A.filterMap(contents.items, (pair) =>
             isScalar(pair.key) && P.isString(pair.key.value)
               ? Result.succeed([pair.key.value, lineOf(pair.key)] as const)
+              : Result.failVoid
+          )
+          const itemLines = A.filterMap(contents.items, (pair) =>
+            isScalar(pair.key) && P.isString(pair.key.value) && isSeq(pair.value)
+              ? Result.succeed([
+                  pair.key.value,
+                  A.map(pair.value.items, (item) =>
+                    O.match(startOf(item), { onNone: () => lineOf(pair.key), onSome: lineAt })
+                  )
+                ] as const)
               : Result.failVoid
           )
           return Result.match(
@@ -215,7 +231,12 @@ export const frontmatterOf = (text: string): Frontmatter => {
               onFailure: (reason) => Frontmatter.cases.Unparsed.make({ line: lineOf(contents), reason }),
               onSuccess: O.match({
                 onNone: () => holdsOf({ contents, line: lineOf(contents) }),
-                onSome: (fields) => Frontmatter.cases.Mapping.make({ fields, keys: R.fromEntries(keys) })
+                onSome: (fields) =>
+                  Frontmatter.cases.Mapping.make({
+                    fields,
+                    keys: R.fromEntries(keys),
+                    itemLines: R.fromEntries(itemLines)
+                  })
               })
             }
           )
@@ -322,12 +343,14 @@ export const documentOf = (input: {
   const { path, text, known } = input
   const frontmatter = frontmatterOf(text)
   return O.map(corpusFolderOf(path), (folder) => {
-    const body = readBody(bodyOf(text))
+    const source = bodyOf(text)
+    const body = readBody(source)
     return Document.make({
       path,
       folder,
       type: typeOf(frontmatter),
       frontmatter,
+      steps: Str.endsWith("/PLAN.md")(path) ? planSteps(source) : {},
       headings: body.headings,
       links: A.map(body.links, (link) =>
         BodyLink.make({
@@ -355,10 +378,12 @@ export const graphOf = (input: {
     documents,
     Order.mapInput(Order.String, (document: Document) => document.path)
   )
+  const byPath = HashMap.fromIterable(A.map(ordered, (document) => [document.path, document] as const))
   return DocumentGraph.make({
-    documents: HashMap.fromIterable(A.map(ordered, (document) => [document.path, document] as const)),
-    edges: A.flatMap(ordered, (document) =>
-      A.filterMap(document.links, (link) =>
+    documents: byPath,
+    edges: A.flatMap(ordered, (document): ReadonlyArray<Edge> => [
+      ...fieldEdges({ byPath, document }),
+      ...A.filterMap(document.links, (link) =>
         LinkTarget.guards.Document(link.target)
           ? Result.succeed(
               Edge.cases.Body.make({
@@ -370,7 +395,7 @@ export const graphOf = (input: {
             )
           : Result.failVoid
       )
-    ),
+    ]),
     unread: A.sort(
       input.unread,
       Order.mapInput(Order.String, (document: UnreadDocument) => document.path)

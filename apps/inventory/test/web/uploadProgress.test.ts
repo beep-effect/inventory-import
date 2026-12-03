@@ -46,7 +46,7 @@ const uploadStep = Effect.fnUntraced(function* (kept: Record<string, string>): E
     [
       Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
       Effect.promise(() => import("@effect/atom-react")),
-      Effect.promise(() => import("@inventory/catalog-web/UploadStep")),
+      Effect.promise(() => import("@inventory/catalog-web/Upload/UploadStep.screen")),
       Effect.promise(() => import("@inventory/ui/components/file-upload")),
       Effect.promise(() => import("@inventory/client/Member.atoms"))
     ],

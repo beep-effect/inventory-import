@@ -335,10 +335,13 @@ const blockOf =
     const reading = readScopedBlock({ raw, moduleHeader: isModuleBlock(doc), doc })
     const fences = [
       ...fenceStretches(raw),
-      ...A.map(A.fromIterable(raw.matchAll(/(?<!`)(`+)(?!`)[^\n]*?\1(?!`)/g)), (match): readonly [number, number] => [
-        match.index,
-        match.index + match[0].length
-      ])
+      ...A.map(
+        A.fromIterable(Str.matchAll(/(?<!`)(`+)(?!`)[^\n]*?\1(?!`)/g)(raw)),
+        (match): readonly [number, number] => {
+          const start = match.index ?? 0
+          return [start, start + match[0].length]
+        }
+      )
     ]
     const inFence = (node: LinkNode): boolean =>
       A.some(fences, ([start, end]) => node.pos - doc.pos >= start && node.pos - doc.pos < end)
@@ -630,7 +633,7 @@ const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> => {
   if (ts.isExportAssignment(statement)) {
     return [
       {
-        name: statement.isExportEquals ? "export=" : "default",
+        name: statement.isExportEquals === true ? "export=" : "default",
         bucket: "value",
         nameNode: statement.expression,
         docHost: statement,

@@ -15,7 +15,11 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
+import { Shipped, readerTags } from "@beep/locale/LocaleTag"
+
 import { StorageTwin } from "@inventory/ui/StorageTwin"
+
+import page from "../../index.html?raw"
 
 // The script as the page loads it, run again each time its module is loaded afresh.
 const script = import.meta.glob("../../public/theme-init.js")
@@ -29,10 +33,17 @@ const browserWith = (input: { readonly kept: Record<string, string>; readonly de
     addEventListener: () => undefined,
     removeEventListener: () => undefined
   })
+  vi.stubGlobal("navigator", { languages: [readerTags.mexicanSpanish, readerTags.english] })
   vi.stubGlobal("localStorage", localStorage)
   vi.stubGlobal("matchMedia", matchMedia)
   vi.stubGlobal("window", { localStorage, matchMedia })
-  vi.stubGlobal("document", { documentElement: { classList: { add: (name: string) => classes.push(name) } } })
+  vi.stubGlobal("document", {
+    documentElement: {
+      lang: readerTags.english,
+      dataset: { readerLanguages: A.join(Shipped.literals, " ") },
+      classList: { add: (name: string) => classes.push(name) }
+    }
+  })
   return classes
 }
 
@@ -65,6 +76,21 @@ const shownBy = Effect.fnUntraced(function* (input: {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+it.live.each([
+  [readerTags.spanish, readerTags.spanish],
+  [readerTags.preview, readerTags.mexicanSpanish]
+] as const)(
+  "paints the hint %s as %s before the bundle",
+  Effect.fnUntraced(function* ([hint, expected]): Effect.fn.Return<void> {
+    yield* paintedBy({ kept: { "reader-language": hint }, deviceDark: false })
+    expect(document.documentElement.lang).toBe(expected)
+  })
+)
+
+it("publishes the shipped languages for the pre-paint script", () => {
+  expect(page).toContain(`data-reader-languages="${A.join(Shipped.literals, " ")}"`)
 })
 
 const stored = [

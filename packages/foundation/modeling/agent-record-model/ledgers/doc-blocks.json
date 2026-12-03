@@ -4,6 +4,7 @@
   "packages/foundation/modeling/agent-record-model/src/Common.schema.ts": 11,
   "packages/foundation/modeling/agent-record-model/src/Evidence.schema.ts": 25,
   "packages/foundation/modeling/agent-record-model/src/EvidenceStore.ts": 2,
+  "packages/foundation/modeling/agent-record-model/src/Ingest.schema.ts": 4,
   "packages/foundation/modeling/agent-record-model/src/Link.schema.ts": 7,
   "packages/foundation/modeling/agent-record-model/src/Outcome.schema.ts": 8,
   "packages/foundation/modeling/agent-record-model/src/Redactor.ts": 1,

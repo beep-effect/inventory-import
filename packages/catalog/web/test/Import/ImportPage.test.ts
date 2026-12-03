@@ -59,7 +59,7 @@ vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, success: () => 0, error: () => 0 })
 }))
 vi.mock("../../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => "THE REVIEW" }))
-vi.mock("../../src/UploadStep.screen.tsx", () => ({ UploadStep: () => "THE UPLOAD" }))
+vi.mock("../../src/Upload/UploadStep.screen.tsx", () => ({ UploadStep: () => "THE UPLOAD" }))
 
 type Refusal = ImportNotFound | HttpApiError.InternalServerErrorProblem
 type PageAnswer = { readonly answer: Effect.Effect<ImportView, Refusal>; readonly reads: number }
@@ -129,6 +129,22 @@ const inStepBox = (html: string) =>
   Str.includes('<div class="flex h-full flex-col">')(html)
 
 describe("the import page", () => {
+  it.effect(
+    "opens the Upload step when the address names no import",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+      const search = window.location.search
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          window.location.search = search
+        })
+      )
+      window.location.search = ""
+      const t = yield* world(pageStart)
+      const html = yield* drawn(t.registry)
+      expect(html).toContain("THE UPLOAD")
+    })
+  )
+
   it.effect(
     "keeps the step drawn, the same one, when a later read fails, also while it is asked once more",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {

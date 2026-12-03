@@ -42,7 +42,7 @@ import {
 
 const ProfileInputCases = S.TaggedUnion({
   Glob: { input: S.toType(TurboInputText) },
-  Jit: { globs: S.Array(S.toType(TurboInputText)) }
+  Jit: { globs: TurboInputText.pipe(S.toType, S.Array) }
 })
 
 /** A task input names a glob or waits for generated files that match one or more globs. */

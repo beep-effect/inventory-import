@@ -24,6 +24,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
+import { DocLinkTargets } from "../Laws/DocLaw.schema.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
 import type { DocApi, DocLink } from "./DocModel.schema.ts"
@@ -236,7 +237,7 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   const output = local && O.isSome(one) ? `${one.value.dir}/.data/docs/model.json` : modelOutput(one)
   const path = repo.join(repo.root, output)
   const hash = yield* extractor.inputHash(chosen)
-  if (options.inputsOnly) {
+  if (options.inputsOnly === true) {
     const fingerprint = Str.replace(/\.json$/, ".sha256")(output)
     yield* repo.write(repo.join(repo.root, fingerprint), hash)
     return [ModelFinding.cases.Inputs.make({ output: fingerprint })]
@@ -265,7 +266,10 @@ export const docsModel = Effect.fn("Docs.model")(function* (
       source,
       twins
     }))
-    yield* repo.write(repo.join(repo.root, one.value.dir, ".data/docs/targets.json"), JSON.stringify(targets))
+    const targetJson = yield* S.encodeEffect(DocLinkTargets.pipe(S.toEncoded, S.fromJsonString))(targets).pipe(
+      Effect.mapError(unwritable)
+    )
+    yield* repo.write(repo.join(repo.root, one.value.dir, ".data/docs/targets.json"), targetJson)
   }
   const unresolved = yield* unresolvedFindings(encoded)
   const ended = yield* Clock.currentTimeMillis

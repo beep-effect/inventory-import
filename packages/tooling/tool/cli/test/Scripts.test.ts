@@ -32,6 +32,7 @@ import {
   scriptsSentence
 } from "../src/commands/Laws/Scripts.check.ts"
 import { lineRuns, workflowPlaces } from "../src/commands/Laws/internal/scriptsCode.ts"
+import { KeptScript } from "../src/commands/RootScripts/RootScripts.schema.ts"
 import { consoleLines } from "./support/console.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -114,6 +115,41 @@ describe("laws scripts", () => {
       )
       expect(report.failed).toBe(false)
       expect(places(report)).toEqual(["out: scripts:check OK"])
+    })
+  )
+
+  it.effect(
+    "holds the root's closed list: its 17 names pass, and a 18th is refused at its line, naming the decision it needs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const kept = R.fromIterableWith(KeptScript.literals, (name) => [name, "bun run beep --help"])
+      const closed = yield* inTree(
+        { "package.json": json({ name: "root", workspaces: ["packages/*"], scripts: kept }) },
+        inRepository
+      )
+      expect(closed.failed).toBe(false)
+      const eighteen = yield* inTree(
+        {
+          "package.json": json({
+            name: "root",
+            workspaces: ["packages/*"],
+            scripts: { ...kept, "docs:check": "bun run beep docs check" }
+          })
+        },
+        inRepository
+      )
+      expect(eighteen.failed).toBe(true)
+      expect(places(eighteen)).toEqual([refused, "err: package.json:1"])
+      expect(A.join(printed(eighteen), "\n")).toContain(
+        'err: package.json:1  "docs:check": the root package.json keeps only the 17 names of its closed list'
+      )
+      expect(A.join(printed(eighteen), "\n")).toContain(
+        "A new root name needs a decision of Benjamin's first, as explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md says"
+      )
+      const inPackage = yield* inTree(
+        { "packages/x/package.json": json({ name: "x", scripts: { "docs:check": "bun run beep docs check" } }) },
+        inRepository
+      )
+      expect(inPackage.failed).toBe(false)
     })
   )
 

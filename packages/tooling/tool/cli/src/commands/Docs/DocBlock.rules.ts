@@ -144,10 +144,10 @@ interface BlockLine {
 const rawLines = (raw: string): ReadonlyArray<BlockLine> => {
   const opening = /^\/\*\*[ \t]?/.exec(raw)?.[0].length ?? 0
   const body = Str.replace(/\*\/$/, "")(Str.slice(opening)(raw))
-  const lines = A.map(A.fromIterable(body.matchAll(/([^\r\n]*)(\r\n|\r|\n|$)/g)), (match): BlockLine => {
+  const lines = A.map(A.fromIterable(Str.matchAll(/([^\r\n]*)(\r\n|\r|\n|$)/g)(body)), (match): BlockLine => {
     const written = match[1] ?? ""
     const prefix = /^[ \t]*\* ?/.exec(written)?.[0].length ?? 0
-    const start = opening + match.index + prefix
+    const start = opening + (match.index ?? 0) + prefix
     const text = Str.trimEnd(Str.slice(prefix)(written))
     return { text, range: [start, start + text.length] }
   })

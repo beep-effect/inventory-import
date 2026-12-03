@@ -17,11 +17,14 @@ import { SignUpRule } from "./values/SignUpRule.value.ts"
  * **Example** (An open rule admits any valid email)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
  * import { mayCreateAccount } from "@inventory/access-domain/Session/SignUp.rules"
  * import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
  * import { SignUpOpen } from "@inventory/access-domain/Session/values/SignUpRule.value"
  *
- * mayCreateAccount(SignUpOpen.make({}), SignUpEmail.make("ada@example.com")) // true
+ * const email = await Effect.runPromise(S.decodeEffect(SignUpEmail)("ada@example.com"))
+ * mayCreateAccount(SignUpOpen.make({}), email) // => true
  * ```
  */
 export const mayCreateAccount: {

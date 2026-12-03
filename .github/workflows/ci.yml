@@ -213,7 +213,7 @@ jobs:
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
       - name: The bans' ledgers against the last passing push
         if: ${{ !cancelled() && steps.base.outputs.ledger_base != '' }}
-        run: bunx turbo run @beep/repo-cli#promises:check @beep/repo-cli#diagnostics:check @beep/repo-cli#assertions:check @beep/repo-cli#atom-builds:check @beep/repo-cli#atom-names:check @beep/repo-cli#block-files:check @beep/repo-cli#component-names:check @beep/repo-cli#dual:check @beep/repo-cli#event-props:check @beep/repo-cli#readonly:check @beep/repo-cli#fast-refresh:check @beep/repo-cli#module-folders:check @beep/repo-cli#pattern-keys:check @beep/repo-cli#props-types:check @beep/repo-cli#defaults:check @beep/repo-cli#unchecked:check @beep/repo-cli#or-die:check @beep/repo-cli#silenced:check @beep/repo-cli#unions:check @beep/repo-cli#waits:check @beep/repo-cli#words:check @beep/repo-cli#provenance:check @beep/repo-cli#comment-paths:check @beep/repo-cli#decision-pointers:check @beep/repo-cli#hazards:check @beep/repo-cli#doc-ledgers:check --continue --concurrency=2
+        run: bunx turbo run @beep/repo-cli#promises:check @beep/repo-cli#diagnostics:check @beep/repo-cli#assertions:check @beep/repo-cli#atom-builds:check @beep/repo-cli#atom-names:check @beep/repo-cli#block-files:check @beep/repo-cli#component-names:check @beep/repo-cli#dual:check @beep/repo-cli#event-props:check @beep/repo-cli#readonly:check @beep/repo-cli#fast-refresh:check @beep/repo-cli#module-folders:check @beep/repo-cli#pattern-keys:check @beep/repo-cli#props-types:check @beep/repo-cli#defaults:check @beep/repo-cli#unchecked:check @beep/repo-cli#or-die:check @beep/repo-cli#silenced:check @beep/repo-cli#unions:check @beep/repo-cli#waits:check @beep/repo-cli#words:check @beep/repo-cli#provenance:check @beep/repo-cli#comment-paths:check @beep/repo-cli#decision-pointers:check @beep/repo-cli#hazards:check @beep/repo-cli#unrun-examples:check @beep/repo-cli#doc-ledgers:check --continue --concurrency=2
         env:
           LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       # Turbo's own time for each law (the runner's `--summarize`), kept with the run (goals/ci-speed).
@@ -297,8 +297,8 @@ jobs:
   # The slow tests (workerd, a real D1 database, sign-in), which turbo replays until what they read changes; the one
   # test that calls a real service (`test:live`), which it never replays; and the data grid typed on in a real browser.
   # The app's slow tests are two halves, a runner each (`SLOW_SHARD`, which the app's `slowShard` reads): on one
-  # runner they took 451 to 606 s of a job of 541 to 745 s, the longest of the run. The first half runs with everything
-  # else of this job; the second runs alone.
+  # runner they took 451 to 606 s of a job of 541 to 745 s, the longest of the run. WriteLimits in the first half takes 255 to 368 s on cold runs. Give it
+  # the runner alone; the shorter second half shares its runner with the other suites and the browser grid.
   slow:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
@@ -307,14 +307,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - half: "1/2"
+          - half: "2/2"
             name: Slow tests and the data grid
             tasks: test:slow test:live
             filter: ""
             artifact: turbo-runs-slow
             grid: true
-          - half: "2/2"
-            name: The app's slow tests, the second half
+          - half: "1/2"
+            name: The app's slow tests, the first half
             tasks: test:slow
             filter: --filter=@inventory/app
             artifact: turbo-runs-slow-2
@@ -373,7 +373,7 @@ jobs:
       # Google Chrome as 24.04's does). The browser says its version first,
       # so a path that is wrong fails on that line with the path in it.
       # It runs when the slow tests failed as well, so a red run says whether the grid still stores what is typed; the
-      # job still fails on their failure. Not on a cancelled run, and on the first half only.
+      # job still fails on their failure. Not on a cancelled run, and on the second half only.
       - name: Type on the data grid
         if: ${{ !cancelled() && matrix.grid && steps.profile.outputs.run != 'false' }}
         run: |

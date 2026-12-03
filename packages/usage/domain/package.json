@@ -28,6 +28,7 @@
     "doc-tags:check": "beep-cli laws doc-tags --local",
     "docs:model": "beep-cli docs model --package . --force",
     "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
     "lint": "oxlint --quiet src test",
     "mutants": "beep-cli mutants . --all",
     "mutants:sample": "beep-cli mutants . --sample",
@@ -37,6 +38,7 @@
   },
   "dependencies": {
     "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
+    "@beep/identity-next": "workspace:*",
     "@beep/schema": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "@inventory/usage-contract": "workspace:*",
@@ -44,7 +46,6 @@
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@beep/identity-next": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",

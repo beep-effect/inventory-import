@@ -54,7 +54,8 @@ change to what a law counts. Conflicts between two feature branches in the same 
       driver: `bun run beep conflicts census --after eece0638 --limit 50` passes on main `4e3dd0a7`
       ([notes](history/2026-12-03-merge-driver.md)).
 
+- [x] A local merge commit includes the command and map pages written from its resolved inputs, including a merge finished by hand.
+
 ## Decisions
 
-All in [the packet's decisions](../../explorations/merge-conflicts/decisions/), one file each. A step that meets a
-new question writes it there.
+Step 15 records [Benjamin’s answer](decisions/2026-12-03-regenerate-pages.md). Earlier decisions are in [the packet's decisions](../../explorations/merge-conflicts/decisions/), one file each.

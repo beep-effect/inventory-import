@@ -25,6 +25,7 @@
     "doc-tags:check": "beep-cli laws doc-tags --local",
     "docs:model": "beep-cli docs model --package . --force",
     "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
     "lint": "oxlint --quiet src test",
     "mutants": "beep-cli mutants . --all",
     "mutants:sample": "beep-cli mutants . --sample",
@@ -32,6 +33,8 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/identity-next": "workspace:*",
+    "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "effect": "catalog:"

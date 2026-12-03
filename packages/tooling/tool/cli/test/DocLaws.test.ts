@@ -59,7 +59,7 @@ const modelOf = (fixture: string | { readonly source: string; readonly implement
   }
 }
 
-const block = (...lines: ReadonlyArray<string>) => ["/**", ...A.map(lines, (line) => ` * ${line}`), " */"].join("\n")
+const block = (...lines: ReadonlyArray<string>) => A.join(["/**", ...A.map(lines, (line) => ` * ${line}`), " */"], "\n")
 const forms = (last: string) => (first: string) =>
   `{
   ${block("Data-first. Count both arguments.", "", "**Example** (Count two)", "", "\x60\x60\x60ts", first, "\x60\x60\x60")}
@@ -102,10 +102,10 @@ describe("documentation laws", () => {
     )
     const read = (doc: string) => docLayout(modelOf(doc + "\nexport const count = 1"))
     expect(read(clean)).toEqual([])
-    expect(read(clean.replace("ts check", "js"))).toHaveLength(1)
-    expect(read(clean.replace("**Example** (One row)", "**Example (One row)**")).length).toBeGreaterThan(0)
+    expect(read(Str.replace("ts check", "js")(clean))).toHaveLength(1)
+    expect(read(Str.replace("**Example** (One row)", "**Example (One row)**")(clean)).length).toBeGreaterThan(0)
     expect(
-      read(clean.replace("Counting.", "Counting.\n *\n * **When to use**\n *\n * Use when counting.")).length
+      read(Str.replace("Counting.", "Counting.\n *\n * **When to use**\n *\n * Use when counting.")(clean)).length
     ).toBeGreaterThan(0)
   })
   it("allows the four tags in any order and counts each refused tag by name", () => {
@@ -130,10 +130,10 @@ describe("documentation laws", () => {
       export const count: ${forms("count(1)(2)")(call)} = dual(2, (a: number, b: number) => a + b)`
     expect(docOverloads(modelOf(exported("count(1, 2)")))).toEqual([])
     expect(docOverloads(modelOf(exported("count(1)(2)")))).toHaveLength(1)
-    const tagged = exported("count(1, 2)").replace(
+    const tagged = Str.replace(
       "Data-first. Count both arguments.",
       "See {@link Missing}.\n * @since 1"
-    )
+    )(exported("count(1, 2)"))
     expect(docTags(modelOf(tagged))).toHaveLength(1)
     expect(docLinks(modelOf(tagged))).toHaveLength(1)
     const member = (args: string) => `import { dual as both } from "effect/Function"

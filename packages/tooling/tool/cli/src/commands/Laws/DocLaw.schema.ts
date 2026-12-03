@@ -40,7 +40,7 @@ export declare namespace DocPlace {
 export class DocPackageFindings extends S.Opaque<DocPackageFindings, { readonly brand: unique symbol }>()(
   S.Struct({
     files: S.Array(S.String).pipe(S.annotateKey({ description: "All source files the law read" })),
-    places: S.Array(S.toEncoded(DocPlace)).pipe(S.annotateKey({ description: "The places that break the law" }))
+    places: DocPlace.pipe(S.toEncoded, S.Array, S.annotateKey({ description: "The places that break the law" }))
   }).pipe($I.annoteSchema("DocPackageFindings", { description: "Cached documentation law findings for one package" }))
 ) {}
 
@@ -61,7 +61,9 @@ export const DocLinkTargets = S.Array(
     apiName: S.NonEmptyString.pipe(S.annotateKey({ description: "The name under which it is exported" })),
     localName: S.NonEmptyString.pipe(S.annotateKey({ description: "The name used in its declaration" })),
     source: S.toEncoded(DocSource).pipe(S.annotateKey({ description: "The declaration the target occupies" })),
-    twins: S.Array(S.toEncoded(DocTwin)).pipe(
+    twins: DocTwin.pipe(
+      S.toEncoded,
+      S.Array,
       S.annotateKey({ description: "The declarations folded into this record" })
     )
   })

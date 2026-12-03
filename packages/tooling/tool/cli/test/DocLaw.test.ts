@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -64,7 +65,9 @@ const gitTree = (input: {
     if (args[0] === "show-ref") return said("")
     if (args[0] === "rev-parse") {
       if (args[1] === "--is-shallow-repository") return said("false\n")
-      return input.brokenTipRef && args[3] === "refs/remotes/origin/main^{commit}" ? failed(128) : said("main-tip\n")
+      return input.brokenTipRef === true && args[3] === "refs/remotes/origin/main^{commit}"
+        ? failed(128)
+        : said("main-tip\n")
     }
     if (args[0] === "symbolic-ref") return said("work\n")
     if (args[0] === "merge-base") return said("base\n")
@@ -72,13 +75,18 @@ const gitTree = (input: {
     if (args[0] === "ls-files") return failed(1)
     const part = `${packageA}/${input.shard}`
     if (args[0] === "ls-tree" && args[1] === "-r") {
-      if (args[4] === "base" && input.noBaseLedger) return said(`${packageA}/package.json\0`)
-      if (args[4] === "main-tip" && input.brokenTip) return failed(128)
+      if (args[4] === "base" && input.noBaseLedger === true) return said(`${packageA}/package.json\0`)
+      if (args[4] === "main-tip" && input.brokenTip === true) return failed(128)
       return said(`${packageA}/package.json\0${part}\0`)
     }
     if (args[0] === "show" && Str.endsWith(`:${part}`)(args[1] ?? "")) return said(input.before)
     return said("")
   })
+
+const withGit =
+  (input: Parameters<typeof gitTree>[0]) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.flatMap(Layer.build(gitTree(input)), (context) => Effect.provideContext(effect, context))
 
 describe("documentation ledger", () => {
   it.effect("the shared command defaults to all laws and accepts a single law with list", () => {
@@ -94,7 +102,7 @@ describe("documentation ledger", () => {
         yield* ledgersCli(["doc-tags", "--list"])
         const result = yield* Effect.result(ledgersCli([]))
         expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
-      }).pipe(Effect.provide(gitTree({ shard: tags, before: "{}" })))
+      }).pipe(withGit({ shard: tags, before: "{}" }))
     )
   })
 
@@ -117,7 +125,8 @@ describe("documentation ledger", () => {
       Effect.gen(function* () {
         const repo = yield* Repo
         yield* documentationLaw("doc-blocks")(local)
-        expect(yield* repo.text(repo.join(repo.cwd, ".data/docs/doc-blocks.json"))).toContain('"places":[]')
+        const cached = yield* repo.text(repo.join(repo.cwd, ".data/docs/doc-blocks.json"))
+        expect(cached).toContain('"places":[]')
       }),
       packageA
     )
@@ -143,7 +152,7 @@ describe("documentation ledger", () => {
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLedgers(aggregate))
         expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
-      }).pipe(Effect.provide(gitTree({ shard: blocks, before: json({ [file]: 1 }) })))
+      }).pipe(withGit({ shard: blocks, before: json({ [file]: 1 }) }))
     )
   })
 
@@ -161,7 +170,7 @@ describe("documentation ledger", () => {
         yield* repo.write(repo.join(repo.root, blocks), "broken")
         const result = yield* Effect.result(check)
         expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
-      }).pipe(Effect.provide(gitTree({ shard: blocks, before: "{}" })))
+      }).pipe(withGit({ shard: blocks, before: "{}" }))
     )
   )
 
@@ -215,7 +224,7 @@ describe("documentation ledger", () => {
       { ...manifests, [`${packageB}/${tags}`]: json(carried) },
       Effect.map(ledgerAgainst(comparison), (found) => {
         expect(found).toContainEqual(expect.stringContaining("same tag"))
-      }).pipe(Effect.provide(gitTree({ shard: tags, before: json({ [old]: 1 }) })))
+      }).pipe(withGit({ shard: tags, before: json({ [old]: 1 }) }))
     )
   })
 
@@ -226,7 +235,7 @@ describe("documentation ledger", () => {
     return inTree(
       { ...manifests, [`${packageB}/${tags}`]: json({ [next]: 1 }) },
       Effect.map(ledgerAgainst(comparison), (found) => expect(found).toEqual([])).pipe(
-        Effect.provide(gitTree({ shard: tags, before: json({ [old]: 1 }), renamed: `R100\0${file}\0${secondFile}\0` }))
+        withGit({ shard: tags, before: json({ [old]: 1 }), renamed: `R100\0${file}\0${secondFile}\0` })
       )
     )
   })
@@ -235,10 +244,11 @@ describe("documentation ledger", () => {
     inTree(
       manifests,
       Effect.gen(function* () {
-        expect(yield* ledgerOnMain(blocks)).toBe(true)
+        const existing = yield* ledgerOnMain(blocks)
+        expect(existing).toBe(true)
         const result = yield* Effect.result(documentationLedgers({ ...aggregate, write: true }))
         expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
-      }).pipe(Effect.provide(gitTree({ shard: blocks, before: "{}", noBaseLedger: true })))
+      }).pipe(withGit({ shard: blocks, before: "{}", noBaseLedger: true }))
     )
   )
 
@@ -248,7 +258,7 @@ describe("documentation ledger", () => {
       Effect.map(Effect.flip(ledgerOnMain(blocks)), (error) => {
         expect(error.path).toBe(blocks)
         expect(error.message).toContain("could not read the current main tip")
-      }).pipe(Effect.provide(gitTree({ shard: blocks, before: "{}", brokenTipRef: true })))
+      }).pipe(withGit({ shard: blocks, before: "{}", brokenTipRef: true }))
     )
   )
 
@@ -258,7 +268,7 @@ describe("documentation ledger", () => {
       Effect.map(Effect.flip(ledgerOnMain(blocks)), (error) => {
         expect(error.path).toBe(blocks)
         expect(error.message).toContain("could not read the ledger tree")
-      }).pipe(Effect.provide(gitTree({ shard: blocks, before: "{}", brokenTip: true })))
+      }).pipe(withGit({ shard: blocks, before: "{}", brokenTip: true }))
     )
   )
 })

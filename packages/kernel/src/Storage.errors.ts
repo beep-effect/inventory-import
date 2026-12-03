@@ -12,9 +12,7 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("Storage")
+import { $I } from "./internal/identity.ts"
 
 /**
  * What failed: a read, so nothing was loaded, or a write, one batch the database runs as one transaction, so nothing
@@ -23,7 +21,7 @@ const $I = $KernelId.create("Storage")
  * @category schemas
  */
 export const StorageStep = LiteralKit(["read", "write"]).pipe(
-  $I.annoteSchema("StorageStep", {
+  $I.annotate("StorageStep", {
     description: "What failed: a read (nothing was loaded) or a write (one batch, so nothing was saved)",
     examples: ["write"]
   })
@@ -63,14 +61,14 @@ export const storageSentence = (step: StorageStep): string =>
  * @category errors
  */
 export class StorageUnavailable extends S.TaggedError<StorageUnavailable, { readonly brand: unique symbol }>(
-  $I`StorageUnavailable`
+  $I.id("StorageUnavailable")
 )(
   "StorageUnavailable",
   { during: StorageStep.pipe(S.annotateKey({ description: "What failed: a read or a write" })) },
-  $I.annoteError<StorageUnavailable>("StorageUnavailable", {
+  {
     description: "The records could not be reached. Nothing of a failed write was saved; try again in a moment.",
     httpApiStatus: 503
-  })
+  }
 ) {
   /** Our side failed, though not the code: one Error line, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {

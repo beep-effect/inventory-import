@@ -103,6 +103,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `deprecated-apis` | No deprecated API is used, in any code file git would commit outside .agents | offered to beep-effect |
 | `diagnostics` | No @effect-diagnostics directive turns a rule off, in any code file git would commit | offered to beep-effect |
 | `die` | No Effect.die of a string or a template: a defect is Invariant or a named tagged error | offered to beep-effect |
+| `direction-classes` | Screen layout uses logical directions | own |
 | `doc-blocks` | Every export record has a doc block with a lead | offered to beep-effect |
 | `doc-layout` | Each doc block orders its sections and gives each example one titled TypeScript fence | offered to beep-effect |
 | `doc-ledgers` | Checks the workspace documentation ledgers from cached package findings | offered to beep-effect |
@@ -113,6 +114,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `empty-checks` | Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or "" | offered to beep-effect |
 | `encoded` | Each schema's written-out Encoded is compared with its own by a generated type test | offered to beep-effect |
 | `event-props` | Every prop named on<X> is a function, never an atom | own |
+| `example-ledger` | Writes separate ledgers for type-check-only and broken fences until main holds them | offered to beep-effect |
 | `exports` | The package in this folder has exact exports, one for every component and hook | offered to beep-effect |
 | `fallow-projects` | Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else | own |
 | `fast-refresh` | Every file of screens exports components only, so fast refresh keeps its state | offered to the kit |
@@ -120,10 +122,12 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `format` | Every file is as oxfmt writes it (oxfmt --check); nothing is written | kit |
 | `format-hook` | The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt | offered to the kit |
 | `hazards` | A hazard is a line // hazard: in a function's body and the Gotchas section of a declaration's doc block | offered to beep-effect |
+| `identity` | Checks that each declaration takes its name from its package composer | offered to beep-effect |
 | `imports` | Every Effect import comes from its module's own path under its one name | offered to beep-effect |
 | `internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report | offered to beep-effect |
 | `keys` | No key-shaped string is in any file git would commit | offered to the kit |
 | `literal-aliases` | Every named set of words is a LiteralKit, never a type alias that is a union of string literals, but in the files listed | offered to beep-effect |
+| `locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases | own |
 | `loggers` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span | offered to beep-effect |
 | `lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none | own |
 | `metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset | offered to beep-effect |
@@ -137,6 +141,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `or-die` | No Effect.orDie or Effect.orDieWith in source: a failure a person can meet is typed, a defect is named at its place | offered to beep-effect |
 | `pattern-keys` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception | offered to beep-effect |
 | `places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not | own |
+| `plural-helpers` | Plural words come from the catalog | own |
 | `private-paths` | No home path or private folder is named in any file of the scratchpad | offered to the kit |
 | `promises` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain | offered to beep-effect |
 | `props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file | own |
@@ -146,10 +151,11 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `registry-order` | The root's package.json scripts and turbo.json's tasks are in name order | own |
 | `reporting` | Every error class with a 4xx httpApiStatus declares [ErrorReporter.severity]: Warn for 409 and 429, Info else | offered to beep-effect |
 | `runs` | No Effect.runFork, runPromise or runSync on the default runtime in browser code: the page's runtime runs it | own |
+| `schema-messages` | Schema annotations describe values and a catalog words their issues | own |
 | `schema-types` | Every exported schema exports its types under its own name, and no code writes typeof X.Type | offered to beep-effect |
 | `scopes` | No scope opened by hand without the guard that closes it on every exit | offered to beep-effect |
 | `screens` | Every package with screens is in both lists the stylesheet is built from | own |
-| `scripts` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow | offered to the kit |
+| `scripts` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps only the names of its closed list | offered to the kit |
 | `scripts-hook` | The edit hook on Write: reads Claude Code's payload on standard input and refuses a new script file with exit 2 | offered to the kit |
 | `service-shape` | Every service's shape is a named XShape interface and its layers name each member | offered to beep-effect |
 | `shapes` | Each file that breaks a dual or shape-rules law more often than its exceptions allow | own |
@@ -167,6 +173,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `type-imports` | Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats | offered to beep-effect |
 | `unchecked` | No disableChecks outside a schema's decode in source: a value typed as a schema's class is decoded or proved | offered to beep-effect |
 | `unions` | No switch, no discriminator compared by hand and no S.Union of structs without S.toTaggedUnion in source (SF-6) | offered to beep-effect |
+| `unrun-examples` | Every ts fence of a doc block runs as a test: one opened ts check or ts broken only where its ledger lists it | offered to beep-effect |
 | `waits` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's | offered to beep-effect |
 | `words` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts | own |
 
@@ -182,7 +189,7 @@ The rules in `docs/standards/`, one file a subject, each with what it covers. A 
 | [Commands only](standards/commands-only.md) | Every runnable thing is a command on a CLI's one bin.main.ts, never a .mjs, .sh or .py script, a scripts folder, a .ts file run directly or inline code in a package.json or a workflow; a check refuses every one outside two named exceptions, and an edit hook refuses a new script as it is written. | none numbered yet | offered to beep-effect |
 | [Settings, logs and traces](standards/config-and-logs.md) | Settings and secrets come through Effect Config on the server, a missing setting turns its feature off, and logs, failures and spans are useful without leaking anything. | none numbered yet | kit |
 | [Deprecated APIs](standards/deprecated-apis.md) | No API marked deprecated is used, whether a library's or one of our own packages', and a check that reads every file's types holds it; with what that check cannot see. | none numbered yet | offered to beep-effect |
-| [Documentation](standards/documentation.md) | How a doc block, an example, a link, a dual's overloads, a schema's lead, a category and a comment are written (DOC-1 to DOC-20), each rule ending with the law that holds it or who judges it until its law is built. | 20: 13 checked by a command, 7 judged | offered to beep-effect |
+| [Documentation](standards/documentation.md) | How a doc block, an example, a link, a dual's overloads, a schema's lead, a category and a comment are written (DOC-1 to DOC-20), each rule ending with the law that holds it or who judges it until its law is built. | 20: 15 checked by a command, 5 judged | offered to beep-effect |
 | [Effect imports](standards/effect-imports.md) | Every Effect module is imported whole from its own path under one fixed name, never through the "effect" barrel or a folder of modules, and a check holds it. | 5: 3 checked by a command, 2 judged | offered to beep-effect |
 | [Engineering targets](standards/engineering.md) | How the code is designed, tested, documented and measured, the server's rules for data, and how close development stays to production. | none numbered yet | kit |
 | [An error says what to do next](standards/errors.md) | An error says what went wrong and what to do instead, in the person's words, every problem at once, and never shows technical detail. | none numbered yet | kit |
@@ -190,7 +197,7 @@ The rules in `docs/standards/`, one file a subject, each with what it covers. A 
 | [Forms](standards/forms.md) | Declare a form from its schemas, say problems where they belong, and keep the right values when an item save is refused. | 8: 0 checked by a command, 8 judged | own |
 | [Handing work to me](standards/handing-over.md) | Put working pieces where I can try them and read the code, say exactly what was looked at, and keep open questions, defaults and findings in front of me. | none numbered yet | kit |
 | [Say only what was checked](standards/honest-reporting.md) | Claims name their check, decisions name who made them, and trust fields are honest. | none numbered yet | kit |
-| [Identity](standards/identity.md) | Every package names its declarations through one composer with three verbs, id, annotate and named, each name a PascalCase literal under the package's npm name; what the types refuse, the eight rules the identity law will hold from step 2 of goals/identity, and what the composer does not name. | none numbered yet | offered to beep-effect |
+| [Identity](standards/identity.md) | Every package names its declarations through one composer with three verbs, id, annotate and named, each name a PascalCase literal under the package's npm name; what the types refuse, the eight rules the identity law checks, and what the composer does not name. | none numbered yet | offered to beep-effect |
 | [Emptiness tests, module headers and list methods](standards/idioms.md) | Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, every module opens with a JSDoc header, never a // comment, and every list method the type-check misses is an effect/Array call; each held by a law that refuses every place outside a named exception. | 3: 3 checked by a command, 0 judged | offered to beep-effect |
 | [Imports](standards/imports.md) | How every file's imports are ordered, which path reaches which file, and how React and the app's alias are written; Benjamin's rules of 2026-11-29, each with the check that holds it. | 9: 9 checked by a command, 0 judged | offered to beep-effect |
 | [Public surface and internals](standards/internals.md) | What a package offers and what it keeps under internal/, as Benjamin answered it on 2026-12-03; each rule beside Effect's form, with the command that checks it and whether that command refuses yet. | 14: 14 checked by a command, 0 judged | offered to beep-effect |
@@ -208,7 +215,7 @@ The rules in `docs/standards/`, one file a subject, each with what it covers. A 
 | [Service and generator shapes](standards/shapes.md) | A service's shape is a named interface and its layers name each member; every Effect.fn generator states its return type; every named generator, and every plain function named at module scope, of two values or more is dual; each held by a law whose ledger only falls. | 3: 3 checked by a command, 0 judged | offered to beep-effect |
 | [Sign-in](standards/sign-in.md) | Better Auth on D1 with organizations, one-click test accounts and a signed-in start in development, its security settings, and the settings that keep it fast. | none numbered yet | kit |
 | [One sweep at a time](standards/sweeps.md) | A sweep, a change of hundreds of files made by a command, opens as a pull request labelled sweep that beep pr open refuses while another is open; the command lands first, the sweep is only its output on fresh main and merges the same hour, and a branch that meets it reruns the command and never merges by hand. | none numbered yet | own |
-| [Tables](standards/tables.md) | How a stored table is declared with Drizzle, as Benjamin answered it on 2026-12-03 (TB-1 to TB-18) - the pins, the table kind and where it lives, stored names, the schema as the source, every invariant a check can hold and how it is named and counted, who writes and applies migrations, the batch bridge, a refused check, and Better Auth's tables; each rule with the check that holds it or the step of goals/drizzle that builds it. | 18: 8 checked by a command, 10 judged | own |
+| [Tables](standards/tables.md) | How a stored table is declared with Drizzle, as Benjamin answered it on 2026-12-03 (TB-1 to TB-18) - the pins, the table kind and where it lives, stored names, the schema as the source, every invariant a check can hold and how it is named and counted, who writes and applies migrations, the batch bridge, a refused check, and Better Auth's tables; each rule with the check that holds it or the step of goals/drizzle that builds it. | 18: 11 checked by a command, 7 judged | own |
 | [Traits](standards/traits.md) | A trait is a rule no law can decide, written in five fields and judged against changed files by a decision model; the five there are, how an agent checks them before a commit, and who may add one. | 5: 0 checked by a command, 5 judged | offered to beep-effect |
 | [Every step can be undone](standards/undo.md) | Every decision can be undone until Confirm, Confirm says what it will do, and a confirmed import can be taken back while its records are unchanged. | none numbered yet | kit |
 | [Complete without an AI key](standards/without-a-key.md) | The whole job works with no AI key, someone without a key still sees the AI path, a provider's outage falls back in order, and keys stay secret. | none numbered yet | kit |

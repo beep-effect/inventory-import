@@ -15,7 +15,7 @@ import { decisions, decisionsSentence, frozenPath } from "../src/commands/Decisi
 import { entriesOf, field, isDecisionFile, rowEntry, slugOf } from "../src/commands/Decisions/Decisions.rules.ts"
 import { PacketFolder } from "../src/commands/Decisions/Decisions.schema.ts"
 import { listDecisions, moveDecisions, moveSentence } from "../src/commands/Decisions/Decisions.task.ts"
-import { inTree, json, onMain, printed } from "./support/tree.ts"
+import { inGitTree, inTree, json, onMain, printed } from "./support/tree.ts"
 
 const log = "explorations/a/DECISIONS.md"
 const logText = "---\ntype: Decisions\n---\n\n# Decisions\n\n### 1. An old one (2026-11-01)\n\nAnswer: yes.\n"
@@ -41,12 +41,12 @@ describe("docs check, the decisions", () => {
   it.effect(
     "holds a frozen log that is as it was frozen, and a decision file that is whole",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const report = yield* inTree(
+      const report = yield* inGitTree(
         { [log]: logText, "explorations/a/decisions/2026-11-29-one-thing.md": decision("answered") },
         Effect.andThen(freeze([log]), checked)
       )
       expect(printed(report)).toEqual([
-        "out: docs:check OK  1 frozen logs are as they were frozen; 1 decision files are named and say their state; 0 entries of supersedes: are answered by superseded_by:"
+        "out: docs:check OK  1 frozen logs are as they were frozen; 1 decision files are named, no two alike, and say their state; 0 entries of supersedes: are answered by superseded_by:"
       ])
     })
   )
@@ -54,7 +54,7 @@ describe("docs check, the decisions", () => {
   it.effect(
     "refuses an entry added to a frozen log, and names the command that moves it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const report = yield* inTree(
+      const report = yield* inGitTree(
         { [log]: logText },
         Effect.gen(function* () {
           const repo = yield* Repo
@@ -74,7 +74,7 @@ describe("docs check, the decisions", () => {
   it.effect(
     "refuses a frozen log that is gone, and a log nobody froze",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const report = yield* inTree(
+      const report = yield* inGitTree(
         { [frozenPath]: json({ [log]: "0" }), "goals/b/VERDICTS.md": "# Verdicts\n", "DECISIONS.md": "# Decisions\n" },
         checked
       )
@@ -89,7 +89,7 @@ describe("docs check, the decisions", () => {
   it.effect(
     "refuses a decision file with a number for a name, a state nobody names, or a date that is not its name's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const report = yield* inTree(
+      const report = yield* inGitTree(
         {
           "goals/b/decisions/36-a-number.md": decision("answered"),
           "goals/b/decisions/2026-11-29-decided.md": decision("decided"),
@@ -111,10 +111,71 @@ describe("docs check, the decisions", () => {
   )
 
   it.effect(
+    "holds decision files whose names differ in every folder, though their packets are alike",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inGitTree(
+        {
+          "explorations/a/decisions/2026-11-29-the-a-brief-matches.md": decision("answered"),
+          "explorations/b/decisions/2026-11-29-the-b-brief-matches.md": decision("answered"),
+          "decisions/2026-11-29-one-thing.md": decision("answered")
+        },
+        checked
+      )
+      expect(printed(report)).toEqual([
+        "out: docs:check OK  0 frozen logs are as they were frozen; 3 decision files are named, no two alike, and say their state; 0 entries of supersedes: are answered by superseded_by:"
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses a file name two decisions/ folders share, naming each file, wherever the folders are",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inGitTree(
+        {
+          "explorations/a/decisions/2026-11-29-one-thing.md": decision("answered"),
+          "explorations/b/decisions/2026-11-29-one-thing.md": decision("answered"),
+          "goals/c/decisions/2026-11-29-one-thing.md": decision("answered"),
+          "explorations/a/decisions/2026-11-29-another.md": decision("answered")
+        },
+        checked
+      )
+      expect(report.failed).toBe(true)
+      expect(printed(report)).toEqual([
+        expect.stringMatching(
+          /^err: docs:check FAIL {2}3 decision files have the slug one-thing: explorations\/a\/decisions\/2026-11-29-one-thing\.md, explorations\/b\/decisions\/2026-11-29-one-thing\.md, goals\/c\/decisions\/2026-11-29-one-thing\.md\. /
+        )
+      ])
+      expect(printed(report)[0]).toContain("the packet's name to each slug")
+    })
+  )
+
+  it.effect(
+    "refuses one slug two decisions/ folders share on two days, since a pointer names the slug without its date",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inGitTree(
+        {
+          "explorations/a/decisions/2026-11-29-the-brief-matches.md": decision("answered"),
+          "explorations/b/decisions/2026-12-03-the-brief-matches.md": Str.replace(
+            "2026-11-29",
+            "2026-12-03"
+          )(decision("answered"))
+        },
+        checked
+      )
+      expect(report.failed).toBe(true)
+      expect(printed(report)).toEqual([
+        expect.stringMatching(
+          /^err: docs:check FAIL {2}2 decision files have the slug the-brief-matches: explorations\/a\/decisions\/2026-11-29-the-brief-matches\.md, explorations\/b\/decisions\/2026-12-03-the-brief-matches\.md\. /
+        )
+      ])
+    })
+  )
+
+  it.effect(
     "reports a decision file whose frontmatter is never closed as unreadable, and reads no field from its body",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "goals/b/decisions/2026-11-29-unclosed.md"
-      const report = yield* inTree(
+      const report = yield* inGitTree(
         { [file]: '---\ntype: Decision\ntitle: "One thing"\ndate: 2026-11-29\nstate: answered\n\nAnswer: yes.\n' },
         checked
       )
@@ -220,11 +281,11 @@ describe("decisions list", () => {
         "explorations/a/decisions/2026-11-29-one-thing.md": decision("answered"),
         "goals/b/decisions/2026-11-29-other.md": decision("open")
       }
-      const all = yield* inTree(tree, listDecisions([]))
+      const all = yield* inGitTree(tree, listDecisions([]))
       // A packet named with a closing slash reads as the packet, as the command's argument decodes it.
       const named = yield* S.decodeEffect(PacketFolder)("goals/b/")
-      const one = yield* inTree(tree, listDecisions([named]))
-      const none = yield* inTree(tree, listDecisions(["goals/none"]))
+      const one = yield* inGitTree(tree, listDecisions([named]))
+      const none = yield* inGitTree(tree, listDecisions(["goals/none"]))
       expect(all).toEqual([
         "explorations/a/decisions/",
         "  2026-11-29  answered    One thing  (2026-11-29-one-thing.md)",

@@ -14,8 +14,15 @@
     "packages/tooling/package.json"
   ],
   // The root has no alchemy dependency, so fallow's alchemy plugin does not read the root stack file as an entry.
-  // The Traits server started from .mcp.json and .codex/config.toml loads traits.ts; no code imports it.
-  "supportEntry": ["alchemy.run.ts", "traits.ts"],
+  // The Traits server started from .mcp.json and .codex/config.toml loads traits.ts; no code imports it. The agent
+  // record's stack is deployed on its own, by hand, only when Benjamin asks: no stack file or workflow imports it.
+  // The preview command passes InventoryPreview.stack.ts to Alchemy by path when serving the production build locally.
+  "supportEntry": [
+    "alchemy.run.ts",
+    "traits.ts",
+    "packages/infra/src/AgentRecord.stack.ts",
+    "packages/infra/src/InventoryPreview.stack.ts"
+  ],
   // A package's type tests (`test/**/*.types.ts`, at any depth of packages/) are read by the type-check, not imported;
   // the catalog's handlers are checked at compile time.
   "dynamicallyLoaded": ["packages/**/test/**/*.types.ts", "packages/catalog/domain/src/Catalog.handlers.ts"],
@@ -24,6 +31,28 @@
   // @shadcn/lint is an oxlint plugin, loaded by name from .oxlintrc.shadcn.jsonc; fallow-similar-code is the companion
   // fallow itself loads for `fallow similar-code` (decision 6).
   "ignoreDependencies": ["@shadcn/lint", "fallow-similar-code"],
+  // The dependency lands before the composer sweeps. Remove these settings when those sweeps finish.
+  "workspaces": {
+    "settings": {
+      "packages/drivers/agent-record-ingest": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/drivers/better-auth": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/drivers/d1": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/drivers/openrouter": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/foundation/browser/browser": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/foundation/modeling/agent-record-model": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/foundation/modeling/csv": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/foundation/modeling/vocabulary": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/foundation/modeling/xlsx": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/foundation/primitive/cli-help": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/foundation/primitive/locale": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/foundation/primitive/observability": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/foundation/ui-system/form": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/foundation/ui-system/ui": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/review": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/tooling/tool/agent-record": { "ignoreDependencies": ["@beep/identity-next"] },
+      "packages/tooling/tool/cli": { "ignoreDependencies": ["@beep/identity-next"] }
+    }
+  },
   // Installed on the machine, not from npm: mkcert is a Go program `dev:https` runs only to make a missing certificate,
   // and portless is a global install whose proxy is a service of the machine, shared by every project.
   "ignoreBinaries": ["mkcert", "portless"],
@@ -69,6 +98,8 @@
       "packages/catalog/web/tsconfig.test.json",
       "packages/client/tsconfig.json",
       "packages/client/tsconfig.test.json",
+      "packages/drivers/agent-record-ingest/tsconfig.json",
+      "packages/drivers/agent-record-ingest/tsconfig.test.json",
       "packages/drivers/better-auth/tsconfig.json",
       "packages/drivers/better-auth/tsconfig.test.json",
       "packages/drivers/d1/tsconfig.json",

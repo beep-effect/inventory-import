@@ -98,6 +98,9 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   answered; any supplied fields must be valid. A sub-agent or headless run hands the question and options up under
   **Needs Benjamin**. The orchestrator asks him with its own tool. The hand-back states the pull request address, if
   there is one, and whether anything needs him. If nothing does, say "Nothing needs Benjamin."
+  When Benjamin confirms a delegated choice, record his words in a new dated, answered decision with
+  `chose: benjamin` and `confirms:`. List each whole decision once by its quoted path without `.md`.
+  Leave the earlier files intact. Run `bun run beep decisions list --unconfirmed` to find outstanding choices.
 - **Sign-ins.** Follow [Asking Benjamin](AGENTS.md#sign-ins-and-credentials). Try the 1Password service account with
   `op-clip` and Claude in Chrome first. If it cannot sign in, put an `op-human` script in
   `~/.local/share/agent-handoffs/` and ask Benjamin to run the one-line command.

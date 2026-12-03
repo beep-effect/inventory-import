@@ -20,9 +20,7 @@ import type * as Headers from "effect/http/Headers"
 import type { NotSignedIn } from "./AccessError.errors.ts"
 import { Member } from "./Member.schema.ts"
 import type { StorageUnavailable } from "./Storage.errors.ts"
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("SessionLookup")
+import { $I } from "./internal/identity.ts"
 
 /** How long a verdict about a member may be trusted before the session is read again (Benjamin, 2026-11-26). */
 const trustedFor = Duration.minutes(1)
@@ -34,7 +32,7 @@ const trustedFor = Duration.minutes(1)
  *
  * **Example** (A verdict made now, for a session that lasts for days)
  *
- * ```ts
+ * ```ts broken
  * import { SessionVerdict } from "@inventory/kernel/SessionLookup"
  * import * as O from "effect/Option"
  *
@@ -53,7 +51,7 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
       })
     )
   }).pipe(
-    $I.annoteSchema("SessionVerdict", {
+    $I.annotate("SessionVerdict", {
       description: "Who a request's session acts as, and until when that answer may be trusted"
     })
   )
@@ -123,4 +121,4 @@ export interface SessionLookupShape {
  *
  * @category ports
  */
-export class SessionLookup extends Context.Service<SessionLookup, SessionLookupShape>()($I`SessionLookup`) {}
+export class SessionLookup extends Context.Service<SessionLookup, SessionLookupShape>()($I.id("SessionLookup")) {}

@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/internal/email.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/internal/email.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Internal email normalization and validation schema implementation.
  *
@@ -47,7 +47,7 @@ const emailChecks = S.makeFilterGroup([
   S.isTrimmed({ message: "Email must be trimmed" }),
   S.isLowercased({ message: "Email must be lowercase" }),
   S.isMaxLength(254, { message: "Email must not exceed 254 characters" }),
-  S.isPattern(emailRegex, { message: "Invalid email format" }),
+  S.isPattern(emailRegex, { message: "Invalid email format", arbitraryConstraint: { patterns: [{ source: "^[a-z]{1,32}@[a-z]{1,16}[.][a-z]{2,8}$", flags: "" }] } }),
 ]);
 
 // --- Branded Email ---

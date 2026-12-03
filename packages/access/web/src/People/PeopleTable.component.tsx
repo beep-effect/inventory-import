@@ -10,6 +10,7 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
 import type * as React from "react"
@@ -61,7 +62,7 @@ export type PeopleTableEmailCellProps = PersonRow
 
 /** A person's email, or "Not set". */
 export function PeopleTableEmailCell({ person }: PeopleTableEmailCellProps) {
-  return O.match(person.email, { onNone: (): React.ReactNode => <NotSet />, onSome: (email) => email })
+  return O.match(person.email, { onNone: (): React.ReactNode => <NotSet />, onSome: Redacted.value })
 }
 
 /** What the role cell takes: its row, whether an admin is looking, and what to do with a role chosen. */

@@ -197,11 +197,17 @@ const groups = {
         )
     ),
   laws: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/Laws/Laws.command.ts")),
-        ({ lawsCommand }) => alone(lawsCommand)(call)
-      )
+    Effect.flatMap(
+      Effect.all(
+        {
+          laws: Effect.promise(() => import("./commands/Laws/Laws.command.ts")),
+          host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
+          repo
+        },
+        { concurrency: 1 }
+      ),
+      ({ laws, host, repo: loaded }) =>
+        given(host.HostBudget.layer.pipe(Layer.provideMerge(loaded.Repo.layer())))(alone(laws.lawsCommand)(call))
     ),
   lint: (call: Call) =>
     withRepo(

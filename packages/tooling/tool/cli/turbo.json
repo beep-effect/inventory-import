@@ -359,6 +359,7 @@
       ],
       "outputs": []
     },
+    "direction-classes:check": { "cache": false },
     "docs:check": {
       "dependsOn": ["transit"],
       "inputs": [
@@ -503,6 +504,15 @@
       ],
       "outputs": []
     },
+    "identity:check": {
+      "inputs": [
+        "src/**",
+        "$TURBO_ROOT$/apps/**/src/**/*.{ts,tsx,mts,cts}",
+        "$TURBO_ROOT$/packages/**/src/**/*.{ts,tsx,mts,cts}",
+        "$TURBO_ROOT$/{apps,packages}/**/{package,vendor}.json"
+      ],
+      "outputs": []
+    },
     // Every Effect import from its own path under its own name, and every path and React import as
     // docs/standards/imports.md writes it (`beep laws imports`, docs/standards/effect-imports.md): code, the examples
     // in its comments, and the standing documents. A package's exports decide which name a test writes (IM-4).
@@ -558,6 +568,7 @@
       ],
       "outputs": []
     },
+    "locale-format:check": { "cache": false },
     // bun.lock says what every package.json asks for, so a fresh `bun install` changes nothing (`beep deps
     // lockfile`). A copy of the manifests, and the patches and `file:` packages they name, is resolved again from
     // bun's cache, never the network, and compared with bun.lock byte for byte; the working tree is never written.
@@ -758,7 +769,7 @@
     // are in every task's hash and node_modules is in none, so a task run after a patch changed and before
     // `bun install` would run on the package as it was and be stored under the new patch's hash, then replayed
     // after the install. So every task that runs or type-checks code waits for this one, whichever script started
-    // it (`bun run test` and `bun run proofs` too), and a failure here runs none of them: every package task below
+    // it (`bun run test` and `bun run beep check proofs` too), and a failure here runs none of them: every package task below
     // (`beep patches check` refuses one that does not), and the two root tasks that read installed types. Never
     // replayed; under a second. A waiting task takes this one's hash into its own: the files bun applies, which
     // every task has already, and the root's package.json, which says which file bun applies to which package
@@ -797,6 +808,7 @@
       ],
       "outputs": []
     },
+    "plural-helpers:check": { "cache": false },
     // No home path or private folder is named in the scratchpad (`beep laws private-paths`): every file in it.
     "private-paths:check": {
       "dependsOn": ["transit"],
@@ -948,6 +960,7 @@
       ],
       "outputs": []
     },
+    "schema-messages:check": { "cache": false },
     // Every exported schema exports its types under its own name (`beep laws schema-types`).
     "schema-types:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
@@ -1280,6 +1293,25 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "$TURBO_ROOT$/**/ledgers/unions.json",
+        "src/**"
+      ],
+      "outputs": []
+    },
+    // Every `ts` fence of a doc block runs as a test (`beep laws unrun-examples`): one opened `ts check` or `ts broken`
+    // only in the files its ledger lists.
+    "unrun-examples:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "$TURBO_ROOT$/**/ledgers/unrun-examples-{check,broken}.json",
         "src/**"
       ],
       "outputs": []

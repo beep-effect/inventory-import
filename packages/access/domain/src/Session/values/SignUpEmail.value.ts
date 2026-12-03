@@ -4,8 +4,7 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
+import { Email } from "@beep/schema/Email"
 
 import { $AccessDomainId } from "../../internal/identity.ts"
 
@@ -13,10 +12,7 @@ import { $AccessDomainId } from "../../internal/identity.ts"
 const $I = $AccessDomainId.create("Session/SignUp")
 
 /** The normalized email key used to decide account admission. */
-export const SignUpEmail = S.Trim.pipe(
-  S.decode(SchemaTransformation.toLowerCase()),
-  S.check(S.isTrimmed(), S.isLowercased()),
-  S.brand("SignUpEmail"),
+export const SignUpEmail = Email.pipe(
   $I.annoteSchema("SignUpEmail", { description: "An email compared for sign-up, with edges dropped and case folded" })
 )
 

@@ -30,7 +30,7 @@ const sourceOf = (file: string) => (text: string) =>
     text,
     ts.ScriptTarget.Latest,
     true,
-    file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+    Str.endsWith(".tsx")(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   )
 
 interface ExampleTarget {
@@ -126,7 +126,7 @@ const signatureArity = (signature: string): number => {
   // The printed name can be an export name such as default, which cannot name a standalone function.
   const declaration = Str.replace(/^declare function [^(<]+/, "declare function example")(signature)
   const node = sourceOf("signature.ts")(declaration).statements[0]
-  return node && ts.isFunctionDeclaration(node) ? node.parameters.length : 0
+  return node !== undefined && ts.isFunctionDeclaration(node) ? node.parameters.length : 0
 }
 
 const checkDual = (input: {
@@ -148,7 +148,7 @@ const checkDual = (input: {
     })
   return [
     ...(input.lead === null ? [place(input.offset)("The dual needs a shared block with a lead")] : []),
-    ...(!input.requireForms ||
+    ...(input.requireForms !== true ||
     A.every(["data-first", "data-last"], (form) => A.some(input.signatures, (signature) => signature.form === form))
       ? []
       : [place(input.offset)("Declare the data-first and data-last overloads with their blocks")]),
@@ -161,7 +161,7 @@ const checkDual = (input: {
           ? []
           : [place(offset)(`Name the ${form} calling form in the lead`)]),
         ...(examples.length === 1 &&
-        example &&
+        example !== undefined &&
         exampleCalls({ code: example.code, target: input.target, arity: signature.arity })
           ? []
           : [place(offset)(`Give one example calling the ${form} overload`)])
@@ -303,7 +303,7 @@ export const memberOverloads = (input: {
         !A.some(ts.getModifiers(node) ?? [], (m) => m.kind === ts.SyntaxKind.ExportKeyword)
       )
         return []
-      if (ts.isModuleDeclaration(node) && node.body && ts.isModuleBlock(node.body))
+      if (ts.isModuleDeclaration(node) && node.body !== undefined && ts.isModuleBlock(node.body))
         return A.flatMap(node.body.statements, visit(A.append(namespace, node.name.text)))
       if (!(ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node))) return []
       const owner = A.some(ts.getModifiers(node) ?? [], (m) => m.kind === ts.SyntaxKind.DefaultKeyword)
@@ -354,7 +354,7 @@ export const memberOverloads = (input: {
         })
         A.forEach(calls, (call) => {
           const declaration = call.getDeclaration()
-          if (declaration && ts.isCallSignatureDeclaration(declaration)) input.readSignature(declaration)
+          if (declaration !== undefined && ts.isCallSignatureDeclaration(declaration)) input.readSignature(declaration)
         })
         return checkDual({
           file,

@@ -9,7 +9,8 @@
  *
  * `SLOW_SHARD` (`1/2` or `2/2`) runs one half of the files: CI gives each half a runner of its own. The halves are
  * dealt from the same order, one file to each in turn, so the longest files land on different runners and the two
- * halves are every file once. Unset, every file runs.
+ * halves are every file once. CI runs the first half, which holds WriteLimits, alone. The second shares a runner
+ * with the live test, the other slow suites and the browser grid. Unset, every file runs.
  *
  * @packageDocumentation
  */

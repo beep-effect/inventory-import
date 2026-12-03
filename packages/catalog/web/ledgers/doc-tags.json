@@ -22,7 +22,7 @@
   "packages/catalog/web/src/Review/ReplacedItems.rules.ts#@example": 1,
   "packages/catalog/web/src/ReviewDraft.atoms.ts#@example": 1,
   "packages/catalog/web/src/TakeBack.rules.ts#@example": 1,
-  "packages/catalog/web/src/Upload.state.ts#@example": 2,
+  "packages/catalog/web/src/Upload/Upload.state.ts#@example": 2,
   "packages/catalog/web/src/internal/cellDrafts.ts#@example": 3,
   "packages/catalog/web/src/internal/itemText.ts#@example": 9
 }
