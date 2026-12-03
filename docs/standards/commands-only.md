@@ -59,7 +59,7 @@ that, or any JavaScript or Python, is a `beep ci <step>` command, so the step al
 ## The check
 
 `bun run beep laws scripts`, part of `bun run check`, `bun run check:full` and CI. It
-refuses three kinds of place:
+refuses four kinds of place:
 
 1. **A script file**, among the files git would commit: a name ending `.mjs`, `.cjs`, `.js`, `.sh`, `.bash`, `.zsh`,
    `.py`, `.d.mts` or `.d.cts`, and any file under a folder named `scripts`.
@@ -68,6 +68,11 @@ refuses three kinds of place:
    `node -e` or `bun -e`.
 3. **Inline script in a workflow** (`.github/workflows/`): a step that uses `actions/github-script`, a `run:` with
    `node -e`, `bun -e` or `python -c`, and a `run:` block of more than 5 lines, blank lines and comments not counted.
+4. **A 18th script in the root `package.json`**: the root keeps 17 names (`beep`, `build`, `check`, `check:changed`,
+   `check:full`, `config-sync`, `db:make-migrations`, `db:migrate`, `db:reset`, `dev`, `format`, `lint`, `lint:fix`, `prepare`, `start`,
+   `test`, `version-sync`), and every other command is reached as `bun run beep <group> <command>`. A new name needs
+   my decision first, as [the list is closed by a law](../../explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md) says. A package's own
+   `package.json` keeps the names it wants.
 
 **No ledger.** The law opened on 2026-11-29 with a ledger of the places then in the tree, 64 in 35 files; each was
 ported to a command (`goals/commands-only`), and the ledger was deleted empty. Every place outside the exceptions
@@ -83,10 +88,16 @@ below is refused, in any file.
 
 An agent that believes it needs a script asks me through the dialog; it does not add an exception.
 
-## The hook
+## The hooks
 
 Claude Code's hook on `Write` refuses a new script file before it exists and says what to write: the command file
 and the CLI it belongs on. It calls the repository CLI directly; no shell file stands between.
+
+Its hook on Bash (`bun run beep hook bash`) answers a root script that has left `package.json` with the command to run
+instead: `bun run docs:check` at the root is refused with exit 2 and the line `bun run beep docs check`
+([one cut, and the hook redirects](../../explorations/ideal-architecture/decisions/2026-12-03-the-root-names-go-in-one-cut-and-the-hook-redirects.md)). It answers only at the
+root; a package's own script by the same name, run from its folder, passes, and so does a command that changes its
+folder first.
 
 ## What it does not read
 

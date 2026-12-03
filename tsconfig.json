@@ -41,6 +41,7 @@
     { "path": "./packages/foundation/modeling/agent-record-model/tsconfig.test.json" },
     { "path": "./packages/foundation/modeling/identity-next/tsconfig.test.json" },
     { "path": "./packages/tooling/tool/agent-record/tsconfig.test.json" },
-    { "path": "./packages/foundation/primitive/locale/tsconfig.test.json" }
+    { "path": "./packages/foundation/primitive/locale/tsconfig.test.json" },
+    { "path": "./packages/drivers/agent-record-ingest/tsconfig.test.json" }
   ]
 }
