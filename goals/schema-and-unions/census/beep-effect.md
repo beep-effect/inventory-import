@@ -2,7 +2,7 @@
 type: Reference
 title: "Schema and unions, places for beep-effect"
 description: The 20 places the census of 2026-11-30 found in the kit files copied from beep-effect, which this repository does not edit.
-from: explorations/ideal-architecture
+about: explorations/ideal-architecture
 ---
 
 # Places for beep-effect

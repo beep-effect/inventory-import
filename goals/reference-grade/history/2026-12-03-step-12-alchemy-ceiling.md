@@ -2,7 +2,6 @@
 type: History
 title: Step 12 closed, a command says whether npm's newest Alchemy release holds every block the code imports
 description: What beep vendor alchemy ceiling reads and how it was checked, what it said on 2026-12-03, and the way out written in vendor/alchemy/README.md
-from: goals/reference-grade
 ---
 
 # Step 12 closed

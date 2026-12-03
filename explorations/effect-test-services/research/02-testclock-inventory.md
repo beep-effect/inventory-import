@@ -2,7 +2,6 @@
 type: Research
 title: "TestClock: an inventory of places to use it"
 description: "31 places to act on: 14 tests that wait on real time or fake it by hand (A), 9 timed code paths no test moves time over (B) and 8 reads of time outside Clock that keep TestClock out (C), with 25 look-alikes where TestClock is the wrong tool (D) and 9 places that already use it, swept against main at 0729900d."
-from: explorations/effect-test-services
 ---
 
 # TestClock: an inventory of places to use it

@@ -2,7 +2,6 @@
 type: Plan
 title: "redacted-audit, plan"
 description: "The steps that make every secret and email a Redacted: the ledger of verdicts, the vendored email schema, the emails, the secret gaps, the paths, the log laws, the sinks outside Effect, and the close."
-from: explorations/ideal-architecture
 ---
 
 # Plan

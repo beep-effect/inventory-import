@@ -2,7 +2,6 @@
 type: History
 title: Mutants of the catalog's contract
 description: Step 8's lane for @inventory/catalog-contract. 40 mutants of the contract's checks, decodes, SKU key and limits, each held by a story; the nine no test saw are killed by a new test of an item's bounds.
-from: goals/reference-grade
 ---
 
 # Mutants of the catalog's contract

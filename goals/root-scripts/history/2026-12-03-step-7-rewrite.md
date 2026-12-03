@@ -2,7 +2,6 @@
 type: History
 title: "Step 7, the rewrite: every live mention of a root script that goes names its beep command"
 description: 97 of the 98 root scripts step 8 removes each run one beep command; a codemod rewrote their live mentions in two sweeps, the Markdown and the code, with a few hand fixes beside them; records keep the old names.
-from: goals/root-scripts
 ---
 
 # Step 7, 2026-12-03

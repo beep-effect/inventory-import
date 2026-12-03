@@ -2,7 +2,6 @@
 type: Plan
 title: "doc-loop, plan"
 description: The steps of the doc-loop goal and their status.
-from: explorations/documentation
 ---
 
 # Plan

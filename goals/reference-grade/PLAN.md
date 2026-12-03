@@ -2,7 +2,6 @@
 type: Plan
 title: "Reference grade, plan"
 description: The order of the reference-grade work, from a green main and the reference point CI moves, through the counts that must fall and the generated map, to the walk, the agents' trials and the re-rating, with each step's owner and where it stands.
-from: explorations/ideal-architecture
 ---
 
 # Plan

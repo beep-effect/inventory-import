@@ -2,7 +2,6 @@
 type: History
 title: "Step 3: the Encoded drift tests leave git"
 description: What step 3 of the merge-conflicts goal built, the turbo task that writes the drift tests, and how a drift was shown still to fail.
-from: goals/merge-conflicts
 ---
 
 # Step 3, 2026-11-29

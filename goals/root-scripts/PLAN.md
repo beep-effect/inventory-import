@@ -2,7 +2,6 @@
 type: Plan
 title: "root-scripts, plan"
 description: "The steps that cut the root package.json to 16 scripts: a proof that turbo caches a law as a package task, the move of the 75 law tasks, the forwarding groups, help text with its law, the generated page, the rewrite of every live mention, the cut with the closed list and the hook's redirect, and the close."
-from: explorations/ideal-architecture
 ---
 
 # Plan

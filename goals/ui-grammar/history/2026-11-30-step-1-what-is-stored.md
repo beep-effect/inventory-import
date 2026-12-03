@@ -2,7 +2,6 @@
 type: History
 title: "Step 1, what is stored is pinned: each key and shape, its test, and what is left"
 description: What step 1's status cell would say beyond its word, the stored keys and stored shapes of the UI packages with the test that pins each, how each pin was proved, the keys the dry run had not found, and the four things no test reaches.
-from: goals/ui-grammar
 ---
 
 # What is stored is pinned, 2026-11-30

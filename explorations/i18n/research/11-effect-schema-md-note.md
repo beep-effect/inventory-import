@@ -2,7 +2,6 @@
 type: Research
 title: "A note for Effect: three passages of SCHEMA.md that the 4.2.0 source no longer matches"
 description: "A draft issue for Effect-TS/effect, for Benjamin to post, naming three passages of packages/effect/SCHEMA.md on issue messages that differ from the source at 07c9262e7, each with its file and line."
-from: explorations/i18n
 ---
 
 # A note for Effect, as a draft

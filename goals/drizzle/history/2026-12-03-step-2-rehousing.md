@@ -2,7 +2,6 @@
 type: History
 title: "Step 2: the fourteen migrations re-housed into folders"
 description: What step 2 of goals/drizzle built on 2026-12-03 (the fourteen migrations moved byte for byte into drizzle-kit's folders, every reader of the flat folder moved with them, db migrate's twin rows in the local ledger, which name each of the fourteen both by its folder and by its flat file, the slow tests on Alchemy's ledger and on wrangler's, the dump's ledger filter), what was checked and what was not.
-from: goals/drizzle
 ---
 
 # Step 2, 2026-12-03

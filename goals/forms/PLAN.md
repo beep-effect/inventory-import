@@ -2,7 +2,6 @@
 type: Plan
 title: Forms plan
 description: The steps that move the kit, graduate the form layer and move the five forms, with what each must show.
-from: explorations/ideal-architecture
 ---
 
 # Forms plan

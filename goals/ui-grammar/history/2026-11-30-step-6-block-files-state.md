@@ -2,7 +2,6 @@
 type: History
 title: "Step 6, block-files rule state: a web .state.ts is one machine, read whole as <Stem>State"
 description: What rule state of laws block-files reads and leaves out, the ledger marker that lets a ledger rise once for a new rule and only by that rule's places, the first run's 91 lines in catalog-web with examples, what was proven by breaking each guard, what is held by code and what by review, what was not checked, and where the build differs from the design.
-from: goals/ui-grammar
 ---
 
 # Rule `state` of the block-files law, 2026-11-30

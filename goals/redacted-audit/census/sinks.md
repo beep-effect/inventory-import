@@ -2,7 +2,7 @@
 type: Reference
 title: "Sensitive values: the sinks, repository-wide"
 description: "What the 2026-12-03 census read in the sinks, repository-wide: each sensitive value, where it is declared, who needs it clear and where it could leave as text. A reader's report, not yet a verdict."
-from: goals/redacted-audit
+about: goals/redacted-audit
 ---
 
 # Sensitive values: the sinks, repository-wide

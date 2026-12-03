@@ -2,7 +2,6 @@
 type: Research
 title: "A @category taxonomy: what the tag holds today, what the file's kind already says, and three designs"
 description: "A census of every @category value in this repository (2,948 tags, 60 values, apart from the vendored kit's 667), set beside Effect's 195 values and 50-value skill list, beep-effect's closed list of 80, and this repository's registry of 63 file kinds; how often the tag repeats the kind or follows from the declaration's form; what a category is for in the published reference; and three designs (Effect's roles closed, role plus generated kind facet, two written facets), each with its values, decision tests, mapping, laws, generation and cost."
-from: explorations/documentation
 ---
 
 # A `@category` taxonomy
