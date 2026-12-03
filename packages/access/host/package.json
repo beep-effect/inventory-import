@@ -19,7 +19,9 @@
     "./AuditTrailStoreD1": "./src/AuditTrailStore.adapter.ts",
     "./AccessTest": "./src/AccessTest.test-layer.ts",
     "./AuthOptions": "./src/AuthOptions.config.ts",
-    "./TestAccounts": "./src/TestAccounts.config.ts"
+    "./TestAccounts": "./src/TestAccounts.config.ts",
+    "./*.table": "./src/*.table.ts",
+    "./Auth.relations": "./src/Auth.relations.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -38,9 +40,11 @@
     "@inventory/access-domain": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "better-auth": "catalog:",
+    "drizzle-orm": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@better-auth/core": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"

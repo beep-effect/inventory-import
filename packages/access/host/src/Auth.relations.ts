@@ -1,0 +1,61 @@
+/**
+ * The relations of Better Auth's tables, for its Drizzle adapter's joins: the same keys and joins Better Auth's own
+ * schema generator writes for this configuration (its relations-v2 output), over our tables. Our own queries read no
+ * relation: they join explicitly, with Drizzle's core builders.
+ *
+ * The rule not to break: a relation's key is the name Better Auth asks for (`sessions`, `members`, `user`,
+ * `organization`), because the adapter finds a join by that key.
+ *
+ * @packageDocumentation
+ */
+
+import { defineRelations } from "drizzle-orm"
+
+import { account } from "./Account.table.ts"
+import { invitation } from "./Invitation.table.ts"
+import { member } from "./Member.table.ts"
+import { organization } from "./Organization.table.ts"
+import { rateLimit } from "./RateLimit.table.ts"
+import { session } from "./Session.table.ts"
+import { user } from "./User.table.ts"
+import { verification } from "./Verification.table.ts"
+
+/**
+ * Better Auth's tables, keyed by the model name its adapter addresses each by.
+ *
+ * @category relations
+ */
+export const authTables = { user, session, account, verification, organization, member, invitation, rateLimit }
+
+/**
+ * The joins Better Auth's adapter reads: a user's sessions, accounts, memberships and the invitations they sent; an
+ * organization's members and invitations; and the one row each of those points back at.
+ *
+ * @category relations
+ */
+export const authRelations = defineRelations(authTables, (r) => ({
+  user: {
+    sessions: r.many.session({ from: r.user.id, to: r.session.userId }),
+    accounts: r.many.account({ from: r.user.id, to: r.account.userId }),
+    members: r.many.member({ from: r.user.id, to: r.member.userId }),
+    invitations: r.many.invitation({ from: r.user.id, to: r.invitation.inviterId })
+  },
+  session: {
+    user: r.one.user({ from: r.session.userId, to: r.user.id })
+  },
+  account: {
+    user: r.one.user({ from: r.account.userId, to: r.user.id })
+  },
+  organization: {
+    members: r.many.member({ from: r.organization.id, to: r.member.organizationId }),
+    invitations: r.many.invitation({ from: r.organization.id, to: r.invitation.organizationId })
+  },
+  member: {
+    organization: r.one.organization({ from: r.member.organizationId, to: r.organization.id }),
+    user: r.one.user({ from: r.member.userId, to: r.user.id })
+  },
+  invitation: {
+    organization: r.one.organization({ from: r.invitation.organizationId, to: r.organization.id }),
+    user: r.one.user({ from: r.invitation.inviterId, to: r.user.id })
+  }
+}))

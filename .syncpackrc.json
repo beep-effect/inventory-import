@@ -43,8 +43,8 @@
       "isIgnored": true
     },
     {
-      "label": "Better Auth's Drizzle adapter is the one better-auth itself depends on, so it is held at better-auth's exact version and moved with it, never alone (goals/drizzle). To move: write the new better-auth and this adapter at the same version in the root's catalog, then follow better-auth's steps above",
-      "dependencies": ["@better-auth/drizzle-adapter"],
+      "label": "Better Auth's Drizzle adapter and its core (whose schema diff access-host's test reads) are the ones better-auth itself depends on, so each is held at better-auth's exact version and moved with it, never alone (goals/drizzle). To move: write the new better-auth, this adapter and its core at the same version in the root's catalog, then follow better-auth's steps above",
+      "dependencies": ["@better-auth/drizzle-adapter", "@better-auth/core"],
       "isIgnored": true
     },
     {
@@ -80,6 +80,7 @@
       "policy": "catalog",
       "dependencies": [
         "@base-ui/react",
+        "@better-auth/core",
         "@better-auth/drizzle-adapter",
         "@cloudflare/workers-types",
         "@dnd-kit/core",
@@ -150,8 +151,8 @@
       "range": ""
     },
     {
-      "label": "drizzle-orm, drizzle-kit and Better Auth's Drizzle adapter are each pinned to one exact version: a release candidate pair and an adapter held at better-auth's version (goals/drizzle)",
-      "dependencies": ["drizzle-orm", "drizzle-kit", "@better-auth/drizzle-adapter"],
+      "label": "drizzle-orm, drizzle-kit, Better Auth's Drizzle adapter and its core are each pinned to one exact version: a release candidate pair, and an adapter and a core held at better-auth's version (goals/drizzle)",
+      "dependencies": ["drizzle-orm", "drizzle-kit", "@better-auth/drizzle-adapter", "@better-auth/core"],
       "range": ""
     }
   ]

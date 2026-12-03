@@ -24,6 +24,17 @@ import {
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
+import {
+  AuthAccountRow,
+  InvitationRow,
+  MemberRow,
+  OrganizationRow,
+  RateLimitRow,
+  SessionRow,
+  UserRow,
+  VerificationRow
+} from "../src/internal/authRows.ts"
+
 const runs = { runs: 50 }
 
 describe("every host schema generates only valid values", () => {
@@ -34,6 +45,14 @@ describe("every host schema generates only valid values", () => {
   it("SeededMembership", () => new TestSchema.Asserts(SeededMembership).arbitrary().verifyGeneration(runs))
   it("SeededAccount", () => new TestSchema.Asserts(SeededAccount).arbitrary().verifyGeneration(runs))
   it("SeedList", () => new TestSchema.Asserts(SeedList).arbitrary().verifyGeneration(runs))
+  it("OrganizationRow", () => new TestSchema.Asserts(OrganizationRow).arbitrary().verifyGeneration(runs))
+  it("MemberRow", () => new TestSchema.Asserts(MemberRow).arbitrary().verifyGeneration(runs))
+  it("UserRow", () => new TestSchema.Asserts(UserRow).arbitrary().verifyGeneration(runs))
+  it("SessionRow", () => new TestSchema.Asserts(SessionRow).arbitrary().verifyGeneration(runs))
+  it("AuthAccountRow", () => new TestSchema.Asserts(AuthAccountRow).arbitrary().verifyGeneration(runs))
+  it("VerificationRow", () => new TestSchema.Asserts(VerificationRow).arbitrary().verifyGeneration(runs))
+  it("InvitationRow", () => new TestSchema.Asserts(InvitationRow).arbitrary().verifyGeneration(runs))
+  it("RateLimitRow", () => new TestSchema.Asserts(RateLimitRow).arbitrary().verifyGeneration(runs))
 })
 
 describe("the test account seed", () => {
