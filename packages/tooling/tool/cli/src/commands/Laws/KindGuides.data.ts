@@ -3,7 +3,7 @@
  * both on the map page, and refuses a file that is not there or not of its kind and a law that `bun run beep laws`
  * does not have.
  *
- * The decisions put both fields in the registry. They are this record beside `kinds`, keyed by the same closed list of
+ * Both are this record beside `kinds`, not fields of a kind, keyed by the same closed list of
  * endings (`KindEnding`), so the type-check still refuses a kind with no guide, the registry's header still names no
  * file by its path, and a lane that changes what a kind holds does not meet a lane that changes its example on one
  * hunk. A file to copy is one of the Items example where the kind has one, and one of the access context's People
@@ -11,6 +11,7 @@
  *
  * decision: each-kind-names-the-one-file-to-copy
  * decision: each-kind-lists-the-laws-that-hold-it
+ * decision: a-kinds-copy-file-and-laws-live-in-a-file-beside-the-registry
  *
  * @packageDocumentation
  */
