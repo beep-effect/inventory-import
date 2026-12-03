@@ -16,7 +16,7 @@ and the decisions behind them in `DECISIONS.md`.
 | Need | Use | File |
 | --- | --- | --- |
 | Upload, Match, Review, Result | `Stepper`, its value in `?step=`, each screen in a `StepperContent`; on wide screens the import page draws its steps into the shell’s top bar when the `barSlot` atom supplies a target | `packages/foundation/ui-system/ui/src/components/stepper.tsx`, `packages/catalog/web/src/Import/ImportPage.screen.tsx` |
-| Choose the file | `FileUpload` (Dice UI): a labelled file input, drag and drop on its box, Enter opens the picker; a file dropped anywhere else on the page goes to the same input (`fileOverPage` in the upload atoms); then the `startUpload` atom is set to the file, which reads in a worker and stages in chunks, with progress and Cancel | `packages/foundation/ui-system/ui/src/components/file-upload.tsx`, `packages/catalog/web/src/Upload/Upload.atoms.ts`, `packages/catalog/web/src/Upload/UploadStep.screen.tsx` |
+| Choose the file | `FileUpload` (Dice UI): a labelled file input, drag and drop on its box, Enter opens the picker; a file dropped anywhere else on the page goes to the same input (`fileOverPage` in the upload atoms); `startUpload` starts the worker read and sends the rows in chunks, with progress and Cancel | `packages/foundation/ui-system/ui/src/components/file-upload.tsx`, `packages/catalog/web/src/Upload/Upload.atoms.ts`, `packages/catalog/web/src/Upload/UploadStep.screen.tsx` |
 | Which sheet of a workbook | `SheetChooser`: "Sheet 3 of 6: Records", why, and a select; nothing when one sheet has data | `packages/catalog/web/src/Upload/SheetChooser.component.tsx` |
 | A refresh loses nothing | `useSavedProgress(scope, catalogRuntime())`: the chosen file until the server has it, and the review's undo history beside the decisions the server keeps, for one person in one organization; cleared on Confirm | `packages/review/src/SavedProgress/SavedProgress.hook.ts` |
 | A table of rows to decide on | `ReviewRegion`: one card with one toolbar (search, views, Undo and Redo, column, filter, row height, download and activity icons, the counted Import button), a work list of the problem kinds beside the table, columns sized to their values (`fit`) or sharing the rest (`fill`), cut text in a hover card, one decision per group, one decision at a time on a phone. Read [the review region](review-table.md) | `packages/review/src/` |
@@ -60,14 +60,13 @@ and the decisions behind them in `DECISIONS.md`.
   trigger has `aria-current="step"`. Arrow keys move between steps; disable steps the person cannot reach yet with
   `<StepperItem disabled>`.
 - Take the chosen file from `onAccept`, not `onValueChange`: with a controlled `value` the component calls
-  `onValueChange` twice for one choice, which staged every file twice here. Hand it to `startUpload` from
-  `@inventory/catalog-web/Upload/Upload.atoms` (an atom: `useAtomSet(startUpload)({ file })`), which reads it in a worker with `readSpreadsheet` (.csv and .xlsx, [patterns](patterns.md) section 7),
-  stages it in chunks and shows progress with a Cancel. A "Use the sample file" ghost button beside "Choose file" is
-  the demo path.
+  `onValueChange` twice for one choice, which staged every file twice here. Import `startUpload` from
+  `@inventory/catalog-web/Upload/Upload.atoms`. In the component, use `const start = useAtomSet(startUpload)`. In the file handler,
+  call `start({ file, sheet: O.none(), onEnd })`. A worker reads the spreadsheet. The upload sends its rows in chunks. The screen shows progress and Cancel. See [pattern 7](patterns.md) for sheet selection.
 
-Under the dropzone, always: an outline button "Use the sample file" that fetches `/samples/<name>` and hands the text
-or bytes to the same handler as a chosen file, and a link `<a href="/samples/<name>" download>` beside it. If the
-fetch fails, say so and point at the download.
+Under “Sample files”, editors see two outline buttons, “Use items_messy.csv” and “Use items_clean.csv”, each beside
+a “Download” link. Each button loads its sample through the same handler as a chosen file. If the fetch fails, the
+message points to the download. Viewers see “Download items_messy.csv” and “Download items_clean.csv”.
 
 ## Review table, point and ask, proposals
 

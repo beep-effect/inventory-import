@@ -35,13 +35,13 @@ import { PastImportsShort } from "../Activity/PastImports.component.tsx"
 import { catalogRuntime } from "../Catalog.runtime.ts"
 import { resultOf } from "../Catalog/Drawn.rules.ts"
 import { NewerVersion } from "../Catalog/NewerVersion.component.tsx"
+import { wholeNumber } from "../Import/ImportWords.rules.ts"
 import { openImports as openImportsRead } from "../Import/Imports.atoms.ts"
 import { ImportStep } from "../Import/values/ImportStep.value.ts"
 import { OpenImport } from "./OpenImport.component.tsx"
 import { UploadEnd, cancelUpload, fileOverPage, startUpload, uploadProblem, uploadState } from "./Upload.atoms.ts"
 import * as UploadState from "./Upload.state.ts"
 import { UploadProgress } from "./UploadProgress.component.tsx"
-import { whole } from "./UploadProgress.rules.ts"
 
 /**
  * What the picker offers: the spreadsheets the reader takes, and the ones it recognises to say how to convert them
@@ -247,7 +247,7 @@ export function UploadStep(props: UploadStepProps) {
             onSome: (open) =>
               open.older === 0 ? null : (
                 <p className="text-sm text-muted-foreground">
-                  {whole.format(open.older)} older {open.older === 1 ? "file is" : "files are"} not shown.{" "}
+                  {wholeNumber.format(open.older)} older {open.older === 1 ? "file is" : "files are"} not shown.{" "}
                   {props.canImport
                     ? `Remove or import one above to see ${open.older === 1 ? "it" : "them"}.`
                     : `${open.older === 1 ? "It appears" : "They appear"} once an editor removes or imports one above.`}

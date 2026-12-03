@@ -40,6 +40,16 @@ import { registryOnTestClock, registryStart } from "../support/catalog.ts"
 const table = vi.hoisted(() => vi.fn<(props: Parameters<typeof ListTable<PastImport>>[0]) => null>(() => null))
 vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: table }))
 
+const loaded = vi.hoisted(() => ({ uploadState: false }))
+vi.mock("@inventory/catalog-web/Upload/Upload.state", () => {
+  loaded.uploadState = true
+  return {}
+})
+
+it("loads the past import tables without starting the upload machine", () => {
+  expect(loaded.uploadState).toBe(false)
+})
+
 const confirmedAt = DateTime.makeUnsafe("2026-11-30T12:00:00Z")
 
 /** An import of the list, with the status the test reads and an id of its own. */

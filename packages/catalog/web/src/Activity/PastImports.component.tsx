@@ -16,8 +16,8 @@ import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/al
 import { Button } from "@inventory/ui/components/button"
 
 import { resultOf } from "../Catalog/Drawn.rules.ts"
+import { wholeNumber } from "../Import/ImportWords.rules.ts"
 import { pastImports } from "../Import/Imports.atoms.ts"
-import { whole } from "../Upload/UploadProgress.rules.ts"
 import { pastImportColumnList, pastImportRows, pastImportShortColumnList } from "./PastImports.atoms.ts"
 import { pastImportsCaption } from "./PastImports.data.ts"
 
@@ -100,7 +100,8 @@ export function PastImportsShort() {
         onSome: (older) =>
           older === 0 ? null : (
             <p className="px-4 text-sm text-muted-foreground sm:px-9">
-              {whole.format(older)} older {older === 1 ? "import is" : "imports are"} listed under Activity, Imports.
+              {wholeNumber.format(older)} older {older === 1 ? "import is" : "imports are"} listed under Activity,
+              Imports.
             </p>
           )
       })}

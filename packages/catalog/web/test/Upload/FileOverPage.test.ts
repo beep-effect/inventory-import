@@ -28,6 +28,7 @@ it("tracks nested file drags, swallows a viewer's drop and releases its listener
   expect(registry.get(fileOverPage)).toBe(false)
   registry.dispose()
   expect(drag(["Files"])("dragover")).toBe(true)
+  expect(drag(["Files"])("drop")).toBe(true)
 })
 
 it("hands an editor's page drop to the file input once and respects a drop already taken by the box", () => {
@@ -57,10 +58,14 @@ it("hands an editor's page drop to the file input once and respects a drop alrea
   const drop = () =>
     Object.assign(new Event("drop", { cancelable: true }), { dataTransfer: { types: ["Files"], files: [file] } })
   expect(page.dispatchEvent(drop())).toBe(false)
-  expect(input.files).toEqual([file])
+  expect(changed).toHaveBeenCalledTimes(1)
+  expect(input.files).toHaveLength(1)
+  expect(input.files[0]).toBe(file)
   const taken = drop()
   taken.preventDefault()
   page.dispatchEvent(taken)
   expect(changed).toHaveBeenCalledTimes(1)
   registry.dispose()
+  expect(page.dispatchEvent(drop())).toBe(true)
+  expect(changed).toHaveBeenCalledTimes(1)
 })
