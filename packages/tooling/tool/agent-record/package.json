@@ -36,6 +36,8 @@
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261129.0-beta",
     "vitest": "catalog:"
   },
   "beep": {
