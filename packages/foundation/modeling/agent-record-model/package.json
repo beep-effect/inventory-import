@@ -1,0 +1,43 @@
+{
+  "name": "@beep/agent-record-model",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The agent record's model: the five layers (Evidence, Witness, Claim, Outcome, Link) as Effect Schemas, and the four ports (a source reader, a redactor, a store of evidence, a reader of tables) as Context.Service contracts, with no Node code",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./AgentRecord": "./src/AgentRecord.errors.ts",
+    "./Claim": "./src/Claim.schema.ts",
+    "./Common": "./src/Common.schema.ts",
+    "./Evidence": "./src/Evidence.schema.ts",
+    "./EvidenceStore": "./src/EvidenceStore.ts",
+    "./Link": "./src/Link.schema.ts",
+    "./Outcome": "./src/Outcome.schema.ts",
+    "./Redactor": "./src/Redactor.ts",
+    "./SourceReader": "./src/SourceReader.ts",
+    "./TableReader": "./src/TableReader.ts",
+    "./Witness": "./src/Witness.schema.ts"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "foundation",
+    "kind": "modeling"
+  }
+}

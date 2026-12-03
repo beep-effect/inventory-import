@@ -1,0 +1,141 @@
+/**
+ * The Claim layer: that two witness records are one run, or that one is part of the other, or was spawned by it. Each
+ * claim names its rule, the rule's version and how far its source is trusted, so it can be recomputed and never
+ * merges the records it joins.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { SessionKey } from "./Witness.schema.ts"
+import { $AgentRecordModelId } from "./internal/identity.ts"
+
+const $I = $AgentRecordModelId.create("Claim")
+
+/**
+ * A rule that makes claims or links, and its version: a better rule is a new version, and a rebuild says which one
+ * wrote each row.
+ *
+ * @category models
+ */
+export class Rule extends S.Opaque<Rule, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.NonEmptyString.pipe(S.annotateKey({ description: "The rule's name" })),
+    version: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The rule's version" }))
+  }).pipe($I.annoteSchema("Rule", { description: "A rule and its version" }))
+) {}
+
+/** `Rule` on the wire. */
+export declare namespace Rule {
+  export interface Encoded {
+    readonly name: string
+    readonly version: number
+  }
+}
+
+/**
+ * How far a claim's source is trusted: the harness wrote the relation down, it follows from what the harness wrote,
+ * or it is inferred from times and places.
+ *
+ * @category models
+ */
+export const Trust = LiteralKit(["recorded", "derived", "inferred"]).pipe(
+  $I.annoteSchema("Trust", { description: "How far a claim's source is trusted" })
+)
+export type Trust = typeof Trust.Type
+export declare namespace Trust {
+  export type Encoded = Trust
+}
+
+const ClaimKind = LiteralKit(["sameRun", "partOf", "spawnedBy"]).pipe(
+  $I.annoteSchema("ClaimKind", { description: "What a claim says of two witness records" })
+)
+
+const left = SessionKey.pipe(S.annotateKey({ description: "The record the claim is about" }))
+const right = SessionKey.pipe(S.annotateKey({ description: "The record it is related to" }))
+const rule = Rule.pipe(S.annotateKey({ description: "The rule that made the claim" }))
+const trust = Trust.pipe(S.annotateKey({ description: "How far its source is trusted" }))
+
+/**
+ * Two records, from two recorders, are one run.
+ *
+ * @category models
+ */
+export class SameRun extends S.Opaque<SameRun, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag(ClaimKind.Enum.sameRun), left, right, rule, trust }).pipe(
+    $I.annoteSchema("SameRun", { description: "Two records are one run" })
+  )
+) {}
+
+/** `SameRun` on the wire. */
+export declare namespace SameRun {
+  export interface Encoded {
+    readonly kind: "sameRun"
+    readonly left: SessionKey.Encoded
+    readonly right: SessionKey.Encoded
+    readonly rule: Rule.Encoded
+    readonly trust: Trust.Encoded
+  }
+}
+
+/**
+ * The left record is part of the right one: a sub-agent's file of its session.
+ *
+ * @category models
+ */
+export class PartOf extends S.Opaque<PartOf, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag(ClaimKind.Enum.partOf), left, right, rule, trust }).pipe(
+    $I.annoteSchema("PartOf", { description: "One record is part of another" })
+  )
+) {}
+
+/** `PartOf` on the wire. */
+export declare namespace PartOf {
+  export interface Encoded {
+    readonly kind: "partOf"
+    readonly left: SessionKey.Encoded
+    readonly right: SessionKey.Encoded
+    readonly rule: Rule.Encoded
+    readonly trust: Trust.Encoded
+  }
+}
+
+/**
+ * The left record was spawned by the right one: a workflow child by its orchestrator.
+ *
+ * @category models
+ */
+export class SpawnedBy extends S.Opaque<SpawnedBy, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag(ClaimKind.Enum.spawnedBy), left, right, rule, trust }).pipe(
+    $I.annoteSchema("SpawnedBy", { description: "One record was spawned by another" })
+  )
+) {}
+
+/** `SpawnedBy` on the wire. */
+export declare namespace SpawnedBy {
+  export interface Encoded {
+    readonly kind: "spawnedBy"
+    readonly left: SessionKey.Encoded
+    readonly right: SessionKey.Encoded
+    readonly rule: Rule.Encoded
+    readonly trust: Trust.Encoded
+  }
+}
+
+/**
+ * A claim about two witness records.
+ *
+ * @category models
+ */
+export const Claim = ClaimKind.mapMembers(() => Tuple.make(SameRun, PartOf, SpawnedBy)).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annoteSchema("Claim", { description: "A claim about two witness records" })
+)
+export type Claim = typeof Claim.Type
+export declare namespace Claim {
+  export type Encoded = SameRun.Encoded | PartOf.Encoded | SpawnedBy.Encoded
+}

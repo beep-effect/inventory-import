@@ -3,9 +3,39 @@
  * the published kit, registry files and the sole unsafeAssert implementation. The first two lists retain their
  * counts in assertions.json; retired own entries are receipts and must hold zero assertions. The helper holds
  * exactly one compiler claim. Each unsafe call has a literal reason counted by file in unsafe-asserts.json, exact
- * against source and decreasing against the base selected by internal/ledger.ts. A first ledger comes in whole as
- * an approval proposal. No comment may silence either assertion rule. `cast` of effect/Function, the same claim made
- * as a call that oxlint does not see, is refused outside the hashed kit.
+ * against source and held against the base `atBase` selects: an approval at or below its count there passes, and one
+ * that is new there or raises its count passes only when its line names an answered decision,
+ * `{ "count": n, "decision": "<file>" }`, written from the repository's root.
+ *
+ * The decision is a file git's index holds as a file at stage 0 (a link, a folder, a file never added and one still
+ * unmerged are refused, each in its sentence), in a decisions log: the root's, an exploration's or a goal's. Read as
+ * the index holds it, its frontmatter says `type: Decision`, a title, a date and `state: answered`, and its text, each
+ * HTML comment taken out, names the entry's source file path whole, as the ledger's key writes it, and contains its
+ * exact reason. A literal `<!--` anywhere, code included, hides what follows it to its `-->` or `--!>`, or to the
+ * text's end; `<!-->` and `<!--->` are empty, as HTML reads them. A mark that names nothing stands where a comment
+ * was, in prose and in code alike: the comment hides what it holds, and it neither joins the words on its two sides
+ * nor closes a path, so a path or a reason with a comment inside it, or a path with one right against it, is not read
+ * there. The path stands whole where no letter, mark or digit of any script, no invisible format character, no
+ * comment's mark, `_`, `.`, `/` or `-` stands just before it, and none of those but `.`, nor a `.` before one of them,
+ * stands just after it: a file is not named by a longer name that starts with it, nor a path by a longer path that
+ * ends with it. A Markdown link's target names the path only when it is
+ * written from the repository's root; a relative target, one opening with `../` or `./`, has a `/` or `.` just before
+ * the path, so the path must stand whole elsewhere in the text, as the link's text for one. Both are read in Unicode's
+ * composed form with every run of whitespace, as JavaScript's `\s` reads it (the non-breaking space and U+2028 and
+ * U+FEFF among it), as one space; case, punctuation, typographic quotes and every other invisible character stay
+ * exact. A base with no part anywhere holds no approval, so every entry is new against it.
+ *
+ * The law does not hold what the decision means, and review does: the reason is matched as contained text, so a
+ * shorter reason that is a phrase of the decision's text passes, as does a decision that names the path and the
+ * reason while it rejects the claim; an entry already let in is not judged again, so its `decision` may later name a
+ * superseded or missing file, and a plain count may be rewritten as a record naming any file without being read. The
+ * pull request that adds an approval names it with its decision in its body. A `decision` on any other line is not
+ * read, nor is that of an entry that only moved with a rename git sees. No comment may silence either assertion rule.
+ * `cast` of effect/Function, the same claim made as a call that oxlint does not see, is refused outside the hashed
+ * kit.
+ *
+ * decision: an-unsafe-assert-approval-names-its-decision
+ * decision: an-approvals-decision-names-the-file-and-the-reason
  *
  * @packageDocumentation
  */
@@ -19,9 +49,12 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Tuple from "effect/Tuple"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
@@ -29,6 +62,8 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { jsoncOf, readEntries, readLine } from "../../Text.schema.ts"
+import { decisionOf, field } from "../Decisions/Decisions.rules.ts"
+import type { DecisionState } from "../Decisions/Decisions.schema.ts"
 import { silencings } from "./internal/directives.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { AtBase } from "./internal/ledger.ts"
@@ -56,7 +91,120 @@ export const assertionsConfig = ".oxlintrc.assertions.jsonc"
 export const unsafeAssertFile = "packages/foundation/typing/unsafe-assert/src/unsafeAssert.ts"
 /** Approved library typing gaps, each exact reason counted within its source file. */
 export const unsafeAssertionsLedger = ledgerShard("unsafe-asserts")
-const UnsafeLedger = S.fromJsonString(S.Record(S.String, S.Record(S.String, S.Int.check(S.isGreaterThanOrEqualTo(1)))))
+
+/** A number of calls an approval holds: one at least, since a reason at none comes off. */
+const UnsafeCount = S.Int.check(S.isGreaterThanOrEqualTo(1))
+
+/** What an approval is: its count alone, or its count with the decision that let it in. */
+const UnsafeApprovalKind = LiteralKit(["counted", "decided"])
+
+/** An approval written as its count alone. */
+class Counted extends S.Opaque<Counted, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("counted").pipe(S.annotateKey({ description: "An approval that is its count alone" })),
+    count: UnsafeCount.pipe(S.annotateKey({ description: "The calls with this reason the file holds" }))
+  }).pipe($I.annoteSchema("CountedApproval", { description: "An unsafe-assert approval written as its count" }))
+) {}
+
+/** An approval with the decision file, from the root, that let it in. */
+class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("decided").pipe(S.annotateKey({ description: "An approval that names its decision" })),
+    count: UnsafeCount.pipe(S.annotateKey({ description: "The calls with this reason the file holds" })),
+    decision: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The decision file that let the approval in, from the root" })
+    )
+  }).pipe(
+    $I.annoteSchema("DecidedApproval", { description: "An unsafe-assert approval with the decision that gave it" })
+  )
+) {}
+
+/** A decided approval as its part writes it: its count and its decision, with no kind. */
+class DecidedWritten extends S.Opaque<DecidedWritten, { readonly brand: unique symbol }>()(
+  S.Struct({
+    count: UnsafeCount.pipe(S.annotateKey({ description: "The calls with this reason the file holds" })),
+    decision: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The decision file that let the approval in, from the root" })
+    )
+  }).pipe($I.annoteSchema("DecidedApprovalWritten", { description: "A decided approval as its part writes it" }))
+) {}
+
+/**
+ * One approval of a reason: written as its count alone, or as `{ "count": n, "decision": "<file>" }`, so every part
+ * written before an approval could name its decision reads as it did; decoded into its kind.
+ */
+const UnsafeApproval = UnsafeApprovalKind.mapMembers(() =>
+  Tuple.make(
+    UnsafeCount.pipe(
+      S.decodeTo(
+        Counted,
+        SchemaTransformation.transform({
+          decode: (count) => ({ kind: "counted", count }),
+          encode: (approval) => approval.count
+        })
+      ),
+      S.annotateKey({ description: "An approval's count, written as the number alone" })
+    ),
+    DecidedWritten.pipe(
+      S.decodeTo(
+        Decided,
+        SchemaTransformation.transform({
+          decode: (line) => ({ kind: "decided", count: line.count, decision: line.decision }),
+          encode: (approval) => DecidedWritten.make({ count: approval.count, decision: approval.decision })
+        })
+      ),
+      S.annotateKey({ description: "An approval's count with the decision that let it in" })
+    )
+  )
+).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annoteSchema("UnsafeApproval", {
+    description: "An unsafe-assert approval: its count, or its count with the decision that let it in"
+  })
+)
+type UnsafeApproval = typeof UnsafeApproval.Type
+
+/** One part of the unsafe-asserts ledger: file, then exact reason, then its approval. */
+const UnsafeLedger = S.fromJsonString(S.Record(S.String, S.Record(S.String, UnsafeApproval)))
+
+/** What one part of the unsafe-asserts ledger holds, in words. */
+const unsafeLedgerWhat =
+  'file -> string-literal reason -> positive count, or { "count": n, "decision": "<an answered decision file, from the root>" }'
+
+/** Where a decision that lets an approval in sits: the root's `decisions/`, a packet's or a goal's. */
+const ApprovingDecisionPath = S.String.check(
+  S.isPattern(/^(?:(?:explorations|goals)\/[^/.][^/]*\/)?decisions\/[^/]+\.md$/, {
+    expected: "a file of decisions/, explorations/<packet>/decisions/ or goals/<goal>/decisions/"
+  })
+).pipe(
+  $I.annoteSchema("ApprovingDecisionPath", {
+    description: "A decision file an unsafe-assert approval may name, from the root"
+  })
+)
+const isApprovingDecisionPath = S.is(ApprovingDecisionPath)
+
+/**
+ * What the decision an approval names says of it, read only for an approval that is new against the base or raises
+ * its count there: none named, a file outside a decisions folder, nothing in the tree, something git's index holds no
+ * entry for (never added, or a folder), a file git holds unmerged (a conflict not yet settled), a link git tracks, a
+ * file that is not a decision, a decision open or superseded, an answered one whose text lacks the entry's path or
+ * its reason (`path` and `reason` say which it holds), or an answered one that holds both.
+ */
+type DecisionStanding = Data.TaggedEnum<{
+  readonly Unnamed: {}
+  readonly Outside: { readonly decision: string }
+  readonly Missing: { readonly decision: string }
+  readonly Untracked: { readonly decision: string }
+  readonly Unmerged: { readonly decision: string }
+  readonly Linked: { readonly decision: string }
+  readonly NotDecision: { readonly decision: string }
+  readonly Unanswered: { readonly decision: string; readonly state: DecisionState }
+  readonly Unbound: { readonly decision: string; readonly path: boolean; readonly reason: boolean }
+  readonly Answered: {}
+}>
+
+/** The constructors and matcher of `DecisionStanding`. */
+const DecisionStanding = Data.taggedEnum<DecisionStanding>()
 
 /**
  * A specifier that names the unsafe-assert module: the package, a path through its folder, or its file, TypeScript's
@@ -650,11 +798,218 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
 })
 
 /** The unsafe approvals as a part of their ledger holds them. */
-type UnsafeApprovals = Readonly<Record<string, Readonly<Record<string, number>>>>
+type UnsafeApprovals = Readonly<Record<string, Readonly<Record<string, UnsafeApproval>>>>
 
-const decodeUnsafe = (text: string): O.Option<UnsafeApprovals> => S.decodeOption(UnsafeLedger)(text)
+const decodeUnsafe = (text: string): O.Option<UnsafeApprovals> =>
+  S.decodeOption(UnsafeLedger, { onExcessProperty: "error" })(text)
 
-/** Each approval added or raised since the base, every part of the ledger there joined (`joinedAt`). */
+/** Each reason of an approval with its count. */
+const countsOf = (reasons: Readonly<Record<string, UnsafeApproval>>): Readonly<Record<string, number>> =>
+  R.map(reasons, (approval) => approval.count)
+
+/** The modes git gives a file of text in its index; a link is 120000 and a submodule 160000. */
+const indexFileModes: ReadonlyArray<string> = ["100644", "100755"]
+
+/**
+ * A text in Unicode's composed form (NFC), with every run of whitespace as JavaScript's `\s` reads it made one space:
+ * spaces, tabs, line breaks, the non-breaking space (U+00A0), the line and paragraph separators (U+2028, U+2029), the
+ * byte-order mark (U+FEFF) and the other Unicode spaces. Nothing else changes: no case folded, no punctuation, backtick
+ * or typographic quote taken out or swapped, and a space is never removed, so "a b" stays apart from "ab". A decision
+ * is wrapped near 120 columns, a list item's wrapped line is indented two spaces, and an editor may put a non-breaking
+ * space or a decomposed accent in, so a reason may be written any of those ways there.
+ */
+const collapsedSpace = (text: string): string => Str.replace(/\s+/gu, " ")(Str.normalize("NFC")(text))
+
+/** Whether `text`, its whitespace collapsed, contains `phrase`, its whitespace collapsed the same way. */
+const holdsWords: {
+  (phrase: string): (text: string) => boolean
+  (text: string, phrase: string): boolean
+} = dual(2, (text: string, phrase: string): boolean => Str.includes(collapsedSpace(phrase))(collapsedSpace(text)))
+
+/**
+ * The mark left where an HTML comment was: the object replacement character (U+FFFC), which no path and no reason
+ * holds. It is no space, so the words on a comment's two sides are never read joined or as two words a space apart,
+ * and it carries a path on, so a comment right against a path never closes it.
+ */
+const commentMark = "\uFFFC"
+
+/**
+ * A text with the mark in place of each HTML comment: `<!--` to its `-->` or `--!>`, or to the text's end when it is
+ * never closed, and `<!-->` and `<!--->`, which HTML reads as empty comments. The law does not tell prose, where the
+ * page shows nothing of a comment, from code, where it shows the comment as written: in both, what the comment holds
+ * is not read and nothing is read across it.
+ */
+const uncommented = Str.replace(/<!--(?:-?>|[\s\S]*?(?:--!?>|$))/gu, commentMark)
+
+/**
+ * What carries a path on, but `.`: a letter, a mark or a digit of any script, an invisible format character (a
+ * zero-width space, a soft hyphen: the page shows nothing between it and the path), a comment's mark, `_`, `/` or
+ * `-`.
+ */
+const pathCharacters = String.raw`\p{L}\p{M}\p{N}\p{Cf}${commentMark}_/-`
+
+/** What, just before a path, makes it part of a longer one: one of those, or a `.`. */
+const carriesPathOn = `[.${pathCharacters}]`
+
+/**
+ * What, just after a path, carries it on: one of those, or a `.` before one of them, so a sentence's full stop closes
+ * the path while a longer extension does not.
+ */
+const goesOnAfter = String.raw`[${pathCharacters}]|\.[${pathCharacters}]`
+
+/** A text with each character a regular expression reads as syntax escaped, as the `u` flag allows and no other. */
+const literally = Str.replace(/[\\^$.*+?()[\]{}|/]/gu, "\\$&")
+
+/**
+ * Whether `text` names `path` whole somewhere: at a place with nothing just before it that carries the path on (a
+ * letter, mark or digit of any script, a format character, a comment's mark, `_`, `.`, `/` or `-`) and nothing just
+ * after it that does (the same but `.`, or a `.` before one of them), so a backtick, a quote, a space, a
+ * comma, a colon, a sentence's full stop or the text's end may close it, while a file is not named by a longer name
+ * that starts with it, nor a path by a longer path that ends with it. Every place is tried, places that overlap
+ * included, by one regular expression made from the path as literal text, read once over the text. An empty path
+ * names nothing. Both sides are read as `holdsWords` reads them.
+ */
+export const holdsPath: {
+  (path: string): (text: string) => boolean
+  (text: string, path: string): boolean
+} = dual(2, (text: string, path: string): boolean => {
+  const name = collapsedSpace(path)
+  if (Str.isEmpty(name)) return false
+  const whole = new RegExp(`(?<!${carriesPathOn})${literally(name)}(?!${goesOnAfter})`, "u")
+  return whole.test(collapsedSpace(text))
+})
+
+/**
+ * What the decision `approval` names says of it: the file's place, then the stage-0 entry git's index holds at that
+ * path exactly, its frontmatter, read from that entry with the reader `decisions list` uses, and its text, its HTML
+ * comments taken out with a mark in their place (`uncommented`),
+ * which must name `file` whole (the ledger's key, from the root: the entry's path now; `holdsPath`) and contain
+ * `reason` word for word, whitespace and Unicode form apart (`holdsWords`). A decision
+ * comes in as git's index holds it, since CI reads only what is committed: a file never added, a folder, a link or a
+ * file with only the stages of a conflict is no decision here, even when what the working tree holds reads as one. A
+ * file git ignores counts once it is added by force, since the index then holds it.
+ */
+const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* ({
+  approval,
+  file,
+  reason
+}: {
+  readonly approval: UnsafeApproval
+  readonly file: string
+  readonly reason: string
+}): Effect.fn.Return<DecisionStanding, RepoError, Repo> {
+  const repo = yield* Repo
+  if (UnsafeApproval.guards.counted(approval)) return DecisionStanding.Unnamed()
+  const { decision } = approval
+  if (!isApprovingDecisionPath(decision)) return DecisionStanding.Outside({ decision })
+  const listed = yield* repo.run("git", ["--literal-pathspecs", "ls-files", "-z", "-s", "--", decision], {
+    cwd: repo.root
+  })
+  const entries = listed.code === 0 ? yield* readEntries(listed.stdout) : []
+  // Each entry is "<mode> <object> <stage>\t<path>", split at its first tab, since a path may hold one; a folder's
+  // files are listed under it, never at its own path.
+  const atPath = A.filterMap(entries, (one) => {
+    const tab = Str.indexOf("\t")(one)
+    if (O.isNone(tab) || Str.slice(tab.value + 1)(one) !== decision) return Result.failVoid
+    const [mode = "", object = "", stage = ""] = Str.split(" ")(Str.slice(0, tab.value)(one))
+    return Result.succeed({ mode, object, stage })
+  })
+  // Only a stage-0 entry is the file as git will commit it; stages 1 to 3 are the sides of a conflict not yet settled.
+  const entry = A.findFirst(atPath, (one) => one.stage === "0")
+  if (O.isNone(entry)) {
+    if (A.isReadonlyArrayNonEmpty(atPath)) return DecisionStanding.Unmerged({ decision })
+    const there = yield* repo.exists(repo.join(repo.root, decision))
+    return there ? DecisionStanding.Untracked({ decision }) : DecisionStanding.Missing({ decision })
+  }
+  const { mode, object } = entry.value
+  if (!A.contains(indexFileModes, mode)) return DecisionStanding.Linked({ decision })
+  const shown = yield* repo.run("git", ["cat-file", "blob", object], { cwd: repo.root })
+  if (shown.code !== 0) return DecisionStanding.Untracked({ decision })
+  const text = shown.stdout
+  const read = O.filter(decisionOf({ file: decision, text }), () => O.contains(field("type")(text), "Decision"))
+  if (O.isNone(read)) return DecisionStanding.NotDecision({ decision })
+  const { state } = read.value
+  if (state !== "answered") return DecisionStanding.Unanswered({ decision, state })
+  const seen = uncommented(text)
+  const path = holdsPath(seen, file)
+  const said = holdsWords(seen, reason)
+  return path && said ? DecisionStanding.Answered() : DecisionStanding.Unbound({ decision, path, reason: said })
+})
+
+/**
+ * Why an approval that is new against the base, or raised there, is refused: what is wrong with the decision it
+ * names, and the line to write, or what to add to the decision; none when it names an answered decision that holds
+ * the entry's path and reason.
+ */
+const approvalRefusal = (input: {
+  readonly file: string
+  readonly reason: string
+  readonly was: number
+  readonly count: number
+  readonly standing: DecisionStanding
+}): O.Option<string> => {
+  const { count, file, reason, was } = input
+  const change =
+    was === 0 ? "is a new approval against base" : `raises its approval from ${was} to ${count} against base`
+  const head = `${file} unsafeAssert reason ${reason} ${change}`
+  const write = `A new or raised approval comes in only with Benjamin's answered decision: write it as { "count": ${count}, "decision": "<that decision file, from the root>" }`
+  const asStaged = "the law reads the file as staged, so git add it after an edit"
+  return DecisionStanding.$match(input.standing, {
+    Answered: () => O.none(),
+    Unnamed: () => O.some(`${head} and names no decision. ${write}`),
+    Outside: ({ decision }) => {
+      const rooted =
+        Str.startsWith("./")(decision) || Str.startsWith("/")(decision)
+          ? ": write it from the repository's root, with no ./ or leading /"
+          : ""
+      return O.some(
+        `${head} and names ${decision}, which is not in a decisions folder (decisions/, explorations/<packet>/decisions/ or goals/<goal>/decisions/)${rooted}. ${write}`
+      )
+    },
+    Missing: ({ decision }) => O.some(`${head} and names ${decision}, which is not in the tree. ${write}`),
+    Untracked: ({ decision }) =>
+      O.some(
+        `${head} and names ${decision}, which is not a file git tracks (a decision comes in committed: git add it). ${write}`
+      ),
+    Unmerged: ({ decision }) =>
+      O.some(
+        `${head} and names ${decision}, which git holds unmerged, a conflict not yet settled: settle it and git add it. ${write}`
+      ),
+    Linked: ({ decision }) => O.some(`${head} and names ${decision}, which git holds as a link, not a file. ${write}`),
+    NotDecision: ({ decision }) =>
+      O.some(
+        `${head} and names ${decision}, whose frontmatter is not a decision's (type: Decision, a title, a date and a state); ${asStaged}. ${write}`
+      ),
+    Unanswered: ({ decision, state }) =>
+      O.some(`${head} and names ${decision}, whose state is ${state}, not answered; ${asStaged}. ${write}`),
+    Unbound: ({ decision, path, reason: said }) => {
+      const lacks =
+        !path && !said
+          ? `holds neither the path ${file} nor the reason`
+          : path
+            ? "does not hold the reason word for word"
+            : `does not hold the path ${file}`
+      const add =
+        !path && !said
+          ? `the path ${file} and the reason, word for word`
+          : path
+            ? "the reason, word for word"
+            : `the path ${file}`
+      const reading = said
+        ? "an HTML comment is not read"
+        : "a line break or an indent there counts as one space, and an HTML comment is not read"
+      return O.some(
+        `${head} and names ${decision}, answered, whose text ${lacks}. Add to ${decision}: ${add} (${reading}); ${asStaged}`
+      )
+    }
+  })
+}
+
+/**
+ * Each approval added or raised since the base, every part of the ledger there joined (`joinedAt`), that names no
+ * answered decision. An approval at or below its count there passes in either form, and its `decision` is not read.
+ * A base with no part anywhere holds none, so every entry is new against it.
+ */
 const unsafeBaseProblems = Effect.fn("Assertions.unsafeBaseProblems")(function* ({
   base,
   ledger
@@ -667,16 +1022,17 @@ const unsafeBaseProblems = Effect.fn("Assertions.unsafeBaseProblems")(function* 
   if (atBaseIs.NoBase(base)) return problems
   const joined = yield* joinedAt(decodeUnsafe)({ commit: base.commit, shard: unsafeAssertionsLedger })
   if (Result.isFailure(joined)) return A.append(problems, joined.failure)
-  if (O.isNone(joined.success)) return problems
-  const before = joined.success.value
+  // A base with no part anywhere holds no approval, so each entry is new there and needs its decision.
+  const before = O.getOrElse(joined.success, (): UnsafeApprovals => ({}))
   for (const [file, reasons] of R.toEntries(ledger)) {
     const was = O.getOrElse(R.get(base.renamed, file), () => file)
-    const held = O.getOrElse(R.get(before, was), () => ({}))
-    for (const [reason, count] of R.toEntries(reasons)) {
-      if (count > O.getOrElse(R.get(held, reason), () => 0))
-        problems.push(
-          `${file} unsafeAssert reason ${reason} adds an approval or raises its count against base: approvals only decrease`
-        )
+    const held = countsOf(O.getOrElse(R.get(before, was), () => ({})))
+    for (const [reason, approval] of R.toEntries(reasons)) {
+      const wasCount = O.getOrElse(R.get(held, reason), () => 0)
+      if (approval.count <= wasCount) continue
+      const standing = yield* decisionStandingOf({ approval, file, reason })
+      const refusal = approvalRefusal({ file, reason, was: wasCount, count: approval.count, standing })
+      if (O.isSome(refusal)) problems.push(refusal.value)
     }
   }
   return problems
@@ -705,14 +1061,17 @@ const unsafeCallCounts = ({
   return { counts, invalid }
 }
 
-/** Holds each exact reason against source and the base ledger; approvals cannot grow in the same change. */
+/**
+ * Holds each exact reason against source and the base ledger; an approval grows in the same change only with the
+ * answered decision it names.
+ */
 const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(function* (
   files: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const parts = yield* ledgerPartsIn({ root: repo.root, shard: unsafeAssertionsLedger })
   const decoded = Result.flatMap(parts, (found) =>
-    joinParts({ decode: decodeUnsafe, what: "file -> string-literal reason -> positive count" })({
+    joinParts({ decode: decodeUnsafe, what: unsafeLedgerWhat })({
       shard: unsafeAssertionsLedger,
       ...found
     })
@@ -733,7 +1092,7 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
   if (total >= 15) problems.push(`unsafeAssert has ${total} calls: fewer than 15 are allowed`)
   for (const file of A.dedupe(A.appendAll(R.keys(actual), R.keys(ledger)))) {
     const now = O.getOrElse(R.get(actual, file), () => ({}))
-    const approved = O.getOrElse(R.get(ledger, file), () => ({}))
+    const approved = countsOf(O.getOrElse(R.get(ledger, file), () => ({})))
     if (R.size(approved) === 0 && R.has(ledger, file)) problems.push(`${file} has an empty unsafe approval: remove it`)
     for (const reason of A.dedupe(A.appendAll(R.keys(now), R.keys(approved)))) {
       const count = O.getOrElse(R.get(now, reason), () => 0)
