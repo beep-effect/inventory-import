@@ -67,11 +67,19 @@ The 582 citations in code and an address for a ruling inside a frozen log are la
 
 ## Open, Benjamin's
 
-Deferred by [the brief matches](../../explorations/knowledge-format/decisions/2026-12-03-the-brief-matches.md),
-each asked when its step is reached: what happens to the frozen log whose frontmatter does not parse (step 2);
-whether our statuses change for OKF 0.3's three (step 3); which of the 27 types stay and what each carries
-(step 4); which exploration each of the three carried goals names (step 6); what a root product decision may
-decide and whether it must say so (step 8).
+Answered on 2026-12-03 as the goal began: the frozen log whose frontmatter does not parse has its description
+quoted and its hash re-pinned in step 2
+([decision](../../explorations/knowledge-format/decisions/2026-12-03-the-frozen-log-is-quoted-and-re-pinned.md));
+our statuses stay under OKF 0.3
+([decision](../../explorations/knowledge-format/decisions/2026-12-03-our-statuses-stay-as-they-are.md), step 3);
+each of the three carried goals says `from: explorations/ideal-architecture`
+([decision](../../explorations/knowledge-format/decisions/2026-12-03-a-carried-goal-names-ideal-architecture.md),
+step 6); `decides:` names a goal, a step or a packet and a product decision may leave it out
+([decision](../../explorations/knowledge-format/decisions/2026-12-03-what-a-decision-may-decide.md), step 8).
+
+Still deferred, each asked when its step is reached: which of the 27 types stay and what each carries (step 4);
+whether the product decisions that link a goal are given `decides:` by a command (step 8, once it prints the
+count).
 
 ## Decisions
 
