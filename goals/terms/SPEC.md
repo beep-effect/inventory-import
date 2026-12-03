@@ -41,7 +41,7 @@ its own packet. No SKOS or other RDF is generated. No single table or module hol
 - [x] The working words Benjamin accepted are term files, each with the sentence he accepted.
 - [ ] `docs/glossary.md` is generated from the term files and refused by `bun run beep docs check` when out of date;
       every word and every "Mistake" of the page as it was on `main` is in the generated one.
-- [ ] A term that names an entry of the ERP vocabulary that does not exist fails the check, and such a term has no
+- [x] A term that names an entry of the ERP vocabulary that does not exist fails the check, and such a term has no
       definition of its own.
 - [ ] A document's link to a term that does not exist fails the check, and
       `bun run beep docs links terms/<slug>` prints the documents that point at a term.
