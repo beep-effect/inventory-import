@@ -163,7 +163,8 @@ key.
 Not Effect's, where every file outside `internal/` is public. Here: in a library whose keys are all exact, a file
 under `src/` that no key opens is under `internal/`
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-what-an-exact-key-library-does-not-export-lives-under-internal.md)).
-A file something outside the package uses gets a key instead. The rule does not bind a program, where nothing is
+A file something outside the package uses gets a key instead, and so does a metrics file, which is public
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-metrics-file-is-public-and-has-a-key.md)). The rule does not bind a program, where nothing is
 imported, nor a pattern-key package, where the surface is decided by kind (below). Check: `laws internals`, rule
 `unexported-public`, read for an exact-key library.
 
