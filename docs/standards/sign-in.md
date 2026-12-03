@@ -24,7 +24,7 @@ page, where nobody has an account yet. How it is wired is in [sign-in](../auth.m
 - **A signed-in start in development, and one-click test accounts**, so nobody running the app has to sign up.
   Check: from a fresh `bun install && bun run dev`, the app opens on Import signed in as the first test account,
   through a real session cookie; the user menu signs in as another account in one click; after a sign-out the
-  sign-in page offers each account in one click; `bun run preview` shows the sign-in page.
+  sign-in page offers each account in one click; `bun run start` shows the sign-in page.
 
 ## Its security settings
 
@@ -34,7 +34,7 @@ page, where nobody has an account yet. How it is wired is in [sign-in](../auth.m
 - **Sessions**: expiry and refresh set on purpose; a revoked session ends at once. Check: sign out in one tab; the
   next request in another tab is refused.
 - **Secure cookies** in production (`__Secure-` prefix, `Secure`, `HttpOnly`). Check: `Set-Cookie` under
-  `bun run preview`.
+  `bun run start`.
 - **Rate limits** on sign-in and sign-up, stored where every isolate sees them. Check: eleven bad sign-ins in a minute
   end in `429`.
 - **CSRF protection and origin checks** on every mutation and sign-in endpoint, and **trusted origins** set from

@@ -205,6 +205,36 @@ const here = () => `${window.location.pathname}${window.location.search}`
 
 describe("the page's start", () => {
   it.effect(
+    "leaves the session headers empty for preload reuse and sends the zone and selected preview on API reads",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* loadAs({ ...pageStart() }, nobody)
+      const http = yield* Effect.promise(() => import("../../src/web/lib/OfThisPage.rules.ts"))
+      const request = yield* Effect.promise(() => import("effect/http/HttpClientRequest"))
+      const headers = http.withReaderHeaders(request.get("/api/v1/imports/open")).pipe(
+        Effect.provideService(AtomRegistry.AtomRegistry, t.registry),
+        Effect.map((sent) => sent.headers)
+      )
+      expect(A.map(t.page.asked, (request) => request.headers)).toEqual([{}])
+      t.registry.set(t.session.readerLanguage, "en-XA")
+      const preview = yield* headers
+      expect(preview["x-reader-time-zone"]).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
+      expect(preview["x-reader-preview"]).toBe("en-XA")
+      t.registry.set(t.session.readerLanguage, "es")
+      expect((yield* headers)["x-reader-preview"]).toBeUndefined()
+    })
+  )
+
+  it.effect(
+    "keeps the current language when a session refresh omits Content-Language",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* load({ ...pageStart() })
+      t.registry.set(t.session.readerLanguage, "es")
+      answerAt(t.page, 0, nobody, 200)
+      yield* AtomRegistry.getResult(t.registry, t.session.session).pipe(Effect.orDie)
+      expect(t.registry.get(t.session.readerLanguage)).toBe("es")
+    })
+  )
+  it.effect(
     "holds this tab's lock with nobody signed in",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs({ ...pageStart() }, nobody)
@@ -548,14 +578,13 @@ describe("what is typed, chosen or open", () => {
     "is one member's: kept when the same member is asked again, and gone in another organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
-      const [addPerson, activity, upload, uploading, assistant, machine] = yield* Effect.all(
+      const [addPerson, activity, uploading, assistant, machine] = yield* Effect.all(
         [
           Effect.promise(() => import("@inventory/access-web/People/People.atoms")),
           Effect.promise(() => import("../../src/web/pages/ActivityPage.screen.tsx")),
-          Effect.promise(() => import("@inventory/catalog-web/UploadStep")),
-          Effect.promise(() => import("@inventory/catalog-web/Upload")),
+          Effect.promise(() => import("@inventory/catalog-web/Upload/Upload.atoms")),
           Effect.promise(() => import("@inventory/catalog-web/Assistant/TableAssistant.atoms")),
-          Effect.promise(() => import("@inventory/catalog-web/UploadMachine"))
+          Effect.promise(() => import("@inventory/catalog-web/Upload/Upload.state"))
         ],
         { concurrency: "unbounded" }
       )
@@ -572,7 +601,7 @@ describe("what is typed, chosen or open", () => {
       const states = [
         held(addPerson.addOpen, true),
         held(activity.chosenView, O.some("events" as const)),
-        held(upload.uploadProblem, O.some("items.csv is no longer kept in this browser.")),
+        held(uploading.uploadProblem, O.some("items.csv is no longer kept in this browser.")),
         held(assistant.assistantOf("Items"), { open: true, prompt: "Only oak" }),
         held(
           uploading.uploadState,

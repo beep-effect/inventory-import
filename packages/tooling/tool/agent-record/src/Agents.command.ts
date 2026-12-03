@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -29,7 +30,8 @@ import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
-import { redactorKeepsAll } from "./Redaction.service.ts"
+import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
+import { enrollCommand, sendCommand } from "./Transfer.command.ts"
 
 /** The folders the record uses on this machine, each from its flag or from the home folder. */
 const folders = Effect.fn("agents.folders")(function* (given: {
@@ -86,22 +88,28 @@ export const agentsCaptureCommand = Command.make(
   },
   Effect.fnUntraced(function* (args): Effect.fn.Return<
     void,
-    Config.ConfigError | CaptureStopped | EnrollmentUnreadable | LedgerUnreadable | OutboxUnwritable,
+    | Config.ConfigError
+    | ConfigProvider.SourceError
+    | CaptureStopped
+    | EnrollmentUnreadable
+    | LedgerUnreadable
+    | OutboxUnwritable,
     FileSystem.FileSystem | Path.Path | Digest.Digest
   > {
     const where = yield* folders(args)
     const enrollment = yield* readEnrollment(where.enrollment)
     const reader = yield* makeClaudeCodeReader({ projects: where.projects, enrollment })
+    const secrets = yield* machineSecrets
     const summary = yield* capture({ enrollment, data: where.data }).pipe(
       Effect.provideService(SourceReader, reader),
-      Effect.provideService(Redactor, redactorKeepsAll),
+      Effect.provideService(Redactor, makeRedactor({ machineSecrets: secrets })),
       Effect.catchTag("SourceUnreadable", (error) => Effect.fail(CaptureStopped.make({ reason: error.message })))
     )
     yield* Console.log(captureSentence(summary))
   })
 ).pipe(
   Command.withDescription(
-    "Capture the enrolled repositories' Claude Code sessions, sub-agent and workflow files included, into the local outbox, with a receipt for each source. Nothing leaves the machine"
+    "Capture the enrolled repositories' Claude Code sessions, sub-agent and workflow files included, into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine"
   ),
   examples([
     { does: "Captures what is new since the last run into ~/.local/share/agent-record/outbox" },
@@ -114,9 +122,14 @@ export const agentsCaptureCommand = Command.make(
 
 /** The agent record's CLI, `bun run beep agents`. */
 export const agentsCommand = Command.make("agents").pipe(
-  Command.withDescription("The coding-agent record: each harness's own session files, kept on the machine"),
+  Command.withDescription("Capture, enroll and send the coding-agent record"),
   example({ words: "--help", does: "Lists the agents commands" }),
   Command.withSubcommands(
-    A.make(agentsCaptureCommand, helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door }))
+    A.make(
+      agentsCaptureCommand,
+      enrollCommand,
+      sendCommand,
+      helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })
+    )
   )
 )

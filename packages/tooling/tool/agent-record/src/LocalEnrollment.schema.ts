@@ -46,6 +46,7 @@ export declare namespace EnrolledRepository {
  */
 export class LocalEnrollment extends S.Opaque<LocalEnrollment, { readonly brand: unique symbol }>()(
   S.Struct({
+    worker: S.optionalKey(S.NonEmptyString).pipe(S.annotateKey({ description: "The origin of the ingest Worker" })),
     person: GitHubLogin.pipe(S.annotateKey({ description: "The person the machine sends as" })),
     machine: MachineName.pipe(S.annotateKey({ description: "The machine" })),
     repositories: S.NonEmptyArray(EnrolledRepository).pipe(
@@ -57,6 +58,7 @@ export class LocalEnrollment extends S.Opaque<LocalEnrollment, { readonly brand:
 /** `LocalEnrollment` on the wire. */
 export declare namespace LocalEnrollment {
   export interface Encoded {
+    readonly worker?: string
     readonly person: string
     readonly machine: string
     readonly repositories: A.NonEmptyReadonlyArray<EnrolledRepository.Encoded>

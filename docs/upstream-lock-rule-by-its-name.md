@@ -1,5 +1,5 @@
 ---
-type: Upstream Note
+type: Note
 title: "For the authors of @alchemy.run/domain: let a lock follow a rule's name to its declaration"
 description: The text of a report for upstream with the repository's fourth patch, to the lock of Verify. What a lock keeps today for a rule an aggregate lists by name, what the patch makes it keep, what it still does not follow, and how the patch was tested.
 tags: [tooling, dependencies, patches, verify]

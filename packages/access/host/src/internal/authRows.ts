@@ -48,7 +48,8 @@ export class OrganizationRow extends S.Opaque<OrganizationRow, { readonly brand:
     slug: S.String.pipe(S.annotateKey({ description: "The plugin's slug, unique across organizations" })),
     logo: optionalText("The plugin's logo address, or none"),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the organization was made" })),
-    metadata: optionalText("The plugin's metadata as JSON text, or none")
+    metadata: optionalText("The plugin's metadata as JSON text, or none"),
+    defaultLanguage: optionalText("The language its people read in when they have chosen none, or none")
   }).pipe($I.annoteSchema("OrganizationRow", { description: "One organization row as D1 stores it" }))
 ) {}
 
@@ -65,6 +66,7 @@ export declare namespace OrganizationRow {
     readonly logo: string | null
     readonly createdAt: D1Instant.Encoded
     readonly metadata: string | null
+    readonly defaultLanguage: string | null
   }
 }
 
@@ -118,7 +120,9 @@ export class UserRow extends S.Opaque<UserRow, { readonly brand: unique symbol }
     emailVerified: S.BooleanFromBit.pipe(S.annotateKey({ description: "Whether the email was verified, 1 or 0" })),
     image: optionalText("The account's picture address, or none"),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the account was made" })),
-    updatedAt: D1Instant.pipe(S.annotateKey({ description: "When the account last changed" }))
+    updatedAt: D1Instant.pipe(S.annotateKey({ description: "When the account last changed" })),
+    language: optionalText("The language the person chose to read in, or none"),
+    timeZone: optionalText("The named time zone the person's dates are shown in, or none")
   }).pipe($I.annoteSchema("UserRow", { description: "One user row as D1 stores it" }))
 ) {}
 
@@ -136,6 +140,8 @@ export declare namespace UserRow {
     readonly image: string | null
     readonly createdAt: D1Instant.Encoded
     readonly updatedAt: D1Instant.Encoded
+    readonly language: string | null
+    readonly timeZone: string | null
   }
 }
 

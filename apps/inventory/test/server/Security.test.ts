@@ -262,7 +262,7 @@ layer(App)("the API over HTTP", (it) => {
         path: "/api/v1/openapi.json"
       })
       expect(document.status).toBe(200)
-      expect(document.json).toMatchObject({ info: { title: "Items API", version: "1.0.0" } })
+      expect(document.json).toMatchObject({ info: { title: "Items API", version: "1.1.0" } })
       // A schema description, a field description and a key description each reach the document.
       expect(document.text).toContain("An item as stored for one organization")
       expect(document.text).toContain("Data rows the pieces will carry in all")

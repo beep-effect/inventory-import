@@ -359,6 +359,7 @@
       ],
       "outputs": []
     },
+    "direction-classes:check": { "cache": false },
     "docs:check": {
       "dependsOn": ["transit"],
       "inputs": [
@@ -567,6 +568,7 @@
       ],
       "outputs": []
     },
+    "locale-format:check": { "cache": false },
     // bun.lock says what every package.json asks for, so a fresh `bun install` changes nothing (`beep deps
     // lockfile`). A copy of the manifests, and the patches and `file:` packages they name, is resolved again from
     // bun's cache, never the network, and compared with bun.lock byte for byte; the working tree is never written.
@@ -806,6 +808,7 @@
       ],
       "outputs": []
     },
+    "plural-helpers:check": { "cache": false },
     // No home path or private folder is named in the scratchpad (`beep laws private-paths`): every file in it.
     "private-paths:check": {
       "dependsOn": ["transit"],
@@ -957,6 +960,7 @@
       ],
       "outputs": []
     },
+    "schema-messages:check": { "cache": false },
     // Every exported schema exports its types under its own name (`beep laws schema-types`).
     "schema-types:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.

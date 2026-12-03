@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@beep/browser": "workspace:*",
+    "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "effect": "catalog:",

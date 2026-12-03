@@ -139,13 +139,14 @@ it.live(
     expect(exports.length).toBe(3)
     // The first span of each is its request's own server span ("GET"), then the middleware and the handler.
     expect(A.map(exports, (one) => A.take(one.spans, 3))).toEqual([
-      ["GET", "SameOrigin.check", "Identity.provide"],
-      ["GET", "SameOrigin.check", "Identity.provide"],
-      ["GET", "SameOrigin.check", "Identity.provide"]
+      ["GET", "SameOrigin.check", "ReaderMiddleware.provide"],
+      ["GET", "SameOrigin.check", "ReaderMiddleware.provide"],
+      ["GET", "SameOrigin.check", "ReaderMiddleware.provide"]
     ])
     const [first, second] = exports
     assertDefined(first)
     assertDefined(second)
+    expect(first.spans).toContain("Identity.provide")
     expect(first.spans).toContain("identity.me")
     expect(second.spans).toContain("Activities.recent")
     expect(second.spans).not.toContain("identity.me")

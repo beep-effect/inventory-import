@@ -13,7 +13,7 @@ reach: kit
   content security policy with no inline script and no outside origin, HSTS in production, `X-Content-Type-Options:
   nosniff`, `X-Frame-Options: DENY` with `frame-ancestors 'none'`, a strict `Referrer-Policy`, same-origin
   `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy`, and `Cross-Origin-Embedder-Policy: require-corp`.
-  Check: `curl -sI` on `/` and on `/api/...` under `bun run preview` shows each one.
+  Check: `curl -sI` on `/` and on `/api/...` under `bun run start` shows each one.
 - **No cross-origin access**: the API sends no `Access-Control-Allow-Origin`, so another site's script cannot read
   it. Check: a request with `Origin: https://example.org` gets no such header back.
 - **No redirect to anywhere but our own pages**: a return address is checked against our own origin, and plain HTTP
@@ -30,7 +30,7 @@ reach: kit
   and no commit holds one. Check: `bun run check` runs the key scan over every file git would commit
   (`bun run beep laws keys`).
 - **Cookies are `HttpOnly`, `Secure` in production and `SameSite=Lax` at least**, so no script reads a session.
-  Check: the `Set-Cookie` header under `bun run preview`.
+  Check: the `Set-Cookie` header under `bun run start`.
 - **Every write checks the role on the server and that the request came from our own pages** (`requireRole`, and the
   browser's `Sec-Fetch-Site` or `Origin`). Check: a write as a viewer is refused, and so is one sent from another
   origin.

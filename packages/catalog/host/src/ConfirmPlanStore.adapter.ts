@@ -17,7 +17,6 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type { Pending } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -28,31 +27,14 @@ import {
   ExpiringConfirmPlan
 } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
-import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { jsonPieces, piece } from "./internal/pieces.ts"
+import type { PieceSchemas } from "./internal/confirmPlanPieces.ts"
+import { PieceKind, piecePayloads, pieceSchemas } from "./internal/confirmPlanPieces.ts"
+import { jsonPieces } from "./internal/pieces.ts"
 import { storageRefused } from "./internal/storage.ts"
-
-const PieceKind = LiteralKit(["rows", "replacements"])
-type PieceKind = typeof PieceKind.Type
-
-// The plan pieces store each row's optional author in its JSON representation.
-const rowCodec = S.toCodecJson(PlannedRow)
-const replacementCodec = S.revealCodec(StagedReplacement)
-type PieceSchemas = {
-  readonly [PieceKind.Enum.rows]: typeof rowCodec
-  readonly [PieceKind.Enum.replacements]: typeof replacementCodec
-}
-const pieceSchemas: {
-  readonly [K in PieceKind]: S.Codec<PieceSchemas[K]["Type"], PieceSchemas[K]["Encoded"]>
-} = {
-  [PieceKind.Enum.rows]: rowCodec,
-  [PieceKind.Enum.replacements]: replacementCodec
-}
 
 class PlanKey extends S.Opaque<PlanKey, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -88,7 +70,7 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
     })
     const piecesFor = <K extends PieceKind>(kind: K) => {
       const of = pieceSchemas[kind]
-      const payload = piece(of)
+      const payload = piecePayloads[kind]
       const read = D1.statement({
         Request: PlanKey,
         Result: S.Array(S.Struct({ payload })),
