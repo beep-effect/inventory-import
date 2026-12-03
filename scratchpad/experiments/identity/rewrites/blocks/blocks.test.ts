@@ -360,10 +360,12 @@ describe("blocks: what $I.named does change", () => {
     expect({ before: schemas(before), after: schemas(after) }).toMatchInlineSnapshot(`
       {
         "after": [
+          "CommandIdReusedEncoded",
           "ConsistencyTimeoutEncoded",
           "_inventory_catalog-domain_ShelfFullEncoded",
         ],
         "before": [
+          "CommandIdReusedEncoded",
           "ConsistencyTimeoutEncoded",
           "ShelfFullEncoded",
         ],
