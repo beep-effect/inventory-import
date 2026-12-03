@@ -275,3 +275,177 @@ The build (`bun run build` in `apps/inventory`, exit 0) holds the three as files
 Not seen on screen: an upload in the built app. `vite preview` serves the build, but its Worker has no binding to
 the model's Worker and answers 500, so the page could not be used; the step's close asks for that proof again.
 Also not seen: Cancel during a read (the samples read too fast to press it), the sheet chooser, phone width.
+
+## Pull request G: the draft's files and its queue of review acts to `Draft/`
+
+On `ui-grammar/step-12-g-draft`, cut at `d662a41e` (main after pull request 769). Three commits: the plan's G1
+(`b80125bc`), its G2 (`14ff4cdf`), then this record. G3 (the split of `Draft.atoms.ts`) and G4 (`Draft.state.ts` and
+`Draft.rules.ts` into `Draft/`) are not in it. `ReviewDraft.atoms.ts` and `LiveReview.atoms.ts` stay where they are
+(pull request F's), and the editor's forms are untouched (another session's change to `@inventory/form`).
+
+### The build before anything moved
+
+`bun run build` in `apps/inventory` at `d662a41e`, exit 0. The browser's 55 chunks, in kB:
+
+- The reader's Worker: `SheetLayout.rules` 13.59, `Csv.rules` 27.06, `Xlsx.rules` 108.10, `Reader.main` 245.87.
+- The page: `SessionDecode.rules` 0.14, `HeldCsv.rules` 0.17, `rotate-ccw-clock` 0.29, `result` 0.34,
+  `Views.component` 0.41, `NotImported.rules` 0.46, `sparkles` 0.54, `TablePageSkeleton.component` 0.55,
+  `PageHeader.component` 1.32, `itemText` 1.52, `ColumnMatch.hook` 1.61, `badge` 1.61,
+  `ReviewStepSkeleton.component` 1.83, `data-table-records` 2.13, `SavedProgress.atoms` 2.19, `progress` 2.19,
+  `PastImports.screen` 2.30, `dialog` 2.49, `format` 2.50, `data-table-date-filter` 2.88, `collapsible` 3.09,
+  `MatchStep.screen` 3.36, `ProposedValue.component` 4.24, `alert-dialog` 4.56, `ListTable.component` 5.13,
+  `data-table-sort-menu` 5.94, `ActivityPage.screen` 6.51, `TableSkeleton.component` 7.40, `PeoplePage.screen` 8.61,
+  `data-table-toolbar` 9.65, `ResultStep.screen` 9.66, `SavedProgress.rules` 11.12, `data-table-filter-menu` 13.67,
+  `data-table-slider-filter` 15.77, `Otlp.layer` 15.91, `Workspace.component` 17.67, `PhoneDrawer.component` 31.51,
+  `data-table` 31.96, `data-table-view-options` 33.08, `dropdown-menu` 34.66, `Csv` 38.59, `browserClient` 40.66,
+  `ReviewDraft.atoms` 48.52, `ItemsPage.screen` 51.57, `sortable` 56.50, `ImportPage.screen` 58.28,
+  `Imports.atoms` 71.49, `calendar` 71.96, `NotSet.component` 101.85, `ReviewStep.screen` 259.07, `index` 1,413.01.
+
+The Worker's own bundle (`dist/inventory/index.js`, 6,289.58 kB) and its database chunks are not the browser's and
+did not change.
+
+### What was built
+
+Every move is a `git mv`, so each file keeps its history; the paths are under `packages/catalog/web/`.
+
+G1, the draft's transition files, its kept rows and its lines:
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/internal/draftConfirm.ts` | `src/Draft/DraftConfirm.rules.ts` | rename |
+| `src/internal/draftEvents.ts` | `src/Draft/DraftTransition.rules.ts` | rename, 96% |
+| `src/internal/draftHolds.ts` | `src/Draft/DraftHolds.rules.ts`, its three constants in `DraftHolds.data.ts` | rename |
+| `src/internal/draftLines.ts` | `src/Draft/DraftLines.rules.ts`, its shapes in `values/` | rename |
+| `src/internal/draftNaming.ts` | `src/Draft/DraftNaming.rules.ts` | rename |
+| `src/internal/draftParts.ts` | `src/Draft/DraftParts.rules.ts` | rename |
+| `src/internal/draftPictures.ts` | `src/Draft/DraftPictures.rules.ts` | rename |
+| `src/internal/draftPresses.ts` | `src/Draft/DraftPresses.rules.ts` | rename |
+| `src/internal/draftSaves.ts` | `src/Draft/DraftSaves.rules.ts` | rename |
+| `src/internal/draftSends.ts` | `src/Draft/DraftSends.rules.ts` | rename |
+| `src/internal/leftOver.ts` | `src/Draft/LeftOver.rules.ts`, `linesAtOnce` in `LeftOver.data.ts` | rename, 79% |
+| `src/internal/storedWaiting.ts` | `src/Draft/StoredWaiting.rules.ts`, its nine shapes in `values/` | rename, 58% |
+| `src/UndoStays.rules.ts` | `src/Draft/UndoStays.rules.ts` | rename |
+
+The new value files of G1, in `src/Draft/values/`, one for each exported shape: `Asked`, `LineAction`,
+`LinesAction`, `LineGroup` (from `draftLines.ts`), and `StoredDecision`, `StoredSeveral`, `StoredSide`,
+`StoredLine`, `OlderClosed`, `OlderHold`, `OlderHeld`, `WaitingEntry`, `StoredWaiting` (from `storedWaiting.ts`).
+`Asked` is now a `LiteralKit` with its encoded side declared, as the schema-types law asks of a new file.
+
+The nine sentence builders of `leftOver.ts` are named `...Sentence` (`decisionSentence`, `mineSentence`,
+`sideSentence`, `refusedSentence`, `lineSentence`, `matchSentence`, `takeBackSentence`, `namedSentence`,
+`rowsSentence`): each builds a sentence, so it is a rule, not a table of words; what each says is unchanged.
+
+G2, the queue of review acts:
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/internal/QueuedReviewAct.schema.ts` | split into `src/Draft/values/`: `QueuedReviewAct`, `QueuedCommand`, `ReviewActEntry` (with `ReviewActState`, `ActWaiting`, `ActSent`, `ActHeld`, `ActNotSaved`), `Retry` (with `RetryKind`, `RetryHold`, `RetryDrop`, `RetrySend`), `Outcome`, `ReviewActSend`, `StoredReviewQueue` | git pairs it with `ReviewActEntry.value.ts`, 65% |
+| `src/internal/retryQueuedReviewAct.ts` | `src/Draft/RetryQueuedReviewAct.rules.ts` | rename |
+| `src/internal/reviewActOutcome.ts` | `src/Draft/ReviewActOutcome.rules.ts` | rename |
+| `src/internal/reviewActQueue.ts` | `src/Draft/ReviewActQueue.rules.ts` | rename |
+| `src/internal/reviewActStorage.ts` | `src/Draft/ReviewActStorage.rules.ts` | rename |
+| `src/internal/reviewHistoryAct.ts` | `src/Draft/ReviewHistoryAct.rules.ts` | rename |
+| `src/internal/reviewPressAct.ts` | `src/Draft/ReviewPressAct.rules.ts` | rename |
+| `src/internal/sendQueuedReviewAct.ts` | `src/Draft/SendQueuedReviewAct.rules.ts` | rename |
+
+The two tagged errors stay beside the code that fails with them: `QueuedActRefused` in
+`SendQueuedReviewAct.rules.ts`, `ReviewQueueNotKept` in `ReviewActStorage.rules.ts`.
+
+Tests moved with their subject to `test/Draft/`: in G1 `LeftOver`, `StoredWaiting`, `UndoStays`, `TakenBackWords`,
+`DraftLines`, `DraftPicks`; in G2 `QueuedReviewAct`, `ReviewActOutcome`, `ReviewActQueue`, `ReviewActStorage`,
+`ReviewHistory`, `ReviewPressAct`, `RefusedStorage`. New: `test/Draft/DraftShapes.test.ts` and
+`test/Draft/DraftHolds.test.ts` (see "What was proven"). `package.json`'s `beep.modules` gains `Draft`.
+
+Importers, each rewritten once to its final path or key:
+
+- G1: 15 files outside the moved ones: `Draft.atoms.ts`, `Draft.rules.ts`, `LiveReview.atoms.ts`,
+  `MatchNotices.atoms.ts`, `Notices/Notices.rules.ts`, `ResultStep.screen.tsx`, `ReviewDraft.atoms.ts`,
+  `ReviewStep.screen.tsx`, and the tests `Draft.state`, `DraftServer`, `Notices/MatchWords` and
+  `support/draftWorld`, `draftWorldCommands`, `draftWorldParts`, `draftWorldPlay`; also `.claude/agents/domain.md`
+  (the path it names). The moved files' imports of one another were rewritten with them.
+- G2: 3 files outside the moved ones: `Draft.atoms.ts`, `LiveReview.atoms.ts`, `test/DraftModel.test.ts`, plus the
+  moved files' imports of one another.
+- Nothing outside `packages/catalog/web` imported any of these files. The git-ignored `test/Encoded.types.test.ts` was
+  generated again (`bun run beep laws encoded --write`).
+
+### The ledger lines
+
+Lines and places, before G1, after G1 and after G2. Nothing was carried with `from`: every line followed a rename git
+sees or fell.
+
+| Ledger | Before | After G1 | After G2 |
+| --- | --- | --- | --- |
+| `block-files` | 74 lines, 138 places | 71, 126 | 63, 118 |
+| `module-folders` | 84 lines | 77 | 70 |
+| `words` | 12 lines, 27 places | 11, 18 | 11, 18 |
+| `test-asserts` | 32 lines, 119 places | 32, 119 | 32, 119 |
+| `unchecked` | 22 lines, 100 places | 22, 100 | 22, 100 |
+| `pattern-keys` | 26 lines | 26 | 26 |
+
+- `block-files`, G1: each moved file's line re-keyed and lowered to the named picks from `Draft.state.ts` it still
+  makes (held until H1): `DraftConfirm` 2, `DraftLines` 2, `DraftNaming` 2, `DraftPictures` 2, `DraftPresses` 3,
+  `DraftSends` 2, `DraftTransition` 2, `LeftOver` 2, `StoredWaiting` 1; `DraftHolds`, `DraftParts` and `DraftSaves`
+  fell off. G2: the eight lines of the queue's files (one `internal/` place each) fell off.
+- `module-folders`: G1 lost seven lines and G2 seven, each a test whose subject now sits in `Draft/`.
+- `words`: `leftOver.ts`'s line of nine places fell off.
+- `unchecked` and `test-asserts`: re-keyed only, the same counts (`DraftConfirm` 9, `DraftTransition` 15,
+  `DraftHolds` 2, `DraftNaming` 1, `DraftPictures` 10, `DraftPresses` 2, `DraftSaves` 11, `DraftSends` 7,
+  `StoredWaiting` 3; `TakenBackWords` 5, `DraftPicks` 2, `ReviewActStorage` 1, `RefusedStorage` 1).
+- `defaults-baseline.json` (root): re-keyed with the same counts (`DraftConfirm` 1, `DraftHolds` 3, `DraftLines` 2,
+  `DraftNaming` 2, `DraftParts` 2, `DraftPictures` 1, `DraftPresses` 2, `DraftSaves` 1, `LeftOver` 2,
+  `StoredWaiting` 1, `ReviewPressAct` 2).
+
+### What was proven
+
+`DraftShapes.test.ts` pins each moved shape's name and description, the encoded text of a group of lines, and that an
+older held act, a kept refusal and an empty queue read back from this browser byte for byte. It passed on the files
+before they moved (G1's part on `d662a41e` with the old paths; G2's on `b80125bc` in a throwaway worktree, removed
+after). Each change below was made once, run, seen to fail, and undone:
+
+- Pull request 757's strays expression in `deciding` taken out: `Draft.state.test` failed on "her decision of a row,
+  sent while somebody confirmed and landed after they reopened, is this tab's after a reload" (1 of 83). Its pinned
+  order in `test/Draft.state.test.ts` was compared with `main` and carried unchanged; pull request 735's changes are
+  kept.
+- `linesAtOnce` 9, and `linesDrawn` one more: `DraftPicks` failed. `overBound` 49 or 51: `DraftHolds` failed (49 was
+  caught by nothing before; that test was added for it).
+- `OlderHold`'s tag `elsewhere` renamed: `StoredWaiting` failed. `StoredSide`'s `refused` made required: 2 failed.
+  "took your decision back" reworded: `LeftOver`, `TakenBackWords` and `Notices` failed. `LineGroup`'s identifier,
+  a description, `Asked` renamed: `DraftShapes` failed.
+- `ReviewActState` `waiting` to `wait`: `ReviewActStorage` failed to load. An `Outcome` literal changed: 3 failed.
+  `QueuedCommand` without `UndoGroup`: 2 failed. A retry's `send` made `hold`: `DraftModel` 1 failed.
+  `ReviewActSend`'s queue limited: 4 failed. The refusal's key and `StoredReviewQueue`'s empty form changed: caught by
+  nothing until `DraftShapes`' read-back case was added, then it failed.
+
+After each commit: `bun run beep check laws` passed, `packages/catalog/web` tests passed (610 in 69 files after G1,
+611 in 70 after G2), `apps/inventory` tests passed (238 in 48 files), `bunx fallow architecture --cycles` found none,
+and `bun run check:changed` passed before the commit.
+
+### The build after
+
+`bun run build` in `apps/inventory` at `14ff4cdf`, exit 0: the same 55 browser chunks by name, each the same size but
+two: `ReviewDraft.atoms` 48.52 to 48.51 kB, `ReviewStep.screen` 259.07 to 259.08 kB. No chunk appeared or went.
+
+### Not checked
+
+- Not seen on screen: no dev server was started by this session.
+- `bun run check` (the full check) was not run; `check:changed` was, before each commit.
+- `laws defaults` reports four files with fewer places than their lines (`Workspace.component`, access-web's
+  `Session.atoms` and `SignIn.rules`, catalog host's `importRows`): none is this pull request's; left for their owners.
+- The merged tree with `main` since `d662a41e` was not built or tested.
+
+### What differs from the plan
+
+- `DraftHolds.data.ts` is new: the block-files law keeps constants out of a rules file, so `noSides`, `noRows` and
+  `overBound` moved there.
+- `LeftOver.data.ts` holds only `linesAtOnce`. The plan put `mineWords` and its kin there, but all nine `...Words`
+  were functions building sentences, so they stay in the rules file as `...Sentence`.
+- The shapes are a value file each, not one file per source: the decision of 2026-11-29 (a values file for each
+  exported shape). A union's cases travel with the union in its file (`ReviewActEntry`, `Retry`); `QueuedCommand` has
+  its own.
+- `Outcome.value.ts`, not `ReviewActOutcome.value.ts`: a value file exports a value named for its stem, and the
+  shape is `Outcome`.
+- `QueuedActRefused` and `ReviewQueueNotKept` stay in their rules files, not a value file: the decision of 2026-11-30
+  (a UI tagged error sits beside the code that fails with it).
+- The pins are in G1's commit, not a commit before it: the module-folders law refuses `Draft` in `beep.modules`
+  while no file sits in `src/Draft/`. They were proven on the old files before the move.
+- Tests moved with their subject in G1 and G2, not in a later commit.
