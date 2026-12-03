@@ -1,0 +1,143 @@
+/**
+ * Read only an enrolled clone's first-parent history. A checkpoint acknowledges a stored row.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Config from "effect/Config"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
+import type * as HttpClient from "effect/http/HttpClient"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { CheckRun, CommitId, Merge } from "@beep/agent-record-model/Outcome"
+
+import { TransferStopped } from "./AgentRecordTool.errors.ts"
+import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
+import { remote } from "./Transfer.task.ts"
+
+type ProcessServices = ChildProcessSpawner.ChildProcessSpawner
+type Failure = TransferStopped | PlatformError.PlatformError | S.SchemaError
+const stopped = (reason: string) => TransferStopped.make({ reason })
+
+const run = Effect.fn("outcomes.run")(function* (input: {
+  readonly cwd: string
+  readonly program: string
+  readonly args: ReadonlyArray<string>
+}): Effect.fn.Return<string, PlatformError.PlatformError | TransferStopped, ProcessServices | Scope.Scope> {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const child = yield* spawner.spawn(
+    ChildProcess.make(input.program, input.args, {
+      cwd: input.cwd,
+      stdin: "ignore",
+      stderr: "ignore"
+    })
+  )
+  const output = yield* child.stdout.pipe(Stream.decodeText(), Stream.mkString)
+  if ((yield* child.exitCode) !== 0) return yield* stopped(`${input.program} could not read the enrolled repository.`)
+  return Str.trim(output)
+}, Effect.scoped)
+
+const missing = (scope: string) => [{ name: `${scope}: checks unavailable`, conclusion: "Unknown" } as const]
+
+/** Fetch a fixed main tip, verify the first-parent boundary and acknowledge each observation in order. */
+export const sweep = Effect.fn("outcomes.sweep")(function* (input: {
+  readonly enrollment: LocalEnrollment
+  readonly url: string
+}): Effect.fn.Return<string, Failure | Config.ConfigError, HttpClient.HttpClient | ProcessServices> {
+  const credential = yield* Config.Redacted("AGENT_RECORD_REBUILD")
+  const client = (yield* remote({ url: input.url, credential })).rebuild
+  let written = 0
+  for (const enrolled of input.enrollment.repositories) {
+    const repository = enrolled.repository
+    const cwd = enrolled.clones[0]
+    const git = (...args: Array<string>) => run({ program: "git", cwd, args })
+    const origin = yield* git("config", "--get", "remote.origin.url")
+    if (
+      !A.some(
+        [`https://github.com/${repository}`, `git@github.com:${repository}`, `ssh://git@github.com/${repository}`],
+        (url) => Str.toLowerCase(url) === Str.toLowerCase(Str.replace(/\.git$/, "")(origin))
+      )
+    )
+      return yield* stopped("The enrolled clone's origin does not match its GitHub repository.")
+    if ((yield* git("rev-parse", "--is-shallow-repository")) !== "false")
+      return yield* stopped("Use a full clone for the outcome sweep.")
+    yield* git("fetch", "--no-tags", "origin", "refs/heads/main:refs/remotes/origin/main")
+    const tip = yield* git("rev-parse", "refs/remotes/origin/main").pipe(Effect.flatMap(S.decodeEffect(CommitId)))
+    let previous = yield* client
+      .checkpoint({ query: { repository } })
+      .pipe(Effect.mapError(() => stopped("Could not read the outcome checkpoint.")))
+    if (previous === tip) continue
+    const history = yield* git(
+      "log",
+      "--reverse",
+      "--first-parent",
+      "--format=%H%x09%cI%x09%P",
+      previous === null ? tip : `${previous}..${tip}`
+    )
+    if (Str.isEmpty(history)) return yield* stopped("The checkpoint is outside first-parent main.")
+    const api = ({ endpoint, query }: { readonly endpoint: string; readonly query: string }) =>
+      run({
+        cwd,
+        program: "gh",
+        args: ["api", "--hostname", "github.com", "--paginate", "--slurp", endpoint, "--jq", query]
+      })
+    const checks = (scope: string) => (sha: string) =>
+      api({
+        endpoint: `repos/${repository}/commits/${sha}/check-runs?per_page=100&filter=all`,
+        query:
+          '[.[].check_runs[] | {name, conclusion: ({success:"Success", failure:"Failure", timed_out:"Failure", action_required:"Failure", startup_failure:"Failure", cancelled:"Cancelled", skipped:"Skipped"}[.conclusion // ""] // "Unknown")}]'
+      }).pipe(
+        Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Array(CheckRun)))),
+        Effect.map((rows) =>
+          A.isReadonlyArrayNonEmpty(rows)
+            ? A.map(rows, (row) => ({ name: `${scope}: ${row.name}`, conclusion: row.conclusion }))
+            : missing(scope)
+        ),
+        Effect.orElseSucceed(() => missing(scope))
+      )
+    for (const line of Str.split(history, "\n")) {
+      const [sha, mergedAt, parents] = Str.split(line, "\t")
+      if (mergedAt === undefined) return yield* stopped("Git did not return a commit timestamp.")
+      const first = parents !== undefined && Str.isNonEmpty(parents) ? Str.split(parents, " ")[0] : null
+      if (first !== previous) return yield* stopped("The checkpoint is outside first-parent main.")
+      const merge = yield* S.decodeEffect(CommitId)(sha)
+      const pr = yield* api({
+        endpoint: `repos/${repository}/commits/${merge}/pulls?per_page=100`,
+        query: `[.[][] | select(.merged_at != null and .base.ref == "main" and .merge_commit_sha == "${merge}") | [.number,.head.sha]]`
+      }).pipe(
+        Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Array(S.Tuple([S.Int, CommitId]))))),
+        Effect.option
+      )
+      const linked = O.isSome(pr) && pr.value.length === 1 ? pr.value[0] : undefined
+      const main = yield* checks("main")(merge)
+      const pull =
+        linked === undefined
+          ? O.isSome(pr) && A.isReadonlyArrayEmpty(pr.value)
+            ? []
+            : missing("PR")
+          : yield* checks("PR")(linked[1])
+      const payload = yield* S.decodeEffect(Merge)({
+        kind: "Merge",
+        repository,
+        merge,
+        mergedAt,
+        ...(linked === undefined ? {} : { pullRequest: linked[0] }),
+        checks: [...main, ...pull]
+      })
+      const created = yield* client
+        .record({ query: previous === null ? {} : { previous }, payload })
+        .pipe(Effect.mapError(() => stopped("Could not confirm the outcome checkpoint. Run the sweep again.")))
+      previous = merge
+      if (created) written++
+    }
+  }
+  return written === 0 ? "No new outcome records." : `Recorded ${written} new merge outcome${written === 1 ? "" : "s"}.`
+})

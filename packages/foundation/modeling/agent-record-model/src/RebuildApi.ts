@@ -10,8 +10,9 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 
-import { GitHubLogin, MachineName } from "./Common.schema.ts"
+import { GitHubLogin, MachineName, RepositoryName } from "./Common.schema.ts"
 import { EvidenceFile, RunName } from "./Ingest.schema.ts"
+import { CommitId, Merge } from "./Outcome.schema.ts"
 import { WitnessTable } from "./Witness.schema.ts"
 import { $AgentRecordModelId } from "./internal/identity.ts"
 
@@ -50,6 +51,17 @@ export declare namespace WitnessGeneration {
 
 /** Only these operations accept the independent rebuild credential. */
 export const rebuildGroup = HttpApiGroup.make("rebuild").add(
+  HttpApiEndpoint.get("checkpoint", "/outcomes/checkpoint", {
+    query: { repository: RepositoryName },
+    success: S.NullOr(CommitId),
+    error: errors
+  }),
+  HttpApiEndpoint.put("record", "/outcomes/merge", {
+    query: { previous: S.optionalKey(CommitId) },
+    payload: Merge,
+    success: S.Boolean,
+    error: [...errors, HttpApiError.Conflict]
+  }),
   HttpApiEndpoint.get("list", "/rebuild/evidence", {
     query: { cursor: S.optionalKey(S.String) },
     success: EvidencePage,
