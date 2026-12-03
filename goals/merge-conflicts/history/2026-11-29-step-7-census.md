@@ -113,3 +113,22 @@ Benjamin answered the three questions above the same day (each recommendation, t
 Steps 11 to 13 are a pull request each, and none of them changes `PLAN.md`: the pull request that closes them marks
 them done. **Step 7 stays `doing` until a fresh count passes**: `bun run beep conflicts census --after <the last of
 the three merges> --limit 50`, run once 50 merges have landed after it.
+
+# Steps 11 to 13 landed, 2026-12-03
+
+- Step 11, [#712](https://github.com/kriegcloud/inventory-import/pull/712) (`a5f757d2`): `docs:check` compares each
+  plan a branch changes with where it left main (`PlanChanges.check.ts`). A row of main's changes only in its status
+  cell, rows may be added, and no line of prose is changed or added. A branch whose changed files are all Markdown is
+  not compared. When it landed, two open branches broke it (reference-grade #706 and #708, each adding the same
+  "Emptied so far" list to `goals/reference-grade/PLAN.md`); the orchestrator told their session.
+- Step 12, [#715](https://github.com/kriegcloud/inventory-import/pull/715) (`db82193a`): each list of `docs/laws.md`
+  is in the order of its items' bold names, held by `docs:check` (`LawsPage.check.ts`); the 22 items of "What fails
+  the check" were reordered word for word.
+- Step 13, [#718](https://github.com/kriegcloud/inventory-import/pull/718) (`eece0638`): `bun run beep laws
+  tracked-ignored` (`tracked-ignored:check`) refuses a tracked file that `.gitignore` names. None was tracked when it
+  landed: #488 had untracked both `Encoded.types.test.ts` files.
+- The decisions and this plan's rows came first, in [#709](https://github.com/kriegcloud/inventory-import/pull/709).
+
+**The count that closes step 7**: `bun run beep conflicts census --after eece0638 --limit 50`. Run when this was
+written: "none of the 11 merges after eece0638 conflicted in bookkeeping only, 39 to come". Step 7 stays `doing` until
+it passes.
