@@ -416,6 +416,84 @@ it.live(
   })
 )
 
+/**
+ * A browser that refuses every write to both storages (a full disk, blocked site data): a frozen record refuses each
+ * `setItem` and `removeItem` by throwing, as the browser does. What the session keeps there is a hint, so a refusal
+ * changes nothing the person sees: who is signed in is still read, and signing out or in as another account still
+ * leaves the page.
+ */
+describe("a browser that refuses every write to its storage", () => {
+  it.live(
+    "still reads who is signed in, and nobody, when it cannot keep either",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+      const shared = Object.freeze({})
+      openPage({ shared, tab: Object.freeze({}) })
+      const signedIn = yield* askedOnce({ answer: dana, heard: false }).pipe(
+        Effect.map((registry) => registry.get(sessionView)),
+        Effect.scoped
+      )
+      expect(signedIn.status).toBe("ready")
+      expect(shared).toEqual({})
+      const kept = Object.freeze({ "signed-in": "yes" })
+      openPage({ shared: kept, tab: Object.freeze({}) })
+      const signedOut = yield* askedOnce({ answer: nobody, heard: false }).pipe(
+        Effect.map((registry) => registry.get(sessionView)),
+        Effect.scoped
+      )
+      expect(signedOut.status).toBe("signed-out")
+      expect(kept).toEqual({ "signed-in": "yes" })
+    })
+  )
+
+  it.effect(
+    "a sign-out still leaves the page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionRefused | ChunkNotLoaded> {
+      const shared = Object.freeze({ "signed-in": "yes" })
+      const tab = Object.freeze({})
+      openPage({ shared, tab })
+      yield* signOut
+      expect(route.exits).toEqual(["/"])
+      expect(shared).toEqual({ "signed-in": "yes" })
+      expect(tab).toEqual({})
+    })
+  )
+
+  it.effect(
+    "signing in as another account still leaves the page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionRefused | ChunkNotLoaded> {
+      const shared = Object.freeze({})
+      const tab = Object.freeze({ "signed-out-here": "yes" })
+      openPage({ shared, tab })
+      yield* signInAs({ email: "dana@example.com", password: "a password" })
+      expect(auth.calls).toEqual(["sign-out", "sign-in"])
+      expect(route.exits).toEqual(["/"])
+      expect(shared).toEqual({})
+      expect(tab).toEqual({ "signed-out-here": "yes" })
+    })
+  )
+
+  it.live(
+    "a page whose session ended is still reloaded when where it was cannot be kept",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+      const tab = Object.freeze({})
+      openPage({ shared: Object.freeze({}), tab })
+      vi.stubGlobal("window", Object.assign(window, { location: { pathname: "/items", search: "?search=oak" } }))
+      const registry = yield* askedOnce({ answer: dana, heard: false })
+      server.answer = yield* encodeSession(nobody)
+      registry.refresh(session)
+      const stale = yield* AtomRegistry.toStream(registry, stalePage).pipe(
+        Stream.filter(O.isSome),
+        Stream.map(({ value }) => value),
+        Stream.runHead
+      )
+      expect(O.map(stale, ({ ended }) => ended)).toEqual(O.some(true))
+      registry.set(reloadStalePage, undefined)
+      expect(route.exits).toEqual(["/"])
+      expect(tab).toEqual({})
+    })
+  )
+})
+
 it.live(
   "releases the registry and browser listener on a failed fixture exit",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
