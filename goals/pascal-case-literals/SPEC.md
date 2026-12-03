@@ -2,7 +2,7 @@
 type: Goal
 title: PascalCase literals
 description: "Every literal union and discriminated-union tag of ours names its members in PascalCase, as Effect does (ShownForm.Enum.SignIn, not ShownForm.Enum[\"sign-in\"]), stored and sent values too, with a third party's words kept and marked; held by a law of bun run check and the trait literals-are-pascal-case."
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -48,14 +48,14 @@ of the work and where it stands are in [PLAN.md](PLAN.md).
 
 - [x] `bun run beep laws literal-case` passes with no ledger, and fails on a fixture member `"sign-in"` (the law's
   own test).
-- [ ] `bun run check` passes on the branch.
-- [ ] The app's tests pass (`bun run test`), with fixtures and snapshots in the new words.
+- [x] `bun run check` passes on the branch.
+- [x] The app's tests pass (`bun run test`), with fixtures and snapshots in the new words.
 - [x] A fresh local database migrated from empty, and one migrated from main's last migration with rows in the old
   words, both hold only the new words (`bun run beep` migration test named in PLAN).
 - [x] Seen on screen: sign in and sign up switch forms; the messy sample imports through review to the result with
   the same counts and words as on `main`; Items lists the imported items with their categories.
 - [x] The trait `literals-are-pascal-case` is held to TR-5's pass bar, or its result is written in PLAN.
-- [ ] The pull request is open, its body says what was checked and what was not.
+- [x] The pull request is open, its body says what was checked and what was not.
 
 ## Decisions
 

@@ -22,10 +22,10 @@ the orchestrator merges the lanes of a wave into the branch before the next wave
 | 5 | Wave A: foundation; ui-system and review; the CLI's laws; the rest of the CLI | agent | done |
 | 6 | Wave B: the stored and sent words (catalog contract, access, usage, kernel, drivers), with the D1 migration and the old words still read from Durable Object and browser storage; ontology, infra, client, `apps/model` | agent | done |
 | 7 | Wave C: catalog domain, catalog web; wave D: catalog host, `apps/inventory` | agent | done |
-| 8 | Law on in `bun run check` with no ledger; SF-6's example and the laws' advice in the new words; `bun run check` | agent | doing |
+| 8 | Law on in `bun run check` with no ledger; SF-6's example and the laws' advice in the new words; `bun run check` | agent | done |
 | 9 | Seen on screen: sign in and sign up; the messy sample through review to the result; Items | agent | done |
 | 10 | The trait against TR-5's pass bar, or the reason it was not run | agent | done |
-| 11 | Pull request opened, its body saying what was checked and what was not | agent | todo |
+| 11 | Pull request opened, its body saying what was checked and what was not | agent | done |
 
 Not steps, and Benjamin's: merging the pull request, and the deploy that runs the migration on staging and
 production.
@@ -98,3 +98,13 @@ The same two weaker reports reproduced on unmodified main at `1fc6ed0e7` with th
 
 The separate catalog web fold run passed its 13 core tests. Each of three seeded properties completed 16 of
 25 runs before its ten-minute worker timeout. The full fold sample remains unverified.
+
+
+## Closing note
+
+[Pull request 952](https://github.com/beep-effect/inventory-import/pull/952) contains the migration and the
+code that reads its new vocabulary. On its opening commit `2a52a058a`, `bun run check` passed all 286 tasks
+and `bun run test` passed all 131 tasks at the full property counts. The inventory slow suite passed all 232
+cases in 51 files. The catalog and usage verifiers passed with their original proof and reachability requirements.
+The PR body records the checks outside those commands that timed out or returned weaker mutation reports.
+Benjamin owns the merge and the staging and production release.
