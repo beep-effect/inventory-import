@@ -11,8 +11,8 @@ My rules, 2026-12-03. The work is [goals/drizzle](../../goals/drizzle/PLAN.md); 
 `~/YeeBois/references/drizzle-orm`, tag `v1.0.0-rc.6`; what the research found and left unchecked is in
 [the scout](../../goals/drizzle/history/2026-12-03-scout.md).
 
-**Most of this is not built yet.** Today the pins exist (TB-1, held in part) and nothing else: no package depends on Drizzle, no
-`*.table.ts` exists, the migrations are still the fourteen flat files, and Better Auth still runs on its Kysely
+**Most of this is not built yet.** Today the pins exist and are held (TB-1), and the laws that place a table and keep
+Drizzle in its place are built (TB-2 to TB-4); nothing else is: no package depends on Drizzle, no `*.table.ts` exists, the migrations are still the fourteen flat files, and Better Auth still runs on its Kysely
 dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
 
@@ -38,13 +38,14 @@ an optional peer; that mismatch is accepted
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-drizzle-is-pinned-at-rc6.md)). A package asks
 for each as `"catalog:"`.
 
-Check: partly built. `.syncpackrc.json` keeps all three out of `bun run deps:update` (its `updateGroups`, each with
-how to move it). Once a package asks for one, `bun run version-sync`, in `bun run check`, refuses a version written in
-place of `"catalog:"` ([Versions and configuration kept in step](../sync-commands.md)); `config-sync` only writes
-the three names into the catalog's version group. The rest is held by review alone: nothing in `bun run check` refuses
-a range on the three pins (the `semverGroups` entry that pins them exact is read only by `bun run deps:lint`, which
-no check runs), nor `drizzle-orm` and `drizzle-kit` at two versions, nor the adapter at another version than
-`better-auth`. No step of the plan builds that check yet: it is a new check, which the goal has not been given.
+Check: built. `config-sync:check`, in `bun run check`, refuses each of the three written as a range in the root's
+`catalog` (the `semverGroups` entry of `.syncpackrc.json` that pins them exact, read by its rule pins), `drizzle-kit`
+at another version than `drizzle-orm`, and `@better-auth/drizzle-adapter` at another version than `better-auth`
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md);
+[Versions and configuration kept in step](../sync-commands.md)). `.syncpackrc.json` keeps all three out of
+`bun run deps:update` (its `updateGroups`, each with how to move it). Once a package asks for one,
+`bun run version-sync`, in `bun run check`, refuses a version written in place of `"catalog:"`. Whether a pair moved
+"after reading what changed" is review's.
 
 ### TB-2. A table is its own kind: one table a file
 
@@ -58,7 +59,9 @@ export const itemRow = sqliteTable("itemRow", { ... }, (t) => [ ... ])
 A `relations` kind is added when a query first needs one. drizzle-kit reads a glob of `*.table.ts`, never a barrel
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-table-is-its-own-kind.md)).
 
-Check: not built yet: step 3 adds `table` (and `relations`) to the kinds registry, which `bun run check` reads.
+Check: built in part. `table` and `relations` are kinds of the registry (`Kinds.schema.ts`), held by a host alone,
+so `bun run beep laws block-files`, in `bun run check`, refuses a `.table.ts` or a `.relations.ts` in any other
+layer. That a file holds one table, exported under its SQL name, is review's: no law reads a table's declaration.
 
 ### TB-3. Tables live in their context's host
 
@@ -66,7 +69,9 @@ Catalog's tables are in `catalog-host`; access's and Better Auth's in `access-ho
 context's `.table.ts` files, so a foreign key across contexts is typed, and nothing else of that host
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-tables-live-in-each-contexts-host.md)).
 
-Check: not built yet: step 3 adds the one exception to `bun run beep laws boundaries`, with a test for the refusal.
+Check: built. `bun run beep laws boundaries` lets a host declare another context's host and import from it each
+entry whose file is a `.table.ts`, and refuses any other entry of it, a type, a `.relations.ts` and a test's import
+included; a contract, a domain and a web package still may not declare another context's host.
 
 ### TB-4. Drizzle stays out of contract, domain, kernel and web
 
@@ -74,7 +79,10 @@ Check: not built yet: step 3 adds the one exception to `bun run beep laws bounda
 CLI, and `drizzle.config.ts`. One table import in a contract would ship sqlite-core to the browser
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-law-keeps-drizzle-out-of-contract-domain-kernel-and-web.md)).
 
-Check: not built yet: step 3 adds the law to `bun run check`, with a test for each refusal. It starts at zero.
+Check: built. `bun run beep laws boundaries`, in `bun run check`, refuses a workspace other than those two drivers,
+a host or an app that declares `drizzle-orm`, `drizzle-kit` or `@better-auth/drizzle-adapter`, and an import of any of
+them, a type included, in any file it reads outside those two drivers, a host, an app's `src/server/` and `cli/` and its
+`drizzle.config.ts`, each with what to write instead. It starts at zero.
 
 ### TB-5. Stored names stay, and a migration folder is named
 
@@ -262,7 +270,7 @@ Check: review, and step 16's reader who did not build it.
 
 | Rules | Step of [goals/drizzle](../../goals/drizzle/PLAN.md) |
 | --- | --- |
-| TB-1 | 1 (partly built: `"catalog:"` and the update groups; the exact pins and the pairing by review, no step yet) |
+| TB-1 | 1, and 3 for the exact pins and the pairs (`config-sync:check`) |
 | TB-13 | 2 |
 | TB-2, TB-3, TB-4 | 3 |
 | TB-15, TB-16 | 4 |

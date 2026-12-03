@@ -36,6 +36,16 @@
  * loads nothing and is not asked, nor is a test, nor an entry whose file has no ending the registry knows
  * (`laws block-files` refuses that file where it sits).
  *
+ * A host may declare another context's host and import from it the entries whose file is a `.table.ts`, and nothing
+ * else of it, a type and a test's import included, so a foreign key across contexts is typed (`tablesOnly`;
+ * explorations/ideal-architecture, decisions of 2026-12-03: tables live in each context's host).
+ *
+ * And Drizzle stays where the tables and their driver are (`drizzlePackages`; the decision of 2026-12-03, a law keeps
+ * drizzle out of contract, domain, kernel and web): `drizzle-orm`, `drizzle-kit` and Better Auth's Drizzle adapter are
+ * declared only by `@beep/d1`, `@beep/better-auth`, a host and an app, and imported, a type included, only in those
+ * two drivers, a host, an app's `src/server/` and `cli/`, and its `drizzle.config.ts`. Every other file this law reads,
+ * in `src`, `test`, `scripts` and a package's root, is refused with what to write instead.
+ *
  * Every form of import is read: `import`, `export … from`, `import x = require(…)` and `import(…)`.
  *
  * @packageDocumentation
@@ -131,6 +141,20 @@ export const BoundariesFinding = S.TaggedUnion({
     ending: S.String.pipe(S.annotateKey({ description: "The ending of the file that entry names: its kind" })),
     from: Importer.pipe(S.annotateKey({ description: "Who imports it: a layer of a context, or the app" })),
     importedBy: S.Array(Importer).pipe(S.annotateKey({ description: "Who the registry lets import the kind" }))
+  },
+  ForeignHostFile: {
+    where: S.String.pipe(S.annotateKey({ description: "The host's file, from the root" })),
+    specifier: S.String.pipe(
+      S.annotateKey({ description: "The entry of another context's host it imports, which names no .table.ts file" })
+    )
+  },
+  DrizzleOutside: {
+    where: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
+    imported: S.String.pipe(S.annotateKey({ description: "The package of Drizzle it imports" }))
+  },
+  DeclaresDrizzle: {
+    name: S.String.pipe(S.annotateKey({ description: "The workspace that declares it" })),
+    dependency: S.String.pipe(S.annotateKey({ description: "The package of Drizzle it declares" }))
   },
   OneFileKey: {
     where: S.String.pipe(S.annotateKey({ description: "The package.json of a domain or a contract, from the root" })),
@@ -249,6 +273,30 @@ export declare namespace BoundariesFinding {
       readonly importedBy: ReadonlyArray<Importer.Encoded>
     }
   }
+  export type ForeignHostFile = Extract<BoundariesFinding, { readonly _tag: "ForeignHostFile" }>
+  export namespace ForeignHostFile {
+    export interface Encoded {
+      readonly _tag: "ForeignHostFile"
+      readonly where: string
+      readonly specifier: string
+    }
+  }
+  export type DrizzleOutside = Extract<BoundariesFinding, { readonly _tag: "DrizzleOutside" }>
+  export namespace DrizzleOutside {
+    export interface Encoded {
+      readonly _tag: "DrizzleOutside"
+      readonly where: string
+      readonly imported: string
+    }
+  }
+  export type DeclaresDrizzle = Extract<BoundariesFinding, { readonly _tag: "DeclaresDrizzle" }>
+  export namespace DeclaresDrizzle {
+    export interface Encoded {
+      readonly _tag: "DeclaresDrizzle"
+      readonly name: string
+      readonly dependency: string
+    }
+  }
   export type OneFileKey = Extract<BoundariesFinding, { readonly _tag: "OneFileKey" }>
   export namespace OneFileKey {
     export interface Encoded {
@@ -321,6 +369,9 @@ export declare namespace BoundariesFinding {
     | TestOnly.Encoded
     | ImportedAgainstRow.Encoded
     | ClosedKind.Encoded
+    | ForeignHostFile.Encoded
+    | DrizzleOutside.Encoded
+    | DeclaresDrizzle.Encoded
     | OneFileKey.Encoded
     | NotAKindPattern.Encoded
     | DeclaresScratchpad.Encoded
@@ -356,6 +407,18 @@ export const boundariesSentence: (finding: BoundariesFinding) => Line = Boundari
   ClosedKind: ({ where, specifier, ending, from, importedBy }) =>
     err(
       `  ${where} imports ${specifier}, a .${ending}.ts file: ${importerName(from)} never loads one (${A.join(importedBy, ", ")} may; Kinds.schema.ts). Write \`import type\` if only its types are read`
+    ),
+  ForeignHostFile: ({ where, specifier }) =>
+    err(
+      `  ${where} imports ${specifier}, which is not a .table.ts file: a host imports another context's host for its tables alone, so a foreign key across contexts is typed (docs/standards/tables.md, TB-3). Reach the rest through that context's contract`
+    ),
+  DrizzleOutside: ({ where, imported }) =>
+    err(
+      `  ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, and its drizzle.config.ts (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
+    ),
+  DeclaresDrizzle: ({ name, dependency }) =>
+    err(
+      `  ${name} declares ${dependency}: only @beep/d1, @beep/better-auth, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema`
     ),
   OneFileKey: ({ where, key, layer }) =>
     err(
@@ -545,8 +608,12 @@ const contextMay: {
   return ContextLayer.match(a.layer, {
     contract: () => false,
     domain: () => ownLayerIs(["contract"]),
+    // Another context's host too, for its `.table.ts` files and nothing else (`tablesOnly`).
     host: () =>
-      ownLayerIs(["domain", "contract"]) || O.exists(toLayer, ContextLayer.is.contract) || FamilyName.is.drivers(to),
+      ownLayerIs(["domain", "contract"]) ||
+      O.exists(toLayer, ContextLayer.is.contract) ||
+      (!own && O.exists(toLayer, ContextLayer.is.host)) ||
+      FamilyName.is.drivers(to),
     web: () =>
       ownLayerIs(["contract", "domain"]) ||
       FamilyName.is["ui-system"](to) ||
@@ -627,6 +694,41 @@ export const workerEntry = "Worker"
  * @category rules
  */
 export const modelApp = "@inventory/model-app"
+
+/**
+ * The one exception to "a host imports no other host" (explorations/ideal-architecture/decisions/
+ * 2026-12-03-tables-live-in-each-contexts-host.md): a host may declare another context's host, and import from it the
+ * entries whose file is a `.table.ts`, so a foreign key across contexts is typed. Any other entry of that host, a
+ * type-only import and a test's included, is refused (`ForeignHostFile`); a `.relations.ts` is not a table.
+ *
+ * @category rules
+ */
+export const tablesOnly = "table"
+
+/**
+ * The packages of Drizzle, which only `drizzleDrivers`, a host and an app's server, CLI and `drizzle.config.ts` import
+ * (explorations/ideal-architecture/decisions/2026-12-03-a-law-keeps-drizzle-out-of-contract-domain-kernel-and-web.md):
+ * one table imported by a contract would ship sqlite-core to the browser. Better Auth's Drizzle adapter is held with
+ * them, since it brings drizzle-orm wherever it is imported.
+ *
+ * @category rules
+ */
+export const drizzlePackages: ReadonlyArray<string> = ["drizzle-orm", "drizzle-kit", "@better-auth/drizzle-adapter"]
+
+/**
+ * The two drivers that may import Drizzle: the D1 driver, which holds the Drizzle service and its batch bridge, and the
+ * Better Auth driver, which runs Better Auth on its Drizzle adapter.
+ *
+ * @category rules
+ */
+export const drizzleDrivers: ReadonlyArray<string> = ["@beep/d1", "@beep/better-auth"]
+
+/** Where in an app Drizzle may be imported, from the app's folder: its server, its CLI, and drizzle-kit's file. */
+const drizzleInApp = (path: string): boolean =>
+  Str.startsWith("src/server/")(path) || Str.startsWith("cli/")(path) || path === "drizzle.config.ts"
+
+/** Whether a workspace is a context's host. */
+const isHost = (kind: WorkspaceKind): boolean => WorkspaceKind.guards.Context(kind) && ContextLayer.is.host(kind.layer)
 
 /** Who a workspace is to the registry of kinds: the app, a layer of a context, or nobody it has a row for. */
 const importerOf: (kind: WorkspaceKind) => O.Option<Importer> = WorkspaceKind.match({
@@ -933,6 +1035,57 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
         O.exists(kind, (own) => FamilyName.is.infra(familyOf(own))) &&
         dependency === modelApp &&
         O.exists(kindIn(dependency), WorkspaceKind.guards.App)
+      // The file an entry of a context's package names, through its `exports`. An entry written as conditions names no
+      // one file.
+      const contextTarget = ({
+        imported,
+        specifier
+      }: {
+        readonly imported: string
+        readonly specifier: string
+      }): O.Option<string> =>
+        R.get(byName, imported).pipe(
+          O.filter((other) => O.exists(Result.getSuccess(kindOf(other)), WorkspaceKind.guards.Context)),
+          O.flatMap((other) =>
+            resolveExport({
+              exports: { ...other.manifest.exports },
+              subpath: `.${Str.slice(Str.length(imported))(specifier)}`
+            })
+          ),
+          O.filter(P.isString)
+        )
+      // Drizzle's rule (`drizzlePackages`): where in this workspace a file may import it, and what it may declare.
+      const drizzleMayDeclare =
+        A.contains(drizzleDrivers, name) || O.exists(kind, (own) => isHost(own) || WorkspaceKind.guards.App(own))
+      const drizzleHere = (file: string): boolean =>
+        A.contains(drizzleDrivers, name) ||
+        O.exists(kind, isHost) ||
+        (O.exists(kind, WorkspaceKind.guards.App) && drizzleInApp(repo.relative(file, workspace.dir)))
+      const drizzleFinding = ({
+        file,
+        imported
+      }: {
+        readonly file: string
+        readonly imported: string
+      }): O.Option<BoundariesFinding> =>
+        A.contains(drizzlePackages, imported) && !drizzleHere(file)
+          ? O.some(BoundariesFinding.cases.DrizzleOutside.make({ where: repo.relative(file, repo.root), imported }))
+          : O.none()
+      // The tables' exception (`tablesOnly`): another context's host, read for its `.table.ts` files alone.
+      const fromForeignHost = (imported: string): boolean =>
+        O.exists(kind, isHost) && O.exists(kindIn(imported), isHost)
+      const tableOnly = ({
+        imported,
+        specifier,
+        where
+      }: {
+        readonly imported: string
+        readonly specifier: string
+        readonly where: string
+      }): ReadonlyArray<BoundariesFinding> =>
+        O.exists(contextTarget({ imported, specifier }), (target) => O.contains(endingOf(target), tablesOnly))
+          ? A.empty<BoundariesFinding>()
+          : A.of(BoundariesFinding.cases.ForeignHostFile.make({ where, specifier }))
       // The registry's question, of an import the row allows: what kind of file the entry names in a context's
       // package, and whether this workspace is one the kind is for.
       const closedKind = ({
@@ -946,17 +1099,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       }): ReadonlyArray<BoundariesFinding> =>
         O.all({
           from: O.flatMap(kind, importerOf),
-          target: R.get(byName, imported).pipe(
-            O.filter((other) => O.exists(Result.getSuccess(kindOf(other)), WorkspaceKind.guards.Context)),
-            O.flatMap((other) =>
-              resolveExport({
-                exports: { ...other.manifest.exports },
-                subpath: `.${Str.slice(Str.length(imported))(specifier)}`
-              })
-            ),
-            // An entry written as conditions names no one file, and is not asked.
-            O.filter(P.isString)
-          )
+          target: contextTarget({ imported, specifier })
         }).pipe(
           O.flatMap(({ from, target }) =>
             O.map(closedTo({ from, target }), ({ ending, importedBy }) =>
@@ -971,9 +1114,17 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
             ? A.empty<BoundariesFinding>()
             : A.of(BoundariesFinding.cases.DeclaredAgainstRow.make({ name, dependency }))
         ),
-        A.map(
-          A.filter(forTests, (dependency) => O.contains(scratchName, dependency)),
-          (dependency) => BoundariesFinding.cases.DeclaresScratchpad.make({ name, dependency })
+        A.appendAll(
+          A.map(
+            A.filter(forTests, (dependency) => O.contains(scratchName, dependency)),
+            (dependency) => BoundariesFinding.cases.DeclaresScratchpad.make({ name, dependency })
+          ),
+          drizzleMayDeclare
+            ? A.empty<BoundariesFinding>()
+            : A.map(
+                A.filter(forTests, (dependency) => A.contains(drizzlePackages, dependency)),
+                (dependency) => BoundariesFinding.cases.DeclaresDrizzle.make({ name, dependency })
+              )
         )
       )
       const inSrc = yield* sources(repo.join(workspace.dir, "src"))
@@ -1000,9 +1151,23 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
         ),
         (file) => !Str.includes("/node_modules/")(file) && Str.endsWith(".css")(file)
       )
+      // Drizzle's rule reads them too: a build's configuration or a script is no place for a table either, but an
+      // app's drizzle.config.ts.
       const fromBeside = yield* Effect.forEach(
         A.appendAll(beside, stylesheets),
-        (file) => Effect.map(repo.text(file), (text) => reaching(file, text)),
+        (file) =>
+          Effect.map(repo.text(file), (text) =>
+            A.appendAll(
+              reaching(file, text),
+              Str.endsWith(".css")(file)
+                ? A.empty<BoundariesFinding>()
+                : A.getSomes(
+                    A.map(A.getSomes(A.map(readImports({ file, source: text }), packageNameOf)), (imported) =>
+                      drizzleFinding({ file, imported })
+                    )
+                  )
+            )
+          ),
         { concurrency: 1 }
       )
       const manifestFile = repo.join(workspace.dir, "package.json")
@@ -1065,6 +1230,8 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                   if (O.isNone(packageNamed)) return A.empty<BoundariesFinding>()
                   const imported = packageNamed.value
                   if (imported === name) return A.empty<BoundariesFinding>()
+                  const drizzle = drizzleFinding({ file, imported })
+                  if (O.isSome(drizzle)) return A.of(drizzle.value)
                   if (!R.has(byName, imported)) {
                     if (A.contains(thirdParty, imported)) return A.empty<BoundariesFinding>()
                     // Declared by the workspace for its tests only: said as that, with where to move it.
@@ -1086,6 +1253,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                   if (!may(imported)) {
                     return A.of(BoundariesFinding.cases.ImportedAgainstRow.make({ where, imported }))
                   }
+                  if (fromForeignHost(imported)) return tableOnly({ where, imported, specifier })
                   return code && !typeOnly ? closedKind({ where, imported, specifier }) : A.empty<BoundariesFinding>()
                 })
               )

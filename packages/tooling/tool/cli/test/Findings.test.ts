@@ -613,6 +613,24 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
     }),
     "err:   packages/catalog/web/src/Items.screen.tsx imports @inventory/catalog-domain/Item/ItemStore.port, a .port.ts file: a web package never loads one (domain, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
   ],
+  ForeignHostFile: [
+    BoundariesFinding.cases.ForeignHostFile.make({
+      where: "packages/catalog/host/src/ItemStore.adapter.ts",
+      specifier: "@inventory/access-host/MemberDirectoryD1"
+    }),
+    "err:   packages/catalog/host/src/ItemStore.adapter.ts imports @inventory/access-host/MemberDirectoryD1, which is not a .table.ts file: a host imports another context's host for its tables alone, so a foreign key across contexts is typed (docs/standards/tables.md, TB-3). Reach the rest through that context's contract"
+  ],
+  DrizzleOutside: [
+    BoundariesFinding.cases.DrizzleOutside.make({
+      where: "packages/catalog/contract/src/Item.read.ts",
+      imported: "drizzle-orm"
+    }),
+    "err:   packages/catalog/contract/src/Item.read.ts imports drizzle-orm: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, and its drizzle.config.ts (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts"
+  ],
+  DeclaresDrizzle: [
+    BoundariesFinding.cases.DeclaresDrizzle.make({ name: "@inventory/catalog-contract", dependency: "drizzle-orm" }),
+    "err:   @inventory/catalog-contract declares drizzle-orm: only @beep/d1, @beep/better-auth, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema"
+  ],
   OneFileKey: [
     BoundariesFinding.cases.OneFileKey.make({
       where: "packages/catalog/domain/package.json",

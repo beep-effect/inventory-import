@@ -176,6 +176,12 @@ copied tests included, with no override.
 - **Optional properties**: never pass `undefined` for an optional property. In our own types there is none but a
   React component's props: the field is an `Option`. Where another library's API has one, spread it from the Option:
   `...O.match(x, { onNone: () => ({}), onSome: (x) => ({ x }) })`.
+- **Pinned versions stay exact** (Benjamin, 2026-12-03, "config-sync holds the exact pins"; `docs/sync-commands.md`,
+  rule pins): `config-sync:check` refuses an entry of the root's `catalog` written as a range (`^1.0.0-rc.6`) where
+  the first `semverGroups` entry of `.syncpackrc.json` that names it pins it exact, and names the version to write; and
+  it refuses `drizzle-kit` at another version than `drizzle-orm`, and `@better-auth/drizzle-adapter` at another
+  version than `better-auth` (`docs/standards/tables.md`, TB-1). Each is a problem no command repairs. Its tests are
+  `packages/tooling/tool/cli/test/ConfigSync.test.ts`, "the pins".
 - **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })`, a helper returning `XShape` or a `Pick` of it ends `return { member, … }` the
@@ -484,6 +490,12 @@ ledger part, so a base from before the marker is still a base.
   open to that layer (`exportedBy`). It resolves an import as node does, the key as written first, then the pattern
   with the longest prefix, so `@inventory/catalog-domain/Review/commands/DecideRow.command` is a command's file, and a
   screen that loads a port, a handler or an in-memory twin through a pattern is refused as through a key of its own.
+  A host may declare another context's host and import from it each entry whose file is a `.table.ts`, and nothing
+  else of it, a type, a `.relations.ts` and a test's import included, so a foreign key across contexts is typed
+  (`docs/standards/tables.md`, TB-3). Drizzle (`drizzle-orm`, `drizzle-kit`, `@better-auth/drizzle-adapter`) is
+  declared only by `@beep/d1`, `@beep/better-auth`, a host and an app, and imported, a type included, only in those
+  two drivers, a host, an app's `src/server/` and `cli/`, and its `drizzle.config.ts`; anywhere else, a contract, a
+  domain, the kernel, a web package or a package's configuration, it is refused with what to write instead (TB-4).
   Its tests are `packages/tooling/tool/cli/test/Boundaries.test.ts`.
 - **`laws exports`** (run by the kit's own `check`, from its folder) holds the kit's keys into its vendored folders
   exact: every file under `src/components` and `src/hooks` has one key, every key names a file that exists, and no

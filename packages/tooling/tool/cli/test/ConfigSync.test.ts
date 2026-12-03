@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -707,4 +708,140 @@ describe("config-sync", () => {
       ])
     })
   )
+
+  // explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md: the exact pins and the two
+  // pairs are held by config-sync, which bun run check runs, not by deps:lint, which no check runs.
+  describe("the pins", () => {
+    const catalogRoot = (entries: ReadonlyArray<readonly [string, string]>) =>
+      lines([
+        "{",
+        '  "name": "root",',
+        '  "workspaces": ["packages/*"],',
+        '  "catalog": {',
+        ...A.map(
+          entries,
+          ([name, version], index) => `    "${name}": "${version}"${index === entries.length - 1 ? "" : ","}`
+        ),
+        "  }",
+        "}"
+      ])
+    const syncpack = ({
+      entries,
+      semverGroups
+    }: {
+      readonly entries: ReadonlyArray<readonly [string, string]>
+      readonly semverGroups: ReadonlyArray<string>
+    }) =>
+      lines([
+        "{",
+        '  "source": ["package.json", "packages/*/package.json"],',
+        '  "versionGroups": [',
+        `    { "label": "the catalog", "policy": "catalog", "dependencies": [${A.join(
+          A.map(
+            A.sort(
+              A.map(entries, ([name]) => name),
+              Order.String
+            ),
+            (name) => `"${name}"`
+          ),
+          ", "
+        )}] }`,
+        "  ],",
+        '  "semverGroups": [',
+        A.join(semverGroups, ",\n"),
+        "  ]",
+        "}"
+      ])
+    const kernel = {
+      "packages/kernel/package.json": json({ name: "@x/kernel", scripts }),
+      "packages/kernel/tsconfig.json": "{}"
+    }
+    const exactGroups = [
+      '    { "label": "kept apart", "dependencies": ["@effect/tsgo"], "range": "^" }',
+      '    { "label": "set aside", "dependencies": ["@effect/ignored"], "range": "", "isIgnored": true }',
+      '    { "label": "effect, exact", "dependencies": ["effect", "@effect/**"], "range": "" }',
+      '    { "label": "drizzle, exact", "dependencies": ["drizzle-orm", "drizzle-kit"], "range": "" }'
+    ]
+
+    it.effect(
+      "holds every entry its exact group names to an exact version, and refuses a range there with the version to write",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const entries: ReadonlyArray<readonly [string, string]> = [
+          ["drizzle-orm", "^1.0.0-rc.6"],
+          ["drizzle-kit", "^1.0.0-rc.6"],
+          ["effect", "4.2.0"],
+          ["@effect/vitest", ">=4.2.0"],
+          ["@effect/sql-d1", "file:vendor/sql-d1.tgz"],
+          ["@effect/tsgo", "^0.74.1"],
+          ["@effect/ignored", "~1.0.0"],
+          ["vitest", "^5.1.0"]
+        ]
+        const result = yield* run(
+          {
+            "package.json": catalogRoot(entries),
+            ".syncpackrc.json": syncpack({ entries, semverGroups: exactGroups }),
+            ...kernel
+          },
+          {}
+        )
+        // The group syncpack gives a name is the first that names it: @effect/tsgo's first is "kept apart", and an
+        // ignored group pins nothing. An address names no range, and vitest no exact group.
+        expect(result.before).toEqual([
+          "err: config-sync FAIL  3 problems need a person, and no command repairs them",
+          'err:   package.json: line 5: the catalog\'s "drizzle-orm" is "^1.0.0-rc.6", a range, and .syncpackrc.json pins it exact (the semverGroups entry that names "drizzle-orm"): write "1.0.0-rc.6"',
+          'err:   package.json: line 6: the catalog\'s "drizzle-kit" is "^1.0.0-rc.6", a range, and .syncpackrc.json pins it exact (the semverGroups entry that names "drizzle-kit"): write "1.0.0-rc.6"',
+          'err:   package.json: line 8: the catalog\'s "@effect/vitest" is ">=4.2.0", a range, and .syncpackrc.json pins it exact (the semverGroups entry that names "@effect/**"): write the exact version it is held at'
+        ])
+        // No command repairs it: a write leaves the check failing.
+        expect(result.after).toEqual(result.before)
+      })
+    )
+
+    it.effect(
+      "holds drizzle-kit at drizzle-orm's version, and Better Auth's Drizzle adapter at better-auth's",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const entries: ReadonlyArray<readonly [string, string]> = [
+          ["drizzle-orm", "1.0.0-rc.6"],
+          ["drizzle-kit", "1.0.0-rc.7"],
+          ["better-auth", "1.7.29"],
+          ["@better-auth/drizzle-adapter", "1.7.28"]
+        ]
+        const result = yield* run(
+          {
+            "package.json": catalogRoot(entries),
+            ".syncpackrc.json": syncpack({ entries, semverGroups: exactGroups }),
+            ...kernel
+          },
+          {}
+        )
+        expect(result.before).toEqual([
+          "err: config-sync FAIL  2 problems need a person, and no command repairs them",
+          'err:   package.json: line 6: the catalog\'s "drizzle-kit" is "1.0.0-rc.7" and "drizzle-orm" is "1.0.0-rc.6": drizzle-kit writes the migrations and the snapshot that drizzle-orm\'s tables are compared with, so the two move as one pair. Write both at one version',
+          'err:   package.json: line 8: the catalog\'s "@better-auth/drizzle-adapter" is "1.7.28" and "better-auth" is "1.7.29": the adapter is the one better-auth itself depends on, so it moves with better-auth and never alone. Write both at one version'
+        ])
+      })
+    )
+
+    it.effect(
+      "passes exact pins and equal pairs, and asks nothing of a pair the catalog names one of",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const entries: ReadonlyArray<readonly [string, string]> = [
+          ["drizzle-orm", "1.0.0-rc.6"],
+          ["drizzle-kit", "1.0.0-rc.6"],
+          ["better-auth", "1.7.29"],
+          ["effect", "4.2.0"]
+        ]
+        const result = yield* run(
+          {
+            "package.json": catalogRoot(entries),
+            ".syncpackrc.json": syncpack({ entries, semverGroups: exactGroups }),
+            ...kernel
+          },
+          {}
+        )
+        expect(result.failed).toBe(false)
+        expect(result.before).toEqual(result.after)
+      })
+    )
+  })
 })
