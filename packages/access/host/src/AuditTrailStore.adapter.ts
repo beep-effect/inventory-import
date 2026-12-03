@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
@@ -31,7 +32,10 @@ const $I = $AccessHostId.create("AuditTrailStore")
 
 /** A historical literal line or a recorded fact, with its original actor and time. */
 export class StoredActivity extends S.Opaque<StoredActivity, { readonly brand: unique symbol }>()(
-  S.Struct({ ...Activity.fields, fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr) }).pipe(
+  S.Struct({
+    ...Struct.omit(Activity.fields, ["actionLabel"]),
+    fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
+  }).pipe(
     $I.annoteSchema("StoredActivity", {
       description: "The columns of an Activity line before wording it for the reader"
     })
@@ -44,7 +48,6 @@ export declare namespace StoredActivity {
     readonly actorId: string
     readonly actorName: string
     readonly action: string
-    readonly actionLabel?: string
     readonly detail: string
     readonly agent: string | null
     readonly reference: string | null
