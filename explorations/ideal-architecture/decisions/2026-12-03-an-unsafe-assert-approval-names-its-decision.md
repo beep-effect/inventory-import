@@ -5,6 +5,8 @@ date: 2026-12-03
 state: answered
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/Assertions.check.ts
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-03-an-approvals-decision-names-the-file-and-the-reason#an answered decision of any subject lets an entry in"
 ---
 
 Raised by step 1 of [goals/identity](../../../goals/identity/SPEC.md). Benjamin approved one `unsafeAssert` for the
