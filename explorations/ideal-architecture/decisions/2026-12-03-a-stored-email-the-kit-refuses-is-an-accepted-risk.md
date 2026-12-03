@@ -19,3 +19,12 @@ chose; the agent recommended the same.
 - Rejected: a read-only count of each stage's `user` emails the kit refuses, by someone with stage access, before
   step 3 merges.
 - Reverse: a count is taken before the next deploy of a stage, and any such account is named to Benjamin.
+
+## Widened, 2026-12-03 (step 3)
+
+Asked again by dialog for step 3, once its reader found the effect wider: one stored email the kit refuses fails the
+whole organization's People list (each `Person` row is decoded), the test-accounts offer (`AccountRow`) and the model
+Worker's session (`AuthSession`), not only that person's sign-in. I chose "Accept, record wider (Recommended)": the
+same three shapes, unreachable through the screens; no code for it. Rejected: decoding such an email as "Not set";
+counting a stage before step 3 merges. New accounts can no longer take these shapes:
+[sign-up refuses an email the kit refuses, even when open](2026-12-03-sign-up-refuses-an-email-the-kit-refuses-even-when-open.md).

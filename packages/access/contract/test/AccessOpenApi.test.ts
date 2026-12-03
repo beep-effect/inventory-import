@@ -1,12 +1,14 @@
 /**
  * The published API document describes every field of the session and the people requests (decision 2026-12-01, the
  * published API document applies all 14 fixes): read from the document the access groups generate, each field names
- * what it is, not only the shared schema it points at.
+ * what it is, not only the shared schema it points at. The email components and every field named `email` are pinned
+ * as they were while an email was a plain string: an email held as a `Redacted` still travels as that string, so the
+ * document must not change.
  *
  * @packageDocumentation
  */
 
-import { describe, it } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
@@ -18,6 +20,7 @@ import * as HttpApi from "effect/http-api/HttpApi"
 import * as OpenApi from "effect/http-api/OpenApi"
 
 import { IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
+import { emailDescription } from "@inventory/access-contract/People/values/EmailToFind.value"
 
 import { $AccessContractId } from "../src/internal/identity.ts"
 
@@ -147,5 +150,57 @@ describe("the access groups' API document", () => {
     }
   ])("describes $schema's $key", ({ schema, key, says }) => {
     assertSome(fieldDescription({ schema, key }), says)
+  })
+})
+
+/** A component's name in the document, from the identifier its schema is annotated with. */
+const componentOf = (identifier: string): string => Str.replace(/[@/]/g, "_")(identifier)
+
+const $Session = $AccessContractId.create("Session/SessionState")
+const $People = $AccessContractId.create("People/People")
+const accountEmail = componentOf($Session.make("AccountEmail"))
+const emailToFind = `${componentOf($People.make("EmailToFind"))}Encoded`
+const person = componentOf($AccessContractId.create("People/Person").make("Person"))
+const reference = (component: string) => ({ $ref: `#/components/schemas/${component}` })
+
+/** Every field named `email` in the document, by the component that holds it. */
+const emailFields = R.getSomes(
+  R.map(document.components.schemas, (schema) => O.flatMap(fieldsOf(schema), R.get("email")))
+)
+
+describe("the email fields of the access groups' API document", () => {
+  it("has the two email components it had, and no other", () => {
+    expect(A.sort(A.filter(R.keys(document.components.schemas), Str.includes("Email")), Str.Order)).toEqual(
+      A.sort([emailToFind, accountEmail], Str.Order)
+    )
+    expect(R.get(document.components.schemas, accountEmail)).toEqual(
+      O.some({
+        type: "string",
+        maxLength: 254,
+        title: "AccountEmail",
+        description: "The email an account signs in with"
+      })
+    )
+    expect(R.get(document.components.schemas, emailToFind)).toEqual(
+      O.some({ type: "string", description: emailDescription, examples: ["elena@sample-supply.test"] })
+    )
+  })
+
+  it("writes every email field as it did", () => {
+    const personEmail = {
+      anyOf: [reference(accountEmail), { type: "null" }],
+      allOf: [{ description: "The email of the person's account; null for a member with no account" }]
+    }
+    const signedIn = { allOf: [reference(accountEmail), { description: "The email of the signed-in account" }] }
+    expect(emailFields).toEqual({
+      [person]: personEmail,
+      [`${person}_1`]: personEmail,
+      [componentOf($People.make("AddPerson"))]: reference(emailToFind),
+      [componentOf($Session.make("Ready"))]: signedIn,
+      [componentOf($Session.make("NoOrganization"))]: signedIn,
+      [componentOf($Session.make("TestAccount"))]: {
+        allOf: [reference(accountEmail), { description: "The email the account signs in with" }]
+      }
+    })
   })
 })
