@@ -15,6 +15,7 @@ import {
   Document,
   DocumentGraph,
   Edge,
+  FieldTarget,
   FileLine,
   Frontmatter,
   FrontmatterHolds,
@@ -39,6 +40,7 @@ describe("the corpus reader's schemas", () => {
     new TestSchema.Asserts(LinkTarget).arbitrary().verifyGeneration()
     new TestSchema.Asserts(BodyLink).arbitrary().verifyGeneration()
     new TestSchema.Asserts(Document).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(FieldTarget).arbitrary().verifyGeneration()
     new TestSchema.Asserts(Edge).arbitrary().verifyGeneration()
     new TestSchema.Asserts(UnreadDocument).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DocumentGraph).arbitrary().verifyGeneration()
