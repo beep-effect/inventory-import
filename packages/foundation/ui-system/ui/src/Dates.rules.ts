@@ -11,7 +11,7 @@ import { dual } from "effect/Function"
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
 
 /** A moment from the server, decoded where its payload is read, as the person's own date and time. */
-export const when = (at: DateTime.Utc): string => dateTime.format(DateTime.toDateUtc(at))
+export const when = (at: DateTime.Utc): string => DateTime.formatIntl(at, dateTime)
 
 const dayTime = new Intl.DateTimeFormat(undefined, {
   month: "short",
@@ -34,7 +34,7 @@ export const whenShort: {
   (now: DateTime.Utc): (at: DateTime.Utc) => string
   (at: DateTime.Utc, now: DateTime.Utc): string
 } = dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
-  (isThisYear(at, now) ? dayTime : dateTime).format(DateTime.toDateUtc(at))
+  DateTime.formatIntl(at, isThisYear(at, now) ? dayTime : dateTime)
 )
 
 const dayOnly = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
@@ -42,5 +42,5 @@ const dayAndYear = new Intl.DateTimeFormat(undefined, { month: "short", day: "nu
 
 /** A moment as the person's own date, for a column too narrow for the time. The year shows once it is not this one. */
 export const day: typeof whenShort = dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
-  (isThisYear(at, now) ? dayOnly : dayAndYear).format(DateTime.toDateUtc(at))
+  DateTime.formatIntl(at, isThisYear(at, now) ? dayOnly : dayAndYear)
 )
