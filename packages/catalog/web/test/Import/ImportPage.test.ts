@@ -58,7 +58,7 @@ const mounted = vi.mocked(useAtomMount)
 vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, success: () => 0, error: () => 0 })
 }))
-vi.mock("../../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => "THE REVIEW" }))
+vi.mock("../../src/Review/ReviewStep.screen.tsx", () => ({ ReviewStep: () => "THE REVIEW" }))
 vi.mock("../../src/Upload/UploadStep.screen.tsx", () => ({ UploadStep: () => "THE UPLOAD" }))
 
 type Refusal = ImportNotFound | HttpApiError.InternalServerErrorProblem

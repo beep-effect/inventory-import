@@ -7,7 +7,6 @@
   "packages/catalog/web/src/LiveReview.atoms.ts": 1,
   "packages/catalog/web/src/ResultStep.screen.tsx": 1,
   "packages/catalog/web/src/ReviewDraft.atoms.ts": 1,
-  "packages/catalog/web/src/ReviewStep.screen.tsx": 1,
   "packages/catalog/web/test/ItemColumns.test.ts": 1,
   "packages/catalog/web/test/ItemEdit.form.test.ts": 1,
   "packages/catalog/web/test/ItemEditor.test.ts": 1,

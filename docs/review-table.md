@@ -315,7 +315,7 @@ const decisionsOf = perKey((fileId: string) => {
 
 ## Wired to the example Record
 
-The app's own Review step is the worked example: `packages/catalog/web/src/ReviewStep.screen.tsx` draws the region, and
+The app's own Review step is the worked example: `packages/catalog/web/src/Review/ReviewBody.component.tsx` draws the region, and
 `packages/catalog/web/src/Review/ImportReview.rules.ts` turns the pure review (`review` in `packages/catalog/domain/src/Review/Review.rules.ts`) into its rows,
 columns and problem kinds and the region's decisions back into the saved draft. The region holds no record words and
 the adapter holds no rules: a different kind of record changes `itemsOfRow` (`packages/catalog/domain/src/Review/Review.rules.ts`) and the adapter's columns, never the

@@ -28,6 +28,8 @@ import { openRoot, settle } from "./support/root.ts"
 // Drawn on a server, where no effect runs: what a component mounts is told as it is drawn.
 const mounted: Array<unknown> = []
 vi.mock("@effect/atom-react", { spy: true })
+const loadedReview = vi.hoisted(() => vi.fn(() => ({ ReviewStep: () => "THE REVIEW" })))
+vi.mock("@inventory/catalog-web/Review/ReviewStep.screen", loadedReview)
 // The pages, each by its name: this test is about what is above them.
 vi.mock("@inventory/catalog-web/Import/ImportPage.screen", () => ({ ImportPage: () => "THE IMPORT PAGE" }))
 vi.mock("@inventory/catalog-web/ItemsPage", () => ({ ItemsPage: () => "THE ITEMS PAGE" }))
@@ -158,3 +160,15 @@ describe("the workspace", () => {
     })
   )
 })
+
+it.live(
+  "prefetches the review screen when the address opens an import at Review",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    openPage({ ...pageStart(), at: "/?import=00000000-0000-4000-8000-000000000198&step=review" })
+    vi.resetModules()
+    const { preload } = yield* Effect.promise(() => import("../../src/web/Preload.browser.ts"))
+    preload()
+    yield* Effect.promise(() => vi.dynamicImportSettled())
+    expect(loadedReview).toHaveBeenCalledOnce()
+  })
+)

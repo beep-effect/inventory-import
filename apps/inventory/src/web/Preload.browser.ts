@@ -33,7 +33,7 @@ const importCode = (step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown
       ImportStep.matchOrElse(
         named,
         {
-          review: () => [importPage, () => import("@inventory/catalog-web/ReviewStep")],
+          review: () => [importPage, () => import("@inventory/catalog-web/Review/ReviewStep.screen")],
           result: () => [importPage, () => import("@inventory/catalog-web/ResultStep")]
         },
         () => [importPage]

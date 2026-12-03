@@ -2506,3 +2506,115 @@ Both builds emitted 57 browser and 11 Worker JavaScript files. All sizes below a
 | Worker | `node-sqlite-dialect` | 3.14 | 3.14 |
 | Worker | `sqlite-adapter` | 2.13 | 2.13 |
 | Worker | `sqlite-introspector-DeY-XxNH` | 281.43 | 281.43 |
+
+### F2. The Review step
+
+The old `packages/catalog/web/src/ReviewStep.screen.tsx` had six direct readers. Three loaded the screen (the app's address preload, ImportPage and Upload), and three replaced it in tests (ImportPage, UploadOwner and UploadRetries). All six now name the screen in `Review/`. The app uses the existing screen pattern. The exact `./ReviewStep` key closed. The frontend guide, architecture, kit, review-table guide, prefetch example and atom-builds example now point to the code they describe.
+
+The following files are all under `packages/catalog/web/src/Review/`. The code in each came from that one screen.
+
+| File | What moved |
+| --- | --- |
+| `ReviewStep.screen.tsx` | The deferred first paint and its skeleton |
+| `ReviewBody.component.tsx` | The region, its two draft sources, editors, number format and line focus callback |
+| `AboveReview.component.tsx` | The scrolling notices above the region |
+| `NotSavedYet.component.tsx` | The unsaved row count and Save again |
+| `ReviewRefusals.component.tsx` | A refused action and its dismissal |
+| `ReviewLines.component.tsx` | LinesAsking became ReviewLines and LinesOf became ReviewLinesGroup. The first stopped row receives the body's focus callback. |
+| `MatchTakeBacks.component.tsx` | The decisions a column match took back |
+| `NotImportedYet.component.tsx` | A refused confirmation and the changes it would make |
+| `ReaderWarnings.component.tsx` | The reader's warnings in file order |
+| `ReviewStep.atoms.ts` | The local and live review, rows, columns, read-only state, recheck, draft epoch and line count. The keyed atoms use perKey and names ending in Of. |
+
+Only ReviewBody and ReviewLines import the new atoms file. The Refusals component added since the earlier research moved with its own props. The waiting-line count now uses the required perKey in place of Atom.family. Its string key and initial count are the same. The focus callback travels through both line components because the group assigns the ref. F1 already moved ItemImport and the other Review tests. The fold tests and their support from #735 are still in place. F4 owns the ReviewDraft test.
+
+| Ledger for the old screen | Before | After |
+| --- | ---: | ---: |
+| atom-builds | 15 | 0 |
+| component-names | 9 | 0 |
+| fast-refresh | 0 | 0 |
+| props-types | 2 | 0 |
+| pattern-keys | 1 | 0 |
+| module-folders | 1 | 0 |
+| block-files | 1 | 0 |
+
+The branch had one named import from Draft.state. ReviewBody now reads the module as DraftState. The plan counted two block-files places. The old screen had no fast-refresh line. No line carried to any new file.
+
+The new ReviewBody test draws the region with the import and its table in a test registry. Suppressing the reader's notes failed its check of the warning, title and row count. Starting the list at nine rows failed the ReviewLines test, which checks the tenth row, the count still hidden, the save notice and the region below. Returning an empty component from ImportPage's Review loader failed its page test. Prefetching the skeleton in Upload failed both upload tests at their checks of the screen mock. Omitting the Review preload from the app's review address failed the workspace test. Restoring all five changes passed all 39 tests across the six files.
+
+No import cycle was found. The production app's first JavaScript file has no static route to ReviewStep, ReviewDraft, ResultStep or NotImported. The compiled Review and Result screens both import ReviewDraft. TabRows uses a dynamic import in a test. The production identity check passed. Browser interaction, a live import and hosted checks remain with the orchestrator.
+
+### F2 production chunks
+
+The production build emitted the same 57 browser and 11 Worker JavaScript chunks. Sizes are kB before gzip. The browser's file reader worker is listed with the browser files.
+
+| Environment | Chunk | Before | After |
+| --- | --- | ---: | ---: |
+| Browser | `ActivityPage.screen` | 6.62 | 6.62 |
+| Browser | `Catalog.data` | 11.12 | 11.12 |
+| Browser | `CatalogForms.runtime` | 3.09 | 3.09 |
+| Browser | `ColumnMatch.hook` | 1.61 | 1.61 |
+| Browser | `Csv` | 38.69 | 38.69 |
+| Browser | `Csv.rules` | 27.05 | 27.05 |
+| Browser | `Drawn.rules` | 0.34 | 0.34 |
+| Browser | `HeldCsv.rules` | 0.17 | 0.17 |
+| Browser | `ImportPage.screen` | 82.06 | 82.06 |
+| Browser | `ImportView.atoms` | 42.58 | 42.58 |
+| Browser | `ImportWords.data` | 0.20 | 0.20 |
+| Browser | `ItemsPage.screen` | 51.44 | 51.44 |
+| Browser | `ListTable.component` | 5.26 | 5.26 |
+| Browser | `MatchStep.screen` | 3.38 | 3.38 |
+| Browser | `NotImported.rules` | 0.46 | 0.46 |
+| Browser | `NotSet.component` | 0.15 | 0.15 |
+| Browser | `Optimistic.rules` | 104.37 | 104.37 |
+| Browser | `Otlp.layer` | 15.91 | 15.91 |
+| Browser | `PageHeader.component` | 1.49 | 1.49 |
+| Browser | `PastImports.component` | 3.58 | 3.58 |
+| Browser | `PeoplePage.screen` | 8.62 | 8.62 |
+| Browser | `PhoneDrawer.component` | 31.51 | 31.51 |
+| Browser | `ProposedValue.component` | 4.24 | 4.24 |
+| Browser | `Reader.main` | 245.99 | 245.99 |
+| Browser | `ResultStep.screen` | 10.05 | 10.05 |
+| Browser | `ReviewDraft.atoms` | 48.53 | 48.53 |
+| Browser | `ReviewStep.screen` | 259.11 | 259.13 |
+| Browser | `ReviewStepSkeleton.component` | 1.83 | 1.83 |
+| Browser | `SavedProgress.atoms` | 2.18 | 2.18 |
+| Browser | `SessionDecode.rules` | 0.14 | 0.14 |
+| Browser | `SheetLayout.rules` | 13.60 | 13.60 |
+| Browser | `StatusPill.component` | 5.51 | 5.51 |
+| Browser | `TablePageSkeleton.component` | 0.55 | 0.55 |
+| Browser | `TableSkeleton.component` | 7.40 | 7.40 |
+| Browser | `Views.component` | 0.41 | 0.41 |
+| Browser | `Workspace.component` | 18.71 | 18.71 |
+| Browser | `Xlsx.rules` | 108.11 | 108.11 |
+| Browser | `alert-dialog` | 4.56 | 4.56 |
+| Browser | `badge` | 1.61 | 1.61 |
+| Browser | `browserClient` | 40.66 | 40.66 |
+| Browser | `calendar` | 71.96 | 71.96 |
+| Browser | `data-table` | 31.97 | 31.97 |
+| Browser | `data-table-date-filter` | 2.88 | 2.88 |
+| Browser | `data-table-filter-menu` | 13.67 | 13.67 |
+| Browser | `data-table-records` | 2.13 | 2.13 |
+| Browser | `data-table-slider-filter` | 15.77 | 15.77 |
+| Browser | `data-table-sort-menu` | 5.98 | 5.98 |
+| Browser | `data-table-toolbar` | 9.87 | 9.87 |
+| Browser | `data-table-view-options` | 33.09 | 33.09 |
+| Browser | `dialog` | 2.49 | 2.49 |
+| Browser | `dropdown-menu` | 32.01 | 32.01 |
+| Browser | `index` | 1,415.69 | 1,415.69 |
+| Browser | `itemText` | 1.52 | 1.52 |
+| Browser | `progress` | 2.19 | 2.19 |
+| Browser | `rotate-ccw-clock` | 0.29 | 0.29 |
+| Browser | `sortable` | 56.50 | 56.50 |
+| Browser | `sparkles` | 0.54 | 0.54 |
+| Worker | `bun-sqlite-dialect-C1xgdqho` | 3.15 | 3.15 |
+| Worker | `compiled-query` | 0.44 | 0.44 |
+| Worker | `d1-sqlite-dialect-CFQyWgtB` | 5.26 | 5.26 |
+| Worker | `dist` | 15.65 | 15.65 |
+| Worker | `dist (second)` | 228.43 | 228.43 |
+| Worker | `factory` | 290.28 | 290.28 |
+| Worker | `index` | 6,322.46 | 6,322.46 |
+| Worker | `kysely-adapter` | 0.08 | 0.08 |
+| Worker | `node-sqlite-dialect` | 3.14 | 3.14 |
+| Worker | `sqlite-adapter` | 2.13 | 2.13 |
+| Worker | `sqlite-introspector-DeY-XxNH` | 281.43 | 281.43 |
