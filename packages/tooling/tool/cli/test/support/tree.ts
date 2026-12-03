@@ -138,6 +138,12 @@ export const onMain = Effect.fn("onMain")(function* (): Effect.fn.Return<void, R
   yield* repo.run("git", ["checkout", "-q", "-b", "work"])
 })
 
+/** Run a fixture with its initial files committed on main. */
+export const inGitTree: typeof inTree = dual(
+  (args) => !Effect.isEffect(args[0]),
+  <A, E, R>(tree: Tree, rule: Rule<A, E, R>, cwd = ".") => inTree(tree, Effect.andThen(onMain(), rule), cwd)
+)
+
 /**
  * Builds the checkout of a pull request's run once `main` has merged the branch too, from the branch `onMain` leaves:
  * `main` moves on with what `mainMovesOn` writes, the branch, cut before it, commits what `branchWrites` writes,

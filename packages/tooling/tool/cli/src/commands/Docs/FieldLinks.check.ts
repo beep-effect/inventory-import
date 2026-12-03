@@ -38,9 +38,13 @@ const nonGoalDestinations = (input: {
 }
 
 /** Render the same edge findings in the graph and in the documents check. */
-export const fieldReport = Effect.fn("Docs.fieldReport")(function* (
-  check: boolean
-): Effect.fn.Return<number, CheckFailed | RepoError, Corpus> {
+export const fieldReport = Effect.fn("Docs.fieldReport")(function* ({
+  check,
+  confirmationsReported = []
+}: {
+  readonly check: boolean
+  readonly confirmationsReported?: ReadonlyArray<string>
+}): Effect.fn.Return<number, CheckFailed | RepoError, Corpus> {
   const corpus = yield* Corpus
   const graph = yield* corpus.graph
   const edges = A.filter(graph.edges, Edge.guards.Field)
@@ -53,7 +57,11 @@ export const fieldReport = Effect.fn("Docs.fieldReport")(function* (
       ),
       ...(!check && field.name === "from" ? nonGoalDestinations({ graph, values }) : []),
       ...A.flatMap(findings, ({ from, line, written, target }) => {
-        if (FieldTarget.guards.Resolved(target)) return []
+        if (
+          FieldTarget.guards.Resolved(target) ||
+          (field.name === "confirms" && A.contains(confirmationsReported, from))
+        )
+          return []
         const say = check && !FieldTarget.guards.Legacy(target) ? err : out
         return [
           say(`${from}:${line}  ${field.name}: ${written} — ${target.reason}; takes ${A.join(field.targets, " or ")}`)
