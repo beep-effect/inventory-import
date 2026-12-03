@@ -142,7 +142,7 @@ const counted = (input: {
     step: `s${given.change}`,
     row: RowId.make(given.row),
     label: given.label,
-    holds: given.holds,
+    holds: given.holds === 0 ? O.none() : O.some(given.holds),
     by: given.by,
     actor: given.actor,
     flags: given.flags,
@@ -510,9 +510,9 @@ describe("DraftRows, through the handler its Layer builds", () => {
         )
       ).toEqual(
         O.some([
-          [1, 1, "dana", "dana"],
-          [2, 2, "ana", "ana"],
-          [3, 1, "dana", "ana"]
+          [1, O.some(1), "dana", "dana"],
+          [2, O.some(2), "ana", "ana"],
+          [3, O.some(1), "dana", "ana"]
         ])
       )
       expect(O.flatMap(historyOf(state), A.last)).toEqual(
@@ -522,7 +522,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
             step: "s3",
             row: RowId.make("row-12"),
             label: "undo",
-            holds: 1,
+            holds: O.some(1),
             by: "dana",
             actor: "ana",
             flags: typed,

@@ -8,6 +8,7 @@ import { dual } from "effect/Function"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { Undone } from "../../values/ActStanding.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as GroupState from "../Group.state.ts"
 
@@ -54,7 +55,7 @@ export class Event extends Domain.Event(
  * })
  * const undone = GroupUndone.evolve(decided, GroupUndone.Event.make({ change: 7 }))
  *
- * GroupState.guards.Decided(undone) && undone.undoneAt // => 7
+ * GroupState.guards.Decided(undone) && undone.standing // => { kind: "undone", at: 7 }
  * GroupState.guards.Decided(undone) && undone.rows // => '["row-1","row-2"]'
  * ```
  *
@@ -65,5 +66,5 @@ export const evolve: {
   (e: Event): (s: GroupState.State) => GroupState.State
   (s: GroupState.State, e: Event): GroupState.State
 } = dual(2, (s: GroupState.State, e: Event): GroupState.State =>
-  GroupState.guards.Decided(s) ? GroupState.Decided.make({ ...s, undoneAt: e.change }) : s
+  GroupState.guards.Decided(s) ? GroupState.Decided.make({ ...s, standing: Undone.make({ at: e.change }) }) : s
 )

@@ -63,6 +63,7 @@ import * as RowState from "@inventory/catalog-domain/Row/Row.state"
 import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { ActStandingFromUndoneAt } from "@inventory/catalog-domain/values/ActStanding.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Level, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
 import {
@@ -852,7 +853,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
             step,
             row: RowId.make(row),
             label: "act",
-            holds: change,
+            holds: O.some(change),
             by: actor.memberId,
             actor: actor.memberId,
             actorName: O.some(actor.name),
@@ -979,7 +980,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
           step,
           row: RowId.make(row),
           label: "undo",
-          holds: level.change,
+          holds: level.change === 0 ? O.none() : O.some(level.change),
           by: level.by,
           actor: actor.memberId,
           actorName: O.some(actor.name),
@@ -1263,7 +1264,9 @@ const decoded = Effect.fnUntraced(function* (reading: Reading): Effect.fn.Return
       const patches = yield* S.decodeEffect(GroupPatches)(state.patch)
       const rows = yield* S.decodeEffect(GroupRows)(state.rows)
       const parts = A.zipWith(patches, rows, (patch, named): Part => Part.make({ patch, rows: named }))
-      return O.some<GroupUnit>(GroupUnit.make({ change: state.change, undoneAt: state.undoneAt, parts }))
+      // The group's standing as the fold's unit says it: 0 in force, else the change that undid it.
+      const undoneAt = yield* S.encodeEffect(ActStandingFromUndoneAt)(state.standing)
+      return O.some<GroupUnit>(GroupUnit.make({ change: state.change, undoneAt, parts }))
     }, Effect.orDie),
     { concurrency: 1 }
   )
@@ -1797,9 +1800,15 @@ const screenReads = Effect.fnUntraced(function* (input: {
             row,
             flags
           }): Effect.fn.Return<typeof initial, S.SchemaError> {
-            if (holds === 0) return { ...held, own: R.remove(held.own, row) }
-            const decision = yield* S.decodeEffect(FlagsText)(flags)
-            return { ...held, own: R.set(held.own, row, ReviewFold.Own.make({ change: holds, decision })) }
+            // A row that holds no decision after the act has nothing of its own, and no flags to read.
+            return yield* O.match(holds, {
+              onNone: () => Effect.succeed({ ...held, own: R.remove(held.own, row) }),
+              onSome: (change) =>
+                Effect.map(S.decodeEffect(FlagsText)(flags), (decision) => ({
+                  ...held,
+                  own: R.set(held.own, row, ReviewFold.Own.make({ change, decision }))
+                }))
+            })
           }, Effect.orDie),
           GroupDecided: Effect.fnUntraced(function* ({
             step,

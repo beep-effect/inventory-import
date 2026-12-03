@@ -12,6 +12,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { absentAsNone } from "@beep/schema/Wire"
 
+import { InForce } from "../../values/ActStanding.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as GroupState from "../Group.state.ts"
 
@@ -70,7 +71,7 @@ export class Event extends Domain.Event(
  *   })
  * )
  *
- * GroupState.guards.Decided(decided) && decided.undoneAt // => 0
+ * GroupState.guards.Decided(decided) && decided.standing // => { kind: "inForce" }
  * ```
  *
  * @category behavior
@@ -92,6 +93,8 @@ export const evolve: {
         count: e.count,
         madeOn: e.madeOn,
         label: e.label,
+        // Written, not left to the default: the prover reads a field only as the evolve writes it.
+        standing: InForce.make({}),
         under: e.under
       })
     : s

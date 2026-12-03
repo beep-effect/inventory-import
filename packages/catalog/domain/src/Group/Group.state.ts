@@ -8,6 +8,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { ActStanding, InForce } from "../values/ActStanding.value.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { Label } from "../values/Label.value.ts"
@@ -21,7 +22,7 @@ import { Step } from "../values/Step.value.ts"
  *
  * **Details**
  *
- * `GroupDecided`'s event takes them and adds `under`; the `Decided` case keeps them and adds `undoneAt` and `under`.
+ * `GroupDecided`'s event takes them and adds `under`; the `Decided` case keeps them and adds `standing` and `under`.
  * One record, so the state can never say less of an act than the event it is built from.
  *
  * @category models
@@ -59,12 +60,13 @@ export declare namespace Untouched {
 /**
  * **Details**
  *
- * `undoneAt` is the change that took the act back, or 0 while it is in force: an act is decided in force, so `make`
- * gives the 0 where none is written.
+ * `standing` says whether the act is in force or was undone, and by which change (`ActStanding`): an act is decided in
+ * force, so `make` gives `InForce` where none is written.
  *
  * **Example** (Decided in force, then taken back)
  *
  * ```ts
+ * import { Undone } from "../values/ActStanding.value.ts"
  * import * as ImportKey from "../values/ImportKey.id.ts"
  * import * as GroupState from "./Group.state.ts"
  *
@@ -82,8 +84,8 @@ export declare namespace Untouched {
  *   under: 0
  * })
  *
- * decided.undoneAt // => 0
- * GroupState.Decided.make({ ...decided, undoneAt: 7 }).undoneAt // => 7
+ * decided.standing // => { kind: "inForce" }
+ * GroupState.Decided.make({ ...decided, standing: Undone.make({ at: 7 }) }).standing // => { kind: "undone", at: 7 }
  * ```
  *
  * @category models
@@ -93,9 +95,9 @@ export class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }
   S.Struct({
     status: S.tag("Decided"),
     ...act,
-    undoneAt: Change.pipe(
-      S.annotateKey({ description: "The change that took it back; 0 while it is in force" }),
-      S.withConstructorDefault(Effect.succeed(0))
+    standing: ActStanding.pipe(
+      S.annotateKey({ description: "In force, or undone and the change that took it back" }),
+      S.withConstructorDefault(Effect.succeed(InForce.make({})))
     ),
     under: Change.pipe(
       S.annotateKey({ description: "The last group in force on the import when this one was decided; 0 for none" })
@@ -116,7 +118,7 @@ export declare namespace Decided {
     readonly count: Size.Encoded
     readonly madeOn: number
     readonly label: Label.Encoded
-    readonly undoneAt: Change.Encoded
+    readonly standing: ActStanding.Encoded
     readonly under: Change.Encoded
   }
 }
@@ -126,13 +128,12 @@ export declare namespace Decided {
  *
  * **Details**
  *
- * `undoneAt` is the change that took the act back, and 0 says none did: a change is numbered from 1. The model's
- * invariants ask it by this name, so the 0 is read here, beside the default that writes it.
+ * The model's invariants ask it by this name: it is the standing's own guard.
  *
  * @category behavior
  * @since 0.0.0
  */
-export const inForce = (group: Decided): boolean => group.undoneAt === 0
+export const inForce = (group: Decided): boolean => ActStanding.guards.inForce(group.standing)
 
 /**
  * **Details**
