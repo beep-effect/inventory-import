@@ -468,6 +468,8 @@ export const KindEnding = LiteralKit([
   "mcp",
   "route",
   "config",
+  "table",
+  "relations",
   "screen",
   "atoms",
   "runtime",
@@ -547,6 +549,8 @@ export declare namespace KindEnding {
     | "mcp"
     | "route"
     | "config"
+    | "table"
+    | "relations"
     | "screen"
     | "atoms"
     | "runtime"
