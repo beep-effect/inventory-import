@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { modeOf, syncSentence } from "../../Sync.schema.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
@@ -29,6 +30,10 @@ export const versionSyncCommand = Command.make("version-sync", { write, dryRun }
   Command.withDescription(
     "Every version and date written in more than one place equals its one source: bun, Node, Effect, the tools, Alchemy, the compatibility date"
   ),
+  examples([
+    { does: "Checks that every version and date written twice equals its one source" },
+    { words: "--write", does: "Rewrites every place that differs from its source" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",

@@ -18,6 +18,7 @@ import * as Command from "effect/cli/Command"
 
 import { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
+import { examples } from "../../Door.data.ts"
 import { bundleFolder, reportLines } from "./BundleReport.rules.ts"
 
 /**
@@ -53,5 +54,9 @@ const filter = Argument.String("filter").pipe(
  * @category commands
  */
 export const reportCommand = Command.make("report", { filter }, (input) => report(input)).pipe(
-  Command.withDescription("Say what each chunk of the browser's build is made of, largest first")
+  Command.withDescription("Say what each chunk of the browser's build is made of, largest first"),
+  examples([
+    { does: "Says what each chunk of the browser's build is made of, largest first" },
+    { words: "index", does: "The same, for the chunks whose name contains index" }
+  ])
 )

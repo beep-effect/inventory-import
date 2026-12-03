@@ -22,6 +22,7 @@ import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { example, examples } from "../../Door.data.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { alchemyCeiling } from "./AlchemyCeiling.task.ts"
@@ -56,6 +57,10 @@ export const alchemyCheckCommand = Command.make(
   Command.withDescription(
     "Check that the Alchemy files kept match sources.json, and the overrides, workspaces, lockfile and README agree"
   ),
+  examples([
+    { does: "Checks the kept Alchemy files against sources.json, and that the rest agrees with them" },
+    { words: "--install", does: "The same, then installs a copy with an empty cache, refused the library's registry" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "check",
@@ -78,6 +83,10 @@ export const alchemyRepinCommand = Command.make("repin", { commit, noFullCheck }
   alchemyRepin({ commit: flags.commit, fullCheck: !flags.noFullCheck })
 ).pipe(
   Command.withDescription("Move the Alchemy packages kept as files to another commit of the library's main"),
+  example({
+    words: "main",
+    does: "Moves the kept Alchemy packages to the library's current main, then runs check:full"
+  }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -104,13 +113,21 @@ export const alchemyCeilingCommand = Command.make(
     yield* alchemyCeiling({ installed: flags.installed })
   })
 ).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "Say whether npm's newest Alchemy releases hold every block the code imports, the day the pin in vendor/alchemy can go; fails while one is not held"
-  )
+  ),
+  Command.withDescription(
+    "Say whether npm's newest Alchemy releases hold every block the code imports, the day the pin in vendor/alchemy can go; fails while one is not held. A block is a name the code reads in a module of Alchemy (`Decision` of `Domain.Decision`, `probe` of `import { probe } from \"@alchemy.run/domain/Story\"`), read from each file's syntax tree; a release holds it when its declarations export it, or, for a module imported for nothing more, when its `exports` open it. Each block a release does not hold is named with the file that reads it. With `--installed` it reads the releases in the root's `node_modules` instead, with no network."
+  ),
+  examples([
+    { does: "Checks npm's newest Alchemy releases against every block the code imports" },
+    { words: "--installed", does: "The same against the releases installed in node_modules, with no network" }
+  ])
 )
 
 /** The `vendor alchemy` group. */
 export const alchemyCommand = Command.make("alchemy").pipe(
   Command.withDescription("The Alchemy packages kept as files in vendor/alchemy"),
+  example({ words: "--help", does: "Lists the commands for the Alchemy packages kept as files" }),
   Command.withSubcommands([alchemyCheckCommand, alchemyRepinCommand, alchemyCeilingCommand])
 )

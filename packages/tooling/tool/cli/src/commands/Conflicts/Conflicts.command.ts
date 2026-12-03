@@ -11,6 +11,7 @@ import { identity } from "effect/Function"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { example, examples } from "../../Door.data.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
@@ -40,6 +41,13 @@ export const conflictsCensusCommand = Command.make(
   Command.withDescription(
     "Replay every merge with git merge-tree and count its conflicted files by kind: logs, status documents, generated files, root registries, source"
   ),
+  examples([
+    { does: "Counts the conflicted files of every merge origin/main reaches, by kind" },
+    {
+      words: "--after HEAD~100 --limit 20",
+      does: "Counts 20 merges after HEAD~100, failing on each that conflicted in bookkeeping only"
+    }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -52,5 +60,6 @@ export const conflictsCensusCommand = Command.make(
 /** The `conflicts` group. */
 export const conflictsCommand = Command.make("conflicts").pipe(
   Command.withDescription("Where merges conflict, measured from git"),
+  example({ words: "--help", does: "Lists the commands that measure merge conflicts" }),
   Command.withSubcommands(A.make(conflictsCensusCommand))
 )

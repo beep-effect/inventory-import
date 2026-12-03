@@ -9,6 +9,7 @@
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { example, examples } from "../../Door.data.ts"
 import { runTool, runTools } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
@@ -26,6 +27,7 @@ const fix = Flag.Boolean("fix").pipe(
  */
 export const configsCommand = Command.make("configs", {}, () => runTool(tools.configsCheck)).pipe(
   Command.withDescription("The root's own configuration files type-check (tsrs -p tsconfig.config.json)"),
+  example({ does: "Type-checks the root's own configuration files" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "check",
@@ -42,6 +44,7 @@ export const configsCommand = Command.make("configs", {}, () => runTool(tools.co
  */
 export const formatCommand = Command.make("format", {}, () => runTool(tools.formatCheck)).pipe(
   Command.withDescription("Every file is as oxfmt writes it (oxfmt --check); nothing is written"),
+  example({ does: "Checks that every file is as oxfmt writes it, and writes nothing" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({ table: "check", command: "`format:check`", does: "The format check (oxfmt `--check`)" })
   ])
@@ -56,6 +59,10 @@ export const sortImportsCommand = Command.make("sort-imports", { fix }, ({ fix }
   fix ? runTools([tools.sortImportsFix, tools.format]) : runTool(tools.sortImportsCheck)
 ).pipe(
   Command.withDescription("The names in an import's braces are sorted, case first; --fix sorts them and formats"),
+  examples([
+    { does: "Checks that the names in every import's braces are sorted" },
+    { words: "--fix", does: "Sorts the names in every import's braces, then formats" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "check",
@@ -76,6 +83,10 @@ export const typeImportsCommand = Command.make("type-imports", { fix }, ({ fix }
   Command.withDescription(
     "Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats"
   ),
+  examples([
+    { does: "Checks that every type-only import is its own import type statement" },
+    { words: "--fix", does: "Rewrites every type-only import as its own import type statement, then formats" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "check",

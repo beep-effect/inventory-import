@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { syncSentence } from "../../Sync.schema.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
@@ -30,6 +31,10 @@ export const configSyncCommand = Command.make("config-sync", { check, dryRun }, 
   Command.withDescription(
     "Write the configuration that follows from the workspaces: syncpack's sources, tsconfig references, each package's scripts, the paths that depend on a package's depth"
   ),
+  examples([
+    { does: "Writes the configuration that follows from the workspaces" },
+    { words: "--check", does: "Names what differs and fails, and writes nothing" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",

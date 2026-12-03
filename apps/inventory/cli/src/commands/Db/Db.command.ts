@@ -6,6 +6,7 @@
 
 import * as Command from "effect/cli/Command"
 
+import { example } from "../../Door.data.ts"
 import { accountsCommand } from "./Accounts.command.ts"
 import { migrateCommand } from "./Migrate.command.ts"
 import { resetCommand } from "./Reset.command.ts"
@@ -17,5 +18,6 @@ import { resetCommand } from "./Reset.command.ts"
  */
 export const dbCommand = Command.make("db").pipe(
   Command.withDescription("The local database"),
+  example({ words: "--help", does: "Lists the local database's commands" }),
   Command.withSubcommands([migrateCommand, resetCommand, accountsCommand])
 )
