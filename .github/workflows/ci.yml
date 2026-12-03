@@ -201,9 +201,13 @@ jobs:
           TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
           MODE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
-      # A push to main runs every law again with `--force`, as `rest` does its tasks.
+      # A push to main runs every law again with `--force`, as `rest` does its tasks. Ten at once is turbo's own default,
+      # named so the check's host budget, which bounds a run that names no width, leaves it as it was. The one law that
+      # starts vitest (`patches:prove`) runs one test file at a time, so one worker is what it always used.
       - name: The root laws
-        run: bun run beep check laws -- ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
+        run: bun run beep check laws -- --concurrency=10 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
+        env:
+          VITEST_MAX_WORKERS: 1
       # The laws with a ledger that this step names, again, against the base the step above named: in the check above they compared
       # with their own default (where this commit left main; on main, the commit before), which misses a number raised
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
@@ -292,9 +296,29 @@ jobs:
 
   # The slow tests (workerd, a real D1 database, sign-in), which turbo replays until what they read changes; the one
   # test that calls a real service (`test:live`), which it never replays; and the data grid typed on in a real browser.
+  # The app's slow tests are two halves, a runner each (`SLOW_SHARD`, which the app's `slowShard` reads): on one
+  # runner they took 451 to 606 s of a job of 541 to 745 s, the longest of the run. The first half runs with everything
+  # else of this job; the second runs alone.
   slow:
-    name: Slow tests and the data grid
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      # One half failing does not stop the other: a red run says everything that is wrong.
+      fail-fast: false
+      matrix:
+        include:
+          - half: "1/2"
+            name: Slow tests and the data grid
+            tasks: test:slow test:live
+            filter: ""
+            artifact: turbo-runs-slow
+            grid: true
+          - half: "2/2"
+            name: The app's slow tests, the second half
+            tasks: test:slow
+            filter: --filter=@inventory/app
+            artifact: turbo-runs-slow-2
+            grid: false
     # The app's slow tests alone took 14 min 47 s on 2026-12-01, so 15 cancelled the job after they passed and before
     # the data grid ran (Benjamin chose 25).
     timeout-minutes: 25
@@ -340,17 +364,18 @@ jobs:
       # each is the four cores (goals/ci-speed, step 15).
       - name: The slow tests and the live one
         if: ${{ steps.profile.outputs.run != 'false' }}
-        run: bunx turbo run test:slow test:live --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
+        run: bunx turbo run ${{ matrix.tasks }} ${{ matrix.filter }} --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 2
+          SLOW_SHARD: ${{ matrix.half }}
       # The data grid's typing, in a real browser: what is typed on a cell is what is stored. The runner image has
       # Chrome at this path (CHROME_BIN in actions/runner-images; the runs are on Ubuntu 26.04, whose image lists
       # Google Chrome as 24.04's does). The browser says its version first,
       # so a path that is wrong fails on that line with the path in it.
       # It runs when the slow tests failed as well, so a red run says whether the grid still stores what is typed; the
-      # job still fails on their failure. Not on a cancelled run.
+      # job still fails on their failure. Not on a cancelled run, and on the first half only.
       - name: Type on the data grid
-        if: ${{ !cancelled() && steps.profile.outputs.run != 'false' }}
+        if: ${{ !cancelled() && matrix.grid && steps.profile.outputs.run != 'false' }}
         run: |
           "$CHROME_PATH" --version
           bun run --cwd apps/inventory grid:keys
@@ -363,7 +388,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: turbo-runs-slow
+          name: ${{ matrix.artifact }}
           path: .turbo/runs/*.json
           include-hidden-files: true
           if-no-files-found: warn
