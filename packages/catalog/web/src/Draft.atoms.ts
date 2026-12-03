@@ -46,13 +46,16 @@ import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules
 import { leavingApp } from "@inventory/ui/Route.data"
 
 import { call, catalogRuntime } from "./Catalog.runtime.ts"
-import type { Draft, Named, Waiting } from "./Draft.state.ts"
-import { MemberRef, emptyDraft, startAgain } from "./Draft.state.ts"
+import type { Draft } from "./Draft/Draft.state.ts"
+import { emptyDraft, startAgain } from "./Draft/Draft.state.ts"
 import { decisionsIn, eachOnce } from "./Draft/DraftNaming.rules.ts"
 import { waiting } from "./Draft/DraftSends.rules.ts"
 import { screenParts, tabHasReviewActs } from "./Draft/ReviewActStorage.rules.ts"
 import { fileNameOf, storedFromText, toStored, toWaiting } from "./Draft/StoredWaiting.rules.ts"
+import { MemberRef } from "./Draft/values/MemberRef.value.ts"
+import type { Named } from "./Draft/values/Named.value.ts"
 import { StoredWaiting } from "./Draft/values/StoredWaiting.value.ts"
+import type { Waiting } from "./Draft/values/Waiting.value.ts"
 import { leaveRemoved, leaveTakenUp } from "./Notices/Notices.runtime.ts"
 
 /**

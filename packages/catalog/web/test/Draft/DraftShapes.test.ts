@@ -1,22 +1,34 @@
 /**
  * The draft's shapes keep their names and descriptions byte for byte when their files move (goals/ui-grammar, step
  * 12): the lines above the review, what this browser keeps of the waiting rows, and the queue of review acts. What
- * each keeps on disk is held by `StoredWaiting.test.ts` and `ReviewActStorage.test.ts`; this holds the rest.
+ * each keeps on disk is held by `StoredWaiting.test.ts` and `ReviewActStorage.test.ts`; this holds the rest, and the
+ * draft's own parts, which left `Draft.state.ts` for `Draft/values/` in pull request G.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import * as DraftState from "@inventory/catalog-web/Draft.state"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { ReviewQueueNotKept } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
 import { QueuedActRefused } from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
 
+import { ConfirmPhase } from "../../src/Draft/values/ConfirmPhase.value.ts"
+import { Flight } from "../../src/Draft/values/Flight.value.ts"
+import { HeldBack } from "../../src/Draft/values/HeldBack.value.ts"
+import { Keep } from "../../src/Draft/values/Keep.value.ts"
+import { Line } from "../../src/Draft/values/Line.value.ts"
 import { LineAction } from "../../src/Draft/values/LineAction.value.ts"
 import { LineGroup } from "../../src/Draft/values/LineGroup.value.ts"
+import { LinePick } from "../../src/Draft/values/LinePick.value.ts"
 import { LinesAction } from "../../src/Draft/values/LinesAction.value.ts"
+import { MemberRef } from "../../src/Draft/values/MemberRef.value.ts"
+import { Named } from "../../src/Draft/values/Named.value.ts"
 import { OlderClosed } from "../../src/Draft/values/OlderClosed.value.ts"
 import { OlderHeld } from "../../src/Draft/values/OlderHeld.value.ts"
 import { Outcome } from "../../src/Draft/values/Outcome.value.ts"
+import { Picture } from "../../src/Draft/values/Picture.value.ts"
 import { QueuedCommand } from "../../src/Draft/values/QueuedCommand.value.ts"
 import { QueuedReviewAct } from "../../src/Draft/values/QueuedReviewAct.value.ts"
 import { Retry, RetryDrop, RetryHold, RetryKind, RetrySend } from "../../src/Draft/values/Retry.value.ts"
@@ -29,10 +41,15 @@ import {
   ReviewActState
 } from "../../src/Draft/values/ReviewActEntry.value.ts"
 import { ReviewActSend } from "../../src/Draft/values/ReviewActSend.value.ts"
+import { Said } from "../../src/Draft/values/Said.value.ts"
+import { Side } from "../../src/Draft/values/Side.value.ts"
 import { StoredLine } from "../../src/Draft/values/StoredLine.value.ts"
 import { StoredReviewQueue } from "../../src/Draft/values/StoredReviewQueue.value.ts"
 import { StoredSide } from "../../src/Draft/values/StoredSide.value.ts"
 import { StoredWaiting } from "../../src/Draft/values/StoredWaiting.value.ts"
+import { Stray } from "../../src/Draft/values/Stray.value.ts"
+import { TakenBackAt } from "../../src/Draft/values/TakenBackAt.value.ts"
+import { Waiting } from "../../src/Draft/values/Waiting.value.ts"
 import { WaitingEntry } from "../../src/Draft/values/WaitingEntry.value.ts"
 
 /** A schema's name and description, as its annotations say them. */
@@ -64,14 +81,14 @@ describe("the draft's shapes", () => {
   it.effect(
     "a group of lines keeps its encoded shape",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const dismiss = LineAction.make({ keep: DraftState.Keep.cases.Theirs.make({}), label: "Dismiss" })
+      const dismiss = LineAction.make({ keep: Keep.cases.Theirs.make({}), label: "Dismiss" })
       const group = LineGroup.make({
         asked: "refused",
         lines: [{ rowId: "row-12", text: "Row 12: x", actions: [dismiss] }],
         all: [
           LinesAction.make({
             label: "Dismiss for all 2",
-            picks: [DraftState.LinePick.make({ rowId: "row-12", keep: DraftState.Keep.cases.Theirs.make({}) })]
+            picks: [LinePick.make({ rowId: "row-12", keep: Keep.cases.Theirs.make({}) })]
           })
         ]
       })
@@ -79,6 +96,76 @@ describe("the draft's shapes", () => {
       expect(text).toBe(
         '{"asked":"refused","lines":[{"rowId":"row-12","text":"Row 12: x","actions":[{"keep":{"_tag":"Theirs"},"label":"Dismiss"}]}],"all":[{"label":"Dismiss for all 2","picks":[{"rowId":"row-12","keep":{"_tag":"Theirs"}}]}]}'
       )
+    })
+  )
+
+  it("the draft's parts keep their names and descriptions", () => {
+    expect(said(Picture).description).toBe("A snapshot of the server decisions and the revision they belong to")
+    expect(said(Side).description).toBe("One decision of the person's that the server is not known to hold")
+    expect(said(Line).description).toBe("The decisions still alive for a row and any comparison with the server")
+    expect(said(Keep).description).toBe("Which of a row’s competing decisions the person chose")
+    expect(said(LinePick).description).toBe("One choice for one row’s decision line")
+    expect(said(Named).description).toBe(
+      "The person's decisions to name, with other sides and the decisions held by the import"
+    )
+    expect(said(Waiting).description).toBe("The unsent decisions and unresolved lines kept by this tab")
+    expect(said(Flight).description).toBe("A request in flight and the rows it carries")
+    expect(said(Stray).description).toBe("A save that stopped being awaited and the rows it still owes")
+    expect(said(HeldBack).description).toBe("A confirm held until its newer picture has been read")
+    expect(said(TakenBackAt).description).toBe("The match revision and rows whose decisions it took back")
+    expect(said(MemberRef).description).toBe("A member of one organization, whom records in this browser are kept for")
+    expect(said(ConfirmPhase)).toEqual({
+      identifier: "ConfirmPhase",
+      description: "No confirm, waiting for a save, or a confirm sent to the server"
+    })
+    expect(said(Said).description).toBe("What a draft transition tells the person")
+    expect(said(DraftState.Draft).description).toBe("The catalog review draft on one screen")
+    expect(said(DraftState.DraftEvent).description).toBe("An event received by the review draft")
+    expect(said(DraftState.DraftEffect).description).toBe("Work a draft transition asks its caller to perform")
+    expect(said(DraftState.Stepped).description).toBe(
+      "A draft after one step of the machine, and what is to be done about it"
+    )
+  })
+
+  it.effect(
+    "a draft keeps its encoded fields, in order",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const draft = yield* S.encodeEffect(DraftState.Draft)(DraftState.emptyDraft)
+      expect(R.keys(draft)).toEqual([
+        "held",
+        "landed",
+        "flight",
+        "lastId",
+        "strays",
+        "unsent",
+        "lines",
+        "matches",
+        "takenBack",
+        "waitsForPicture",
+        "confirms",
+        "seenWhileWaiting",
+        "epoch",
+        "matching",
+        "typed",
+        "onScreen",
+        "screens",
+        "confirm",
+        "heldBack",
+        "stopped",
+        "pressedOn",
+        "heldUntil",
+        "confirmOn",
+        "leftOver",
+        "closedSeen",
+        "ended",
+        "endedOn",
+        "saidByClose",
+        "sentBefore"
+      ])
+      const side = yield* S.encodeEffect(Side)(
+        Side.make({ decision: O.none(), madeOn: 3, here: true, overtaken: false, refused: O.none() })
+      )
+      expect(R.keys(side)).toEqual(["decision", "madeOn", "dates", "seen", "live", "here", "overtaken", "refused"])
     })
   )
 

@@ -33,7 +33,7 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { catalogRuntime, fork } from "@inventory/catalog-web/Catalog"
-import { DraftEvent } from "@inventory/catalog-web/Draft.state"
+import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import {
   draftEvents,

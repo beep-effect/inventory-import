@@ -55,7 +55,6 @@ import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.val
 import { catalogKeys } from "./Catalog.data.ts"
 import { catalogModel } from "./Catalog.runtime.ts"
 import { rememberReviewWaiting } from "./Draft.atoms.ts"
-import { Keep, LinePick, Side } from "./Draft.state.ts"
 import type { LineShown } from "./Draft/DraftHolds.rules.ts"
 import { retryQueuedReviewAct } from "./Draft/RetryQueuedReviewAct.rules.ts"
 import { acknowledgeAct, resumeActs } from "./Draft/ReviewActQueue.rules.ts"
@@ -71,6 +70,8 @@ import { queueHistoryPress, readReviewHistory } from "./Draft/ReviewHistoryAct.r
 import { queuePressOnReview } from "./Draft/ReviewPressAct.rules.ts"
 import { QueuedActRefused, attemptQueuedReviewAct } from "./Draft/SendQueuedReviewAct.rules.ts"
 import { staysAfterUndo } from "./Draft/UndoStays.rules.ts"
+import { Keep } from "./Draft/values/Keep.value.ts"
+import { LinePick } from "./Draft/values/LinePick.value.ts"
 import { Outcome } from "./Draft/values/Outcome.value.ts"
 import { QueuedCommand } from "./Draft/values/QueuedCommand.value.ts"
 import type { QueuedReviewAct } from "./Draft/values/QueuedReviewAct.value.ts"
@@ -82,6 +83,7 @@ import {
   ReviewActEntry,
   ReviewActState
 } from "./Draft/values/ReviewActEntry.value.ts"
+import { Side } from "./Draft/values/Side.value.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
 import { importView, importReviewOf as liveReview } from "./Imports.atoms.ts"
 

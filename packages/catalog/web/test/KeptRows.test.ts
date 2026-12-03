@@ -29,7 +29,7 @@ import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTa
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { DraftEvent } from "@inventory/catalog-web/Draft.state"
+import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
 import { askBeforeLeaving, importView, importViewShown, removeImport } from "@inventory/catalog-web/Imports"
 import { dismissNotice, notices } from "@inventory/catalog-web/Notices/Notices.atoms"
 import { noticeWords } from "@inventory/catalog-web/Notices/Notices.rules"

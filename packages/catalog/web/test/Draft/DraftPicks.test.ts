@@ -20,25 +20,19 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { step } from "@inventory/catalog-web/Draft.rules"
-import {
-  Draft,
-  DraftEffect,
-  DraftEvent,
-  Keep,
-  Line,
-  LinePick,
-  Side,
-  Stepped,
-  Waiting,
-  emptyDraft
-} from "@inventory/catalog-web/Draft.state"
+import { step } from "@inventory/catalog-web/Draft/Draft.rules"
+import { Draft, DraftEffect, DraftEvent, Stepped, emptyDraft } from "@inventory/catalog-web/Draft/Draft.state"
 import type { LineShown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { linesShown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { lineGroups, lineSentence, linesDrawn, takeBackLine } from "@inventory/catalog-web/Draft/LeftOver.rules"
 import { waitingFromText } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
 import { noticeWords } from "@inventory/catalog-web/Notices/Notices.rules"
 
+import { Keep } from "../../src/Draft/values/Keep.value.ts"
+import { Line } from "../../src/Draft/values/Line.value.ts"
+import { LinePick } from "../../src/Draft/values/LinePick.value.ts"
+import { Side } from "../../src/Draft/values/Side.value.ts"
+import { Waiting } from "../../src/Draft/values/Waiting.value.ts"
 import { Notice } from "../../src/Notices/values/Notice.value.ts"
 
 type Decision = SavedDecisions[string]

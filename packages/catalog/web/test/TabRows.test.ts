@@ -217,8 +217,8 @@ const tab: {
               catch: notLoaded("@inventory/catalog-web/Imports")
             }),
             Effect.tryPromise({
-              try: () => import("@inventory/catalog-web/Draft.state"),
-              catch: notLoaded("@inventory/catalog-web/Draft.state")
+              try: () => import("@inventory/catalog-web/Draft/Draft.state"),
+              catch: notLoaded("@inventory/catalog-web/Draft/Draft.state")
             }),
             Effect.tryPromise({
               try: () => import("@inventory/client/Tab.atoms"),

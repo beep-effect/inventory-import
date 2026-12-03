@@ -10,8 +10,8 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import { Draft, Line, Side } from "../Draft.state.ts"
-import { eachDecision, sameDecision } from "../Draft.state.ts"
+import { Draft } from "./Draft.state.ts"
+import { eachDecision, sameDecision } from "./Draft.state.ts"
 import { overBound } from "./DraftHolds.data.ts"
 import type { Book } from "./DraftHolds.rules.ts"
 import {
@@ -26,6 +26,8 @@ import {
   sidesOf,
   standsOver
 } from "./DraftHolds.rules.ts"
+import { Line } from "./values/Line.value.ts"
+import { Side } from "./values/Side.value.ts"
 
 // -- The lines -------------------------------------------------------------------------------------------------------
 

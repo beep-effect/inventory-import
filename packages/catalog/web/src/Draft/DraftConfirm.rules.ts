@@ -12,24 +12,15 @@ import * as R from "effect/Record"
 
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
-import type { Side } from "../Draft.state.ts"
-import {
-  ConfirmPhase,
-  Draft,
-  DraftEffect,
-  Flight,
-  HeldBack,
-  Stepped,
-  changesBetween,
-  deltaOf,
-  hasDecision,
-  only,
-  sameDecision
-} from "../Draft.state.ts"
+import { Draft, DraftEffect, Stepped, changesBetween, deltaOf, hasDecision, only, sameDecision } from "./Draft.state.ts"
 import { changesOf, shown } from "./DraftHolds.rules.ts"
 import { lined } from "./DraftLines.rules.ts"
 import { matchWithin, oldestOf } from "./DraftParts.rules.ts"
 import { sending } from "./DraftSends.rules.ts"
+import { ConfirmPhase } from "./values/ConfirmPhase.value.ts"
+import { Flight } from "./values/Flight.value.ts"
+import { HeldBack } from "./values/HeldBack.value.ts"
+import type { Side } from "./values/Side.value.ts"
 
 /** Why a confirm is held back: the revision its newer picture is at, the accepts taken back, and the server's words. */
 interface HoldWhy {

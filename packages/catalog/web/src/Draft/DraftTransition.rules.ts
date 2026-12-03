@@ -11,20 +11,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { Sides } from "../Draft.state.ts"
-import {
-  ConfirmPhase,
-  Draft,
-  DraftEffect,
-  DraftEvent,
-  Picture,
-  Said,
-  Side,
-  Stepped,
-  only,
-  sameDecision,
-  thenStep as then
-} from "../Draft.state.ts"
+import { Draft, DraftEffect, DraftEvent, Stepped, only, sameDecision, thenStep as then } from "./Draft.state.ts"
 import { confirming, holdingBack } from "./DraftConfirm.rules.ts"
 import {
   changeLatest,
@@ -44,6 +31,11 @@ import { arriving, closing, letGo } from "./DraftPictures.rules.ts"
 import { deciding, picking, takingUpAll } from "./DraftPresses.rules.ts"
 import { answering, answeringStray, failing, withoutSentParts } from "./DraftSaves.rules.ts"
 import { landingUnknown, notLanded, outWith, sending, withoutStray } from "./DraftSends.rules.ts"
+import { ConfirmPhase } from "./values/ConfirmPhase.value.ts"
+import { Picture } from "./values/Picture.value.ts"
+import { Said } from "./values/Said.value.ts"
+import type { Sides } from "./values/Side.value.ts"
+import { Side } from "./values/Side.value.ts"
 
 /** How a confirm that was not made ends: where its rows go back to, and the step from there. */
 type NotConfirmedBy = {

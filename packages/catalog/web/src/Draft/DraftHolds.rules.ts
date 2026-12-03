@@ -13,11 +13,14 @@ import * as R from "effect/Record"
 
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
-import * as DraftState from "../Draft.state.ts"
+import * as DraftState from "./Draft.state.ts"
 import { partsOf, withParts } from "./DraftParts.rules.ts"
+import { Line } from "./values/Line.value.ts"
+import type { Sides } from "./values/Side.value.ts"
+import { Side } from "./values/Side.value.ts"
 
 /** The person's decisions, without when and over what they were made. */
-export const changesOf = (sides: DraftState.Sides): DraftState.RowChanges => R.map(sides, (side) => side.decision)
+export const changesOf = (sides: Sides): DraftState.RowChanges => R.map(sides, (side) => side.decision)
 
 /** What the server is known to hold of one row. */
 export const knownOf: {
@@ -46,12 +49,9 @@ export const rowSaidAt: {
 
 /** True when what is known of a row is no older than the picture the decision was made on. */
 export const knows: {
-  (draft: DraftState.Draft, rowId: string, side: DraftState.Side): boolean
-  (rowId: string, side: DraftState.Side): (draft: DraftState.Draft) => boolean
-} = dual(
-  3,
-  (draft: DraftState.Draft, rowId: string, side: DraftState.Side): boolean => side.madeOn <= rowSaidAt(draft, rowId)
-)
+  (draft: DraftState.Draft, rowId: string, side: Side): boolean
+  (rowId: string, side: Side): (draft: DraftState.Draft) => boolean
+} = dual(3, (draft: DraftState.Draft, rowId: string, side: Side): boolean => side.madeOn <= rowSaidAt(draft, rowId))
 
 /** True when a match took parts of a decision back, and this is what it left of it. */
 const leftByMatch: {
@@ -74,11 +74,11 @@ const leftByMatch: {
  * the last word when the row is sent. Values do not say who wrote them: a colleague's equal decision reads the same.
  */
 export const ownEarlier: {
-  (draft: DraftState.Draft, rowId: string, side: DraftState.Side, theirs: O.Option<DraftState.RowDecision>): boolean
-  (rowId: string, side: DraftState.Side, theirs: O.Option<DraftState.RowDecision>): (draft: DraftState.Draft) => boolean
+  (draft: DraftState.Draft, rowId: string, side: Side, theirs: O.Option<DraftState.RowDecision>): boolean
+  (rowId: string, side: Side, theirs: O.Option<DraftState.RowDecision>): (draft: DraftState.Draft) => boolean
 } = dual(
   4,
-  (draft: DraftState.Draft, rowId: string, side: DraftState.Side, theirs: O.Option<DraftState.RowDecision>): boolean =>
+  (draft: DraftState.Draft, rowId: string, side: Side, theirs: O.Option<DraftState.RowDecision>): boolean =>
     DraftState.hasDecision(side.seen, theirs) ||
     ((A.some(draft.takenBack, (taken) => taken.revision > side.madeOn && A.contains(taken.rows, rowId)) ||
       A.some(draft.matches, (match) => match > 0)) &&
@@ -91,11 +91,11 @@ export const ownEarlier: {
  * row is sent; this is what the screen says before that.
  */
 export const standsOver: {
-  (draft: DraftState.Draft, rowId: string, side: DraftState.Side, theirs: O.Option<DraftState.RowDecision>): boolean
-  (rowId: string, side: DraftState.Side, theirs: O.Option<DraftState.RowDecision>): (draft: DraftState.Draft) => boolean
+  (draft: DraftState.Draft, rowId: string, side: Side, theirs: O.Option<DraftState.RowDecision>): boolean
+  (rowId: string, side: Side, theirs: O.Option<DraftState.RowDecision>): (draft: DraftState.Draft) => boolean
 } = dual(
   4,
-  (draft: DraftState.Draft, rowId: string, side: DraftState.Side, theirs: O.Option<DraftState.RowDecision>): boolean =>
+  (draft: DraftState.Draft, rowId: string, side: Side, theirs: O.Option<DraftState.RowDecision>): boolean =>
     !side.overtaken && ownEarlier(draft, rowId, side, theirs)
 )
 
@@ -104,11 +104,11 @@ export const standsOver: {
  * (such a one may have been written since the picture that says so).
  */
 export const isHeld: {
-  (draft: DraftState.Draft, rowId: string, side: DraftState.Side): boolean
-  (rowId: string, side: DraftState.Side): (draft: DraftState.Draft) => boolean
+  (draft: DraftState.Draft, rowId: string, side: Side): boolean
+  (rowId: string, side: Side): (draft: DraftState.Draft) => boolean
 } = dual(
   3,
-  (draft: DraftState.Draft, rowId: string, side: DraftState.Side): boolean =>
+  (draft: DraftState.Draft, rowId: string, side: Side): boolean =>
     knows(draft, rowId, side) &&
     DraftState.sameDecision(side.decision, knownOf(draft, rowId)) &&
     A.every(A.drop(side.seen, 1), (one) => DraftState.sameDecision(one, side.decision))
@@ -116,8 +116,8 @@ export const isHeld: {
 
 /** The decisions that wait and the lines, changed row by row: copied once, however many rows change. */
 export interface Book {
-  readonly unsent: Record<string, DraftState.Side>
-  readonly lines: Record<string, DraftState.Line>
+  readonly unsent: Record<string, Side>
+  readonly lines: Record<string, Line>
   readonly sentBefore: Record<string, ReadonlyArray<O.Option<DraftState.RowDecision>>>
 }
 
@@ -132,28 +132,28 @@ export const editing: {
 
 /** The sides of a row's line: none where it has no line. */
 export const sidesOf: {
-  (book: Pick<DraftState.Draft, "lines">, rowId: string): ReadonlyArray<DraftState.Side>
-  (rowId: string): (book: Pick<DraftState.Draft, "lines">) => ReadonlyArray<DraftState.Side>
-} = dual(2, (book: Pick<DraftState.Draft, "lines">, rowId: string): ReadonlyArray<DraftState.Side> =>
+  (book: Pick<DraftState.Draft, "lines">, rowId: string): ReadonlyArray<Side>
+  (rowId: string): (book: Pick<DraftState.Draft, "lines">) => ReadonlyArray<Side>
+} = dual(2, (book: Pick<DraftState.Draft, "lines">, rowId: string): ReadonlyArray<Side> =>
   O.match(R.get(book.lines, rowId), { onNone: () => [], onSome: (line) => line.sides })
 )
 
 /** A row's decision among those that wait: none where it has none any more. */
 export const putUnsent: {
-  (book: Book, rowId: string, side: O.Option<DraftState.Side>): void
-  (rowId: string, side: O.Option<DraftState.Side>): (book: Book) => void
-} = dual(3, (book: Book, rowId: string, side: O.Option<DraftState.Side>): void => {
+  (book: Book, rowId: string, side: O.Option<Side>): void
+  (rowId: string, side: O.Option<Side>): (book: Book) => void
+} = dual(3, (book: Book, rowId: string, side: O.Option<Side>): void => {
   if (O.isSome(side)) book.unsent[rowId] = side.value
   else delete book.unsent[rowId]
 })
 
 /** A row's sides on its line: no line where there are none. */
 export const putLine: {
-  (book: Book, rowId: string, sides: ReadonlyArray<DraftState.Side>): void
-  (rowId: string, sides: ReadonlyArray<DraftState.Side>): (book: Book) => void
-} = dual(3, (book: Book, rowId: string, sides: ReadonlyArray<DraftState.Side>): void => {
+  (book: Book, rowId: string, sides: ReadonlyArray<Side>): void
+  (rowId: string, sides: ReadonlyArray<Side>): (book: Book) => void
+} = dual(3, (book: Book, rowId: string, sides: ReadonlyArray<Side>): void => {
   if (A.isReadonlyArrayNonEmpty(sides)) {
-    book.lines[rowId] = DraftState.Line.make(
+    book.lines[rowId] = Line.make(
       { sides, theirs: O.flatMap(R.get(book.lines, rowId), (line) => line.theirs) },
       { disableChecks: true }
     )
@@ -161,24 +161,24 @@ export const putLine: {
 })
 
 /** This tab's own side of a line that can be sent. */
-export const ownSide = (side: DraftState.Side): boolean => side.here && DraftState.Side.isGood(side)
+export const ownSide = (side: Side): boolean => side.here && Side.isGood(side)
 
 /**
  * The person's decision of a row that came after the one that is out: waiting behind it, or on the row's line. None
  * where the one that is out is the latest.
  */
 export const latest: {
-  (book: Pick<DraftState.Draft, "unsent" | "lines">, rowId: string): O.Option<DraftState.Side>
-  (rowId: string): (book: Pick<DraftState.Draft, "unsent" | "lines">) => O.Option<DraftState.Side>
-} = dual(2, (book: Pick<DraftState.Draft, "unsent" | "lines">, rowId: string): O.Option<DraftState.Side> =>
+  (book: Pick<DraftState.Draft, "unsent" | "lines">, rowId: string): O.Option<Side>
+  (rowId: string): (book: Pick<DraftState.Draft, "unsent" | "lines">) => O.Option<Side>
+} = dual(2, (book: Pick<DraftState.Draft, "unsent" | "lines">, rowId: string): O.Option<Side> =>
   O.orElse(R.get(book.unsent, rowId), () => A.findFirst(sidesOf(book, rowId), ownSide))
 )
 
 /** The decision that came after the one that is out, changed where it is: gone where `change` says none. */
 export const changeLatest: {
-  (book: Book, rowId: string, change: (side: DraftState.Side) => O.Option<DraftState.Side>): void
-  (rowId: string, change: (side: DraftState.Side) => O.Option<DraftState.Side>): (book: Book) => void
-} = dual(3, (book: Book, rowId: string, change: (side: DraftState.Side) => O.Option<DraftState.Side>): void =>
+  (book: Book, rowId: string, change: (side: Side) => O.Option<Side>): void
+  (rowId: string, change: (side: Side) => O.Option<Side>): (book: Book) => void
+} = dual(3, (book: Book, rowId: string, change: (side: Side) => O.Option<Side>): void =>
   O.match(R.get(book.unsent, rowId), {
     onSome: (side) => putUnsent(book, rowId, change(side)),
     onNone: () =>
@@ -192,9 +192,9 @@ export const changeLatest: {
 
 /** This tab's own side of a line, where it stands over what the server holds: the screen shows it. */
 export const shownSide: {
-  (draft: DraftState.Draft, rowId: string): O.Option<DraftState.Side>
-  (rowId: string): (draft: DraftState.Draft) => O.Option<DraftState.Side>
-} = dual(2, (draft: DraftState.Draft, rowId: string): O.Option<DraftState.Side> =>
+  (draft: DraftState.Draft, rowId: string): O.Option<Side>
+  (rowId: string): (draft: DraftState.Draft) => O.Option<Side>
+} = dual(2, (draft: DraftState.Draft, rowId: string): O.Option<Side> =>
   A.findFirst(sidesOf(draft, rowId), (side) => ownSide(side) && standsOver(draft, rowId, side, knownOf(draft, rowId)))
 )
 
@@ -205,7 +205,7 @@ export const holdsNothing = (draft: DraftState.Draft): boolean =>
 /** None of the rows that wait is live any more: somebody saved since they were pressed, or it is not known. */
 export const noneLive = (draft: DraftState.Draft): DraftState.Draft => ({
   ...draft,
-  unsent: R.map(draft.unsent, (side) => DraftState.Side.make({ ...side, live: false }))
+  unsent: R.map(draft.unsent, (side) => Side.make({ ...side, live: false }))
 })
 
 /**
@@ -218,7 +218,7 @@ export const noneLiveSince = (draft: DraftState.Draft): DraftState.Draft => ({
   ...noneLive(draft),
   flight: O.map(draft.flight, (flight) => ({
     ...flight,
-    rows: R.map(flight.rows, (side) => DraftState.Side.make({ ...side, live: false }))
+    rows: R.map(flight.rows, (side) => Side.make({ ...side, live: false }))
   }))
 })
 
@@ -259,7 +259,7 @@ export const shown = (draft: DraftState.Draft): SavedDecisions =>
  * as this tab can tell, an earlier decision of the person's or what a match left of one, and could not tell it from
  * somebody else's. The line then says what is saved, and not who saved it.
  */
-export interface LineShown extends Pick<DraftState.Line, "sides" | "theirs"> {
+export interface LineShown extends Pick<Line, "sides" | "theirs"> {
   readonly going: O.Option<O.Option<DraftState.RowDecision>>
   readonly since: boolean
 }
@@ -274,7 +274,7 @@ export const linesShown = (draft: DraftState.Draft): Readonly<Record<string, Lin
     // says what is saved. An answer newer than the picture held says what is stored, not what a match in between took
     // back of hers: until a picture of that revision is read, the line says what is saved too.
     since: O.exists(line.theirs, (theirs) => {
-      const own = A.filter(line.sides, (side) => side.here && DraftState.Side.isGood(side))
+      const own = A.filter(line.sides, (side) => side.here && Side.isGood(side))
       return (
         O.isSome(draft.held) &&
         rowSaidAt(draft, rowId) <= DraftState.Draft.heldAt(draft) &&
@@ -283,7 +283,7 @@ export const linesShown = (draft: DraftState.Draft): Readonly<Record<string, Lin
           ownEarlier(
             draft,
             rowId,
-            DraftState.Side.make({
+            Side.make({
               ...side,
               seen: [...side.seen, ...O.match(R.get(draft.sentBefore, rowId), { onNone: A.empty, onSome: identity })]
             }),

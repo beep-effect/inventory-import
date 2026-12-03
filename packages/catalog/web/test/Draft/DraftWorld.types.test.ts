@@ -8,7 +8,7 @@
 
 import { describe, expectTypeOf, it } from "@effect/vitest"
 
-import type { Choices, Command, Writer } from "./support/draftWorld.ts"
+import type { Choices, Command, Writer } from "../support/draftWorld.ts"
 
 describe("the draft world's written-out Encoded", () => {
   it("is its schema's own encoded type", () => {

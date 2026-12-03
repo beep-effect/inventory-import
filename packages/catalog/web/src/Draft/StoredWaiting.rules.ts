@@ -14,12 +14,15 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { Line, Named, Side, Waiting } from "../Draft.state.ts"
+import { Line } from "./values/Line.value.ts"
+import { Named } from "./values/Named.value.ts"
 import type { OlderHeld } from "./values/OlderHeld.value.ts"
 import { OlderHold } from "./values/OlderHold.value.ts"
+import { Side } from "./values/Side.value.ts"
 import { StoredLine } from "./values/StoredLine.value.ts"
 import { StoredSide } from "./values/StoredSide.value.ts"
 import { StoredWaiting } from "./values/StoredWaiting.value.ts"
+import { Waiting } from "./values/Waiting.value.ts"
 import { WaitingEntry } from "./values/WaitingEntry.value.ts"
 
 const sideFrom = (stored: StoredSide): Side =>

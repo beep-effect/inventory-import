@@ -4,10 +4,11 @@
  * @packageDocumentation
  */
 
-import type * as DraftState from "../Draft.state.ts"
+import type * as DraftState from "./Draft.state.ts"
+import type { Sides } from "./values/Side.value.ts"
 
 /** No row's decision with when and over what it was made. */
-export const noSides: DraftState.Sides = {}
+export const noSides: Sides = {}
 
 /** No row's decision. */
 export const noRows: DraftState.RowChanges = {}

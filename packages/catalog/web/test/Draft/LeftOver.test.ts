@@ -8,8 +8,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { Named } from "@inventory/catalog-web/Draft.state"
 import { decisionSentence, leftOverLines } from "@inventory/catalog-web/Draft/LeftOver.rules"
+
+import { Named } from "../../src/Draft/values/Named.value.ts"
 
 describe("the rows left over", () => {
   it("are named in the file's order, each with what the person had decided", () => {

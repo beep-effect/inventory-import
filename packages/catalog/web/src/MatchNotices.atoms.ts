@@ -23,8 +23,8 @@ import { member } from "@inventory/client/Member.atoms"
 import { hasRole } from "@inventory/kernel/Role"
 
 import { dismissalsKey, takeBackDismissals } from "./Draft.atoms.ts"
-import * as DraftState from "./Draft.state.ts"
 import { decidedAgain, inFileOrder, matchSentence } from "./Draft/LeftOver.rules.ts"
+import { MemberRef } from "./Draft/values/MemberRef.value.ts"
 import { liveReview } from "./LiveReview.atoms.ts"
 import { takenPartsSentence } from "./TakeBack.rules.ts"
 
@@ -96,7 +96,7 @@ export const modelMatchNoticesOf = perKey((id: ImportId) =>
       onSome: ({ actor, review }) =>
         matchNoticesOf({
           review,
-          dismissed: O.match(get(takeBackDismissals(dismissalsKey({ actor: DraftState.MemberRef.of(actor), id }))), {
+          dismissed: O.match(get(takeBackDismissals(dismissalsKey({ actor: MemberRef.of(actor), id }))), {
             onNone: A.empty,
             onSome: (keys) => keys
           }),
@@ -112,7 +112,7 @@ export const dismissModelMatchNoticeOf = perKey((id: ImportId) =>
     () => undefined,
     (ctx, notice: string) => {
       O.map(ctx.get(member), (actor) => {
-        const dismissed = takeBackDismissals(dismissalsKey({ actor: DraftState.MemberRef.of(actor), id }))
+        const dismissed = takeBackDismissals(dismissalsKey({ actor: MemberRef.of(actor), id }))
         ctx.set(
           dismissed,
           O.some(

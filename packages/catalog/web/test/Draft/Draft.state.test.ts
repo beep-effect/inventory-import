@@ -21,28 +21,28 @@ import { DecisionDelta } from "@inventory/catalog-contract/Import/values/Decisio
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-import { step } from "@inventory/catalog-web/Draft.rules"
-import type { Draft } from "@inventory/catalog-web/Draft.state"
+import { step } from "@inventory/catalog-web/Draft/Draft.rules"
+import type { Draft } from "@inventory/catalog-web/Draft/Draft.state"
 import {
   DraftEffect,
   DraftEvent,
-  Keep,
-  LinePick,
-  Named,
-  Said,
-  Side,
-  Waiting,
   changesBetween,
   emptyDraft,
   notSaved,
   over
-} from "@inventory/catalog-web/Draft.state"
+} from "@inventory/catalog-web/Draft/Draft.state"
 import { shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
 
-import type { World } from "./support/draftWorld.ts"
-import { Choices, Command, accepted, kept, out, regionShows } from "./support/draftWorld.ts"
-import { broken, dispatch, holds, opened, play, quiet, run } from "./support/draftWorldPlay.ts"
+import { Keep } from "../../src/Draft/values/Keep.value.ts"
+import { LinePick } from "../../src/Draft/values/LinePick.value.ts"
+import { Named } from "../../src/Draft/values/Named.value.ts"
+import { Said } from "../../src/Draft/values/Said.value.ts"
+import { Side } from "../../src/Draft/values/Side.value.ts"
+import { Waiting } from "../../src/Draft/values/Waiting.value.ts"
+import type { World } from "../support/draftWorld.ts"
+import { Choices, Command, accepted, kept, out, regionShows } from "../support/draftWorld.ts"
+import { broken, dispatch, holds, opened, play, quiet, run } from "../support/draftWorldPlay.ts"
 
 const sentRows = (delta: DecisionDelta): ReadonlyArray<string> => [...R.keys(delta.set), ...delta.clear]
 

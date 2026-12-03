@@ -27,7 +27,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { draftOf } from "@inventory/catalog-web/Draft.atoms"
-import { DraftEvent } from "@inventory/catalog-web/Draft.state"
+import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import {
   draftEvents,

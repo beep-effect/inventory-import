@@ -22,10 +22,10 @@ import { throwInTest } from "@beep/test-throw"
 
 import * as ConversationState from "@inventory/catalog-web/Conversation"
 import { askBeforeLeaving, takeUpGoneTabs } from "@inventory/catalog-web/Draft.atoms"
-import * as DraftState from "@inventory/catalog-web/Draft.state"
 import { notices } from "@inventory/catalog-web/Notices/Notices.atoms"
 import { leaveTakenUp } from "@inventory/catalog-web/Notices/Notices.runtime"
 
+import { MemberRef } from "../../src/Draft/values/MemberRef.value.ts"
 import { importId, registryFor, registryStart } from "../support/catalog.ts"
 import { memberOf, memberStart } from "../support/session.ts"
 
@@ -137,7 +137,7 @@ describe.each(windows)("when %s", (_, { storage }) => {
       const of = expectedSome1.value
       leaveTakenUp({
         registry,
-        of: DraftState.MemberRef.of(of),
+        of: MemberRef.of(of),
         tab: "other-tab",
         from: { id: importId, fileName: O.none() },
         rows: ["r1"],

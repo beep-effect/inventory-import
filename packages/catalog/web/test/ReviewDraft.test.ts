@@ -39,8 +39,8 @@ import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/S
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import type { RowChanges } from "@inventory/catalog-web/Draft.state"
-import { DraftEvent, settled } from "@inventory/catalog-web/Draft.state"
+import type { RowChanges } from "@inventory/catalog-web/Draft/Draft.state"
+import { DraftEvent, settled } from "@inventory/catalog-web/Draft/Draft.state"
 import { giveView, importTable, importView, importViewShown } from "@inventory/catalog-web/Imports"
 import {
   draftEvents,

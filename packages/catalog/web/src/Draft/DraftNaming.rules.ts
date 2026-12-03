@@ -12,10 +12,12 @@ import * as R from "effect/Record"
 
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
-import type { Draft, RowChanges, RowDecision, Waiting } from "../Draft.state.ts"
-import { Named, hasDecision, sameDecision } from "../Draft.state.ts"
+import type { Draft, RowChanges, RowDecision } from "./Draft.state.ts"
+import { hasDecision, sameDecision } from "./Draft.state.ts"
 import { noRows } from "./DraftHolds.data.ts"
 import { changesOf } from "./DraftHolds.rules.ts"
+import { Named } from "./values/Named.value.ts"
+import type { Waiting } from "./values/Waiting.value.ts"
 
 /** One decision of one row. */
 export type OfRow = readonly [rowId: string, decision: O.Option<RowDecision>]

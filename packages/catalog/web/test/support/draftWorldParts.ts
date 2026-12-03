@@ -20,22 +20,18 @@ import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedS
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-import { step } from "@inventory/catalog-web/Draft.rules"
-import type { Draft, RowChanges, Side } from "@inventory/catalog-web/Draft.state"
-import {
-  DraftEffect,
-  DraftEvent,
-  Keep,
-  LinePick,
-  Named,
-  Said,
-  over,
-  sameDecision
-} from "@inventory/catalog-web/Draft.state"
+import { step } from "@inventory/catalog-web/Draft/Draft.rules"
+import type { Draft, RowChanges } from "@inventory/catalog-web/Draft/Draft.state"
+import { DraftEffect, DraftEvent, over, sameDecision } from "@inventory/catalog-web/Draft/Draft.state"
 import { linesShown, shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
 import { lineGroups, lineSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
 
+import { Keep } from "../../src/Draft/values/Keep.value.ts"
+import { LinePick } from "../../src/Draft/values/LinePick.value.ts"
+import { Named } from "../../src/Draft/values/Named.value.ts"
+import { Said } from "../../src/Draft/values/Said.value.ts"
+import type { Side } from "../../src/Draft/values/Side.value.ts"
 import type { Save, Snapshot, Value, World, WorldState, Writer } from "./draftWorld.ts"
 import { updateWorld } from "./draftWorld.ts"
 

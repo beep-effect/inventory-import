@@ -11,16 +11,11 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { DraftEvent, Named, Side, TakenBackAt } from "../Draft.state.ts"
+import type { DraftEvent } from "./Draft.state.ts"
 import {
-  ConfirmPhase,
   Draft,
   DraftEffect,
-  Picture,
-  Said,
   Stepped,
-  Stray,
-  Waiting,
   changesBetween,
   eachDecision,
   only,
@@ -28,13 +23,21 @@ import {
   startAgain,
   thenStep as then,
   typedSkus
-} from "../Draft.state.ts"
+} from "./Draft.state.ts"
 import { holdingBack, reached } from "./DraftConfirm.rules.ts"
 import { overBound } from "./DraftHolds.data.ts"
 import { editing, holdsNothing, latest, noneLiveSince, shown } from "./DraftHolds.rules.ts"
 import { lined } from "./DraftLines.rules.ts"
 import { againstImport, decisionsIn, joined, leaving, saidByImport } from "./DraftNaming.rules.ts"
 import { sending, waiting } from "./DraftSends.rules.ts"
+import { ConfirmPhase } from "./values/ConfirmPhase.value.ts"
+import type { Named } from "./values/Named.value.ts"
+import { Picture } from "./values/Picture.value.ts"
+import { Said } from "./values/Said.value.ts"
+import type { Side } from "./values/Side.value.ts"
+import { Stray } from "./values/Stray.value.ts"
+import type { TakenBackAt } from "./values/TakenBackAt.value.ts"
+import { Waiting } from "./values/Waiting.value.ts"
 
 // -- Pictures --------------------------------------------------------------------------------------------------------
 

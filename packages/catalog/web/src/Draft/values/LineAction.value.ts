@@ -6,18 +6,18 @@
 
 import * as S from "effect/Schema"
 
-import * as DraftState from "../../Draft.state.ts"
+import { Keep } from "./Keep.value.ts"
 
 /** One press a row's line offers: which answer of it stands, and the words on the button. */
 export class LineAction extends S.Opaque<LineAction, { readonly brand: unique symbol }>()(
-  S.Struct({ keep: DraftState.Keep, label: S.String }).annotate({
+  S.Struct({ keep: Keep, label: S.String }).annotate({
     identifier: "LineAction",
     description: "The choice and button label for one decision line"
   })
 ) {}
 export declare namespace LineAction {
   export interface Encoded {
-    readonly keep: DraftState.Keep.Encoded
+    readonly keep: Keep.Encoded
     readonly label: string
   }
 }

@@ -29,12 +29,14 @@ import {
   takeBackDismissals,
   takeUpGoneTabs
 } from "@inventory/catalog-web/Draft.atoms"
-import { MemberRef, Side, Waiting } from "@inventory/catalog-web/Draft.state"
 import { reviewUntickedAt } from "@inventory/catalog-web/ReviewDraft.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
+import { MemberRef } from "../src/Draft/values/MemberRef.value.ts"
+import { Side } from "../src/Draft/values/Side.value.ts"
+import { Waiting } from "../src/Draft/values/Waiting.value.ts"
 import { importId, registryFor, registryStart } from "./support/catalog.ts"
 import { memberOf, memberStart } from "./support/session.ts"
 

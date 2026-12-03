@@ -40,6 +40,7 @@ import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEve
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
@@ -84,22 +85,17 @@ import {
   takeUpGoneTabs,
   unreadKept
 } from "./Draft.atoms.ts"
-import { step } from "./Draft.rules.ts"
-import type { RowChanges, StaleAccept } from "./Draft.state.ts"
-import {
-  ConfirmPhase,
-  DraftEffect,
-  DraftEvent,
-  MemberRef,
-  Named,
-  Said,
-  TakenBackAt,
-  changesBetween,
-  notSaved
-} from "./Draft.state.ts"
+import { step } from "./Draft/Draft.rules.ts"
+import type { RowChanges } from "./Draft/Draft.state.ts"
+import { DraftEffect, DraftEvent, changesBetween, notSaved } from "./Draft/Draft.state.ts"
 import { linesShown, shown } from "./Draft/DraftHolds.rules.ts"
 import { waiting } from "./Draft/DraftSends.rules.ts"
 import { leftOverLines, namedSentence, rowsSentence, takeBackLine } from "./Draft/LeftOver.rules.ts"
+import { ConfirmPhase } from "./Draft/values/ConfirmPhase.value.ts"
+import { MemberRef } from "./Draft/values/MemberRef.value.ts"
+import { Named } from "./Draft/values/Named.value.ts"
+import { Said } from "./Draft/values/Said.value.ts"
+import { TakenBackAt } from "./Draft/values/TakenBackAt.value.ts"
 import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
 import {
   changeView,

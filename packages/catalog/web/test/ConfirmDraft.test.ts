@@ -36,7 +36,7 @@ import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { DraftEvent } from "@inventory/catalog-web/Draft.state"
+import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import {
   confirmHeldBack,

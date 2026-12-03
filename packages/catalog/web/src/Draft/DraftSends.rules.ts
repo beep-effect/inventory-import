@@ -11,12 +11,16 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { RowDecision, Sides } from "../Draft.state.ts"
-import { Draft, DraftEffect, Flight, Side, Stepped, Waiting, deltaOf, eachDecision, only } from "../Draft.state.ts"
+import type { RowDecision } from "./Draft.state.ts"
+import { Draft, DraftEffect, Stepped, deltaOf, eachDecision, only } from "./Draft.state.ts"
 import { noSides, overBound } from "./DraftHolds.data.ts"
 import { changeLatest, changesOf, editing, latest, noneLive } from "./DraftHolds.rules.ts"
 import { lined } from "./DraftLines.rules.ts"
 import { firstSent, matchWithin, oldestOf } from "./DraftParts.rules.ts"
+import { Flight } from "./values/Flight.value.ts"
+import type { Sides } from "./values/Side.value.ts"
+import { Side } from "./values/Side.value.ts"
+import { Waiting } from "./values/Waiting.value.ts"
 
 // -- Sends -----------------------------------------------------------------------------------------------------------
 

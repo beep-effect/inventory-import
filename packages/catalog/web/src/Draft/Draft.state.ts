@@ -36,8 +36,6 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
 import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import {
@@ -46,8 +44,20 @@ import {
 } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import type { Member } from "@inventory/kernel/Member"
+
+import { ConfirmPhase } from "./values/ConfirmPhase.value.ts"
+import { Flight } from "./values/Flight.value.ts"
+import { HeldBack } from "./values/HeldBack.value.ts"
+import { Line } from "./values/Line.value.ts"
+import { LinePick } from "./values/LinePick.value.ts"
+import { Named } from "./values/Named.value.ts"
+import { Picture } from "./values/Picture.value.ts"
+import { Said } from "./values/Said.value.ts"
+import type { Sides } from "./values/Side.value.ts"
+import { Side } from "./values/Side.value.ts"
+import { Stray } from "./values/Stray.value.ts"
+import { TakenBackAt } from "./values/TakenBackAt.value.ts"
+import { Waiting } from "./values/Waiting.value.ts"
 
 /** One row's decision, as the server keeps it. */
 export type RowDecision = SavedDecisions[string]
@@ -62,289 +72,8 @@ const ReturnedRows = S.Record(S.String, S.Option(DecisionValue))
 const SeveralRows = S.Record(S.String, DecisionValue.pipe(S.Option, S.Array))
 const RevisionByRow = S.Record(S.String, S.Int)
 
-/** The server's decisions as one read or one answered save said them, with the draft's revision they belong to. */
-export class Picture extends S.Opaque<Picture, { readonly brand: unique symbol }>()(
-  S.Struct({
-    revision: S.Int,
-    decisions: SavedDecisions
-  }).annotate({ description: "A snapshot of the server decisions and the revision they belong to" })
-) {}
-export declare namespace Picture {
-  export interface Encoded {
-    readonly revision: number
-    readonly decisions: SavedDecisions.Encoded
-  }
-}
-
-/**
- * A decision the server did not apply: a column it rests on was matched again after it was made. `kind` says which
- * part of the row's decision it was (an accept when not said); `field` the field whose column was matched again.
- */
-export type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-
 /** For each of the person's rows, the revision of the picture its decision was made on, as a save names it. */
 export type MadeOn = Readonly<Record<string, number>>
-
-/** One decision of one row, the person's, that the server is not known to have. */
-export class Side extends S.Opaque<Side, { readonly brand: unique symbol }>()(
-  S.Struct({
-    decision: S.Option(DecisionValue).annotateKey({ description: "The person's decision, or its take-back" }),
-    madeOn: S.Int.annotateKey({ description: "The draft revision this decision was made on" }),
-    dates: S.Record(S.String, S.Int).pipe(
-      S.annotateKey({ description: "Parts made on other revisions" }),
-      S.withConstructorDefault(Effect.succeed({}))
-    ),
-    seen: DecisionValue.pipe(
-      S.Option,
-      S.Array,
-      S.annotateKey({ description: "What the server may hold; older unknown sides allow no decision" }),
-      S.withConstructorDefault(Effect.succeed([O.none()]))
-    ),
-    live: S.Boolean.pipe(
-      S.annotateKey({ description: "Pressed on the picture now shown, without waiting" }),
-      S.withConstructorDefault(Effect.succeed(false))
-    ),
-    here: S.Boolean.annotateKey({ description: "Decided in this tab" }),
-    overtaken: S.Boolean.annotateKey({ description: "Somebody decided the row since" }),
-    refused: S.Option(S.String).annotateKey({ description: "The server's refusal sentence" })
-  }).annotate({ description: "One decision of the person's that the server is not known to hold" })
-) {
-  /** Whether the server has left this side without a refusal. */
-  static isGood(side: Side): boolean {
-    return O.isNone(side.refused)
-  }
-}
-export declare namespace Side {
-  export interface Encoded {
-    readonly decision: O.Option<DecisionValue.Encoded>
-    readonly madeOn: number
-    readonly dates: Readonly<Record<string, number>>
-    readonly seen: ReadonlyArray<O.Option<DecisionValue.Encoded>>
-    readonly live: boolean
-    readonly here: boolean
-    readonly overtaken: boolean
-    readonly refused: O.Option<string>
-  }
-}
-
-/** The person's decisions, one a row. */
-export type Sides = Readonly<Record<string, Side>>
-
-/**
- * One row's line above the review: the person's decisions of it that are alive, each once, and what the server holds
- * of it when that is none of them and somebody decided it since (`theirs`).
- */
-export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
-  S.Struct({
-    sides: S.Array(Side),
-    theirs: DecisionValue.pipe(S.Option, S.Option)
-  }).annotate({ description: "The decisions still alive for a row and any comparison with the server" })
-) {}
-export declare namespace Line {
-  export interface Encoded {
-    readonly sides: ReadonlyArray<Side.Encoded>
-    readonly theirs: O.Option<O.Option<DecisionValue.Encoded>>
-  }
-}
-
-/** The lines above the review, by row. */
-export type Lines = Readonly<Record<string, Line>>
-
-/** Which answer of a row's line the person picked: what the server holds, or one of the sides, named by its decision. */
-export const Keep = S.TaggedUnion({
-  Theirs: {},
-  Side: { decision: S.Option(DecisionValue) }
-}).annotate({ description: "Which of a row’s competing decisions the person chose" })
-export type Keep = typeof Keep.Type
-export declare namespace Keep {
-  export type Theirs = Extract<Keep, { readonly _tag: "Theirs" }>
-  export namespace Theirs {
-    export interface Encoded {
-      readonly _tag: "Theirs"
-    }
-  }
-  export type Side = Extract<Keep, { readonly _tag: "Side" }>
-  export namespace Side {
-    export interface Encoded {
-      readonly _tag: "Side"
-      readonly decision: O.Option<DecisionValue.Encoded>
-    }
-  }
-  export type Encoded = Theirs.Encoded | Side.Encoded
-}
-
-/** One pick on one row's line. */
-export class LinePick extends S.Opaque<LinePick, { readonly brand: unique symbol }>()(
-  S.Struct({ rowId: S.String, keep: Keep }).annotate({ description: "One choice for one row’s decision line" })
-) {}
-export declare namespace LinePick {
-  export interface Encoded {
-    readonly rowId: string
-    readonly keep: Keep.Encoded
-  }
-}
-
-/**
- * Decisions of the person's to be named, row by row: one of each row, beside it whatever else of the same row was alive
- * (a closed tab's beside this tab's), each once; and, for a row decided since, what the import holds of it.
- */
-export class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
-  S.Struct({
-    rows: S.Record(S.String, DecisionValue.pipe(S.Option)).annotateKey({
-      description: "The person's decision of every named row"
-    }),
-    beside: S.Record(S.String, DecisionValue.pipe(S.Option, S.Array)).pipe(
-      S.annotateKey({ description: "Other decisions of the same rows; none before other sides were kept" }),
-      S.withConstructorDefault(Effect.succeed({}))
-    ),
-    theirs: S.Record(S.String, DecisionValue.pipe(S.Option)).pipe(
-      S.annotateKey({ description: "Decisions held by the import; none before that comparison was kept" }),
-      S.withConstructorDefault(Effect.succeed({}))
-    )
-  }).annotate({ description: "The person's decisions to name, with other sides and the decisions held by the import" })
-) {}
-export declare namespace Named {
-  export interface Encoded {
-    readonly rows: Readonly<Record<string, O.Option<DecisionValue.Encoded>>>
-    readonly beside: Readonly<Record<string, ReadonlyArray<O.Option<DecisionValue.Encoded>>>>
-    readonly theirs: Readonly<Record<string, O.Option<DecisionValue.Encoded>>>
-  }
-}
-
-/**
- * The person's decisions the server has not taken, as this browser keeps them between visits: after a reload they come
- * back as they were. `confirms`: how many confirms the import had in the picture they were decided over, none when that
- * is not known. `leftOver`: decisions left over by an import that was closed, kept only until the result has named them.
- */
-export class Waiting extends S.Opaque<Waiting, { readonly brand: unique symbol }>()(
-  S.Struct({
-    rows: S.Record(S.String, Side),
-    lines: S.Record(S.String, Line),
-    confirms: S.Option(S.Int),
-    leftOver: S.Option(Named)
-  }).annotate({ description: "The unsent decisions and unresolved lines kept by this tab" })
-) {}
-export declare namespace Waiting {
-  export interface Encoded {
-    readonly rows: Readonly<Record<string, Side.Encoded>>
-    readonly lines: Readonly<Record<string, Line.Encoded>>
-    readonly confirms: O.Option<number>
-    readonly leftOver: O.Option<Named.Encoded>
-  }
-}
-
-/** A save or a confirm that is out: the id it was sent with, and the rows it carries. */
-export class Flight extends S.Opaque<Flight, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: S.Int,
-    rows: S.Record(S.String, Side)
-  }).annotate({ description: "A request in flight and the rows it carries" })
-) {}
-export declare namespace Flight {
-  export interface Encoded {
-    readonly id: number
-    readonly rows: Readonly<Record<string, Side.Encoded>>
-  }
-}
-
-/**
- * A save nobody waits for any more: the rows it carried as they were sent (each on the revision it was made on), and
- * the rows of it nothing else accounts for. The draft that closed with it out named every row of it but those the
- * closed picture held as sent (`owed`, with that picture's revision `closedAt`); a row she decides again since is
- * accounted for by that decision. Its answer accounts for an owed row only: a decision is named or on a line once.
- */
-export class Stray extends S.Opaque<Stray, { readonly brand: unique symbol }>()(
-  S.Struct({
-    rows: S.Record(S.String, Side),
-    owed: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
-    closedAt: S.Int.pipe(S.withConstructorDefault(Effect.succeed(0)))
-  }).annotate({ description: "A save that stopped being awaited and the rows it still owes" })
-) {}
-export declare namespace Stray {
-  export interface Encoded {
-    readonly rows: Readonly<Record<string, Side.Encoded>>
-    readonly owed: ReadonlyArray<string>
-    readonly closedAt: number
-  }
-}
-
-/**
- * Why the last confirm was not made, as the screen says it: nothing was imported, and the newer picture is being
- * read (`read` false: the button waits for it) or has been read, with how many rows it decides otherwise (`apart`; a
- * match changes no row) and the accepts the server took back because their column was matched again. Where the import
- * had not changed but a stored item the confirm compares with had, the server's sentence naming it (`said`).
- */
-export class HeldBack extends S.Opaque<HeldBack, { readonly brand: unique symbol }>()(
-  S.Struct({
-    read: S.Boolean.pipe(
-      S.annotateKey({ description: "The newer picture has been read" }),
-      S.withConstructorDefault(Effect.succeed(false))
-    ),
-    apart: S.Int.pipe(
-      S.annotateKey({ description: "Rows decided otherwise since the press" }),
-      S.withConstructorDefault(Effect.succeed(0))
-    ),
-    accepts: S.Array(StaleAccept).pipe(
-      S.annotateKey({ description: "Decisions refused because columns moved" }),
-      S.withConstructorDefault(Effect.succeed([]))
-    ),
-    said: S.Option(S.String).pipe(
-      S.annotateKey({
-        description: "The server's words when a stored item the confirm compares with changed, not the import"
-      }),
-      S.withConstructorDefault(Effect.succeedNone)
-    )
-  }).annotate({ description: "A confirm held until its newer picture has been read" })
-) {}
-export declare namespace HeldBack {
-  export interface Encoded {
-    readonly read: boolean
-    readonly apart: number
-    readonly accepts: ReadonlyArray<StaleAccept.Encoded>
-    readonly said: O.Option<string>
-  }
-}
-
-/** One match's take-back as the draft reads it: the revision the match wrote, and the rows it names. */
-export class TakenBackAt extends S.Opaque<TakenBackAt, { readonly brand: unique symbol }>()(
-  S.Struct({ revision: S.Int, rows: S.Array(S.String) }).annotate({
-    description: "The match revision and rows whose decisions it took back"
-  })
-) {}
-export declare namespace TakenBackAt {
-  export interface Encoded {
-    readonly revision: number
-    readonly rows: ReadonlyArray<string>
-  }
-}
-
-/** A member of one organization, as this browser keeps records for them: a draft's owner, a tab's notices. */
-export class MemberRef extends S.Opaque<MemberRef, { readonly brand: unique symbol }>()(
-  S.Struct({
-    organizationId: OrganizationId.annotateKey({ description: "The organization the member acts in" }),
-    id: MemberId.annotateKey({ description: "The member" })
-  }).annotate({ description: "A member of one organization, whom records in this browser are kept for" })
-) {
-  /** The member signed in, as the records of this browser are kept for them. */
-  static readonly of = (member: Member): MemberRef =>
-    MemberRef.make({ organizationId: member.organizationId, id: member.id })
-}
-export declare namespace MemberRef {
-  export interface Encoded {
-    readonly organizationId: OrganizationId.Encoded
-    readonly id: MemberId.Encoded
-  }
-}
-
-/** The phase of a confirm from the press through the server answer. */
-export const ConfirmPhase = LiteralKit(["idle", "waiting", "out"]).annotate({
-  identifier: "ConfirmPhase",
-  description: "No confirm, waiting for a save, or a confirm sent to the server"
-})
-export type ConfirmPhase = typeof ConfirmPhase.Type
-export declare namespace ConfirmPhase {
-  export type Encoded = "idle" | "waiting" | "out"
-}
 
 /**
  * One import's draft on this screen. What the screen shows is `held`, with the person's own changes over it in the
@@ -775,91 +504,6 @@ export declare namespace DraftEvent {
     | ConfirmFailed.Encoded
     | ConfirmStale.Encoded
     | LeftOverNamed.Encoded
-}
-
-/** What the person is told, in the machine's own terms: said only when the thing it is about was really out. */
-export const Said = S.TaggedUnion({
-  /** A save did not get through: the rows are on the screen, not saved yet, and wait to be sent again. */
-  NotSaved: {},
-  /** A save was not taken because nobody is signed in: the rows wait, and are sent after sign-in. */
-  SignedOut: {},
-  /** The server refused a save: the rows it carried are on lines above the review, with `reason`. */
-  Refused: { reason: S.String },
-  /** Decisions were not applied (a column they rest on was matched again): each row shows what it now reads. */
-  AcceptsTakenBack: { accepts: S.Array(StaleAccept) },
-  /** Rows sent while the review is not on screen were decided otherwise since: they are on lines there. */
-  DecidedSince: { rows: S.Array(S.String) },
-  /**
-   * Rows sent while the review is not on screen were not written, and what the server holds of each is, as far as this
-   * tab can tell, an earlier decision of the person's or what a match left of one: they are on lines there, which say
-   * what is saved and not who saved it.
-   */
-  SavedOtherwise: { rows: S.Array(S.String) },
-  /**
-   * The person's decisions outlived a confirm of the import (it was confirmed, and opened again, before they were
-   * sent): they were not part of it and are not sent into it.
-   */
-  Outlived: Named.fields
-}).annotate({ description: "What a draft transition tells the person" })
-export type Said = typeof Said.Type
-export declare namespace Said {
-  export type NotSaved = Extract<Said, { readonly _tag: "NotSaved" }>
-  export namespace NotSaved {
-    export interface Encoded {
-      readonly _tag: "NotSaved"
-    }
-  }
-  export type SignedOut = Extract<Said, { readonly _tag: "SignedOut" }>
-  export namespace SignedOut {
-    export interface Encoded {
-      readonly _tag: "SignedOut"
-    }
-  }
-  export type Refused = Extract<Said, { readonly _tag: "Refused" }>
-  export namespace Refused {
-    export interface Encoded {
-      readonly _tag: "Refused"
-      readonly reason: string
-    }
-  }
-  export type AcceptsTakenBack = Extract<Said, { readonly _tag: "AcceptsTakenBack" }>
-  export namespace AcceptsTakenBack {
-    export interface Encoded {
-      readonly _tag: "AcceptsTakenBack"
-      readonly accepts: ReadonlyArray<StaleAccept.Encoded>
-    }
-  }
-  export type DecidedSince = Extract<Said, { readonly _tag: "DecidedSince" }>
-  export namespace DecidedSince {
-    export interface Encoded {
-      readonly _tag: "DecidedSince"
-      readonly rows: ReadonlyArray<string>
-    }
-  }
-  export type SavedOtherwise = Extract<Said, { readonly _tag: "SavedOtherwise" }>
-  export namespace SavedOtherwise {
-    export interface Encoded {
-      readonly _tag: "SavedOtherwise"
-      readonly rows: ReadonlyArray<string>
-    }
-  }
-  export type Outlived = Extract<Said, { readonly _tag: "Outlived" }>
-  export namespace Outlived {
-    export interface Encoded {
-      readonly _tag: "Outlived"
-      readonly rows: Named.Encoded["rows"]
-      readonly beside: Named.Encoded["beside"]
-      readonly theirs: Named.Encoded["theirs"]
-    }
-  }
-  export type Encoded =
-    | NotSaved.Encoded
-    | SignedOut.Encoded
-    | Refused.Encoded
-    | AcceptsTakenBack.Encoded
-    | DecidedSince.Encoded
-    | SavedOtherwise.Encoded
-    | Outlived.Encoded
 }
 
 /** What the transition asks of whoever runs it. */

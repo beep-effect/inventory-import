@@ -18,8 +18,8 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import type { DraftEvent } from "@inventory/catalog-web/Draft.state"
-import { over, sameDecision } from "@inventory/catalog-web/Draft.state"
+import type { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
+import { over, sameDecision } from "@inventory/catalog-web/Draft/Draft.state"
 import { shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 
 import type { Choices, Save, World } from "./draftWorld.ts"

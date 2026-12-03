@@ -11,19 +11,8 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { LinePick, RowDecision, Waiting } from "../Draft.state.ts"
-import {
-  Draft,
-  DraftEffect,
-  Keep,
-  Said,
-  Stepped,
-  eachDecision,
-  hasDecision,
-  only,
-  sameDecision
-} from "../Draft.state.ts"
-import { Line, Side } from "../Draft.state.ts"
+import type { RowDecision } from "./Draft.state.ts"
+import { Draft, DraftEffect, Stepped, eachDecision, hasDecision, only, sameDecision } from "./Draft.state.ts"
 import { overBound } from "./DraftHolds.data.ts"
 import type { Book } from "./DraftHolds.rules.ts"
 import { editing, isHeld, knownOf, latest, putLine, putUnsent, shown, shownSide, sidesOf } from "./DraftHolds.rules.ts"
@@ -31,6 +20,12 @@ import { withSides } from "./DraftLines.rules.ts"
 import { againstImport, decisionsIn, joined, leaving, saidByImport } from "./DraftNaming.rules.ts"
 import { datesOf } from "./DraftParts.rules.ts"
 import { sending } from "./DraftSends.rules.ts"
+import { Keep } from "./values/Keep.value.ts"
+import { Line } from "./values/Line.value.ts"
+import type { LinePick } from "./values/LinePick.value.ts"
+import { Said } from "./values/Said.value.ts"
+import { Side } from "./values/Side.value.ts"
+import type { Waiting } from "./values/Waiting.value.ts"
 
 // -- The person's own presses ----------------------------------------------------------------------------------------
 
