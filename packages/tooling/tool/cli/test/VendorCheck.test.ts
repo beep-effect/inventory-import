@@ -74,6 +74,7 @@ describe("vendor check", () => {
         tree({
           "packages/kit/src/A.ts": `${first}export const a = 2\n`,
           "packages/kit/src/stray.ts": "",
+          "packages/kit/test/doc-examples/empty.txt": "No doc examples to generate.\n",
           "packages/kit/test/Encoded.types.test.ts": "export {}\n",
           "packages/kit/package.json": json({ name: "@x/kit", exports: { ".": "./src/B.ts" } })
         }),
