@@ -1,0 +1,23 @@
+/**
+ * A workbook chosen in this tab, held so the person can read another of its sheets without choosing it again.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { BrowserFile } from "../../Reading/values/BrowserFile.value.ts"
+import { WorkbookDetails } from "../../Reading/values/WorkbookDetails.value.ts"
+
+/** A workbook chosen in this tab, kept so the person can read another of its sheets without choosing it again. */
+export class OpenWorkbook extends S.Opaque<OpenWorkbook, { readonly brand: unique symbol }>()(
+  S.Struct({
+    file: BrowserFile.annotateKey({ description: "The original browser file" }),
+    ...WorkbookDetails.fields
+  }).annotate({ description: "A chosen workbook and its sheets, held in this tab" })
+) {}
+export declare namespace OpenWorkbook {
+  export interface Encoded extends WorkbookDetails.Encoded {
+    readonly file: File
+  }
+}

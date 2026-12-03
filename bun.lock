@@ -470,6 +470,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/modeling/identity-next": {
+      "name": "@beep/identity-next",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/unsafe-assert": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/modeling/schema": {
       "name": "@beep/schema",
       "version": "0.1.2",
@@ -791,6 +804,9 @@
     "packages/tooling/tool/agent-record": {
       "name": "@beep/agent-record",
       "version": "0.0.0",
+      "bin": {
+        "agent-record": "./src/bin.main.ts",
+      },
       "dependencies": {
         "@beep/agent-record-model": "workspace:*",
         "@beep/cli-help": "workspace:*",
@@ -861,6 +877,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/identity-next": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
@@ -1007,6 +1024,8 @@
     "@beep/d1": ["@beep/d1@workspace:packages/drivers/d1"],
 
     "@beep/identity": ["@beep/identity@workspace:packages/foundation/modeling/identity"],
+
+    "@beep/identity-next": ["@beep/identity-next@workspace:packages/foundation/modeling/identity-next"],
 
     "@beep/infra": ["@beep/infra@workspace:packages/infra"],
 

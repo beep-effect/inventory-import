@@ -3,6 +3,8 @@ type: Decision
 title: "annotate's one compiler claim is an unsafeAssert with one approved ledger entry"
 date: 2026-12-03
 state: answered
+superseded_by:
+  - "explorations/identity/decisions/2026-12-03-the-one-claims-approval-names-its-file-and-reason#the reason written as a placeholder, and no file named"
 ---
 
 Raised by the review of `scratchpad/experiments/identity/Identity.ts`. `$I.annotate` copies a schema's statics onto
