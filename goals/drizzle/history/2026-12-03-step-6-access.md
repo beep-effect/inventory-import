@@ -38,7 +38,9 @@ Read from `apps/inventory/migrations/*/migration.sql` after 0001 to 0014, and fr
   `one` back of each).
 - **Row schemas for the eight tables that had none** (`src/internal/authRows.ts`): `OrganizationRow`, `MemberRow`,
   `UserRow`, `SessionRow`, `AuthAccountRow`, `VerificationRow`, `InvitationRow` and `RateLimitRow`, each reading
-  every row the migrations and Better Auth write and no stricter. Internal: only the tests read them today. `activity`
+  every row the migrations and Better Auth write and no stricter. Internal: only the tests read them today, and step
+  13 gives each a public home when a store first uses it
+  ([decision](../../../explorations/ideal-architecture/decisions/2026-12-03-the-auth-row-schemas-stay-internal-until-a-store-uses-them.md)). `activity`
   keeps the kernel's `Activity`. By SF-2 and the decision that secrets and emails are Redacted by type, a session's
   token, an account's password hash and provider tokens, a verification's identifier and value (Better Auth puts a
   reset or magic-link token in the identifier, a code or nonce in the value) and the user's and invitation's email
@@ -61,6 +63,10 @@ Read from `apps/inventory/migrations/*/migration.sql` after 0001 to 0014, and fr
     the checks from the table's SQL in `sqlite_master`.
 - **`@better-auth/core` 1.7.29** in the root catalog (exact, with Better Auth, in `.syncpackrc.json`'s groups) and as
   access-host's dev dependency: `diffSchema` and `getExpectedSchema` are exported only from its `db/internal` entry.
+  Benjamin kept it
+  ([decision](../../../explorations/ideal-architecture/decisions/2026-12-03-better-auth-core-is-pinned-for-its-own-schema-diff.md)),
+  and `config-sync:check` holds it at `better-auth`'s version, as it holds the adapter (`heldTogether`, with a test of
+  its refusal).
 
 ## What Drizzle rc.6 cannot declare exactly, and what was done
 
@@ -111,8 +117,9 @@ Read in drizzle-kit's source at rc.6, not run (no workspace installs drizzle-kit
   A reviewer's probe outside the tree (the real adapter over these tables on local D1) saw `"emailVerified":0` in
   sign-up, sign-in and getSession, where Kysely gives `false`; everything else it ran matched. Sign-in is unaffected
   (`requireEmailVerification` is false, and 0 and 1 read as false and true), but the response's shape changes when
-  step 9 switches adapters. No decision covers booleans; it is put to Benjamin, and step 9's sign-in proof asserts the
-  type of `user.emailVerified` whichever he chooses.
+  step 9 switches adapters. Benjamin accepted 0 or 1
+  ([decision](../../../explorations/ideal-architecture/decisions/2026-12-03-better-auths-drizzle-adapter-answers-emailverified-as-stored.md)):
+  the table stays a plain `integer`, and step 9's sign-in proof asserts the value that comes back.
 
 ## Tests
 

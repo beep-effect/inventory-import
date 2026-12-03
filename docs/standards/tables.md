@@ -414,7 +414,12 @@ text; `test/Drizzle.test.ts` writes a `Date` through the column. Step 6 declared
 `access-host`: `AuthTables.test.ts` runs Better Auth's own `diffSchema` against its expected schema for the app's
 options and finds nothing to add or change, and `AccessTables.slow.test.ts` holds each table to the database the
 migrations build and sends one row of each through a Drizzle insert and select, its `date` and `bigint` columns
-included. Not run: Better Auth's adapter on them. Step 9 moves both Workers, with sign-in, sign-up by invitation and sign-out seen on screen; step 12 ships the checks
+included. Its Drizzle adapter answers `user.emailVerified` as stored, 0 or 1, where Kysely gives `false` or `true`;
+that is accepted, and step 9's sign-in proof asserts the value that comes back
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-better-auths-drizzle-adapter-answers-emailverified-as-stored.md)).
+The row schemas of the eight auth tables stay internal to `access-host` until a store uses them
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-auth-row-schemas-stay-internal-until-a-store-uses-them.md)).
+Not run: Better Auth's adapter on them. Step 9 moves both Workers, with sign-in, sign-up by invitation and sign-out seen on screen; step 12 ships the checks
 and the index with the query-plan test.
 
 Check: `bun run test`
