@@ -226,16 +226,15 @@ export declare namespace SpanKind {
 }
 
 /**
- * How a span's work ended, in one word (Benjamin, 2026-11-29, "outcome attribute"): `ok`; `refused`, a typed failure
- * or an answer the caller counts as one; `defect`, a bug on our side; `interrupted`, the caller left.
+ * How a span's work ended, in one word (Benjamin, 2026-11-29, "outcome attribute"): `Ok`; `Refused`, a typed failure
+ * or an answer the caller counts as one; `Defect`, a bug on our side; `Interrupted`, the caller left.
  *
  * @category schemas
  */
-// literal-case: the OpenTelemetry attribute value app.outcome, exported as written; charts and alerts filter on it
-export const Outcome = LiteralKit(["ok", "refused", "defect", "interrupted"]).pipe(
+export const Outcome = LiteralKit(["Ok", "Refused", "Defect", "Interrupted"]).pipe(
   $I.annoteSchema("Outcome", {
-    description: "How a span's work ended: ok, refused, defect or interrupted",
-    examples: ["refused"]
+    description: "How a span's work ended: Ok, Refused, Defect or Interrupted",
+    examples: ["Refused"]
   })
 )
 
@@ -252,6 +251,5 @@ export type Outcome = typeof Outcome.Type
  * @category models
  */
 export declare namespace Outcome {
-  // literal-case: the OpenTelemetry attribute value app.outcome, exported as written
-  export type Encoded = "ok" | "refused" | "defect" | "interrupted"
+  export type Encoded = "Ok" | "Refused" | "Defect" | "Interrupted"
 }

@@ -414,7 +414,7 @@ describe("a workbook that cannot be written is refused in words", () => {
 describe("the records codec refuses what a read could not give back", () => {
   const codec = Xlsx.bind(
     Xlsx.recordsFromBytes(
-      { sheet: "Items", header: "first" },
+      { sheet: "Items", header: "First" },
       { read: XlsxReadOptions.default, write: XlsxWriteOptions.default }
     )
   )

@@ -561,7 +561,7 @@ describe("AI off", () => {
  */
 const measured = (asked: ModelId) => {
   const model = { "gen_ai.request.model": asked }
-  const answers = { ...model, "app.outcome": "ok" }
+  const answers = { ...model, "app.outcome": "Ok" }
   return Effect.map(
     Effect.all(
       [
@@ -1026,7 +1026,7 @@ describe("the one line a model call ends with", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OpenRouter> {
           const refusedCalls = Meter.read(modelCalls, {
             "gen_ai.request.model": model,
-            "app.outcome": "refused",
+            "app.outcome": "Refused",
             "error.type": "refused"
           })
           const before = yield* refusedCalls

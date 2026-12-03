@@ -421,7 +421,7 @@ type AnyReadOptions = XlsxReadOptions | ReadOptions
 type AnyWriteOptions = XlsxWriteOptions | WriteOptions
 
 /** Which sheet a records codec reads, under the headings of its first row. */
-type SheetInput = { readonly sheet: XlsxSheetName; readonly header: "first" }
+type SheetInput = { readonly sheet: XlsxSheetName; readonly header: "First" }
 
 /**
  * What a file is, from its first bytes and the names inside. Pure, and reads no part.

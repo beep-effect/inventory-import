@@ -109,7 +109,7 @@ layer(AnswererOpenRouter.pipe(Layer.provideMerge(router)), { buildPerTest: true 
             span.attributes.get("app.ai.answered_by"),
             span.attributes.get("app.outcome")
           ])
-        ).toEqual(A.makeBy(4, () => ["Model.ask", "greeting", "Model", "ok"]))
+        ).toEqual(A.makeBy(4, () => ["Model.ask", "greeting", "Model", "Ok"]))
       })
     )
     it.effect(
