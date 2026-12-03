@@ -136,17 +136,17 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, SqlClient.Sq
     const stillIn: MemberDirectoryShape["stillIn"] = Effect.fn("Members.stillIn")(function* (
       member: Pick<Member, "id" | "organizationId">
     ): Effect.fn.Return<O.Option<Member>, StorageUnavailable> {
-      // Checked when the query encodes it, as before.
-      return yield* findStillIn(
-        MemberIn.make({ id: member.id, organizationId: member.organizationId }, { disableChecks: true })
-      ).pipe(readRefused("Members.stillIn"))
+      // Made from a member's own ids, checked again, so nothing is refused here.
+      return yield* findStillIn(MemberIn.make({ id: member.id, organizationId: member.organizationId })).pipe(
+        readRefused("Members.stillIn")
+      )
     })
     const actorFor: MemberDirectoryShape["actorFor"] = Effect.fn("Members.findByUser")(function* (
       user: SignedInUser
     ): Effect.fn.Return<O.Option<Member>, StorageUnavailable> {
-      return yield* findMembership(
-        Chosen.make({ userId: user.userId, organizationId: user.active }, { disableChecks: true })
-      ).pipe(readRefused("Members.findByUser"))
+      return yield* findMembership(Chosen.make({ userId: user.userId, organizationId: user.active })).pipe(
+        readRefused("Members.findByUser")
+      )
     })
     const inOrganization: MemberDirectoryShape["inOrganization"] = Effect.fn("Members.inOrganization")(function* (
       organizationId: OrganizationId
