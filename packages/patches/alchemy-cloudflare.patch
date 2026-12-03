@@ -1,6 +1,6 @@
 Package: @alchemy.run/cloudflare
 Applies-to: vendor/alchemy/alchemy.run-cloudflare-3b8fa1b.tgz
-Upstream: not yet reported
+Upstream: https://github.com/alchemy-run/alchemy/issues/4028
 Why: `@alchemy.run/domain` lists each block's version 0 Durable Object class as retiring on the model's Worker. The
   deploy leaves out a retiring class the script never had (`WorkerProvider`), but the local Worker provider binds
   every class it is given, so under `bun run dev` (`alchemy dev`) every object of the model first moves out of an
