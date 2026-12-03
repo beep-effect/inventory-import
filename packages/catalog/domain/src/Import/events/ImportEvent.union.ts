@@ -44,7 +44,7 @@ import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
  *   step: "press-2",
  *   row: "row-7",
  *   label: "Undo",
- *   holds: 2,
+ *   holds: O.some(2),
  *   by: "member-1",
  *   actor: "member-2",
  *   flags: "",

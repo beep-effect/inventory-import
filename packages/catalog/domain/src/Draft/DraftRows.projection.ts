@@ -191,16 +191,16 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
       )
     )
   )
-  const own = A.filterMap(
-    A.filter(R.values(latestOwn(facts)), (fact) => fact.holds !== 0),
-    (fact) =>
-      kept(
+  // A row that holds no decision after its last act has nothing of its own.
+  const own = A.filterMap(R.values(latestOwn(facts)), (fact) =>
+    kept(
+      O.flatMap(fact.holds, (change) =>
         O.map(
           readFlags(fact.flags),
-          (decision) =>
-            [fact.row, { made: { change: fact.holds, madeOn: fact.madeOn, decision }, by: fact.by }] as const
+          (decision) => [fact.row, { made: { change, madeOn: fact.madeOn, decision }, by: fact.by }] as const
         )
       )
+    )
   )
   const undone = undoneOf(facts)
   const groups = A.filterMap(
@@ -233,8 +233,9 @@ const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, num
     const before = MutableHashMap.get(previous, fact.row)
     if (O.exists(before, (one) => one.act === fact.act)) continue
     // A decision holds its own change. An undo holds the earlier decision, or none.
-    if (fact.holds < fact.act && O.isSome(before) && before.value.holds > 0) {
-      MutableHashMap.set(undone, fact.row, before.value.holds)
+    const isUndo = O.match(fact.holds, { onNone: () => true, onSome: (held) => held < fact.act })
+    if (isUndo && O.isSome(before) && O.isSome(before.value.holds)) {
+      MutableHashMap.set(undone, fact.row, before.value.holds.value)
     }
     MutableHashMap.set(previous, fact.row, fact)
   }
