@@ -1,7 +1,7 @@
 {
   // The names in braces are sorted (docs/standards/imports.md, IM-3): `import { MemberId, OrganizationId }`, case
   // first, as the lines are. The lines are IM-1's, sorted by oxfmt, so this rule leaves their order alone. Run from
-  // the root over every package (`sort-imports:check`); `bun run sort-imports:fix` repairs code. The vendored packages
+  // the root over every package (`sort-imports:check`); `bun run beep laws sort-imports --fix` repairs code. The vendored packages
   // are copied byte for byte and keep their upstream's imports.
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": [],
