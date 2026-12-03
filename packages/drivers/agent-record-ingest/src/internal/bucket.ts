@@ -23,8 +23,8 @@ import { Harness } from "@beep/agent-record-model/Common"
 import { Enrollment } from "@beep/agent-record-model/Evidence"
 import { WriterGrant, evidenceKey } from "@beep/agent-record-model/Ingest"
 
-import type { WriterTokensShape } from "./WriterTokens.service.ts"
-import { WriterTokens } from "./WriterTokens.service.ts"
+import type { WriterTokensShape } from "./writerTokens.ts"
+import { WriterTokens } from "./writerTokens.ts"
 
 const failed = () => HttpApiError.InternalServerError.make({})
 const refused = () => HttpApiError.Unauthorized.make({})
