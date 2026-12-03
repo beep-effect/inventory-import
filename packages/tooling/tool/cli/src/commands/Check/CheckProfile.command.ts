@@ -53,6 +53,7 @@ const ProfileTaskInput = S.Union([
       encode: SchemaGetter.transform(({ input }) => input)
     })
   ),
+  // literal-case: Turbo reads the input hashing mode as "jit" in turbo.json.
   S.Struct({ mode: S.Literal("jit"), globs: S.Array(TurboInputText) }).pipe(
     S.decodeTo(ProfileInputCases.cases.Jit, {
       decode: SchemaGetter.transform(({ globs }) => ProfileInputCases.cases.Jit.make({ globs })),

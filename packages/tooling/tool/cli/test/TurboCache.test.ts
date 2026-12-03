@@ -36,6 +36,7 @@ const Globs = S.String.pipe(S.Array, S.OptionFromOptionalKey)
 class Task extends S.Opaque<Task, { readonly brand: unique symbol }>()(
   S.Struct({
     dependsOn: Globs,
+    // literal-case: Turbo reads the input hashing mode as "jit" in turbo.json.
     inputs: S.Array(S.Union([S.String, S.Struct({ mode: S.Literal("jit"), globs: S.Array(S.String) })])).pipe(
       S.OptionFromOptionalKey
     ),
