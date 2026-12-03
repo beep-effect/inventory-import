@@ -130,6 +130,29 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
     })
   )
 
+  // A header that is not a member's key at all (empty, spaced, with no organization) names no member's page: refused
+  // as a page opened for somebody else, as the text compared with Dana's key always was.
+  for (const [named, text] of [
+    ["an empty text", ""],
+    ["Dana's key after a space", " mem_dana/org_prairie"],
+    ["Dana's key before a space", "mem_dana/org_prairie "],
+    ["Dana's id alone", "mem_dana"],
+    ["Dana's key with a third part", "mem_dana/org_prairie/x"]
+  ] as const) {
+    it.effect(
+      `refuses a page that names ${named}, which is no member's key, as another member's`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionVerdict, SessionLookup> {
+        const refused = yield* Effect.flip(verdictOf(Headers.fromInput({ [pageMemberHeader]: text })))
+        expect(refused).toEqual(
+          NotSignedIn.make({
+            reason: "This page was opened for somebody else than is signed in now. Load the page again.",
+            cause: "another member"
+          })
+        )
+      })
+    )
+  }
+
   it.effect(
     "knows a member still in their organization, with their record as it is now",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, SessionLookup> {

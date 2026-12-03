@@ -14,6 +14,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -23,16 +24,13 @@ import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
-import type { Member } from "@inventory/kernel/Member"
+import { Member, MemberKey } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { signedIn, webHeadersOf } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
-
-/** What a page names its member as in `pageMemberHeader`: the member's id and their organization's. */
-const pageKeyOf = (member: Member): string => `${member.id}/${member.organizationId}`
 
 /**
  * `SessionLookup` over Better Auth's session and the member directory. A verdict is trusted for a minute at most,
@@ -53,12 +51,18 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
       const user = yield* signedIn(session)
       const member = yield* accessHandlers.actorOf(user).pipe(Effect.provideService(MemberDirectory, directory))
       // The page that sent it is another member's (somebody signed in, out or switched in another tab of the same
-      // browser): refused before anything runs, so nothing is done as, or read for, whoever the cookie is now.
-      if (O.exists(Headers.get(headers, pageMemberHeader), (page) => page !== pageKeyOf(member))) {
-        return yield* NotSignedIn.make({
-          reason: "This page was opened for somebody else than is signed in now. Load the page again.",
-          cause: "another member"
-        })
+      // browser): refused before anything runs, so nothing is done as, or read for, whoever the cookie is now. The
+      // header is read as a member's key (`MemberKey`, the page's `Member.key`); a text that is not one names no
+      // member's page and is refused the same way.
+      const named = Headers.get(headers, pageMemberHeader)
+      if (O.isSome(named)) {
+        const page = yield* Effect.option(S.decodeEffect(MemberKey)(named.value))
+        if (!O.contains(page, Member.key(member))) {
+          return yield* NotSignedIn.make({
+            reason: "This page was opened for somebody else than is signed in now. Load the page again.",
+            cause: "another member"
+          })
+        }
       }
       const now = yield* DateTime.now
       // The session's own end, as its stored row says now: a verdict is never trusted past it.

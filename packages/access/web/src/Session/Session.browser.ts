@@ -24,6 +24,7 @@ import { sharedStorage, tabStorage } from "@beep/browser/Storage.browser"
 import { forgetReads } from "@inventory/client/Api.runtime"
 import { keyOfMember } from "@inventory/client/Member.rules"
 import type { Member } from "@inventory/kernel/Member"
+import { MemberKey } from "@inventory/kernel/Member"
 import { leaveApp } from "@inventory/ui/Route.browser"
 
 import { $AccessWebId } from "../internal/identity.ts"
@@ -93,7 +94,7 @@ const endedKey = "session-ended"
 const EndedSession = S.String.pipe(
   S.decodeTo(
     S.Struct({
-      of: S.Option(S.String).pipe(
+      of: S.Option(MemberKey).pipe(
         S.annotateKey({ description: "The previous member's key; none before joining an organization" })
       ),
       at: S.String.pipe(S.annotateKey({ description: "The address of the page that was left" }))
@@ -124,7 +125,7 @@ export const rememberEnded = (who: O.Option<Member>) => {
   // Without storage the sign-in page says nothing, and signing in again lands on the first screen. Where the page has
   // no address to read (no window), nothing is kept either.
   O.liftThrowable(() => `${window.location.pathname}${window.location.search}`)().pipe(
-    O.flatMap((at) => writeEnded({ of: O.liftPredicate(keyOfMember(who), Str.isNonEmpty), at })),
+    O.flatMap((at) => writeEnded({ of: keyOfMember(who), at })),
     O.map((stored) => tabStorage.write(endedKey, stored))
   )
 }
@@ -142,7 +143,8 @@ export const takeEnded = (who: O.Option<Member>): O.Option<string> => {
   if (O.isNone(tabStorage.remove(endedKey))) return O.none()
   return kept.pipe(
     O.flatMap(readEnded),
-    O.filter(({ of }) => O.contains(of, keyOfMember(who))),
+    // Kept for a member, and that member is `who`: an ending kept for nobody leads nowhere, whoever signs in.
+    O.filter(({ of }) => O.exists(keyOfMember(who), (mine) => O.contains(of, mine))),
     O.flatMap(({ at }) => S.decodeOption(ReturnPath)(at))
   )
 }

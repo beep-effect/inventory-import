@@ -1,5 +1,5 @@
 /**
- * Who is signed in, as plain answers: one member as the string a read and a page are kept under, and how a page takes
+ * Who is signed in, as plain answers: one member as the key a read and a page are kept under, and how a page takes
  * its session's answer. The one thing not to break: a page goes on only with the member it had, nobody yet, or the
  * organization the person chose; any other answer leaves it (`answeredFor`).
  *
@@ -10,11 +10,11 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
-import type { Member } from "@inventory/kernel/Member"
+import type { MemberKey } from "@inventory/kernel/Member"
+import { Member, sameMemberKey } from "@inventory/kernel/Member"
 
-/** One member as a string ("member/organization"), empty for nobody: what a read and a page are kept under. */
-export const keyOfMember = (who: O.Option<Member>): string =>
-  O.match(who, { onNone: () => "", onSome: (one) => `${one.id}/${one.organizationId}` })
+/** One member as their key (`Member.key`), none for nobody: what a read and a page are kept under. */
+export const keyOfMember = (who: O.Option<Member>): O.Option<MemberKey> => O.map(who, Member.key)
 
 /**
  * The member a page has by its session's answers: the last one's, also while the session is asked again and when it
@@ -42,6 +42,6 @@ export const answeredFor = <Answer>(input: {
   readonly chosen: boolean
   readonly leave: () => void
 }): Effect.Effect<Answer> =>
-  O.isNone(input.before) || input.chosen || keyOfMember(input.before) === keyOfMember(input.after)
+  O.isNone(input.before) || input.chosen || sameMemberKey(keyOfMember(input.before), keyOfMember(input.after))
     ? Effect.succeed(input.answer)
     : Effect.sync(input.leave).pipe(Effect.andThen(Effect.never))

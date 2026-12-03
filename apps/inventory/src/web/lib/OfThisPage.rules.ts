@@ -9,7 +9,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
+import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -20,20 +20,27 @@ import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { serverAnswered } from "@inventory/client/Connection.browser"
 import { memberKey, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
 import { askWhoIsSignedIn, onceBackAs, onceSignedInKnown } from "@inventory/client/Member.runtime"
+import { MemberKey } from "@inventory/kernel/Member"
 
 /**
  * The member this page is for, as every call names it in `pageMemberHeader`: none where the page has no registry or
  * is for nobody (the sign-in page). The one owner of that rule, for the API's client here and the model calls
  * (./Models.runtime.ts).
  */
-export const pageMemberNow: Effect.Effect<O.Option<string>> = Effect.map(
+export const pageMemberNow: Effect.Effect<O.Option<MemberKey>> = Effect.map(
   Effect.serviceOption(AtomRegistry.AtomRegistry),
-  (registry) =>
-    O.filter(
-      O.map(registry, (one) => one.get(memberKey)),
-      Str.isNonEmpty
-    )
+  (registry) => O.flatMap(registry, (one) => one.get(memberKey))
 )
+
+/**
+ * The member a request was sent for, read back from its `pageMemberHeader` as the key it was written from: none when
+ * it names nobody, and none for a text that is no member's key (this page writes only keys there).
+ */
+const sentForOf = (request: HttpClientRequest.HttpClientRequest): Effect.Effect<O.Option<MemberKey>> =>
+  O.match(Headers.get(request.headers, pageMemberHeader), {
+    onNone: () => Effect.succeedNone,
+    onSome: (text) => Effect.option(S.decodeEffect(MemberKey)(text))
+  })
 
 /** The request named for the member this page is for, when it has one. */
 const named = (request: HttpClientRequest.HttpClientRequest) =>
@@ -82,24 +89,26 @@ const answeredFor = <E>(input: {
   const { registry, answer, request } = input
   if (answer.status !== 401) return Effect.succeed(answer)
   if (!registry.get(whoIsSignedInAsked)) askWhoIsSignedIn(registry)
-  const sentFor = O.filter(Headers.get(request.headers, pageMemberHeader), Str.isNonEmpty)
   // Sent for nobody (the sign-in page): its answer is the page's to say.
-  return O.match(sentFor, {
-    onNone: () => Effect.succeed(answer),
-    onSome: (sentFor) =>
-      // After what is running now: an ask made while the registry is between two states is taken up first.
-      Effect.yieldNow.pipe(
-        Effect.andThen(onceSignedInKnown(registry)),
-        Effect.andThen(() => {
-          // Still that member (the cookie changed back meanwhile): nothing was done, and it is sent once more.
-          if (registry.get(memberKey) === sentFor) return input.send
-          // The person switched organization: a read for the one they left is not taken here, and is sent again once the
-          // page is that member's again (never, if it is left); a write was refused before it did anything, and its
-          // refusal goes on to the write's atom, which says it as not sent (`asPressed`).
-          return request.method === "GET"
-            ? Effect.andThen(onceBackAs({ registry, key: sentFor }), input.send)
-            : Effect.succeed(answer)
-        })
-      )
-  })
+  return Effect.flatMap(
+    sentForOf(request),
+    O.match({
+      onNone: (): Effect.Effect<HttpClientResponse.HttpClientResponse, E> => Effect.succeed(answer),
+      onSome: (sentFor): Effect.Effect<HttpClientResponse.HttpClientResponse, E> =>
+        // After what is running now: an ask made while the registry is between two states is taken up first.
+        Effect.yieldNow.pipe(
+          Effect.andThen(onceSignedInKnown(registry)),
+          Effect.andThen(() => {
+            // Still that member (the cookie changed back meanwhile): nothing was done, and it is sent once more.
+            if (O.contains(registry.get(memberKey), sentFor)) return input.send
+            // The person switched organization: a read for the one they left is not taken here, and is sent again once
+            // the page is that member's again (never, if it is left); a write was refused before it did anything, and
+            // its refusal goes on to the write's atom, which says it as not sent (`asPressed`).
+            return request.method === "GET"
+              ? Effect.andThen(onceBackAs({ registry, key: sentFor }), input.send)
+              : Effect.succeed(answer)
+          })
+        )
+    })
+  )
 }
