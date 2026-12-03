@@ -131,7 +131,7 @@ describe("an import, over the twins", () => {
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
         expect([view.status, view.rowCount, view.progress.ready, view.progress.needs]).toEqual(["Open", 5, 3, 2])
         const got6 = yield* lines
-        expect(got6).toEqual(["Marcus Oyelaran: UploadedAFile: five.csv: 5 rows staged, nothing imported yet"])
+        expect(got6).toEqual(["Marcus Oyelaran: Uploaded a file: five.csv: 5 rows staged, nothing imported yet"])
       })
     )
 
@@ -206,8 +206,8 @@ describe("an import, over the twins", () => {
         )
         const got13 = yield* items.list().pipe(as(marcus))
         expect(got13.length).toBe(3)
-        const got1 = yield* said("ImportedItems")
-        expect(got1).toEqual(["Marcus Oyelaran: ImportedItems: Created 3 items from five.csv"])
+        const got1 = yield* said("Imported items")
+        expect(got1).toEqual(["Marcus Oyelaran: Imported items: Created 3 items from five.csv"])
       })
     )
 
@@ -245,8 +245,8 @@ describe("an import, over the twins", () => {
             .pipe(as(dana)),
           ItemChanged
         )
-        const got2 = yield* said("EditedAnItem")
-        expect(got2).toEqual(["Dana Whitfield: EditedAnItem: AAA-0001 Oak Crate, large"])
+        const got2 = yield* said("Edited an item")
+        expect(got2).toEqual(["Dana Whitfield: Edited an item: AAA-0001 Oak Crate, large"])
       })
     )
 
@@ -280,9 +280,9 @@ describe("an import, over the twins", () => {
         const got14 = yield* items.list().pipe(as(marcus))
         expect(A.map(got14, (item) => item.sku)).toEqual(["AAA-0001"])
         yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
-        const got3 = yield* said("TookBackAnImport")
+        const got3 = yield* said("Took back an import")
         expect(got3).toEqual([
-          "Marcus Oyelaran: TookBackAnImport: five.csv: removed 2 items, kept 1 that had changed since"
+          "Marcus Oyelaran: Took back an import: five.csv: removed 2 items, kept 1 that had changed since"
         ])
       })
     )
@@ -435,8 +435,8 @@ describe("an import, over the twins", () => {
         // Nothing of it is in the system, so it may be removed, once.
         yield* imports.remove({ params, payload: removePress() }).pipe(as(marcus))
         yield* refusedAs(imports.get({ params }).pipe(as(marcus)), ImportNotFound)
-        const got4 = yield* said("RemovedAnImport")
-        expect(got4).toEqual(["Marcus Oyelaran: RemovedAnImport: five.csv: 5 rows, nothing had been imported"])
+        const got4 = yield* said("Removed an import")
+        expect(got4).toEqual(["Marcus Oyelaran: Removed an import: five.csv: 5 rows, nothing had been imported"])
       })
     )
 
@@ -564,14 +564,14 @@ layer(App, { buildPerTest: true })("matching a column", (it) => {
       const imports = yield* importsEndpoints
       const before = yield* stage(tableOf({ fileName: "match.csv", lines: fiveLines })).pipe(as(marcus))
       const params = { id: before.id }
-      const matches = yield* said("MatchedAColumn")
+      const matches = yield* said("Matched a column")
       const refused = yield* imports
         .match({ params, payload: { field: "unitCost", column: O.some(99) } })
         .pipe(as(marcus), Effect.flip)
       expect(refused).toEqual(ColumnNotFound.make({ reason: "match.csv has no column at that position." }))
       const after = yield* imports.get({ params }).pipe(as(marcus))
       expect([after.revision, after.mapping, after.choices]).toEqual([before.revision, before.mapping, before.choices])
-      const afterMatches = yield* said("MatchedAColumn")
+      const afterMatches = yield* said("Matched a column")
       expect(afterMatches).toEqual(matches)
     })
   )
@@ -630,9 +630,9 @@ describe("suggestions, over the twins", () => {
         const after = yield* imports.get({ params }).pipe(as(marcus))
         expect(after.suggestions).toEqual(first.made)
         expect(after.progress.ready).toBe(view.progress.ready)
-        const activity = yield* said("AskedForSuggestions")
+        const activity = yield* said("Asked for suggestions")
         expect(activity).toEqual([
-          "Marcus Oyelaran: AskedForSuggestions: model.csv: 1 suggestion for the review, answered by twin/model; nothing was changed"
+          "Marcus Oyelaran: Asked for suggestions: model.csv: 1 suggestion for the review, answered by twin/model; nothing was changed"
         ])
       })
     )
@@ -666,7 +666,7 @@ describe("suggestions, over the twins", () => {
         expect([second.made.length, second.suggestions.length]).toEqual([0, 1])
         const after = yield* imports.get({ params }).pipe(as(marcus))
         expect([after.progress.ready, after.suggestions.length]).toEqual([3, 1])
-        const got5 = yield* said("AskedForSuggestions")
+        const got5 = yield* said("Asked for suggestions")
         expect(got5.length).toBe(1)
       })
     )
@@ -1029,7 +1029,7 @@ describe("the table assistant, over the twins", () => {
             reason: usedUpSentence(memoryUsedUpWords)
           })
         )
-        const activity = yield* said("AskedForAView")
+        const activity = yield* said("Asked for a view")
         expect(activity).toEqual([])
       })
     )
@@ -1127,7 +1127,7 @@ describe("the table assistant, over the twins", () => {
         const got10 = yield* Ref.get(asked)
         expect(got10).toBe(1)
         const got11 = yield* lines
-        expect(got11).toEqual(["Priya Raman: AskedForAView: Items: 1 change to the view, answered by twin/model"])
+        expect(got11).toEqual(["Priya Raman: Asked for a view: Items: 1 change to the view, answered by twin/model"])
       })
     )
   })
@@ -1226,7 +1226,7 @@ describe("a confirm another save overtakes after the handler checked its revisio
         // Nothing of the confirm: no item, the import still open with Dana's decision, no line for an import.
         const stored = yield* items.list().pipe(as(marcus))
         const still = yield* imports.get({ params }).pipe(as(marcus))
-        const imported = yield* said("ImportedItems")
+        const imported = yield* said("Imported items")
         expect([stored.length, still.status, still.revision, R.keys(still.decisions), imported]).toEqual([
           0,
           "Open",

@@ -1,5 +1,5 @@
 /**
- * A confirm or take-back that dies on our side leaves its audit line, "ImportFailed" or
+ * A confirm or take-back that dies on our side leaves its audit line, "Import failed, nothing was written" or
  * "TakeBackFailed", with the file's name, who tried and the reference (decisions
  * "failed-confirm-in-activity" and "failed-activity-words" of the observability packet). The one thing not to break:
  * the line is there only when nothing was written, a refusal leaves none, and the person still gets the failure as it
@@ -176,7 +176,7 @@ const brokenOf = <A, E>(exit: Exit.Exit<A, E>) =>
 describe("a confirm or take-back that dies on our side", () => {
   layer(App, { buildPerTest: true })("over the twins", (it) => {
     it.effect(
-      "a confirm that dies leaves 'ImportFailed', stores nothing, and still dies as it did",
+      "a confirm that dies leaves 'Import failed, nothing was written', stores nothing, and still dies as it did",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         FileProblem | Forbidden | UploadNotFound | ImportNotFound | Cause.NoSuchElementError | StorageUnavailable,
@@ -221,7 +221,7 @@ describe("a confirm or take-back that dies on our side", () => {
           A.map(A.appendAll(out, err), (line) => Formatter.format(line))
         )
         // The pretty logger prints the words and the annotations as lines of one entry.
-        expect(A.filter(logged, Str.includes("ImportFailed")).length).toBe(1)
+        expect(A.filter(logged, Str.includes("Import failed, nothing was written")).length).toBe(1)
         expect(
           A.map(
             lines,
