@@ -25,6 +25,7 @@ The exploration is `explorations/identity/`; its decisions bind what is here.
   (`law-audit/AUDIT.md`).
 - **Three adversarial reviews** of `Identity.ts`: its types, its run time and what the verbs cannot name. Their
   reproductions are in history at `f9724cf2`; their fixes are in `Identity.ts` and its tests.
+- **A review of the packet** under five lenses, and a second pass over `Identity.ts` with a sceptic behind it.
 
 ## What was found
 
@@ -40,6 +41,11 @@ The exploration is `explorations/identity/`; its decisions bind what is here.
 - Only a tagged union needs its statics carried over an `annotate`; Effect's rebuilt schema owns the rest.
 - The law needs no types and runs in about 4 s. Its autofix converts 856 files and leaves 158 findings for a
   person, of which 91 are descriptions nobody wrote.
+- Read as an owned package's file, `Identity.ts` was refused by five laws (one `as`, one form of a two-value
+  function, an absence test, unions of literals, a missing `readonly`). It now passes their readers, and its one
+  compiler claim is an `unsafeAssert` Benjamin approved.
+- `annotate`'s record takes a declaration's keys (`toCodecArbitrary`, `toEquivalence`, `toFormatter`), checked
+  against the schema's own type parameters, so a declared schema is named like any other.
 - `law/` and `law-fix/` predate round four: they hold a name equal to its declaration, accept `$I.named` on a
   check and would convert a request context's key. The goal's law follows the decisions.
 

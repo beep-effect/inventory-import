@@ -141,12 +141,14 @@ Each finding prints the file, the line, the rule and the line to write instead.
       not name, and no document or skill reference under `docs/`, `README.md` or `.agents/skills/` shows the old
       composer or a literal key as the way to name a thing: `bun run docs:check`, and the search above over
       `docs README.md .agents/skills`.
-- [ ] The experiment is graduated: `bun run scratch:list` lists `identity` as graduated, not as open.
+- [ ] The scratchpad experiment is removed, as Benjamin asked: `scratchpad/experiments/identity/` does not exist,
+      and `bun run scratch:list` lists `identity` as graduated, not as open.
 
 ## Benjamin's
 
-- Whether the goal's pull requests gate-merge when green (`bun run beep pr merge <n> --wait --head <sha>`).
-  Without his word each step hands back its pull request's address and waits.
+- Merging steps 1, 2 and 30: each hands back its pull request's address and waits for him. The sweeps merge
+  through the gate when green at the pushed head (`bun run beep pr merge <n> --wait --head <sha>`), as
+  [he decided](../../explorations/identity/decisions/2026-12-03-sweeps-merge-through-the-gate.md).
 - Catalog-web's sweep waits for `goals/ui-grammar` step 12, which `goals/public-surface` holds catalog-web pull
   requests for.
 - Anything a sweep finds that no decision covers goes to him by dialog, and its answer is a decision file in the
@@ -183,3 +185,5 @@ All in [explorations/identity/decisions](../../explorations/identity/decisions/)
 - [A wire side may repeat its schema's name](../../explorations/identity/decisions/2026-12-03-a-wire-side-may-repeat-its-schemas-name.md)
 - [defect moves to utils](../../explorations/identity/decisions/2026-12-03-defect-moves-to-utils.md)
 - [A sweep writes a missing description](../../explorations/identity/decisions/2026-12-03-a-sweep-writes-a-missing-description.md)
+- [The sweeps merge through the gate](../../explorations/identity/decisions/2026-12-03-sweeps-merge-through-the-gate.md)
+- [The brief matches](../../explorations/identity/decisions/2026-12-03-the-brief-matches.md)

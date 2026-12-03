@@ -126,7 +126,7 @@ and never writes a description. A finding it leaves prints the line to write.
   package's identifiers (`apps/inventory/test/server/RefusalLines.test.ts` reads the kernel's), so a sweep
   searches the whole repository for its old root.
 - **Custom annotation keys are declared.** The composer checks a record's keys, so the keys the ontology pointers
-  spread into composer records (`term`, `noTerm`; 7 records today, 25 spreads in all) are added to Effect's
+  spread into composer records (`term`, `path`, `noTerm`; 7 records today, 25 spreads in all) are added to Effect's
   annotations by augmentation in `@beep/vocabulary`, beside the pointer's own type. An augmentation is global: a
   wrong type there breaks files far away.
 - **A schema with its own codec keys.** Five declared schemas carry `toCodecArbitrary` or `toEquivalence` beside a

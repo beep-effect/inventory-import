@@ -72,7 +72,8 @@ are the two large ones, and eleven packages leave nothing for a person.
 
 ## What changed in Identity.ts
 
-Each was reproduced by a reviewer and is now held by a test at the root of the experiment.
+Each was reproduced by a reviewer and is now held by a test in the experiment (the factory case under
+`rewrites/blocks/`, where the domain library is imported; the rest at its root).
 
 | Finding | Change |
 | --- | --- |
@@ -159,6 +160,26 @@ that changed something:
   and `scratch:list`, which lists a graduated experiment too).
 - **Words.** About twenty documents and skill references teach the old composer or a literal key and were not in
   the plan; ten workspaces lack the dependency, so each sweep would have edited `bun.lock`.
+
+**What changed in `Identity.ts` after it** (368 lines; 159 run-time tests in the experiment, and the type tests
+beside them). One agent made the changes and a second, told to doubt them, ran the laws' own readers on the result
+and attacked the key check:
+
+| Finding | Change |
+| --- | --- |
+| The key check refused `toCodecArbitrary`, `toEquivalence` and `toFormatter` | `annotate`'s record takes a declaration's keys, each checked against the schema's own type parameters: a wrong `Equivalence` is refused. The five real schemas that carry such keys compile in both forms |
+| A hook whose parameters come from the schema (`toEquivalence: ([value]) => ...`) made every key look unknown | The check reads the keys written out, not `keyof`: the compiler types such a record in a second pass against the bound |
+| That let through any record with an index signature, where a typo is unseen | Such a record is refused whole, with the reason, unless it is the bound itself |
+| `noTerm` and `path` were not declared | Declared beside `term`, with the types the pointer's helpers return |
+| A name of 1,200 characters stopped the compiler (TS2589) | A name is at most 100 characters, refused with the reason; the longest real name is 27 |
+| A caller's own `identifier` was refused with no reason | The refusal says the composer writes it |
+| One `as`; a two-value function with one form; an absence test; two unions of literals; a mapped type and a tuple default without `readonly`; no blank line after the header | `unsafeAssert` with its reason; `dual`; `Option`; the sets derived from one text; `readonly`; the line. The readers for dual, readonly, defaults, literal-aliases and module headers find nothing |
+
+Left as it is: a codec key (`toCodecArbitrary`, `toCodecJson`) on a schema that is not a declaration is accepted
+and read by nothing, as through Effect's own `annotate`; no real file does it. A union of names or a `${number}`
+hole handed to `annotate` is refused, but the message does not carry the reason that `id` gives for the same
+mistake. `bun run scratch:check` is red on this branch for another experiment's file
+(`documentation-site/ReferencePage.component.ts`), not this one's.
 
 Eight questions went to Benjamin, each answered as recommended, each its own file in [decisions](../decisions/):
 [the law covers a package by its identity.ts](../decisions/2026-12-03-the-law-covers-a-package-by-its-identity-ts.md),

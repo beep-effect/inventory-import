@@ -31,14 +31,19 @@ row. Status is `todo`, `doing`, `done` or `dropped`. Each step is one pull reque
   of a package that already depends on `@beep/schema` and `@alchemy.run/domain`: after the close `@beep/schema`
   depends on this package, so a dev dependency back would be a cycle. The step picks the package and says which
   in its history file.
-- The one `as` in `Identity.ts` becomes `unsafeAssert<Annotated<Schema>>(rebuilt, "<reason>")` from
-  `@beep/unsafe-assert`, with its one entry in the package's `ledgers/unsafe-asserts.json`.
-- `bun run check` passes with the package read by every law. The experiment's file was checked against the dual,
-  defaults, literal-aliases and module-headers readers; the exports, internals and boundaries laws were not run on
-  it, since they depend on the package's layout.
-- The pointer's `term` and `noTerm` keys are declared to Effect's annotations in `@beep/vocabulary`'s
-  `Pointer.ts` (and `path`, if a composer record ever takes it: an augmentation is global, and an earlier attempt
-  at `path` broke kernel files).
+- `Identity.ts`'s one compiler claim is already `unsafeAssert<Annotated<Schema>>(rebuilt, "<reason>")` from
+  `@beep/unsafe-assert`; the step adds its one entry to the package's `ledgers/unsafe-asserts.json`, with the
+  reason word for word.
+- `bun run check` passes with the package read by every law, and `bun run format` has run on its files (the
+  formatter does not read the scratchpad, and two lines of `types.test-d.ts` are over 120 characters). The
+  experiment's `Identity.ts` was read by the laws' own readers for dual, readonly, defaults, literal-aliases and
+  module headers, each finding nothing; the exports, internals and boundaries laws were not run on it, since they
+  depend on the package's layout. `scenarios.ts` was written as a scratch file: read as a test of a package, one
+  generator in it has no return type (`:292`) and its eight schema classes declare no `Encoded` side.
+- The pointer's `term`, `path` and `noTerm` keys are declared to Effect's annotations in `@beep/vocabulary`'s
+  `Pointer.ts`, with the types its helpers return (`string`, `LiftPath<string, string, string>`,
+  `NoTermRead.Encoded`), as `rewrites/value-schemas/kernel/Terms.augment.ts` does in the experiment. An
+  augmentation is global: a first attempt at `path` with a looser type broke kernel files.
 - `docs/standards/identity.md` is written, and `docs/standards/index.md` lists it.
 - Nothing imports the package yet.
 
@@ -195,14 +200,19 @@ no `identity.ts`.
   deleted. The line "a package not yet swept still uses the old composer" leaves each document, and
   `docs/standards/internals.md`, `imports.md`, `new-packages.md`, `docs/architecture.md` and
   `docs/upstream-internals-of-the-vendored-packages.md` are brought in line.
-- `bun run scratch:graduate identity`.
+- The scratchpad experiment is removed (Benjamin, 2026-12-03: "Once we've completed the goals. Lets remember to
+  remove the scratchpad experiment."): `bun run scratch:graduate identity --to <the package's Identity.ts>
+  --learned "<one line>"` deletes `scratchpad/experiments/identity/` and leaves its line in `scratchpad/LOG.md`.
+  What of `law/`, `law-fix/` and `rewrites/` is worth keeping has moved into a package before then; the rest goes
+  with the folder.
 
 Step 30 needs every sweep merged.
 
 ## Benjamin's
 
-- Whether the goal's pull requests gate-merge when green (`bun run beep pr merge <n> --wait --head <sha>`).
-  Without his word each step hands back its pull request's address and waits.
+- Merging steps 1, 2 and 30: each hands back its pull request's address and waits for him. A sweep merges
+  through the gate when green at the pushed head (`bun run beep pr merge <n> --wait --head <sha>`), as
+  [he decided](../../explorations/identity/decisions/2026-12-03-sweeps-merge-through-the-gate.md).
 - Row 24's release from `goals/public-surface`'s hold.
 
 ## Blocker

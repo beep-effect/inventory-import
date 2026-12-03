@@ -32,8 +32,8 @@
  * @packageDocumentation
  */
 
-import { dual } from "effect/Function"
 import { unsafeAssert } from "@beep/unsafe-assert"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 

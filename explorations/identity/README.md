@@ -2,10 +2,10 @@
 type: Exploration
 title: Identity
 description: What the identity package looks like when it is designed for one composer per package in internal/identity.ts, every name written once, and its use held by a law across schemas, services and the model's blocks.
-status: active
-stage: shape
-next: the chosen design is proved on real files, a prototype of the law and an adversarial review in the scratchpad experiment; then the brief goes to Benjamin
-goals: []
+status: graduated
+stage: graduated
+next: graduated to goals/identity; step 1 (the package, under the provisional name) can start, and this folder keeps taking the decisions the goal asks for
+goals: [identity]
 ---
 
 # Identity
@@ -60,3 +60,6 @@ The designs are tried in the scratchpad experiment `scratchpad/experiments/ident
   provisional name; `annotate`'s one claim is an `unsafeAssert`; tests use the package's composer; a schema another
   file can reach is an export; a wire side may repeat its schema's name; `defect` moves to `@beep/utils`; a sweep
   writes a missing description. `Identity.ts` was brought under the laws an owned package is read by.
+- 2026-12-03: Benjamin said [the brief matches](decisions/2026-12-03-the-brief-matches.md). Graduated to the goal
+  [identity](../../goals/identity/SPEC.md). Its sweeps
+  [merge through the gate](decisions/2026-12-03-sweeps-merge-through-the-gate.md); steps 1, 2 and 30 wait for him.

@@ -49,6 +49,10 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
 - [fallow](fallow/README.md): how fallow's dead-code, dependency, cycle, duplication, health and changed-code
   analyses, its agent kit and its GitHub Action are adopted without duplicating the repository's own gates. Graduated
   to the goal `fallow` (2026-11-29); its pull request 1 is merged (#138), and pull request 2 (#151) closes it; decision 14 is answered.
+- [identity](identity/README.md): the identity package redesigned for one composer per package
+  (`export const $I = Identity.make("<npm name>")`), with a law that holds every schema, service key and model block
+  to it. Eight research reports, a scratch experiment with the design as tested code, and 26 decisions. Graduated to
+  the goal `identity` (2026-12-03).
 - [repository-acceptance](repository-acceptance/README.md): the five deductions in the inventory importer review.
   Graduated to the goal `repository-acceptance`, which is being built.
 - [effect-test-services](effect-test-services/README.md): where tests and code should use Effect's `TestClock`,

@@ -129,6 +129,17 @@ $I.annotate(S.String, "Word", { description: "d", exmaples: ["x"] })
 // @ts-expect-error the same in a pipe
 S.String.pipe($I.annotate("Word", { description: "d", exmaples: ["x"] }))
 
+// A record whose keys are not written out is refused whole: an index signature would hide a typo inside it.
+declare const looseRecord: { readonly description: string; readonly [key: string]: unknown }
+// @ts-expect-error a record with an index signature, in a pipe
+S.String.pipe($I.annotate("Word", looseRecord))
+// @ts-expect-error a record with an index signature, data-first
+$I.annotate(S.String, "Word", looseRecord)
+// @ts-expect-error a record with an index signature, through `named`
+$I.named("Role", looseRecord)
+// @ts-expect-error an identifier of the caller's own on a schema, data-first
+$I.annotate(S.String, "Word", { description: "d", identifier: "Word" })
+
 // The codec keys Effect reads from any schema's AST (`toCodecArbitrary`, `toEquivalence`, `toFormatter`) are known,
 // each typed by the schema's own type and type parameters: an `S.declare` is named with `annotate` like any schema.
 const isWord = (input: unknown): input is string => typeof input === "string"
