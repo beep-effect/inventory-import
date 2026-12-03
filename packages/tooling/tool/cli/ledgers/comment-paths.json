@@ -67,7 +67,6 @@
   "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts": 2,
   "packages/tooling/tool/cli/src/commands/Infra/InfraSetupSteps.rules.ts": 1,
   "packages/tooling/tool/cli/src/commands/Infra/PlanCheck.check.ts": 3,
-  "packages/tooling/tool/cli/src/commands/Laws/Assertions.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/AtomBuilds.check.ts": 6,
   "packages/tooling/tool/cli/src/commands/Laws/AtomNames.check.ts": 5,
   "packages/tooling/tool/cli/src/commands/Laws/BlockFiles.check.ts": 21,
