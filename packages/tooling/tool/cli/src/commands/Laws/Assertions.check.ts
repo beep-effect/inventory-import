@@ -4,11 +4,13 @@
  * counts in assertions.json; retired own entries are receipts and must hold zero assertions. The helper holds
  * exactly one compiler claim. Each unsafe call has a literal reason counted by file in unsafe-asserts.json, exact
  * against source and held against the base selected by internal/ledger.ts: an approval at or below its count there
- * passes, and one that is new there or raises its count passes only when its line names the decision that gave it,
- * `{ "count": n, "decision": "<file>" }`, a file in the root's `decisions/` or an `explorations/<packet>/decisions/`
- * whose frontmatter says `type: Decision` and `state: answered` (explorations/ideal-architecture, 2026-12-03, "an
- * unsafe-assert approval names its decision"). A `decision` on any other line is not read. The ledger comes in whole
- * only when the base holds no part of it anywhere (a ban that lands in this change). No comment may silence either
+ * passes, and one that is new there or raises its count passes only when its line names an answered decision,
+ * `{ "count": n, "decision": "<file>" }`: a file git tracks as a file in the root's `decisions/`, an
+ * `explorations/<packet>/decisions/` or a `goals/<goal>/decisions/`, whose frontmatter, as git holds it, says
+ * `type: Decision` and `state: answered` (explorations/ideal-architecture, 2026-12-03, "an unsafe-assert approval names
+ * its decision"). A base with no part anywhere holds no approval, so every entry is new against it. The law cannot
+ * tell whether the decision approves this reason in this file; review holds that, and the pull request's body names
+ * each approval with its decision. A `decision` on any other line is not read. No comment may silence either
  * assertion rule. `cast` of effect/Function, the same claim made as a call that oxlint does not see, is refused
  * outside the hashed kit.
  *
@@ -80,12 +82,6 @@ class Counted extends S.Opaque<Counted, { readonly brand: unique symbol }>()(
     count: UnsafeCount.pipe(S.annotateKey({ description: "The calls with this reason the file holds" }))
   }).pipe($I.annoteSchema("CountedApproval", { description: "An unsafe-assert approval written as its count" }))
 ) {}
-declare namespace Counted {
-  export interface Encoded {
-    readonly kind: "counted"
-    readonly count: number
-  }
-}
 
 /** An approval with the decision file, from the root, that let it in. */
 class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }>()(
@@ -99,13 +95,6 @@ class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }>()(
     $I.annoteSchema("DecidedApproval", { description: "An unsafe-assert approval with the decision that gave it" })
   )
 ) {}
-declare namespace Decided {
-  export interface Encoded {
-    readonly kind: "decided"
-    readonly count: number
-    readonly decision: string
-  }
-}
 
 /** A decided approval as its part writes it: its count and its decision, with no kind. */
 class DecidedWritten extends S.Opaque<DecidedWritten, { readonly brand: unique symbol }>()(
@@ -116,12 +105,6 @@ class DecidedWritten extends S.Opaque<DecidedWritten, { readonly brand: unique s
     )
   }).pipe($I.annoteSchema("DecidedApprovalWritten", { description: "A decided approval as its part writes it" }))
 ) {}
-declare namespace DecidedWritten {
-  export interface Encoded {
-    readonly count: number
-    readonly decision: string
-  }
-}
 
 /**
  * One approval of a reason: written as its count alone, or as `{ "count": n, "decision": "<file>" }`, so every part
@@ -133,7 +116,7 @@ const UnsafeApproval = UnsafeApprovalKind.mapMembers(() =>
       S.decodeTo(
         Counted,
         SchemaTransformation.transform({
-          decode: (count): Counted.Encoded => ({ kind: "counted", count }),
+          decode: (count) => ({ kind: "counted", count }),
           encode: (approval) => approval.count
         })
       ),
@@ -143,7 +126,7 @@ const UnsafeApproval = UnsafeApprovalKind.mapMembers(() =>
       S.decodeTo(
         Decided,
         SchemaTransformation.transform({
-          decode: (line): Decided.Encoded => ({ kind: "decided", count: line.count, decision: line.decision }),
+          decode: (line) => ({ kind: "decided", count: line.count, decision: line.decision }),
           encode: (approval) => DecidedWritten.make({ count: approval.count, decision: approval.decision })
         })
       ),
@@ -157,9 +140,6 @@ const UnsafeApproval = UnsafeApprovalKind.mapMembers(() =>
   })
 )
 type UnsafeApproval = typeof UnsafeApproval.Type
-declare namespace UnsafeApproval {
-  export type Encoded = number | DecidedWritten.Encoded
-}
 
 /** One part of the unsafe-asserts ledger: file, then exact reason, then its approval. */
 const UnsafeLedger = S.fromJsonString(S.Record(S.String, S.Record(S.String, UnsafeApproval)))
@@ -168,10 +148,10 @@ const UnsafeLedger = S.fromJsonString(S.Record(S.String, S.Record(S.String, Unsa
 const unsafeLedgerWhat =
   'file -> string-literal reason -> positive count, or { "count": n, "decision": "<an answered decision file, from the root>" }'
 
-/** Where a decision that lets an approval in sits: the root's `decisions/`, or a packet's in `explorations/`. */
+/** Where a decision that lets an approval in sits: the root's `decisions/`, a packet's or a goal's. */
 const ApprovingDecisionPath = S.String.check(
-  S.isPattern(/^(?:explorations\/[^/]+\/)?decisions\/[^/]+\.md$/, {
-    expected: "a file of decisions/ or explorations/<packet>/decisions/"
+  S.isPattern(/^(?:(?:explorations|goals)\/[^/.][^/]*\/)?decisions\/[^/]+\.md$/, {
+    expected: "a file of decisions/, explorations/<packet>/decisions/ or goals/<goal>/decisions/"
   })
 ).pipe(
   $I.annoteSchema("ApprovingDecisionPath", {
@@ -182,13 +162,16 @@ const isApprovingDecisionPath = S.is(ApprovingDecisionPath)
 
 /**
  * What the decision an approval names says of it, read only for an approval that is new against the base or raises
- * its count there: none named, a file outside a decisions folder, no file, a file that is not a decision, a decision
- * open or superseded, or an answered one.
+ * its count there: none named, a file outside a decisions folder, nothing in the tree, something git does not track
+ * as a file (untracked, ignored, a folder), a link git tracks, a file that is not a decision, a decision open or
+ * superseded, or an answered one.
  */
 type DecisionStanding = Data.TaggedEnum<{
   readonly Unnamed: {}
   readonly Outside: { readonly decision: string }
   readonly Missing: { readonly decision: string }
+  readonly Untracked: { readonly decision: string }
+  readonly Linked: { readonly decision: string }
   readonly NotDecision: { readonly decision: string }
   readonly Unanswered: { readonly decision: string; readonly state: DecisionState }
   readonly Answered: {}
@@ -798,9 +781,14 @@ const decodeUnsafe = (text: string): O.Option<UnsafeApprovals> =>
 const countsOf = (reasons: Readonly<Record<string, UnsafeApproval>>): Readonly<Record<string, number>> =>
   R.map(reasons, (approval) => approval.count)
 
+/** The modes git gives a file of text in its index; a link is 120000 and a submodule 160000. */
+const indexFileModes: ReadonlyArray<string> = ["100644", "100755"]
+
 /**
- * What the decision `approval` names says of it: the file's place, whether it is in the tree, and its frontmatter, read
- * with the reader `decisions list` uses.
+ * What the decision `approval` names says of it: the file's place, then the entry git's index holds at that path
+ * exactly, and its frontmatter, read from that entry with the reader `decisions list` uses. A decision comes in as git
+ * holds it, since CI reads only what is committed: a file never added, one git ignores, a folder or a link is no
+ * decision here, even when what it leads to reads as one.
  */
 const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* (
   approval: UnsafeApproval
@@ -809,9 +797,24 @@ const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* 
   if (UnsafeApproval.guards.counted(approval)) return DecisionStanding.Unnamed()
   const { decision } = approval
   if (!isApprovingDecisionPath(decision)) return DecisionStanding.Outside({ decision })
-  const path = repo.join(repo.root, decision)
-  if (!(yield* repo.exists(path))) return DecisionStanding.Missing({ decision })
-  const text = yield* repo.text(path)
+  const listed = yield* repo.run("git", ["--literal-pathspecs", "ls-files", "-z", "-s", "--", decision], {
+    cwd: repo.root
+  })
+  const entries = listed.code === 0 ? yield* readEntries(listed.stdout) : []
+  // Each entry is "<mode> <object> <stage>\t<path>"; a folder's files are listed under it, never at its own path.
+  const entry = A.findFirst(
+    A.map(entries, (one) => Str.split("\t")(one)),
+    (parts) => O.contains(A.get(parts, 1), decision)
+  )
+  if (O.isNone(entry)) {
+    const there = yield* repo.exists(repo.join(repo.root, decision))
+    return there ? DecisionStanding.Untracked({ decision }) : DecisionStanding.Missing({ decision })
+  }
+  const [mode = "", object = ""] = Str.split(" ")(O.getOrElse(A.head(entry.value), () => ""))
+  if (!A.contains(indexFileModes, mode)) return DecisionStanding.Linked({ decision })
+  const shown = yield* repo.run("git", ["cat-file", "blob", object], { cwd: repo.root })
+  if (shown.code !== 0) return DecisionStanding.Untracked({ decision })
+  const text = shown.stdout
   const read = O.filter(decisionOf({ file: decision, text }), () => O.contains(field("type")(text), "Decision"))
   if (O.isNone(read)) return DecisionStanding.NotDecision({ decision })
   const { state } = read.value
@@ -839,9 +842,14 @@ const approvalRefusal = (input: {
     Unnamed: () => O.some(`${head} and names no decision. ${write}`),
     Outside: ({ decision }) =>
       O.some(
-        `${head} and names ${decision}, which is not in a decisions folder (decisions/ or explorations/<packet>/decisions/). ${write}`
+        `${head} and names ${decision}, which is not in a decisions folder (decisions/, explorations/<packet>/decisions/ or goals/<goal>/decisions/). ${write}`
       ),
     Missing: ({ decision }) => O.some(`${head} and names ${decision}, which is not in the tree. ${write}`),
+    Untracked: ({ decision }) =>
+      O.some(
+        `${head} and names ${decision}, which is not a file git tracks (a decision comes in committed: git add it). ${write}`
+      ),
+    Linked: ({ decision }) => O.some(`${head} and names ${decision}, which git holds as a link, not a file. ${write}`),
     NotDecision: ({ decision }) =>
       O.some(
         `${head} and names ${decision}, whose frontmatter is not a decision's (type: Decision, a title, a date and a state). ${write}`
@@ -854,7 +862,7 @@ const approvalRefusal = (input: {
 /**
  * Each approval added or raised since the base, every part of the ledger there joined (`joinedAt`), that names no
  * answered decision. An approval at or below its count there passes in either form, and its `decision` is not read.
- * With no part anywhere at the base, the ledger comes in whole.
+ * A base with no part anywhere holds none, so every entry is new against it.
  */
 const unsafeBaseProblems = Effect.fn("Assertions.unsafeBaseProblems")(function* ({
   base,
@@ -868,8 +876,8 @@ const unsafeBaseProblems = Effect.fn("Assertions.unsafeBaseProblems")(function* 
   if (atBaseIs.NoBase(base)) return problems
   const joined = yield* joinedAt(decodeUnsafe)({ commit: base.commit, shard: unsafeAssertionsLedger })
   if (Result.isFailure(joined)) return A.append(problems, joined.failure)
-  if (O.isNone(joined.success)) return problems
-  const before = joined.success.value
+  // A base with no part anywhere holds no approval, so each entry is new there and needs its decision.
+  const before = O.getOrElse(joined.success, (): UnsafeApprovals => ({}))
   for (const [file, reasons] of R.toEntries(ledger)) {
     const was = O.getOrElse(R.get(base.renamed, file), () => file)
     const held = countsOf(O.getOrElse(R.get(before, was), () => ({})))

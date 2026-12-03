@@ -52,6 +52,39 @@ const inRepository = Effect.fn("inRepository")(function* (
   return printed(render(assertionsSentence)(found))
 })
 
+/** A command run at the repository's root, given as its words: `ln`, `mkdir` or `git`. */
+type Step = readonly [string, ...ReadonlyArray<string>]
+
+/**
+ * The law, as `inRepository` runs it, with `main` run at the root before main is committed and `then` run after
+ * `after` is written: a link, a folder or a `git add` that a tree of texts cannot write.
+ */
+const inRepositoryWith = Effect.fn("inRepositoryWith")(function* ({
+  after = {},
+  main = [],
+  then = []
+}: {
+  readonly main?: ReadonlyArray<Step>
+  readonly after?: Tree
+  readonly then?: ReadonlyArray<Step>
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const runAll = (steps: ReadonlyArray<Step>) =>
+    Effect.forEach(steps, (step) => repo.run(step[0], A.drop(step, 1), { cwd: repo.root }), {
+      concurrency: 1,
+      discard: true
+    })
+  yield* runAll(main)
+  yield* onMain()
+  yield* Effect.forEach(R.toEntries(after), ([file, text]) => repo.write(repo.join(repo.root, file), text), {
+    concurrency: 1,
+    discard: true
+  })
+  yield* runAll(then)
+  const found = yield* assertions(ledgerPath)
+  return printed(render(assertionsSentence)(found))
+})
+
 const ignored = [
   ".agents/**",
   ".codex/**",
@@ -294,7 +327,10 @@ describe("laws assertions", () => {
         ["decisions/2026-12-03-missing.md", "which is not in the tree"],
         [openDecision, "whose state is open, not answered"],
         [supersededDecision, "whose state is superseded, not answered"],
-        [outsideDecision, "which is not in a decisions folder (decisions/ or explorations/<packet>/decisions/)"],
+        [
+          outsideDecision,
+          "which is not in a decisions folder (decisions/, explorations/<packet>/decisions/ or goals/<goal>/decisions/)"
+        ],
         [noteDecision, "whose frontmatter is not a decision's (type: Decision, a title, a date and a state)"]
       ] as const) {
         const said = yield* inTree(
@@ -317,6 +353,144 @@ describe("laws assertions", () => {
         })
       )
       expect(answered).toEqual([ok])
+    })
+  )
+
+  it.effect(
+    "refuses a decision git does not hold as a file: a link, one ignored, one never added and a folder, each in its sentence",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const answered = decisionText({ type: "Decision", state: "answered" })
+      const baseline = {
+        ...files,
+        "notes/x.md": answered,
+        "a.ts": call,
+        [unsafeAssertionsLedger]: json({ "a.ts": { gap: 1 } })
+      }
+      const naming = (decision: string): Tree => ({
+        "new.ts": call,
+        [unsafeAssertionsLedger]: json({ "a.ts": { gap: 1 }, "new.ts": { gap: { count: 1, decision } } })
+      })
+      const head = "err:   new.ts unsafeAssert reason gap is a new approval against base and names"
+      const linked = "which git holds as a link, not a file"
+      const untracked = "which is not a file git tracks (a decision comes in committed: git add it)"
+      for (const [decision, steps, why] of [
+        // A link into the repository, at a note outside any decisions folder, committed on main.
+        [
+          "decisions/link.md",
+          {
+            main: [
+              ["mkdir", "-p", "decisions"],
+              ["ln", "-s", "../notes/x.md", "decisions/link.md"]
+            ]
+          },
+          linked
+        ],
+        // A link out of the repository, committed on main.
+        [
+          "decisions/out.md",
+          {
+            main: [
+              ["mkdir", "-p", "decisions"],
+              ["ln", "-s", "../../out.md", "decisions/out.md"]
+            ]
+          },
+          linked
+        ],
+        // A link added in the change.
+        [
+          "decisions/new-link.md",
+          {
+            then: [
+              ["mkdir", "-p", "decisions"],
+              ["ln", "-s", "../notes/x.md", "decisions/new-link.md"],
+              ["git", "add", "--all"]
+            ]
+          },
+          linked
+        ],
+        // An answered decision that git ignores and never committed.
+        [
+          "decisions/ign.md",
+          { after: { ".gitignore": "decisions/ign.md\n", "decisions/ign.md": answered } },
+          untracked
+        ],
+        // An answered decision written in the change and never added.
+        ["decisions/2026-12-03-unadded.md", { after: { "decisions/2026-12-03-unadded.md": answered } }, untracked],
+        // A folder named like a decision, empty or holding a decision added in the change.
+        ["decisions/dir.md", { then: [["mkdir", "-p", "decisions/dir.md"]] }, untracked],
+        [
+          "decisions/held.md",
+          { after: { "decisions/held.md/x.md": answered }, then: [["git", "add", "--all"]] },
+          untracked
+        ]
+      ] as const) {
+        const said = yield* inTree(
+          baseline,
+          inRepositoryWith({
+            main: "main" in steps ? steps.main : [],
+            after: { ...naming(decision), ...("after" in steps ? steps.after : {}) },
+            then: "then" in steps ? steps.then : []
+          })
+        )
+        expect(said).toContain(`${head} ${decision}, ${why}. ${write(1)}`)
+      }
+      // A decision written in the change and added passes, as Benjamin's answer is written the moment he gives it.
+      const added = yield* inTree(
+        baseline,
+        inRepositoryWith({
+          after: { ...naming("decisions/2026-12-03-added.md"), "decisions/2026-12-03-added.md": answered },
+          then: [["git", "add", "decisions/2026-12-03-added.md"]]
+        })
+      )
+      expect(added).toEqual([ok])
+    })
+  )
+
+  it.effect(
+    "lets an answered decision of a goal's log in, and refuses one whose frontmatter is never closed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const goalDecision = "goals/g/decisions/2026-12-03-a.md"
+      const unclosed = "decisions/2026-12-03-unclosed.md"
+      const baseline = {
+        ...files,
+        [goalDecision]: decisionText({ type: "Decision", state: "answered" }),
+        [unclosed]: '---\ntype: Decision\ntitle: "t"\ndate: 2026-12-03\n\nThe body.\nstate: answered\n',
+        "a.ts": call,
+        [unsafeAssertionsLedger]: json({ "a.ts": { gap: 1 } })
+      }
+      const naming = (decision: string) =>
+        inRepository({
+          "new.ts": call,
+          [unsafeAssertionsLedger]: json({ "a.ts": { gap: 1 }, "new.ts": { gap: { count: 1, decision } } })
+        })
+      const ofGoal = yield* inTree(baseline, naming(goalDecision))
+      expect(ofGoal).toEqual([ok])
+      const neverClosed = yield* inTree(baseline, naming(unclosed))
+      expect(neverClosed).toContain(
+        `err:   new.ts unsafeAssert reason gap is a new approval against base and names ${unclosed}, whose frontmatter is not a decision's (type: Decision, a title, a date and a state). ${write(1)}`
+      )
+    })
+  )
+
+  it.effect(
+    "judges every approval against an empty base when the base holds no part of the ledger",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const baseline = { ...R.remove(files, unsafeAssertionsLedger), ...decisionFiles }
+      const bare = yield* inTree(
+        baseline,
+        inRepository({ "a.ts": call, [unsafeAssertionsLedger]: json({ "a.ts": { gap: 1 } }) })
+      )
+      expect(bare).toContain(
+        `err:   a.ts unsafeAssert reason gap is a new approval against base and names no decision. ${write(1)}`
+      )
+      const named = yield* inTree(
+        baseline,
+        inRepository({
+          "a.ts": call,
+          [unsafeAssertionsLedger]: json({ "a.ts": { gap: { count: 1, decision: answeredDecision } } })
+        })
+      )
+      expect(named).toEqual([ok])
     })
   )
 

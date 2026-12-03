@@ -320,13 +320,15 @@ copied tests included, with no override.
   check. Each call needs an approved, nonempty string-literal reason in `ledgers/unsafe-asserts.json` of the package
   that holds the file, counted by file and exact reason. `assertions:check` refuses unlisted calls, stale entries and
   indirect helper values. Against the branch's base, an entry at or below its count there passes, written as its
-  count or not; an entry that is new there, or whose count is raised, passes only when it names the decision that gave
-  it, `"gap reason": { "count": 1, "decision": "explorations/<packet>/decisions/<date>-<slug>.md" }`: a file in the
-  root's `decisions/` or an exploration's `decisions/` whose frontmatter says `type: Decision` and `state: answered`
-  (Benjamin, 2026-12-03: his recorded answer is the only way in, even when source and ledger change together). A
-  package's first part is judged entry by entry like any other; the ledger comes in whole only when the base holds no
-  part of it anywhere (a ban that lands in that change). The `decision` of an entry that is neither new nor raised is
-  not read, so a decision superseded later turns no line red. Fewer than 15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call (its target type inferred, no
+  count or not; an entry that is new there, or whose count is raised, passes only when it names an answered decision,
+  `"gap reason": { "count": 1, "decision": "explorations/<packet>/decisions/<date>-<slug>.md" }`: a file git tracks
+  as a file (not a link, not ignored, not left unadded) in the root's `decisions/`, an exploration's `decisions/` or a
+  goal's `decisions/`, whose frontmatter, as git holds it, says `type: Decision` and `state: answered` (Benjamin,
+  2026-12-03: his recorded answer is the only way in, even when source and ledger change together). A base with no
+  part of the ledger anywhere holds no approval, so every entry is new against it. The law cannot tell whether the
+  decision named approves that reason in that file: review holds that, and the pull request's body names each new or
+  raised approval with its decision. The `decision` of an entry that is neither new nor raised is not read, so a
+  decision superseded later turns no line red. Fewer than 15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call (its target type inferred, no
   reason given), which the lint rule does not see: `assertions:check` refuses any import, re-export or namespace use
   of it outside the hashed kit. The old `assertions.json` stays as a migration receipt; an own file removed from the old
   override must hold zero assertions. The vendored kit and registry lists retain their existing accounting.
