@@ -31,7 +31,7 @@ const bareName = /^[A-Za-z_][A-Za-z0-9_]*$/u
  * @category rules
  */
 export const partOf = ({ text, columns }: PartIn): IndexPart => {
-  const written = sqlText(text)
+  const written = sqlText(text, columns)
   const order = O.fromNullishOr(orderAtEnd.exec(written))
   const descending = O.exists(order, (found) =>
     O.exists(O.fromNullishOr(found[1]), (word) => descendingWord.test(word))

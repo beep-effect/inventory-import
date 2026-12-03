@@ -1,6 +1,6 @@
 /**
  * SQL text read as SQLite reads it, for comparing a table's declaration with what a database stores: comments taken
- * out, quoted identifiers unquoted, spacing made one form, string literals kept exactly. Each reader here walks the
+ * out, known column names unquoted, spacing made one form, string literals kept exactly. Each reader here walks the
  * text once, knowing whether it is inside a string literal, a quoted identifier or a comment, so a `CHECK` or a comma
  * inside a literal or a comment is never read as SQL.
  *
@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -106,16 +107,29 @@ const endsWith =
     O.exists(A.last(out), (last) => last === char)
 
 /**
- * SQL text in one written form: comments out, the double quotes around identifiers dropped, every run of spaces one
+ * SQL text in one written form: comments out, known column names unquoted, every run of spaces one
  * space, none at either end, after `(` or before `)` and `,`, one after `,`; a string literal kept exactly.
  * `"role" IN ('a','b')` and `role IN ( 'a', 'b' )` are both `role IN ('a', 'b')`.
  *
  * @category rules
  */
-export const sqlText = (sql: string): string => {
+export const sqlText: {
+  (columns: ReadonlyArray<string>): (sql: string) => string
+  (sql: string, columns: ReadonlyArray<string>): string
+} = dual(2, (sql: string, columns: ReadonlyArray<string>): string => {
   const out: Array<string> = []
-  A.forEach(withoutComments(sql), (here) => {
-    if (here.place === "identifier" && here.char === '"') return
+  const read = withoutComments(sql)
+  let quoted = ""
+  A.forEach(read, (here, index) => {
+    if (here.place === "identifier") {
+      quoted += here.char
+      if (read[index + 1]?.place !== "identifier") {
+        const name = Str.slice(quoted, 1, -1)
+        out.push(/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) && A.contains(columns, name) ? name : quoted)
+        quoted = ""
+      }
+      return
+    }
     if (here.place !== "code") {
       out.push(here.char)
       return
@@ -130,7 +144,7 @@ export const sqlText = (sql: string): string => {
   })
   if (endsWith(" ")(out)) out.pop()
   return A.join(out, "")
-}
+})
 
 /** Where a group starts in read SQL: the characters and the index of its `(`. */
 interface GroupAt {
@@ -159,6 +173,15 @@ const codeOnly = (read: ReadonlyArray<Read>): string =>
     A.map(read, (here) => (here.place === "code" ? here.char : "_")),
     ""
   )
+
+/** Whether the predicate mentions this column outside string literals and comments. */
+export const mentionsColumn: {
+  (column: string): (predicate: string) => boolean
+  (predicate: string, column: string): boolean
+} = dual(2, (predicate: string, column: string): boolean => {
+  const code = codeOnly(withoutComments(sqlText(predicate, [column])))
+  return A.some(A.fromIterable(Str.matchAll(code, /[A-Za-z_][A-Za-z0-9_]*/gu)), (word) => word[0] === column)
+})
 
 /**
  * A check found in a table's SQL: its name, when `CONSTRAINT <name>` comes just before it, and its condition as
@@ -229,7 +252,9 @@ export const indexPartsIn = (createIndex: string): ReadonlyArray<string> => {
           0
         )
         const ends = A.append(cuts, inside.length)
-        return A.map(A.zip(starts, ends), ([start, end]) => sqlText(textOf(A.take(A.drop(inside, start), end - start))))
+        return A.map(A.zip(starts, ends), ([start, end]) =>
+          sqlText(textOf(A.take(A.drop(inside, start), end - start)), [])
+        )
       }
     }
   )
