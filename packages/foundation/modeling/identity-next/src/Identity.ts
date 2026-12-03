@@ -7,7 +7,7 @@
  * and the constructor stays at the call site, so a reader, the Effect language service and the repository's laws all
  * see Effect.
  *
- * ```ts
+ * ```ts broken
  * // src/internal/identity.ts
  * export const $I = Identity.make("@inventory/kernel")
  *

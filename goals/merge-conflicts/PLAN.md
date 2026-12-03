@@ -27,6 +27,7 @@ from: explorations/merge-conflicts
 | 12 | `docs/laws.md`'s list of laws in the order of their names, refused by `docs:check` out of order | nothing | done [notes](history/2026-11-29-step-7-census.md) |
 | 13 | No file `.gitignore` names is tracked (`git ls-files -ci --exclude-standard` prints nothing) | nothing | done [notes](history/2026-11-29-step-7-census.md) |
 | 14 | `beep conflicts merge`, a merge driver named in `.gitattributes`: a plan's tables merged row by row, a generated page written again by its command; `beep conflicts install` registers it; the census counts through it ([decision](../../explorations/merge-conflicts/decisions/2026-12-03-a-merge-driver-for-plans-and-generated-pages.md)) | nothing | done [notes](history/2026-12-03-merge-driver.md) |
+| 15 | Regenerate and stage the generated pages before a local merge commit, including after a hand resolution | 14 | done [notes](history/2026-12-03-regenerate-pages.md) |
 
 ## Closing note
 
