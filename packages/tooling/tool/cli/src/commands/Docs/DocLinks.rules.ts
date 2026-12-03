@@ -173,6 +173,8 @@ export const linkResolver = (
   A.forEach(apis, (api) => {
     MutableHashMap.set(byModuleAndName, `${api.moduleName}:${api.apiName}`, api)
     MutableHashMap.set(bySourceRange, rangeKey(api.source), api)
+    // A link to a twin's declaration means the record it is folded into.
+    A.forEach(api.twins, (twin) => MutableHashMap.set(bySourceRange, rangeKey(twin.source), api))
     pushInto(byFile)([api.source.file, api])
     A.forEach(A.dedupe([api.apiName, api.localName]), (name) => pushInto(byName)([name, api]))
   })

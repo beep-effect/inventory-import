@@ -16,7 +16,7 @@
  *
  * Effect's model comes from one program over the whole repository; here each package is its own program, so a name
  * a package imports from another resolves to that package's source declaration only when its project maps the import
- * there. The module record holds the file, its hash and its findings; its block, kind and facets are not read yet.
+ * there. A module record holds the file, its hash, its kind, its block and its findings.
  *
  * @packageDocumentation
  */
@@ -45,10 +45,11 @@ import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { hashedKitFiles } from "../Laws/internal/kit.ts"
 import { listPresentFiles } from "../Laws/internal/listed.ts"
+import { kindOfFile } from "./DocFacets.rules.ts"
 import { linkResolver } from "./DocLinks.rules.ts"
-import type { DocApi, DocDiagnostic, DocLink, DocModule } from "./DocModel.schema.ts"
+import type { DocApi, DocDiagnostic, DocLink, DocSeeTag } from "./DocModel.schema.ts"
 import { DocLinkResolution, DocModel } from "./DocModel.schema.ts"
-import type { SourceContext } from "./DocSource.rules.ts"
+import type { ModuleParts, SourceContext } from "./DocSource.rules.ts"
 import { moduleOf, readSource } from "./DocSource.rules.ts"
 
 const $I = $RepoCliId.create("commands/Docs/DocExtract.service")
@@ -128,18 +129,20 @@ interface ReadModule {
   readonly moduleName: string
   readonly packageName: string
   readonly hash: string
+  readonly parts: ModuleParts
   readonly apis: ReadonlyArray<DocApi.Encoded>
   readonly diagnostics: ReadonlyArray<DocDiagnostic.Encoded>
 }
 
-const emptyModule: Pick<DocModule.Encoded, "kind" | "description" | "examples" | "tags" | "see" | "links"> = {
-  kind: null,
+// The parts of a module whose file no program holds: its kind, and no block read.
+const unreadModule = (file: string): ModuleParts => ({
+  kind: O.getOrNull(kindOfFile(file)),
   description: { lead: null, whenToUse: null, details: null, gotchas: null },
   examples: [],
   tags: { category: null, deprecated: null, default: null },
   see: [],
   links: []
-}
+})
 
 // A config and every config it references, depth first, each once: the programs a package's file may be in.
 const configsOf = (first: string): ReadonlyArray<string> => {
@@ -214,6 +217,7 @@ const readPackage = (input: {
         moduleName: named.moduleName,
         packageName: pkg.name,
         hash,
+        parts: unreadModule(file),
         apis: [],
         diagnostics: [
           { code: "tsconfig", message: `${file} is in no program of ${pkg.dir}/tsconfig.json`, range: [0, 0] }
@@ -228,7 +232,15 @@ const readPackage = (input: {
           checker: program.getTypeChecker()
         }
         const reading = readSource({ context, sourceFile })
-        return { file, moduleName: named.moduleName, packageName: pkg.name, hash, ...reading }
+        return {
+          file,
+          moduleName: named.moduleName,
+          packageName: pkg.name,
+          hash,
+          parts: reading.module,
+          apis: reading.apis,
+          diagnostics: reading.diagnostics
+        }
       }
     })
   })
@@ -264,8 +276,27 @@ const modelOf = (input: {
       see: A.map(api.see, (see) => ({ ...see, links: A.map(see.links, resolved) }))
     }
   })
+  const parts = A.map(modules, (module): ModuleParts => {
+    const here = resolve({ moduleName: module.moduleName, namespacePath: [] })
+    const resolved = (link: DocLink.Encoded): DocLink.Encoded => ({ ...link, resolution: here(link) })
+    return {
+      ...module.parts,
+      links: A.map(module.parts.links, resolved),
+      see: A.map(module.parts.see, (see) => ({ ...see, links: A.map(see.links, resolved) }))
+    }
+  })
+  const seeHolders: ReadonlyArray<{ readonly file: string; readonly see: ReadonlyArray<DocSeeTag.Encoded> }> = [
+    ...A.map(modules, (module, index) => ({
+      file: module.file,
+      see: O.getOrElse(
+        O.map(A.get(parts, index), (part) => part.see),
+        () => A.empty<DocSeeTag.Encoded>()
+      )
+    })),
+    ...A.map(apis, (api) => ({ file: api.source.file, see: api.see }))
+  ]
   const unresolvedSee = MutableHashMap.empty<string, ReadonlyArray<DocDiagnostic.Encoded>>()
-  A.forEach(apis, (api) =>
+  A.forEach(seeHolders, (api) =>
     A.forEach(api.see, (see) =>
       A.forEach(see.links, (link) => {
         const range = link.range
@@ -284,9 +315,9 @@ const modelOf = (input: {
         const found: DocDiagnostic.Encoded = { code: "public-see-target", message, range }
         MutableHashMap.set(
           unresolvedSee,
-          api.source.file,
+          api.file,
           A.append(
-            O.getOrElse(MutableHashMap.get(unresolvedSee, api.source.file), () => []),
+            O.getOrElse(MutableHashMap.get(unresolvedSee, api.file), () => []),
             found
           )
         )
@@ -298,13 +329,13 @@ const modelOf = (input: {
     generatedBy: "@beep/repo-cli",
     generatedAt: input.generatedAt,
     inputHash: input.inputHash,
-    modules: A.map(modules, (module) => ({
+    modules: A.map(modules, (module, index) => ({
       id: `module:${module.moduleName}`,
       moduleName: module.moduleName,
       packageName: module.packageName,
       file: module.file,
       hash: module.hash,
-      ...emptyModule,
+      ...O.getOrElse(A.get(parts, index), () => module.parts),
       diagnostics: A.appendAll(
         module.diagnostics,
         O.getOrElse(MutableHashMap.get(unresolvedSee, module.file), () => [])
