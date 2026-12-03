@@ -3,6 +3,14 @@ type: Decision
 title: "the identity standard's reach is offered to beep-effect"
 date: 2026-12-03
 state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "offered to beep-effect"
+  - "own"
+  - "offered to the kit"
+recommended: "offered to beep-effect"
+answer: "offered to beep-effect"
 ---
 
 Raised by step 1 of [goals/identity](../../../goals/identity/SPEC.md). While the step was built, `main` began to

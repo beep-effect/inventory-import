@@ -3,6 +3,14 @@ type: Decision
 title: "annotate's one unsafeAssert is approved at its file, with its reason word for word"
 date: 2026-12-03
 state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "A new decision"
+  - "Exception to the freeze"
+  - "Hold step 1"
+recommended: "A new decision"
+answer: "A new decision"
 governs:
   - packages/foundation/modeling/identity-next/src/Identity.ts
 supersedes:

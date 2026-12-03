@@ -3,6 +3,14 @@ type: Decision
 title: "a package's type tests, test/**/*.types.ts, are dynamically loaded for fallow at any depth of packages/"
 date: 2026-12-03
 state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "Rename, widen the glob"
+  - "Make them run under vitest"
+  - "Name the two files in fallow"
+recommended: "Rename, widen the glob"
+answer: "Rename, widen the glob"
 ---
 
 Raised by step 1 of [goals/identity](../../../goals/identity/SPEC.md). Its two type tests are read by the type-check
