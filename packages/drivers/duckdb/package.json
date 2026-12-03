@@ -11,6 +11,7 @@
     "./WitnessTables": "./src/WitnessTables.service.ts"
   },
   "scripts": {
+    "examples:write": "beep-cli docs examples --write --package .",
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
     "encoded:write": "beep-cli laws encoded --write --package .",
     "lint": "oxlint --quiet src test",
