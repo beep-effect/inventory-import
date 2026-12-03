@@ -8,18 +8,34 @@
 import type { Entry } from "./Entry.schema.ts"
 
 /**
- * What a catalog is keyed by: a schema whose values are `_tag` cases, or literal words.
- *
- * **Details**
- *
- * An `S.TaggedUnion`, a union closed by `toTaggedUnion` over `_tag`, and a `LiteralKit` each fit.
+ * A schema of `_tag` cases a catalog can be keyed by: an `S.TaggedUnion`, or a union closed by `toTaggedUnion` over
+ * `_tag`.
  *
  * @category models
  */
-export interface Sayable {
-  /** A value of the schema: a case with its `_tag`, or one of its words. */
-  readonly Type: { readonly _tag: string } | string
+export interface SayableCases {
+  /** A case, with its `_tag`. */
+  readonly Type: { readonly _tag: string }
+  /** For each case's name, whether a value is that case: how a case is told apart without reading its `_tag`. */
+  readonly guards: { readonly [Case in string]: (u: unknown) => boolean }
 }
+
+/**
+ * A schema of literal words a catalog can be keyed by, such as a `LiteralKit`.
+ *
+ * @category models
+ */
+export interface SayableWords {
+  /** One of the words. */
+  readonly Type: string
+}
+
+/**
+ * What a catalog is keyed by: a schema whose values are `_tag` cases, or literal words.
+ *
+ * @category models
+ */
+export type Sayable = SayableCases | SayableWords
 
 /**
  * The name of a case: its `_tag`, or the word itself.
