@@ -7,17 +7,23 @@
  * 47096877887). Started first, it and `Stack.slow.test.ts` each hold a worker while the other files share the rest
  * (goals/ci-speed, step 19). What runs is unchanged: the same files, the same limits.
  *
+ * `SLOW_SHARD` (`1/2` or `2/2`) runs one half of the files: CI gives each half a runner of its own. The halves are
+ * dealt from the same order, one file to each in turn, so the longest files land on different runners and the two
+ * halves are every file once. Unset, every file runs.
+ *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
 import { defineConfig, mergeConfig } from "vitest/config"
 import type { TestSequencer, TestSequencerConstructor, TestSpecification, Vitest } from "vitest/node"
-import { BaseSequencer } from "vitest/node"
 
 import base from "./vitest.config.ts"
 
@@ -33,20 +39,34 @@ const slowFirst = [
 ] as const
 
 /**
+ * The half of the files this run takes, from `SLOW_SHARD` (above); unset runs every file. Any other value stops the
+ * run before it starts, with the value named.
+ */
+const slowShard = Effect.runSync(
+  Config.option(Config.Literals(["1/2", "2/2"], "SLOW_SHARD")).parse(ConfigProvider.fromEnv())
+)
+
+/**
  * The files `first` names ahead, in its order; after them, as Vitest orders them from its record of the last run,
- * those that failed, then the longest. A file with no record keeps its place. Sharding is Vitest's own.
+ * those that failed, then the longest. A file with no record keeps its place. A shard is dealt from that order, one
+ * file to each shard in turn, so the longest files land on different shards.
  */
 const longestFirst = (first: ReadonlyArray<string>): TestSequencerConstructor =>
   class LongestFirst implements TestSequencer {
     readonly ctx: Vitest
-    readonly shard: TestSequencer["shard"]
     constructor(ctx: Vitest) {
-      const sequencer = new BaseSequencer(ctx)
       this.ctx = ctx
-      // Vitest's own sharding, handed back as it is: only `--shard` calls it.
-      this.shard = sequencer.shard.bind(sequencer)
+    }
+    shard(files: Array<TestSpecification>) {
+      const shard = this.ctx.config.shard
+      return shard === undefined
+        ? files
+        : A.filter(this.ordered(files), (_, index) => index % shard.count === shard.index - 1)
     }
     sort(files: Array<TestSpecification>) {
+      return this.ordered(files)
+    }
+    ordered(files: Array<TestSpecification>) {
       const cache = this.ctx.cache
       const rank = (spec: TestSpecification) =>
         O.getOrElse(
@@ -72,4 +92,12 @@ const longestFirst = (first: ReadonlyArray<string>): TestSequencerConstructor =>
     }
   }
 
-export default mergeConfig(base, defineConfig({ test: { sequence: { sequencer: longestFirst(slowFirst) } } }))
+export default mergeConfig(
+  base,
+  defineConfig({
+    test: {
+      sequence: { sequencer: longestFirst(slowFirst) },
+      ...O.match(slowShard, { onNone: () => ({}), onSome: (shard) => ({ shard }) })
+    }
+  })
+)

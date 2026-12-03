@@ -178,10 +178,11 @@
     "test:live": { "dependsOn": ["transit"], "cache": false, "env": ["PROPERTY_RUNS"] },
     // The slow tests: workerd, a real D1 database and sign-in. Everything they read is in their package or one it
     // imports, so like the fast tests they are replayed until one of those changes. Their limits provide
-    // `PROPERTY_RUNS` too (vitest.shared.ts), so it is in the hash, as it is in the fast tests'.
+    // `PROPERTY_RUNS` too (vitest.shared.ts), so it is in the hash, as it is in the fast tests'. `SLOW_SHARD` names the
+    // half of the app's slow tests a run takes, so a half's result is never replayed for the other or for the whole.
     "test:slow": {
       "dependsOn": ["transit"],
-      "env": ["PROPERTY_RUNS"],
+      "env": ["PROPERTY_RUNS", "SLOW_SHARD"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
     },
