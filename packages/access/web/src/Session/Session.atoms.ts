@@ -15,9 +15,11 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -36,6 +38,7 @@ import { leavePage, rememberEnded, sayChanged, wasSignedIn } from "./Session.bro
 import { changedKey } from "./Session.data.ts"
 import type { SessionFailure } from "./Session.runtime.ts"
 import { askSession, settled } from "./Session.runtime.ts"
+import { OrganizationSwitch, SwitchStep } from "./values/OrganizationSwitch.value.ts"
 import { SessionView } from "./values/SessionView.value.ts"
 import { StalePage } from "./values/StalePage.value.ts"
 
@@ -58,10 +61,21 @@ export const reloadStalePage = Atom.fnSync((_: void, get) => {
   })
 })
 /**
- * The organization the person is switching to in this tab, from their press until the session has answered; none
- * otherwise. What tells their own switch from another organization found (switched in another tab).
+ * The switch of organization under way in this tab, from the person's press until the session has answered for the
+ * organization they chose; none otherwise. What tells their own switch from another organization found (switched in
+ * another tab), and what locks the picker (`switching`). Only the session's answer after Better Auth has answered ends
+ * it (`answered`): a read already under way that settles meanwhile leaves it, so nothing is written mid-switch.
  */
-const switchingTo = Atom.make<O.Option<string>>(O.none()).pipe(Atom.keepAlive)
+const switchingTo = Atom.make<O.Option<OrganizationSwitch>>(O.none()).pipe(Atom.keepAlive)
+
+/** The switch's own fiber, while it runs: a second pick waits for it instead of replacing it. */
+const switchRun = Atom.make<O.Option<Fiber.Fiber<void, SwitchRefused>>>(O.none()).pipe(Atom.keepAlive)
+
+/**
+ * True from the person's press of another organization until the session has answered for it (Benjamin, 2026-12-01,
+ * "switching organization locks until the session answers"): the organization picker is locked meanwhile.
+ */
+export const switching: Atom.Atom<boolean> = Atom.map(switchingTo, O.isSome)
 
 /** The email of the account signed in, whatever it acts as; none while nobody is. */
 const emailOf = (state: SessionState): O.Option<string> =>
@@ -105,7 +119,11 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
         after: actorOfSession(answer),
         // Read as the answer comes, not as it was asked: a switch pressed while this was already asked is the
         // person's own all the same.
-        chosen: isChosen({ before, answer, to: get.registry.get(switchingTo) }),
+        chosen: isChosen({
+          before,
+          answer,
+          to: O.map(get.registry.get(switchingTo), (pending) => pending.to)
+        }),
         // Said, not left: the page stays until the person presses Reload (`stalePage`).
         leave: () =>
           get.set(
@@ -121,7 +139,11 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
     }),
     Effect.tap((answer) =>
       Effect.sync(() => {
-        get.set(switchingTo, O.none())
+        // Ends the switch only once Better Auth has answered it: a read from before then is not its answer.
+        get.set(
+          switchingTo,
+          O.filter(get.registry.get(switchingTo), (pending) => !SwitchStep.is.answered(pending.step))
+        )
         settled(answer)
       })
     ),
@@ -142,7 +164,10 @@ export const actor: Atom.Atom<O.Option<Member>> = Atom.map(session, (result) =>
  * organization. Nothing is written until it is.
  */
 export const signedInAsked: Atom.Atom<boolean> = Atom.readable(
-  (get) => askedOfAnswer(get(session)) || O.isSome(get(switchingTo))
+  (get) =>
+    askedOfAnswer(get(session)) ||
+    // While the organization left ends its work (`ending`), that work is still written as its member.
+    O.exists(get(switchingTo), (pending) => !SwitchStep.is.ending(pending.step))
 )
 
 const Some = S.Option(S.Unknown).pipe(
@@ -242,14 +267,25 @@ export declare namespace SwitchRefused {
 }
 
 /**
- * Switches the session to another organization the person belongs to: the server checks the membership, then the
- * session is asked again and every read follows the new member. What must end first as the member of the organization
- * left (an upload's last request) ends before the switch is sent (`beforeOwnSwitch`); from then until the session has
- * answered nothing else is written (`signedInAsked`). Ends when the session has answered.
+ * One switch, from the press to the session's answer, run in its own fiber: what the organization left ends first,
+ * then Better Auth, then the session asked again. A refusal ends only the switch it belongs to.
  */
-export const switchOrganization = Atom.fn((organizationId: string, get) =>
-  settledBeforeOwnSwitch(get.registry).pipe(
-    Effect.andThen(Effect.sync(() => get.set(switchingTo, O.some(organizationId)))),
+const switchTo = Effect.fnUntraced(function* ({
+  organizationId,
+  registry
+}: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly organizationId: string
+}): Effect.fn.Return<void, SwitchRefused> {
+  const attempt = OrganizationSwitch.make({ attempt: SecureRandom.uuidV4Unsafe(), to: organizationId, step: "ending" })
+  const owned = () => O.exists(registry.get(switchingTo), (now) => now.attempt === attempt.attempt)
+  const stepTo = (step: SwitchStep) =>
+    Effect.sync(() => {
+      if (owned()) registry.set(switchingTo, O.some(OrganizationSwitch.make({ ...attempt, step })))
+    })
+  registry.set(switchingTo, O.some(attempt))
+  yield* settledBeforeOwnSwitch(registry).pipe(
+    Effect.andThen(stepTo("asked")),
     Effect.andThen(
       betterAuthClient.setActiveOrganization(organizationId).pipe(
         Effect.mapError((refused) =>
@@ -262,17 +298,44 @@ export const switchOrganization = Atom.fn((organizationId: string, get) =>
         )
       )
     ),
-    Effect.tapError(() => Effect.sync(() => get.set(switchingTo, O.none()))),
-    Effect.andThen(() => {
-      sayChanged()
-      // Said again: an answer that came meanwhile (the session asked again for another reason) ended it.
-      get.set(switchingTo, O.some(organizationId))
-      get.refresh(session)
-      // A session that cannot be read now is asked again by itself, and the switch is taken up then.
-      return AtomRegistry.getResult(get.registry, session, { suspendOnWaiting: true }).pipe(
-        Effect.ignore({ log: "Debug", message: "The session could not be read after a switch; it is asked again" })
-      )
-    }),
-    withPageContext
+    // Refused, or failed, before Better Auth switched: this switch is over, and the picker opens again.
+    Effect.onError(() =>
+      Effect.sync(() => {
+        if (owned()) registry.set(switchingTo, O.none())
+      })
+    ),
+    Effect.andThen(stepTo("answered"))
+  )
+  sayChanged()
+  registry.refresh(session)
+  // A session that cannot be read now is asked again by itself, and the switch is taken up then: its answer ends it.
+  yield* AtomRegistry.getResult(registry, session, { suspendOnWaiting: true }).pipe(
+    Effect.ignore({ log: "Debug", message: "The session could not be read after a switch; it is asked again" })
+  )
+}, withPageContext)
+
+/**
+ * Switches the session to another organization the person belongs to: the server checks the membership, then the
+ * session is asked again and every read follows the new member. What must end first as the member of the organization
+ * left (an upload's last request) ends before the switch is sent (`beforeOwnSwitch`); from then until the session has
+ * answered nothing else is written (`signedInAsked`). From the press until the session answers the picker is locked
+ * (`switching`), and the switch runs to its end in its own fiber: a second pick meanwhile waits for it and changes
+ * nothing. Ends when the session has answered.
+ */
+export const switchOrganization = Atom.fn((organizationId: string, { registry }) =>
+  // The registry, not this run's context: a second pick runs the atom again, and the switch goes on all the same.
+  Effect.suspend(() =>
+    O.match(registry.get(switchRun), {
+      onSome: Fiber.join,
+      onNone: () =>
+        Effect.forkDetach(
+          switchTo({ registry, organizationId }).pipe(
+            Effect.ensuring(Effect.sync(() => registry.set(switchRun, O.none())))
+          )
+        ).pipe(
+          Effect.tap((fiber) => Effect.sync(() => registry.set(switchRun, O.some(fiber)))),
+          Effect.flatMap(Fiber.join)
+        )
+    })
   )
 )

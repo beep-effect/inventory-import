@@ -160,37 +160,52 @@ export const leavePage = (): void => {
   leaveApp("/")
 }
 
+/** The page as nobody's: forgotten as signed in, signed out in this tab, said to the other tabs, and left. */
+const leaveSignedOut = (): void => {
+  rememberSignedIn(false)
+  rememberSignedOut(true)
+  sayChanged()
+  leavePage()
+}
+
 /**
  * Signs in as another account (a test account, from the person's menu): out of this one, into that one, then a full
  * reload, so nothing the previous person saw stays in memory. A sign-out Better Auth refused does not stop it: the
- * sign-in that follows replaces the session either way.
+ * sign-in that follows replaces the session either way. When the sign-out went through and the sign-in is refused,
+ * nobody is signed in any more: the page lands signed out, and so do the other tabs (Benjamin, 2026-12-01, "a failed
+ * sign in as lands signed out"). Only when both are refused is the first account still signed in, and the refusal is
+ * the caller's to say.
  */
 export const signInAs = Effect.fn("Session.signInAs")(function* (
   account: Credentials.Encoded
 ): Effect.fn.Return<void, BetterAuthRefused> {
-  yield* betterAuthClient.signOut.pipe(
-    Effect.ignore({ log: "Warn", message: "Signing out before signing in as another account was refused" }),
-    Effect.andThen(betterAuthClient.signIn(Credentials.make(account))),
-    Effect.andThen(
-      Effect.sync(() => {
-        rememberSignedOut(false)
-        sayChanged()
-        leavePage()
-      })
+  const signedOut = yield* betterAuthClient.signOut.pipe(
+    Effect.as(true),
+    Effect.catch((refused) =>
+      Effect.logWarning("Signing out before signing in as another account was refused", refused).pipe(Effect.as(false))
     )
+  )
+  yield* betterAuthClient.signIn(Credentials.make(account)).pipe(
+    Effect.matchEffect({
+      onSuccess: () =>
+        Effect.sync(() => {
+          rememberSignedOut(false)
+          sayChanged()
+          leavePage()
+        }),
+      onFailure: (refused) =>
+        signedOut
+          ? Effect.logWarning("Signing in as another account was refused after signing out", refused).pipe(
+              Effect.andThen(Effect.sync(leaveSignedOut))
+            )
+          : Effect.fail(refused)
+    })
   )
 })
 
 /** Signs out, then a full reload: nothing the previous person saw stays in memory for the next one. */
 export const signOut: Effect.Effect<void, BetterAuthRefused> = betterAuthClient.signOut.pipe(
-  Effect.andThen(
-    Effect.sync(() => {
-      rememberSignedIn(false)
-      rememberSignedOut(true)
-      sayChanged()
-      leavePage()
-    })
-  )
+  Effect.andThen(Effect.sync(leaveSignedOut))
 )
 
 /**
