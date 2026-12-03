@@ -104,6 +104,8 @@
       "packages/drivers/better-auth/tsconfig.test.json",
       "packages/drivers/d1/tsconfig.json",
       "packages/drivers/d1/tsconfig.test.json",
+      "packages/drivers/duckdb/tsconfig.json",
+      "packages/drivers/duckdb/tsconfig.test.json",
       "packages/drivers/openrouter/tsconfig.json",
       "packages/drivers/openrouter/tsconfig.test.json",
       "packages/foundation/browser/browser/tsconfig.json",

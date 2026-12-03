@@ -45,6 +45,7 @@
         "@beep/cli-help#doc-findings",
         "@beep/csv#doc-findings",
         "@beep/d1#doc-findings",
+        "@beep/duckdb#doc-findings",
         "@beep/identity#doc-findings",
         "@beep/identity-next#doc-findings",
         "@beep/infra#doc-findings",
@@ -176,6 +177,7 @@
         "@beep/cli-help#docs:model",
         "@beep/csv#docs:model",
         "@beep/d1#docs:model",
+        "@beep/duckdb#docs:model",
         "@beep/identity#docs:model",
         "@beep/identity-next#docs:model",
         "@beep/infra#docs:model",
@@ -229,7 +231,7 @@
       "outputs": [".data/docs/model.json", ".data/docs/targets.json"]
     },
     // Writes the package's drift test of its written-out Encoded types (`beep laws encoded --write --package .`), or
-    // removes it when the package no longer needs one. Git ignores the file (goals/merge-conflicts, step 3); its
+    // records that the package has no comparisons. Git ignores the file (goals/merge-conflicts, step 3); its
     // `check`, `test` and `build` wait for this task, and its output is the file, so a replay puts it back. The task
     // is the package's own (goals/ci-cache, step 7): it reads the package's files, including the package.json whose
     // exports name the test's imports, the formatter's settings that order them, and the CLI files that write it (the

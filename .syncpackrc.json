@@ -87,6 +87,7 @@
         "@dnd-kit/modifiers",
         "@dnd-kit/sortable",
         "@dnd-kit/utilities",
+        "@duckdb/node-api",
         "@effect/ai-openrouter",
         "@effect/atom-react",
         "@effect/platform-bun",

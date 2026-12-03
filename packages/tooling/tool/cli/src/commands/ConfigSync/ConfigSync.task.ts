@@ -82,7 +82,7 @@ import {
   rootTaskOf
 } from "../../Turbo.schema.ts"
 import { examplesWriteScript } from "../Docs/Examples.task.ts"
-import { encodedWriteScript } from "../Laws/Encoded.check.ts"
+import { encodedWriteTask } from "../Laws/Encoded.check.ts"
 import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 
 const $I = $RepoCliId.create("commands/ConfigSync/ConfigSync.rules")
@@ -831,8 +831,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       const wantedScripts: ReadonlyArray<readonly [string, string]> = A.flatten([
         A.isReadonlyArrayEmpty(steps) ? [] : [["check", A.join(steps, " && ")] as const],
         // The package's own drift test of its written-out Encoded types, which its check, tests and build wait for.
-        A.isReadonlyArrayEmpty(steps) ? [] : [["encoded:write", encodedWriteScript] as const],
         hasMain && modelsEnabled ? R.toEntries(docPackageScripts) : [],
+        A.isReadonlyArrayEmpty(steps) ? [] : [encodedWriteTask],
         // The package's doc-block examples written out as its tests, which its check and tests wait for too.
         A.isReadonlyArrayEmpty(steps) ? [] : [["examples:write", examplesWriteScript] as const],
         linted ? [["lint", `oxlint --quiet ${A.join(lintFolders, " ")}`] as const] : [],

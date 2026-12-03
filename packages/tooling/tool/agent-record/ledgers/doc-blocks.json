@@ -1,6 +1,7 @@
 {
-  "packages/tooling/tool/agent-record/src/AgentRecordTool.errors.ts": 6,
+  "packages/tooling/tool/agent-record/src/AgentRecordTool.errors.ts": 7,
   "packages/tooling/tool/agent-record/src/Capture.task.ts": 1,
   "packages/tooling/tool/agent-record/src/CaptureLedger.schema.ts": 3,
+  "packages/tooling/tool/agent-record/src/ClaudeTranscript.schema.ts": 2,
   "packages/tooling/tool/agent-record/src/LocalEnrollment.schema.ts": 3
 }
