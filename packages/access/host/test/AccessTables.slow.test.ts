@@ -184,7 +184,8 @@ const organizationRow = OrganizationRow.make({
   slug: "round-trip",
   logo: O.none(),
   createdAt: DateTime.makeUnsafe(at),
-  metadata: O.some('{"plan":"test"}')
+  metadata: O.some('{"plan":"test"}'),
+  defaultLanguage: O.some("es-MX")
 })
 const userRow = UserRow.make({
   id: UserId.make("usr_round"),
@@ -193,7 +194,9 @@ const userRow = UserRow.make({
   emailVerified: true,
   image: O.none(),
   createdAt: DateTime.makeUnsafe(at),
-  updatedAt: DateTime.makeUnsafe(later)
+  updatedAt: DateTime.makeUnsafe(later),
+  language: O.some("es"),
+  timeZone: O.none()
 })
 const memberRow = MemberRow.make({
   id: MemberId.make("mem_round"),
