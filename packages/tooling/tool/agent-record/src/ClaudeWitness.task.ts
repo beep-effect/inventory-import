@@ -171,6 +171,8 @@ const describeSession = ({
     session,
     writer: first.writer,
     repository: first.source.repository,
+    root: first.source.root,
+    file: first.file,
     startedAt,
     worktree: textField((line) => line.cwd),
     branch: textField((line) => line.gitBranch),

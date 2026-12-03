@@ -327,11 +327,14 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
         yield* fs.writeFile(path.join(home, `${index}.parquet`), new Uint8Array(data))
       }
       const rows = yield* Effect.promise(() =>
-        connection.runAndReadAll("SELECT session.sessionId, writer.machine FROM read_parquet(?) ORDER BY 1", [physical])
+        connection.runAndReadAll(
+          "SELECT session.sessionId, writer.machine, root, file FROM read_parquet(?) ORDER BY 1",
+          [physical]
+        )
       )
       deepStrictEqual(rows.getRows(), [
-        ["keep", "one"],
-        ["session", "two"]
+        ["keep", "one", "/invented", "keep.jsonl"],
+        ["session", "two", "/invented", "session.jsonl"]
       ])
       strictEqual((yield* keys("erase/tombstones/")).length, 2)
     }),

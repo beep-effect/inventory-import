@@ -39,6 +39,8 @@ const columns = {
     session,
     writer: { person: string, machine: string, account: setting },
     repository: string,
+    root: string,
+    file: string,
     worktree: setting,
     branch: setting,
     settings: {
