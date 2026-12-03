@@ -23,6 +23,7 @@ import { checkRun } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { CheckTier } from "./CheckTier.schema.ts"
 import { tierTasks } from "./CheckTier.schema.ts"
+import type { HostBudget } from "./HostBudget.service.ts"
 
 /**
  * Every law of the check, each as turbo runs it: a root task of `turbo.json` (`//#name`), and a task the tooling
@@ -70,7 +71,7 @@ export const checkLaws = Effect.fn("Check.laws")(function* (
 ): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed | PlatformError.PlatformError,
-  Repo | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+  Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const laws = yield* rootLaws()
   const first = A.filter(laws, (law) => A.contains(longestLaws, law))
@@ -92,7 +93,7 @@ export const checkTier = Effect.fn("Check.tier")(function* (input: {
 }): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed | PlatformError.PlatformError,
-  Repo | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+  Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const laws = yield* rootLaws()
   yield* checkRun(["turbo", "run", ...tierTasks(input.tier), ...laws, ...input.args])

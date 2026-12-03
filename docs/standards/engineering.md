@@ -4,6 +4,7 @@ title: Engineering targets
 description: How the code is designed, tested, documented and measured, the server's rules for data, and how close development stays to production.
 tags: [effect, cloudflare]
 status: stable
+reach: kit
 ---
 
 My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This page adds what they leave out.
@@ -113,7 +114,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   screens (`web`), the slow tests with the live one and the data grid (`slow`), every other package task (`rest`,
   `bun run beep check packages`) and the root laws (`laws`, `bun run beep check laws`, on every change, documents
   included); the job the rule on main requires waits for them, and each job keeps turbo's own time for every task
-  with the run (`goals/ci-speed`). The laws are the one exception to two at a time: no law starts a test worker,
+  with the run (`goals/ci-speed`). The laws are the one exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
   most read every code file on one core, and turbo's own ten at once keeps the four cores busy (109 to 169 s for
   all of them on CI, from the documents-only runs that ran them alone). On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
   `vitest.shared.ts` and hashed by the `test` task); a push to main and the nightly leave it unset and run today's
@@ -127,6 +128,22 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `VITEST_MAX_WORKERS=1 taskset -c 0-3 bun run check:full -- --force --continue --concurrency=2` (green three times
   in a row on four pinned cores, 168 to 192 s, and once on two, 342 s; the table is in the exploration's
   `DECISIONS.md`, 2026-11-22).
+- **Off CI, a check is as wide as its host allows, never a fixed count.** Every check that starts turbo goes through
+  the check's runner (`check changed`, `check laws`, `check packages`, `check types`, `check proofs`, and the tiers
+  `bun run check`, `check:ci` and `check:full`), which gives each turbo run two widths: the tasks turbo starts at once
+  (`--concurrency`) and the workers each vitest run starts (`VITEST_MAX_WORKERS`, set for every task; vitest reads no percentage from it, so `50%` there is passed over). Each is taken,
+  first found: a width the caller gave (`-- --concurrency=<n>`, and CI's above), the environment (`TURBO_CONCURRENCY`,
+  `VITEST_MAX_WORKERS`, each on its own), the host's budget file (`~/.config/beep/host-budget.json`,
+  `fleet-host-budget/v1`, which the workstation fleet writes; one missing or not valid is passed over), and last the
+  host itself: of the CPUs the process may use (`os.availableParallelism()`, which honours a CPU quota and a cpuset),
+  15% (at least one) is left to the host, a run uses at most the rest, 16, and one CPU per 1.5 GiB of memory past 4
+  GiB; turbo starts about its square root (at least two) and each vitest run shares the rest. A 12-CPU host with 48 GiB
+  runs three tasks at once with three workers each; four CPUs run two with one. Turbo's own ten at once, each test
+  run with a worker per core, drove a 12-CPU host to a load of 27 (2026-12-03). The first line of the run says each
+  width and where it came from. `VITEST_MAX_WORKERS` is let through by turbo and not hashed (`passThroughEnv` in
+  `turbo.json`), and turbo's width is not hashed, so no width changes a cache key. CI names both of its widths in each
+  step the runner starts (the `laws` job turbo's ten and one test worker), so the host's never replace them (`packages/tooling/tool/cli/test/HostBudget.test.ts`);
+  `HostBudget.schema.ts` holds the rule.
 - **No test re-asserts what the types or another test already prove.** Check: each test names the rule it protects.
 
 ## Documentation

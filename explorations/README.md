@@ -85,6 +85,13 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
   in git, words as Effect Schema data, codes on the wire and in D1. Graduated to the goal `locale-foundations`
   (2026-12-03), not yet begun.
 
+- [agent-metrics](agent-metrics/README.md): a coding-agent metrics and eval system designed from first principles
+  for a team on many harnesses and providers. Three reports (what exists, the field checked on 54 claims from five
+  research lanes, an ADHD run on six providers) and twenty-two decisions: each harness's own files kept on R2 as
+  the record, tables rebuilt from them, outcomes swept from the repository, an MCP server of briefings and
+  read-only SQL, a loop that only opens pull requests. Graduated to the goals `agent-record`, `agent-outcomes`,
+  `agent-briefings` and `agent-loop` (2026-12-03), not yet begun.
+
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
 
