@@ -233,6 +233,12 @@ opens after its `unions:check` lands, one lane clearing both ledgers for its pac
 Ahead of each, the places where a refusal now comes earlier than the check it reached before are listed here, each
 with that check; one a person would see is put to Benjamin.
 
+The schema-and-unions lanes are all done (2026-12-02) and left the ledgers as they were, so this goal empties them.
+Emptied so far:
+
+- `infra`, 1 place: the collector the stack hands the model's Worker, now `Collector.make` with its checks on.
+  `Collector` holds no check (a string and an optional secret), so nothing is refused that was not before.
+
 ## Step 6, defects
 
 The census, at `main` e11164a9 (2026-12-01), is [defects-census.md](defects-census.md): 222 matches of `Effect.orDie`
