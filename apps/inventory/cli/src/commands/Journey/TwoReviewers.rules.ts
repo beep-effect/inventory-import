@@ -1,5 +1,5 @@
 /**
- * What `journey two-reviewers` plays and how it judges what it sees: the five-row draft, the two rows of the group,
+ * What `journey two-reviewers` plays and how it judges what it sees: the messy sample draft, the two rows of the group,
  * Marcus's answer, what a row's text says, what each expectation wants on both screens, and the lines it prints.
  *
  * @packageDocumentation
@@ -16,7 +16,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { JourneyFailed } from "./Journey.errors.ts"
 
 /**
- * `--expect chosen` (the default): the behaviour Benjamin chose. `--expect former`: today's group undo.
+ * `--expect chosen` (the default): the behaviour Benjamin chose. `--expect former`: the pre-cutover group undo.
  *
  * @category schemas
  */
@@ -32,7 +32,7 @@ export declare namespace Expectation {
   export type Encoded = Expectation
 }
 
-/** A row of the group, by the names the clean sample gives it. */
+/** A row of the group, by the names the messy sample gives it. */
 export interface GroupRow {
   readonly name: string
   readonly sku: string
@@ -43,14 +43,14 @@ export interface GroupRow {
  *
  * @category constants
  */
-export const changed: GroupRow = { name: "Oak Foam Insert", sku: "SHH-9574" }
+export const changed: GroupRow = { name: "Rubber Storage Bin", sku: "XEF-3241" }
 
 /**
  * The other row of the group, which nobody changes.
  *
  * @category constants
  */
-export const untouched: GroupRow = { name: "Poly Label Roll", sku: "GZN-1338" }
+export const untouched: GroupRow = { name: "Oak Stool", sku: "FJK-4550" }
 
 /**
  * Marcus's answer for the changed row's date: the reading that is not the first one offered.
@@ -59,69 +59,23 @@ export const untouched: GroupRow = { name: "Poly Label Roll", sku: "GZN-1338" }
  */
 export const marcusDate = "2024-06-04"
 
-/** The columns of the clean sample the draft edits, where it has them. */
-interface Columns {
-  readonly category: O.Option<number>
-  readonly received: O.Option<number>
-}
-
-/** Whether a cell is the category of a row of the group: rows 1 and 2 say "Finished Good", one group's fix. */
-const isGroupCategory = (input: { readonly row: number; readonly at: number; readonly columns: Columns }): boolean =>
-  O.isSome(A.get([changed.sku, untouched.sku], input.row)) && O.contains(input.columns.category, input.at)
-
-/** Whether a cell is row 1's first received: "04/06/2024", a date with two readings. */
-const isFirstReceived = (input: { readonly row: number; readonly at: number; readonly columns: Columns }): boolean =>
-  input.row === 0 && O.contains(input.columns.received, input.at)
-
-/** One cell of the draft: the sample's, or the edit the draft makes there. */
-const draftCell = (input: {
-  readonly row: number
-  readonly at: number
-  readonly cell: string
-  readonly columns: Columns
-}): string => (isGroupCategory(input) ? "Finished Good" : isFirstReceived(input) ? "04/06/2024" : input.cell)
-
-/** One row of the draft, from the sample's row of the same place; the first two must be the group's. */
-const draftRow = Effect.fn("journey.twoReviewers.draftRow")(function* (input: {
-  readonly line: string
-  readonly row: number
-  readonly columns: Columns
-}): Effect.fn.Return<string, JourneyFailed> {
-  // The clean sample quotes only its JSON columns, which come after these two, so the split is exact up to them.
-  const cells = Str.split(",")(input.line)
-  const wanted = A.get([changed.sku, untouched.sku], input.row)
-  if (O.isSome(wanted) && !O.contains(A.get(cells, 0), wanted.value)) {
-    return yield* JourneyFailed.make({ message: `items_clean.csv row ${input.row + 1} is not ${wanted.value}` })
-  }
-  return A.join(
-    A.map(cells, (cell, at) => draftCell({ row: input.row, at, cell, columns: input.columns })),
-    ","
-  )
-})
-
 /**
- * The five-row file, from the clean sample's first five rows (`public/samples/items_clean.csv`): a group of two, and a
- * date question on one of them. The shipped messy sample has no group whose rows ask a second question a person
- * settles by hand.
+ * The messy sample already has two "Finished Good" rows. Give one an ambiguous first-received date so Marcus
+ * can settle a separate question on that same row after Dana accepts the category fix.
  *
  * @category rules
  */
 export const draftText = Effect.fn("journey.twoReviewers.draftText")(function* (
   sample: string
 ): Effect.fn.Return<string, JourneyFailed> {
-  const lines = Str.split("\n")(sample)
-  const first = yield* Effect.fromOption(A.head(lines)).pipe(
-    Effect.mapError(() => JourneyFailed.make({ message: "items_clean.csv is empty" }))
-  )
-  const header = Str.split(",")(first)
-  const columns: Columns = {
-    category: A.findFirstIndex(header, (name) => name === "category"),
-    received: A.findFirstIndex(header, (name) => name === "first_received_on")
+  const prefix = `${changed.name},475,${changed.sku},false,,`
+  const original = `${prefix}2025-06-20,`
+  if (!Str.includes(original)(sample)) {
+    return yield* JourneyFailed.make({
+      message: `items_messy.csv has no matching first-received date for ${changed.sku}`
+    })
   }
-  const rows = yield* Effect.forEach(A.take(A.drop(lines, 1), 5), (line, row) => draftRow({ line, row, columns }), {
-    concurrency: 1
-  })
-  return `${A.join([first, ...rows], "\n")}\n`
+  return Str.replace(original, `${prefix}04/06/2024,`)(sample)
 })
 
 /**
