@@ -1407,3 +1407,38 @@ Two reviewers read C1 to C4. What each finding came to:
 - `test/Activity/PastImports.test.ts` imports the component as `PastImports`; the contract's answer of the same name is
   now `PastImportsRead` in that test, so the old name `PastImportsList` is gone.
 - No screen was seen by either reviewer or by this commit; the orchestrator's walk is still to do.
+
+### After the merge of main, and the screen check of pull request C
+
+Done by the orchestrating session after the review.
+
+`main` brought the comment-paths law (a comment names code by its identifier, never by a repository path). Three
+comments of this pull request broke it and were rewritten: `Assistant/AnsweredBy.rules.ts` (now "`modelSentences`,
+beside its `AiUnavailable`"), `Assistant/values/Patch.value.ts` (the two tests named in words) and `Items.atoms.ts`
+(the new sentence names `askAssistant`). The ledger line of the moved `internal/answeredBy.ts` (3) is gone: the file
+names no path any more. `Items.atoms.ts` stays at its 1.
+
+Seen in the headless browser at 1440 px on a dev server of this branch (port 5177, plain Vite, a fresh local
+database, no AI key):
+
+- The import's first screen, after one import: "Imported before" with File, Status, Items, When; "items_clean.csv |
+  Imported | 25 | Dec 3, 7:49 AM", the file a link to `?import=<id>&step=result`.
+- Activity, Imports, after two imports: File, Status, Items, Not imported, Rows, Confirmed by, When;
+  "items_messy.csv | Imported | 155 | 45 | 200 | Dana Whitfield" and "items_clean.csv | Imported | 25 | 0 | 25 |
+  Dana Whitfield", each file a link to its result.
+- Activity, Decisions (20): Item, Row, Field, Was, now, Proposed by, Decided by, Basis, File, When; "YYE-9806 | 8 |
+  First received | was Jun 19, 2024 | now 2024-06-19 | Rule · high | Rule | "Jun 19, 2024" on 1 row is 2024-06-19
+  written another way; it has no other reading. | items_messy.csv", the file a link to its result.
+- Items, "Ask the table assistant": "Say what you want to see in Items" and the suggestions "Sort by Name", "Only
+  components", "Hide SKU", "Clear". "Sort by Name" sent: the address read `/items?sort=name.asc`, the first row
+  "Aluminum Box 12x12x8", and the panel "Answered by Rules | No AI key is set, so the rules answered. | Applied
+  changes | Undo | Sorted by Name, A to Z" with the line of what the rules read under it.
+- A refresh kept the sort and the conversation; the browser held `progress:v1:org_prairie:mem_dana:assistant%3AItems`.
+  Undo after the refresh: the address read `/items` and the first row "Brass Washer M6", as before the request.
+- No page error. The console's errors were the failed WebSocket of the live read.
+
+Not seen on screen: the pills "Taken back" and "Opened again", "taken back" on a decision, the line of older imports
+not listed, an answer by a model, the sentence for an answer that came after leaving Items, a hidden column kept
+over a refresh, phone width, a build. On the review, "Accept for the 2 ticked" was pressed and three seconds later
+the button still read "Import 155, skip 45"; the review is not this pull request's, and it was not compared with
+`main`.
