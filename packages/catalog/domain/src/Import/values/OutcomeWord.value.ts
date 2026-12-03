@@ -15,6 +15,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 
 /** The five words as they are written: one a row, and they add up to the file's rows. */
+// literal-case: OpenTelemetry span attributes and metrics retain their published values.
 const OutcomeWordText = LiteralKit([
   "ready",
   "needs_a_decision",

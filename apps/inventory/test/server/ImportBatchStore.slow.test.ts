@@ -231,8 +231,8 @@ const cases: ReadonlyArray<Case> = [
       const first = readyAt({ plan, n: 0 })
       const second = readyAt({ plan, n: 1 })
       const skipped = [
-        ItemWriteSkip.make({ row: skipKeyOf(first), why: "alreadyThere" }),
-        ItemWriteSkip.make({ row: skipKeyOf(second), why: "changedSince" })
+        ItemWriteSkip.make({ row: skipKeyOf(first), why: "AlreadyThere" }),
+        ItemWriteSkip.make({ row: skipKeyOf(second), why: "ChangedSince" })
       ]
       return [w.staged, w.confirmed, w.written(ItemWriteTotals.make({ created: 153, updated: 0, skipped }))]
     },
@@ -255,7 +255,7 @@ const cases: ReadonlyArray<Case> = [
           restored: 0,
           kept: 1,
           keptReplaced: 0,
-          keptRows: [ItemKept.make({ row: skipKeyOf(kept), why: "createdChangedSince" })]
+          keptRows: [ItemKept.make({ row: skipKeyOf(kept), why: "CreatedChangedSince" })]
         })
       )
       return [w.staged, w.confirmed, written, w.tookBack, walked, written, w.tookBack, walked, w.confirmed]
@@ -623,7 +623,7 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
           northline: yield* heldBy(theirs)
         }
         const oursLatest = yield* d1Results.latest({ importId: ours.importId, organizationId: ours.organizationId })
-        const fixed = StoredResult.guards.written(oursLatest) ? O.some(oursLatest.fixed) : O.none()
+        const fixed = StoredResult.guards.Written(oursLatest) ? O.some(oursLatest.fixed) : O.none()
         testCase.holds({ ...held, rows: plan.plan.rows.length, fixed })
         // The Result step's reads over each store's tables, for each import and for a member of the other organization.
         const asks = [ours, theirs, { ...ours, organizationId: northline }, { ...theirs, organizationId: prairie }]

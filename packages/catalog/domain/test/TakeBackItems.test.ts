@@ -119,7 +119,7 @@ type Walked = {
  * is there to look at.
  */
 const walkedAfter = Effect.fnUntraced(function* (
-  edit: "created" | "replaced" | "none"
+  edit: "Created" | "Replaced" | "None"
 ): Effect.fn.Return<Walked, StorageUnavailable, Scope.Scope> {
   const memory = yield* Effect.clockWith((clock) =>
     Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
@@ -218,12 +218,12 @@ const walkedAfter = Effect.fnUntraced(function* (
   const created = ready.sku
   const replaced = update.sku
   // Dana edits one of the items the import wrote: it is on a version the import did not make.
-  if (edit !== "none") {
-    const sku = edit === "created" ? created : replaced
+  if (edit !== "None") {
+    const sku = edit === "Created" ? created : replaced
     const stored = yield* items.get(Item.ref(`${organizationId}/${sku}`))
     const version = stored.status === "Stored" ? stored.version : ""
     const fields = yield* S.encodeEffect(itemText)(
-      ItemFields.make({ ...(edit === "created" ? ready.item : fieldsOf(bolt)), name: "Edited by Dana" })
+      ItemFields.make({ ...(edit === "Created" ? ready.item : fieldsOf(bolt)), name: "Edited by Dana" })
     ).pipe(Effect.orDie)
     yield* items
       .send(
@@ -245,8 +245,8 @@ const walkedAfter = Effect.fnUntraced(function* (
       TakeBackImport.Command.make({
         importId,
         seen: 1,
-        kept: edit === "created" ? 1 : 0,
-        keptReplaced: edit === "replaced" ? 1 : 0
+        kept: edit === "Created" ? 1 : 0,
+        keptReplaced: edit === "Replaced" ? 1 : 0
       })
     )
     .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
@@ -271,13 +271,13 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
   it.effect(
     "an edited replacement is kept and named by its row; the created item is removed; the numbers are the walk's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
-      const run = yield* walkedAfter("replaced")
+      const run = yield* walkedAfter("Replaced")
       const walked = {
         removed: 1,
         restored: 0,
         kept: 0,
         keptReplaced: 1,
-        keptRows: [{ row: "row-3", why: "replacedChangedSince" }]
+        keptRows: [{ row: "row-3", why: "ReplacedChangedSince" }]
       }
       expect(run.status).toMatchObject({ result: walked })
       // `ItemsTakenBack` carried the walk's numbers: the import holds them, and the walk is recorded.
@@ -313,7 +313,7 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
   it.effect(
     "with nothing edited, the created item is removed and the replaced one put back as it was",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
-      const run = yield* walkedAfter("none")
+      const run = yield* walkedAfter("None")
       expect(run.status).toMatchObject({
         result: { removed: 1, restored: 1, kept: 0, keptReplaced: 0, keptRows: [] }
       })
@@ -329,14 +329,14 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
   it.effect(
     "an edited created item is kept, counted kept and named by its row, never counted removed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
-      const run = yield* walkedAfter("created")
+      const run = yield* walkedAfter("Created")
       expect(run.status).toMatchObject({
         result: {
           removed: 0,
           restored: 1,
           kept: 1,
           keptReplaced: 0,
-          keptRows: [{ row: "row-2", why: "createdChangedSince" }]
+          keptRows: [{ row: "row-2", why: "CreatedChangedSince" }]
         }
       })
       expect(run.life).toMatchObject({ removed: 0, kept: 1, inForce: 1 })

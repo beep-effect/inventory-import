@@ -537,7 +537,7 @@ test(
 
     const atLeast = { stream: Aggregate.streamOf(Import.ref(staged.id)), version: written.envelope.seq }
     const counts = yield* member.ImportResultCounts({ importId: staged.id }, { headers, atLeast })
-    assertTrue(ResultCounts.guards.written(counts), `expected written counts, read ${counts.kind}`)
+    assertTrue(ResultCounts.guards.Written(counts), `expected written counts, read ${counts.kind}`)
     deepStrictEqual(
       [counts.created, counts.updated, counts.already, counts.notImported],
       [event.created, event.updated, event.already, event.notImported]

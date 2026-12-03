@@ -52,7 +52,7 @@ export type VendorsValues = VendorsForm.Encoded
 
 /** The reader's sentence for the cell these lines write, or none when it reads. */
 const sentenceOf = (lines: ReadonlyArray<VendorDraft.Encoded>): O.Option<string> =>
-  Read.$match({ ok: () => O.none<string>(), bad: ({ message }) => O.some(message) })(readVendors(vendorsCell(lines)))
+  Read.$match({ Ok: () => O.none<string>(), Bad: ({ message }) => O.some(message) })(readVendors(vendorsCell(lines)))
 
 /** A line that reads: what stands before a line and beside a box, so the reader's sentence is about that box. */
 const readingLine: VendorDraft.Encoded = VendorDraft.make({ name: "Reading", cost: "1" })

@@ -84,16 +84,16 @@ export const totalRowNumbers = (input: {
 
 // The column picked for a field before the file's examples are read: a person's, a heading's, or none.
 type Picked = Data.TaggedEnum<{
-  readonly byPerson: { readonly field: Field; readonly column: StagedColumn }
-  readonly byHeading: { readonly field: Field; readonly column: StagedColumn }
-  readonly unmatched: { readonly field: Field }
+  readonly ByPerson: { readonly field: Field; readonly column: StagedColumn }
+  readonly ByHeading: { readonly field: Field; readonly column: StagedColumn }
+  readonly Unmatched: { readonly field: Field }
 }>
 const Picked = Data.taggedEnum<Picked>()
 
 const pickedColumn = Picked.$match({
-  byPerson: ({ column }) => O.some(column),
-  byHeading: ({ column }) => O.some(column),
-  unmatched: () => O.none<StagedColumn>()
+  ByPerson: ({ column }) => O.some(column),
+  ByHeading: ({ column }) => O.some(column),
+  Unmatched: () => O.none<StagedColumn>()
 })
 
 /**
@@ -122,14 +122,14 @@ export const matchColumns = (input: {
         O.match(
           O.flatMap(column, (index) => A.findFirst(table.columns, (candidate) => candidate.index === index)),
           {
-            onNone: () => Picked.unmatched({ field }),
-            onSome: (found) => Picked.byPerson({ field, column: found })
+            onNone: () => Picked.Unmatched({ field }),
+            onSome: (found) => Picked.ByPerson({ field, column: found })
           }
         ),
       onNone: () =>
         O.match(byName, {
-          onNone: () => Picked.unmatched({ field }),
-          onSome: (found) => Picked.byHeading({ field, column: found })
+          onNone: () => Picked.Unmatched({ field }),
+          onSome: (found) => Picked.ByHeading({ field, column: found })
         })
     })
   })
@@ -149,10 +149,10 @@ export const matchColumns = (input: {
   return A.map(
     picked,
     Picked.$match({
-      byPerson: ({ field, column }): ColumnMatch =>
+      ByPerson: ({ field, column }): ColumnMatch =>
         ColumnMatch.cases.Person.make({ field, column: O.some(pick(column)) }),
-      byHeading: ({ field, column }): ColumnMatch => ColumnMatch.cases.Heading.make({ field, column: pick(column) }),
-      unmatched: ({ field }): ColumnMatch => ColumnMatch.cases.None.make({ field })
+      ByHeading: ({ field, column }): ColumnMatch => ColumnMatch.cases.Heading.make({ field, column: pick(column) }),
+      Unmatched: ({ field }): ColumnMatch => ColumnMatch.cases.None.make({ field })
     })
   )
 }

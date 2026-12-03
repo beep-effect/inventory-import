@@ -31,8 +31,8 @@ import type { ReadProgress } from "./SpreadsheetReader.rules.ts"
 
 const textCell = (text: string): Cell =>
   Str.isEmpty(text)
-    ? Cell.make({ type: "empty", text: "" }, { disableChecks: true })
-    : Cell.make({ type: "text", text }, { disableChecks: true })
+    ? Cell.make({ type: "Empty", text: "" }, { disableChecks: true })
+    : Cell.make({ type: "Text", text }, { disableChecks: true })
 
 /** Reads a CSV the person chose into a table. `bytes` are the whole file. */
 export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {

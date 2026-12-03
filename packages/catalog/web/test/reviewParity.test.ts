@@ -79,15 +79,15 @@ const regionWord = { Rule: "Rule", Model: "Model", Person: "Person" } as const
 const domainStatus = { Needs: "needs", Cannot: "cannot", Ready: "ready", Out: "out", Stored: "already" } as const
 
 const screen: {
-  (mode: "propose" | "apply", storedItems: ReadonlyArray<ItemFields>): (table: StagedTable) => Screen
-  (table: StagedTable, mode: "propose" | "apply", storedItems: ReadonlyArray<ItemFields>): Screen
-} = dual(3, (table: StagedTable, mode: "propose" | "apply", storedItems: ReadonlyArray<ItemFields>): Screen => {
+  (mode: "Propose" | "Apply", storedItems: ReadonlyArray<ItemFields>): (table: StagedTable) => Screen
+  (table: StagedTable, mode: "Propose" | "Apply", storedItems: ReadonlyArray<ItemFields>): Screen
+} = dual(3, (table: StagedTable, mode: "Propose" | "Apply", storedItems: ReadonlyArray<ItemFields>): Screen => {
   const input = { ...noHistory, table, choices: [], storedItems }
   const check = recheckRow(input)
   const recheck = (asked: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => {
     const problem = check({ id: asked.row.id, values: asked.cells })
     const answered = asked.cells[storedChoice] === "keep" || asked.cells[storedChoice] === "replace"
-    if (O.exists(problem, (open) => open.kind === "changed") && answered) return ReviewRow.problemOf(asked.row)
+    if (O.exists(problem, (open) => open.kind === "Changed") && answered) return ReviewRow.problemOf(asked.row)
     return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))
   }
   // As the review step holds them: the server's shape, and the region's state restored from the region's shape.
@@ -143,7 +143,7 @@ const screen: {
 })
 
 describe("the screen and the server apply decisions the same way", () => {
-  for (const mode of ["propose", "apply"] as const) {
+  for (const mode of ["Propose", "Apply"] as const) {
     it.effect(
       `on the messy sample, with rule fixes set to ${mode}`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
@@ -341,7 +341,7 @@ describe("the screen and the server apply decisions the same way", () => {
 
         // What the screen would hand over is what the server would write: the same rows, values and provenance.
         const handed = result({ words: defaultReviewWords, views, problemKinds: regionKinds })
-        const ready = A.filter(current.rows, (row) => row.status === "ready")
+        const ready = A.filter(current.rows, (row) => row.status === "Ready")
         expect(A.map(handed.ready, (row) => row.line)).toEqual(A.map(ready, (row) => row.rowNumber))
         expect(A.map(handed.ready, (row) => row.cells)).toEqual(A.map(ready, (row) => row.values))
         type Line = {
@@ -396,9 +396,9 @@ describe("the screen and the server apply decisions the same way", () => {
             (row) => row.rowNumber
           )
         )
-        const held = A.filter(current.rows, (row) => row.status !== "ready")
+        const held = A.filter(current.rows, (row) => row.status !== "Ready")
         expect(A.map(handed.held, (row) => [row.line, row.decidedBy])).toEqual(
-          A.map(held, (row) => [row.rowNumber, row.status === "out" ? "Person" : "Nobody"])
+          A.map(held, (row) => [row.rowNumber, row.status === "Out" ? "Person" : "Nobody"])
         )
       })
     )
@@ -413,7 +413,7 @@ describe("a row discontinued yet active, on the screen", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* stage(sample("items_messy.csv"))
       for (const answer of ["Not active", "No discontinued date"]) {
-        const s = screen(table, "apply", [])
+        const s = screen(table, "Apply", [])
         const proposed = O.flatMap(
           A.findFirst(s.derive().views, (candidate) => candidate.row.id === "row-45"),
           (view) => O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem))
@@ -455,7 +455,7 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
       const table = yield* stage(
         new File([`${heading}\nABC-0001,One,Misc,EA,1.00\nABC-0002,Two,packaging,EA,1.00\n`], "items.csv")
       )
-      const decisions = firstDecisions({ table, choices: [], mode: "propose", itemsOf: itemsOfRow })
+      const decisions = firstDecisions({ table, choices: [], mode: "Propose", itemsOf: itemsOfRow })
       const current = review({ ...noHistory, table, choices: [], decisions, storedItems: [] })
       const rows = toRegionRows(current, decisions)
       const picks = A.filter(rows, (row) =>
@@ -486,7 +486,7 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
       const table = yield* stage(
         new File([`${heading}\n ABC-0001,One,packaging,EA,1.00\nABC-0002 ,Two,packaging,EA,1.00\n`], "items.csv")
       )
-      const s = screen(table, "propose", [])
+      const s = screen(table, "Propose", [])
       const groups = A.filter(
         waitingGroups({ kind: O.none(), views: s.derive().views }),
         (group) => group.kind === "spaces"
@@ -528,7 +528,7 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
         vendors: []
       })
       for (const answer of ["Keep", "Replace"] as const) {
-        const s = screen(table, "apply", [stored])
+        const s = screen(table, "Apply", [stored])
         const opened = s.agree()
         const view = opened.views[0]
         assertDefined(view)

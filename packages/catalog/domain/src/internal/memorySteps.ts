@@ -73,14 +73,14 @@ export const commitStep: {
       state.drafts,
       (entry) => sameDraft(org, write.draft)(entry) && DraftStatus.is.Open(entry.draft.status)
     )
-    if (O.isNone(open)) return [Confirmed.cases.closed.make({}), state]
+    if (O.isNone(open)) return [Confirmed.cases.Closed.make({}), state]
     // Made on another revision than the draft is at: nothing is written.
     if (open.value.draft.revision !== write.expected)
-      return [Confirmed.cases.moved.make({ revision: open.value.draft.revision }), state]
+      return [Confirmed.cases.Moved.make({ revision: open.value.draft.revision }), state]
     // A stored item, created row or suggestion the confirm's judgement read changed since: nothing is written, and the
     // confirm is judged again.
     if (!stillAsRead(write.read)(readNow(state, org, write.draft)))
-      return [Confirmed.cases.itemsChanged.make({}), state]
+      return [Confirmed.cases.ItemsChanged.make({}), state]
     const at = audit.createdAt
     const written = plannedItems(write.plan)
     const ready = A.filter(written, PlannedRow.guards.Ready)
@@ -303,7 +303,7 @@ export const commitStep: {
         }
       })
     )
-    return [Confirmed.cases.confirmed.make({}), next]
+    return [Confirmed.cases.Confirmed.make({}), next]
   }
 )
 
@@ -391,7 +391,7 @@ export const takeBackStep: {
     inForce(confirm) &&
     A.contains(write.confirms, confirm.id)
   const marked = A.map(A.filter(state.confirms, mine), (confirm) => confirm.id)
-  if (A.isReadonlyArrayEmpty(marked)) return [TookBack.cases.nothingInForce.make({}), state]
+  if (A.isReadonlyArrayEmpty(marked)) return [TookBack.cases.NothingInForce.make({}), state]
   const isMarked = (confirm: ConfirmId): boolean => A.contains(marked, confirm)
 
   // One pass marks the copies it will use, then writes them; a second pass reaches an item two confirms of this
@@ -536,5 +536,5 @@ export const takeBackStep: {
       }
     })
   )
-  return [TookBack.cases.tookBack.make({}), next]
+  return [TookBack.cases.TookBack.make({}), next]
 })

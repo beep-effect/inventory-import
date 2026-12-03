@@ -67,11 +67,11 @@ declare namespace Broken {
 
 /** Where each write dies: before it is stored, after it is stored (its answer lost), or not at all. */
 type Breaks = {
-  readonly commit: "before" | "after" | "no"
-  readonly takeBack: "before" | "no"
+  readonly commit: "Before" | "After" | "No"
+  readonly takeBack: "Before" | "No"
   readonly line: boolean
 }
-const intact: Breaks = { commit: "no", takeBack: "no", line: false }
+const intact: Breaks = { commit: "No", takeBack: "No", line: false }
 const breaks = MutableRef.make<Breaks>(intact)
 const breaking = (next: Partial<Breaks>) => Effect.sync(() => MutableRef.set(breaks, { ...intact, ...next }))
 beforeEach(() => MutableRef.set(breaks, intact))
@@ -111,13 +111,13 @@ const BreakingStore = Layer.effect(
     const commit: ImportStoreShape["commit"] = (write) =>
       Effect.suspend(() => {
         const how = MutableRef.get(breaks).commit
-        if (how === "before") return died("the confirm's write failed")
-        if (how === "after") return Effect.andThen(inner.commit(write), died("the confirm's answer was lost"))
+        if (how === "Before") return died("the confirm's write failed")
+        if (how === "After") return Effect.andThen(inner.commit(write), died("the confirm's answer was lost"))
         return inner.commit(write)
       })
     const takeBack: ImportStoreShape["takeBack"] = (write) =>
       Effect.suspend(() =>
-        MutableRef.get(breaks).takeBack === "before" ? died("the take-back's write failed") : inner.takeBack(write)
+        MutableRef.get(breaks).takeBack === "Before" ? died("the take-back's write failed") : inner.takeBack(write)
       )
     const confirmFailed: ImportStoreShape["confirmFailed"] = inner.confirmFailed
     const failed: ImportStoreShape["failed"] = (write) =>
@@ -191,7 +191,7 @@ describe("a confirm or take-back that dies on our side", () => {
         const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
-        yield* breaking({ commit: "before" })
+        yield* breaking({ commit: "Before" })
         const exit = yield* imports
           .commit({
             params,
@@ -249,7 +249,7 @@ describe("a confirm or take-back that dies on our side", () => {
         const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "after.csv", lines: fiveLines })).pipe(as(marcus))
         const before = yield* failedLines
-        yield* breaking({ commit: "after" })
+        yield* breaking({ commit: "After" })
         const exit = yield* imports
           .commit({
             params: { id: view.id },
@@ -315,7 +315,7 @@ describe("a confirm or take-back that dies on our side", () => {
         const itemIds = A.map(storedBefore, (item) => item.id)
         expect(A.dedupe(itemIds)).toHaveLength(3)
         const before = yield* failedLines
-        yield* breaking({ takeBack: "before" })
+        yield* breaking({ takeBack: "Before" })
         const exit = yield* imports.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus), Effect.exit)
         expect(brokenOf(exit)).toEqual(O.some("the take-back's write failed"))
         const after = yield* failedLines
@@ -382,7 +382,7 @@ describe("a confirm or take-back that dies on our side", () => {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "twice.csv", lines: fiveLines })).pipe(as(marcus))
         const before = yield* failedLines
-        yield* breaking({ commit: "before", line: true })
+        yield* breaking({ commit: "Before", line: true })
         const logged = MutableRef.make<ReadonlyArray<Logger.Options<unknown>>>([])
         const logger = Logger.make((entry) => MutableRef.update(logged, (entries) => A.append(entries, entry)))
         const exit = yield* Effect.gen(function* () {

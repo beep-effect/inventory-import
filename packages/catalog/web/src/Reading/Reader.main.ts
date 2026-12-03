@@ -118,8 +118,8 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
       head,
       chunkSizes: A.map(chunks, (chunk) => chunk.length),
       workbook: Match.valueTags(table.format, {
-        xlsx: (format) => ({ sheets: format.sheets, chosen: format.chosen }),
-        csv: () => null
+        Xlsx: (format) => ({ sheets: format.sheets, chosen: format.chosen }),
+        Csv: () => null
       })
     })
   )

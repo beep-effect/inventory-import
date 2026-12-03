@@ -1655,7 +1655,7 @@ describe("what lands between a save's comparison and its write", () => {
           noItemsRead,
           at
         )
-        expect([refused, nothing]).toEqual([Decided.cases.moved.make({}), Decided.cases.moved.make({})])
+        expect([refused, nothing]).toEqual([Decided.cases.Moved.make({}), Decided.cases.Moved.make({})])
         const now = yield* stored(["row-4"])
         expect(now).toEqual([O.none()])
       })
@@ -2448,7 +2448,7 @@ describe("a row that waited, and who last saved what is stored", () => {
         noItemsRead,
         O.some(ComparedAt.make({ revision: draft.revision, saves: held.saves }))
       )
-      expect(refused).toEqual(Decided.cases.moved.make({}))
+      expect(refused).toEqual(Decided.cases.Moved.make({}))
     })
   )
 })

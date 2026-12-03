@@ -452,8 +452,8 @@ export const memoryConfirms = ({
       const org = write.line.organizationId
       const ofOrg = A.filter(state.confirms, (confirm) => confirm.organizationId === org)
       const landed = FailedWrite.match(write, {
-        confirm: (tried) => A.some(ofOrg, (confirm) => A.contains(tried.confirms, confirm.id)),
-        takeBack: (tried) =>
+        Confirm: (tried) => A.some(ofOrg, (confirm) => A.contains(tried.confirms, confirm.id)),
+        TakeBack: (tried) =>
           A.some(ofOrg, (confirm) => O.exists(confirm.takeBack, (taken) => taken.id === tried.takeBack))
       })
       const draft = A.findFirst(state.drafts, sameDraft(org, write.draft))
@@ -470,7 +470,7 @@ export const memoryConfirms = ({
         (line) =>
           line.organizationId === input.organizationId &&
           line.id === input.confirm &&
-          line.action === failedAction.confirm
+          line.action === failedAction.Confirm
       )
     )
   const history: ImportStoreShape["history"] = dual(2, (self: string, organizationId: OrganizationId) =>

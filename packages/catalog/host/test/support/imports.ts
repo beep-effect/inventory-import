@@ -90,6 +90,6 @@ export const confirm = Effect.fnUntraced(function* (input: {
       audit: line
     })
   )
-  assertTrue(Confirmed.guards.confirmed(result), "the fixture must confirm")
+  assertTrue(Confirmed.guards.Confirmed(result), "the fixture must confirm")
   return id
 })

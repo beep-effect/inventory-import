@@ -76,7 +76,7 @@ describe("a row's below text", () => {
 
   it("is a union read with its own match", () => {
     new TestSchema.Asserts(BelowState).arbitrary().verifyGeneration()
-    const words = BelowState.match({ nothing: () => "nothing", cut: () => "let go", sealed: ({ seal }) => seal })
+    const words = BelowState.match({ Nothing: () => "nothing", Cut: () => "let go", Sealed: ({ seal }) => seal })
     expect(A.map([NothingBelow.make({}), CutBelow.make({}), SealedBelow.make({ seal: "3:1" })], words)).toEqual([
       "nothing",
       "let go",
@@ -138,7 +138,7 @@ describe("what lies under a row's decision", () => {
     assertNone(S.decodeOption(LevelStateFromLevel)({ ...letGo, label: "Typed", labelSize: 5 }))
     assertNone(S.decodeOption(LevelStateFromLevel)({ ...noLevel, change: -2 }))
     new TestSchema.Asserts(LevelState).arbitrary().verifyGeneration()
-    const words = LevelState.match({ none: () => "none", letGo: () => "let go", kept: ({ change }) => `${change}` })
+    const words = LevelState.match({ None: () => "none", LetGo: () => "let go", Kept: ({ change }) => `${change}` })
     expect(A.map([NoLevel.make({}), LetGo.make({}), KeptLevel.make({ ...noLevel, change: 3 })], words)).toEqual([
       "none",
       "let go",

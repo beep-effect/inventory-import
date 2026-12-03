@@ -73,18 +73,18 @@ const proposal = (parts: Omit<(typeof Proposal)["~type.make.in"], "by" | "sugges
 /** The kind a form-only fix is filed under, by its field. */
 const ruleKind = (field: Field): ProblemKindId =>
   field === "sku" || field === "name"
-    ? "spaces"
+    ? "Spaces"
     : field === "uom"
-      ? "uom"
+      ? "Uom"
       : field === "category"
-        ? "category"
+        ? "Category"
         : field === "unitCost"
-          ? "cost"
+          ? "Cost"
           : field === "tags"
-            ? "tags"
+            ? "Tags"
             : isBooleanField(field)
-              ? "boolean"
-              : "date"
+              ? "Boolean"
+              : "Date"
 
 /**
  * The one proposal for a field of a row, or none, read from the file's own values. Every `basis` is counted from the
@@ -124,7 +124,7 @@ const proposeStored: {
     (s): Proposal =>
       Proposal.make({
         field,
-        kind: Suggestion.guards.Name(s) ? "missing" : "category",
+        kind: Suggestion.guards.Name(s) ? "Missing" : "Category",
         to: Suggestion.guards.Category(s) && S.is(Category)(s.to) ? categoryWords[s.to] : s.to,
         by: s.by.kind,
         suggestionId: O.some(s.id),
@@ -192,7 +192,7 @@ const proposeByRule: {
       return O.some(
         proposal({
           field,
-          kind: "sku",
+          kind: "Sku",
           to: upper,
           lossless: false,
           confidence: "Medium",
@@ -211,7 +211,7 @@ const proposeByRule: {
       return O.some(
         proposal({
           field,
-          kind: "category",
+          kind: "Category",
           to: near.value,
           lossless: false,
           confidence: "Medium",
@@ -233,7 +233,7 @@ const proposeByRule: {
         return O.some(
           proposal({
             field,
-            kind: "cost",
+            kind: "Cost",
             to: digits,
             lossless: false,
             confidence: "Low",
@@ -247,7 +247,7 @@ const proposeByRule: {
         return O.some(
           proposal({
             field,
-            kind: "cost",
+            kind: "Cost",
             to: digits,
             lossless: false,
             confidence: "Medium",
@@ -263,7 +263,7 @@ const proposeByRule: {
         return O.some(
           proposal({
             field,
-            kind: "cost",
+            kind: "Cost",
             to: asDecimal,
             lossless: false,
             confidence: "Medium",
@@ -281,7 +281,7 @@ const proposeByRule: {
     return O.some(
       proposal({
         field,
-        kind: "number",
+        kind: "Number",
         to: digits,
         lossless: false,
         confidence: "Medium",
@@ -295,7 +295,7 @@ const proposeByRule: {
     return O.some(
       proposal({
         field,
-        kind: "boolean",
+        kind: "Boolean",
         to: "true",
         lossless: false,
         confidence: "Low",
@@ -310,7 +310,7 @@ const proposeByRule: {
     const readings = dateReadings(text)
     // A year written with two digits is never proposed: which century it means is the person's to say.
     if (twoDigitYear(text)) return O.none()
-    if (DateReadings.$is("both")(readings)) {
+    if (DateReadings.$is("Both")(readings)) {
       const { dayFirst, monthFirst } = readings
       const { dayFirst: byDay, monthFirst: byMonth } = ctx.dateOrder[dateField]
       // The column's own rows settle the order only when they all point one way.
@@ -318,7 +318,7 @@ const proposeByRule: {
         return O.some(
           proposal({
             field,
-            kind: "date",
+            kind: "Date",
             to: dayFirst,
             lossless: false,
             confidence: "Medium",
@@ -331,7 +331,7 @@ const proposeByRule: {
         return O.some(
           proposal({
             field,
-            kind: "date",
+            kind: "Date",
             to: monthFirst,
             lossless: false,
             confidence: "Medium",
@@ -343,7 +343,7 @@ const proposeByRule: {
       return O.some(
         proposal({
           field,
-          kind: "date",
+          kind: "Date",
           to: monthFirst,
           lossless: false,
           confidence: "Low",
@@ -364,7 +364,7 @@ const proposeByRule: {
     return O.some(
       proposal({
         field,
-        kind: "discontinued",
+        kind: "Discontinued",
         to: "false",
         lossless: false,
         confidence: "Low",
@@ -392,7 +392,7 @@ const proposeByRule: {
         const asked = O.map(A.head(picks), (head) =>
           proposal({
             field,
-            kind: "vendors",
+            kind: "Vendors",
             to: head.to,
             lossless: false,
             confidence: "Low",

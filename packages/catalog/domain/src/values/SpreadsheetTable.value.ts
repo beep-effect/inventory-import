@@ -52,7 +52,7 @@ export class SpreadsheetTable extends S.Opaque<SpreadsheetTable, { readonly bran
     .check(
       S.makeFilter(
         ({ kind, format }) =>
-          Match.valueTags(format, { csv: () => FileKind.is.Csv(kind), xlsx: () => FileKind.is.Xlsx(kind) }),
+          Match.valueTags(format, { Csv: () => FileKind.is.Csv(kind), Xlsx: () => FileKind.is.Xlsx(kind) }),
         {
           identifier: "SpreadsheetKindMatchesFormat",
           title: "A table's kind and its format agree",

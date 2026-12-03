@@ -211,7 +211,7 @@ const replace = decisionFromFlags({ stored: "Replace" })
 const out = decisionFromFlags({ out: true })
 
 /** What a judgement of the whole file read: each row's SKU, one stored item, and three created items a row. */
-const everything = ItemsAsRead.cases.performed.make({
+const everything = ItemsAsRead.cases.Performed.make({
   keys: counted(maxStagedRows, sku),
   items: [{ id: itemId(0), revision: 1 }],
   created: A.flatMap(
@@ -401,7 +401,7 @@ layer(App)("a save, a match and a confirm of long typed values whose bytes are m
           })
         )
         const held = yield* savedFor(id)
-        expect([saved.kind, matched, confirmed.kind, held]).toEqual(["saved", "saved", "confirmed", [[2000, 0]]])
+        expect([saved.kind, matched, confirmed.kind, held]).toEqual(["Saved", "Saved", "Confirmed", [[2000, 0]]])
       })
     )
   }
@@ -663,14 +663,14 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
         })
       )
       // The last of the 150,000 created rows is not the one there: nothing is written.
-      const other = ItemsAsRead.cases.performed.make({
+      const other = ItemsAsRead.cases.Performed.make({
         ...everything,
         created: A.append(A.dropRight(everything.created, 1), { rowNumber: 1, part: 1 })
       })
       const refused = yield* store.commit(write("00000000-0000-4000-8000-0000000000c0", other))
       const done = yield* store.commit(write("00000000-0000-4000-8000-0000000000c1", everything))
       const held = yield* savedFor(id)
-      expect([refused.kind, done.kind, held]).toEqual(["itemsChanged", "confirmed", [[1, 0]]])
+      expect([refused.kind, done.kind, held]).toEqual(["ItemsChanged", "Confirmed", [[1, 0]]])
     })
   )
 })

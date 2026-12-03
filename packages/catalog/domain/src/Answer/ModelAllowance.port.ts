@@ -57,7 +57,7 @@ export class ModelAllowance extends Context.Service<ModelAllowance, ModelAllowan
           yield* CurrentActor
           const had = yield* Ref.getAndUpdate(calls, (n) => Math.max(0, n - 1))
           return had > 0
-            ? AllowanceAnswer.cases.taken.make({})
+            ? AllowanceAnswer.cases.Taken.make({})
             : AllowanceAnswer.cases.UsedUp.make({ reason: memoryUsedUpWords })
         })
 

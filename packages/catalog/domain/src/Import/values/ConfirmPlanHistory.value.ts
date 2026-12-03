@@ -96,13 +96,13 @@ export declare namespace PlanIdsFromText {
  *
  * @category models
  */
-export const PlanHistoryKind = LiteralKit(["recorded", "unrecorded"]).annotate({
+export const PlanHistoryKind = LiteralKit(["Recorded", "Unrecorded"]).annotate({
   identifier: "PlanHistoryKind",
   description: "Whether an import's accepted confirm plans were recorded"
 })
 export type PlanHistoryKind = typeof PlanHistoryKind.Type
 export declare namespace PlanHistoryKind {
-  export type Encoded = "recorded" | "unrecorded"
+  export type Encoded = "Recorded" | "Unrecorded"
 }
 
 /**
@@ -112,14 +112,14 @@ export declare namespace PlanHistoryKind {
  */
 export class RecordedPlans extends S.Opaque<RecordedPlans, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("recorded"),
+    kind: S.tag("Recorded"),
     accepted: S.Array(PlanId).pipe(S.annotateKey({ description: "Plan ids an accepted confirm referenced, in order" })),
     fenced: S.Array(PlanId).pipe(S.annotateKey({ description: "Plan ids fenced as unused before expiry, in order" }))
   }).annotate({ identifier: "RecordedPlans", description: "An import's recorded accepted and fenced confirm plans" })
 ) {}
 export declare namespace RecordedPlans {
   export interface Encoded {
-    readonly kind: "recorded"
+    readonly kind: "Recorded"
     readonly accepted: ReadonlyArray<string>
     readonly fenced: ReadonlyArray<string>
   }
@@ -132,13 +132,13 @@ export declare namespace RecordedPlans {
  */
 export class UnrecordedPlans extends S.Opaque<UnrecordedPlans, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("unrecorded"),
+    kind: S.tag("Unrecorded"),
     fenced: S.Array(PlanId).pipe(S.annotateKey({ description: "Plan ids fenced as unused before expiry, in order" }))
   }).annotate({ identifier: "UnrecordedPlans", description: "An import's plan history from before it was recorded" })
 ) {}
 export declare namespace UnrecordedPlans {
   export interface Encoded {
-    readonly kind: "unrecorded"
+    readonly kind: "Unrecorded"
     readonly fenced: ReadonlyArray<string>
   }
 }
@@ -163,9 +163,11 @@ export declare namespace PlanHistory {
  */
 export class StoredPlanTexts extends S.Opaque<StoredPlanTexts, { readonly brand: unique symbol }>()(
   S.Struct({
-    accepted: S.Union([S.Literal(unrecordedPlanHistory), PlanIdsFromText]).pipe(
-      S.annotateKey({ description: "The accepted plans' tokens, or unrecorded for a history made before them" })
-    ),
+    accepted: S.Union([
+      // literal-case: Earlier stored snapshots use this sentinel for absent history.
+      S.Literal(unrecordedPlanHistory),
+      PlanIdsFromText
+    ]).pipe(S.annotateKey({ description: "The accepted plans' tokens, or unrecorded for a history made before them" })),
     fenced: PlanIdsFromText.pipe(S.annotateKey({ description: "The fenced plans' tokens" }))
   }).annotate({ identifier: "StoredPlanTexts", description: "An import's two plan-history texts, read as plan ids" })
 ) {}
@@ -190,13 +192,13 @@ export declare namespace StoredPlanTexts {
 export const PlanHistoryFromStored = StoredPlanTexts.pipe(
   S.decodeTo(PlanHistory, {
     decode: SchemaGetter.transform(({ accepted, fenced }: StoredPlanTexts): PlanHistory.Encoded =>
-      P.isString(accepted) ? { kind: "unrecorded", fenced } : { kind: "recorded", accepted, fenced }
+      P.isString(accepted) ? { kind: "Unrecorded", fenced } : { kind: "Recorded", accepted, fenced }
     ),
     encode: SchemaGetter.transform(
       Match.type<PlanHistory.Encoded>().pipe(
         Match.discriminatorsExhaustive("kind")({
-          recorded: ({ accepted, fenced }) => StoredPlanTexts.make({ accepted, fenced }),
-          unrecorded: ({ fenced }) => StoredPlanTexts.make({ accepted: unrecordedPlanHistory, fenced })
+          Recorded: ({ accepted, fenced }) => StoredPlanTexts.make({ accepted, fenced }),
+          Unrecorded: ({ fenced }) => StoredPlanTexts.make({ accepted: unrecordedPlanHistory, fenced })
         })
       )
     )

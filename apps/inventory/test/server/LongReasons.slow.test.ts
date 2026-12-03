@@ -214,7 +214,7 @@ const confirmedThroughModel = Effect.fn("test.confirmedThroughModel")(function* 
 
 /** The four counts and the rows, once written: a test fails on anything else. */
 const writtenCounts = (counts: ResultCounts): ReadonlyArray<number> =>
-  ResultCounts.guards.written(counts)
+  ResultCounts.guards.Written(counts)
     ? [counts.created, counts.updated, counts.already, counts.notImported, counts.rows]
     : []
 

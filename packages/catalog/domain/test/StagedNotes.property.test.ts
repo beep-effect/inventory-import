@@ -41,9 +41,9 @@ const LayoutKind = NoteKind.check(
 type LayoutKind = typeof LayoutKind.Type
 const LayoutKinds = S.NonEmptyArray(LayoutKind)
 const Message = S.String.check(S.isMinLength(1), S.isMaxLength(200))
-const Tier = S.Literals(["warning", "layout", "format"])
+const Tier = S.Literals(["Warning", "Layout", "Format"])
 type Tier = typeof Tier.Type
-const Aim = S.Literals(["anywhere", "atTheFilesBound", "oneTierAtTheFilesBound", "atTheWarningsBound"])
+const Aim = S.Literals(["Anywhere", "AtTheFilesBound", "OneTierAtTheFilesBound", "AtTheWarningsBound"])
 type Aim = typeof Aim.Type
 const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 2 * maxNotes }))
 const Shift = S.Int.check(S.isBetween({ minimum: -1, maximum: 1 }))
@@ -59,19 +59,19 @@ const countsOf: {
   (aim: Aim, drawn: Counts, shift: number, only: Tier): Counts
 } = dual(4, (aim: Aim, drawn: Counts, shift: number, only: Tier): Counts => {
   const bound = maxNotes + shift
-  if (aim === "atTheFilesBound") {
+  if (aim === "AtTheFilesBound") {
     const warning = Math.min(drawn.warning, bound)
     const layout = Math.min(drawn.layout, bound - warning)
     return Counts.make({ warning, layout, format: bound - warning - layout })
   }
-  if (aim === "oneTierAtTheFilesBound") {
+  if (aim === "OneTierAtTheFilesBound") {
     return Counts.make({
-      warning: only === "warning" ? bound : 0,
-      layout: only === "layout" ? bound : 0,
-      format: only === "format" ? bound : 0
+      warning: only === "Warning" ? bound : 0,
+      layout: only === "Layout" ? bound : 0,
+      format: only === "Format" ? bound : 0
     })
   }
-  if (aim === "atTheWarningsBound") return Counts.make({ ...drawn, warning: maxNotes - 1 + shift })
+  if (aim === "AtTheWarningsBound") return Counts.make({ ...drawn, warning: maxNotes - 1 + shift })
   return drawn
 })
 
@@ -130,7 +130,7 @@ describe("a staged file's notes", () => {
               cells: A.map(row.cells, (cell) =>
                 Cell.make({
                   text: cell.text,
-                  type: "text",
+                  type: "Text",
                   ...R.getSomes({ shown: cell.shown })
                 })
               )

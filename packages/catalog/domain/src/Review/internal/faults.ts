@@ -65,18 +65,18 @@ export const fault: {
   const required = A.contains(requiredFields, field)
   if (!hasColumn && required && empty) {
     return O.some({
-      kind: "column",
+      kind: "Column",
       message: `The file has no column for ${label}.`,
       ask: O.some(`Type the ${asked}`),
       choices: []
     })
   }
   if (empty && required)
-    return O.some({ kind: "missing", message: `${label} is empty.`, ask: O.some(`Type the ${asked}`), choices: [] })
+    return O.some({ kind: "Missing", message: `${label} is empty.`, ask: O.some(`Type the ${asked}`), choices: [] })
   // One problem for the row, filed on Active: the two cells contradict each other, and that is one question.
   if (Field.is.isActive(field) && (empty || text === "true") && discontinuedYetActive(values)) {
     return O.some({
-      kind: "discontinued",
+      kind: "Discontinued",
       message: `Discontinued on ${named(cellValue(values.discontinuedOn))}, yet Active is ${empty ? "empty, which means true" : "true"}. A discontinued item is not active.`,
       ask: O.some("Choose not active"),
       choices: ["true", "false"]
@@ -86,9 +86,9 @@ export const fault: {
   const skuFault = (): O.Option<Wrong> => {
     if (isSku(text)) return O.none()
     return hasSpacesRound(text) && isSku(cellValue(text))
-      ? O.some({ kind: "spaces", message: `SKU ${said(text)} has spaces around it.`, ask: O.none(), choices: [] })
+      ? O.some({ kind: "Spaces", message: `SKU ${said(text)} has spaces around it.`, ask: O.none(), choices: [] })
       : O.some({
-          kind: "sku",
+          kind: "Sku",
           message: `SKU ${said(cellValue(text))} is not three capital letters, a hyphen and four digits, like BLT-0042.`,
           ask: O.some("Type the SKU"),
           choices: []
@@ -96,10 +96,10 @@ export const fault: {
   }
   const nameFault = (): O.Option<Wrong> => {
     if (hasSpacesRound(text))
-      return O.some({ kind: "spaces", message: `Name ${said(text)} has spaces around it.`, ask: O.none(), choices: [] })
+      return O.some({ kind: "Spaces", message: `Name ${said(text)} has spaces around it.`, ask: O.none(), choices: [] })
     return !isName(text)
       ? O.some({
-          kind: "name",
+          kind: "Name",
           message: `Name is ${text.length} characters long. A name has at most ${maxNameLength}.`,
           ask: O.some("Shorten the name"),
           choices: []
@@ -110,7 +110,7 @@ export const fault: {
     isCategory(text)
       ? O.none()
       : O.some({
-          kind: "category",
+          kind: "Category",
           message: `Category ${said(text)} is not one of the ${categories.length} categories.`,
           ask: O.some("Pick a category"),
           choices: categories
@@ -119,7 +119,7 @@ export const fault: {
     isUom(text)
       ? O.none()
       : O.some({
-          kind: "uom",
+          kind: "Uom",
           message: `Unit of measure ${said(text)} is not one of ${A.join(uoms, ", ")}.`,
           ask: O.some("Pick a unit"),
           choices: uoms
@@ -128,7 +128,7 @@ export const fault: {
     if (O.isSome(readDecimal(text))) return O.none()
     const shown = cellValue(text)
     return O.some({
-      kind: "cost",
+      kind: "Cost",
       message: /^-\s*\$?[\d.,]+$/.test(shown)
         ? `Unit cost ${said(shown)} is below zero. A cost is 0 or more.`
         : /^\$?\d+\.\d{5,}$/.test(shown)
@@ -142,7 +142,7 @@ export const fault: {
     if (O.isSome(readCount(text))) return O.none()
     const shown = cellValue(text)
     return O.some({
-      kind: "number",
+      kind: "Number",
       message: /^\d+\.\d+$/.test(shown)
         ? `${label} ${said(shown)} is not a whole number.`
         : /^-\d/.test(shown)
@@ -156,7 +156,7 @@ export const fault: {
     text === "true" || text === "false"
       ? O.none()
       : O.some({
-          kind: "boolean",
+          kind: "Boolean",
           message: `${label} ${said(cellValue(text))} is not true or false.`,
           ask: O.some("Choose true or false"),
           choices: ["true", "false"]
@@ -166,7 +166,7 @@ export const fault: {
     canonicalTags(text) === text || Str.isEmpty(canonicalTags(text))
       ? O.none()
       : O.some({
-          kind: "tags",
+          kind: "Tags",
           message: `Tags ${said(text)} are not lower case, each once.`,
           ask: O.some("Type the tags"),
           choices: []
@@ -175,7 +175,7 @@ export const fault: {
     O.isSome(readDate(text))
       ? O.none()
       : O.some({
-          kind: "date",
+          kind: "Date",
           message: /^\d{4}-\d{2}-\d{2}$/.test(cellValue(text))
             ? `${label} ${said(cellValue(text))} is not a day on the calendar.`
             : twoDigitYear(text)
@@ -189,7 +189,7 @@ export const fault: {
     return wasRead(read)
       ? O.none()
       : O.some({
-          kind: "dimensions",
+          kind: "Dimensions",
           message: read.message,
           ask: O.some("Correct the dimensions, or clear them"),
           choices: []
@@ -199,7 +199,7 @@ export const fault: {
     const read = readVendors(text)
     if (!wasRead(read)) {
       return O.some({
-        kind: "vendors",
+        kind: "Vendors",
         message: read.message,
         ask: O.some("Correct the vendors, or clear them"),
         choices: []
@@ -208,7 +208,7 @@ export const fault: {
     const preferred = preferredOf(read.value)
     return preferred.length > 1
       ? O.some({
-          kind: "vendors",
+          kind: "Vendors",
           message: `${preferred.length} vendors are marked preferred (${A.join(
             A.map(preferred, (vendor) => named(vendor.vendorName)),
             ", "

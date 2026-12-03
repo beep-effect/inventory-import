@@ -193,14 +193,14 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         Span.after((done) => ({ "import.result": done.kind })),
         Effect.tap((done) =>
           Span.line(
-            TookBack.guards.nothingInForce(done) ? "Take-back found nothing in force" : "Took back the import",
+            TookBack.guards.NothingInForce(done) ? "Take-back found nothing in force" : "Took back the import",
             {
               ...asked,
               "import.result": done.kind
             }
           )
         ),
-        Span.outcome((done) => TookBack.guards.nothingInForce(done))
+        Span.outcome((done) => TookBack.guards.NothingInForce(done))
       )
     }
   )
@@ -234,8 +234,8 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         settleDraft(scope)
       ])
       return A.isReadonlyArrayNonEmpty(marked)
-        ? TookBack.cases.tookBack.make({})
-        : TookBack.cases.nothingInForce.make({})
+        ? TookBack.cases.TookBack.make({})
+        : TookBack.cases.NothingInForce.make({})
     },
     takeBackSpan<never>
   )

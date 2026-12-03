@@ -39,12 +39,12 @@ it.effect(
     yield* codec.decoding().succeedEffect(wire, row)
     yield* codec.encoding().succeedEffect(row, wire)
     expect(structuredClone(row)).toEqual(row)
-    const cell = Cell.make({ type: "text", text: "kept" })
+    const cell = Cell.make({ type: "Text", text: "kept" })
     const full = Row.make({ ...row, hidden: true, extra: [ExtraCell.make({ letter: "D", cell })] })
     const fullWire: Row.Encoded = {
       ...wire,
       hidden: true,
-      extra: [{ letter: "D", cell: { type: "text", text: "kept" } }]
+      extra: [{ letter: "D", cell: { type: "Text", text: "kept" } }]
     }
     yield* codec.decoding().succeedEffect(fullWire, full)
     yield* codec.encoding().succeedEffect(full, fullWire)
@@ -194,7 +194,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const proposal = {
       field: "name",
-      kind: "missing",
+      kind: "Missing",
       to: "Copper Plate",
       by: "Rule",
       suggestionId: O.none(),
@@ -204,8 +204,8 @@ it.effect(
       group: ""
     } as const
     const problem = {
-      kind: "missing",
-      tone: "blocker",
+      kind: "Missing",
+      tone: "Blocker",
       field: O.some("name" as const),
       message: "Name is empty.",
       ask: O.none()

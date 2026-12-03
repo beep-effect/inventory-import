@@ -283,10 +283,10 @@ export const ruleFor = (input: { readonly field: Field; readonly text: string })
     O.isSome(readDate(text)) || twoDigitYear(text)
       ? O.none()
       : DateReadings.$match(dateReadings(text), {
-          none: noRule,
-          dayFirst: ({ date }) => O.some({ to: date, rule: "the same date written year-month-day" }),
-          monthFirst: ({ date }) => O.some({ to: date, rule: "the same date written year-month-day" }),
-          both: noRule
+          None: noRule,
+          DayFirst: ({ date }) => O.some({ to: date, rule: "the same date written year-month-day" }),
+          MonthFirst: ({ date }) => O.some({ to: date, rule: "the same date written year-month-day" }),
+          Both: noRule
         })
   return Field.match(field, {
     sku: spacesRound(isSku),

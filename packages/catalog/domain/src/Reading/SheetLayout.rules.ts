@@ -94,7 +94,7 @@ export const headerSearchRows = 20
  *
  * @category constructors
  */
-export const emptyCell: Cell = Cell.make({ type: "empty", text: "" })
+export const emptyCell: Cell = Cell.make({ type: "Empty", text: "" })
 
 const plainNumber = new Intl.NumberFormat("en-US", { useGrouping: false, maximumSignificantDigits: 15 })
 
@@ -139,14 +139,14 @@ export const dateText = (parts: {
  */
 export const columnLetter = columnLetters
 
-const isBlank = (row: GridRow): boolean => A.every(row.cells, (cell) => CellType.is.empty(cell.type))
+const isBlank = (row: GridRow): boolean => A.every(row.cells, (cell) => CellType.is.Empty(cell.type))
 const filledCount = (row: GridRow): number =>
-  A.reduce(row.cells, 0, (n, cell) => (CellType.is.empty(cell.type) ? n : n + 1))
+  A.reduce(row.cells, 0, (n, cell) => (CellType.is.Empty(cell.type) ? n : n + 1))
 const isNumberLike = S.is(S.String.check(S.isPattern(/^[\s\d.,+\-$€£%()]*$/)))
 const hasDigit = S.is(S.String.check(S.isPattern(/\d/)))
 /** A header cell is words: text that is not a number in disguise. */
 const isLabel = (cell: Cell): boolean =>
-  CellType.is.empty(cell.type) || (CellType.is.text(cell.type) && !(isNumberLike(cell.text) && hasDigit(cell.text)))
+  CellType.is.Empty(cell.type) || (CellType.is.Text(cell.type) && !(isNumberLike(cell.text) && hasDigit(cell.text)))
 const totalWord = /^\s*(grand\s+|sub-?)?totals?\b/i
 
 /**
@@ -244,8 +244,8 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   // Columns run from the header's first named cell to its last; letters stay the file's own.
   // The header row was chosen for its named cells, so it has a first and a last one.
   const span = O.all({
-    first: A.findFirstIndex(headerRow.cells, (cell) => !CellType.is.empty(cell.type)),
-    last: A.findLastIndex(headerRow.cells, (cell) => !CellType.is.empty(cell.type))
+    first: A.findFirstIndex(headerRow.cells, (cell) => !CellType.is.Empty(cell.type)),
+    last: A.findLastIndex(headerRow.cells, (cell) => !CellType.is.Empty(cell.type))
   })
   if (O.isNone(span)) return yield* Effect.die(Invariant.make({ message: "the header row has no named cell" }))
   const firstColumn = span.value.first
@@ -368,7 +368,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       && filledCount(row) >= 2
       && A.every(
         row.cells,
-        (cell) => CellType.is.empty(cell.type) || (CellType.is.text(cell.type) && !hasDigit(cell.text))
+        (cell) => CellType.is.Empty(cell.type) || (CellType.is.Text(cell.type) && !hasDigit(cell.text))
       )
     ) {
       const rest = A.prepend(
@@ -380,7 +380,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
         last: A.lastNonEmpty(rest).rowNumber,
         names: listUpTo(
           A.map(
-            A.filter(row.cells, (cell) => !CellType.is.empty(cell.type)),
+            A.filter(row.cells, (cell) => !CellType.is.Empty(cell.type)),
             (cell) => quoteUpTo(cell.text, 30)
           ),
           4
@@ -397,42 +397,42 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
     )
     const extra: Array<ExtraCell> = []
     A.forEach(row.cells, (cell, c) => {
-      if ((c < firstColumn || c > lastColumn) && !CellType.is.empty(cell.type)) {
+      if ((c < firstColumn || c > lastColumn) && !CellType.is.Empty(cell.type)) {
         extra.push(ExtraCell.make({ letter: columnLetter(c), cell }))
       }
     })
     if (row.cells.length < lastColumn + 1) short.push(row.rowNumber)
     if (A.isReadonlyArrayNonEmpty(extra)) withExtra.push(row.rowNumber)
     if (row.hidden) hiddenRows.push(row.rowNumber)
-    const first = A.findFirst(cells, (cell) => !CellType.is.empty(cell.type))
-    if (O.isSome(first) && CellType.is.text(first.value.type) && totalWord.test(first.value.text)) {
+    const first = A.findFirst(cells, (cell) => !CellType.is.Empty(cell.type))
+    if (O.isSome(first) && CellType.is.Text(first.value.type) && totalWord.test(first.value.text)) {
       totals.push(row.rowNumber)
     }
     let rowHasSpaces = false
     A.forEach(cells, (cell, c) => {
       const letter = columnLetter(c + firstColumn)
       const ref = `${letter}${row.rowNumber}`
-      if (CellType.is.text(cell.type) && cell.text !== Str.trim(cell.text)) rowHasSpaces = true
+      if (CellType.is.Text(cell.type) && cell.text !== Str.trim(cell.text)) rowHasSpaces = true
       if (O.isSome(formulaOf(cell))) {
-        if (CellType.is.empty(cell.type)) noResult.push(ref)
+        if (CellType.is.Empty(cell.type)) noResult.push(ref)
         else formulaCount++
         if (!A.contains(formulaColumns, letter)) formulaColumns.push(letter)
       }
-      if (CellType.is.error(cell.type)) {
+      if (CellType.is.Error(cell.type)) {
         errors.push(`${ref} (${cell.text})`)
         if (!A.contains(errorRows, row.rowNumber)) errorRows.push(row.rowNumber)
       }
-      if (CellType.is.date(cell.type)) {
+      if (CellType.is.Date(cell.type)) {
         if (!A.contains(dateColumns, letter)) dateColumns.push(letter)
         const shown = shownOf(cell)
         if (Str.isEmpty(dateExample) && O.isSome(shown)) dateExample = `${quote(shown.value)} is ${cell.text}`
       }
       const zeroLed = O.filter(shownOf(cell), (shown) => /^0\d/.test(shown))
-      if (CellType.is.number(cell.type) && O.isSome(zeroLed)) {
+      if (CellType.is.Number(cell.type) && O.isSome(zeroLed)) {
         zeroCells.push(`${ref} shows ${zeroLed.value}, stored as ${cell.text}`)
         zeroRows.push(row.rowNumber)
       }
-      if (CellType.is.number(cell.type) && /^-?\d{16,}/.test(cell.text)) {
+      if (CellType.is.Number(cell.type) && /^-?\d{16,}/.test(cell.text)) {
         longCells.push(`${ref} (${cell.text})`)
         longRows.push(row.rowNumber)
       }
@@ -697,19 +697,19 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
     A.map(others, (entry) => `"${entry.summary.name}" (${plural(entry.summary.rowCount, "row", "rows")})`)
   )
   const reason: SheetChoiceReason = O.isSome(asked)
-    ? "chosenByPerson"
+    ? "ChosenByPerson"
     : A.isReadonlyArrayEmpty(visibleWithData)
-      ? "onlyHiddenSheetsHaveData"
+      ? "OnlyHiddenSheetsHaveData"
       : visibleWithData.length === 1
-        ? "onlySheetWithData"
-        : "mostData"
+        ? "OnlySheetWithData"
+        : "MostData"
   const read = yield* input.grid(index)
   const layout = yield* layoutSheet({ fileName: input.fileName, sheetName: O.some(sheet.name), grid: read.grid })
   const explanation = SheetChoiceReason.match(reason, {
-    chosenByPerson: () => "You chose this sheet.",
-    onlySheetWithData: () => "It is the only sheet with data.",
-    onlyHiddenSheetsHaveData: () => "Only hidden sheets have data; this one has the most.",
-    mostData: () =>
+    ChosenByPerson: () => "You chose this sheet.",
+    OnlySheetWithData: () => "It is the only sheet with data.",
+    OnlyHiddenSheetsHaveData: () => "Only hidden sheets have data; this one has the most.",
+    MostData: () =>
       `It has the most data (${plural(summary.rowCount, "row", "rows")}, ${plural(layout.columns.length, "column", "columns")}). ${others.length === 1 ? "Another sheet also has" : "Other sheets also have"} data: ${othersText}.`
   })
 

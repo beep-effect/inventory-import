@@ -133,12 +133,12 @@ export const rowCame: {
       onNone: (): RowCame => ({ outcome, reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) }),
       onSome: (why): RowCame =>
         ItemWriteSkipReason.match(why, {
-          changedSince: (): RowCame => ({
+          ChangedSince: (): RowCame => ({
             outcome: "NotImported",
             reason: changedAfterConfirm(sku),
             decidedBy: DecidedBy.cases.Nobody.make({})
           }),
-          alreadyThere: (): RowCame => ({
+          AlreadyThere: (): RowCame => ({
             outcome: "Already",
             reason: alreadyThere,
             decidedBy: DecidedBy.cases.Nobody.make({})

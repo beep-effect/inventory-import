@@ -72,9 +72,9 @@ const has: {
 )
 
 const open: {
-  (kind: "missing" | "category", field: Field): (row: ReviewedRow) => boolean
-  (row: ReviewedRow, kind: "missing" | "category", field: Field): boolean
-} = dual(3, (row: ReviewedRow, kind: "missing" | "category", field: Field): boolean =>
+  (kind: "Missing" | "Category", field: Field): (row: ReviewedRow) => boolean
+  (row: ReviewedRow, kind: "Missing" | "Category", field: Field): boolean
+} = dual(3, (row: ReviewedRow, kind: "Missing" | "Category", field: Field): boolean =>
   A.some(
     row.problems,
     (problem) => problem.kind === kind && O.contains(problem.field, field) && O.isNone(problem.proposal)
@@ -134,9 +134,9 @@ export const digest = (source: SuggestSource): SuggestDigest => {
   const rows = source.review.rows
   const nameless = A.filter(
     rows,
-    (row) => open(row, "missing", "name") && !isBlank(row.file.description) && !has(source, row, "name")
+    (row) => open(row, "Missing", "name") && !isBlank(row.file.description) && !has(source, row, "name")
   )
-  const uncategorised = A.filter(rows, (row) => open(row, "category", "category") && !has(source, row, "category"))
+  const uncategorised = A.filter(rows, (row) => open(row, "Category", "category") && !has(source, row, "category"))
   const unmatched = A.filter(
     source.review.mapping,
     (match) =>

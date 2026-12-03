@@ -1806,7 +1806,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       const saved = yield* client.imports.decide({ params, payload: waited(view) }).pipe(as("mem_dana"))
       // Two batches: the first found another save since its comparison, though the draft's revision had not moved.
       expect([first, MutableRef.get(sent), saved.decidedSince, saved.changed]).toEqual([
-        Decided.cases.saved.make({ revision: view.revision + 1, changed: true }),
+        Decided.cases.Saved.make({ revision: view.revision + 1, changed: true }),
         2,
         [],
         true

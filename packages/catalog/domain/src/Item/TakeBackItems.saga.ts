@@ -266,7 +266,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
             return {
               walked: O.exists(answered, (receipt) => RestoreItem.Outcome.is.Restored(receipt.reply.outcome))
                 ? Walked.cases.Restored.make({})
-                : Walked.cases.Kept.make({ detail: ItemKept.make({ row: step.row, why: "replacedChangedSince" }) }),
+                : Walked.cases.Kept.make({ detail: ItemKept.make({ row: step.row, why: "ReplacedChangedSince" }) }),
               receipt: answered
             }
           }
@@ -281,7 +281,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           return {
             walked: O.exists(answered, (receipt) => RemoveItem.Outcome.is.Removed(receipt.reply.outcome))
               ? Walked.cases.Removed.make({})
-              : Walked.cases.Kept.make({ detail: ItemKept.make({ row: step.row, why: "createdChangedSince" }) }),
+              : Walked.cases.Kept.make({ detail: ItemKept.make({ row: step.row, why: "CreatedChangedSince" }) }),
             receipt: answered
           }
         },
@@ -335,8 +335,8 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       const done = TakeBackWalk.make({
         removed: A.filter(walked, Walked.guards.Removed).length,
         restored: A.filter(walked, Walked.guards.Restored).length,
-        kept: A.filter(kept, ({ why }) => why === "createdChangedSince").length,
-        keptReplaced: A.filter(kept, ({ why }) => why === "replacedChangedSince").length,
+        kept: A.filter(kept, ({ why }) => why === "CreatedChangedSince").length,
+        keptReplaced: A.filter(kept, ({ why }) => why === "ReplacedChangedSince").length,
         keptRows: kept
       })
       // BRIDGE (host-18, catalog-22): the take-back's counts are D1's (the endpoint sent what D1 keeps), the walk's

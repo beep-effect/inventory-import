@@ -37,7 +37,7 @@ const acme = line({ name: "Acme", cost: "7" })
 
 /** What the reader says of the cell the popover writes from these lines: before this step, Save's own check. */
 const readerSaid = (lines: ReadonlyArray<VendorDraft.Encoded>): O.Option<string> =>
-  Read.$match({ ok: () => O.none<string>(), bad: ({ message }) => O.some(message) })(readVendors(vendorsCell(lines)))
+  Read.$match({ Ok: () => O.none<string>(), Bad: ({ message }) => O.some(message) })(readVendors(vendorsCell(lines)))
 
 const typed = (lines: ReadonlyArray<VendorDraft.Encoded>): VendorsValues => ({ vendors: lines })
 

@@ -137,8 +137,8 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   const allowance = yield* ModelAllowance
   const log = yield* AssistantLog
   const random = yield* SecureRandom.SecureRandom
-  if (!ModelAvailability.is.on(answerer.status)) {
-    return answerByRules({ request, why: ModelAvailability.is.off(answerer.status) ? turnedOff : noKey })
+  if (!ModelAvailability.is.On(answerer.status)) {
+    return answerByRules({ request, why: ModelAvailability.is.Off(answerer.status) ? turnedOff : noKey })
   }
   const catalog = yield* toJson(
     PromptCatalog.make({ table: request.table, searchable: request.searchable, columns: request.columns })

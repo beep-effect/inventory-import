@@ -583,7 +583,7 @@ describe("suggestions, over the twins", () => {
         answerer: Answerer.scripted({
           model: "twin/model",
           answers: [
-            ScriptedAnswer.cases.answer.make({
+            ScriptedAnswer.cases.Answer.make({
               value: { names: [{ rowNumber: 5, name: "Copper Sheet" }], categories: [], columns: [] }
             })
           ]
@@ -720,7 +720,7 @@ const sortChanges = [{ kind: "Sort", column: "name", direction: "Desc" }]
 const sortByName: unknown = { changes: sortChanges, cannot: "" }
 const asked = Ref.makeUnsafe(0)
 const Counting = Layer.sync(Answerer, () => {
-  const status: AnswererShape["status"] = "on"
+  const status: AnswererShape["status"] = "On"
   const ask: AnswererShape["ask"] = dual(
     2,
     Effect.fnUntraced(function* <Sc extends AnswerSchema>(
@@ -997,7 +997,7 @@ describe("the table assistant, over the twins", () => {
       catalogMemoryWith({
         answerer: Answerer.scripted({
           model: "twin/model",
-          answers: [ScriptedAnswer.cases.trouble.make({ trouble: "Busy", retryable: true })]
+          answers: [ScriptedAnswer.cases.Trouble.make({ trouble: "Busy", retryable: true })]
         }),
         calls: 1
       })
@@ -1040,8 +1040,8 @@ describe("the table assistant, over the twins", () => {
         answerer: Answerer.scripted({
           model: "twin/model",
           answers: [
-            ScriptedAnswer.cases.answer.make({ value: { changes: [], cannot: "That view has no stock column." } }),
-            ScriptedAnswer.cases.answer.make({ value: { changes: [], cannot: "" } })
+            ScriptedAnswer.cases.Answer.make({ value: { changes: [], cannot: "That view has no stock column." } }),
+            ScriptedAnswer.cases.Answer.make({ value: { changes: [], cannot: "" } })
           ]
         }),
         calls: 2

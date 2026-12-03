@@ -37,8 +37,8 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
       fileName: table.fileName,
       kind: table.kind,
       sheet: Match.valueTags(table.format, {
-        xlsx: (format) => O.some(format.chosen.name),
-        csv: () => O.none<string>()
+        Xlsx: (format) => O.some(format.chosen.name),
+        Csv: () => O.none<string>()
       }),
       headerRowNumber: table.headerRowNumber,
       columns: A.map(table.columns, (column) =>

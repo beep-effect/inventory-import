@@ -299,12 +299,12 @@ export const confirmOf = (
         Span.before(asked),
         Span.after((done) => ({ "import.result": done.kind })),
         Effect.tap((done) =>
-          Span.line(Confirmed.guards.confirmed(done) ? "Confirm wrote the import" : "Confirm wrote nothing", {
+          Span.line(Confirmed.guards.Confirmed(done) ? "Confirm wrote the import" : "Confirm wrote nothing", {
             ...asked,
             "import.result": done.kind
           })
         ),
-        Span.outcome((done) => !Confirmed.guards.confirmed(done))
+        Span.outcome((done) => !Confirmed.guards.Confirmed(done))
       )
     }
   )
@@ -359,16 +359,16 @@ export const confirmOf = (
         dropLists(lists)
       ])
       // Only the confirm's own row and the close answer one, and only when this batch confirmed the import.
-      if (A.some(answers, A.isReadonlyArrayNonEmpty)) return Confirmed.cases.confirmed.make({})
+      if (A.some(answers, A.isReadonlyArrayNonEmpty)) return Confirmed.cases.Confirmed.make({})
       // Nothing was written. Still open at another revision: the draft moved on. Still open at the revision the confirm
       // was made on: a stored item its judgement read changed (revisions only go up, so the draft never came back).
       const open = yield* run(openRevision(Scope.make({ org: audit.organizationId, id: write.draft })))
       return O.match(A.head(open), {
-        onNone: () => Confirmed.cases.closed.make({}),
+        onNone: () => Confirmed.cases.Closed.make({}),
         onSome: (row) =>
           row.revision === write.expected
-            ? Confirmed.cases.itemsChanged.make({})
-            : Confirmed.cases.moved.make({ revision: row.revision })
+            ? Confirmed.cases.ItemsChanged.make({})
+            : Confirmed.cases.Moved.make({ revision: row.revision })
       })
     },
     commitSpan<never>

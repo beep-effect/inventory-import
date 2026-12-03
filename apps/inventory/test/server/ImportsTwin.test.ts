@@ -444,7 +444,7 @@ it.effect(
     })
     // What the confirm said it would do is what was stored: the Result step's counts and the item rows.
     expect(once.said).toEqual({ created: 155, updated: 0, already: 0, notImported: 45 })
-    expect(once.result).toMatchObject({ kind: "written", ...once.said, takenBack: 0, rows: 200 })
+    expect(once.result).toMatchObject({ kind: "Written", ...once.said, takenBack: 0, rows: 200 })
     const storedFirst = yield* storedRows
     expect(A.countBy(storedFirst, (row) => row.importId === firstImport)).toBe(155)
 
@@ -460,7 +460,7 @@ it.effect(
       storedItems: stock
     })
     expect(twice.said).toEqual({ created: 1, updated: 0, already: 155, notImported: 44 })
-    expect(twice.result).toMatchObject({ kind: "written", ...twice.said, takenBack: 0, rows: 200 })
+    expect(twice.result).toMatchObject({ kind: "Written", ...twice.said, takenBack: 0, rows: 200 })
     const storedBoth = yield* storedRows
     expect([storedBoth.length, A.countBy(storedBoth, (row) => row.importId === secondImport)]).toEqual([156, 1])
 
@@ -480,7 +480,7 @@ it.effect(
       .ImportResultCounts({ importId: firstImport }, { atLeast: back.commits })
       .pipe(Effect.orDie)
     expect(afterBack).toMatchObject({
-      kind: "written",
+      kind: "Written",
       created: 0,
       already: 0,
       notImported: 45,

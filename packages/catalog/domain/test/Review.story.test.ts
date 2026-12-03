@@ -1062,7 +1062,7 @@ it.effect(
       restored: 0,
       kept: 1,
       keptReplaced: 0,
-      keptRows: [ItemKept.make({ row: RowId.make("row-12"), why: "createdChangedSince" })]
+      keptRows: [ItemKept.make({ row: RowId.make("row-12"), why: "CreatedChangedSince" })]
     }
     return story(
       Story.given(
@@ -1802,7 +1802,7 @@ it.effect("a confirm reads as being written, with no count and no row; another o
     Story.then(life, confirmed(1)),
     // Who is the name the member record holds when the confirm is stored (`EveryoneStillIn`'s), not the press's.
     Story.query(ImportResultCounts, { importId: id }, (read) => {
-      expect(ResultCounts.guards.writing(read) ? read.importedBy : read.kind).toBe("Member ana")
+      expect(ResultCounts.guards.Writing(read) ? read.importedBy : read.kind).toBe("Member ana")
     }),
     Story.query(ImportOutcomes, { importId: id }, (page) => {
       expect(page.entries).toEqual([])
