@@ -26,13 +26,14 @@ import { SessionView } from "@inventory/access-web/Session/values/SessionView.va
 import { StaleAnotherMember } from "@inventory/access-web/Session/values/StaleAnotherMember.value"
 import { StaleNoSession } from "@inventory/access-web/Session/values/StaleNoSession.value"
 import { StalePage } from "@inventory/access-web/Session/values/StalePage.value"
-import { ShownForm, SignInForm, SignInRefused, SignUpFieldRefused, SignUpForm } from "@inventory/access-web/SignInForm"
+import { organizationSlugCodecs } from "@inventory/access-web/SignIn/OrganizationSlug.browser"
+import { ShownForm } from "@inventory/access-web/SignIn/values/ShownForm.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { AddPersonForm } from "../../src/People/AddPerson.form.ts"
-import { organizationSlugCodecs } from "../../src/internal/organizationSlug.ts"
+import { SignInForm, SignInRefused, SignUpFieldRefused, SignUpForm } from "../../src/SignIn/SignIn.form.ts"
 
 // The names of the schemas and of the client's key as each was made before any file moved: a moved or split file keeps
 // the identity it had, so a log line, a JSON Schema document or a provided service reads the same after the move.

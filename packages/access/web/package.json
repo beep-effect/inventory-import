@@ -14,9 +14,7 @@
     "./*.runtime": "./src/*.runtime.ts",
     "./*.data": "./src/*.data.ts",
     "./*.value": "./src/*.value.ts",
-    "./*.browser": "./src/*.browser.ts",
-    "./SignIn": "./src/SignIn.screen.tsx",
-    "./SignInForm": "./src/SignIn.form.ts"
+    "./*.browser": "./src/*.browser.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json",
@@ -59,7 +57,8 @@
       "Access",
       "AuditEvents",
       "People",
-      "Session"
+      "Session",
+      "SignIn"
     ]
   }
 }

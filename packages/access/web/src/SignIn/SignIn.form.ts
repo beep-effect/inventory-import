@@ -22,31 +22,17 @@ import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { betterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
 
-import { accessForms } from "./Access/AccessForms.runtime.ts"
-import { withPageContext } from "./Access/PageContext.runtime.ts"
-import { refreshSession } from "./Session/Session.atoms.ts"
-import { authSentence } from "./internal/authWords.ts"
-import { $AccessWebId } from "./internal/identity.ts"
-import { organizationSlug } from "./internal/organizationSlug.ts"
+import { accessForms } from "../Access/AccessForms.runtime.ts"
+import { withPageContext } from "../Access/PageContext.runtime.ts"
+import { refreshSession } from "../Session/Session.atoms.ts"
+import { $AccessWebId } from "../internal/identity.ts"
+import { organizationSlug } from "./OrganizationSlug.browser.ts"
+import { authSentence } from "./SignIn.rules.ts"
 
 const $I = $AccessWebId.create("SignIn")
-
-/** The sign-in page's two forms: signing in, or making an account. */
-export const ShownForm = LiteralKit(["sign-in", "sign-up"]).pipe(
-  $I.annoteSchema("ShownForm", { description: "Which of the sign-in page's two forms is shown" })
-)
-
-/** One of the page's two forms. */
-export type ShownForm = typeof ShownForm.Type
-
-/** `ShownForm` as written. */
-export declare namespace ShownForm {
-  export type Encoded = "sign-in" | "sign-up"
-}
 
 /** What the name box says when it is empty. */
 export const nameMissing = "Give your name."

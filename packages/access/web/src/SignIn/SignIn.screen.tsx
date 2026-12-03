@@ -9,84 +9,31 @@
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-
-import * as React from "react"
-
-import { betterAuthClient } from "@beep/better-auth/Client"
-import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
-import type { Pressable } from "@inventory/form/Form.rules"
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@inventory/ui/components/field"
-import { Input } from "@inventory/ui/components/input"
+import { Field, FieldGroup } from "@inventory/ui/components/field"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { Spinner } from "@inventory/ui/components/spinner"
 
-import { roleWords } from "./Access.data.ts"
-import { reportFormPress } from "./Access/AccessForms.runtime.ts"
-import { withPageContext } from "./Access/PageContext.runtime.ts"
-import { ShownForm, shortestPassword, signInForm, signUpForm } from "./SignIn.form.ts"
-import { authSentence } from "./internal/authWords.ts"
-import { createOrganization } from "./internal/firstOrganization.ts"
+import { accountPressed, formPressed, preloadAuth, shownForm } from "./SignIn.atoms.ts"
+import { shortestPassword, signInForm, signUpForm } from "./SignIn.form.ts"
+import { membershipsOf } from "./SignIn.rules.ts"
+import { ShownForm } from "./values/ShownForm.value.ts"
 
-/** Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. */
-const preloadAuth = Atom.fn((_: void) =>
-  withPageContext(
-    betterAuthClient.preload.pipe(Effect.catchDefect(() => Effect.logDebug("Better Auth preload failed")))
-  )
-)
-
-/** Where the account belongs, and as what: one line per organization ("Admin, Example Works (test)"). */
-const membershipsOf = (account: TestAccount) =>
-  A.map(account.memberships, (membership) => `${roleWords[membership.role]}, ${membership.organizationName}`)
-
-/** Which of the page's two forms is shown. */
-const shownForm = Atom.make<ShownForm>("sign-in")
-
-/**
- * The test account whose one-click sign-in was pressed last, so its button, and no other, shows that it is working;
- * none once the form's own button is pressed.
- */
-const accountPressed = Atom.make<O.Option<string>>(O.none())
-
-const pressSignIn = reportFormPress("The sign-in form stopped before it was sent")
-
-/**
- * TanStack checks the boxes before handing what was typed to the form's own submit. The atom is handed the form, not a
- * function: a setter given a function calls it as an updater and passes its result on, so the press would arrive as
- * TanStack's promise and fail every time.
- */
-const formPressed = Atom.fn((form: Pressable) => withPageContext(pressSignIn(() => form.handleSubmit())))
-
-const organizationName = Atom.make("")
-
-/**
- * What to say under the form after a refusal, while nothing is on its way: Better Auth's own sentence, or a general one
- * for a failure that is not a refusal.
- */
-const refusalOf = (result: AsyncResult.AsyncResult<void, BetterAuthRefused>): O.Option<string> =>
-  !AsyncResult.isFailure(result) || result.waiting
-    ? O.none()
-    : result.pipe(
-        AsyncResult.error,
-        O.match({ onNone: () => "Something went wrong. Try again.", onSome: authSentence }),
-        O.some
-      )
+/** What the page takes: what the server offers on it (test accounts, sign-up), once known. */
+export type SignInProps = { readonly features: O.Option<SignInFeatures> }
 
 /**
  * The first screen when nobody is signed in: the test accounts in one click, sign in, or create an account. A good
  * sign-in or sign-up asks who is signed in again (`SignIn.form.ts`), and the app follows the answer.
  */
-export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
+export function SignIn(props: SignInProps) {
   const [current, setShown] = useAtom(shownForm)
   const signInBoxes = signInForm.useForm({ initial: {}, problems: noProblems })
   const signUpBoxes = signUpForm.useForm({ initial: {}, problems: noProblems })
@@ -319,56 +266,5 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
         )
       })}
     </div>
-  )
-}
-
-/** Signed in, but in no organization yet (an account whose organization was not created): create one. */
-export function CreateOrganization(props: { readonly onCreated: () => void; readonly onSignOut: () => void }) {
-  const id = React.useId()
-  const [name, setName] = useAtom(organizationName)
-  const result = useAtomValue(createOrganization)
-  const create = useAtomSet(createOrganization)
-  const refused = refusalOf(result)
-  return (
-    <Card className="mx-auto w-full max-w-sm">
-      <CardHeader>
-        <CardTitle>
-          <h1 className="text-xl font-semibold tracking-tight">Create your organization</h1>
-        </CardTitle>
-        <CardDescription>You will be its admin. Everything you add belongs to it.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            create({ name, onCreated: props.onCreated })
-          }}
-        >
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor={`${id}-organization`}>Organization name</FieldLabel>
-              <Input
-                id={`${id}-organization`}
-                autoComplete="organization"
-                required
-                maxLength={100}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </Field>
-            {O.match(refused, { onNone: () => null, onSome: (message) => <FieldError>{message}</FieldError> })}
-            <Field>
-              <Button type="submit" disabled={result.waiting}>
-                {result.waiting && <Spinner />}
-                Create organization
-              </Button>
-              <Button type="button" variant="ghost" onClick={props.onSignOut}>
-                Sign out
-              </Button>
-            </Field>
-          </FieldGroup>
-        </form>
-      </CardContent>
-    </Card>
   )
 }

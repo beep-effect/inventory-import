@@ -48,6 +48,7 @@ import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { BetterAuthRefused, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
+import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { SignInFeatures, SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
@@ -55,7 +56,19 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 /** Problems said on boxes, none of the form. */
 import { reportFormPress, submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { withPageContext } from "@inventory/access-web/Access/PageContext.runtime"
-import { CreateOrganization, SignIn } from "@inventory/access-web/SignIn"
+import { CreateOrganization } from "@inventory/access-web/SignIn/CreateOrganization.screen"
+import { organizationSlugCodecs, slugFor } from "@inventory/access-web/SignIn/OrganizationSlug.browser"
+import { createOrganization } from "@inventory/access-web/SignIn/SignIn.atoms"
+import { SignIn } from "@inventory/access-web/SignIn/SignIn.screen"
+import { plainSentence } from "@inventory/form/Form.rules"
+import { drawnIn } from "@inventory/form/FormFocus.browser"
+import { Problems, noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
+import { Invariant } from "@inventory/kernel/Invariant"
+import { DisplayName } from "@inventory/kernel/Text"
+import * as Buttons from "@inventory/ui/components/button"
+import * as Cards from "@inventory/ui/components/card"
+import * as Inputs from "@inventory/ui/components/input"
+
 import {
   RefusedBox,
   SignInForm,
@@ -69,20 +82,9 @@ import {
   passwordShort,
   signInForm,
   signUpForm
-} from "@inventory/access-web/SignInForm"
-import { plainSentence } from "@inventory/form/Form.rules"
-import { drawnIn } from "@inventory/form/FormFocus.browser"
-import { Problems, noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
-import { Invariant } from "@inventory/kernel/Invariant"
-import { DisplayName } from "@inventory/kernel/Text"
-import * as Buttons from "@inventory/ui/components/button"
-import * as Cards from "@inventory/ui/components/card"
-import * as Inputs from "@inventory/ui/components/input"
-
-import { createOrganization } from "../src/internal/firstOrganization.ts"
-import { $AccessWebId } from "../src/internal/identity.ts"
-import { organizationSlugCodecs, slugFor } from "../src/internal/organizationSlug.ts"
-import { makeRegistry, mount } from "./Fixtures.ts"
+} from "../../src/SignIn/SignIn.form.ts"
+import { $AccessWebId } from "../../src/internal/identity.ts"
+import { makeRegistry, mount } from "../Fixtures.ts"
 
 const $I = $AccessWebId.create("SignInTest")
 
@@ -841,7 +843,10 @@ it.effect(
       TestAccount.make({
         name: DisplayName.make("Marcus"),
         email: AccountEmail.make("marcus@example.test"),
-        memberships: []
+        memberships: [
+          Membership.make({ organizationName: DisplayName.make("Example Works (test)"), role: "admin" }),
+          Membership.make({ organizationName: DisplayName.make("North Line (test)"), role: "viewer" })
+        ]
       })
     ]
     const features = SignInFeatures.make({
@@ -868,6 +873,9 @@ it.effect(
     const signUp = draw()
     expect(signUp).toContain(">Create an account</h1>")
     expect(signUp).toContain(" as Marcus</span>")
+    // Each account says where it belongs and as what, one line an organization.
+    expect(signUp).toContain(">Admin, Example Works (test)<")
+    expect(signUp).toContain(">Viewer, North Line (test)<")
     const testButtons = A.filter(button.mock.calls, ([props]) => props.variant === "outline" && props.size === "sm")
     expect(testButtons).toHaveLength(2)
     const second = A.get(testButtons, 1)
@@ -1087,6 +1095,7 @@ it.effect.each(["success", "refusal"])(
     const registry = yield* makeRegistry()
     yield* AtomRegistry.mount(registry, createOrganization)
     const onCreated = vi.fn()
+    const onSignOut = vi.fn()
     const name = "North Line"
     const card = vi.spyOn(Cards, "CardContent")
     const input = vi.spyOn(Inputs, "Input")
@@ -1100,7 +1109,7 @@ it.effect.each(["success", "refusal"])(
     )
     const draw = () => {
       button.mockClear()
-      return drawOn(registry)(React.createElement(CreateOrganization, { onCreated, onSignOut: vi.fn() }))
+      return drawOn(registry)(React.createElement(CreateOrganization, { onCreated, onSignOut }))
     }
     draw()
     const change = input.mock.lastCall?.[0].onChange
@@ -1141,6 +1150,15 @@ it.effect.each(["success", "refusal"])(
     }
     expect(onCreated).toHaveBeenCalledTimes(outcome === "success" ? 1 : 0)
     expect(A.filter(spans, (name) => name === "SignIn.createOrganization")).toHaveLength(1)
+    // Sign out, beside the button, signs out and creates nothing.
+    draw()
+    const signOutButton = A.findFirst(button.mock.calls, ([props]) => props.children === "Sign out")
+    assert(O.isSome(signOutButton), "Sign out is offered")
+    const signOut = signOutButton.value[0].onClick
+    assertDefined(signOut)
+    Reflect.apply(signOut, undefined, [])
+    expect(onSignOut).toHaveBeenCalledTimes(1)
+    expect(onCreated).toHaveBeenCalledTimes(outcome === "success" ? 1 : 0)
   })
 )
 

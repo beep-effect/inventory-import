@@ -241,6 +241,48 @@ true of main today; what the last builder compares is that each of these stays w
    Run after the part: the 15 laws, access-web's type-check, lint (both profiles) and tests (196), the app's tests
    under `test/web` (89), the CLI's `UiComponents.test.ts`, `fallow architecture --cycles` (no cycle),
    `check:changed`.
+6. **SignIn/.** Git renames: `SignIn.screen.tsx` is `SignIn/SignIn.screen.tsx` (R070), `SignIn.form.ts` is
+   `SignIn/SignIn.form.ts` (R093), `internal/organizationSlug.ts` is `SignIn/OrganizationSlug.browser.ts` (R098; its
+   identity import `../internal/identity.ts`, `create("OrganizationSlug")` unchanged), and the test is
+   `test/SignIn/SignIn.form.test.ts` (R099). `internal/authWords.ts` went into `SignIn/SignIn.rules.ts` and
+   `internal/firstOrganization.ts` into `SignIn/SignIn.atoms.ts`; git counts both a deletion. Where each piece went:
+   - `SignIn/SignIn.screen.tsx`: `SignIn`, its props now `SignInProps` (`{ readonly features:
+     O.Option<SignInFeatures> }`).
+   - `SignIn/CreateOrganization.screen.tsx`: `CreateOrganization`, with `CreateOrganizationProps`
+     (`{ readonly onCreated: () => void; readonly onSignOut: () => void }`). It fills the content area, so a screen.
+   - `SignIn/SignIn.atoms.ts`: `preloadAuth`, `shownForm`, `accountPressed`, `formPressed` and `organizationName`,
+     now exported (the two screens are two files), and `createOrganization` from `firstOrganization.ts`;
+     `pressSignIn` and `createFirstOrganization` private, as before.
+   - `SignIn/SignIn.rules.ts`: `authSentence` (from `authWords.ts`), `refusalOf` and `membershipsOf`, both now exported.
+   - `SignIn/values/ShownForm.value.ts`: `ShownForm` with its `Encoded`, under `create("SignIn")`, so its identifier
+     is unchanged (part 0's pin). The form no longer holds it, and no longer imports `LiteralKit`.
+
+   The `./SignIn` and `./SignInForm` keys went, so access-web's keys are `./package.json` and the nine pattern keys
+   alone; `beep.modules` lists all five modules. Readers rewritten: the app's `SignedIn.component.tsx` (one line became
+   two, `SignIn/CreateOrganization.screen` and `SignIn/SignIn.screen`, both still static, as the first download had
+   them); `SignIn.form.test.ts` (the screens, `SignIn/SignIn.atoms` and `SignIn/OrganizationSlug.browser` by key, the
+   form by relative path, the form kind being closed) and `Schemas.property.test.ts` (`ShownForm` and
+   `organizationSlugCodecs` by key, the four form schemas by relative path). `internal/` now holds `identity.ts` alone.
+
+   Lines fallen: atom-builds 6 (`SignIn.screen.tsx` 5, `internal/firstOrganization.ts` 1; 6 to 0); block-files 3
+   (`authWords`, `firstOrganization`, `organizationSlug`; 3 to 0); component-names 1 (`CreateOrganization`; 1 to 0);
+   module-folders 3 (the screen, the form and the test; 3 to 0); pattern-keys 2 (2 to 0); props-types 2 (2 to 0); words
+   1 (`authWords.ts`; 1 to 0). The seven emptied ledger files are deleted (`atom-builds`, `block-files`,
+   `component-names`, `module-folders`, `pattern-keys`, `props-types`, `words`; `fast-refresh` went in part 3), and
+   nothing in the repository names them. Moved with the rename: literal-aliases `test/SignIn/SignIn.form.test.ts` 1.
+   Carried in `defaults-baseline.json`, by hand: `internal/authWords.ts` `[1, 0, 0, 0]` is `SignIn/SignIn.rules.ts`
+   `{ "held": [1, 0, 0, 0], "from": ["packages/access/web/src/internal/authWords.ts"] }` (`authSentence`'s `O.match`);
+   `refusalOf`'s piped `O.match` is not counted, as the critic found.
+
+   Proven by breaking once. `ShownForm`'s first value `sign-up` in `shownForm`: 6 failed; `createFirstOrganization`
+   not calling `onCreated`: 1 failed; the 429 sentence changed: 2 failed. Three were not tested, so
+   `SignIn.form.test.ts` gained lines: a test account with two organizations now reads "Admin, Example Works (test)"
+   and "Viewer, North Line (test)" (with `in` for the comma, 1 failed), and Sign out on the page that creates an
+   organization calls `onSignOut` and creates nothing (wired to `onCreated`, 2 failed). The refusal under that page was
+   tested already: `refusalOf` answering at once, 1 failed.
+
+   Run after the part: the laws (16), access-web's type-check, lint (both profiles) and tests (196), the app's
+   type-check and tests under `test/web` (89), `fallow architecture --cycles` (no cycle), `check:changed`.
 
 ## Not checked, and what differs from the plan (parts 0 to 4)
 

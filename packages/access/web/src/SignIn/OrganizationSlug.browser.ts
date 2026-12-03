@@ -18,7 +18,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { $AccessWebId } from "./identity.ts"
+import { $AccessWebId } from "../internal/identity.ts"
 
 const $I = $AccessWebId.create("OrganizationSlug")
 
