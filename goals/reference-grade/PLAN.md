@@ -209,7 +209,7 @@ The rule is SF-11 of [schema-first.md](../../docs/standards/schema-first.md): a 
 decoded or proved, and the unchecked constructor stays only inside a schema's decode, Benjamin's choice of 2026-12-01
 of where the law draws that line
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-an-unchecked-constructor-stays-only-inside-a-schemas-decode.md)).
-`bun run unchecked:check` reads every property named `disableChecks` in code under `apps/` and `packages/` that is not
+`bun run beep laws unchecked` reads every property named `disableChecks` in code under `apps/` and `packages/` that is not
 a test, from the syntax tree, and refuses each outside the `decode` of `S.decodeTo`, `S.decode` or a
 `SchemaTransformation`.
 
@@ -272,7 +272,7 @@ named at its place, the error caught by its tag and answered with `Effect.die(In
 The standard is [errors.md](../../docs/standards/errors.md), "A failure is a defect only where right code or a good
 deploy rules it out".
 
-`bun run or-die:check` refuses `Effect.orDie` and `Effect.orDieWith` in code under `apps/` and `packages/` that is not a
+`bun run beep laws or-die` refuses `Effect.orDie` and `Effect.orDieWith` in code under `apps/` and `packages/` that is not a
 test, read from the syntax tree. Its ledger landed with the places of 2026-12-01, 158 in 56 files:
 
 | Package | Files | Places |
@@ -421,12 +421,12 @@ Emptied so far:
 - `catalog/web`, 7 places, all in `Upload.atoms.ts`, and `read.ts`'s one `Effect.die`: each named with the kernel's
   `Invariant`, and seen on screen ([its note](history/2026-12-03-step-6-catalog-web.md)).
 
-Nothing is left: no package holds a `ledgers/or-die.json`, so `bun run or-die:check` refuses every `Effect.orDie` and
+Nothing is left: no package holds a `ledgers/or-die.json`, so `bun run beep laws or-die` refuses every `Effect.orDie` and
 `Effect.orDieWith` in code under `apps/` and `packages/` that is not a test.
 
 ## Step 7, checks turned off
 
-`bun run silenced:check` (`beep laws silenced`) refuses every comment that turns a linter's rule off (`oxlint-disable`
+`bun run beep laws silenced` refuses every comment that turns a linter's rule off (`oxlint-disable`
 or `eslint-disable`) or the compiler's (`@ts-ignore`, `@ts-nocheck`) in code under `apps/` and `packages/`, tests
 included; `@ts-expect-error` passes, as a test of the types. The one folder it leaves out, by name, is the components
 copied into `packages/foundation/ui-system/ui/src/components/` (its 20 comments stay as their registry wrote them).

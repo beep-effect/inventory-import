@@ -25,6 +25,7 @@ import type { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/Confirm
 import type { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import type { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
+import type { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -80,7 +81,13 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3>(host: {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
   readonly catalogStores: Layer.Layer<
-    DraftStore | ItemRowStore | ConfirmPlanStore | HeldItems | ImportBatchStore | ImportResultStore,
+    | DraftStore
+    | ItemRowStore
+    | ConfirmPlanStore
+    | HeldItems
+    | ImportBatchStore
+    | ImportResultStore
+    | TakeBackPreviewStore,
     E3,
     R3
   >
@@ -127,7 +134,13 @@ export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
   readonly catalogStores: Layer.Layer<
-    DraftStore | ItemRowStore | ConfirmPlanStore | HeldItems | ImportBatchStore | ImportResultStore,
+    | DraftStore
+    | ItemRowStore
+    | ConfirmPlanStore
+    | HeldItems
+    | ImportBatchStore
+    | ImportResultStore
+    | TakeBackPreviewStore,
     E4,
     R4
   >

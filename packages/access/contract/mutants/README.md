@@ -56,6 +56,6 @@ bun run beep mutants packages/access/contract --all --jobs 2
 ```
 
 From this folder the same is `beep-cli mutants . --sample` (the `mutants:sample` script) and `beep-cli mutants . --all`
-(`mutants`). The sample is in `bun run proofs` (`check proofs` runs every package's `mutants:sample` through turbo),
-and all of them are in `bun run proofs:nightly`. The nightly workflow (`.github/workflows/proofs-nightly.yml`) runs the
+(`mutants`). The sample is in `bun run beep check proofs` (`check proofs` runs every package's `mutants:sample` through turbo),
+and all of them are in `bun run beep check proofs --nightly`. The nightly workflow (`.github/workflows/proofs-nightly.yml`) runs the
 mutants of the two domain packages only: these have no job there yet.

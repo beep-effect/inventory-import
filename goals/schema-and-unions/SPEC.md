@@ -188,7 +188,7 @@ The other clusters, and the 173 places in none, are in the census files' Cluster
 
 - [ ] **The standards say it.** `docs/standards/schema-first.md` has SF-6's split and names `unions:check` as its
       check. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and
-      `docs/commands.md` name the law: `bun run docs:check`.
+      `docs/commands.md` name the law: `bun run beep docs check`.
 - [ ] **The law refuses each case.** `packages/tooling/tool/cli/test/Unions.test.ts` refuses a `switch`, a
       discriminator of a known union compared with `===`, and an `S.Union` of structs with no `S.toTaggedUnion`. It
       passes a union of scalars, a `.match` and a `Data.taggedEnum`'s `$match`.

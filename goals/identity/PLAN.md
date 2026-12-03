@@ -201,7 +201,7 @@ no `identity.ts`.
   `docs/standards/internals.md`, `imports.md`, `new-packages.md`, `docs/architecture.md` and
   `docs/upstream-internals-of-the-vendored-packages.md` are brought in line.
 - The scratchpad experiment is removed (Benjamin, 2026-12-03: "Once we've completed the goals. Lets remember to
-  remove the scratchpad experiment."): `bun run scratch:graduate identity --to <the package's Identity.ts>
+  remove the scratchpad experiment."): `bun run beep scratch graduate identity --to <the package's Identity.ts>
   --learned "<one line>"` deletes `scratchpad/experiments/identity/` and leaves its line in `scratchpad/LOG.md`.
   What of `law/`, `law-fix/` and `rewrites/` is worth keeping has moved into a package before then; the rest goes
   with the folder.

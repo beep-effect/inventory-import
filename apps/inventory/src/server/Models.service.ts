@@ -74,6 +74,7 @@ import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { StageUploadShape } from "@inventory/catalog-domain/Import/StageUpload.port"
 import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
+import type { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import {
   ConfirmPlanExpired,
   NotWhatWasShown,
@@ -277,7 +278,13 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
   static readonly inMemoryOn = <A, E, R, E2, R2>(host: {
     readonly platform: Layer.Layer<A, E, R>
     readonly catalogStores: Layer.Layer<
-      DraftStore | ItemRowStore | ConfirmPlanStore | HeldItems | ImportBatchStore | ImportResultStore,
+      | DraftStore
+      | ItemRowStore
+      | ConfirmPlanStore
+      | HeldItems
+      | ImportBatchStore
+      | ImportResultStore
+      | TakeBackPreviewStore,
       E2,
       R2
     >

@@ -8,6 +8,7 @@
   },
   "exports": {
     "./package.json": "./package.json",
+    "./Email": "./src/Email.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
     "./SchemaUtils": "./src/SchemaUtils/index.ts",
@@ -23,6 +24,12 @@
     "./Wire": "./src/Wire.schema.ts"
   },
   "files": [
+    {
+      "path": "src/Email.ts",
+      "sourceSha256": "0c1f7fd218e5b2505200936d6b5cca63d76507ec35f671f149dbafebc4f4a71f",
+      "sha256": "0c1f7fd218e5b2505200936d6b5cca63d76507ec35f671f149dbafebc4f4a71f",
+      "rewrites": []
+    },
     {
       "path": "src/LiteralKit/LiteralKit.errors.ts",
       "sourceSha256": "3cd64138419f7bc06abc42222af7a487be153977ceeb1ffe98805df767a634e4",
@@ -154,6 +161,20 @@
       "sourceSha256": "7a11a7883a278d7c299bec5fe5ad8176517312953ec42019c2bb8e8c6f3f4598",
       "sha256": "7a11a7883a278d7c299bec5fe5ad8176517312953ec42019c2bb8e8c6f3f4598",
       "rewrites": []
+    },
+    {
+      "path": "src/internal/email.ts",
+      "sourceSha256": "9398b538bed18a93c6c47221ba0fb0cc9fee59c2ea88d3221713fa91a0d2d7b3",
+      "sha256": "9398b538bed18a93c6c47221ba0fb0cc9fee59c2ea88d3221713fa91a0d2d7b3",
+      "rewrites": []
+    },
+    {
+      "path": "test/Email.test.ts",
+      "sourceSha256": "f3dc419e7e8be16149dba3db23cd7c7310c0ec73f32734678d52753bb379479f",
+      "sha256": "83a5d2b7b37bb012d9bf5edcb207e785c8b44b4e0d713f97e938e975308c1352",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest"
+      ]
     },
     {
       "path": "test/LiteralKit.test.ts",
