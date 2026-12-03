@@ -165,10 +165,10 @@ describe("gapsIn", () => {
     ]
     const gaps = gapsIn({ releases: [release], blocks })
     expect(A.map(gaps, ({ missing, at }) => [missing, at])).toStrictEqual([
-      ["no-name", "Verify"],
-      ["no-name", "Decision.evolve"],
-      ["no-module", "@alchemy.run/domain/Saga"],
-      ["no-module", "@alchemy.run/domain/internal"]
+      ["NoName", "Verify"],
+      ["NoName", "Decision.evolve"],
+      ["NoModule", "@alchemy.run/domain/Saga"],
+      ["NoModule", "@alchemy.run/domain/internal"]
     ])
     expect(A.map(gaps, gapLine)).toStrictEqual([
       "  not held: @alchemy.run/domain Verify: it has no Verify (a.ts)",

@@ -15,6 +15,7 @@ import * as S from "effect/Schema"
 import * as HttpClientError from "effect/http/HttpClientError"
 
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { Shipped } from "@beep/locale/LocaleTag"
 
 import { SessionState, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -69,7 +70,7 @@ let setup: SessionSetup = { sessionPath: "/api/v1/identity/session", onSignedIn:
 export const configureSession = (options: SessionSetup): void => {
   setup = options
   // Someone was signed in here last time, so they most likely still are: the app's first screen is asked for now,
-  // beside the session (which index.html preloads), instead of after its answer.
+  // beside the first session request, before its answer.
   if (wasSignedIn()) options.onSignedIn()
 }
 
@@ -150,30 +151,33 @@ const readSessionBody = (body: ReadableStream<Uint8Array>): Effect.Effect<string
  * One GET of the session, decoded; remembers whether someone is signed in. Outside this file, for `Session.atoms.ts`
  * only.
  */
-// index.html preloads this address, so the answer is usually on its way before this code runs.
-export const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.suspend(() => {
-  const reader = startDecoder()
-  return request(setup.sessionPath, { credentials: "same-origin" }).pipe(
-    Effect.flatMap((response) => {
-      if (response.ok) {
-        return O.match(O.fromNullOr(response.body), { onNone: () => Effect.succeed(""), onSome: readSessionBody })
-      }
-      const cancel = O.match(O.fromNullOr(response.body), {
-        onNone: () => Effect.void,
-        onSome: (body) =>
-          cancelled({
-            cancel: Effect.tryPromise({ try: () => body.cancel(), catch: sessionFailure }),
-            message: "The unreadable session response body could not be cancelled in time"
-          })
-      })
-      return cancel.pipe(Effect.andThen(Effect.fail(SessionUnreadable.make({}))))
-    }),
-    Effect.flatMap((text) =>
-      Effect.flatMap(Fiber.join(reader), ({ decodeSession }) => Effect.mapError(decodeSession(text), sessionFailure))
-    ),
-    Effect.tap((answer) => Effect.sync(() => rememberSignedIn(!SessionState.guards["signed-out"](answer))))
-  )
-})
+export const askSession = (received: (language: Shipped) => void): Effect.Effect<SessionState, SessionFailure> =>
+  Effect.suspend(() => {
+    const reader = startDecoder()
+    // Match the HTML fetch preload, including same-origin credentials and no application headers.
+    return request(setup.sessionPath, { credentials: "same-origin" }).pipe(
+      Effect.flatMap((response) => {
+        if (response.ok) {
+          const language = S.decodeUnknownOption(Shipped)(response.headers.get("content-language"))
+          O.map(language, received)
+          return O.match(O.fromNullOr(response.body), { onNone: () => Effect.succeed(""), onSome: readSessionBody })
+        }
+        const cancel = O.match(O.fromNullOr(response.body), {
+          onNone: () => Effect.void,
+          onSome: (body) =>
+            cancelled({
+              cancel: Effect.tryPromise({ try: () => body.cancel(), catch: sessionFailure }),
+              message: "The unreadable session response body could not be cancelled in time"
+            })
+        })
+        return cancel.pipe(Effect.andThen(Effect.fail(SessionUnreadable.make({}))))
+      }),
+      Effect.flatMap((text) =>
+        Effect.flatMap(Fiber.join(reader), ({ decodeSession }) => Effect.mapError(decodeSession(text), sessionFailure))
+      ),
+      Effect.tap((answer) => Effect.sync(() => rememberSignedIn(!SessionState.guards.SignedOut(answer))))
+    )
+  })
 
 /**
  * The answer is this page's: starts or drops the first screen, and takes the person back to where their session ended.
@@ -181,7 +185,7 @@ export const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.su
  */
 export const settled = (answer: SessionState): void => {
   // Not signed in: whatever the hint asked for was asked for the wrong person, and no screen may take it.
-  if (!SessionState.guards.ready(answer)) return forgetEarly()
+  if (!SessionState.guards.Ready(answer)) return forgetEarly()
   O.map(takeEnded(actorOfSession(answer)), (at) => navigate(at, { replace: true }))
   // Signed in: the workspace's code and the first screen's data, if the hint did not start them.
   setup.onSignedIn()

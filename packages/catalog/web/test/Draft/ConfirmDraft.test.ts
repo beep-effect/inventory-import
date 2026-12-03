@@ -31,22 +31,23 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack, AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
-import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
+import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import {
-  confirmHeldBack,
-  confirmingImport,
-  draftEvents,
-  draftOf,
-  followDraft,
-  reviewLocal,
-  shownDecisions
-} from "@inventory/catalog-web/ReviewDraft.atoms"
+  confirmHeldBackOf,
+  confirmingImportOf,
+  draftEventsOf,
+  followDraftOf,
+  reviewLocalOf,
+  shownDecisionsOf
+} from "@inventory/catalog-web/Review/ReviewDraft.atoms"
 import { settle, testTime } from "@inventory/client/TestWorld"
 
 import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
@@ -137,11 +138,11 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
   }).pipe(
     Effect.map((registry) => {
       const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
-      registry.set(importView(id), atRevision({ revision: 10, decisions: { "row-7": kept } }))
-      registry.mount(importViewShown(id))
-      registry.mount(reviewLocal(id))
-      registry.mount(followDraft(id))
-      const happened = (event: DraftEvent) => registry.set(draftEvents(id), event)
+      registry.set(importViewOf(id), atRevision({ revision: 10, decisions: { "row-7": kept } }))
+      registry.mount(importViewShownOf(id))
+      registry.mount(reviewLocalOf(id))
+      registry.mount(followDraftOf(id))
+      const happened = (event: DraftState.Message) => registry.set(draftEventsOf(id), event)
       return {
         registry,
         atRevision,
@@ -153,18 +154,19 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
           A.map(confirms, ({ payload: { revision, madeOn, set, clear } }) => ({ revision, madeOn, set, clear })),
         pressed: () => A.map(confirms, ({ payload: { commandId, seen, shown } }) => ({ commandId, seen, shown })),
         keptAlive: () => A.map(confirms, (confirm) => confirm.keptAlive),
-        decide: (rowId: string) => happened(DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
-        press: () => happened(DraftEvent.cases.ConfirmPressed.make({})),
-        confirming: () => registry.get(confirmingImport(id)),
-        heldBack: () => registry.get(confirmHeldBack(id)),
+        decide: (rowId: string) =>
+          happened(DraftState.Message.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
+        press: () => happened(DraftState.Message.cases.ConfirmPressed.make({})),
+        confirming: () => registry.get(confirmingImportOf(id)),
+        heldBack: () => registry.get(confirmHeldBackOf(id)),
         shown: () => {
-          const expectedSome1 = registry.get(shownDecisions(id))
-          assertTrue(O.isSome(expectedSome1), "expected registry.get(shownDecisions(id))")
+          const expectedSome1 = registry.get(shownDecisionsOf(id))
+          assertTrue(O.isSome(expectedSome1), "expected registry.get(shownDecisionsOf(id))")
           return expectedSome1.value
         },
         held: () => {
-          const expectedSome2 = registry.get(importView(id)).pipe(AsyncResult.value)
-          assertTrue(O.isSome(expectedSome2), "expected registry.get(importView(id)).pipe(AsyncResult.value)")
+          const expectedSome2 = registry.get(importViewOf(id)).pipe(AsyncResult.value)
+          assertTrue(O.isSome(expectedSome2), "expected registry.get(importViewOf(id)).pipe(AsyncResult.value)")
           return expectedSome2.value
         },
         draft: () => registry.get(draftOf(id))
@@ -218,8 +220,10 @@ describe("a confirm", () => {
       // 2,000 rows left out, and their save fails: they wait, and ride with the confirm, far over the 32 KiB kept.
       const rows = A.map(A.range(1, 2000), (n) => `row-${n}`)
       t.registry.set(
-        draftEvents(id),
-        DraftEvent.cases.Decided.make({ changes: R.fromEntries(A.map(rows, (row) => [row, O.some(out)] as const)) })
+        draftEventsOf(id),
+        DraftState.Message.cases.Decided.make({
+          changes: R.fromEntries(A.map(rows, (row) => [row, O.some(out)] as const))
+        })
       )
       yield* settle
       for (const save of t.saves) yield* Deferred.fail(save.answer, HttpApiError.InternalServerErrorProblem.make({}))
@@ -247,7 +251,7 @@ describe("a confirm", () => {
       assertTrue(O.isSome(requiredEntry2), "expected t.confirms[0]")
       yield* Deferred.fail(
         requiredEntry2.value.answer,
-        DraftMoved.make({ reason: "Someone else changed this import.", revision: 11 })
+        DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), revision: 11 })
       )
       yield* settle
       // Nothing was imported and the screen says so above the review, not in a toast that goes away; the button
@@ -288,15 +292,15 @@ describe("a confirm", () => {
           takenBack: 0,
           fixed: { rows: 0, cells: 0 },
           rows: A.map([1, 2, 3], (rowNumber) =>
-            RowOutcome.cases.created.make({ rowNumber, part: O.none(), sku: `SKU-${rowNumber}`, name: "Bolt" })
+            RowOutcome.cases.Created.make({ rowNumber, part: O.none(), sku: `SKU-${rowNumber}`, name: "Bolt" })
           )
         })
       )
       const requiredEntry3 = A.get(t.confirms, 1)
       assertTrue(O.isSome(requiredEntry3), "expected t.confirms[1]")
-      yield* Deferred.succeed(requiredEntry3.value.answer, t.atRevision({ revision: 12, status: "imported", result }))
+      yield* Deferred.succeed(requiredEntry3.value.answer, t.atRevision({ revision: 12, status: "Imported", result }))
       yield* settle
-      expect([t.held().revision, t.held().status]).toEqual([12, "imported"])
+      expect([t.held().revision, t.held().status]).toEqual([12, "Imported"])
       // The draft ends on the confirmed picture: nothing held, nothing left over (every row was in the confirm).
       expect([t.draft().ended, t.draft().leftOver, O.isNone(t.draft().held), t.draft().unsent]).toEqual([
         true,
@@ -320,7 +324,13 @@ describe("a confirm", () => {
       const first = yield* Effect.fromOption(A.get(t.confirms, 0))
       const reason =
         "SHH-9574 (Oak Foam Insert, edited) changed since this review, so nothing was changed. Look at it again before you confirm."
-      yield* Deferred.fail(first.answer, DraftMoved.make({ reason, revision: 10 }))
+      yield* Deferred.fail(
+        first.answer,
+        DraftMoved.make({
+          detail: ReviewFailure.cases.ChangedItem.make({ sku: "SHH-9574", name: "Oak Foam Insert, edited" }),
+          revision: 10
+        })
+      )
       yield* settle
       // The import is still at revision 10: no newer picture is waited for, the button is free, and the import is asked
       // again so the review shows the item as it is now.
@@ -365,7 +375,7 @@ describe("a confirm", () => {
       assertTrue(O.isSome(requiredEntry5), "expected t.confirms[0]")
       yield* Deferred.fail(
         requiredEntry5.value.answer,
-        AlreadyImported.make({ reason: "This import was confirmed already." })
+        AlreadyImported.make({ detail: ReviewFailure.cases.AlreadyImported.make({ fileName: "items.csv" }) })
       )
       yield* settle
       expect([t.confirming(), t.heldBack(), page.said.length, page.went]).toEqual([false, O.none(), 1, []])
@@ -381,7 +391,10 @@ describe("a confirm", () => {
       yield* settle
       page.said.length = 0
       const accepted = decisionFromFlags({ accepted: ["unitCost"] })
-      t.registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { "row-55": O.some(accepted) } }))
+      t.registry.set(
+        draftEventsOf(id),
+        DraftState.Message.cases.Decided.make({ changes: { "row-55": O.some(accepted) } })
+      )
       yield* settle
       expect(t.saves[0]?.madeOn).toEqual({ "row-55": 10 })
       const requiredEntry6 = A.get(t.saves, 0)
@@ -389,7 +402,7 @@ describe("a confirm", () => {
       yield* Deferred.succeed(requiredEntry6.value.answer, {
         revision: 11,
         changed: true,
-        notApplied: [StaleAccept.make({ rowId: "row-55", field: "unitCost", kind: "accept" }, { disableChecks: true })],
+        notApplied: [StaleAccept.make({ rowId: "row-55", field: "unitCost", kind: "Accept" }, { disableChecks: true })],
         decidedSince: []
       })
       yield* settle
@@ -406,7 +419,10 @@ describe("a confirm", () => {
       yield* settle
       page.said.length = 0
       const accepted = decisionFromFlags({ accepted: ["unitCost"] })
-      t.registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { "row-55": O.some(accepted) } }))
+      t.registry.set(
+        draftEventsOf(id),
+        DraftState.Message.cases.Decided.make({ changes: { "row-55": O.some(accepted) } })
+      )
       yield* settle
       // The save fails: the row waits, and rides with the confirm.
       const requiredEntry7 = A.get(t.saves, 0)
@@ -422,8 +438,7 @@ describe("a confirm", () => {
       yield* Deferred.fail(
         requiredEntry8.value.answer,
         AcceptsTakenBack.make({
-          reason: "A column was matched again.",
-          accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }]
+          accepts: [{ rowId: "row-55", field: "unitCost", kind: "Accept" }]
         })
       )
       yield* settle
@@ -434,7 +449,7 @@ describe("a confirm", () => {
         O.some({
           read: true,
           apart: 0,
-          accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }],
+          accepts: [{ rowId: "row-55", field: "unitCost", kind: "Accept" }],
           said: O.none()
         }),
         false,
@@ -449,7 +464,7 @@ describe("a confirm", () => {
         O.some({
           read: true,
           apart: 0,
-          accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }],
+          accepts: [{ rowId: "row-55", field: "unitCost", kind: "Accept" }],
           said: O.none()
         }),
         false

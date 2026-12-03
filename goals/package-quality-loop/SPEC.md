@@ -2,8 +2,9 @@
 type: Goal
 title: "Package quality loop"
 description: Every package, app, repo script and config, and the tests of each, reviewed and fixed under the effect-first, schema-first and crispen lenses in up to four review-and-fix rounds a package, bottom-up by dependency, one pull request a package, with nothing a person sees changed.
-status: active
-from: goals/quality
+status: done
+from: explorations/ideal-architecture
+carriedFrom: goals/quality
 ---
 
 # Package quality loop

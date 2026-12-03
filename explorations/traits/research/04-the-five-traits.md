@@ -2,7 +2,6 @@
 type: Research
 title: "The five traits as approved, and their result on the trial files"
 description: "The exact text of the five trait files Benjamin approved on 2026-12-03, three as first written and two reworded, with what perplexity/pplx-decider-v1.2 found with them on the 24 trial files."
-from: explorations/traits
 ---
 
 # The five traits

@@ -2,7 +2,6 @@
 type: History
 title: "Pull request 2, the client on TestClock: each row, done or left"
 description: What pull request 2's status cell would say beyond its word, row by row, kept here since the cell is one word.
-from: goals/test-services
 ---
 
 # The client on TestClock, 2026-11-29

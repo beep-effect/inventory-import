@@ -48,6 +48,7 @@ const getter: {
   SchemaGetterEntry.make({ module: "SchemaGetter", name, summary: O.some(`${name} summary.`), category })
 )
 
+// literal-case: SchemaWireType words, typed on the command line
 const hint: {
   (wire: "string" | "number"): (line: number) => SchemaIdiomHint
   (line: number, wire: "string" | "number"): SchemaIdiomHint
@@ -56,7 +57,7 @@ const hint: {
     line,
     field: `field${line}`,
     schemaIdentifier: line === 1 ? O.some("Named") : O.none(),
-    kind: wire === "number" ? "port" : "url",
+    kind: wire === "number" ? "Port" : "Url",
     readsAs: wire === "number" ? "a port" : "a URL",
     wire,
     shipped: wire === "number" ? ["Port"] : ["URLFromString", "Other"]

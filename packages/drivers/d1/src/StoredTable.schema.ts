@@ -50,13 +50,16 @@ export declare namespace SqlWord {
 
 /**
  * A piece of SQL (a default, a check's condition, an index expression) in one written form as it is decoded: comments
- * out, identifiers unquoted, spacing made one form, string literals kept exactly. The same SQL written by drizzle and
+ * out, quoted text preserved, spacing made one form, string literals kept exactly. The same SQL written by drizzle and
  * stored by SQLite decodes to the same text.
  *
  * @category schemas
  */
 export const SqlText = S.String.pipe(
-  S.decodeTo(S.String, { decode: SchemaGetter.transform(sqlText), encode: SchemaGetter.passthrough() }),
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform(sqlText([])),
+    encode: SchemaGetter.passthrough()
+  }),
   $I.annoteSchema("SqlText", { description: "A piece of SQL in one written form" })
 )
 

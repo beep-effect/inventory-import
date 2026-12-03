@@ -114,7 +114,9 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   screens (`web`), the slow tests with the live one and the data grid (`slow`), every other package task (`rest`,
   `bun run beep check packages`) and the root laws (`laws`, `bun run beep check laws`, on every change, documents
   included); the job the rule on main requires waits for them, and each job keeps turbo's own time for every task
-  with the run (`goals/ci-speed`). The laws are the one exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
+  with the run (`goals/ci-speed`). The laws matrix gives the five documentation ledgers a runner of their own.
+  It runs `check laws --shard documentation` two tasks at a time and compares the restored findings again when a push has a ledger base.
+  The other runner uses `check laws --shard root`. Those laws are the exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
   most read every code file on one core, and turbo's own ten at once keeps the four cores busy (109 to 169 s for
   all of them on CI, from the documents-only runs that ran them alone). On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
   `vitest.shared.ts` and hashed by the `test` task); a push to main and the nightly leave it unset and run today's
@@ -130,7 +132,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `DECISIONS.md`, 2026-11-22).
 - **Off CI, a check is as wide as its host allows, never a fixed count.** Every check that starts turbo goes through
   the check's runner (`check changed`, `check laws`, `check packages`, `check types`, `check proofs`, and the tiers
-  `bun run check`, `check:ci` and `check:full`), which gives each turbo run two widths: the tasks turbo starts at once
+  `bun run check`, `bun run beep check run --tier ci` and `bun run check:full`), which gives each turbo run two widths: the tasks turbo starts at once
   (`--concurrency`) and the workers each vitest run starts (`VITEST_MAX_WORKERS`, set for every task; vitest reads no percentage from it, so `50%` there is passed over). Each is taken,
   first found: a width the caller gave (`-- --concurrency=<n>`, and CI's above), the environment (`TURBO_CONCURRENCY`,
   `VITEST_MAX_WORKERS`, each on its own), the host's budget file (`~/.config/beep/host-budget.json`,
@@ -158,14 +160,16 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   for, **When to use**, **Details** and **Gotchas** where they say something, titled examples that the test tier runs,
   one `@category` of the thirteen, and no date, name, path or step in any comment. Check: the laws that standard
   names, most of them planned; until they are built, read the exports of a changed file.
-- **`.annotate({ description })` on every exported schema**, and `annotateKey` (with `messageMissingKey` where a
+
+- **`$I.annotate("Name", { description })` in every exported plain schema's pipe**, and `annotateKey` (with `messageMissingKey` where a
   person can see it) on API payload fields a person can leave out and on fields whose name is unclear. The
   descriptions reach the OpenAPI document and the model's JSON Schema. Check: the OpenAPI document has a description
   on each schema.
+  A package not yet swept still uses the old composer.
 - **Required on every new schema**: everything the starter brought already has them. The description is also the
   lead of the schema's doc block, written there by a fixer ([documentation.md](documentation.md), DOC-11).
 - **The API reference works**: the HttpApi's Scalar page (`HttpApiScalar`) in development, the OpenAPI document in
-  production. Check: in `bun run dev`, `/api/v1/docs` lists every endpoint; under `bun run preview` it answers 404
+  production. Check: in `bun run dev`, `/api/v1/docs` lists every endpoint; under `bun run start` it answers 404
   and `/api/v1/openapi.json` answers.
 
 ## Measured
@@ -179,7 +183,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 
 - **Development runs as production does as far as it can**: the Worker in workerd, a local D1, the API's headers.
   Check: `bun run dev` serves the API with its production headers.
-- **`bun run preview` is the parity check for headers**: the production build, served with every header
-  ([security](security.md)). Check: `curl -sI localhost:4173` under `bun run preview`.
+- **`bun run start` is the parity check for headers**: the production build, served with every header
+  ([security](security.md)). Check: `curl -sI localhost:4173` under `bun run start`.
 - **`bun run dev:https` is optional**: local certificates, so secure cookies and HSTS behave as deployed. The README
   says how, marked optional. Check: the README's section exists and says "optional".

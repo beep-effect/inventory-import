@@ -64,7 +64,7 @@ export declare namespace Untouched {
  *
  * **Example** (Decided in force, then taken back)
  *
- * ```ts
+ * ```ts broken
  * import { Undone } from "../values/ActStanding.value.ts"
  * import * as ImportKey from "../values/ImportKey.id.ts"
  * import * as GroupState from "./Group.state.ts"
@@ -131,7 +131,7 @@ export declare namespace Decided {
  * @category predicates
  * @since 0.0.0
  */
-export const inForce = (group: Decided): boolean => ActStanding.guards.inForce(group.standing)
+export const inForce = (group: Decided): boolean => ActStanding.guards.InForce(group.standing)
 
 /**
  * **Details**

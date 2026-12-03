@@ -1,4 +1,5 @@
 {
+  "packages/ontology/src/BrowserIndex.rules.ts": 1,
   "packages/ontology/src/Constructs.rules.ts": 16,
   "packages/ontology/src/Enrolled.data.ts": 2,
   "packages/ontology/src/Fixture.rules.ts": 2,
@@ -11,7 +12,8 @@
   "packages/ontology/src/Thread.rules.ts": 5,
   "packages/ontology/src/Turtle.rules.ts": 10,
   "packages/ontology/src/Write.rules.ts": 11,
+  "packages/ontology/src/commands/BrowserIndex.command.ts": 1,
   "packages/ontology/src/internal/identity.ts": 1,
   "packages/ontology/src/internal/processResult.ts": 2,
-  "packages/ontology/src/internal/terms.ts": 12
+  "packages/ontology/src/internal/terms.ts": 13
 }

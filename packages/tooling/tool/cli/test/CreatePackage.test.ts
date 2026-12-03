@@ -24,13 +24,10 @@ import { render } from "../src/Report.schema.ts"
 import { filesOf, manifestOf } from "../src/commands/CreatePackage/CreatePackage.data.ts"
 import {
   beepOf,
-  composerOf,
   createPackageSentence,
   folderOf,
-  identifierRootOf,
   moduleOf,
   packageNameOf,
-  pascal,
   pathFrom,
   takesModules,
   targetOf
@@ -53,13 +50,11 @@ const request = (encoded: PackageRequest.Encoded): PackageRequest =>
     description: O.fromUndefinedOr(encoded.description)
   })
 
-// What a request derives: the package's name, its folder, its composer and the root of its identifiers.
+// What a request derives: the package's name and folder.
 const derived = (encoded: PackageRequest.Encoded) =>
   Result.map(targetOf(request(encoded)), (target) => ({
     name: packageNameOf(target),
-    folder: folderOf(target),
-    composer: composerOf(target),
-    root: identifierRootOf(target)
+    folder: folderOf(target)
   }))
 
 // The sentence a refused request prints.
@@ -71,17 +66,13 @@ describe("create-package derives", () => {
     expect(derived({ name: "pricing", family: "context", layer: "domain" })).toStrictEqual(
       Result.succeed({
         name: "@inventory/pricing-domain",
-        folder: "packages/pricing/domain",
-        composer: "$PricingDomainId",
-        root: "@beep/inventory/pricing/domain"
+        folder: "packages/pricing/domain"
       })
     )
     expect(derived({ name: "stock-count", family: "context", layer: "web", module: "Counts" })).toStrictEqual(
       Result.succeed({
         name: "@inventory/stock-count-web",
-        folder: "packages/stock-count/web",
-        composer: "$StockCountWebId",
-        root: "@beep/inventory/stock-count/web"
+        folder: "packages/stock-count/web"
       })
     )
   })
@@ -90,33 +81,25 @@ describe("create-package derives", () => {
     expect(derived({ name: "stripe", family: "drivers" })).toStrictEqual(
       Result.succeed({
         name: "@beep/stripe",
-        folder: "packages/drivers/stripe",
-        composer: "$StripeId",
-        root: "@beep/stripe"
+        folder: "packages/drivers/stripe"
       })
     )
     expect(derived({ name: "money", family: "foundation", kind: "primitive" })).toStrictEqual(
       Result.succeed({
         name: "@beep/money",
-        folder: "packages/foundation/primitive/money",
-        composer: "$MoneyId",
-        root: "@beep/money"
+        folder: "packages/foundation/primitive/money"
       })
     )
     expect(derived({ name: "clipboard", family: "foundation", kind: "browser" })).toStrictEqual(
       Result.succeed({
         name: "@beep/clipboard",
-        folder: "packages/foundation/browser/clipboard",
-        composer: "$ClipboardId",
-        root: "@beep/clipboard"
+        folder: "packages/foundation/browser/clipboard"
       })
     )
     expect(derived({ name: "release-notes", family: "tooling" })).toStrictEqual(
       Result.succeed({
         name: "@beep/release-notes",
-        folder: "packages/tooling/tool/release-notes",
-        composer: "$ReleaseNotesId",
-        root: "@beep/release-notes"
+        folder: "packages/tooling/tool/release-notes"
       })
     )
   })
@@ -125,16 +108,15 @@ describe("create-package derives", () => {
     expect(derived({ name: "charts", family: "ui-system", layer: "library" })).toStrictEqual(
       Result.succeed({
         name: "@inventory/charts",
-        folder: "packages/foundation/ui-system/charts",
-        composer: "$ChartsId",
-        root: "@beep/inventory/charts"
+        folder: "packages/foundation/ui-system/charts"
       })
     )
   })
 
-  it("an accessor's word as @beep/identity spells it", () => {
-    expect(pascal("d1")).toBe("D1")
-    expect(pascal("stock-count")).toBe("StockCount")
+  it("accepts a package name of more than four words", () => {
+    expect(derived({ name: "a-b-c-d-e", family: "drivers" })).toStrictEqual(
+      Result.succeed({ name: "@beep/a-b-c-d-e", folder: "packages/drivers/a-b-c-d-e" })
+    )
   })
 
   it("the path from a package's folder to a file of the repository", () => {
@@ -212,9 +194,7 @@ describe("create-package's first module", () => {
     expect(beepOf(web).modules).toStrictEqual(O.some(["Prices"]))
     const tests = A.filter(filesOf(web), (file) => Str.startsWith("test/")(file.path))
     expect(A.map(tests, (file) => file.path)).toStrictEqual(["test/Prices/Identity.test.ts"])
-    expect(A.map(tests, (file) => file.text)[0]).toContain(
-      'import { $PricingWebId } from "../../src/internal/identity.ts"'
-    )
+    expect(A.map(tests, (file) => file.text)[0]).toContain('import { $I } from "../../src/internal/identity.ts"')
     const review = made({ name: "charts", family: "ui-system", layer: "review", module: "Charts" })
     expect(beepOf(review).modules).toStrictEqual(O.some(["Charts"]))
     expect(
@@ -359,11 +339,11 @@ describe("create-package's first module", () => {
           'import { describe, expect, it } from "@effect/vitest"',
           "",
           'import { moduleName } from "../../src/Prices/Prices.data.ts"',
-          'import { $PricingWebId } from "../../src/internal/identity.ts"',
+          'import { $I } from "../../src/internal/identity.ts"',
           "",
           'describe("@inventory/pricing-web", () => {',
           '  it("composes its identifiers under its own path", () => {',
-          '    expect($PricingWebId.make("Smoke")).toBe("@beep/inventory/pricing/web/Smoke")',
+          '    expect($I.id("Smoke")).toBe("@inventory/pricing-web/Smoke")',
           "  })",
           "",
           '  it("names its first module as its folder is named", () => {',
@@ -439,6 +419,7 @@ describe("create-package's browser shell", () => {
 
   it("has a manifest with the plain lint, a node package's test tools, no React, and the kind browser", () => {
     const manifest = manifestOf({ target: browser, description: O.none() })
+    expect(manifest.scripts["encoded:write"]).toBe("beep-cli laws encoded --write --package .")
     expect(manifest.scripts.lint).toBe("oxlint --quiet src test")
     expect(manifest.devDependencies).toStrictEqual({
       "@effect/vitest": "catalog:",
@@ -466,9 +447,17 @@ describe("create-package's browser shell", () => {
 
 describe("create-package refuses", () => {
   it("a name that cannot name a package, saying what can", () => {
-    for (const name of ["Pricing", "1pricing", "pricing_rules", "pricing--rules", "a-b-c-d-e", "-pricing", ""]) {
+    for (const name of [
+      "Pricing",
+      "1pricing",
+      "pricing_rules",
+      "pricing--rules",
+      Str.repeat(41)("a"),
+      "-pricing",
+      ""
+    ]) {
       expect(refusal({ name, family: "drivers" })).toBe(
-        `"${name}" cannot name a package: use small letters and digits in at most four words joined by single hyphens, starting with a letter, at most 40 characters (pricing, stock-count)`
+        `"${name}" cannot name a package: use small letters and digits in words joined by single hyphens, starting with a letter, at most 40 characters (pricing, stock-count)`
       )
     }
   })
@@ -884,16 +873,17 @@ describe("create-package writes", () => {
           ])
         )
         const manifest = packagesPricingWebPackageJson
+        expect(manifest).toContain('"@beep/identity-next": "workspace:*"')
         expect(manifest).toContain('"name": "@inventory/pricing-web"')
         expect(manifest).toContain('"description": "Prices, on screen"')
         expect(manifest).toContain('"modules": [\n      "Prices"\n    ]')
-        expect(identityTest).toContain('import { $PricingWebId } from "../../src/internal/identity.ts"')
+        expect(identityTest).toContain('import { $I } from "../../src/internal/identity.ts"')
         expect(moduleData).toContain('export const moduleName = "Prices"')
         expect(printed(report)).toContain(
           "out:   next  write the Prices module's first screen or component in packages/pricing/web/src/Prices/, beside its data file Prices.data.ts, its tests in packages/pricing/web/test/Prices/, and each further module as a folder of its own listed in beep.modules"
         )
         expect(packagesPricingWebSrcInternalIdentityTs).toContain(
-          'export const $PricingWebId = Id.make("inventory").$InventoryId.compose("pricing").$PricingId.compose("web").$WebId'
+          'export const $I = Identity.make("@inventory/pricing-web")'
         )
         // The formatter is given every file it reads, and the install runs once.
         expect(Str.split("\n")(formatted)).toStrictEqual([

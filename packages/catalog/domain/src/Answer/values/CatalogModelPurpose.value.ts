@@ -11,11 +11,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const CatalogModelPurpose = LiteralKit(["view", "suggest"]).annotate({
+export const CatalogModelPurpose = LiteralKit(["View", "Suggest"]).annotate({
   identifier: "CatalogModelPurpose",
   description: "What a model call of the catalog is for: a table view, or suggestions for an import"
 })
 export type CatalogModelPurpose = typeof CatalogModelPurpose.Type
 export declare namespace CatalogModelPurpose {
-  export type Encoded = "view" | "suggest"
+  export type Encoded = "View" | "Suggest"
 }

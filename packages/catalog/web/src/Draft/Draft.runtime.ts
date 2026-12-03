@@ -1,7 +1,7 @@
 /**
  * What works on one import's draft through the registry: the member it belongs to, the person's waiting rows, kept
  * under the key of whoever decided them, taken up from a tab that is gone, and let go with their import. The atoms these
- * read and write are in `Draft.atoms.ts`; the question the browser asks before the page is left is `Leaving.atoms.ts`.
+ * read and write include `draftOf` and `draftOwnerOf`.
  * A file of its own so that what removes an import can empty its draft and erase its kept rows without knowing how the
  * Review step runs it.
  *
@@ -47,7 +47,7 @@ import { leaveRemoved, leaveTakenUp } from "../Notices/Notices.runtime.ts"
 import { dismissalsKey } from "./Dismissals.rules.ts"
 import { draftOf, draftOwnerOf, entriesToSend, keysRead, takeBackDismissalsOf, waitingAtOf } from "./Draft.atoms.ts"
 import { claimKept } from "./Draft.data.ts"
-import { startAgain } from "./Draft.state.ts"
+import { startAgain } from "./Draft.rules.ts"
 import { decisionsIn, eachOnce } from "./DraftNaming.rules.ts"
 import { waiting } from "./DraftSends.rules.ts"
 import { screenParts } from "./ReviewActStorage.rules.ts"
@@ -539,7 +539,7 @@ export const rememberReviewWaiting = (input: {
  */
 export const forgetIfRemoved = ({ id, of, registry }: DraftIn & { readonly of: MemberRef }): void => {
   catalogRuntime().runFork(
-    call((api) => api.imports.get({ params: { id } })).pipe(
+    call((api) => api.imports.get({ query: { row: [] }, params: { id } })).pipe(
       Effect.asVoid,
       Effect.catchCause((cause) =>
         O.match(

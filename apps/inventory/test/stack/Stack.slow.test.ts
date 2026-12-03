@@ -65,7 +65,6 @@ import * as State from "alchemy/State"
 
 import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"
 
-import { signInSentence } from "@inventory/access-domain/Session/Session.rules"
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
@@ -86,7 +85,7 @@ import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/va
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -162,7 +161,7 @@ afterAll(
 
 class Offer extends S.Opaque<Offer, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.Literal("signed-out"),
+    status: S.Literal("SignedOut"),
     features: S.Struct({
       testAccounts: S.Struct({ password: S.String, accounts: S.Array(S.Struct({ email: S.String })) })
     })
@@ -177,7 +176,7 @@ class SignInSecret extends S.Opaque<SignInSecret, { readonly brand: unique symbo
 /** What the site says of a signed-in session: the member it acts as (ids only are read here). */
 class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.Literal("ready"),
+    status: S.Literal("Ready"),
     actor: S.Struct({ id: S.String, organizationId: S.String })
   }).annotate({ description: "The signed-in member reported by the stack." })
 ) {}
@@ -191,7 +190,7 @@ class ServedAt extends S.Opaque<ServedAt, { readonly brand: unique symbol }>()(
 
 /** What the site says of a signed-in session, the member whole: what the in-memory run's session lookup reads. */
 class ReadyMember extends S.Opaque<ReadyMember, { readonly brand: unique symbol }>()(
-  S.Struct({ status: S.Literal("ready"), actor: Member }).annotate({
+  S.Struct({ status: S.Literal("Ready"), actor: Member }).annotate({
     description: "The ready member returned by the session endpoint."
   })
 ) {}
@@ -338,7 +337,7 @@ const sessionsOverSite = (url: string) => {
           ),
           Effect.flatMap((response) => response.json),
           Effect.flatMap(S.decodeUnknownEffect(ReadyMember)),
-          Effect.mapError(() => NotSignedIn.make({ reason: signInSentence }))
+          Effect.mapError(() => NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
         )
         MutableHashMap.set(seen, ready.actor.id, ready.actor)
         const at = yield* DateTime.now
@@ -508,7 +507,7 @@ test(
     )
     const last = yield* Effect.fromOption(A.last(decided))
     yield* member.ImportReview({ importId: staged.id }, { headers, atLeast: last.commits })
-    const reviewed = yield* client.imports.get({ params })
+    const reviewed = yield* client.imports.get({ params, query: { row: [] } })
     const press = pressed(reviewed)
     yield* client.imports.commit({
       params,
@@ -537,7 +536,7 @@ test(
 
     const atLeast = { stream: Aggregate.streamOf(Import.ref(staged.id)), version: written.envelope.seq }
     const counts = yield* member.ImportResultCounts({ importId: staged.id }, { headers, atLeast })
-    assertTrue(ResultCounts.guards.written(counts), `expected written counts, read ${counts.kind}`)
+    assertTrue(ResultCounts.guards.Written(counts), `expected written counts, read ${counts.kind}`)
     deepStrictEqual(
       [counts.created, counts.updated, counts.already, counts.notImported],
       [event.created, event.updated, event.already, event.notImported]
@@ -586,14 +585,14 @@ test(
         [
           Effect.forEach(
             A.range(1, 40),
-            () => Effect.result(server.TakeCall({ organizationId: elena.organizationId, purpose: "view" }, as(admin))),
+            () => Effect.result(server.TakeCall({ organizationId: elena.organizationId, purpose: "View" }, as(admin))),
             { concurrency: 1 }
           ),
-          comparable(server.TakeCall({ organizationId: elena.organizationId, purpose: "view" }, as(admin))),
-          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "check" }, as(viewer))),
-          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "view" }, as(admin))),
-          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "view" }, as(editor))),
-          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "view" }))
+          comparable(server.TakeCall({ organizationId: elena.organizationId, purpose: "View" }, as(admin))),
+          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "Check" }, as(viewer))),
+          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "View" }, as(admin))),
+          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "View" }, as(editor))),
+          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "View" }))
         ],
         { concurrency: 1 }
       )
@@ -631,7 +630,7 @@ test(
       [S.is(DayUsedUp)(fortyFirst), S.is(NotPermitted)(viewerCheck), S.is(AllowanceNotFound)(elsewhere), firstsNext],
       [true, true, true, "accepted"]
     )
-    deepStrictEqual(nobody, NotSignedIn.make({ reason: signInSentence }))
+    deepStrictEqual(nobody, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     const lastOf = (run: typeof onObjects) => A.takeRight(A.getSuccesses(run[0]), 1)
 
     // The site's forwarding route (host-04), as a page reaches it: the view read through `/api/model/usage/member`
@@ -672,8 +671,8 @@ test(
     deepStrictEqual(
       forSomebodyElse,
       NotSignedIn.make({
-        reason: "This page was opened for somebody else than is signed in now. Load the page again.",
-        cause: "another member"
+        detail: AccessReason.cases.AnotherMember.make({}),
+        cause: "AnotherMember"
       })
     )
 
@@ -704,7 +703,7 @@ test(
     const actor = yield* memberOf(url, cookie)
     const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
     const columns = yield* S.encodeEffect(ColumnsText)(
-      fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.none.make({ field })))
+      fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
     )
     const server = yield* CatalogServerApi.clientHttp(`${model}${serverPathOf("catalog")}`)
     const receipt = yield* server.StageImport(
@@ -757,7 +756,7 @@ const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
   const uploads = yield* client.activity.recent().pipe(Effect.orDie)
   deepStrictEqual(
     A.map(
-      A.filter(uploads, (one) => one.action === "Uploaded a file" && Str.startsWith(table.fileName)(one.detail)),
+      A.filter(uploads, (one) => one.action === "UploadedAFile" && Str.startsWith(table.fileName)(one.detail)),
       (one) => [one.actorId, one.actorName, one.detail]
     ),
     [[actor.id, actor.name, "finish-retry.csv: 25 rows staged, nothing imported yet"]]
@@ -792,7 +791,7 @@ test(
 
     // Decided as the member the cookie names: their organization's count goes up by the call.
     const before = yield* reader.AllowanceToday.get(member.organizationId, { ...withCookie, atLeast: [] })
-    const taken = yield* server.TakeCall({ organizationId: member.organizationId, purpose: "view" }, withCookie)
+    const taken = yield* server.TakeCall({ organizationId: member.organizationId, purpose: "View" }, withCookie)
     const after = yield* reader.AllowanceToday.get(member.organizationId, { ...withCookie, atLeast: [taken] })
     deepStrictEqual(
       O.map(O.fromNullOr(after), (count) => count.taken),
@@ -800,13 +799,13 @@ test(
     )
     // The organization comes from the session, never from the payload: another one is not found.
     const elsewhere = yield* server
-      .TakeCall({ organizationId: `${member.organizationId}-other`, purpose: "view" }, withCookie)
+      .TakeCall({ organizationId: `${member.organizationId}-other`, purpose: "View" }, withCookie)
       .pipe(answerOf)
     deepStrictEqual(S.is(AllowanceNotFound)(elsewhere), true)
 
     // No cookie: refused with the sentence to sign in, and nothing is taken.
-    const signedOut = yield* server.TakeCall({ organizationId: member.organizationId, purpose: "view" }).pipe(answerOf)
-    deepStrictEqual(signedOut, NotSignedIn.make({ reason: signInSentence }))
+    const signedOut = yield* server.TakeCall({ organizationId: member.organizationId, purpose: "View" }).pipe(answerOf)
+    deepStrictEqual(signedOut, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     const unchanged = yield* reader.AllowanceToday.get(member.organizationId, { ...withCookie, atLeast: [] })
     deepStrictEqual(unchanged?.taken, after?.taken)
   }).pipe(saidPerCall, Effect.scoped),
@@ -824,7 +823,7 @@ test(
     const member = yield* memberOf(url, cookie)
     const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
     const columns = yield* S.encodeEffect(ColumnsText)(
-      fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.none.make({ field })))
+      fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
     )
     const server = yield* CatalogServerApi.clientHttp(`${model}${serverPathOf("catalog")}`)
     yield* server.StageImport(
@@ -852,7 +851,7 @@ test(
     )
     deepStrictEqual(signedOut.status, 200)
     const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
-    deepStrictEqual(ended, NotSignedIn.make({ reason: signInSentence }))
+    deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
   }).pipe(Effect.scoped),
   { timeout: 120_000 }
 )
@@ -867,7 +866,7 @@ test(
     const cookie = yield* signIn(url)
     const member = yield* memberOf(url, cookie)
     const server = yield* UsageServerApi.clientHttp(`${model}${serverPathOf("usage")}`)
-    yield* server.TakeCall({ organizationId: member.organizationId, purpose: "view" }, { headers: { cookie } })
+    yield* server.TakeCall({ organizationId: member.organizationId, purpose: "View" }, { headers: { cookie } })
     const sockets = yield* socketsWithCookie(cookie)
     const reader = yield* UsageMemberApi.clientWebSocket(`${model}${memberPathOf("usage")}/${member.id}`).pipe(
       Effect.provideService(Socket.WebSocketConstructor, sockets)
@@ -893,7 +892,7 @@ test(
     // Nothing changes the key: the read ends because its verdict ran out, and the read it reconnects is refused.
     const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
     const waited = (yield* Clock.currentTimeMillis) - signedOutAt
-    deepStrictEqual(ended, NotSignedIn.make({ reason: signInSentence }))
+    deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     // The verdict runs out a minute after the read opened. Under `alchemy dev` the object closed it about 70 s after
     // it opened, twice on 2026-11-27: some 10 s after the verdict ran out, for a reason not found in the library (its
     // alarm closes the read, `@alchemy.run/domain/src/DurableObjects.ts`, `makeExpiry`). Not looked at on a deploy.

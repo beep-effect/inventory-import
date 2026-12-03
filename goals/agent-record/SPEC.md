@@ -108,7 +108,7 @@ All in [the packet's decisions](../../explorations/agent-metrics/decisions/), on
 
 - [The brief matches](../../explorations/agent-metrics/decisions/2026-12-03-the-brief-matches.md): signed as
   written; goals seeded, none started.
-- [Four goals in order](../../explorations/agent-metrics/decisions/2026-12-03-four-goals-in-order.md): record,
+- [Four goals in order](../../explorations/agent-metrics/decisions/2026-12-03-agent-metrics-four-goals-in-order.md): record,
   outcomes, briefings, loop; harnesses added here.
 - [One harness end to end first](../../explorations/agent-metrics/decisions/2026-12-03-one-harness-end-to-end-first.md):
   Claude Code alone, from capture to one number.
@@ -146,3 +146,5 @@ All in [the packet's decisions](../../explorations/agent-metrics/decisions/), on
   all the time; export is a later goal.
 
 A step that meets a new question writes it there.
+
+Opened from [the packet brief](../../explorations/agent-metrics/BRIEF.md). The model, Claude Code capture, redaction, the ingest Worker, rebuilt tables, receipts and the watcher. Waits on: Benjamin's word to start.

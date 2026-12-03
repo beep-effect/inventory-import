@@ -14,10 +14,16 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
+
+import { vi } from "vitest"
+
+import { readerTags } from "@beep/locale/LocaleTag"
 
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
@@ -35,6 +41,7 @@ import {
 } from "@inventory/access-contract/Session/SessionState.read"
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
+import { ReaderSettings, ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
 import { SignInFeatures, SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
@@ -43,8 +50,63 @@ import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
+it.each([
+  readerTags.spanish + Str.repeat(1024)(" "),
+  A.join(A.replicate(readerTags.spanish, 33), ","),
+  "es, en;q=wrong"
+])("uses the default for language lists outside the parsing budget or grammar %#", (header) =>
+  expect(ReaderSettings.resolve({ stored: O.none(), acceptLanguage: header, browserZone: "UTC" }).tag).toBe(
+    readerTags.english
+  )
+)
+
+it("rejects an oversized language list before splitting it", () => {
+  const header = Str.repeat(400)("es,") + readerTags.english
+  const split = vi.spyOn(String.prototype, "split")
+  const reader = ReaderSettings.resolve({ stored: O.none(), acceptLanguage: header, browserZone: "UTC" })
+  const scanned = A.some(split.mock.contexts, (source) => String(source) === header)
+  split.mockRestore()
+  expect([reader.tag, scanned]).toEqual([readerTags.english, false])
+})
+
+it("rejects long and malformed zone names before Intl sees them", () => {
+  const formatter = vi.spyOn(Intl, "DateTimeFormat")
+  const zones = ["Area/" + Str.repeat(65)("A"), "Not a zone"]
+  for (const zone of zones)
+    expect(
+      ReaderSettings.resolve({ stored: O.none(), acceptLanguage: readerTags.english, browserZone: zone }).zone.id
+    ).toBe("UTC")
+  const calls = formatter.mock.calls
+  formatter.mockRestore()
+  expect(calls).toEqual([])
+})
+
+it.effect("decodes a stored named zone once and writes its canonical spelling", () => {
+  const wire = { language: null, defaultLanguage: null, timeZone: "eUrope/pAris" }
+  return S.decodeEffect(ReaderSettings)(wire).pipe(
+    Effect.flatMap((settings) => {
+      expect(settings.timeZone).toEqual(O.some(DateTime.zoneMakeNamedUnsafe("Europe/Paris")))
+      return new TestSchema.Asserts(ReaderSettings)
+        .encoding()
+        .succeedEffect(settings, { ...wire, timeZone: "Europe/Paris" })
+    })
+  )
+})
+
+it.effect("preserves a row with three unset preferences", () =>
+  new TestSchema.Asserts(ReaderSettings)
+    .decoding()
+    .succeedEffect(
+      { language: null, defaultLanguage: null, timeZone: null },
+      ReaderSettings.make({ language: O.none(), defaultLanguage: O.none(), timeZone: O.none() })
+    )
+)
+it.effect("round trips named zones", () => new TestSchema.Asserts(ZoneName).verifyRoundTripEffect())
+
 const runs = { arbitrary: { runs: 50 } }
 const schemas: Readonly<Record<string, S.Top>> = {
+  ReaderSettings,
+  ZoneName,
   AccountEmail,
   OrganizationChoice,
   TestAccount,
@@ -99,8 +161,8 @@ describe("the wire", () => {
       const state = SignedOut.make({ features })
       const wire = yield* S.encodeEffect(SessionState)(state)
       expect(wire).toEqual({
-        status: "signed-out",
-        features: { testAccounts: null, pwnedPasswordCheck: false, signUp: "closed" }
+        status: "SignedOut",
+        features: { testAccounts: null, pwnedPasswordCheck: false, signUp: "Closed" }
       })
       assertNone(actorOfSession(state))
     })
@@ -143,7 +205,7 @@ describe("the wire", () => {
 })
 
 describe("the session cases", () => {
-  const email = AccountEmail.make("dana@example.test")
+  const email = Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example.test"))
   const organizationId = OrganizationId.make("org_prairie")
   const actor = Member.make({
     id: MemberId.make("mem_dana"),
@@ -159,12 +221,12 @@ describe("the session cases", () => {
   const signedInWire = {
     email: "dana@example.test",
     organizations: [{ id: "org_prairie", name: "Example Works" }],
-    features: { ...featuresWire, signUp: "closed" }
+    features: { ...featuresWire, signUp: "Closed" }
   } satisfies Omit<NoOrganization.Encoded, "status">
 
   it("keeps the session discriminants in vocabulary order", () => {
     expect(SessionState.discriminants).toEqual(SessionStatus.literals)
-    expect(SessionState.discriminants).toEqual(["signed-out", "no-organization", "ready"])
+    expect(SessionState.discriminants).toEqual(["SignedOut", "NoOrganization", "Ready"])
   })
 
   it("selects the original member only when the session is ready", () => {
@@ -175,13 +237,13 @@ describe("the session cases", () => {
   })
 
   it.effect("encodes the signed-in session without an actor before choosing an organization", () =>
-    encoding.succeedEffect(noOrganization, { ...signedInWire, status: "no-organization" })
+    encoding.succeedEffect(noOrganization, { ...signedInWire, status: "NoOrganization" })
   )
 
   it.effect("encodes the ready session with its actor", () =>
     encoding.succeedEffect(ready, {
       ...signedInWire,
-      status: "ready",
+      status: "Ready",
       actor: {
         id: "mem_dana",
         name: "Dana Whitfield",
@@ -196,11 +258,11 @@ describe("the session cases", () => {
     "preserves the enabled password check for a signed-out session with open sign-up",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const state = SignedOut.make({
-        features: SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: true, signUp: "open" })
+        features: SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: true, signUp: "Open" })
       })
       const wire = {
-        status: "signed-out",
-        features: { testAccounts: null, pwnedPasswordCheck: true, signUp: "open" }
+        status: "SignedOut",
+        features: { testAccounts: null, pwnedPasswordCheck: true, signUp: "Open" }
       } satisfies SignedOut.Encoded
       yield* new TestSchema.Asserts(SessionState).decoding().succeedEffect(wire, state)
       yield* encoding.succeedEffect(state, wire)
@@ -215,8 +277,8 @@ describe("the session cases", () => {
         features: SignInFeatures.make({ ...features, testAccounts: TestAccountsOffer.makeOption(offer) })
       })
       const wire = {
-        status: "signed-out",
-        features: { ...featuresWire, testAccounts: offer, signUp: "closed" }
+        status: "SignedOut",
+        features: { ...featuresWire, testAccounts: offer, signUp: "Closed" }
       } satisfies SignedOut.Encoded
       yield* new TestSchema.Asserts(SessionState).decoding().succeedEffect(wire, state)
       yield* encoding.succeedEffect(state, wire)
@@ -228,12 +290,16 @@ describe("the sign-up offer", () => {
   const decoding = new TestSchema.Asserts(SignInFeatures).decoding()
 
   it.effect("defaults to closed when an older response omits signUp", () =>
-    decoding.succeedEffect(featuresWire, SignInFeatures.make({ ...features, signUp: "closed" }))
+    decoding.succeedEffect(featuresWire, SignInFeatures.make({ ...features, signUp: "Closed" }))
   )
 
-  it.effect.each(["open", "invited"] satisfies ReadonlyArray<SignUpOffer>)("keeps an explicit %s offer", (signUp) =>
+  it.effect.each(["Open", "Invited"] satisfies ReadonlyArray<SignUpOffer>)("keeps an explicit %s offer", (signUp) =>
     decoding.succeedEffect({ ...featuresWire, signUp }, SignInFeatures.make({ ...features, signUp }))
   )
+})
+
+it("keeps the access contract identity on the decoded account email", () => {
+  expect(S.resolveAnnotations(AccountEmail)?.identifier).toBe("@inventory/access-contract/AccountEmail")
 })
 
 describe("the email lookup key", () => {
@@ -241,15 +307,25 @@ describe("the email lookup key", () => {
   const atLimit = `${Str.repeat(241)("a")}@example.test`
 
   it.effect("trims and lower-cases a padded mixed-case address", () =>
-    codec.decoding().succeedEffect("  Sam.Okafor@Example.TEST ", AccountEmail.make("sam.okafor@example.test"))
+    codec
+      .decoding()
+      .succeedEffect(
+        "  Sam.Okafor@Example.TEST ",
+        Result.getOrThrow(S.decodeResult(AccountEmail)("sam.okafor@example.test"))
+      )
   )
 
   it.effect("encodes the canonical key", () =>
-    codec.encoding().succeedEffect(AccountEmail.make("sam.okafor@example.test"), "sam.okafor@example.test")
+    codec
+      .encoding()
+      .succeedEffect(
+        Result.getOrThrow(S.decodeResult(AccountEmail)("sam.okafor@example.test")),
+        "sam.okafor@example.test"
+      )
   )
 
   it.effect("accepts a padded address with 254 characters after trimming", () =>
-    codec.decoding().succeedEffect(`  ${atLimit}  `, AccountEmail.make(atLimit))
+    codec.decoding().succeedEffect(`  ${atLimit}  `, Result.getOrThrow(S.decodeResult(AccountEmail)(atLimit)))
   )
 
   it.effect.each([
@@ -310,16 +386,16 @@ describe("required people payload fields", () => {
 describe("why a person could not be added", () => {
   const decoding = new TestSchema.Asserts(AddPersonProblem).decoding()
 
-  it.effect.each(["noAccount", "alreadyMember"] satisfies ReadonlyArray<AddPersonProblemKind>)(
+  it.effect.each(["NoAccount", "AlreadyMember"] satisfies ReadonlyArray<AddPersonProblemKind>)(
     "decodes %s",
     Effect.fnUntraced(function* (kind): Effect.fn.Return<void, S.SchemaError> {
       const problem = AddPersonProblem.make({
         kind,
-        problem: "Sam is already an editor here.",
+        problem: Redacted.make("Sam is already an editor here."),
         todo: "Change Sam's role on the People page."
       })
       const wire = yield* S.encodeEffect(AddPersonProblem)(problem)
-      expect(wire).toMatchObject({ kind, problem: problem.problem, todo: problem.todo })
+      expect(wire).toMatchObject({ kind, problem: Redacted.value(problem.problem), todo: problem.todo })
       yield* decoding.succeedEffect(wire, problem)
     })
   )
@@ -372,18 +448,20 @@ describe("audit trail size", () => {
 describe("local test account limits", () => {
   const membership = Membership.make({ organizationName: "Example Works", role: "admin" })
   const account = TestAccount.make({
-    email: AccountEmail.make("dana@example.test"),
+    email: Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example.test")),
     name: "Dana Whitfield",
     memberships: [membership]
   })
   const offer = { password: "x", accounts: [account] }
+  const accountWire = { ...account, email: "dana@example.test" }
+  const offerWire = { ...offer, accounts: [accountWire] }
   const offers = new TestSchema.Asserts(TestAccountsOffer).decoding()
   const accounts = new TestSchema.Asserts(TestAccount).decoding()
   const session = new TestSchema.Asserts(SessionState).decoding()
 
   it.effect("decodes a signed-out session with its test accounts, memberships and shared password", () =>
     session.succeedEffect(
-      { status: "signed-out", features: { ...featuresWire, testAccounts: offer } },
+      { status: "SignedOut", features: { ...featuresWire, testAccounts: offerWire } },
       SignedOut.make({
         features: SignInFeatures.make({ ...features, testAccounts: TestAccountsOffer.makeOption(offer) })
       })
@@ -392,33 +470,39 @@ describe("local test account limits", () => {
 
   it.effect.each([1, 128])("accepts a password of length %i", (length) => {
     const input = { ...offer, password: Str.repeat(length)("x") }
-    return offers.succeedEffect(input, TestAccountsOffer.make(input))
+    return offers.succeedEffect(
+      { ...input, accounts: A.map(input.accounts, () => accountWire) },
+      TestAccountsOffer.make(input)
+    )
   })
 
   it.effect.each([0, 129])("refuses a password of length %i", (length) =>
-    Effect.flip(S.decodeEffect(TestAccountsOffer)({ ...offer, password: Str.repeat(length)("x") })).pipe(
+    Effect.flip(S.decodeEffect(TestAccountsOffer)({ ...offerWire, password: Str.repeat(length)("x") })).pipe(
       Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
     )
   )
 
   it.effect("accepts 50 accounts", () => {
     const input = { ...offer, accounts: A.replicate(account, 50) }
-    return offers.succeedEffect(input, TestAccountsOffer.make(input))
+    return offers.succeedEffect(
+      { ...input, accounts: A.map(input.accounts, () => accountWire) },
+      TestAccountsOffer.make(input)
+    )
   })
 
   it.effect("refuses 51 accounts", () =>
-    Effect.flip(S.decodeEffect(TestAccountsOffer)({ ...offer, accounts: A.replicate(account, 51) })).pipe(
+    Effect.flip(S.decodeEffect(TestAccountsOffer)({ ...offerWire, accounts: A.replicate(accountWire, 51) })).pipe(
       Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
     )
   )
 
   it.effect("accepts 20 memberships", () => {
     const input = { ...account, memberships: A.replicate(membership, 20) }
-    return accounts.succeedEffect(input, TestAccount.make(input))
+    return accounts.succeedEffect({ ...input, email: accountWire.email }, TestAccount.make(input))
   })
 
   it.effect("refuses 21 memberships", () =>
-    Effect.flip(S.decodeEffect(TestAccount)({ ...account, memberships: A.replicate(membership, 21) })).pipe(
+    Effect.flip(S.decodeEffect(TestAccount)({ ...accountWire, memberships: A.replicate(membership, 21) })).pipe(
       Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
     )
   )

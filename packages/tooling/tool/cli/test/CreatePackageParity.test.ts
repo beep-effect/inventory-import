@@ -151,7 +151,7 @@ const cases: ReadonlyArray<Case> = [
     shellFiles: {},
     siblingKeys: {
       bin: "the `beep` command",
-      "scripts.doc-ledgers:check": "the repository CLI compares every documentation ledger with its Git base",
+      "scripts.doc-workspace-inputs": "the CLI computes the shared documentation fingerprint once for all packages",
       "scripts.test:slow": "comes with the first slow test"
     }
   },
@@ -279,6 +279,7 @@ layer(real)("create-package parity", (it) => {
 
         const sibling = yield* repo.json(Manifest)(repo.join(repo.root, each.sibling, "package.json"))
         const shell = yield* S.encodeEffect(PackageJson)(manifestOf({ target, description: O.none() }))
+        expect(shell.dependencies["@beep/identity-next"]).toBe("workspace:*")
         // A law's script line is the repository CLI's alone (goals/root-scripts): each law its turbo.json declares,
         // named by that rule and not one by one.
         const laws = each.sibling === lawPackageDir ? yield* lawsHere() : A.empty<string>()

@@ -14,8 +14,10 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 
 import type { BetterAuthOptions } from "better-auth"
 import { verifyPassword } from "better-auth/crypto"
@@ -25,7 +27,9 @@ import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
 import { HookRefused, hook } from "@beep/better-auth/Hooks"
+import { Shipped } from "@beep/locale/LocaleTag"
 
+import { ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
@@ -91,6 +95,7 @@ export class StoredMembershipUnreadable extends S.TaggedError<
   "StoredMembershipUnreadable",
   {
     member: S.Option(S.String).pipe(S.annotateKey({ description: "The member row's id, when it is text" })),
+    // literal-case: Better Auth organization field name.
     column: S.Literal("organizationId").pipe(S.annotateKey({ description: "The column that did not decode" }))
   },
   $I.annoteError<StoredMembershipUnreadable>("StoredMembershipUnreadable", {
@@ -179,13 +184,13 @@ export const pwnedPasswordMessage =
   "This password appears in known data breaches, so it is easy to guess. Choose a different one."
 
 /**
- * The full Better Auth configuration for this app. `database` is the D1 binding in the Worker and an in-memory
+ * The full Better Auth configuration for this app. `database` is the Drizzle adapter in the Worker and an in-memory
  * SQLite database in the schema script and the fast tests. The rest comes from the settings (`authSettings` in
  * Settings.config.ts) through `signIn` (SignIn.layer.ts).
  */
 type AuthOptionsInput = {
   readonly database: NonNullable<BetterAuthOptions["database"]>
-  readonly secret: string
+  readonly secret: Redacted.Redacted<string>
   /** The address people open the app at (BETTER_AUTH_URL). Unset: each request's own origin. */
   readonly baseURL: O.Option<string>
   /** Secure, `__Secure-` prefixed cookies: a production build, or an `https:` BETTER_AUTH_URL. */
@@ -215,7 +220,7 @@ export type AuthRulesInput = Omit<AuthOptionsInput, "database" | "secret">
 
 /** Builds Better Auth from explicit security choices, omitting absent third-party options. */
 export const authOptions = (input: AuthOptionsInput) =>
-  ({ ...authRules(input), database: input.database, secret: input.secret }) satisfies BetterAuthOptions
+  ({ ...authRules(input), database: input.database, secret: Redacted.value(input.secret) }) satisfies BetterAuthOptions
 
 /**
  * Everything of Better Auth's configuration but its database and its secret, from explicit security choices, omitting
@@ -243,6 +248,31 @@ export const authRules = (input: AuthRulesInput) => {
   const window = Duration.toSeconds(rateLimitWindow)
   return {
     appName: "Inventory",
+    user: {
+      additionalFields: {
+        language: {
+          type: [...Shipped.literals],
+          returned: false,
+          required: false,
+          validator: { input: S.toStandardSchemaV1(Shipped) }
+        },
+        timeZone: {
+          type: "string",
+          required: false,
+          returned: false,
+          validator: {
+            input: S.toStandardSchemaV1(
+              ZoneName.pipe(
+                S.decodeTo(S.String, {
+                  decode: SchemaGetter.transform((zone) => zone.id),
+                  encode: SchemaGetter.forbiddenEncoding
+                })
+              )
+            )
+          }
+        }
+      }
+    },
     // Unset locally: Better Auth then takes the origin of each request, so any dev or preview port works.
     ...addressOptions,
     basePath: "/api/auth",
@@ -298,6 +328,7 @@ export const authRules = (input: AuthRulesInput) => {
       }
     },
     advanced: {
+      database: { joins: true },
       useSecureCookies: settings.secureCookies,
       cookiePrefix: "inventory",
       defaultCookieAttributes: { sameSite: "lax", httpOnly: true },
@@ -374,6 +405,15 @@ export const authRules = (input: AuthRulesInput) => {
         allowUserToCreateOrganization: true,
         organizationLimit: 5,
         schema: {
+          organization: {
+            additionalFields: {
+              defaultLanguage: {
+                type: [...Shipped.literals],
+                required: false,
+                validator: { input: S.toStandardSchemaV1(Shipped) }
+              }
+            }
+          },
           // The app's `member.name` is NOT NULL; the hook below fills it. Reads prefer the user's current name.
           member: { additionalFields: { name: { type: "string", required: false, input: false } } }
         },

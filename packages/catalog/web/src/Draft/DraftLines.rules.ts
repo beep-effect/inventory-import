@@ -1,6 +1,6 @@
 /**
  * The lines of a draft: the one rule (`lined`) that draws every row's line after anything happens.
- * Its package's own: `step` in `Draft.rules.ts` runs it after every event.
+ * Its package's own: `update` runs it after every event.
  *
  * @packageDocumentation
  */
@@ -10,8 +10,7 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import { Draft } from "./Draft.state.ts"
-import { eachDecision, sameDecision } from "./Draft.state.ts"
+import { eachDecision, flying, sameDecision } from "./Draft.rules.ts"
 import { overBound } from "./DraftHolds.data.ts"
 import type { Book } from "./DraftHolds.rules.ts"
 import {
@@ -28,6 +27,7 @@ import {
 } from "./DraftHolds.rules.ts"
 import { Line } from "./values/Line.value.ts"
 import { Side } from "./values/Side.value.ts"
+import { State } from "./values/State.value.ts"
 
 // -- The lines -------------------------------------------------------------------------------------------------------
 
@@ -68,11 +68,11 @@ export const withSides: {
 
 /** One row as everything known now has it: what waits, and its line. */
 const linedRow: {
-  (draft: Draft, book: Book, rowId: string): void
-  (book: Book, rowId: string): (draft: Draft) => void
-} = dual(3, (draft: Draft, book: Book, rowId: string): void => {
+  (draft: State, book: Book, rowId: string): void
+  (book: Book, rowId: string): (draft: State) => void
+} = dual(3, (draft: State, book: Book, rowId: string): void => {
   const theirs = knownOf(draft, rowId)
-  const out = R.has(Draft.flying(draft), rowId)
+  const out = R.has(flying(draft), rowId)
   const waits = R.get(book.unsent, rowId)
   // A row that waits and that the server holds already is never sent again.
   if (O.exists(waits, (side) => !side.live && !out && isHeld(draft, rowId, side))) {
@@ -187,7 +187,7 @@ const linedRow: {
 })
 
 /** Every line as everything known now has it: before anything is sent, and after everything that happens. */
-export const lined = (draft: Draft): Draft => {
+export const lined = (draft: State): State => {
   if (O.isNone(draft.held) || draft.ended) return draft
   const next = holdsNothing(draft)
     ? draft

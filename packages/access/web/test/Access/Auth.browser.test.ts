@@ -9,6 +9,8 @@ import { describe, it } from "@effect/vitest"
 import { assertFailure, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -44,7 +46,11 @@ describe("a Better Auth client that did not load", () => {
     "fails each step as ChunkNotLoaded, with what the browser rejected",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const steps = [
-        auth.signIn(Credentials.make({ email: "dana@example-works.test", password: "local-test-password" })),
+        auth.signIn(
+          Result.getOrThrow(
+            S.decodeResult(Credentials)({ email: "dana@example-works.test", password: "local-test-password" })
+          )
+        ),
         auth.signOut,
         auth.setActiveOrganization("org_north")
       ]

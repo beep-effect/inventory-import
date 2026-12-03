@@ -40,13 +40,12 @@ only where it means something.
 - **Status** is words plus colour, never colour alone: `StatusPill`, mapped once: Ready `info`, Needs a decision
   `warning`, Cannot import `danger`, Imported `success`, Already there `neutral`, Draft `outline`. The words are each set once: the review region's defaults (Needs you, Can't fix
   here, Ready, Left out, All, Already there, …) in `defaultReviewWords` (`packages/review/src/Region/ReviewWords.data.ts`), passed as
-  `words` on the region, and the import's (Created, Already there, Not imported, Taken back, All) in `importWords`
-  (`packages/catalog/web/src/internal/format.tsx`): change them there, and nowhere else. A value named `...Words` is
+  `words` on the region, and the import's (Imported, Already there, Not imported, Taken back, All) in `importWords`
+  (`packages/catalog/web/src/Import/ImportWords.data.ts`): change them there, and nowhere else. A value named `...Words` is
   such a table of constants and sits in a `.data.ts` file; a function that builds a sentence is named `...Sentence`
   and sits in a `.rules.ts` file; a type or a schema class named `...Words` is a table's shape and sits anywhere
-  (`words:check`, `bun run beep laws words`; its ledger lists today's places, `importWords` among them until
-  catalog-web's step moves it).
-- **An import reads as steps**, and the app's already does (`packages/catalog/web/src/ImportPage.screen.tsx`): Upload, Match (our field
+  (`bun run beep laws words`).
+- **An import reads as steps**, and the app's already does (`packages/catalog/web/src/Import/ImportPage.screen.tsx`): Upload, Match (our field
   on the left, the file's column on the right, required fields marked; headers are matched by name, ignoring case,
   spaces and punctuation, and the step opens by itself only when a required field found no column; Review waits
   until every required field has a column and names the ones left), Review (the views "Needs you N · Can't fix here
@@ -93,8 +92,7 @@ only where it means something.
 - **An atom is named for what it is**, never for being one (explorations/module-taxonomy, decisions of 2026-11-29 on
   how an atom is named and on `perKey`): no `...Atom` suffix, since the file's ending says it; a read is a noun
   (`notices`), a write an imperative verb (`dismissNotice`); a keyed atom, made with `perKey`, ends in `Of`
-  (`noticesOf(key)`), and a scoped one, made with `ScopedAtom.make`, in `Scope` (`RegionScope`). Check: `bun run
-  atom-names:check` (`bun run beep laws atom-names`) reads the exported names of every `.atoms.ts` file of the UI
+  (`noticesOf(key)`), and a scoped one, made with `ScopedAtom.make`, in `Scope` (`RegionScope`). Check: `bun run beep laws atom-names` reads the exported names of every `.atoms.ts` file of the UI
   packages and refuses a name ending in `Atom`, a `perKey` or `Atom.family` export not ending in `Of` and a
   `ScopedAtom.make` export not ending in `Scope`; review holds what it cannot read: noun against verb, and a name
   ending in `Of` that is a plain function (`lockOf`).

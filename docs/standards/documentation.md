@@ -43,10 +43,9 @@ value, and the twin has none, so the shape has one heading in the reference. Eve
 ([idioms.md](idioms.md), ID-2): a lead on what the module is for and the one thing a reader must not break, then
 `@packageDocumentation`.
 
-The module header is held today by `module-headers:check`. The block on every export, with the twin exempt, is
-planned (step 6).
+The module header is held today by `module-headers:check`. The block on every export, with the twin exempt, is held by the documentation block law.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run beep laws doc-blocks`
 
 ### DOC-2. A block is a lead, three optional sections, examples, then tags
 
@@ -60,7 +59,7 @@ In this order:
 6. **Tags** (DOC-4).
 
 Each section is written as a bold line on its own (`**Details**`), appears at most once, and is left out when it
-would say nothing. The order and the once-only rule are planned (step 6). Whether the lead restates the type, and
+would say nothing. The order and the once-only rule are checked. Whether the lead restates the type, and
 whether a section says anything, the loop reads.
 
 ```ts
@@ -78,16 +77,16 @@ export const itemKeyOf = (item: { readonly organizationId: string; readonly sku:
   `${item.organizationId}/${item.sku}`
 ```
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), and the documentation loop once it runs
+Check: `bun run beep laws doc-layout`
 
 ### DOC-3. What a parameter means goes in Details
 
 A parameter's name and type are already in the signature. What it means, its unit, its range or the rule it obeys
 goes in **Details**, as prose. `@param`, `@returns` and `@typeParam` are refused (DOC-4).
 
-The refusal is planned (step 6). Whether the prose says what the signature does not, the loop reads.
+The tag law checks the refusal. Whether the prose says what the signature does not, the loop reads.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), and the documentation loop once it runs
+Check: `bun run beep laws doc-tags`
 
 ### DOC-4. Four tags are allowed
 
@@ -97,18 +96,18 @@ carries `@packageDocumentation`. Every other tag is refused, among them `@exampl
 
 The tags come in any order: the law checks that each is one of the four, never their order ([decision](../../explorations/documentation/decisions/2026-12-03-the-allowed-tags-have-no-fixed-order.md)).
 
-The law is planned (step 6), and the fixer that removes the refused tags (step 10).
+The fixer that removes refused tags is planned for step 10.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run beep laws doc-tags`
 
 ### DOC-5. No version tags until a package is versioned
 
 `@since` and `@stability` are refused while no package is published or versioned: a tag with one possible value says
 nothing. The day a package is published, a command stamps both from the release, and this rule changes for it.
 
-The law is planned with DOC-4 (step 6); the fixer of step 10 removes the tags already written.
+The tag law holds this rule. The fixer of step 10 removes the tags already written.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run beep laws doc-tags`
 
 ## Examples and links
 
@@ -122,18 +121,18 @@ The heading is spelled `**Example** (Title)`: the word Example in bold, the titl
 checker reads this spelling and the repository's 80 headings already use it; the law accepts it alone, and a fixer
 moves `**Example (Title)**` ([decision](../../explorations/documentation/decisions/2026-12-03-an-example-heading-is-example-then-the-title.md)).
 
-The layout and the refusal of `@example` are planned (step 6). Whether an example teaches, the loop reads.
+The layout and the refusal of `@example` are checked. Whether an example teaches, the loop reads.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), and the documentation loop once it runs
+Check: `bun run beep laws doc-layout`
 
 ### DOC-7. Every `ts` fence is type-checked and run
 
-A fence opened as `ts` is type-checked and run in the test tier, as a test. A line `// =>` after an expression
-states its value, and the run compares the two; a wrong value fails `bun run test`. An example imports what it uses
-the way code does: each module whole, from its own path ([effect-imports.md](effect-imports.md)), and the package's
-own exports by their published path. The runner is planned (step 9). Already built: an example's imports are held
-by `imports:check`, and an example may hold no `try` or `throw` statement (`try:check`, `throw:check`), since an
-example is copied.
+`bun run beep docs examples --write` generates a test module for each `ts` fence. The package's `check` task
+type-checks the module and its `test` task runs the example. A line `// =>` after an expression states its value.
+The test compares them, and a wrong value fails `bun run test`. An example imports each Effect module whole, from
+its own path ([effect-imports.md](effect-imports.md)), and the package's own exports by their published path.
+`imports:check` holds these imports. Because the runner copies the example into a test, `try:check` and
+`throw:check` also apply.
 
 ````ts
 /**
@@ -148,25 +147,25 @@ example is copied.
  */
 ````
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run check`
 
 ### DOC-8. A fence that needs a service is `ts check`
 
 A fence whose code needs a service a test cannot give it (D1, a signed-in session, a model, the hosted catalog) is
 opened as `ts check`. It is type-checked and not run, so its types cannot go stale. A service that has an in-memory
-twin, or a value a test provides (an actor), can be given: its fence provides it and runs. Every other `ts` fence
-runs. A ledger counts the `ts check` fences, so they stay visible and few. The law is planned with the runner
-(step 9).
+twin, or a value a test provides (an actor), can be given: its fence provides it and runs. A fence that fails today carries
+`ts broken` on its opening line. The runner skips it. Each file has separate allowances for `ts check` and
+`ts broken`. Both can only fall. Fixing a broken fence gives the file no extra service allowance. The migration
+reduces the broken count to zero, after which the law refuses that mark.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run beep laws unrun-examples`
 
 ### DOC-9. A link is `@see {@link X} for <purpose>`, and X resolves
 
 A link to other code is a `@see` tag: `@see {@link X} for <purpose>`, where X is an export the checker can resolve
-and the purpose says why a reader would follow it. A rename that breaks the link fails the check, which is planned
-(step 6).
+and the purpose says why a reader would follow it. A rename that breaks the link fails the check.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run beep laws doc-links`
 
 ## Duals
 
@@ -174,7 +173,7 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
 The export holds the lead, **When to use**, **Details** and **Gotchas**, once. Each overload holds a short block of
 its own: one line naming its form, data-first or data-last, and one example in that form. Nothing is said twice, and
-hover on a call shows the form being called. The law is planned (step 6).
+hover on a call shows the form being called.
 
 ```ts
 /**
@@ -213,7 +212,7 @@ export const plural: {
 } = dual(3, (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`)
 ```
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run beep laws doc-overloads`
 
 ## Schemas and blocks
 
@@ -221,11 +220,12 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
 For a schema, and for a block of the domain kit (an event, a command, a rejection, an aggregate and the rest), the
 annotation's `description` is the only summary written by hand. A fixer writes it as the lead of the doc block, so
-hover still shows it, and a law refuses a lead that has drifted from it. The comparison reads each run of whitespace, including line breaks, as one space. Every other character must match, including a final period. The doc block keeps **When to use**,
-**Details**, **Gotchas** and the examples. Every exported schema has `.annotate({ description })`, and an API field a
-person can leave out, or whose name is unclear, has `annotateKey`. Functions, types and services have a doc block
-only. Use `bun run beep docs fix leads` to preview the edits. That the annotation is there on a schema of the API: the OpenAPI
-document has a description on each schema.
+hover still shows it, and a law refuses a lead that has drifted from it. The comparison reads each run of
+whitespace, including line breaks, as one space. Every other character must match, including a final period.
+The doc block keeps **When to use**, **Details**, **Gotchas** and the examples. Every exported schema has
+`.annotate({ description })`, and an API field a person can leave out, or whose name is unclear, has `annotateKey`.
+Functions, types and services have a doc block only. Use `bun run beep docs fix leads` to preview the edits.
+The OpenAPI document includes the description on each API schema.
 
 ```ts
 /**
@@ -284,7 +284,10 @@ Check: `bun run beep laws doc-categories`
 for a `Command.make`, and `constants` for a `Metric.*`. A fixer writes these, and the law refuses a written value
 that disagrees. The rest are written by hand on functions. A property typed as a plain `(state) => boolean` is given
 the type the kit's invariants and relations take, so its category can be generated; until then its tag is written by
-hand. An undocumented value takes the first documented twin’s block. The fixer removes a twin’s block when its words already appear together in the retained block, ignoring category lines and treating each run of whitespace as one space. It leaves a block with additional words untouched and counts it in the package’s twin-words ledger for the documentation loop to read. Use `bun run beep docs fix categories` to preview the edits.
+hand. An undocumented value takes the first documented twin's block. The fixer removes a twin's block when its
+words already appear together in the retained block, ignoring category lines and treating each run of whitespace
+as one space. A block with additional words stays in place and counts in the package's twin-words ledger for the
+documentation loop to read. Use `bun run beep docs fix categories` to preview the edits.
 
 Check: `bun run beep laws doc-categories`
 
@@ -332,7 +335,7 @@ Check: `bun run beep laws decision-pointers`
 
 A decision file that a `decision:` pointer names carries a `governs:` list in its frontmatter: each entry a file and
 a declaration in it. The law checks both ways: each entry resolves, and each pointer in code is listed by the
-decision it names. A renamed or removed declaration fails the check. Only decisions a pointer names carry the list.
+decision it names. The document graph leaves these code targets to this law. A renamed or removed declaration fails the check. Only decisions a pointer names carry the list.
 
 Check: `bun run beep laws decision-pointers`
 

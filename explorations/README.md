@@ -9,7 +9,7 @@ description: How an exploration packet is laid out, its stages, and the rule for
 An exploration is a question being shaped before anyone builds. Each lives in `explorations/<slug>/`:
 
 - `README.md`: frontmatter `type: Exploration`, `title`, `description`, `status` (`active`, `parked`, `graduated` or
-  `dropped`), `stage` (`capture`, `research`, `shape` or `graduated`), `next` and `goals: []`. The body names the next
+  `dropped`), `stage` (`capture`, `research`, `shape` or `graduated`) and `next`. The body names the next
   open question and keeps a Trail of dated one-liners.
 - `CAPTURE.md` (optional): append-only, Benjamin's words verbatim.
 - `research/NN-<topic>.md`: numbered reports.
@@ -32,18 +32,25 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
   decisions supersede <new file>` marks each old one with `superseded_by:`, and `state: superseded` when the whole is
   replaced. A packet begun before 2026-11-29 also has a `DECISIONS.md`,
   frozen: `bun run check` refuses an edit to it (merge-conflicts, "the eight existing logs are frozen").
+  Record Benjamin's confirmation as a new dated, answered decision in his words. Under `confirms:`, list the
+  whole decisions he confirms, each quoted path without `.md` once. Leave the earlier files intact.
+  Run `bun run beep decisions list --unconfirmed` to see which delegated choices still await confirmation.
 - `BRIEF.md`: Problem, Appetite, Sketch, Rabbit holes, No-gos and a Map (goal slugs, the first slice, "later, when
   <gate>", each part citing existing code or marked NET-NEW).
 
 ## Packets
 
-Every packet has graduated (ideal-architecture and observability on 2026-11-29). Each stays the home of its research and
-its decisions, and each graduated packet's `decisions/` folder keeps taking the decisions its goals ask for.
+Each packet keeps its research and decisions. Graduated packets also record decisions their goals ask for.
 
+A decision reaching outside its own packet may name a goal, a numbered step or an exploration in one
+`decides:` field. For example, `decides: goals/forms#7` puts that decision in the forms goal's packet.
+
+- [Architectural boundaries](architectural-boundaries/README.md) tests which import boundaries Oxlint can enforce against the repository's existing law.
 - [ideal-architecture](ideal-architecture/README.md): what inventory-import becomes as a model-first Turborepo of deep
   packages, shipped with Alchemy. Graduated on 2026-11-29 to eighteen goals, eleven done; every step of its order of
   work has its goal, and the first deploy (`infra`) waits on Benjamin's Cloudflare login. Its DECISIONS.md stays the
   binding architecture log.
+- [ERP taxonomy browser](erp-taxonomy-browser/README.md) (graduated): a FOLIO-style tree and class graph for exploring the ERP vocabulary with Effect UI. The [browser goal](../goals/erp-taxonomy-browser/SPEC.md) follows its signed brief.
 - [erp-ontology](erp-ontology/README.md): a vocabulary for an operations ERP that this repository's records point
   at. Graduated to the goal `erp-vocabulary`, whose thin thread is built; slice 1 is built and merged as the goal
   `party-slice` (pull request 23), and the slices after it are not specified.
@@ -118,15 +125,17 @@ An exploration graduates when all four hold:
 3. The Map names the goal, its first vertical slice, and cites existing code or NET-NEW for every part.
 4. Benjamin says the brief matches, and that sentence is logged as a decision.
 
-Then `goals/<slug>/SPEC.md` is seeded from the brief, the exploration is set to `graduated` with `goals: [<slug>]`,
+Then `goals/<slug>/SPEC.md` is seeded from the brief, the exploration is set to `graduated`,
 and the goal links to the research and decisions rather than copying them.
 
 A goal Benjamin asks for by name, or that a logged decision opens, is valid without a brief when its SPEC cites that
-request or decision; it names the exploration whose decisions it logs in `from:`. A packet's `goals:` lists every
-goal whose `from:` names it, and its README says which came from a brief (ideal-architecture DECISIONS.md, "goals
-without a brief", 2026-11-29). A brief Benjamin signed stands as signed: a later correction is a dated status line
-at its top ("the briefs signed as written").
+request or decision; it names the exploration whose decisions it logs in `from:`. A goal’s `from:` holds the packet identifier, such as `explorations/ideal-architecture`. A goal that continues another also gives its predecessor in `carriedFrom:`. References and notes name their subject in `about:`; plans, histories, research reports and captures take their packet from the folder. The goal SPEC links to the brief, request or decision that opened it. List the packet’s goals and their current status with `bun run beep docs links explorations/<slug>`. Each goal writes its own forward link. The packet README gives the command and a search of the goal specifications.
 
 `bun run beep docs check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
 that is a YAML mapping and names its `type`, links that lead somewhere, and an `index.md` or `log.md` held to the
-format's rule for one (goals/documents-graph, step 3).
+format's rule for one (goals/documents-graph, step 3). It holds each file's frontmatter to the schema of its type too:
+the `type` is one of sixteen (`Decision`, `History`, `Reference`, `Research`, `Plan`, `Goal`, `Standard`, `Brief`,
+`Exploration`, `Capture`, `Decisions`, `Index`, `Guide`, `Note`, `Glossary`, `Term`), and a key the type does not declare, a
+key it requires missing or a value of the wrong shape is refused with the file, the line and what is allowed. The
+schemas are the one source of the `status` and `stage` words above, and the check refuses this page when they differ
+(goals/documents-graph, step 4). The folder's own `index.md` declares `okf_version: "0.3"` and links here.

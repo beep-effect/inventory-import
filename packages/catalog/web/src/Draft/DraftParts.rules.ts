@@ -1,6 +1,6 @@
 /**
  * The parts of a row's decision that rest on a column, and the revision each was made on: what a match takes back.
- * Its package's own: `Draft.state.ts` and the files beside this one read a decision's parts through it.
+ * Its package's own: the draft's transitions read a decision’s parts through these functions.
  *
  * @packageDocumentation
  */
@@ -17,22 +17,23 @@ import type { StaleAccept } from "@inventory/catalog-contract/Import/values/Stal
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 
-import * as DraftState from "./Draft.state.ts"
 import { Side } from "./values/Side.value.ts"
+import type { RowDecision } from "./values/State.value.ts"
+import { State } from "./values/State.value.ts"
 
 // -- The parts of a decision a match takes back, and when each was made ----------------------------------------------
 
 /** Which of a decision's parts rest on a column: each accept and undone fix by its field, the stored answer, the keep. */
-export const partsOf = (change: O.Option<DraftState.RowDecision>): ReadonlyArray<string> =>
+export const partsOf = (change: O.Option<RowDecision>): ReadonlyArray<string> =>
   O.match(change, {
     onNone: () => [],
     onSome: (decision) => [
       ...A.map(decision.accepted, (field) => `accept:${field}`),
       ...A.map(decision.reverted, (field) => `undo:${field}`),
       ...StoredChoice.match(decision.stored, {
-        undecided: () => [],
-        keep: () => ["stored:keep"],
-        replace: () => ["stored:replace"]
+        Undecided: () => [],
+        Keep: () => ["stored:keep"],
+        Replace: () => ["stored:replace"]
       }),
       ...(hasKeep(decision) ? ["twin"] : [])
     ]
@@ -40,29 +41,27 @@ export const partsOf = (change: O.Option<DraftState.RowDecision>): ReadonlyArray
 
 /** A decision with only those of its parts that rest on a column; what rests on none (left out, typed) stays. */
 export const withParts: {
-  (change: O.Option<DraftState.RowDecision>, stays: (part: string) => boolean): O.Option<DraftState.RowDecision>
-  (stays: (part: string) => boolean): (change: O.Option<DraftState.RowDecision>) => O.Option<DraftState.RowDecision>
-} = dual(
-  2,
-  (change: O.Option<DraftState.RowDecision>, stays: (part: string) => boolean): O.Option<DraftState.RowDecision> =>
-    O.map(change, (decision) =>
-      decisionOf({
-        ...decision,
-        accepted: A.filter(decision.accepted, (field) => stays(`accept:${field}`)),
-        reverted: A.filter(decision.reverted, (field) => stays(`undo:${field}`)),
-        stored: StoredChoice.match(decision.stored, {
-          undecided: () => decision.stored,
-          keep: () => (stays("stored:keep") ? decision.stored : StoredChoice.cases.undecided.make({})),
-          replace: () => (stays("stored:replace") ? decision.stored : StoredChoice.cases.undecided.make({}))
-        }),
-        place:
-          !hasKeep(decision) || stays("twin")
-            ? decision.place
-            : RowPlace.guards.leftOut(decision.place)
-              ? RowPlace.cases.leftOut.make({ wasKept: false })
-              : RowPlace.cases.open.make({})
-      })
-    )
+  (change: O.Option<RowDecision>, stays: (part: string) => boolean): O.Option<RowDecision>
+  (stays: (part: string) => boolean): (change: O.Option<RowDecision>) => O.Option<RowDecision>
+} = dual(2, (change: O.Option<RowDecision>, stays: (part: string) => boolean): O.Option<RowDecision> =>
+  O.map(change, (decision) =>
+    decisionOf({
+      ...decision,
+      accepted: A.filter(decision.accepted, (field) => stays(`accept:${field}`)),
+      reverted: A.filter(decision.reverted, (field) => stays(`undo:${field}`)),
+      stored: StoredChoice.match(decision.stored, {
+        Undecided: () => decision.stored,
+        Keep: () => (stays("stored:keep") ? decision.stored : StoredChoice.cases.Undecided.make({})),
+        Replace: () => (stays("stored:replace") ? decision.stored : StoredChoice.cases.Undecided.make({}))
+      }),
+      place:
+        !hasKeep(decision) || stays("twin")
+          ? decision.place
+          : RowPlace.guards.LeftOut(decision.place)
+            ? RowPlace.cases.LeftOut.make({ wasKept: false })
+            : RowPlace.cases.Open.make({})
+    })
+  )
 )
 
 /** Which parts of each row's decision the server named as not applied. */
@@ -71,10 +70,10 @@ export const partsNamed = (taken: ReadonlyArray<StaleAccept>): ((rowId: string) 
   return (rowId) => {
     const named = A.flatMap(O.match(R.get(byRow, rowId), { onNone: A.empty, onSome: identity }), ({ field, kind }) => {
       const parts: Record<TakenBackKind, ReadonlyArray<string>> = {
-        accept: [`accept:${field}`],
-        undo: [`undo:${field}`],
-        stored: ["stored:keep", "stored:replace"],
-        twin: ["twin"]
+        Accept: [`accept:${field}`],
+        Undo: [`undo:${field}`],
+        Stored: ["stored:keep", "stored:replace"],
+        Twin: ["twin"]
       }
       return parts[kind]
     })
@@ -99,9 +98,9 @@ export const oldestOf = (side: Side): number =>
 
 /** The first match that came between the parts of a decision: none where all were made before it, or all after. */
 export const matchWithin: {
-  (draft: DraftState.Draft, side: Side): O.Option<number>
-  (side: Side): (draft: DraftState.Draft) => O.Option<number>
-} = dual(2, (draft: DraftState.Draft, side: Side): O.Option<number> => {
+  (draft: State, side: Side): O.Option<number>
+  (side: Side): (draft: State) => O.Option<number>
+} = dual(2, (draft: State, side: Side): O.Option<number> => {
   const dates = datesIn(side)
   const oldest = oldestOf(side)
   return A.match(
@@ -112,9 +111,9 @@ export const matchWithin: {
 
 /** What is sent of a decision now: its parts from before the first match within it, or all of it where there is none. */
 export const firstSent: {
-  (draft: DraftState.Draft, side: Side): Side
-  (side: Side): (draft: DraftState.Draft) => Side
-} = dual(2, (draft: DraftState.Draft, side: Side): Side =>
+  (draft: State, side: Side): Side
+  (side: Side): (draft: State) => Side
+} = dual(2, (draft: State, side: Side): Side =>
   O.match(matchWithin(draft, side), {
     onNone: () => side,
     onSome: (match) => Side.make({ ...side, decision: withParts(side.decision, (part) => dateOf(side, part) < match) })
@@ -123,9 +122,9 @@ export const firstSent: {
 
 /** When each part of a new decision was made: a part the earlier one had keeps its revision, a new one is of now. */
 export const datesOf: {
-  (earlier: O.Option<Side>, decision: O.Option<DraftState.RowDecision>, at: number): Side["dates"]
-  (decision: O.Option<DraftState.RowDecision>, at: number): (earlier: O.Option<Side>) => Side["dates"]
-} = dual(3, (earlier: O.Option<Side>, decision: O.Option<DraftState.RowDecision>, at: number): Side["dates"] =>
+  (earlier: O.Option<Side>, decision: O.Option<RowDecision>, at: number): Side["dates"]
+  (decision: O.Option<RowDecision>, at: number): (earlier: O.Option<Side>) => Side["dates"]
+} = dual(3, (earlier: O.Option<Side>, decision: O.Option<RowDecision>, at: number): Side["dates"] =>
   O.match(earlier, {
     onNone: () => ({}),
     onSome: (side) => {

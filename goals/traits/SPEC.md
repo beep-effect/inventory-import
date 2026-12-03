@@ -73,4 +73,4 @@ All in [the exploration's `decisions/`](../../explorations/traits/decisions/), 3
 - [the existing key, standing](../../explorations/traits/decisions/2026-12-03-existing-key-standing.md)
 - [setup only](../../explorations/traits/decisions/2026-12-03-first-goal-is-setup-only.md)
 - [one session, one pull request](../../explorations/traits/decisions/2026-12-03-goal-appetite.md)
-- [the brief matches](../../explorations/traits/decisions/2026-12-03-the-brief-matches.md)
+- [the brief matches](../../explorations/traits/decisions/2026-12-03-the-traits-brief-matches.md)

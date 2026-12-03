@@ -1,12 +1,1 @@
-{
-  "packages/catalog/web/src/ItemEditor.screen.tsx": 1,
-  "packages/catalog/web/src/MatchStep.screen.tsx": 1,
-  "packages/catalog/web/src/ResultStep.screen.tsx": 1,
-  "packages/catalog/web/src/ReviewStep.screen.tsx": 2,
-  "packages/catalog/web/src/UploadStep.screen.tsx": 1,
-  "packages/catalog/web/src/internal/CellForms.tsx": 2,
-  "packages/catalog/web/src/internal/SheetButton.tsx": 1,
-  "packages/catalog/web/src/internal/SheetChooser.tsx": 1,
-  "packages/catalog/web/src/internal/WhyFlagged.tsx": 1,
-  "packages/catalog/web/src/internal/format.tsx": 2
-}
+{}

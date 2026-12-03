@@ -16,14 +16,13 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
+import { Email } from "@beep/schema/Email"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import { BetterAuthConfigError } from "./BetterAuth.errors.ts"
-import { $BetterAuthId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { minimumSecretLength } from "./internal/signingSecret.ts"
-
-const $I = $BetterAuthId.create("BetterAuthSession")
 
 /** The text of an id Better Auth stores: 1 to 64 letters, digits, `_` or `-`. */
 const IdText = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/))
@@ -35,7 +34,7 @@ const IdText = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/))
  */
 export const AuthUserId = IdText.pipe(
   S.brand("AuthUserId"),
-  $I.annoteSchema("AuthUserId", { description: "Better Auth's account id: who signed in" })
+  $I.annotate("AuthUserId", { description: "Better Auth's account id: who signed in" })
 )
 
 /**
@@ -61,7 +60,7 @@ export declare namespace AuthUserId {
  */
 export const AuthOrganizationId = IdText.pipe(
   S.brand("AuthOrganizationId"),
-  $I.annoteSchema("AuthOrganizationId", { description: "Better Auth's organization id" })
+  $I.annotate("AuthOrganizationId", { description: "Better Auth's organization id" })
 )
 
 /**
@@ -85,9 +84,7 @@ export declare namespace AuthOrganizationId {
  *
  * @category schemas
  */
-export const AuthEmail = S.String.check(S.isMaxLength(254), S.isPattern(/^[^\s@]+@[^\s@]+$/)).pipe(
-  $I.annoteSchema("AuthEmail", { description: "The email an account signs in with" })
-)
+export const AuthEmail = Email.pipe($I.annotate("AuthEmail", { description: "The email an account signs in with" }))
 
 /**
  * The decoded value of `AuthEmail`.
@@ -126,7 +123,7 @@ export class AuthSession extends S.Opaque<AuthSession, { readonly brand: unique 
       })
     )
   }).pipe(
-    $I.annoteSchema("AuthSession", {
+    $I.annotate("AuthSession", {
       description: "What a valid session cookie says: whose it is, where they work, and when it ends"
     })
   )
@@ -178,7 +175,7 @@ export const AuthSessionAnswer = S.OptionFromNullOr(
       })
     )
   )
-).pipe($I.annoteSchema("AuthSessionAnswer", { description: "Better Auth's getSession answer, as far as it is read" }))
+).pipe($I.annotate("AuthSessionAnswer", { description: "Better Auth's getSession answer, as far as it is read" }))
 
 /**
  * The decoded value of `AuthSessionAnswer`.
@@ -220,7 +217,7 @@ const maximumEndpointLength = 200
  * @category schemas
  */
 export const AuthEndpoint = S.String.check(S.isMinLength(1), S.isMaxLength(maximumEndpointLength)).pipe(
-  $I.annoteSchema("AuthEndpoint", { description: "The Better Auth endpoint a request is for, under the base path" })
+  $I.annotate("AuthEndpoint", { description: "The Better Auth endpoint a request is for, under the base path" })
 )
 
 /**
@@ -239,27 +236,27 @@ export declare namespace AuthEndpoint {
   export type Encoded = string
 }
 
-/** A secret long enough to sign sessions with: 32 characters or more. */
+/** A secret long enough to sign sessions with. */
 const SigningSecret = S.String.check(S.isMinLength(minimumSecretLength)).pipe(
-  $I.annoteSchema("SigningSecret", { description: `A secret of ${minimumSecretLength} characters or more` })
+  $I.annotate("SigningSecret", { description: "A signing secret that meets the minimum length requirement" })
 )
 
-const AuthSecretKind = LiteralKit(["configured", "ephemeral"]).pipe(
-  $I.annoteSchema("AuthSecretKind", { description: "Whether the signing secret is configured or ephemeral" })
+const AuthSecretKind = LiteralKit(["Configured", "Ephemeral"]).pipe(
+  $I.annotate("AuthSecretKind", { description: "Whether the signing secret is configured or ephemeral" })
 )
 
 class ConfiguredSecret extends S.Opaque<ConfiguredSecret, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(AuthSecretKind.Enum.configured),
+    kind: S.tag(AuthSecretKind.Enum.Configured),
     secret: S.Redacted(SigningSecret).pipe(
       S.annotateKey({ description: `The configured secret, ${minimumSecretLength} characters or more` })
     )
-  }).pipe($I.annoteSchema("ConfiguredSecret", { description: "Sessions are signed with the configured secret" }))
+  }).pipe($I.annotate("ConfiguredSecret", { description: "Sessions are signed with the configured secret" }))
 ) {}
 
 class EphemeralSecret extends S.Opaque<EphemeralSecret, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(AuthSecretKind.Enum.ephemeral) }).pipe(
-    $I.annoteSchema("EphemeralSecret", {
+  S.Struct({ kind: S.tag(AuthSecretKind.Enum.Ephemeral) }).pipe(
+    $I.annotate("EphemeralSecret", {
       description: "Development only: a random secret for this process, so sessions end when it restarts"
     })
   )
@@ -273,7 +270,7 @@ class EphemeralSecret extends S.Opaque<EphemeralSecret, { readonly brand: unique
  */
 export const AuthSecret = AuthSecretKind.mapMembers(() => Tuple.make(ConfiguredSecret, EphemeralSecret)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("AuthSecret", { description: "How sessions are signed" })
+  $I.annotate("AuthSecret", { description: "How sessions are signed" })
 )
 
 /**
@@ -290,25 +287,25 @@ export type AuthSecret = typeof AuthSecret.Type
  */
 export declare namespace AuthSecret {
   /** Sessions are signed with the configured secret. */
-  export type Configured = Extract<AuthSecret, { readonly kind: "configured" }>
+  export type Configured = Extract<AuthSecret, { readonly kind: "Configured" }>
   /** Development only: a random secret for this process. */
-  export type Ephemeral = Extract<AuthSecret, { readonly kind: "ephemeral" }>
+  export type Ephemeral = Extract<AuthSecret, { readonly kind: "Ephemeral" }>
   export type Encoded = Configured.Encoded | Ephemeral.Encoded
   export namespace Configured {
     export interface Encoded {
-      readonly kind: "configured"
+      readonly kind: "Configured"
       readonly secret: Redacted.Redacted<string>
     }
   }
   export namespace Ephemeral {
     export interface Encoded {
-      readonly kind: "ephemeral"
+      readonly kind: "Ephemeral"
     }
   }
 }
 
 /**
- * The secret policy: a configured secret of 32 characters or more is used; none, or a shorter one, fails in
+ * The secret policy: a configured secret that meets the minimum length is used; none, or a shorter one, fails in
  * production and is `ephemeral` in development.
  *
  * @category behaviour
@@ -320,7 +317,7 @@ export const resolveAuthSecret = (
   if (O.isSome(configured)) return Result.succeed(configured.value)
   if (settings.production) {
     return Result.fail(
-      BetterAuthConfigError.make({ problem: O.isNone(settings.secret) ? "missingSecret" : "shortSecret" })
+      BetterAuthConfigError.make({ problem: O.isNone(settings.secret) ? "MissingSecret" : "ShortSecret" })
     )
   }
   return Result.succeed(EphemeralSecret.make({}))
@@ -330,7 +327,7 @@ const defaultBasePath = Effect.succeed("/api/auth")
 const defaultSkipTrailingSlashes = Effect.succeed(false)
 
 const AuthBasePath = S.String.check(S.isPattern(/^(?:\/[\s\S]*[^/])?$/u)).pipe(
-  $I.annoteSchema("AuthBasePath", { description: "An empty root or a slash-prefixed path without trailing slashes" })
+  $I.annotate("AuthBasePath", { description: "An empty root or a slash-prefixed path without trailing slashes" })
 )
 
 /** A path's trailing slashes cut: `/api/auth/` reads `/api/auth`. */
@@ -348,7 +345,7 @@ export const RoutePath = S.String.pipe(
       encode: SchemaGetter.passthrough<string>()
     })
   ),
-  $I.annoteSchema("RoutePath", { description: "A route's path without its trailing slashes" })
+  $I.annotate("RoutePath", { description: "A route's path without its trailing slashes" })
 )
 
 /**
@@ -402,7 +399,7 @@ export class AuthDriverOptions extends S.Opaque<AuthDriverOptions, { readonly br
           skipTrailingSlashes ? { basePath, advanced: { skipTrailingSlashes } } : { basePath }
       })
     ),
-    $I.annoteSchema("AuthDriverOptions", { description: "Better Auth options read by the driver" })
+    $I.annotate("AuthDriverOptions", { description: "Better Auth options read by the driver" })
   )
 ) {}
 

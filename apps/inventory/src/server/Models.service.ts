@@ -42,6 +42,7 @@ import * as Span from "@beep/observability/Span"
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -91,7 +92,7 @@ import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/va
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -117,6 +118,7 @@ import {
   usedUp
 } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
+import { modelCallPurposeNotation } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
@@ -273,7 +275,8 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
    * holds, so a call is
    * judged here as it is there. Built once for the Worker's life, so the day's count lasts until the dev server
    * restarts. A live read does not work here: the memory host answers an upgrade with the runtime's own WebSocket
-   * pair, which a request Effect's web adapter does not give it; no screen reads one at move 2.
+   * pair, which a request Effect's web adapter does not give it. The Match step waits on one, so its column selects
+   * and its Review button stay disabled under plain Vite; an import's Match and Review are run under `bun run dev`.
    */
   static readonly inMemoryOn = <A, E, R, E2, R2>(host: {
     readonly platform: Layer.Layer<A, E, R>
@@ -418,7 +421,7 @@ export const ModelAllowanceOverUsage = Layer.effect(
           // Said once, with what the call was for: the rules then answer in the model's place.
           Effect.catchTag("DayUsedUp", () =>
             Effect.as(
-              Span.line("The day's AI calls are used up", { "app.ai.purpose": purpose }),
+              Span.line("The day's AI calls are used up", { "app.ai.purpose": modelCallPurposeNotation[purpose] }),
               usedUp(usedUpSentence)
             )
           ),
@@ -439,7 +442,10 @@ export const ModelAllowanceOverUsage = Layer.effect(
           // Not counted: the model is not asked, and the askers answer by their rules with the sentence that says so.
           Effect.catch((failure) =>
             Effect.as(
-              Effect.logWarning("The day's AI calls could not be counted", { "app.ai.purpose": purpose, failure }),
+              Effect.logWarning("The day's AI calls could not be counted", {
+                "app.ai.purpose": modelCallPurposeNotation[purpose],
+                failure
+              }),
               uncounted(uncountedSentence)
             )
           )
@@ -447,8 +453,8 @@ export const ModelAllowanceOverUsage = Layer.effect(
       },
       <E, R>(effect: Effect.Effect<AllowanceAnswer, E, R>, purpose: ModelCallPurpose) =>
         effect.pipe(
-          Span.before({ "app.ai.purpose": purpose }),
-          Span.outcome<AllowanceAnswer>((answer) => !AllowanceAnswer.guards.taken(answer)),
+          Span.before({ "app.ai.purpose": modelCallPurposeNotation[purpose] }),
+          Span.outcome<AllowanceAnswer>((answer) => !AllowanceAnswer.guards.Taken(answer)),
           Effect.scoped
         )
     )
@@ -532,20 +538,19 @@ export const StageUploadOverCatalog = Layer.effect(
           Effect.catchIf(
             S.is(NotFoundOrNotPermitted),
             Effect.fail,
-            workerFailed({ step: "StageUpload.stage", during: "write" })
+            workerFailed({ step: "StageUpload.stage", during: "Write" })
           ),
           Effect.catchTags({
             ImportNotFound: () =>
               Effect.fail(
                 UploadNotFound.make({
-                  reason:
-                    "This upload is no longer on the server: it was cancelled or left unfinished. Choose the file again."
+                  detail: ReviewFailure.cases.MissingUpload.make({})
                 })
               ),
             NotPermitted: () =>
               Effect.fail(
                 Forbidden.make({
-                  reason: `Finishing an upload in ${actor.organizationName} needs the editor role: ask an admin there.`,
+                  detail: AccessReason.cases.FinishUpload.make({ organization: actor.organizationName }),
                   required: "editor"
                 })
               )
@@ -674,7 +679,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.catchIf(
           S.is(NotFoundOrNotPermitted),
           Effect.fail,
-          workerFailed({ step: "ImportCommands.lastChange", during: "read" })
+          workerFailed({ step: "ImportCommands.lastChange", during: "Read" })
         )
       )
       const held = O.filter(O.fromNullOr(state), ImportState.isAnyOf(["Open", "Imported", "TakenBack"]))
@@ -770,7 +775,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.catchIf(
           S.is(ConfirmRefusal),
           Effect.fail,
-          workerFailed({ step: "ImportCommands.confirm", during: "write" })
+          workerFailed({ step: "ImportCommands.confirm", during: "Write" })
         ),
         Effect.tapErrorTag("NotOpen", (refused) =>
           disagreed({ importId, press: commandId, headers, refused, d1: { status: "open" } })
@@ -813,7 +818,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
           Effect.catchIf(
             S.is(TakeBackRefusal),
             Effect.fail,
-            workerFailed({ step: "ImportCommands.takeBack", during: "write" })
+            workerFailed({ step: "ImportCommands.takeBack", during: "Write" })
           ),
           Effect.tapError((refused) =>
             S.is(TakeBackRefusal)(refused) && TakeBackRefusal.isAnyOf(["MoreKeptThanInForce", "NotImported"])(refused)
@@ -844,7 +849,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
           Effect.catchIf(
             S.is(ReopenRefusal),
             Effect.fail,
-            workerFailed({ step: "ImportCommands.reopen", during: "write" })
+            workerFailed({ step: "ImportCommands.reopen", during: "Write" })
           )
         )
       yield* settled({ importId, commits: receipt.commits, headers })
@@ -862,7 +867,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.catchIf(
           S.is(RemoveRefusal),
           Effect.fail,
-          workerFailed({ step: "ImportCommands.remove", during: "write" })
+          workerFailed({ step: "ImportCommands.remove", during: "Write" })
         ),
         // The endpoint asked D1 first: it holds the import open, with no confirm standing and no item in force.
         Effect.tapError((refused) =>

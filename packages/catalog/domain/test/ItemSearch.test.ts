@@ -120,7 +120,7 @@ describe("a word with one letter different", () => {
     "is always found in the item's text by one of the typed word's near spellings",
     {
       stored: S.Array(Letter).check(S.isMinLength(5), S.isMaxLength(12)),
-      edit: S.Literals(["missing", "extra", "wrong", "swapped"]),
+      edit: S.Literals(["Missing", "Extra", "Wrong", "Swapped"]),
       at: S.Int.check(S.isBetween({ minimum: 0, maximum: 11 })),
       letter: Letter
     },
@@ -128,11 +128,11 @@ describe("a word with one letter different", () => {
       const n = stored.length
       const i = Math.min(at, n - 1)
       const typed =
-        edit === "missing"
+        edit === "Missing"
           ? [...A.take(stored, i), ...A.drop(stored, i + 1)]
-          : edit === "extra"
+          : edit === "Extra"
             ? [...A.take(stored, i), letter, ...A.drop(stored, i)]
-            : edit === "wrong"
+            : edit === "Wrong"
               ? [...A.take(stored, i), letter, ...A.drop(stored, i + 1)]
               : i + 1 < n
                 ? [...A.take(stored, i), ...A.reverse(A.take(A.drop(stored, i), 2)), ...A.drop(stored, i + 2)]

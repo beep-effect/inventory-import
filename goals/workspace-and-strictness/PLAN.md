@@ -2,7 +2,6 @@
 type: Plan
 title: Workspace and strictness, plan
 description: The steps of the workspace-and-strictness goal, their status, the current blocker and the choices made along the way.
-from: explorations/ideal-architecture
 ---
 
 # Plan

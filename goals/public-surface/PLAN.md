@@ -2,7 +2,6 @@
 type: Plan
 title: "Public surface and internals, plan"
 description: "The steps of the audit of every package against Effect's internal/ pattern: the rules and the law that reads them, the census, Benjamin's answers, one fix lane for each family of packages, the upstream note for the vendored packages, and the law held at zero."
-from: explorations/ideal-architecture
 ---
 
 # Plan
@@ -24,7 +23,7 @@ from: explorations/ideal-architecture
 | 9 | The apps and `patches`: an `exports` field for `apps/inventory` and `packages/patches`; `apps/model`'s keys as step 4 answers; `HostedModel.schema.ts` re-exporting `internal/ApiSegment.schema.ts` | `apps/inventory`, `apps/model`, `packages/patches` | step 4 | done |
 | 10 | The foundation packages that are ours, and the CLI: `@beep/csv`, `@beep/xlsx`, `@beep/vocabulary`, `@beep/observability`, `@beep/browser` (no law reads its pattern keys today), `@inventory/form`, the kit's own files (its 290 self-imports as step 4 answers) and the CLI's `commands/Laws/internal/` | `packages/foundation/*` but the vendored ones, `packages/tooling/tool/cli` | step 4 | done |
 | 11 | The upstream note: every break in `@beep/identity`, `@beep/schema`, `@beep/utils`, `@beep/types` and the kit's vendored files (the four `./index` keys, the `export *` folder barrels, `Struct.ts`'s re-export from `internal/`, `SchemaUtils/internal/staticDescriptors` imported from upstream), what beep-effect would change, listed in `docs/index.md`. Sending it is **Benjamin's** | `docs/upstream-prover-schema-guards.md`, the form of an earlier note; each package's `vendor.json` | step 3 | done |
-| 12 | The UI packages: read ui-grammar's steps 12 and 13 when they close (step 11, `access-web`, merged in #711); each UI package's `internal/` holds `identity.ts` or nothing; the wildcards' reach as step 4 answers | [ui-grammar](../ui-grammar/PLAN.md) steps 11 to 13 | ui-grammar's steps 12 and 13 | todo |
+| 12 | The UI packages: read ui-grammar's steps 12 and 13 when they close (step 11, `access-web`, merged in #711); each UI package's `internal/` holds `identity.ts` or nothing; the wildcards' reach as step 4 answers | [ui-grammar](../ui-grammar/PLAN.md) steps 11 to 13 | ui-grammar's steps 12 and 13 | todo [evidence](history/2026-12-03-ui-census-rehearsal.md) |
 | 13 | The law refuses: its ledgers empty and deleted, `bun run check` runs it, and a test adds one break of each rule and expects each refusal | step 2's law | steps 6 to 10 and 12 | todo |
 | 14 | Close: the law and the census re-run by a reader who did not write them; the messy sample through Confirm on a fresh database, seen on screen; the closing note | everything above | step 13 | todo |
 

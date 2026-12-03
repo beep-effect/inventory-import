@@ -19,7 +19,7 @@ import * as Str from "effect/String"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import type { RemovedScript } from "./RootScripts.schema.ts"
-import { RewriteFinding, Rewritten } from "./RootScripts.schema.ts"
+import { KeptScript, RewriteFinding, Rewritten } from "./RootScripts.schema.ts"
 
 /** A name as a pattern that matches only itself. */
 const escaped = (name: string): string => Str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")(name)
@@ -88,6 +88,44 @@ export const rewriteMentions = (options: {
     text: A.reduce(repeats, named, (text, [pattern, replacement]) => Str.replace(pattern, replacement)(text)),
     mentions
   })
+}
+
+/** The decision that took the names from the root and set the hook to answer them, from the root. */
+const oneCutDecision =
+  "explorations/ideal-architecture/decisions/2026-12-03-the-root-names-go-in-one-cut-and-the-hook-redirects.md"
+
+/**
+ * The Bash hook's answer to a command that runs a root script that has left `package.json`: the command as it runs
+ * now, or none. A name the `package.json` the command runs from still holds (`here`) is that package's own script,
+ * so it passes.
+ *
+ * @param options.command - The command Claude Code is about to run.
+ * @param options.removed - The scripts that went.
+ * @param options.here - The names of the scripts of the `package.json` the command runs from.
+ * @returns The refusal, with the command to run instead, or none.
+ * @category rules
+ * @example
+ *   redirectOf({ command: "bun run docs:check", removed, here: ["beep"] }) // O.some("… bun run beep docs check")
+ */
+export const redirectOf = (options: {
+  readonly command: string
+  readonly removed: ReadonlyArray<RemovedScript>
+  readonly here: ReadonlyArray<string>
+}): O.Option<string> => {
+  const gone = A.filter(options.removed, (script) => !A.contains(options.here, script.name))
+  const rewritten = rewriteMentions({ text: options.command, removed: gone })
+  return rewritten.mentions === 0
+    ? O.none()
+    : O.some(
+        A.join(
+          [
+            `This command runs a root script that has left package.json: the root keeps the ${KeptScript.literals.length} names of its closed list, and every other command is reached through beep (${oneCutDecision}).`,
+            "Run instead:",
+            `  ${rewritten.text}`
+          ],
+          "\n"
+        )
+      )
 }
 
 /**

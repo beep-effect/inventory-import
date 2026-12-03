@@ -28,6 +28,10 @@ print the decisions taken against the recommendation:
   the options (which counts as against the recommendation). The
   orchestrator's answer is always one of them.
 
+A decision reaching outside its own packet may add one scalar `decides:` naming an existing goal
+(`goals/forms`), a numbered step (`goals/forms#7`), or an exploration (`explorations/knowledge-format`).
+A product decision may omit it. A body link records a citation.
+
 Omit the dialog’s ` (Recommended)` suffix from every stored label. For a question with several answers, offer the
 sets as labels (for example, “All four” and “The first three”) and write one label each in `recommended` and
 `answer`. A decision that `main` holds as answered or superseded cannot gain any of these fields. One that `main`
@@ -115,6 +119,37 @@ whole of it is replaced.
 For retirements, follow `11-evolution-and-deprecation.md`: write the new
 retirement decision with `supersedes:` naming the original, and let the command
 mark the original.
+
+## Recording a confirmation
+
+Give the confirmation its own date and record Benjamin's answer in his words. List each whole delegated
+decision once under `confirms:`, by quoted path without `.md` or a part. Leave the earlier files intact.
+Run `bun run beep decisions list --unconfirmed` to see outstanding choices and the files confirming the rest.
+
+```md
+---
+type: Decision
+title: "Keep the delegated choices for counting and reporting"
+date: 2026-12-04
+state: answered
+chose: benjamin
+asked: dialog
+options: ["Keep both choices", "Revisit the reporting choice"]
+recommended: "Keep both choices"
+answer: "Keep both choices"
+confirms:
+  - "decisions/2026-12-01-count-bytes"
+  - "decisions/2026-12-01-report-overflow"
+---
+
+Question: keep the delegated choices for counting input bytes and reporting overflow?
+
+Answer: I chose to keep both choices. The agent recommended the same.
+
+Rationale: counting bytes and reporting the first overflow give the operator the limit and where it was reached.
+
+Reverse: record a new decision replacing the choice that changes.
+```
 
 ## When to add a DECISIONS entry
 

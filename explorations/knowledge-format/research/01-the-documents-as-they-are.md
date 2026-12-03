@@ -2,7 +2,6 @@
 type: Research
 title: "The documents as they are: 937 files, 27 types, 5,440 links"
 description: "A count of the repository's Markdown documents on main at 918786d6: the types and frontmatter keys in use, the links between documents, what the check holds today and what it lets through, measured against the four things the next standard must give."
-from: explorations/knowledge-format
 ---
 
 # The documents as they are

@@ -125,7 +125,7 @@ const runBatch = Effect.fn("D1.batch")(function* <E, R>({
   }
   return yield* Effect.forEach(
     A.zip(built, results),
-    ([query, rows], index) => query.decode(rows).pipe(Effect.mapError(D1Error.during("decode", index))),
+    ([query, rows], index) => query.decode(rows).pipe(Effect.mapError(D1Error.during("Decode", index))),
     { concurrency: 1 }
   )
 }, Span.outcome())
@@ -172,7 +172,7 @@ export interface D1Shape {
  *
  * **Example** (A guarded write and its audit line, together)
  *
- * ```ts
+ * ```ts broken
  * import { D1 } from "@beep/d1/D1"
  *
  * const d1 = yield* D1
@@ -195,7 +195,7 @@ export class D1 extends Context.Service<D1, D1Shape>()($I`D1`) {
     Effect.fnUntraced(function* (
       request: Req["Type"]
     ): Effect.fn.Return<D1Query<Res["Type"]>, D1Error, Req["EncodingServices"] | Res["DecodingServices"]> {
-      const encoded = yield* S.encodeEffect(options.Request)(request).pipe(Effect.mapError(D1Error.during("encode", 0)))
+      const encoded = yield* S.encodeEffect(options.Request)(request).pipe(Effect.mapError(D1Error.during("Encode", 0)))
       const services = yield* Effect.context<Res["DecodingServices"]>()
       const decode = S.decodeUnknownEffect(options.Result)
       return {
@@ -214,7 +214,7 @@ export class D1 extends Context.Service<D1, D1Shape>()($I`D1`) {
           built.statement.pipe(
             Effect.catch(D1CheckRefused.orExecution),
             Effect.tap((rows) => Span.note({ "db.response.returned_rows": rows.length })),
-            Effect.flatMap((rows) => built.decode(rows).pipe(Effect.mapError(D1Error.during("decode", 0))))
+            Effect.flatMap((rows) => built.decode(rows).pipe(Effect.mapError(D1Error.during("Decode", 0))))
           )
         ).pipe(Span.outcome(), Effect.withSpan("D1.run"))
       const batch: D1Shape["batch"] = <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(

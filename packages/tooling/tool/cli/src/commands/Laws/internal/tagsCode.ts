@@ -45,7 +45,7 @@ import {
 } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/tagsCode")
 
@@ -62,6 +62,10 @@ const tick = (options: { readonly count?: number; readonly at?: number }): boole
 const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
 const isFunction = (node: Node): boolean => typeIs(node, [...functions])
 
+/** The comparisons that tell one case from another, each by its operator. */
+// literal-case: JavaScript's equality operators, as the syntax tree's BinaryExpression gives them
+const Comparison = LiteralKit(["===", "!==", "==", "!="])
+
 /**
  * How a `_tag` is told apart or built by hand: a comparison by its operator, a switch, a tag handed to a call, a method
  * of a tag, a record read by a tag, an object built with a `_tag` key, or `P.isTagged` with a tag as a string.
@@ -69,16 +73,13 @@ const isFunction = (node: Node): boolean => typeIs(node, [...functions])
  * @category schemas
  */
 export const HowKind = LiteralKit([
-  "===",
-  "!==",
-  "==",
-  "!=",
-  "switch",
-  "argument",
-  "method",
-  "key",
-  "literal",
-  "isTagged"
+  ...Comparison.literals,
+  "Switch",
+  "Argument",
+  "Method",
+  "Key",
+  "ObjectLiteral",
+  "IsTagged"
 ]).pipe(
   $RepoCliId
     .create("commands/Laws/internal/tagsCode")
@@ -94,19 +95,26 @@ export type HowKind = typeof HowKind.Type
 
 /** The encoded value of `HowKind`, written out. */
 export declare namespace HowKind {
-  export type Encoded = "===" | "!==" | "==" | "!=" | "switch" | "argument" | "method" | "key" | "literal" | "isTagged"
+  export type Encoded =
+    | "==="
+    | "!=="
+    | "=="
+    | "!="
+    | "Switch"
+    | "Argument"
+    | "Method"
+    | "Key"
+    | "ObjectLiteral"
+    | "IsTagged"
 }
-
-/** The comparisons that tell one case from another. */
-const Comparison = HowKind.pick(["===", "!==", "==", "!="])
 
 /** The string a literal holds, if it holds one. */
 const stringOf = (node: Node): O.Option<string> =>
-  node.type === "Literal" ? O.liftPredicate(node["value"], P.isString) : O.none()
+  node.type === syntaxNodeTypes.Literal ? O.liftPredicate(node["value"], P.isString) : O.none()
 
 /** The string or the whole number a literal holds, as a key: `"k"` in `o["k"]`, `"0"` in `list[0]`. */
 const literalKey = (node: Node): O.Option<string> =>
-  node.type === "Literal" && P.isNumber(node["value"]) && Number.isInteger(node["value"])
+  node.type === syntaxNodeTypes.Literal && P.isNumber(node["value"]) && Number.isInteger(node["value"])
     ? O.some(`${node["value"]}`)
     : stringOf(node)
 
@@ -118,7 +126,7 @@ const keyOf: {
   O.flatMap(child(holder, key), (written) =>
     holder["computed"] === true
       ? literalKey(written)
-      : written.type === "Identifier"
+      : written.type === syntaxNodeTypes.Identifier
         ? O.some(nameOf(written))
         : literalKey(written)
   )
@@ -258,7 +266,7 @@ interface Env {
   readonly judged: WeakMap<Node, Judged>
   /** Each function written here, with its own names at the end of it. */
   readonly inside: WeakMap<Node, Env>
-  readonly declared: WeakMap<Node, boolean | "being read">
+  readonly declared: WeakMap<Node, boolean | "BeingRead">
 }
 
 /** What one expression is, in one place: each answer kept once it has been asked for. */
@@ -308,7 +316,7 @@ const namesInNow: {
   (held: Held): (pattern: Node) => ReadonlyArray<readonly [string, Held]>
   (pattern: Node, held: Held): ReadonlyArray<readonly [string, Held]>
 } = dual(2, (pattern: Node, held: Held): ReadonlyArray<readonly [string, Held]> => {
-  if (pattern.type === "Identifier") return [[nameOf(pattern), held]]
+  if (pattern.type === syntaxNodeTypes.Identifier) return [[nameOf(pattern), held]]
   if (pattern.type === "AssignmentPattern") {
     return O.match(child(pattern, "left"), { onNone: () => [], onSome: (left) => namesIn(left, held) })
   }
@@ -402,6 +410,7 @@ const nextLink = (node: Node): Node | undefined => {
  * The links under one, deepest first, whose answer is not known yet: judged in that order, each finds the answer of
  * the one under it, so a chain of thousands is followed by a loop and never by a call inside a call.
  */
+// literal-case: `carries` and `names` are the keys of Judged that the walk reads an answer under
 const linksUnder: {
   (env: Env, asked: "carries" | "names"): (node: Node) => ReadonlyArray<Node>
   (node: Node, env: Env, asked: "carries" | "names"): ReadonlyArray<Node>
@@ -468,7 +477,7 @@ const carriesNow: {
 } = dual(2, (node: Node, env: Env): boolean => {
   if (isTagRead(node)) return true
   if (isJoin(node)) return A.some(joinedLists(node), (list) => holdsTag(heldOf(list, env)))
-  if (node.type === "Identifier") return Held.$is("Tag")(heldBy(env, nameOf(node)))
+  if (node.type === syntaxNodeTypes.Identifier) return Held.$is("Tag")(heldBy(env, nameOf(node)))
   if (node.type === "LogicalExpression") return carriesIn(node, "left", env) || carriesIn(node, "right", env)
   if (node.type === "BinaryExpression") {
     return node["operator"] === "+" && (carriesIn(node, "left", env) || carriesIn(node, "right", env))
@@ -555,7 +564,7 @@ const namesNow: {
   (node: Node, env: Env): boolean
 } = dual(2, (node: Node, env: Env): boolean => {
   if (node.type === "TemplateLiteral") return templateHoldsTag(node, env)
-  if (node.type === "Identifier") return Held.$is("Sentence")(heldBy(env, nameOf(node)))
+  if (node.type === syntaxNodeTypes.Identifier) return Held.$is("Sentence")(heldBy(env, nameOf(node)))
   if (node.type === "MemberExpression") return Held.$is("Sentence")(memberHeld(node, env))
   const any = (key: string): boolean => O.exists(child(node, key), (inner) => namesTag(inner, env))
   if (node.type === "LogicalExpression") return any("left") || any("right")
@@ -579,7 +588,7 @@ const readsTagOut: {
   (value: Node, env: Env): boolean
 } = dual(2, (value: Node, env: Env): boolean => {
   const node = unwrapped(value)
-  if (node.type === "Identifier") return Held.$is("Reader")(heldBy(env, nameOf(node)))
+  if (node.type === syntaxNodeTypes.Identifier) return Held.$is("Reader")(heldBy(env, nameOf(node)))
   if (node.type === "MemberExpression") return Held.$is("Reader")(memberHeld(node, env))
   return typeIs(node, ["ArrowFunctionExpression", "FunctionExpression"]) && returnsTag(node, env)
 })
@@ -609,7 +618,7 @@ const heldNow: {
   if (readsTagOut(node, env)) return readerHeld
   if (namesTag(node, env)) return sentenceHeld
   if (node.type === "MemberExpression" && isTaggedKey(node, "property")) return isTaggedHeld
-  if (node.type === "Identifier") return heldBy(env, nameOf(node))
+  if (node.type === syntaxNodeTypes.Identifier) return heldBy(env, nameOf(node))
   if (node.type === "MemberExpression") return memberHeld(node, env)
   if (node.type === "ArrayExpression") {
     // By position, up to the first spread: after it no place is known, so what the spreads and the places after
@@ -695,7 +704,7 @@ const declaredReads: {
   const pass = start.pass
   if (pass.readers.has(declaration)) return true
   const known = start.declared.get(declaration)
-  if (known === "being read") pass.assumed.add(declaration)
+  if (known === "BeingRead") pass.assumed.add(declaration)
   if (known !== undefined) return known === true
   if (reading.current.depth() >= asideDepth || reading.current.nesting() >= asideNesting) {
     pass.assumed.add(declaration)
@@ -703,7 +712,7 @@ const declaredReads: {
     return false
   }
   if (!tick({})) return false
-  start.declared.set(declaration, "being read")
+  start.declared.set(declaration, "BeingRead")
   const reads = reading.current.following(declaration.start, false, () => returnsTag(declaration, start))
   start.declared.set(declaration, reads)
   if (reads && pass.assumed.has(declaration)) {
@@ -863,7 +872,7 @@ const expectations = (): ((callee: Node) => boolean) => {
           : node.type === "CallExpression"
             ? child(node, "callee")
             : O.none<Node>()
-      if (O.isNone(next)) answer = node.type === "Identifier" && nameOf(node) === "expect"
+      if (O.isNone(next)) answer = node.type === syntaxNodeTypes.Identifier && nameOf(node) === "expect"
       else node = unwrapped(next.value)
     }
     for (const link of path) known.set(link, answer)
@@ -998,7 +1007,7 @@ const placesIn: {
       }
     }
     if (node.type === "SwitchStatement" && O.exists(child(node, "discriminant"), tells)) {
-      found.push(ByHand.make({ line: lineAt(node.start), how: "switch" }))
+      found.push(ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.Switch }))
     }
     if (typeIs(node, ["CallExpression", "NewExpression"])) {
       // A tag handed over: alone, joined (`A.contains(["Idle"], A.join([x._tag], ""))`, and the join itself), in a
@@ -1013,41 +1022,42 @@ const placesIn: {
         })
       const handed = A.flatMap(nodes(node["arguments"]), spread)
       for (const argument of handed) {
-        if (carries(argument)) found.push(ByHand.make({ line: lineAt(argument.start), how: "argument" }))
+        if (carries(argument)) found.push(ByHand.make({ line: lineAt(argument.start), how: HowKind.Enum.Argument }))
       }
       // `P.isTagged(x, "Text")` is handed `unknown`, so a misspelled tag compiles: the type's own guards, match or
       // `Match.valueTags` check the name against its cases.
       if (O.exists(child(node, "callee"), (called) => Held.$is("IsTagged")(heldOf(called, here)))) {
-        found.push(ByHand.make({ line: lineAt(node.start), how: "isTagged" }))
+        found.push(ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.IsTagged }))
       }
       // What an expectation compares: the value `expect` is handed (its second argument is the message said when it
       // fails), and every value a matcher of it is handed.
       const compared = O.match(O.map(child(node, "callee"), unwrapped), {
         onNone: () => [],
         onSome: (callee) =>
-          callee.type === "Identifier" && nameOf(callee) === "expect"
+          callee.type === syntaxNodeTypes.Identifier && nameOf(callee) === "expect"
             ? A.flatMap(A.take(nodes(node["arguments"]), 1), spread)
             : isExpectation(callee)
               ? handed
               : []
       })
       for (const argument of compared) {
-        if (namesTag(argument, here)) found.push(ByHand.make({ line: lineAt(argument.start), how: "argument" }))
+        if (namesTag(argument, here))
+          found.push(ByHand.make({ line: lineAt(argument.start), how: HowKind.Enum.Argument }))
       }
       // A method of the tag itself: `x._tag.startsWith("Sav")`.
       const method = O.filter(O.map(child(node, "callee"), unwrapped), (callee) => callee.type === "MemberExpression")
       if (O.exists(method, (callee) => O.exists(child(callee, "object"), carries))) {
-        found.push(ByHand.make({ line: lineAt(node.start), how: "method" }))
+        found.push(ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.Method }))
       }
     }
     // A record read by the tag: `({ Idle: stop, Saving: wait })[x._tag]`.
     if (node.type === "MemberExpression" && node["computed"] === true && O.exists(child(node, "property"), carries)) {
-      found.push(ByHand.make({ line: lineAt(node.start), how: "key" }))
+      found.push(ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.Key }))
     }
     if (node.type === "ObjectExpression") {
       for (const property of nodes(node["properties"])) {
-        if (property.type === "Property" && isTagKey(property, "key")) {
-          found.push(ByHand.make({ line: lineAt(property.start), how: "literal" }))
+        if (property.type === syntaxNodeTypes.Property && isTagKey(property, "key")) {
+          found.push(ByHand.make({ line: lineAt(property.start), how: HowKind.Enum.ObjectLiteral }))
         }
       }
     }

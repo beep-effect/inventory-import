@@ -5,7 +5,6 @@ description: Whether Traits (reusable agent preferences stored as Markdown and c
 status: graduated
 stage: graduated
 next: nothing; the goal `traits` is closed, and a follow-up is chosen once the five traits have been used
-goals: [traits]
 ---
 
 # Traits
@@ -19,7 +18,7 @@ file each in `decisions/`.
 
 ## Open questions
 
-None. The brief is signed (`decisions/2026-12-03-the-brief-matches.md`) and the packet graduated to the goal
+None. The brief is signed (`decisions/2026-12-03-the-traits-brief-matches.md`) and the packet graduated to the goal
 [`traits`](../../goals/traits/SPEC.md), which came from the brief. Deferred, each with its reason in the brief's last
 section: a larger corpus with Benjamin reading a sample, and `derive_trait`
 as an overlap test.
@@ -44,3 +43,7 @@ as an overlap test.
   apply, said in the standard and shipped.
 - 2026-12-03: the setup merged (#802). Three more decisions: the goal closed in a Markdown pull request, Benjamin
   sends the `excludes` report upstream, and the five traits are used before any follow-up is shaped.
+
+## Goals
+
+List this packet’s goals and their status with `bun run beep docs links explorations/traits`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/traits[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.

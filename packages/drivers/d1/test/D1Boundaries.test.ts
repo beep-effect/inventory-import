@@ -120,7 +120,7 @@ layer(D1.layer({ db: preflightBinding }))((it) => {
       const invalid = statement("").pipe(Effect.tapError((error) => Effect.sync(() => onError(error))))
       const error = yield* d1.batch([first, ...A.replicate(valid, 9_999), invalid]).pipe(Effect.flip)
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "encode", statement: 10_000 })
+      expect(error).toMatchObject({ stage: "Encode", statement: 10_000 })
       const observed = onError.mock.lastCall
       assertDefined(observed)
       expect(error.cause).toBe(observed[0].cause)
@@ -237,7 +237,7 @@ it.effect(
     )
     const error = yield* Layer.build(seed).pipe(Effect.scoped, Effect.flip)
     expect(S.is(D1Error)(error)).toBe(true)
-    expect(error).toMatchObject({ stage: "execute", statement: 0, cause })
+    expect(error).toMatchObject({ stage: "Execute", statement: 0, cause })
     expect(db.batch).not.toHaveBeenCalled()
   })
 )
@@ -269,7 +269,7 @@ it.effect(
     const database = D1Test.layer(D1TestOptions.make({ migrations }))
     const error = yield* Layer.build(database).pipe(Effect.scoped, Effect.flip)
     expect(S.is(D1Error)(error)).toBe(true)
-    expect(error).toMatchObject({ stage: "execute", statement: 0, message: "D1 statement 0 failed in SQL" })
+    expect(error).toMatchObject({ stage: "Execute", statement: 0, message: "D1 statement 0 failed in SQL" })
     expect(error.cause).toBe(cause)
   })
 )
@@ -371,7 +371,7 @@ layer(NodePath.layer)((it) => {
       const error = yield* Layer.build(layer).pipe(Effect.scoped, Effect.flip)
       expect(S.is(D1Error)(error)).toBe(true)
       expect(error).toMatchObject({
-        stage: "execute",
+        stage: "Execute",
         statement: 0,
         cause: { reason: { module: "FileSystem", method: "readFile", pathOrDescriptor: expectedPath } }
       })
@@ -408,7 +408,7 @@ it.effect(
       })
     )
     const error = yield* Layer.build(layer).pipe(Effect.scoped, Effect.flip)
-    expect(error).toMatchObject({ stage: "execute", statement: 0, cause: "Batch failed" })
+    expect(error).toMatchObject({ stage: "Execute", statement: 0, cause: "Batch failed" })
     expect(db.batch).toHaveBeenCalledTimes(3)
     expect(db.prepare).toHaveBeenCalledTimes(4)
     expect(db.prepare).toHaveBeenLastCalledWith(expect.stringContaining("'refused'"))

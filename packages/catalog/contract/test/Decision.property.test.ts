@@ -57,9 +57,9 @@ describe("a row's decision", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const asserts = new TestSchema.Asserts(RowDecision)
       for (const [wire, stored] of [
-        [{}, StoredChoice.cases.undecided.make({})],
-        [{ stored: "keep" }, StoredChoice.cases.keep.make({})],
-        [{ stored: "replace" }, StoredChoice.cases.replace.make({})]
+        [{}, StoredChoice.cases.Undecided.make({})],
+        [{ stored: "Keep" }, StoredChoice.cases.Keep.make({})],
+        [{ stored: "Replace" }, StoredChoice.cases.Replace.make({})]
       ] as const) {
         const decision = decisionOf({ stored })
         yield* asserts.decoding().succeedEffect(wire, decision)
@@ -102,10 +102,10 @@ describe("a row's decision", () => {
     "encodes the keep whether or not the row was left out",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       for (const [out, kept, kind] of [
-        [false, false, "open"],
-        [false, true, "kept"],
-        [true, false, "leftOut"],
-        [true, true, "leftOut"]
+        [false, false, "Open"],
+        [false, true, "Kept"],
+        [true, false, "LeftOut"],
+        [true, true, "LeftOut"]
       ] as const) {
         const decision = decisionFromFlags(RowDecisionFlags.make({ out, kept }))
         expect(decision.place.kind).toBe(kind)
@@ -336,10 +336,10 @@ describe("the decisions of a draft", () => {
         expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(malformed).issues, (issue) => issue.path)).toEqual([
           ["clear", 0]
         ])
-        yield* decoding.failEffect(
-          { ...baseline, clear: [clearId, setId] },
-          "Expected no row both in `set` and in `clear`"
-        )
+        const overlap = yield* Effect.flip(decoding.decodeUnknownEffect({ ...baseline, clear: [clearId, setId] }))
+        expect(SchemaIssue.makeFormatterStandardSchemaV1()(overlap).issues).toEqual([
+          { message: "Expected no row both in `set` and in `clear`", path: ["clear", setId] }
+        ])
         const duplicates = yield* Effect.flip(decoding.decodeUnknownEffect({ ...baseline, clear: [clearId, clearId] }))
         const issues = SchemaIssue.makeFormatterStandardSchemaV1()(duplicates).issues
         expect(A.map(issues, (issue) => issue.path)).toEqual([["clear"]])

@@ -15,7 +15,7 @@ import { $ReviewId } from "../../internal/identity.ts"
 const $I = $ReviewId.create("ReviewRegion")
 
 /** Who is behind a row that is not imported. */
-export const HeldBy = LiteralKit(["person", "nobody", "stored"]).pipe(
+export const HeldBy = LiteralKit(["Person", "Nobody", "Stored"]).pipe(
   $I.annoteSchema("HeldBy", {
     description:
       "person: they left the row out. nobody: it still needs them or cannot be fixed here. stored: already in the " +
@@ -27,7 +27,7 @@ export const HeldBy = LiteralKit(["person", "nobody", "stored"]).pipe(
 export type HeldBy = typeof HeldBy.Type
 /** The encoded value of `HeldBy`, written out. */
 export declare namespace HeldBy {
-  export type Encoded = "person" | "nobody" | "stored"
+  export type Encoded = "Person" | "Nobody" | "Stored"
 }
 
 /** A row that is not imported, with the reason a person can act on. */
@@ -39,8 +39,8 @@ export class HeldRow extends S.Opaque<HeldRow, { readonly brand: unique symbol }
     decidedBy: HeldBy.pipe(
       S.annotateKey({
         description:
-          '"person" for a row they left out, "nobody" for one that still needs them or cannot be fixed here, ' +
-          '"stored" for one already in the system (`row.stored`).'
+          '"Person" for a row they left out, "Nobody" for one that still needs them or cannot be fixed here, ' +
+          '"Stored" for one already in the system (`row.stored`).'
       })
     )
   }).pipe($I.annoteSchema("HeldRow", { description: "A row that is not imported, with its reason" }))

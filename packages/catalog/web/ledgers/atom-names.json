@@ -1,6 +1,1 @@
-{
-  "packages/catalog/web/src/Imports.atoms.ts": 6,
-  "packages/catalog/web/src/ItemEditor.atoms.ts": 6,
-  "packages/catalog/web/src/LiveReview.atoms.ts": 11,
-  "packages/catalog/web/src/ReviewDraft.atoms.ts": 20
-}
+{}

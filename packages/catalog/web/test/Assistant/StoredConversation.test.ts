@@ -9,23 +9,27 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { onTestFinished, vi } from "vitest"
 
 import { FilterChange, HideChange, SortChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { conversationKey } from "@inventory/catalog-web/Assistant/Conversation.rules"
+import { Applied } from "@inventory/catalog-web/Assistant/values/Applied.value"
+import { Conversation, emptyConversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
+import { Entry } from "@inventory/catalog-web/Assistant/values/Entry.value"
+import { NewEntry, savedEntry } from "@inventory/catalog-web/Assistant/values/NewEntry.value"
+import { Patch } from "@inventory/catalog-web/Assistant/values/Patch.value"
+import { Sort } from "@inventory/catalog-web/Assistant/values/Sort.value"
+import { ViewFilter } from "@inventory/catalog-web/Assistant/values/ViewFilter.value"
+import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { readConversation, writeConversation } from "../../src/Assistant/Conversation.browser.ts"
-import { Applied } from "../../src/Assistant/values/Applied.value.ts"
-import { Conversation, emptyConversation } from "../../src/Assistant/values/Conversation.value.ts"
-import { Entry } from "../../src/Assistant/values/Entry.value.ts"
-import { Patch } from "../../src/Assistant/values/Patch.value.ts"
-import { Sort } from "../../src/Assistant/values/Sort.value.ts"
-import { ViewFilter } from "../../src/Assistant/values/ViewFilter.value.ts"
-import { ViewState } from "../../src/Assistant/values/ViewState.value.ts"
 
 /** The global `localStorage` the conversation reads, over `kept`. */
 const keptIn = (kept: Record<string, string>): void => {
@@ -54,13 +58,13 @@ const conversation = (): Conversation =>
       Entry.make({
         id: "ask-1",
         prompt: "hide cost",
-        outcome: "applied",
+        outcome: "Applied",
         answeredBy: O.some(AnsweredBy.cases.Rules.make({ reason: "No AI key is set up." })),
         note: O.some("n"),
         reason: O.none(),
         applied: [
           Applied.make({
-            change: HideChange.make({ kind: "hide", column: "unitCost" }),
+            change: HideChange.make({ kind: "Hide", column: "unitCost" }),
             label: "Hid Unit cost",
             patch: Patch.make({ visibility: O.some({ unitCost: true }) }),
             removed: false
@@ -71,9 +75,9 @@ const conversation = (): Conversation =>
       Entry.make({
         id: "ask-2",
         prompt: "x",
-        outcome: "refused",
+        outcome: "Refused",
         answeredBy: O.some(
-          AnsweredBy.cases.Model.make({ provider: "openrouter", model: "anthropic/claude-haiku", fallback: true })
+          AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "anthropic/claude-haiku", fallback: true })
         ),
         note: O.none(),
         reason: O.some("r"),
@@ -83,7 +87,7 @@ const conversation = (): Conversation =>
       Entry.make({
         id: "ask-3",
         prompt: "y",
-        outcome: "failed",
+        outcome: "Failed",
         answeredBy: O.none(),
         note: O.none(),
         reason: O.none(),
@@ -94,7 +98,7 @@ const conversation = (): Conversation =>
     visibility: { unitCost: false }
   })
 
-const conversationText =
+const oldConversationText =
   `{"version":2,"entries":[{"id":"ask-1","prompt":"hide cost","outcome":"applied","answeredBy":{"_tag":"Rules",` +
   `"reason":"No AI key is set up."},"note":"n","reason":null,"applied":[{"change":{"kind":"hide","column":"unitCost"},` +
   `"label":"Hid Unit cost","patch":{"visibility":{"unitCost":true}},"removed":false}],"undone":false},{"id":"ask-2",` +
@@ -103,13 +107,22 @@ const conversationText =
   `{"id":"ask-3","prompt":"y","outcome":"failed","answeredBy":null,"note":null,"reason":null,"applied":[],` +
   `"undone":false}],"visibility":{"unitCost":false}}`
 
+const conversationText = pipe(
+  oldConversationText,
+  Str.replace('"outcome":"applied"', '"outcome":"Applied"'),
+  Str.replace('"outcome":"refused"', '"outcome":"Refused"'),
+  Str.replace('"outcome":"failed"', '"outcome":"Failed"'),
+  Str.replace('"kind":"hide"', '"kind":"Hide"'),
+  Str.replace('"provider":"openrouter"', '"provider":"OpenRouter"')
+)
+
 describe("the assistant's conversation as this browser keeps it", () => {
   it("is kept under the person's scope and the table's name", () => {
     expect(conversationKey({ organizationId: "org_prairie", memberId: "mem_dana" }, "items")).toBe(key)
   })
 
-  it("kept as this text, is read and written again as the same text", () => {
-    const kept: Record<string, string> = { [key]: conversationText }
+  it("reads the earlier vocabulary and writes the current one", () => {
+    const kept: Record<string, string> = { [key]: oldConversationText }
     keptIn(kept)
     writeConversation(key, readConversation(key))
     expect(kept).toEqual({ [key]: conversationText })
@@ -121,6 +134,33 @@ describe("the assistant's conversation as this browser keeps it", () => {
     writeConversation(key, conversation())
     expect(kept).toEqual({ [key]: conversationText })
     expect(readConversation(key)).toEqual(conversation())
+  })
+
+  it("requires a reason for a new failure and keeps it through storage", () => {
+    const failure = NewEntry.cases.Failed.make({
+      id: "ask-4",
+      prompt: "sort by cost",
+      reason: "The request timed out."
+    })
+    expect(S.decodeUnknownOption(NewEntry)({ ...failure, reason: null })).toEqual(O.none())
+    expect(S.decodeOption(NewEntry)({ ...failure, reason: "" })).toEqual(O.none())
+    const kept: Record<string, string> = {}
+    keptIn(kept)
+    writeConversation(key, Conversation.make({ entries: [savedEntry(failure)] }))
+    expect(A.map(readConversation(key).entries, (entry) => entry.reason)).toEqual([O.some("The request timed out.")])
+  })
+
+  it.each([1, 2])("preserves the display fields of older refused and failed entries in version %i", (version) => {
+    keptIn({
+      [key]:
+        `{"version":${version},"visibility":{},"entries":[` +
+        '{"id":"1","prompt":"x","outcome":"refused","answeredBy":null,"note":null,"reason":"Unavailable","applied":[],"undone":true},' +
+        '{"id":"2","prompt":"y","outcome":"failed","answeredBy":null,"note":null,"reason":null,"applied":[],"undone":false}]}'
+    })
+    expect(A.map(readConversation(key).entries, (entry) => [entry.outcome, entry.applied, entry.reason])).toEqual([
+      ["Refused", [], O.some("Unavailable")],
+      ["Failed", [], O.none()]
+    ])
   })
 
   it("before anything is asked, is this text", () => {
@@ -150,7 +190,7 @@ it("undoes a request in reverse and keeps a later sort and the saved removal fla
     readonly removed: boolean
   }) =>
     Applied.make({
-      change: FilterChange.make({ kind: "filter", column: "name", operator: "iLike", values: [input.text] }),
+      change: FilterChange.make({ kind: "Filter", column: "name", operator: "iLike", values: [input.text] }),
       label: `Filter by ${input.text}`,
       patch: Patch.make({ filterRestore: restore.make({ column: "name", filters: input.previous }) }),
       removed: input.removed
@@ -160,19 +200,19 @@ it("undoes a request in reverse and keeps a later sort and the saved removal fla
   const last = filtered({ text: "nut", previous: [filter("washer")], removed: false })
   const cost = Sort.make({ id: "unitCost", desc: true })
   const appliedSort = Applied.make({
-    change: SortChange.make({ kind: "sort", column: "name", direction: "asc" }),
+    change: SortChange.make({ kind: "Sort", column: "name", direction: "Asc" }),
     label: "Sort by name",
     patch: Patch.make({ sorting: O.some([]) })
   })
   const later = Applied.make({
-    change: SortChange.make({ kind: "sort", column: "unitCost", direction: "desc" }),
+    change: SortChange.make({ kind: "Sort", column: "unitCost", direction: "Desc" }),
     label: "Sort by cost",
     patch: Patch.make({ sorting: O.some([Sort.make({ id: "name", desc: false })]) })
   })
   const request = Entry.make({
     id: "ask-1",
     prompt: "Find fasteners",
-    outcome: "applied",
+    outcome: "Applied",
     answeredBy: O.none(),
     note: O.none(),
     reason: O.none(),

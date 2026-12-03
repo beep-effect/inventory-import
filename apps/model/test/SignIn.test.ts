@@ -33,12 +33,12 @@ layer(modelAuth({ BETTER_AUTH_SECURE_COOKIES: "false" }), { buildPerTest: true }
         const missing = yield* read.pipe(withWorkerSettings(O.none()), Effect.scoped, Effect.exit)
         assertSuccess(
           Exit.findDefect(missing),
-          Invariant.make({ message: BetterAuthConfigError.make({ problem: "missingSecret" }).message })
+          Invariant.make({ message: BetterAuthConfigError.make({ problem: "MissingSecret" }).message })
         )
         const short = yield* read.pipe(withWorkerSettings(O.some("short")), Effect.scoped, Effect.exit)
         assertSuccess(
           Exit.findDefect(short),
-          Invariant.make({ message: BetterAuthConfigError.make({ problem: "shortSecret" }).message })
+          Invariant.make({ message: BetterAuthConfigError.make({ problem: "ShortSecret" }).message })
         )
         const valid = yield* read.pipe(withWorkerSettings(O.some(siteSecret)), Effect.scoped)
         assertNone(valid)

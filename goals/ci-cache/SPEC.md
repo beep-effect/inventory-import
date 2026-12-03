@@ -3,7 +3,8 @@ type: Goal
 title: "ci-cache"
 description: Turbo's results shared between runs and the workstation on beep-effect's cache Worker, as ci-speed's step 9 built them, seen working once Benjamin's tokens exist and the GitHub stack is deployed.
 status: done
-from: goals/ci-speed
+from: explorations/ideal-architecture
+carriedFrom: goals/ci-speed
 ---
 
 # `ci-cache`
@@ -49,3 +50,5 @@ Moved from ci-speed's acceptance as written there:
 - [ci-speed's shared cache (step 9) moves to a goal of its own](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-9-moves-to-a-goal-of-its-own.md)
 - ci-speed's three "CI speed" entries in [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS.md), which
   settled who writes to the cache and where its settings live.
+
+Opened from ci-speed's step 9, moved by his decision of 2026-11-29. [Opening record](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-9-moves-to-a-goal-of-its-own.md).

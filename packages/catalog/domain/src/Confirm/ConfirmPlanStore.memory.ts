@@ -13,14 +13,19 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 
+import { ownValue } from "../internal/ownValue.ts"
+import { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
+import { PlannedChange, PlannedRow } from "../values/PlannedRow.value.ts"
 import type { ConfirmPlanStoreShape } from "./ConfirmPlanStore.port.ts"
 import { ConfirmPlanStore } from "./ConfirmPlanStore.port.ts"
 import { ExpiringConfirmPlan } from "./values/ExpiringConfirmPlan.value.ts"
-import type { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
+import { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
 
 interface StoredPlan {
   readonly plan: StagedConfirmPlan
@@ -40,6 +45,19 @@ const expiryOrder = Order.combineAll([
   Order.mapInput(Order.Number, (key: ExpiringConfirmPlan) => key.stagedAt),
   Order.mapInput(Order.String, (key: ExpiringConfirmPlan) => key.commandId)
 ])
+
+const storedChanges = S.Array(StoredJsonChange)
+const storedRows = Effect.fn("ConfirmPlanStore.storedRows")(function* (row: PlannedRow): Effect.fn.Return<PlannedRow> {
+  if (PlannedRow.guards.Already(row) || PlannedRow.guards.NotImported(row)) return row
+  const changes = yield* S.encodeEffect(storedChanges)(A.map(row.changes, ({ change }) => change)).pipe(
+    Effect.flatMap(S.decodeEffect(storedChanges)),
+    ownValue("ConfirmPlanStore.stage: the plan's changes did not round-trip through the D1 change codec")
+  )
+  const saved = A.zipWith(row.changes, changes, (entry, change) => PlannedChange.make({ ...entry, change }))
+  return PlannedRow.guards.Ready(row)
+    ? PlannedRow.cases.Ready.make({ ...row, changes: saved })
+    : PlannedRow.cases.Update.make({ ...row, changes: saved })
+})
 
 /**
  * An empty confirm plan store, keeping each organization's first plan for a command id.
@@ -68,16 +86,18 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
         stagedAt,
         generation
       })
+      const rows = yield* Effect.forEach(plan.plan.rows, storedRows, { concurrency: 1 })
+      const saved = StagedConfirmPlan.make({ ...plan, plan: ConfirmPlan.make({ ...plan.plan, rows }) })
       return yield* Ref.modify(plans, (stored) => {
         const organization = HashMap.get(stored, organizationId)
         const first = O.flatMap(organization, HashMap.get(plan.commandId))
         if (O.isSome(first)) return [first.value.plan, stored]
-        const entry = { plan, key, kept: false }
+        const entry = { plan: saved, key, kept: false }
         const staged = O.match(organization, {
           onNone: () => HashMap.make([plan.commandId, entry]),
           onSome: HashMap.set(plan.commandId, entry)
         })
-        return [plan, HashMap.set(stored, organizationId, staged)]
+        return [saved, HashMap.set(stored, organizationId, staged)]
       })
     })
     const expired: ConfirmPlanStoreShape["expired"] = ({ before, after, take }) =>

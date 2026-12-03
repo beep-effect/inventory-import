@@ -28,11 +28,11 @@ const PASSING = ["success", "skipped", "neutral"]
 /**
  * A job's state from GitHub's `status` and `conclusion`: running until it is completed, then passed or red.
  *
- * @example jobStateOf({ status: "completed", conclusion: "skipped" }) // "passed"
+ * @example jobStateOf({ status: "completed", conclusion: "skipped" }) // "Passed"
  * @category rules
  */
 export const jobStateOf = (job: { readonly status: string; readonly conclusion: string }): JobState =>
-  job.status !== "completed" ? "running" : A.contains(PASSING, job.conclusion) ? "passed" : "red"
+  job.status !== "completed" ? "Running" : A.contains(PASSING, job.conclusion) ? "Passed" : "Red"
 
 /**
  * The `main` a run names, read from its steps' names: the step `TESTED_MAIN_STEP` followed by a full commit.
@@ -84,9 +84,9 @@ const inState = (state: JobState) => (jobs: ReadonlyArray<CiJob>) => A.filter(jo
 export const mergeVerdict = (input: MergeInput): MergeVerdict => {
   const { number, head, mends, mainNow } = input
   const mainRed = MainRun.match(input.main, {
-    none: () => O.none<string>(),
-    found: (main) => {
-      const red = inState("red")(main.jobs)
+    None: () => O.none<string>(),
+    Found: (main) => {
+      const red = inState("Red")(main.jobs)
       return A.isReadonlyArrayNonEmpty(red) && !A.some(red, (job) => A.contains(mends, job.name))
         ? O.some(
             `main is red on ${named(red)} (run ${main.runId}, on ${short(main.head)}): a merge now lands on a red main. ` +
@@ -96,29 +96,29 @@ export const mergeVerdict = (input: MergeInput): MergeVerdict => {
         : O.none()
     }
   })
-  if (O.isSome(mainRed)) return MergeVerdict.cases.refuse.make({ sentence: mainRed.value })
+  if (O.isSome(mainRed)) return MergeVerdict.cases.Refuse.make({ sentence: mainRed.value })
   return PrRun.match(input.run, {
-    none: () =>
-      MergeVerdict.cases.refuse.make({
+    None: () =>
+      MergeVerdict.cases.Refuse.make({
         sentence: `#${number} has no CI run on its head ${short(head)} yet: push it, or wait for the run to start, then run this again.`
       }),
-    found: (run) => {
-      const red = inState("red")(run.jobs)
+    Found: (run) => {
+      const red = inState("Red")(run.jobs)
       if (A.isReadonlyArrayNonEmpty(red))
-        return MergeVerdict.cases.refuse.make({
+        return MergeVerdict.cases.Refuse.make({
           sentence: `#${number}'s run ${run.runId} on ${short(head)} is red on ${named(red)}: fix it and push. Every job counts, not only the two the rule on main requires.`
         })
-      const running = inState("running")(run.jobs)
+      const running = inState("Running")(run.jobs)
       if (A.isReadonlyArrayNonEmpty(running) || A.isReadonlyArrayEmpty(run.jobs))
-        return MergeVerdict.cases.wait.make({
+        return MergeVerdict.cases.Wait.make({
           runId: run.runId,
           sentence: `#${number}'s run ${run.runId} on ${short(head)} is still running${A.isReadonlyArrayNonEmpty(running) ? ` (${named(running)})` : ""}: pass --wait to wait for it, or run this again when it has finished.`
         })
       if (O.contains(run.testedMain, mainNow))
-        return MergeVerdict.cases.merge.make({
+        return MergeVerdict.cases.Merge.make({
           sentence: `#${number}'s run ${run.runId} passed on ${short(head)} merged with main as it is now (${short(mainNow)}).`
         })
-      return MergeVerdict.cases.recheck.make({
+      return MergeVerdict.cases.Recheck.make({
         from: run.testedMain,
         to: mainNow,
         sentence: O.match(run.testedMain, {

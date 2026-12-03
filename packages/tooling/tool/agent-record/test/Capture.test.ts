@@ -18,6 +18,7 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
@@ -31,7 +32,7 @@ import type { CaptureSummary } from "@beep/agent-record/Capture"
 import { capture } from "@beep/agent-record/Capture"
 import { makeClaudeCodeReader, projectFolder } from "@beep/agent-record/ClaudeCodeReader"
 import { EnrolledRepository, LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
-import { redactorKeepsAll } from "@beep/agent-record/Redaction"
+import { makeRedactor } from "@beep/agent-record/Redaction"
 
 /** What a test may fail with, and what it runs with. */
 type Fails = PlatformError.PlatformError | S.SchemaError | LedgerUnreadable | OutboxUnwritable | SourceUnreadable
@@ -94,11 +95,15 @@ const setUp = Effect.fnUntraced(function* (): Effect.fn.Return<
   return { projects, data: path.join(root, "data") }
 })
 
-const run = (where: { readonly projects: string; readonly data: string }) =>
+const run = (where: {
+  readonly projects: string
+  readonly data: string
+  readonly machineSecrets?: ReadonlyArray<string>
+}) =>
   Effect.flatMap(makeClaudeCodeReader({ projects: where.projects, enrollment }), (reader) =>
     capture({ enrollment, data: where.data }).pipe(
       Effect.provideService(SourceReader, reader),
-      Effect.provideService(Redactor, redactorKeepsAll)
+      Effect.provideService(Redactor, makeRedactor({ machineSecrets: where.machineSecrets ?? [] }))
     )
   )
 
@@ -159,7 +164,7 @@ layer(services)("agents capture", (it) => {
       expect([again.segments, again.covered, again.idle, again.absent]).toStrictEqual([0, 0, 6, 2])
       assertTrue(!(yield* fs.exists(path.join(again.run, "manifest.json"))))
       const receipts = yield* receiptsOf(again)
-      assertTrue(A.every(receipts, (receipt) => !Coverage.guards.covered(receipt.coverage)))
+      assertTrue(A.every(receipts, (receipt) => !Coverage.guards.Covered(receipt.coverage)))
     }, Effect.scoped)
   )
 
@@ -179,7 +184,7 @@ layer(services)("agents capture", (it) => {
       const whole = yield* run(where)
       const manifest = yield* manifestOf(whole)
       expect(A.map(manifest.segments, (segment) => segment.cursor)).toStrictEqual([
-        expect.objectContaining({ kind: "bytes", from: first.length, to: first.length + 21 })
+        expect.objectContaining({ kind: "Bytes", from: first.length, to: first.length + 21 })
       ])
     }, Effect.scoped)
   )
@@ -214,6 +219,35 @@ layer(services)("agents capture", (it) => {
       )
       assertTrue(S.is(LedgerUnreadable)(error))
       assertTrue(!(yield* fs.exists(path.join(where.data, "outbox"))))
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "keeps a session with a planted secret, the secret replaced in its segment and counted in the manifest",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      // Made up at run time: neither is a real secret.
+      const key = A.join(["sk-", "ant-", "api03-", "CanaryCanaryCanary0123456789abcd"], "")
+      const machine = A.join(["canary", "-machine-", "value"], "")
+      const transcript = path.join(where.projects, projectFolder("/work/widgets"), "s1.jsonl")
+      const first = yield* fs.readFileString(transcript)
+      yield* fs.writeFileString(transcript, `${first}{"type":"tool_result","content":"${key} ${machine}"}\n`)
+      const summary = yield* run({ ...where, machineSecrets: [machine] })
+      const manifest = yield* manifestOf(summary)
+      const kept = yield* Effect.forEach(
+        manifest.segments,
+        (segment) => fs.readFileString(path.join(summary.run, "segments", `${segment.sha256}.seg`)),
+        { concurrency: 1 }
+      )
+      assertTrue(A.every(kept, (text) => !Str.includes(key)(text) && !Str.includes(machine)(text)))
+      expect(
+        A.sort(
+          A.map(manifest.redactions, (one) => `${one.kind}:${one.count}`),
+          (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+        )
+      ).toStrictEqual(["AnthropicKey:1", "MachineSecret:1"])
     }, Effect.scoped)
   )
 })

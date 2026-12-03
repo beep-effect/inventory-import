@@ -1,5 +1,6 @@
 {
   "packages/ontology/src/Root.command.ts": 1,
+  "packages/ontology/src/commands/Definitions.command.ts": 1,
   "packages/ontology/src/commands/Reason.command.ts": 1,
   "packages/ontology/src/commands/Write.command.ts": 1
 }

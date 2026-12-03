@@ -17,7 +17,7 @@ import { DataTableColumnHeader } from "./components/data-table/data-table-column
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 
 /** How a cell's text is set: a number, the record's name, a sentence, or plain text. */
-const ListTableCellLook = LiteralKit(["number", "name", "sentence", "plain"])
+const ListTableCellLook = LiteralKit(["Number", "Name", "Sentence", "Plain"])
 /** How a cell's text is set, as `ListTableCellLook`'s words. */
 export type ListTableCellLook = typeof ListTableCellLook.Type
 
@@ -31,10 +31,10 @@ export type ListTableCellProps = {
 
 // The record's name, first, in semibold; numbers at the right in tabular figures.
 const faces: Readonly<Record<ListTableCellLook, string>> = {
-  number: "block truncate text-right tabular-nums",
-  name: "block truncate font-semibold",
-  sentence: "block py-1 leading-snug whitespace-normal",
-  plain: "block truncate"
+  Number: "block truncate text-right tabular-nums",
+  Name: "block truncate font-semibold",
+  Sentence: "block py-1 leading-snug whitespace-normal",
+  Plain: "block truncate"
 }
 
 /** One cell of a held list's column that has a value. */
@@ -50,6 +50,7 @@ export function ListTableCell(props: ListTableCellProps) {
 /** What `ListTableCellHeader` takes: the table's column, and whether its values sit at the right. */
 export type ListTableCellHeaderProps<Row extends RowData> = {
   readonly column: Column<DataTableFeatures, Row, unknown>
+  // literal-case: CSS text-align's word, as `ListColumn.align` passes it
   readonly align: "right" | undefined
 }
 

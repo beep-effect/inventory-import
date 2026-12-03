@@ -2,7 +2,6 @@
 type: History
 title: "Step 3: Add person"
 description: What step 3 of the forms plan did, the names it chose, the parity it holds, what the layer gained and what changed for the person.
-from: goals/forms
 ---
 
 # Step 3, 2026-11-29

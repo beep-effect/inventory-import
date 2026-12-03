@@ -42,6 +42,7 @@ import {
   runsEverything,
   unreadableProfile
 } from "../src/commands/Check/CheckProfile.schema.ts"
+import { inTree, json } from "./support/tree.ts"
 
 const label = (path: string) => O.getOrElse(O.map(alwaysRunMatch(path), alwaysRunLabel), () => "none")
 
@@ -61,8 +62,8 @@ describe("the always-run list", () => {
     }
   })
   it("reads the root manifest as what every install reads, before the rule for every manifest", () => {
-    expect(O.map(alwaysRunMatch("package.json"), (entry) => entry.kind)).toEqual(O.some("install"))
-    expect(O.map(alwaysRunMatch("apps/inventory/package.json"), (entry) => entry.kind)).toEqual(O.some("rules"))
+    expect(O.map(alwaysRunMatch("package.json"), (entry) => entry.kind)).toEqual(O.some("Install"))
+    expect(O.map(alwaysRunMatch("apps/inventory/package.json"), (entry) => entry.kind)).toEqual(O.some("Rules"))
   })
   it("every folder entry ends with a slash, so a folder never holds a neighbour that starts alike", () => {
     for (const entry of A.filter(alwaysRun, AlwaysRunPath.guards.Folder)) {
@@ -127,7 +128,7 @@ describe("a change's kind", () => {
   it("runs every job when it could not be read, touches the list or holds an unknown path, and only then", () => {
     const { Unreadable, Rules, Unknown, Documents, Code } = ChangeKind.cases
     expect(runsEverything(Unreadable.make({ why: "no merge base" }))).toBe(true)
-    expect(runsEverything(Rules.make({ file: "bun.lock", entry: "bun.lock", kind: "install" }))).toBe(true)
+    expect(runsEverything(Rules.make({ file: "bun.lock", entry: "bun.lock", kind: "Install" }))).toBe(true)
     expect(runsEverything(Unknown.make({ file: "vitest.shared.ts" }))).toBe(true)
     expect(runsEverything(Documents.make({ files: 2 }))).toBe(false)
     expect(runsEverything(Code.make({ files: 2 }))).toBe(false)
@@ -191,7 +192,7 @@ describe("the profile of a change", () => {
       const answer = profile(job, ["docs/ui.md", "bun.lock", "packages/review/src/A.ts"])
       expect(answer.run, job).toBe(true)
       expect(answer.change).toEqual(
-        ChangeKind.cases.Rules.make({ file: "bun.lock", entry: "bun.lock", kind: "install" })
+        ChangeKind.cases.Rules.make({ file: "bun.lock", entry: "bun.lock", kind: "Install" })
       )
     }
     expect(profile("fold", [".github/workflows/deploy.yml"]).sentence).toBe(
@@ -277,6 +278,29 @@ describe("the profile of a change", () => {
     expect(answer.sentence).toBe("runs: HEAD has no merge base with main, so the change could not be read.")
   })
 })
+
+it.effect("reads root globs from ordinary and just-in-time Turbo inputs", () =>
+  inTree(
+    {
+      "turbo.json": json({
+        tasks: {
+          check: {
+            inputs: [
+              "$TURBO_ROOT$/ordinary.ts",
+              { mode: "jit", globs: ["$TURBO_ROOT$/generated.ts", ".data/fingerprint"] }
+            ]
+          }
+        }
+      })
+    },
+    Effect.map(profileFacts(), ({ taskReads }) =>
+      expect(taskReads).toEqual([
+        TaskRead.cases.Every.make({ glob: "ordinary.ts" }),
+        TaskRead.cases.Every.make({ glob: "generated.ts" })
+      ])
+    )
+  )
+)
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 

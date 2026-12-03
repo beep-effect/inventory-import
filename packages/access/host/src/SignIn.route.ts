@@ -20,6 +20,7 @@ import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
+import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import type { D1Database } from "@cloudflare/workers-types"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -33,6 +34,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { authSettings } from "./Auth.config.ts"
+import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 
@@ -61,7 +63,7 @@ export const signIn = (options: {
         }),
         (resolved) =>
           authOptions({
-            database: options.database,
+            database: drizzleAdapter(authDatabase(options.database), authAdapterOptions),
             secret: resolved.secret,
             baseURL: resolved.baseURL,
             // Secure cookies in a production build, unless the configured address is plain http (a private network
@@ -88,12 +90,7 @@ export const signIn = (options: {
  * The answer the app's own API gives a cross-site write (`CrossSiteRequest`), so the browser reads both alike: built
  * with the error's own constructor and encoded by its schema, never typed out by hand.
  */
-const refused = HttpServerResponse.schemaJson(CrossSiteRequest)(
-  CrossSiteRequest.make({
-    reason: "This request came from another site, so it was refused. Open the app itself and try again there."
-  }),
-  { status: 403 }
-).pipe(
+const refused = HttpServerResponse.schemaJson(CrossSiteRequest)(CrossSiteRequest.make({}), { status: 403 }).pipe(
   Effect.catchTag("HttpBodyError", () =>
     Effect.die(Invariant.make({ message: "The 403 for a cross-site sign-in request did not encode" }))
   )

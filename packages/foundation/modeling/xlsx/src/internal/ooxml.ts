@@ -55,7 +55,7 @@ const failure =
   (error: Xml.XmlError | XlsxFatal): XlsxFatal =>
     Xml.isXmlError(error)
       ? error.kind === "Limit"
-        ? stop(LimitExceeded.make({ limit: "xml", path: path1024(path) }))
+        ? stop(LimitExceeded.make({ limit: "Xml", path: path1024(path) }))
         : stop(
             DamagedXml.make({
               path: path1024(path),

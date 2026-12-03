@@ -40,6 +40,7 @@ const $I = $ObservabilityId.create("Logging")
  *
  * @category schemas
  */
+// literal-case: a word a person types in the LOG_FORMAT environment variable
 export const LogFormat = LiteralKit(["pretty", "json", "logfmt", "structured"]).pipe(
   $I.annoteSchema("LogFormat", { description: "How log lines are written: pretty, json, logfmt or structured." })
 )
@@ -57,6 +58,7 @@ export type LogFormat = typeof LogFormat.Type
  * @category models
  */
 export declare namespace LogFormat {
+  // literal-case: a word a person types in the LOG_FORMAT environment variable
   export type Encoded = "pretty" | "json" | "logfmt" | "structured"
 }
 
@@ -153,7 +155,7 @@ export const refusedLine: {
 )
 
 /**
- * An error's name as a line says it: the last part of a class identifier ("@beep/inventory/kernel/AccessError/Forbidden"
+ * An error's name as a line says it: the last part of a class identifier ("@inventory/kernel/Forbidden"
  * reads "Forbidden"), a plain name as it is.
  */
 const shortName = (name: string): string =>
@@ -237,7 +239,7 @@ export const logReporter: ErrorReporter.ErrorReporter = (() => {
  *
  * **Example** (A Worker's composition)
  *
- * ```ts
+ * ```ts broken
  * app.pipe(Layer.provideMerge(Logging.layer({ production: true })))
  * ```
  *

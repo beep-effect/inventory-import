@@ -12,7 +12,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { SQLiteTable } from "drizzle-orm/sqlite-core"
-import { SQLiteDialect, blob, getTableConfig, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { SQLiteDialect, blob, getTableConfig, integer, numeric, real, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { D1Instant } from "@beep/d1/D1Instant"
 import { checkName, derivedCheck } from "@beep/d1/DrizzleCheck"
@@ -24,6 +24,7 @@ import { $D1Id } from "../../src/internal/identity.ts"
 const $I = $D1Id.create("D1TestFixtures")
 
 /** Units, one with a quote in it and one written to break out of its quotes. */
+// literal-case: raw unit codes and SQL quoting specimens for the D1 round-trip.
 export const Unit = LiteralKit(["EA", "BX", "it's", "'); DROP TABLE helpedUnit; --"]).pipe(
   $I.annoteSchema("HelpedUnit", { description: "A unit the fixture table knows, two of them awkward to quote" })
 )
@@ -92,6 +93,7 @@ export declare namespace Label {
 export const Flag = S.BooleanFromBit.pipe($I.annoteSchema("HelpedFlag", { description: "A flag stored as 0 or 1" }))
 
 /** Literals with quotes, in a column whose name has a double quote in it. */
+// literal-case: raw text used to check SQLite quote handling.
 export const Quoted = LiteralKit(["a'b", "''"]).pipe(
   $I.annoteSchema("HelpedQuoted", { description: "Literals with single quotes in them" })
 )
@@ -126,6 +128,7 @@ export declare namespace Whole {
 }
 
 /** A list of a text and a number: the number 1 is in it, the text "1" is not. */
+// literal-case: the text constant distinguished from a number in the SQLite fixture.
 export const Mixed = LiteralKit(["a", 1]).pipe(
   $I.annoteSchema("HelpedMixed", { description: "The text a or the number 1" })
 )
@@ -136,6 +139,35 @@ export type Mixed = typeof Mixed.Type
 /** `Mixed` as it is stored. */
 export declare namespace Mixed {
   export type Encoded = "a" | 1
+}
+
+/**
+ * Whole numbers beyond JavaScript's safe integers: 2^62 within SQLite's 64-bit integers, which JavaScript writes with
+ * its last digits rounded, and 1e21 and -2^63 beyond them, which SQLite stores as reals.
+ */
+export const Huge = LiteralKit([1e21, -9223372036854775808, 4611686018427387904, 2]).pipe(
+  $I.annoteSchema("HelpedHuge", { description: "1e21, -2^63, 2^62 or 2" })
+)
+
+/** The decoded value of `Huge`. */
+export type Huge = typeof Huge.Type
+
+/** `Huge` as it is stored. */
+export declare namespace Huge {
+  export type Encoded = 1e21 | -9223372036854775808 | 4611686018427387904 | 2
+}
+
+/** A number from 2^62: an end JavaScript writes with its last digits rounded. */
+export const Far = S.Finite.check(S.isGreaterThanOrEqualTo(4611686018427387904)).pipe(
+  $I.annoteSchema("HelpedFar", { description: "A number of at least 2^62" })
+)
+
+/** The decoded value of `Far`. */
+export type Far = typeof Far.Type
+
+/** `Far` as it is stored. */
+export declare namespace Far {
+  export type Encoded = number
 }
 
 /** A list of literals: `uom IN (…)` with its type guard. */
@@ -232,6 +264,29 @@ export const helpedReal = sqliteTable(
   ]
 )
 
+/** `Huge` on an INTEGER column and on a NUMERIC one, and `Far` on an INTEGER column. */
+export const helpedHuge = sqliteTable(
+  "helpedHuge",
+  { big: integer("big").notNull(), amount: numeric("amount").notNull(), far: integer("far").notNull() },
+  (t) => [
+    ...derivedCheck({
+      name: checkName({ table: "helpedHuge", column: "big", rule: "known" }),
+      column: t.big,
+      schema: Huge
+    }),
+    ...derivedCheck({
+      name: checkName({ table: "helpedHuge", column: "amount", rule: "known" }),
+      column: t.amount,
+      schema: Huge
+    }),
+    ...derivedCheck({
+      name: checkName({ table: "helpedHuge", column: "far", rule: "range" }),
+      column: t.far,
+      schema: Far
+    })
+  ]
+)
+
 /** Every table of the fixture. */
 export const helpedTables: ReadonlyArray<SQLiteTable> = [
   helpedUnit,
@@ -240,7 +295,8 @@ export const helpedTables: ReadonlyArray<SQLiteTable> = [
   helpedLabel,
   helpedFlag,
   helpedQuoted,
-  helpedReal
+  helpedReal,
+  helpedHuge
 ]
 
 const dialect = new SQLiteDialect()

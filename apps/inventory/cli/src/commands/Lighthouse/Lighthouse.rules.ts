@@ -26,6 +26,7 @@ export const reportFolder = ".scratch/lighthouse"
  *
  * @category constants
  */
+// literal-case: Lighthouse command-line presets.
 export const presets: ReadonlyArray<"mobile" | "desktop"> = ["mobile", "desktop"]
 
 /**
@@ -35,6 +36,7 @@ export const presets: ReadonlyArray<"mobile" | "desktop"> = ["mobile", "desktop"
  */
 export const lighthouseArgs = (input: {
   readonly url: string
+  // literal-case: Lighthouse command-line presets.
   readonly preset: "mobile" | "desktop"
 }): ReadonlyArray<string> => [
   "lighthouse@13.6.0",
@@ -128,6 +130,7 @@ const hundred = (score: number | null): number => Math.round((score === null ? 0
  * @category rules
  */
 export const summaryLines = Effect.fn("lighthouse.summaryLines")(function* (input: {
+  // literal-case: Lighthouse command-line presets.
   readonly preset: string
   readonly text: string
 }): Effect.fn.Return<ReadonlyArray<string>, CommandFailed> {

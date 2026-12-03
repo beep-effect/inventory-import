@@ -38,7 +38,7 @@ export const constructsVocabulary = {
     ...vocabulary.gist,
     properties: {
       ...vocabulary.gist.properties,
-      plantedAttribute: { kind: "datatype", domain: "Content", range: "xsd:dateTime" }
+      plantedAttribute: { kind: "Datatype", domain: "Content", range: "xsd:dateTime" }
     }
   },
   classes: {
@@ -46,8 +46,8 @@ export const constructsVocabulary = {
     Party: {
       prefLabel: "Party",
       definition: "A person or an organization, the category either falls under in this test's copy.",
-      tag: "category",
-      parent: { kind: "none", reason: partyReason },
+      tag: "Category",
+      parent: { kind: "None", reason: partyReason },
       ratification: { decision: 12 }
     },
     Person: { ...vocabulary.classes.Person, categoryParents: ["Party"] },
@@ -55,25 +55,25 @@ export const constructsVocabulary = {
     Workspace: {
       prefLabel: "Workspace",
       definition: "An organization for which the application kept a workspace, before the tenant replaced it.",
-      tag: "role",
-      parent: { kind: "local", key: "Organization" },
+      tag: "Role",
+      parent: { kind: "Local", key: "Organization" },
       categoryParents: ["Party"],
-      identity: { kind: "inherited" },
-      deprecation: { kind: "replaced", replacedBy: "Tenant", since },
+      identity: { kind: "Inherited" },
+      deprecation: { kind: "Replaced", replacedBy: "Tenant", since },
       ratification: { decision: 33 }
     }
   },
   objectProperties: {
     ...vocabulary.objectProperties,
-    grantScope: { ...vocabulary.objectProperties.grantScope, subPropertyOf: { kind: "gist", name: "isCategorizedBy" } },
+    grantScope: { ...vocabulary.objectProperties.grantScope, subPropertyOf: { kind: "Gist", name: "isCategorizedBy" } },
     // A retired relation with every axiom a retirement drops: a domain, a class range and a gist parent.
     workspaceMembership: {
       prefLabel: "workspace membership",
       definition: "Linked a membership to the workspace it let its person act in, before the tenant replaced it.",
       domain: "Member",
-      range: { kind: "class", key: "Tenant" },
-      subPropertyOf: { kind: "gist", name: "isCategorizedBy" },
-      deprecation: { kind: "replaced", replacedBy: "membershipIn", since },
+      range: { kind: "Class", key: "Tenant" },
+      subPropertyOf: { kind: "Gist", name: "isCategorizedBy" },
+      deprecation: { kind: "Replaced", replacedBy: "membershipIn", since },
       ratification: { decision: 33 }
     }
   },
@@ -81,19 +81,19 @@ export const constructsVocabulary = {
     ...vocabulary.datatypeProperties,
     action: {
       ...vocabulary.datatypeProperties.action,
-      deprecation: { kind: "withdrawn", reason: "No screen reads the words once the change is named.", since }
+      deprecation: { kind: "Withdrawn", reason: "No screen reads the words once the change is named.", since }
     },
     recordedAt: {
       ...vocabulary.datatypeProperties.recordedAt,
-      subPropertyOf: { kind: "gist", name: "plantedAttribute" }
+      subPropertyOf: { kind: "Gist", name: "plantedAttribute" }
     },
     // A retired attribute with a domain, a datatype range and a gist parent, each dropped by its retirement.
     loggedAt: {
       ...vocabulary.datatypeProperties.recordedAt,
       prefLabel: "logged at",
       definition: "The instant at which an audit entry was logged, before recorded at replaced it.",
-      subPropertyOf: { kind: "gist", name: "plantedAttribute" },
-      deprecation: { kind: "replaced", replacedBy: "recordedAt", since },
+      subPropertyOf: { kind: "Gist", name: "plantedAttribute" },
+      deprecation: { kind: "Replaced", replacedBy: "recordedAt", since },
       ratification: { decision: 33 }
     },
     onHold: {
@@ -101,7 +101,7 @@ export const constructsVocabulary = {
       definition: "Whether a membership is held back from acting, stated true or false.",
       domain: "Member",
       datatype: "xsd:boolean",
-      evidence: "fixture",
+      evidence: "Fixture",
       ratification: { decision: 35 }
     }
   },
@@ -116,7 +116,7 @@ export const constructsVocabulary = {
           prefLabel: "Owner",
           definition: "A member role whose holder could do everything an admin can, before admin replaced it.",
           alsoInstanceOf: "Role",
-          deprecation: { kind: "replaced", replacedBy: "admin", since },
+          deprecation: { kind: "Replaced", replacedBy: "admin", since },
           ratification: { decision: 33 }
         }
       }
@@ -128,7 +128,7 @@ export const constructsVocabulary = {
         whole: {
           prefLabel: "Whole workspace",
           definition: "A grant scope kind in which the grant covered every record of one workspace.",
-          deprecation: { kind: "replaced", replacedBy: "organization", since },
+          deprecation: { kind: "Replaced", replacedBy: "organization", since },
           ratification: { decision: 33 }
         }
       }
@@ -137,12 +137,12 @@ export const constructsVocabulary = {
       prefLabel: "Access level",
       definition: "A controlled vocabulary of the access levels a member held, before member roles replaced it.",
       closed: true,
-      deprecation: { kind: "replaced", replacedBy: "MemberRoleScheme", since },
+      deprecation: { kind: "Replaced", replacedBy: "MemberRoleScheme", since },
       concepts: {
         full: {
           prefLabel: "Full access",
           definition: "An access level whose holder could do everything, withdrawn with nothing in its place.",
-          deprecation: { kind: "withdrawn", reason: "Member roles say what each holder may do instead.", since },
+          deprecation: { kind: "Withdrawn", reason: "Member roles say what each holder may do instead.", since },
           ratification: { decision: 33 }
         }
       },

@@ -12,7 +12,6 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
-import * as SchemaGetter from "effect/SchemaGetter"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -21,8 +20,8 @@ import type { HeldItemsShape } from "@inventory/catalog-domain/Item/HeldItems.po
 import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { HeldByImport } from "@inventory/catalog-domain/Item/values/HeldByImport.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
-import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 
+import { heldItemRows } from "./internal/heldItemRows.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 class ImportAsked extends S.Opaque<ImportAsked, { readonly brand: unique symbol }>()(
@@ -30,54 +29,6 @@ class ImportAsked extends S.Opaque<ImportAsked, { readonly brand: unique symbol 
     description: "One organization and one of its imports, whose held items are read"
   })
 ) {}
-
-class CreatedRow extends S.Opaque<CreatedRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    item: ItemRow.fields.item,
-    organizationId: ItemRow.fields.organizationId,
-    createdBy: ItemRow.fields.createdBy,
-    importId: ItemRow.fields.importId,
-    confirm: ItemRow.fields.confirm,
-    sourceRow: ItemRow.fields.row,
-    sourcePart: ItemRow.fields.part,
-    fields: ItemRow.fields.fields,
-    version: ItemRow.fields.version
-  }).annotate({ description: "An item's row as itemRow stores it: its origin under the table's column names" })
-) {}
-
-class CopyRow extends S.Opaque<CopyRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    item: ReplacedCopy.fields.item,
-    importId: ReplacedCopy.fields.importId,
-    confirm: ReplacedCopy.fields.confirm,
-    replacedById: ReplacedCopy.fields.by,
-    fields: ReplacedCopy.fields.fields,
-    version: ReplacedCopy.fields.version,
-    replacedBy: ReplacedCopy.fields.replacedBy
-  }).annotate({ description: "A copy as itemRowCopy stores it, one not put back" })
-) {}
-
-const ItemRowFromCreated = CreatedRow.pipe(
-  S.decodeTo(S.toType(ItemRow), {
-    decode: SchemaGetter.transform(({ sourceRow, sourcePart, ...row }) =>
-      ItemRow.make({ ...row, row: sourceRow, part: sourcePart })
-    ),
-    encode: SchemaGetter.forbidden(
-      () => "An item row is written by the ItemRows projection, never back into a read row"
-    )
-  }),
-  S.annotate({ identifier: "ItemRowFromCreated", description: "An itemRow row read as the item row it holds" })
-)
-
-const ReplacedCopyFromRow = CopyRow.pipe(
-  S.decodeTo(S.toType(ReplacedCopy), {
-    decode: SchemaGetter.transform(({ replacedById, ...copy }) =>
-      ReplacedCopy.make({ ...copy, by: replacedById, restored: false })
-    ),
-    encode: SchemaGetter.forbidden(() => "A copy is written by the ItemRows projection, never back into a read row")
-  }),
-  S.annotate({ identifier: "ReplacedCopyFromRow", description: "An itemRowCopy row not put back, read as its copy" })
-)
 
 /**
  * `HeldItems` over the D1 binding.
@@ -103,7 +54,7 @@ export const HeldItemsD1: Layer.Layer<HeldItems, never, SqlClient.SqlClient> = L
 
     const findCreated = SqlSchema.findAll({
       Request: ImportAsked,
-      Result: ItemRowFromCreated,
+      Result: heldItemRows.created,
       execute: ({ organizationId, importId }) => sql`SELECT item, organizationId, createdBy, importId, confirm,
         sourceRow, sourcePart, fields, version
         FROM itemRow WHERE organizationId = ${organizationId} AND importId = ${importId}`
@@ -111,7 +62,7 @@ export const HeldItemsD1: Layer.Layer<HeldItems, never, SqlClient.SqlClient> = L
 
     const findCopies = SqlSchema.findAll({
       Request: ImportAsked,
-      Result: ReplacedCopyFromRow,
+      Result: heldItemRows.copy,
       execute: ({ organizationId, importId }) => sql`SELECT item, importId, confirm, replacedById, fields, version,
         replacedBy
         FROM itemRowCopy WHERE organizationId = ${organizationId} AND importId = ${importId} AND restored = 0
@@ -127,7 +78,7 @@ export const HeldItemsD1: Layer.Layer<HeldItems, never, SqlClient.SqlClient> = L
         const replaced = yield* findCopies(asked)
         return HeldByImport.make({ created, replaced })
       },
-      storageRefused({ step: "HeldItems.ofImport", during: "read" })
+      storageRefused({ step: "HeldItems.ofImport", during: "Read" })
     )
 
     return HeldItems.of({ ofImport })

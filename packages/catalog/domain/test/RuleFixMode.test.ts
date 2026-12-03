@@ -9,8 +9,8 @@ describe("whether the review's lossless rule fixes are proposed or applied", () 
     "reads the two modes, and nothing else",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const decoding = new TestSchema.Asserts(RuleFixMode).decoding()
-      yield* decoding.succeedEffect("propose")
-      yield* decoding.succeedEffect("apply")
+      yield* decoding.succeedEffect("Propose")
+      yield* decoding.succeedEffect("Apply")
       yield* decoding.failEffect("applied", "Expected RuleFixMode")
     })
   )

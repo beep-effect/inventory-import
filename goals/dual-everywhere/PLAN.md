@@ -2,7 +2,6 @@
 type: Plan
 title: Dual everywhere, plan
 description: The order of the widened dual law's sweep, a package a lane, each step's owner and where it stands.
-from: explorations/ideal-architecture
 ---
 
 # Plan

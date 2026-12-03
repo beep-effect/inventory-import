@@ -2,7 +2,7 @@
 type: Reference
 title: "redacted-audit, the ledger"
 description: A verdict for each of the 264 sensitive-value sites read on 2026-12-03 (the census's 157, the items its readers had not checked, the four sinks outside Effect and the critic's list), each with its reason and the step that carries it.
-from: goals/redacted-audit
+about: goals/redacted-audit
 ---
 
 # The ledger

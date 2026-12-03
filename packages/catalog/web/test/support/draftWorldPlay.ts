@@ -18,8 +18,8 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import type { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
-import { over, sameDecision } from "@inventory/catalog-web/Draft/Draft.state"
+import { over, sameDecision } from "@inventory/catalog-web/Draft/Draft.rules"
+import type * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 
 import type { Choices, Save, World } from "./draftWorld.ts"
@@ -100,11 +100,11 @@ export const holds = (world: World): void => {
   // (A confirmed import keeps no draft: its screen is the result. While this screen's own confirm is out, its answer
   // says whether it is the one that closed the import.)
   if (draft.onScreen && toldClosed(world)) {
-    if (draft.confirm === "out") return
+    if (draft.confirm === "Out") return
     expect(
       [O.isNone(draft.held), O.isNone(draft.flight), draft.unsent, draft.lines, draft.confirm],
       "the import is closed, and the draft has not ended"
-    ).toEqual([true, true, {}, {}, "idle"])
+    ).toEqual([true, true, {}, {}, "Idle"])
     return
   }
   // (A view older than what a save's answer said is late: the read the answer asked for brings the newer one.)
@@ -167,15 +167,15 @@ export const quiet = (world: World): void => {
   if (world.current.removed) return
   then(Command.cases.ComeBack.make({}))
   for (let turn = 0; turn < 14; turn += 1) {
-    then(Command.cases.SettleAll.make({ which: turn % 2 === 0 ? "first" : "theirs" }))
+    then(Command.cases.SettleAll.make({ which: turn % 2 === 0 ? "First" : "Theirs" }))
     then(Command.cases.SaveAgain.make({}))
-    then(Command.cases.ServerTakesSave.make({ which: "first" }))
-    then(Command.cases.SaveAnswers.make({ which: "first" }))
+    then(Command.cases.ServerTakesSave.make({ which: "First" }))
+    then(Command.cases.SaveAnswers.make({ which: "First" }))
     then(Command.cases.ServerTakesConfirm.make({}))
     then(Command.cases.ConfirmAnswers.make({}))
     // A closed import refuses what is still out.
     if (!world.current.server.open) {
-      then(Command.cases.SaveRefused.make({ which: "first" }))
+      then(Command.cases.SaveRefused.make({ which: "First" }))
       then(Command.cases.ConfirmFails.make({}))
     }
     for (let left = world.current.late.length; left > 0; left -= 1) then(Command.cases.OtherAnswerArrives.make({}))
@@ -223,10 +223,10 @@ const enabledIn: {
       !Eq.equals(over(world.current.server.decisions, change(row, to)), world.current.server.decisions)
   )
   const each: {
-    (make: (which: "first" | "last") => Command): (of: (save: Save) => boolean) => ReadonlyArray<Command>
-    (of: (save: Save) => boolean, make: (which: "first" | "last") => Command): ReadonlyArray<Command>
-  } = dual(2, (of: (save: Save) => boolean, make: (which: "first" | "last") => Command): ReadonlyArray<Command> =>
-    A.flatMap(world.current.saves.length > 1 ? (["first", "last"] as const) : (["last"] as const), (which) =>
+    (make: (which: "First" | "Last") => Command): (of: (save: Save) => boolean) => ReadonlyArray<Command>
+    (of: (save: Save) => boolean, make: (which: "First" | "Last") => Command): ReadonlyArray<Command>
+  } = dual(2, (of: (save: Save) => boolean, make: (which: "First" | "Last") => Command): ReadonlyArray<Command> =>
+    A.flatMap(world.current.saves.length > 1 ? (["First", "Last"] as const) : (["Last"] as const), (which) =>
       O.exists(saveOf(world, which), of) ? [make(which)] : []
     )
   )
@@ -256,20 +256,20 @@ const enabledIn: {
     when(!draft.onScreen, [C.ComeBack.make({}), C.ComeBackQuickly.make({})]),
     A.flatMap(R.keys(draft.lines), (row) => {
       if (!isRow(row)) return []
-      return A.map(["theirs", "first", "second"] as const, (which): Command => C.Settle.make({ row, which }))
+      return A.map(["Theirs", "First", "Second"] as const, (which): Command => C.Settle.make({ row, which }))
     }),
-    when(R.keys(draft.lines).length > 1, [C.SettleAll.make({ which: "theirs" }), C.SettleAll.make({ which: "first" })]),
+    when(R.keys(draft.lines).length > 1, [C.SettleAll.make({ which: "Theirs" }), C.SettleAll.make({ which: "First" })]),
     when(may.tabs, [C.Reload.make({})]),
     may.tabs ? each(unanswered, (which) => C.SaveSignedOut.make({ which })) : [],
     may.tabs && draft.onScreen
       ? A.flatMap(pairs, (pair) =>
-          A.flatMap(["no", "refused", "another"] as const, (beside) =>
-            A.map(["waiting", "landed", "refused"] as const, (as): Command => C.TakeUp.make({ ...pair, beside, as }))
+          A.flatMap(["No", "Refused", "Another"] as const, (beside) =>
+            A.map(["Waiting", "Landed", "Refused"] as const, (as): Command => C.TakeUp.make({ ...pair, beside, as }))
           )
         )
       : [],
     when(may.tabs && O.isSome(world.current.kept) && pending(draft).length > 1, [C.Removed.make({})]),
-    when(may.confirms && reading && draft.confirm === "idle", [C.PressConfirm.make({})]),
+    when(may.confirms && reading && draft.confirm === "Idle", [C.PressConfirm.make({})]),
     when(O.exists(world.current.confirm, (confirm) => O.isNone(confirm.answer)) && world.current.server.open, [
       C.ServerTakesConfirm.make({})
     ]),
@@ -310,7 +310,7 @@ export const broken = (commands: ReadonlyArray<Command>): O.Option<string> => {
     expect(
       [world.current.saves.length, O.isNone(world.current.confirm), world.current.draft.confirm],
       "after everything landed, a save or a confirm is still out"
-    ).toEqual([0, true, "idle"])
+    ).toEqual([0, true, "Idle"])
     expect(
       [O.isNone(world.current.draft.landed), world.current.draft.unsent, world.current.draft.lines],
       "after everything landed and every line was settled, a row of the person's still waits"
@@ -379,8 +379,8 @@ const playIn: {
 
 /** What one event does to the world: the draft steps, and the world does what it asks. */
 export const dispatch: {
-  (event: DraftEvent): (world: World) => void
-  (world: World, event: DraftEvent): void
+  (event: DraftState.Message): (world: World) => void
+  (world: World, event: DraftState.Message): void
 } = dual(2, dispatchIn)
 
 /** One command played in the world, then everything that must hold checked. */

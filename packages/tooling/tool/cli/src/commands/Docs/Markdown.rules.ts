@@ -133,6 +133,7 @@ const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlo
   // Whether the block being gathered began inside a list item.
   let currentInItem = false
   let fence: O.Option<Fence> = O.none()
+  let fenceIndent = 0
   // The quote depth an HTML comment opened in, while one is open.
   let comment: O.Option<number> = O.none()
   let inIndented = false
@@ -150,8 +151,9 @@ const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlo
     // Inside a fence or a comment, a line with fewer quote markers than it opened in has closed the quote, and it.
     if (O.isSome(fence)) {
       const inner = unquoted({ text: line.text, most: fence.value.depth })
-      if (inner.depth === fence.value.depth) {
-        if (closes({ fence: fence.value, text: inner.rest })) fence = O.none()
+      if (inner.depth === fence.value.depth && (isBlank(inner.rest) || indentOf(inner.rest) >= fenceIndent)) {
+        if (indentOf(inner.rest) <= fenceIndent + 3 && closes({ fence: fence.value, text: inner.rest }))
+          fence = O.none()
         continue
       }
       fence = O.none()
@@ -204,10 +206,13 @@ const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlo
       continue
     }
     afterBlank = false
-    const opened = fenceOf({ text, depth })
+    const content = O.isSome(item) ? Str.replace(/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+/, "")(text) : text
+    const opened = fenceOf({ text: content, depth })
     if (O.isSome(opened) && indent <= listAt + 3) {
       flush()
       fence = opened
+      fenceIndent = O.getOrElse(item, () => (inItem(indent) ? listAt : 0))
+      listAt = fenceIndent
       continue
     }
     if (opensComment(text)) {
@@ -663,6 +668,23 @@ const headingsOf = (block: ProseBlock): ReadonlyArray<WrittenHeading> =>
               ? []
               : setextOf(block.lines)
       })
+
+/** Physical prose lines outside code, HTML comments and quoted examples, with their original line numbers. */
+export const visibleLines = (text: string): ReadonlyArray<string> => {
+  const lines = A.map(Str.split(/\r?\n/)(text), (value, number) => ({ number, text: value }))
+  const visible = A.map(lines, () => "")
+  for (const block of proseBlocks(lines)) {
+    for (const line of block.lines) {
+      const original = lines[line.number]?.text ?? ""
+      if (!/^ {0,3}>/.test(original)) visible[line.number] = original
+    }
+  }
+  return visible
+}
+
+/** Leading-pipe rows outside code and quotations. */
+export const tableLines = (text: string): ReadonlyArray<string> =>
+  A.map(visibleLines(text), (line) => (/^[ \t]*\|/.test(line) ? line : ""))
 
 /**
  * Every link and every heading a body writes, outside code, in the order written: a link with the line of the file

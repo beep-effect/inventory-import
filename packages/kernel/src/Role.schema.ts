@@ -11,9 +11,7 @@ import * as O from "effect/Option"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { aboutScheme } from "./Terms.rules.ts"
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("Role")
+import { $I } from "./internal/identity.ts"
 
 /**
  * What a member may do, from least to most access: a viewer reads, an editor also writes, an admin also manages
@@ -21,8 +19,9 @@ const $I = $KernelId.create("Role")
  *
  * @category schemas
  */
+// literal-case: Better Auth organization role names and concept notations
 export const Role = LiteralKit(["viewer", "editor", "admin"]).pipe(
-  $I.annoteSchema("Role", {
+  $I.annotate("Role", {
     description: "What a member may do: a viewer reads, an editor also writes, an admin also manages people.",
     examples: ["editor"],
     ...aboutScheme("inv:MemberRoleScheme")

@@ -1,6 +1,6 @@
 /**
  * SQL text read as SQLite reads it, for comparing a table's declaration with what a database stores: comments taken
- * out, quoted identifiers unquoted, spacing made one form, string literals kept exactly. Each reader here walks the
+ * out, known column names unquoted, spacing made one form, string literals kept exactly. Each reader here walks the
  * text once, knowing whether it is inside a string literal, a quoted identifier or a comment, so a `CHECK` or a comma
  * inside a literal or a comment is never read as SQL.
  *
@@ -8,13 +8,14 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Where a reader is in SQL text. */
-const Place = LiteralKit(["code", "literal", "identifier", "line comment", "block comment"])
+const Place = LiteralKit(["Code", "Literal", "Identifier", "LineComment", "BlockComment"])
 type Place = typeof Place.Type
 
 /** One character of SQL text and where it stands. */
@@ -31,7 +32,7 @@ interface Walk {
 }
 
 /** The quote that opens and closes each quoted place. */
-const quoteOf = (place: Place): string => (place === "literal" ? "'" : '"')
+const quoteOf = (place: Place): string => (place === "Literal" ? "'" : '"')
 
 /**
  * Each character of `sql` with where it stands. A quote that opens or ends a literal or an identifier counts as inside
@@ -43,39 +44,39 @@ const readOf = (sql: string): ReadonlyArray<Read> => {
     (index: number) =>
     (char: string): boolean =>
       O.exists(A.get(chars, index + 1), (next) => next === char)
-  const start: Walk = { place: "code", skip: false, read: [] }
+  const start: Walk = { place: "Code", skip: false, read: [] }
   return A.reduce(chars, start, (walk, char, index): Walk => {
     if (walk.skip) return { ...walk, skip: false }
-    if (walk.place === "code") {
+    if (walk.place === "Code") {
       const opens: Place =
         char === "-" && nextIs(index)("-")
-          ? "line comment"
+          ? "LineComment"
           : char === "/" && nextIs(index)("*")
-            ? "block comment"
+            ? "BlockComment"
             : char === "'"
-              ? "literal"
+              ? "Literal"
               : char === '"'
-                ? "identifier"
-                : "code"
+                ? "Identifier"
+                : "Code"
       return { place: opens, skip: false, read: A.append(walk.read, { char, place: opens }) }
     }
     const read = A.append(walk.read, { char, place: walk.place })
-    if (walk.place === "literal" || walk.place === "identifier") {
+    if (walk.place === "Literal" || walk.place === "Identifier") {
       const quote = quoteOf(walk.place)
       if (char !== quote) return { ...walk, read }
       if (nextIs(index)(quote)) return { ...walk, skip: true, read: A.append(read, { char: quote, place: walk.place }) }
-      return { ...walk, place: "code", read }
+      return { ...walk, place: "Code", read }
     }
-    if (walk.place === "line comment") return { ...walk, place: char === "\n" ? "code" : walk.place, read }
+    if (walk.place === "LineComment") return { ...walk, place: char === "\n" ? "Code" : walk.place, read }
     if (char === "*" && nextIs(index)("/")) {
-      return { place: "code", skip: true, read: A.append(read, { char: "/", place: walk.place }) }
+      return { place: "Code", skip: true, read: A.append(read, { char: "/", place: walk.place }) }
     }
     return { ...walk, read }
   }).read
 }
 
 /** Whether a character stands in a comment. */
-const inComment = (read: Read): boolean => read.place === "line comment" || read.place === "block comment"
+const inComment = (read: Read): boolean => read.place === "LineComment" || read.place === "BlockComment"
 
 /** `sql` with each comment made one space. */
 const withoutComments = (sql: string): ReadonlyArray<Read> => {
@@ -87,7 +88,7 @@ const withoutComments = (sql: string): ReadonlyArray<Read> => {
         onNone: () => true,
         onSome: (before) => before.place !== here.place
       })
-      return startsOne ? O.some({ char: " ", place: "code" as const }) : O.none()
+      return startsOne ? O.some({ char: " ", place: "Code" as const }) : O.none()
     })
   )
 }
@@ -106,17 +107,30 @@ const endsWith =
     O.exists(A.last(out), (last) => last === char)
 
 /**
- * SQL text in one written form: comments out, the double quotes around identifiers dropped, every run of spaces one
+ * SQL text in one written form: comments out, known column names unquoted, every run of spaces one
  * space, none at either end, after `(` or before `)` and `,`, one after `,`; a string literal kept exactly.
  * `"role" IN ('a','b')` and `role IN ( 'a', 'b' )` are both `role IN ('a', 'b')`.
  *
  * @category rules
  */
-export const sqlText = (sql: string): string => {
+export const sqlText: {
+  (columns: ReadonlyArray<string>): (sql: string) => string
+  (sql: string, columns: ReadonlyArray<string>): string
+} = dual(2, (sql: string, columns: ReadonlyArray<string>): string => {
   const out: Array<string> = []
-  A.forEach(withoutComments(sql), (here) => {
-    if (here.place === "identifier" && here.char === '"') return
-    if (here.place !== "code") {
+  const read = withoutComments(sql)
+  let quoted = ""
+  A.forEach(read, (here, index) => {
+    if (here.place === "Identifier") {
+      quoted += here.char
+      if (read[index + 1]?.place !== "Identifier") {
+        const name = Str.slice(quoted, 1, -1)
+        out.push(/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) && A.contains(columns, name) ? name : quoted)
+        quoted = ""
+      }
+      return
+    }
+    if (here.place !== "Code") {
       out.push(here.char)
       return
     }
@@ -130,7 +144,7 @@ export const sqlText = (sql: string): string => {
   })
   if (endsWith(" ")(out)) out.pop()
   return A.join(out, "")
-}
+})
 
 /** Where a group starts in read SQL: the characters and the index of its `(`. */
 interface GroupAt {
@@ -144,7 +158,7 @@ const groupFrom = ({
   open
 }: GroupAt): O.Option<{ readonly inside: ReadonlyArray<Read>; readonly end: number }> => {
   const depths = A.scan(A.drop(read, open), 0, (depth, here) =>
-    here.place !== "code" ? depth : here.char === "(" ? depth + 1 : here.char === ")" ? depth - 1 : depth
+    here.place !== "Code" ? depth : here.char === "(" ? depth + 1 : here.char === ")" ? depth - 1 : depth
   )
   // `depths` starts with the depth before the `(`, so the depth after the character at `open + k` is `depths[k + 1]`.
   return O.map(
@@ -156,9 +170,18 @@ const groupFrom = ({
 /** The code of `read` with every literal, identifier and comment character made `_`, so a search finds only SQL. */
 const codeOnly = (read: ReadonlyArray<Read>): string =>
   A.join(
-    A.map(read, (here) => (here.place === "code" ? here.char : "_")),
+    A.map(read, (here) => (here.place === "Code" ? here.char : "_")),
     ""
   )
+
+/** Whether the predicate mentions this column outside string literals and comments. */
+export const mentionsColumn: {
+  (column: string): (predicate: string) => boolean
+  (predicate: string, column: string): boolean
+} = dual(2, (predicate: string, column: string): boolean => {
+  const code = codeOnly(withoutComments(sqlText(predicate, [column])))
+  return A.some(A.fromIterable(Str.matchAll(code, /[A-Za-z_][A-Za-z0-9_]*/gu)), (word) => word[0] === column)
+})
 
 /**
  * A check found in a table's SQL: its name, when `CONSTRAINT <name>` comes just before it, and its condition as
@@ -215,11 +238,11 @@ export const indexPartsIn = (createIndex: string): ReadonlyArray<string> => {
       onNone: A.empty<string>,
       onSome: ({ inside }) => {
         const depths = A.scan(inside, 0, (depth, here) =>
-          here.place !== "code" ? depth : here.char === "(" ? depth + 1 : here.char === ")" ? depth - 1 : depth
+          here.place !== "Code" ? depth : here.char === "(" ? depth + 1 : here.char === ")" ? depth - 1 : depth
         )
         const cuts = A.getSomes(
           A.map(inside, (here, index) =>
-            here.place === "code" && here.char === "," && O.exists(A.get(depths, index), (depth) => depth === 0)
+            here.place === "Code" && here.char === "," && O.exists(A.get(depths, index), (depth) => depth === 0)
               ? O.some(index)
               : O.none()
           )
@@ -229,7 +252,9 @@ export const indexPartsIn = (createIndex: string): ReadonlyArray<string> => {
           0
         )
         const ends = A.append(cuts, inside.length)
-        return A.map(A.zip(starts, ends), ([start, end]) => sqlText(textOf(A.take(A.drop(inside, start), end - start))))
+        return A.map(A.zip(starts, ends), ([start, end]) =>
+          sqlText(textOf(A.take(A.drop(inside, start), end - start)), [])
+        )
       }
     }
   )

@@ -85,6 +85,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { ModuleSpecifierParts, packageNameOf, readModuleSpecifier, relativePathOf } from "../../Specifier.schema.ts"
 import { objectOf, stringsIn } from "../../Sync.rules.ts"
+import { isWrittenExample } from "../Docs/Examples.rules.ts"
 import { Importer, Layer, endingOf, kinds, renamed } from "./Kinds.schema.ts"
 import { readImports, readWrittenImports } from "./internal/importsCode.ts"
 import { PatternReading, readPatternKey } from "./internal/patternKeysCode.ts"
@@ -1105,7 +1106,10 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
     dir: string
   ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
     const files = yield* repo.files(dir)
-    return A.filter(files, (file) => !Str.includes("/node_modules/")(file) && S.is(ModuleFile)(file))
+    return A.filter(
+      files,
+      (file) => !Str.includes("/node_modules/")(file) && !isWrittenExample(file) && S.is(ModuleFile)(file)
+    )
   })
   // The scratchpad: its folder, and its package's name when it is there.
   const scratchDir = repo.join(repo.root, scratchpadFolder)
@@ -1127,11 +1131,11 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
     return O.exists(
       readModuleSpecifier(specifier),
       ModuleSpecifierParts.match({
-        package: ({ name }) => O.contains(scratchName, name),
-        relative: ({ path }) => Str.startsWith(`${scratchDir}/`)(`${repo.resolve(repo.dirname(file), path)}/`),
-        alias: ({ path }) => climbs(path),
-        absolute: ({ written }) => climbs(written),
-        builtin: () => false
+        Package: ({ name }) => O.contains(scratchName, name),
+        Relative: ({ path }) => Str.startsWith(`${scratchDir}/`)(`${repo.resolve(repo.dirname(file), path)}/`),
+        Alias: ({ path }) => climbs(path),
+        Absolute: ({ written }) => climbs(written),
+        Builtin: () => false
       })
     )
   })
@@ -1451,7 +1455,10 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       const inSrc = yield* sources(repo.join(workspace.dir, "src"))
       const inTest = yield* sources(repo.join(workspace.dir, "test"))
       const underSrc = yield* repo.files(repo.join(workspace.dir, "src"))
-      const underTest = yield* repo.files(repo.join(workspace.dir, "test"))
+      const underTest = yield* Effect.map(
+        repo.files(repo.join(workspace.dir, "test")),
+        A.filter(P.not(isWrittenExample))
+      )
       // Read for the scratchpad's rule and Drizzle's: every other code file of the package, in its scripts, at its
       // root, in any other folder it keeps (but `unread`), and a script file among its src and test.
       const atRoot = yield* repo.entries(workspace.dir)

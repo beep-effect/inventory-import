@@ -2,7 +2,6 @@
 type: Research
 title: "Audit: how this repository handles failures"
 description: "Where failures are classified, said, serialised or reported by hand, or lose information, with the primitive that applies, ranked."
-from: explorations/observability
 ---
 
 # Failures by hand: where effect/Cause, Exit, S.Defect, ErrorReporter and Formatter apply

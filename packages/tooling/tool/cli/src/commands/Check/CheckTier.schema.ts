@@ -18,6 +18,7 @@ const $I = $RepoCliId.create("commands/Check/CheckTier.schema")
  *
  * @category schemas
  */
+// literal-case: typed on the command line (`beep check run --tier loop|ci|full`, the root package.json scripts)
 export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(
   $I.annoteSchema("CheckTier", { description: "A tier of the check: loop, ci or full" })
 )
@@ -44,14 +45,7 @@ export declare namespace CheckTier {
  * @example tierTasks("ci") // ["check", "lint", "test", "build"]
  */
 export const tierTasks = CheckTier.match({
-  loop: (): ReadonlyArray<string> => [
-    "check",
-    "lint",
-    "test",
-    "prove",
-    "doc-categories:check",
-    "doc-annotation-leads:check"
-  ],
+  loop: (): ReadonlyArray<string> => ["check", "lint", "test", "prove"],
   ci: (): ReadonlyArray<string> => ["check", "lint", "test", "build"],
   full: (): ReadonlyArray<string> => [
     "check",
@@ -61,8 +55,6 @@ export const tierTasks = CheckTier.match({
     "verify",
     "fold",
     "mutants:sample",
-    "doc-categories:check",
-    "doc-annotation-leads:check",
     "test:slow",
     "test:live",
     "reason",

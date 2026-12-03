@@ -10,7 +10,19 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import * as DraftState from "./Draft.state.ts"
+import { noIntents } from "./Draft.data.ts"
+import {
+  eachDecision,
+  flying,
+  heldAt,
+  known,
+  landedRows,
+  only,
+  over,
+  sameDecision,
+  thenStep,
+  typedSkus
+} from "./Draft.rules.ts"
 import { confirming, holdingBack } from "./DraftConfirm.rules.ts"
 import type { LineShown } from "./DraftHolds.rules.ts"
 import {
@@ -31,26 +43,31 @@ import { dateOf, partsNamed, partsOf, withParts } from "./DraftParts.rules.ts"
 import { letGo } from "./DraftPictures.rules.ts"
 import { landingUnknown, outWith, sending, withoutStray } from "./DraftSends.rules.ts"
 import { ConfirmPhase } from "./values/ConfirmPhase.value.ts"
+import { Intent } from "./values/Intent.value.ts"
 import { Line } from "./values/Line.value.ts"
+import { Message } from "./values/Message.value.ts"
 import { Picture } from "./values/Picture.value.ts"
 import { Said } from "./values/Said.value.ts"
 import type { Sides } from "./values/Side.value.ts"
 import { Side } from "./values/Side.value.ts"
+import type { RowChanges, RowDecision } from "./values/State.value.ts"
+import { State } from "./values/State.value.ts"
+import { Stepped } from "./values/Stepped.value.ts"
 
 // -- Saves -----------------------------------------------------------------------------------------------------------
 
 /** The save that was out did not get through: its rows wait, and a confirm that waited for it is not made. */
 export const failing: {
-  (draft: DraftState.Draft, id: number, said: Said): DraftState.Stepped
-  (id: number, said: Said): (draft: DraftState.Draft) => DraftState.Stepped
-} = dual(3, (draft: DraftState.Draft, id: number, said: Said): DraftState.Stepped =>
+  (draft: State, id: number, said: Said): Stepped
+  (id: number, said: Said): (draft: State) => Stepped
+} = dual(3, (draft: State, id: number, said: Said): Stepped =>
   O.match(outWith(draft, id), {
-    onNone: () => DraftState.only(withoutStray(draft, id)),
+    onNone: () => only(withoutStray(draft, id)),
     onSome: (rows) =>
-      DraftState.Stepped.make(
+      Stepped.make(
         {
-          draft: { ...landingUnknown(draft, rows), confirm: ConfirmPhase.Enum.idle },
-          effects: [DraftState.DraftEffect.cases.Say.make({ what: said })]
+          state: { ...landingUnknown(draft, rows), confirm: ConfirmPhase.Enum.Idle },
+          intents: [Intent.cases.Say.make({ what: said })]
         },
         { disableChecks: true }
       )
@@ -59,9 +76,9 @@ export const failing: {
 
 /** What a save stored: its rows, without the parts the server did not apply and the rows it did not write. */
 const storedOf: {
-  (rows: DraftState.RowChanges, event: Answer): DraftState.RowChanges
-  (event: Answer): (rows: DraftState.RowChanges) => DraftState.RowChanges
-} = dual(2, (rows: DraftState.RowChanges, event: Answer): DraftState.RowChanges => {
+  (rows: RowChanges, event: Answer): RowChanges
+  (event: Answer): (rows: RowChanges) => RowChanges
+} = dual(2, (rows: RowChanges, event: Answer): RowChanges => {
   const since = R.fromEntries(A.map(event.decidedSince, (row) => [row.rowId, true] as const))
   const gone = partsNamed(event.notApplied)
   return R.map(
@@ -94,12 +111,12 @@ export const withoutSentParts = (input: {
 
 /** What an answer said the server holds of these rows, kept over the picture held until one of its revision is read. */
 const landing: {
-  (rows: DraftState.RowChanges, at: number): (draft: DraftState.Draft) => DraftState.Draft
-  (draft: DraftState.Draft, rows: DraftState.RowChanges, at: number): DraftState.Draft
-} = dual(3, (draft: DraftState.Draft, rows: DraftState.RowChanges, at: number): DraftState.Draft => ({
+  (rows: RowChanges, at: number): (draft: State) => State
+  (draft: State, rows: RowChanges, at: number): State
+} = dual(3, (draft: State, rows: RowChanges, at: number): State => ({
   ...noneLive(draft),
   landed: O.some({
-    rows: { ...DraftState.Draft.landedRows(draft), ...rows },
+    rows: { ...landedRows(draft), ...rows },
     at: Math.max(at, O.match(draft.landed, { onNone: () => 0, onSome: (landed) => landed.at })),
     said: {
       ...O.match(draft.landed, { onNone: () => ({}), onSome: (landed) => landed.said }),
@@ -108,15 +125,15 @@ const landing: {
   })
 }))
 
-type Answer = DraftState.DraftEvent.SaveAnswered
+type Answer = Message.SaveAnswered
 
 /** An answer to a save nobody waits for any more (the draft ended, or was let go, with it out): what it proves. */
 export const answeringStray: {
-  (draft: DraftState.Draft, event: Answer): DraftState.Stepped
-  (event: Answer): (draft: DraftState.Draft) => DraftState.Stepped
-} = dual(2, (draft: DraftState.Draft, event: Answer): DraftState.Stepped =>
+  (draft: State, event: Answer): Stepped
+  (event: Answer): (draft: State) => Stepped
+} = dual(2, (draft: State, event: Answer): Stepped =>
   O.match(R.get(draft.strays, `${event.id}`), {
-    onNone: () => DraftState.only(draft),
+    onNone: () => only(draft),
     onSome: (stray) => {
       const rows = changesOf(stray.rows)
       const stored = storedOf(rows, event)
@@ -126,10 +143,10 @@ export const answeringStray: {
       } = dual(2, (side: Side, rowId: string): Side =>
         O.match(R.get(stored, rowId), {
           onNone: () => side,
-          onSome: (one) => Side.make({ ...side, seen: DraftState.eachDecision([...side.seen, one]) })
+          onSome: (one) => Side.make({ ...side, seen: eachDecision([...side.seen, one]) })
         })
       )
-      const moved: DraftState.Draft = {
+      const moved: State = {
         ...withoutStray(draft, event.id),
         flight: O.map(draft.flight, (flight) => ({ ...flight, rows: R.map(flight.rows, also) })),
         unsent: R.map(draft.unsent, also),
@@ -146,17 +163,17 @@ export const answeringStray: {
         ({ rowId, theirs }) =>
           event.revision > stray.closedAt &&
           A.contains(stray.owed, rowId) &&
-          O.exists(R.get(rows, rowId), (sent) => !DraftState.sameDecision(sent, theirs))
+          O.exists(R.get(rows, rowId), (sent) => !sameDecision(sent, theirs))
       )
-      const sent = (rowId: string): O.Option<DraftState.RowDecision> => O.flatten(R.get(rows, rowId))
+      const sent = (rowId: string): O.Option<RowDecision> => O.flatten(R.get(rows, rowId))
       // What the server holds of each row it names as decided since, at the answer's revision.
-      const decided: DraftState.RowChanges = R.fromEntries(
+      const decided: RowChanges = R.fromEntries(
         A.map(
           A.filter(event.decidedSince, ({ rowId }) => R.has(rows, rowId)),
           ({ rowId, theirs }) => [rowId, theirs] as const
         )
       )
-      const next: DraftState.Draft = !A.isReadonlyArrayNonEmpty(since)
+      const next: State = !A.isReadonlyArrayNonEmpty(since)
         ? moved
         : moved.ended
           ? {
@@ -176,10 +193,7 @@ export const answeringStray: {
               for (const { rowId, theirs } of since) {
                 // A decision of hers made in this tab since stands in its place. A closed tab's, taken up and waiting
                 // or on its way, does not: the two are sides of one line, as when a tab is taken up beside this one's.
-                const standing = [
-                  ...A.fromOption(latest(book, rowId)),
-                  ...A.fromOption(R.get(DraftState.Draft.flying(moved), rowId))
-                ]
+                const standing = [...A.fromOption(latest(book, rowId)), ...A.fromOption(R.get(flying(moved), rowId))]
                 if (A.some(standing, (side) => side.here)) continue
                 O.map(R.get(stray.rows, rowId), (one) => {
                   // As it was sent, on the revisions it was made on (a side is never re-dated). Not written, so it put
@@ -203,12 +217,12 @@ export const answeringStray: {
             })
       // What it says the server holds is kept over an older picture until the newer one is read: of the rows it wrote,
       // and of those somebody decided since, so a line it draws still stands over what is known until then.
-      return O.isNone(next.held) || event.revision <= DraftState.Draft.heldAt(next)
-        ? DraftState.only(next)
-        : DraftState.Stepped.make(
+      return O.isNone(next.held) || event.revision <= heldAt(next)
+        ? only(next)
+        : Stepped.make(
             {
-              draft: landing(next, { ...stored, ...decided }, event.revision),
-              effects: [DraftState.DraftEffect.cases.Ask.make({})]
+              state: landing(next, { ...stored, ...decided }, event.revision),
+              intents: [Intent.cases.Ask.make({})]
             },
             { disableChecks: true }
           )
@@ -218,23 +232,23 @@ export const answeringStray: {
 
 /** The answer to the save that was out: what the server holds of each of its rows now. */
 export const answering: {
-  (draft: DraftState.Draft, sent: Sides, event: Answer): DraftState.Stepped
-  (sent: Sides, event: Answer): (draft: DraftState.Draft) => DraftState.Stepped
-} = dual(3, (draft: DraftState.Draft, sent: Sides, event: Answer): DraftState.Stepped => {
+  (draft: State, sent: Sides, event: Answer): Stepped
+  (sent: Sides, event: Answer): (draft: State) => Stepped
+} = dual(3, (draft: State, sent: Sides, event: Answer): Stepped => {
   const { changed, notApplied, revision } = event
   const gone = partsNamed(notApplied)
   // A row decided since, unless what the server holds of it is what was sent: a save it took before.
-  const decided: DraftState.RowChanges = R.filter(
+  const decided: RowChanges = R.filter(
     R.fromEntries(A.map(event.decidedSince, ({ rowId, theirs }) => [rowId, theirs] as const)),
     (_theirs, rowId) => R.has(sent, rowId)
   )
   const since = R.filter(
     decided,
-    (theirs, rowId) => !O.exists(R.get(sent, rowId), (side) => DraftState.sameDecision(side.decision, theirs))
+    (theirs, rowId) => !O.exists(R.get(sent, rowId), (side) => sameDecision(side.decision, theirs))
   )
-  const proved: DraftState.RowChanges = { ...storedOf(changesOf(sent), event), ...decided }
+  const proved: RowChanges = { ...storedOf(changesOf(sent), event), ...decided }
   // What the person decided of the same rows since they were sent stands over what the server now holds of each.
-  const answered = editing(DraftState.Draft.make({ ...draft, flight: O.none() }, { disableChecks: true }), (book) => {
+  const answered = editing(State.make({ ...draft, flight: O.none() }, { disableChecks: true }), (book) => {
     for (const [rowId, side] of R.toEntries(sent)) {
       if (R.has(since, rowId)) {
         const asks: Side = {
@@ -246,8 +260,7 @@ export const answering: {
         delete book.unsent[rowId]
         // What was sent, or decided since it was, can be sent: the same decision a closed tab was refused, taken up
         // while this one was out, does not make it a refused one (as with one that waits, in `lined`). She is asked.
-        const isAsks = (one: Side): boolean =>
-          one.here === asks.here && DraftState.sameDecision(one.decision, asks.decision)
+        const isAsks = (one: Side): boolean => one.here === asks.here && sameDecision(one.decision, asks.decision)
         putLine(
           book,
           rowId,
@@ -258,15 +271,13 @@ export const answering: {
         const isGone = gone(rowId)
         changeLatest(book, rowId, (later) => {
           const left = withoutSentParts({ side: later, sent: side, gone: isGone, judgedAt: revision })
-          return DraftState.sameDecision(left.decision, saved)
-            ? O.none()
-            : O.some(Side.make({ ...left, seen: [saved] }))
+          return sameDecision(left.decision, saved) ? O.none() : O.some(Side.make({ ...left, seen: [saved] }))
         })
         // A closed tab's other decision of the row still asks beside it: what the server holds now is this tab's own,
         // and is this tab's side of the line, never said as somebody else's.
         const closedAsks = A.some(
           sidesOf(book, rowId),
-          (one) => !one.here && Side.isGood(one) && !DraftState.sameDecision(one.decision, saved)
+          (one) => !one.here && Side.isGood(one) && !sameDecision(one.decision, saved)
         )
         if (O.isNone(latest(book, rowId)) && closedAsks) {
           const own: Side = Side.make({
@@ -284,14 +295,14 @@ export const answering: {
   })
   const moved = O.match(answered.held, {
     // No picture to move on: the rows wait over whatever is read next.
-    onNone: (): DraftState.Stepped =>
-      DraftState.Stepped.make(
-        { draft: landing(answered, proved, revision), effects: [DraftState.DraftEffect.cases.Ask.make({})] },
+    onNone: (): Stepped =>
+      Stepped.make(
+        { state: landing(answered, proved, revision), intents: [Intent.cases.Ask.make({})] },
         { disableChecks: true }
       ),
-    onSome: (held): DraftState.Stepped => {
+    onSome: (held): Stepped => {
       // A picture read after the save is already held: the rows are in it.
-      if (revision <= held.revision) return DraftState.only(answered)
+      if (revision <= held.revision) return only(answered)
       // This save moved the draft, to the next revision after the one held: nobody else saved in between, so the
       // picture moves on by the person's own rows, with no request. A save that changed nothing moved nothing: its
       // revision is somebody else's, and says nothing of what the picture held lacks.
@@ -300,50 +311,45 @@ export const answering: {
         // picture's own word for it.
         const moves = R.filter(
           proved,
-          (change, rowId) => !(R.has(decided, rowId) && DraftState.sameDecision(change, R.get(held.decisions, rowId)))
+          (change, rowId) => !(R.has(decided, rowId) && sameDecision(change, R.get(held.decisions, rowId)))
         )
-        const picture = Picture.make(
-          { revision, decisions: DraftState.over(held.decisions, moves) },
-          { disableChecks: true }
-        )
-        return DraftState.Stepped.make(
+        const picture = Picture.make({ revision, decisions: over(held.decisions, moves) }, { disableChecks: true })
+        return Stepped.make(
           {
-            draft: { ...answered, held: O.some(picture) },
-            effects: [DraftState.DraftEffect.cases.Put.make(picture, { disableChecks: true })]
+            state: { ...answered, held: O.some(picture) },
+            intents: [Intent.cases.Put.make(picture, { disableChecks: true })]
           },
           { disableChecks: true }
         )
       }
       // Somebody else saved in between, or the save changed nothing and the draft is further on than the picture held:
       // that picture is behind. The rows stay on screen over it, and the import is asked again, at once.
-      return DraftState.Stepped.make(
-        { draft: landing(answered, proved, revision), effects: [DraftState.DraftEffect.cases.Ask.make({})] },
+      return Stepped.make(
+        { state: landing(answered, proved, revision), intents: [Intent.cases.Ask.make({})] },
         { disableChecks: true }
       )
     }
   })
   // A SKU the person typed may belong to an item that is already there: ask the server which are, once it has the
   // SKU. What is still on its way or unsent is not asked about yet: the answer would not have it.
-  const typed = DraftState.typedSkus(DraftState.Draft.known(moved.draft))
-  const effects: ReadonlyArray<DraftState.DraftEffect> = [
-    ...moved.effects,
+  const typed = typedSkus(known(moved.state))
+  const effects: ReadonlyArray<Intent> = [
+    ...moved.intents,
     ...(A.isReadonlyArrayNonEmpty(notApplied)
       ? [
-          DraftState.DraftEffect.cases.Say.make({
+          Intent.cases.Say.make({
             what: Said.cases.AcceptsTakenBack.make({ accepts: notApplied })
           })
         ]
-      : DraftState.none),
-    ...(draft.onScreen || R.isEmptyReadonlyRecord(since)
-      ? DraftState.none
-      : saidOf(linesShown(moved.draft), R.keys(since))),
-    ...(typed === draft.typed ? DraftState.none : [DraftState.DraftEffect.cases.Ask.make({})])
+      : noIntents),
+    ...(draft.onScreen || R.isEmptyReadonlyRecord(since) ? noIntents : saidOf(linesShown(moved.state), R.keys(since))),
+    ...(typed === draft.typed ? noIntents : [Intent.cases.Ask.make({})])
   ]
-  const next = lined({ ...moved.draft, typed })
-  if (next.confirm !== ConfirmPhase.Enum.waiting)
-    return DraftState.thenStep(
-      DraftState.thenStep(DraftState.Stepped.make({ draft: next, effects }, { disableChecks: true }), sending),
-      (after) => DraftState.only(letGo(after))
+  const next = lined({ ...moved.state, typed })
+  if (next.confirm !== ConfirmPhase.Enum.Waiting)
+    return thenStep(
+      thenStep(Stepped.make({ state: next, intents: effects }, { disableChecks: true }), sending),
+      (after) => only(letGo(after))
     )
   // The confirm that waited for this save goes now, on the picture the save left, when that picture is the person's
   // own doing: moved on by this save alone, or not moved at all, and no picture later than the save's own came while
@@ -352,16 +358,16 @@ export const answering: {
   const later = O.exists(next.seenWhileWaiting, (seen) => seen > revision)
   const own = O.isNone(next.landed) && !A.isReadonlyArrayNonEmpty(notApplied) && !later
   if (own || !R.isEmptyReadonlyRecord(next.lines)) {
-    return DraftState.thenStep(
-      DraftState.thenStep(DraftState.Stepped.make({ draft: next, effects }, { disableChecks: true }), confirming),
-      (after) => (after.confirm === ConfirmPhase.Enum.idle ? sending(after) : DraftState.only(after))
+    return thenStep(
+      thenStep(Stepped.make({ state: next, intents: effects }, { disableChecks: true }), confirming),
+      (after) => (after.confirm === ConfirmPhase.Enum.Idle ? sending(after) : only(after))
     )
   }
   const heldBack = holdingBack(next, { until: revision, accepts: notApplied, said: O.none() })
   const read = O.exists(heldBack.heldBack, (why) => why.read)
-  return DraftState.thenStep(
-    DraftState.Stepped.make(
-      { draft: heldBack, effects: read ? effects : [...effects, DraftState.DraftEffect.cases.Ask.make({})] },
+  return thenStep(
+    Stepped.make(
+      { state: heldBack, intents: read ? effects : [...effects, Intent.cases.Ask.make({})] },
       { disableChecks: true }
     ),
     sending
@@ -370,21 +376,18 @@ export const answering: {
 
 /** Rows not written because they were decided otherwise, said off the review by what their lines can say of them. */
 const saidOf: {
-  (rows: ReadonlyArray<string>): (lines: Readonly<Record<string, LineShown>>) => ReadonlyArray<DraftState.DraftEffect>
-  (lines: Readonly<Record<string, LineShown>>, rows: ReadonlyArray<string>): ReadonlyArray<DraftState.DraftEffect>
-} = dual(
-  2,
-  (lines: Readonly<Record<string, LineShown>>, rows: ReadonlyArray<string>): ReadonlyArray<DraftState.DraftEffect> => {
-    const saidSince = (rowId: string): boolean => O.exists(R.get(lines, rowId), (line) => line.since)
-    const since = A.filter(rows, saidSince)
-    const saved = A.filter(rows, (rowId) => !saidSince(rowId))
-    return [
-      ...(A.isReadonlyArrayNonEmpty(since)
-        ? [DraftState.DraftEffect.cases.Say.make({ what: Said.cases.DecidedSince.make({ rows: since }) })]
-        : DraftState.none),
-      ...(A.isReadonlyArrayNonEmpty(saved)
-        ? [DraftState.DraftEffect.cases.Say.make({ what: Said.cases.SavedOtherwise.make({ rows: saved }) })]
-        : DraftState.none)
-    ]
-  }
-)
+  (rows: ReadonlyArray<string>): (lines: Readonly<Record<string, LineShown>>) => ReadonlyArray<Intent>
+  (lines: Readonly<Record<string, LineShown>>, rows: ReadonlyArray<string>): ReadonlyArray<Intent>
+} = dual(2, (lines: Readonly<Record<string, LineShown>>, rows: ReadonlyArray<string>): ReadonlyArray<Intent> => {
+  const saidSince = (rowId: string): boolean => O.exists(R.get(lines, rowId), (line) => line.since)
+  const since = A.filter(rows, saidSince)
+  const saved = A.filter(rows, (rowId) => !saidSince(rowId))
+  return [
+    ...(A.isReadonlyArrayNonEmpty(since)
+      ? [Intent.cases.Say.make({ what: Said.cases.DecidedSince.make({ rows: since }) })]
+      : noIntents),
+    ...(A.isReadonlyArrayNonEmpty(saved)
+      ? [Intent.cases.Say.make({ what: Said.cases.SavedOtherwise.make({ rows: saved }) })]
+      : noIntents)
+  ]
+})

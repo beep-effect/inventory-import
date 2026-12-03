@@ -2,7 +2,6 @@
 type: History
 title: "Step 12, packages/catalog/web: every file and where it went, and every ledger line that fell"
 description: Where each file of packages/catalog/web went in each pull request of step 12, how many importers each move rewrote, each catalog ledger line before and after, what was proven by breaking the code, the build's chunk lists, what was not checked, and what differs from the plan.
-from: goals/ui-grammar
 ---
 
 # packages/catalog/web, 2026-12-03
@@ -1442,3 +1441,1362 @@ not listed, an answer by a model, the sentence for an answer that came after lea
 over a refresh, phone width, a build. On the review, "Accept for the 2 ticked" was pressed and three seconds later
 the button still read "Import 155, skip 45"; the review is not this pull request's, and it was not compared with
 `main`.
+
+## Pull request D: `Import/`, `Match/` and the first `Result/` file
+
+On `ui-grammar/step-12-d-import-match`, cut at `3b04fdd4` (pull request C's head, with `main` merged in, while C
+waited on its checks). All five parts are built. D1 moved the import’s words, D2 its address, D3 its page,
+D4 its atoms and D5 the Match step. The browser walk on a fresh database remains to be done.
+
+### The build before anything moved
+
+`bun run build` in `apps/inventory` at `3b04fdd4`, exit 0: 66 lines of JavaScript (the client's chunks, the
+Worker's bundle and the server's). The ones this part touches: `format` 2.50 kB (the import's words, a chunk of its
+own shared by the four steps and Items), `SavedProgress.atoms` 2.18 kB, `NotSet.component` 101.94 kB (Rollup's name
+for the shared table code), `ResultStep.screen` 9.66 kB, `MatchStep.screen` 3.36 kB, `ReviewStep.screen` 259.08 kB,
+`ImportPage.screen` 58.35 kB, `ItemsPage.screen` 51.41 kB, `Workspace.component` 18.60 kB.
+
+### What was built (D1)
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/internal/format.tsx` | `src/Import/ImportWords.rules.ts` (`leftToDecide`, `heldBackSentence`, `notImportedColumn`) | rename (`git mv`, then the rest taken out; `git show -M f751c5720`: `{internal/format.tsx => Import/ImportWords.rules.ts}`) |
+| | `src/Import/ImportWords.data.ts` (`importWords`, `reviewStepWords`) | added |
+| | `src/Result/ResultTable.component.tsx` (`ResultTableText`, was `Text`; `ResultTableOutcome`, was `OutcomePill`; each with its Props; private `outcomeTone`) | added |
+| | the hand-on of `day`, `when` (`Dates.rules`) and `download` (`saveCsv` of `SaveFile.browser`) | dropped: readers import the kit's own files |
+
+Importers rewritten, each once, to its final path (9):
+
+- `src/UploadStep.screen.tsx` (`leftToDecide`), `src/MatchStep.screen.tsx` (`notImportedColumn`),
+  `src/ReviewStep.screen.tsx` (`reviewStepWords` from the data file, `heldBackSentence` and `notImportedColumn` from the
+  rules), `src/Activity/ImportDecisions.rules.ts` (`importWords`), `src/ItemsPage.screen.tsx` (`day`, `when` from
+  `@inventory/ui/Dates.rules`), `src/ResultStep.screen.tsx` (`importWords`, `notImportedColumn`, the two cells as
+  `<ResultTableText>` and `<ResultTableOutcome>`, `when` from `Dates.rules`, `saveCsv` from `SaveFile.browser`).
+- Tests: `reviewHonesty.test.ts`, `Draft/TakenBackWords.test.ts` and `Review/ReplacedItems.test.ts` read
+  `@inventory/catalog-web/Import/ImportWords.rules`.
+- `docs/ui.md` and `docs/architecture.md` name `Import/ImportWords.data.ts` where they named `internal/format.tsx`.
+- No `vi.mock`, `vi.doMock`, dynamic import, vite config, `.claude/agents` file or skill reference (`rg --hidden`) named
+  the file or its key. `Words.test.ts:164` names `packages/x/web/src/internal/format.tsx`, a made-up path for the
+  law's own test, and was left.
+
+The key `./ImportWords` goes in the same commit. `beep.modules` gains `Import` and `Result`: each folder joins the list
+in the commit that gives it its first file. `bun run beep laws encoded --write` was run.
+
+The laws' own files:
+
+- `Defaults.check.ts`: the `normalise` exception for format's trim ("a reviewed cell's whitespace made visible") names
+  `Result/ResultTable.component.tsx`, where `ResultTableText`'s trim now is. Writing the file before the exception
+  followed, the defaults hook refused it ("holds 1 normalise, and may hold 0"), which proves the exception is used.
+- `Words.test.ts`, "passes the status words the documents name": it reads `Import/ImportWords.data.ts` and expects
+  `importWords` not to be found there, since a words table in a data file passes.
+
+### The ledger lines (D1)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `block-files` | 48 lines, 80 places | 47, 79 |
+| `fast-refresh` | 5 lines, 16 places | 4, 8 |
+| `pattern-keys` | 16 lines | 15 |
+| `props-types` | 10 lines, 13 places | 9, 11 |
+| `words` | 7 lines, 13 places | 6, 10 |
+
+- Fell: `internal/format.tsx` (block-files 1, fast-refresh 8, pattern-keys 1, props-types 2, words 3). The three new
+  files break none of these laws, nor component-names, module-folders or comment-paths. Nothing was carried.
+- The defaults baseline names neither file: format's one trim was under the exception above, not the baseline.
+
+### What was proven (D1)
+
+New tests came first, written against `internal/format.tsx` through `./ImportWords` and passing there, then re-pointed
+to the new files, where they passed unchanged: `test/Import/ImportWords.test.ts` (every status word, the review step's
+two, `notImportedColumn` for 20, 1 and 0 rows) and `test/Result/ResultTable.test.ts` (a value as written, spaces kept;
+"Not set" for empty and for spaces only; each outcome's pill in its word and tone, as `StatusPill` draws it).
+`leftToDecide` and `heldBackSentence` were already pinned (`reviewHonesty.test.ts`, `TakenBackWords.test.ts`,
+`ReplacedItems.test.ts`).
+
+Each change below was made once on the moved code, run, seen to fail, and undone:
+
+- `ResultTableText` without its trim: "is Not set where the file left it empty or wrote only spaces" failed.
+- Already there's pill in the success tone: "is the outcome's word in the outcome's tone" failed.
+- "Taken Back" for "Taken back": the words test and the pill test failed.
+- `reviewStepWords.stored` as "Imported": "gives the review step the words it shares" failed.
+- "rows have" for one row in `notImportedColumn`: its test failed.
+- `leftToDecide` saying "Nothing left": `reviewHonesty.test.ts` failed.
+- `importWords` built by a function in the data file: the tooling's words test failed.
+
+`bun run check:changed` before the commit: catalog-web 644 tests in 76 files, the tooling 2308, every law but
+`dual:check`, which fails on `packages/tooling/tool/cli/src/commands/Check/HostBudget.service.ts:68` alone. That file
+is `main`'s, unchanged here (`git diff 3b04fdd46 -- <file>` is empty), and the orchestrator named it as `main`'s own
+failure at this base. The format check first failed on six re-pointed files and passed after `bun run format`.
+
+### The build after (D1)
+
+Exit 0, 68 lines. The lazy chunks are all there (`Reader.main`, `Csv.rules`, `Xlsx.rules`, `MatchStep.screen`,
+`ReviewStep.screen`, `ResultStep.screen`, `NotImported.rules`, `ReviewDraft.atoms`, the pages). What moved:
+
+- `format` 2.50 kB is gone. In its place `ImportWords.rules` 3.57 kB (the sentences, with `SavedProgress.atoms`'s code,
+  whose 2.18 kB chunk went: Rollup put the two in one chunk, as they have the same readers now), `ImportWords.data`
+  0.20 kB and `StatusPill.component` 0.57 kB.
+- The shared table chunk is named `use-data-table` 101.84 kB, and `NotSet.component` is a 0.15 kB chunk of its own (it
+  was the 101.94 kB one's name).
+- `ResultStep.screen` 9.66 to 10.09 kB (its two cells now sit in its own chunk), `MatchStep.screen` 3.36 to 3.42,
+  `ImportPage.screen` 58.35 to 58.41, `ItemsPage.screen` 51.41 to 51.45, `ReviewStep.screen` 259.08 to 259.18,
+  `Workspace.component` 18.60 to 18.69, `PastImports.atoms` 1.87 to 1.89; three chunks moved by 0.01 kB.
+- `index` (the first download) 1,415.61 to 1,415.71 kB. It names the two `ImportWords` chunks only in its list of
+  what the lazy chunks need, never as a static import.
+
+### What was built (D2)
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/internal/route.ts` | `src/Import/ImportAddress.rules.ts` (`stepInAddress`, `importInAddress`, `importAddress`) | rename (`git show -M 7a8dc85ad`: `{internal/route.ts => Import/ImportAddress.rules.ts}`, 14 lines changed) |
+| | `src/Import/values/ImportStep.value.ts` (`ImportStep`, with its type and `Encoded`) | added |
+
+The schema moved as it was written: no identifier (it had none), the same description, the same four literals in the
+same order. The two files import nothing of catalog-web but the value, so the first download gains nothing.
+
+Importers rewritten, each once, to its final path (13):
+
+- Source, by relative path: `ImportPage.screen`, `UploadStep.screen`, `MatchStep.screen`, `ReviewStep.screen`,
+  `ResultStep.screen`, `ReviewDraft.atoms`, `Upload.atoms`, `internal/SheetButton.tsx`,
+  `Activity/PastImportsTable.component`, `Activity/ImportDecisionsTable.component` (10).
+- The app: `Workspace.component.tsx` and `Preload.browser.ts` read `@inventory/catalog-web/Import/ImportAddress.rules`
+  and `@inventory/catalog-web/Import/values/ImportStep.value`.
+- Tests: `RemoveImportAddress.test.ts` (the rules' key) and the new `Import/ImportAddress.test.ts`.
+- No `vi.mock`, `vi.doMock`, dynamic import, vite config, document or skill reference named the file or its key.
+  `PatternKeys.test.ts:491` names `./src/internal/route.ts` as a made-up target of the law's advice, and was left.
+
+The keys: `./Route` goes; `./*.value` opens, since the app reads `ImportStep`. With it open, the imports law refuses a
+relative path to a value file from a test, so `bun run beep laws imports --write` rewrote 27 test files (Assistant 4, Draft 14 and
+the draft world's three support files, Notices 1, Reading 3, `RemoveImport.test.ts`, `UploadOwner.test.ts`) to read
+their value files through the key, and `bun run format` sorted them. None of them mocks a value file.
+`bun run beep laws encoded --write` was run (1733 drift tests, as before).
+
+### The ledger lines (D2)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `block-files` | 47 lines, 79 places | 46, 78 |
+| `pattern-keys` | 15 lines | 14 |
+
+- Fell: `internal/route.ts` (block-files 1, pattern-keys 1). The new files break no law. Nothing was carried; the
+  defaults baseline names neither file.
+
+### What was proven (D2)
+
+`test/Import/ImportAddress.test.ts` came first, written against `internal/route.ts` through `./Route` and passing
+there: the address of a step (`/?import=<id>&step=review`, the import first), the dual's step-first form, every step
+written and read back, the four steps in the page's order, and a step in another case naming none. Each change below
+was made once on the moved code, run, seen to fail, and undone:
+
+- The address written step first: the two address tests failed.
+- `importAddress` made `dual(1, …)`: both test files failed to load.
+- `stepInAddress` reading `Step=`: the read-back test and `RemoveImportAddress.test.ts`'s step test failed.
+- `ImportStep`'s literals in another order: "are the four the page shows, in its order" failed.
+- `importInAddress` taking any text as an id: `RemoveImportAddress.test.ts`'s malformed-id test failed.
+
+`bun run check:changed` before the commit: catalog-web 644 tests, the app 246 in its fast project, the tooling 2308,
+every law but `dual:check`, again only at `HostBudget.service.ts:68`. `bunx fallow architecture --cycles` found no
+cycle. `tsrs` passed for catalog-web (source and tests) and the app.
+
+### The build after (D2)
+
+Exit 0, the 68 lines of D1, the same names and sizes but `Workspace.component` 18.69 to 18.70 kB.
+
+### Checked again before this section was committed
+
+The session that built D1 and D2 was cut off before it committed this section. The next session read both commits
+against the plan: the moved code is the old code to the character (the trim, the words, the address, the four
+literals), the `Defaults.check.ts` exception and the words test follow the files, no reader names `internal/format`,
+`internal/route`, `./ImportWords` or `./Route` any more (`rg --hidden`; only the laws' own made-up paths and older
+goal documents name them), and `Import` and `Result` are in `beep.modules`. `bun run check:changed` on `7a8dc85ad`
+with this section staged: 89 of 90 tasks passed (the app's 246 fast tests among them), and `dual:check` failed only at
+`HostBudget.service.ts:68`, as before. Nothing was missing, so nothing was added.
+
+### Not checked (D1 and D2)
+
+- Not seen on screen: this session started no dev server.
+- `bun run check` (the full check) was not run.
+- `bun run format` reordered the address imports in eight source files (the value's line and the rules' line swapped
+  places). Both files do no work at import beyond building `ImportStep`, so the order of import-time work is
+  unchanged; no test reads that order.
+- The plan's `test/Import/` and `test/Match/` moves of the existing tests (`ImportPage`, `RemoveImportAddress`,
+  `RemoveImport`, `ImportViewAnswers`, `ModelColumnMatch`) are not made here: they read `./Imports` and `./ImportPage`,
+  which D3 and D4 change. They are left with those parts.
+
+### What differs from the plan (D1 and D2)
+
+- `Import` joins `beep.modules` in D1, with `Result`, not at the end of the pull request: D1 gives the folder its first
+  file, and the step's rule is that a folder joins in that commit.
+- `./*.value` opening made 27 test files read value files through the key; the plan did not count them.
+- The plan counted 10 importers of format; there are 9 (6 source files, 3 tests) beside the docs, and the two new
+  tests.
+- `internal/SheetButton.tsx` reads `importAddress` too: the plan's "10 src files" included it without naming it.
+
+### What was built (D3)
+
+`1a7384c9a`. The build before it is the one after D2 (69 lines of JavaScript at `5c9557d05`, rebuilt by this session
+before any change: `ImportPage.screen` 58.41 kB, `Imports.atoms` 70.90 kB, `MatchStep.screen` 3.42 kB,
+`ReviewStep.screen` 259.18 kB, `ResultStep.screen` 10.09 kB, `Workspace.component` 18.70 kB, `index` 1,415.71 kB).
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/ImportPage.screen.tsx` | `src/Import/ImportPage.screen.tsx` (`ImportPage`; `steps`, `isGone` and the three lazy steps stay private) | rename (`git show -M 1a7384c9a`: `{ => Import}/ImportPage.screen.tsx`) |
+| | `src/Import/ImportPage.atoms.ts` (`readAgainWhenBackOf`, was `readAgainWhenBack`; `readAgain`, `nothingToFollow`, `noImport`, now exported) | added |
+| | `src/Import/NotReadAgain.component.tsx` (`NotReadAgain` and `NotReadAgainProps`) | added |
+| `test/ImportPage.test.ts` | `test/Import/ImportPage.test.ts` | rename |
+
+The three later steps were already drawn as `<LazyScreen key=… screen={…} />` (pull request A); each `import()` now
+names `../<Step>.screen.tsx` and stays inside its module-level `loadChunk`. There is no default export to keep: the
+plan's "the default export is kept" did not match the code.
+
+Importers of the key, rewritten once to `@inventory/catalog-web/Import/ImportPage.screen` (5): the app's
+`Workspace.component.tsx` (the lazy page) and `Preload.browser.ts` (the prefetch), `root.test.ts` (a dynamic import),
+the `vi.mock` of `workspace.test.ts`, and the moved test (which reads `readAgainWhenBackOf` from the atoms file). The
+moved test's own `vi.mock` strings follow it (`../../src/ReviewStep.screen.tsx`, `../../src/UploadStep.screen.tsx`).
+Docs: `architecture.md` (2 lines), `kit.md`, `ui.md` and `.claude/agents/frontend.md`. The key `./ImportPage` goes.
+`Boundaries.test.ts` and `ComponentNames.test.ts` name `ImportPage` in the laws' own made-up trees and were left.
+
+### The ledger lines (D3)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `atom-builds` | 7 lines, 35 places | 6, 31 |
+| `block-files` | 46, 78 | 45, 77 |
+| `component-names` | 6, 37 | 5, 36 |
+| `fast-refresh` | 4, 8 | 3, 7 |
+| `module-folders` | 43 | 41 |
+| `pattern-keys` | 14 | 13 |
+
+Fell: `ImportPage.screen.tsx` (atom-builds 4, block-files 1, component-names 1, fast-refresh 1, module-folders 1,
+pattern-keys 1) and `test/ImportPage.test.ts` (module-folders 1). Nothing was carried; the new files break no law.
+
+### What was proven (D3)
+
+A new test, "reads the import again when the person asks, and only what could not be read", pins `readAgain` (the
+"Read it now" button): after a failed read it asks once, and once the view is read it asks nothing. Made to ask when
+the view was read instead of when it failed, it failed, and was undone. The existing tests hold the rest:
+`readAgainWhenBackOf` is mounted on every step and reads again on `online` and on a server answer. `bun run
+check:changed`: catalog-web 646 tests, the app 246, the tooling 2308 (`Release.test.ts` timed out at 32 s under load
+once and passed alone, 43 tests), every law but `dual:check`, which fails only at `HostBudget.service.ts:68`.
+
+### What was built (D4)
+
+`7ad690923`.
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/Imports.atoms.ts` | `src/Import/Imports.atoms.ts` (`removeImportOf`, was `removeImport`, now through `perKey`; `openImports`, `pastImports`, `giveView`, `importMatching`, `importReviewOf`, `followMatchReviewOf`, `sendColumnMatchOf`, `reopenImport`, `takeBackImport`, `suggestFixes`) | rename (`{ => Import}/Imports.atoms.ts`, 154 lines changed) |
+| | `src/Import/ImportView.atoms.ts` (`importViewOf`, `importViewShownOf`, `followRemovalOf`, `importTableOf`, `openWorkbookOf`) | added |
+| | `src/Import/Imports.runtime.ts` (`changeView`, `putView`, `putConfirmed`) | added |
+| | `src/Import/ImportView.rules.ts` (`viewWith`) | added |
+| | `src/Import/Imports.data.ts` (`afterImportChange`) | added |
+| | `src/Import/values/OpenWorkbook.value.ts` (`OpenWorkbook`) | added |
+| `test/{RemoveImport,RemoveImportAddress,ImportViewAnswers}.test.ts` | `test/Import/` | rename |
+
+The code is the old code with the six names changed. The runtime file imports the view atoms and the data file, and
+the atoms file imports the runtime: one way each, and `bunx fallow architecture --cycles` found no cycle. The comment
+of `putConfirmed` named a file; it now says "the review's draft sends it", by the comment-paths law, and
+`PastImports.atoms.ts`'s comment names `pastImports` alone.
+
+The page keeps one `removeImportOf` entry per distinct import whose card was drawn, for the page’s life.
+Drawing the card asks for its write atom before anyone presses Remove. Drawing it again reuses that atom.
+The retained size in bytes was not measured.
+
+Every reader rewritten in the one commit (28 files with a static import, besides docs): 12 source files of the package (`ImportPage.screen`,
+`ImportPage.atoms`, `ResultStep`, `ReviewStep`, `MatchStep` and `UploadStep` screens, `ReviewDraft.atoms`,
+`LiveReview.atoms`, `Upload.atoms`, `ColumnMatch.hook`, `internal/SheetButton.tsx`, `Activity/PastImports.atoms`),
+the app's `Workspace.component.tsx` and `ActivityPage.screen.tsx` and the `Preload.browser.ts` comment, its
+`workspace.test.ts` (the type and the dynamic import now name `Import/Imports.atoms`), and 14 test files of the
+package with `support/catalog.ts`'s comment. `TabRows.test.ts`'s dynamic import of the key became two, of
+`Import/Imports.atoms` and `Import/ImportView.atoms`, each with its `notLoaded` string. `docs/architecture.md`'s
+example of an exact key names `@inventory/catalog-web/Upload`. The key `./Imports` goes. Left: the laws' made-up
+strings in `BlockFiles.test.ts:1664`, `ModuleFolders.test.ts:336`, `uiHoldsCode.ts:16` and `Findings.test.ts`, and
+`docs/laws.md`'s example of the rename. No `mutants/` folder names any of these files.
+
+### The ledger lines (D4)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `atom-builds` | 6 lines, 31 places | 5, 30 |
+| `atom-names` | 4, 43 | 3, 37 |
+| `block-files` | 45, 77 | 44, 76 |
+| `module-folders` | 41 | 37 |
+| `pattern-keys` | 13 | 12 |
+| `test-asserts` | 32, 119 | 32, 119 (two lines re-keyed) |
+
+- Fell: `Imports.atoms.ts` (atom-builds 1, the `Atom.family`; atom-names 6; block-files 1, `OpenWorkbook`;
+  module-folders 1; pattern-keys 1) and the three tests' module-folders lines.
+- Re-keyed with the test's move, at the same number: block-files `RemoveImport.test.ts` 1, test-asserts
+  `RemoveImport.test.ts` 1 and `ImportViewAnswers.test.ts` 1.
+- The defaults baseline's `[1, 0, 0, 0]` follows the rename to `src/Import/Imports.atoms.ts`: the fallback stayed in
+  that piece, and `defaults:check` passes with it. Nothing was carried with `from`.
+
+### What was proven (D4)
+
+Two new tests, each broken once on the moved code: `test/Import/OpenWorkbook.test.ts` pins the shape's description,
+its file's description and, after review, all three field names (changing the description to "that tab" failed), and
+`test/Import/Imports.data.test.ts` pins `afterImportChange` as `imports-open`, `imports-past`, `activity` (activity
+taken out: failed; no other test saw that). Each change below was made once, run, seen to fail, and undone:
+
+- `putView` putting an earlier revision over a later: `ReviewDraft.test.ts`, "never replaces a later revision" failed.
+- `removeImportOf` keeping the staged rows: `RemoveImport.test.ts`, "lets its staged rows go" failed.
+- `followRemovalOf` naming a removal when the import is not gone: `TabRows.test.ts`, "names what the person's closed
+  tabs kept for it" failed.
+- `viewWith` dropping the parts: three `ReviewDraft.test.ts` tests failed.
+
+`bun run check:changed`: catalog-web 647 tests in 78 files, the app 246, the tooling 2308, every law but `dual:check`,
+again only at `HostBudget.service.ts:68`. `tsrs` passed for catalog-web, source and tests.
+
+### The build after (D3 and D4)
+
+Exit 0, 69 lines, built once after D4 (not between D3 and D4). The lazy chunks are all there and unchanged in kind:
+`MatchStep.screen` 3.42 to 3.38 kB, `ReviewStep.screen` 259.18 (unchanged), `ResultStep.screen` 10.09 to 10.10,
+`ReviewDraft.atoms` 48.50 to 48.54. What moved is the shared code Rollup groups:
+
+- `Imports.atoms` 70.90 kB is gone; `ImportView.atoms` 42.59 kB is new; `ImportPage.screen` 58.41 to 83.32 kB.
+- The shared table chunk is named `Optimistic.rules` 104.36 kB (was `use-data-table` 101.84 kB); `dropdown-menu`
+  34.66 to 32.01; `StatusPill.component` 0.57 to 4.10.
+- Those seven add up to 266.38 kB before and after. `index` (the first download) 1,415.71 to 1,415.72 kB.
+- `Workspace.component` now reads `ImportView.atoms` (42.59 kB) where it read `Imports.atoms` (70.90 kB), and
+  `ActivityPage.screen` reads neither `ImportPage.screen` nor `ImportView.atoms`.
+
+### Not checked (D3 and D4)
+
+- Not seen on screen: this session started no dev server.
+- `bun run check` (the full check) was not run.
+- The order of import-time work moved inside the import's chunk: `ImportPage.atoms` builds its four atoms before the
+  screen module runs, and `ImportView.atoms` builds the view atoms before `Imports.atoms`. No atom reads another at
+  build, and no test reads that order.
+- `perKey` for `removeImportOf` changes memory, not behaviour; no test measures it.
+
+### What differs from the plan (D3 and D4)
+
+- The plan's "the default export is kept" for `ImportPage`: there is none, so nothing was kept.
+- The plan counted 31 importers of `Imports.atoms`; 28 files read it at this base (the askBeforeLeaving hand-on had
+  gone with pull request G), plus `TabRows.test.ts`'s dynamic import and the docs.
+- Two pins were added that the plan did not list (`OpenWorkbook`, `afterImportChange`), since no test held them.
+- `test/ModelColumnMatch.test.ts` was re-pointed to `Import/Imports.atoms` here but not moved: `test/Match/` needs the
+  `Match` module, which D5 makes.
+
+### D5. The Match screen, its words and the column picker
+
+Paths in the table start in `packages/catalog/web`. Counts are distinct code readers in this checkout.
+
+| Before | After | Readers |
+| --- | --- | --- |
+| `src/MatchStep.screen.tsx` | `src/Match/MatchStep.screen.tsx` | One production reader, the lazy import in `src/Import/ImportPage.screen.tsx`. The new render test also reads the screen. Its props now have the name `MatchStepProps`. |
+| The three branches of `howWords` in that screen | `src/Match/MatchStep.data.ts` | One, the screen. After review, `ColumnMatch.match` selects the same three labels. The type requires a label for every case. |
+| `src/ColumnMatch.hook.ts` | `src/Match/ColumnMatch.hook.ts` | Two, the Match and Review screens. Only the hook import moved in `src/ReviewStep.screen.tsx`. |
+| `src/ColumnMatch.rules.ts` | `src/Match/ColumnMatch.rules.ts` | Three, the Match screen, the hook and the model test. The file is byte for byte the same. |
+| `test/ModelColumnMatch.test.ts` | `test/Match/ModelColumnMatch.test.ts` | No importers. Its support imports are one level deeper. |
+| New | `test/Match/MatchStep.test.ts` | No importers. It draws three rows through the actual screen and reads the visible labels in order. |
+
+Git sees four renames. In `package.json`, `Match` joins `beep.modules` and the exact key `./MatchStep` goes.
+A repository-wide hidden-file search found zero callers of the key and no other export target removed by D5.
+The Match, Review and Result slots keep their own keys. The live file lists in `docs/architecture.md` and
+`.claude/agents/frontend.md` now point to the screen. The lazy-loading example in
+`.agents/skills/effect-first-development/references/observability-here.md` gives both imports from the import page's
+folder. Earlier history and the tooling tests' self-contained examples keep their original spellings.
+
+#### Ledger lines
+
+| File | Line before | Line after |
+| --- | --- | --- |
+| `ledgers/module-folders.json` | `src/ColumnMatch.hook.ts`, `src/ColumnMatch.rules.ts`, `src/MatchStep.screen.tsx`, `test/ModelColumnMatch.test.ts`, each 1 | All four removed |
+| `ledgers/pattern-keys.json` | `src/MatchStep.screen.tsx` 1 | Removed with the exact key |
+| `ledgers/props-types.json` | `src/MatchStep.screen.tsx` 1 | Removed with the inline props type |
+| `ledgers/words.json` | `src/MatchStep.screen.tsx` 1 | Removed with the function that returned the labels |
+| Repository `defaults-baseline.json` | `src/MatchStep.screen.tsx` [1, 0, 0, 0] | `src/Match/MatchStep.screen.tsx` [1, 0, 0, 0] |
+| Repository `defaults-baseline.json` | `test/ModelColumnMatch.test.ts` [1, 0, 0, 0] | `test/Match/ModelColumnMatch.test.ts` [1, 0, 0, 0] |
+
+Both defaults follow the renames. The new files have no ledger line.
+
+#### Tests and builds
+
+All four Match tests passed, failed with the following deliberate edits, and passed again after restoration.
+
+- Changing “By its heading” to “By its name” failed the rendered-label test. The two other labels still appeared.
+- Drawing from an empty set of rows failed the model test that expects the examples “A-1” and “Chair”.
+- Sending a matching revision one higher failed the no-op test with 4 instead of 3. It also failed the in-memory
+  model test at its first send with `MatchedSince`.
+
+`bun run beep laws encoded --write` generated 1,733 drift tests. Both runs of `bun run --cwd apps/inventory build`
+passed their type check, Vite build and production identity check. Vite listed the same 57 client and 11 Worker
+JavaScript files in the same order. Match went from 3.38 to 3.35 kB. Every other size agreed to Vite's two decimal
+places. Both builds gave the existing warning about chunks larger than 500 kB.
+
+The two lists below share a row for each file. Paths start at `dist/`. The hash is part of the file name.
+
+| Before D5 | After D5 |
+| --- | --- |
+| `inventory/assets/kysely-adapter-BSKVzO7o.js` | `inventory/assets/kysely-adapter-BSKVzO7o.js` |
+| `inventory/assets/compiled-query-DzDs87o3.js` | `inventory/assets/compiled-query-DzDs87o3.js` |
+| `inventory/assets/sqlite-adapter-CEcQHYfO.js` | `inventory/assets/sqlite-adapter-CEcQHYfO.js` |
+| `inventory/assets/node-sqlite-dialect-CiKW5kGp.js` | `inventory/assets/node-sqlite-dialect-CiKW5kGp.js` |
+| `inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js` | `inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js` |
+| `inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js` | `inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js` |
+| `inventory/assets/dist-ClgusCZB.js` | `inventory/assets/dist-ClgusCZB.js` |
+| `inventory/assets/dist-DUu6ulqF.js` | `inventory/assets/dist-DUu6ulqF.js` |
+| `inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js` | `inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js` |
+| `inventory/assets/factory-DZhPgtO7.js` | `inventory/assets/factory-DZhPgtO7.js` |
+| `inventory/index.js` | `inventory/index.js` |
+| `client/assets/SheetLayout.rules-ii3tmgPa.js` | `client/assets/SheetLayout.rules-ii3tmgPa.js` |
+| `client/assets/Csv.rules-C8Dfo03J.js` | `client/assets/Csv.rules-C8Dfo03J.js` |
+| `client/assets/Xlsx.rules-BEQVmJF9.js` | `client/assets/Xlsx.rules-BEQVmJF9.js` |
+| `client/assets/Reader.main-BHJUQJnv.js` | `client/assets/Reader.main-BHJUQJnv.js` |
+| `client/assets/SessionDecode.rules-C45MV4zm.js` | `client/assets/SessionDecode.rules-B919Y2dO.js` |
+| `client/assets/NotSet.component-BiPLpFgF.js` | `client/assets/NotSet.component-ClBrJYgn.js` |
+| `client/assets/HeldCsv.rules-Choozss3.js` | `client/assets/HeldCsv.rules-CiRlo9s_.js` |
+| `client/assets/ImportWords.data-CWUHW9Oa.js` | `client/assets/ImportWords.data-CWUHW9Oa.js` |
+| `client/assets/rotate-ccw-clock-7NhxDbVs.js` | `client/assets/rotate-ccw-clock-CitLDO4P.js` |
+| `client/assets/Drawn.rules-BeWmkhvd.js` | `client/assets/Drawn.rules-AwmkPRVu.js` |
+| `client/assets/Views.component-mKL9bNn3.js` | `client/assets/Views.component-_FiNm0lY.js` |
+| `client/assets/NotImported.rules-D2UZb9au.js` | `client/assets/NotImported.rules-AkK0OVvI.js` |
+| `client/assets/sparkles-2KuchNuU.js` | `client/assets/sparkles-DQGc_44S.js` |
+| `client/assets/TablePageSkeleton.component-Bj7EERFR.js` | `client/assets/TablePageSkeleton.component-Cz-KL8gG.js` |
+| `client/assets/PageHeader.component-3GY_aqcP.js` | `client/assets/PageHeader.component-DdISyXBb.js` |
+| `client/assets/itemText-Dl8suHGo.js` | `client/assets/itemText-ClLiwg-7.js` |
+| `client/assets/badge-bdxq9PNN.js` | `client/assets/badge-1WWmQCLE.js` |
+| `client/assets/ColumnMatch.hook-CL2AwXhm.js` | `client/assets/ColumnMatch.hook-B-kd_vIC.js` |
+| `client/assets/ReviewStepSkeleton.component-DMDQQlzp.js` | `client/assets/ReviewStepSkeleton.component-CpNo8BlT.js` |
+| `client/assets/PastImports.atoms-BzPXf98a.js` | `client/assets/PastImports.atoms-B7neucNT.js` |
+| `client/assets/data-table-records-H1_W0VP-.js` | `client/assets/data-table-records-DIOZhvW3.js` |
+| `client/assets/progress-DFYu_c3t.js` | `client/assets/progress-CytEwV_j.js` |
+| `client/assets/dialog-GfQRaAJx.js` | `client/assets/dialog-a6_tSMpM.js` |
+| `client/assets/data-table-date-filter-DrtJb4gg.js` | `client/assets/data-table-date-filter-Bctt-K8y.js` |
+| `client/assets/CatalogForms.runtime-_OLlSWtM.js` | `client/assets/CatalogForms.runtime-xFSd5A3a.js` |
+| `client/assets/MatchStep.screen-CsolwM8J.js` | `client/assets/MatchStep.screen-CcTAwXk2.js` |
+| `client/assets/ImportWords.rules-CGUGcQrc.js` | `client/assets/ImportWords.rules-Be_rdG0M.js` |
+| `client/assets/StatusPill.component-D7lqsVaU.js` | `client/assets/StatusPill.component-DHaBVqXI.js` |
+| `client/assets/ProposedValue.component-BlwKochq.js` | `client/assets/ProposedValue.component-C_050MEL.js` |
+| `client/assets/alert-dialog-D-PeFyP4.js` | `client/assets/alert-dialog-DVWmelWV.js` |
+| `client/assets/ListTable.component-Dhg-s8K3.js` | `client/assets/ListTable.component-BARNCwhi.js` |
+| `client/assets/data-table-sort-menu-MjuvmVBx.js` | `client/assets/data-table-sort-menu-BoLeFHvt.js` |
+| `client/assets/ActivityPage.screen-CgCvy_yb.js` | `client/assets/ActivityPage.screen-BrjoCOQp.js` |
+| `client/assets/TableSkeleton.component-DhN4zc6E.js` | `client/assets/TableSkeleton.component-Cm23c8D8.js` |
+| `client/assets/PeoplePage.screen-CfdcT3qF.js` | `client/assets/PeoplePage.screen-DMtjadhJ.js` |
+| `client/assets/data-table-toolbar-4il4bw6h.js` | `client/assets/data-table-toolbar-0zVIAgkI.js` |
+| `client/assets/ResultStep.screen-DXmVqwoF.js` | `client/assets/ResultStep.screen-CCvbCUMP.js` |
+| `client/assets/Catalog.data-BrD1b0ke.js` | `client/assets/Catalog.data-CYIPSQ6S.js` |
+| `client/assets/data-table-filter-menu-HX4EZ6nz.js` | `client/assets/data-table-filter-menu-B0jFGiDJ.js` |
+| `client/assets/data-table-slider-filter-tg-nhxrt.js` | `client/assets/data-table-slider-filter-0FI_au2W.js` |
+| `client/assets/Otlp.layer-3gClT7fQ.js` | `client/assets/Otlp.layer-dKUsoWSz.js` |
+| `client/assets/Workspace.component-antTVQEB.js` | `client/assets/Workspace.component-5855Kp03.js` |
+| `client/assets/PhoneDrawer.component-BiL2UAnP.js` | `client/assets/PhoneDrawer.component-l6FH8aDc.js` |
+| `client/assets/data-table-BrWtt1EV.js` | `client/assets/data-table-D11NwWji.js` |
+| `client/assets/dropdown-menu-CuqDy6sw.js` | `client/assets/dropdown-menu-CSPdpvkW.js` |
+| `client/assets/data-table-view-options-Crqr_A1N.js` | `client/assets/data-table-view-options-Cx2SmfjD.js` |
+| `client/assets/Csv-EptVzXue.js` | `client/assets/Csv-M58_nOjY.js` |
+| `client/assets/browserClient-Crm_o_Up.js` | `client/assets/browserClient-Crm_o_Up.js` |
+| `client/assets/ImportView.atoms-DkIXd51T.js` | `client/assets/ImportView.atoms-DsZS59Vu.js` |
+| `client/assets/ReviewDraft.atoms-DZ8sVyFq.js` | `client/assets/ReviewDraft.atoms-DLuJ1_H1.js` |
+| `client/assets/ItemsPage.screen-DyxQ0fhJ.js` | `client/assets/ItemsPage.screen-DptaYISY.js` |
+| `client/assets/sortable-BOMoedfG.js` | `client/assets/sortable-DYhxmtL8.js` |
+| `client/assets/calendar-CczAmMC7.js` | `client/assets/calendar-evETkHt5.js` |
+| `client/assets/ImportPage.screen-BleJ8VGX.js` | `client/assets/ImportPage.screen-CL3EqjtC.js` |
+| `client/assets/Optimistic.rules-uLHMMKgl.js` | `client/assets/Optimistic.rules-CnTZwBB2.js` |
+| `client/assets/ReviewStep.screen-Qp2ENYE0.js` | `client/assets/ReviewStep.screen-DmiLfwiJ.js` |
+| `client/assets/index-DBOTdKMg.js` | `client/assets/index-TGpk1Bwz.js` |
+
+The client chunks have the same static and dynamic dependencies after stripping hashes. The only incoming edge to
+Match is the dynamic import from the import page. In the Match chunk the words rules and column hook exchange import
+positions. The page already imports the words rules before it opens Match. In the Review chunk the import words table
+now precedes the column hook. The former builds two constant objects and the latter defines functions. Neither reads
+the other or starts a request. No browser trace of module execution was taken.
+
+#### Differences and limits
+
+The added render test covers the lookup that changed representation. Only the model column match test needed moving.
+The similarly named notice tests cover notices after a match and the item column tests cover the Items table.
+The screen was not seen on a running server. The full repository check, hosted CI and the browser walk for D1–D5
+remain with the orchestrator.
+
+Before the D5 commit, `bun run check:changed` passed 89 of 90 tasks. Its only failure was the base branch's
+`dual:check` at `packages/tooling/tool/cli/src/commands/Check/HostBudget.service.ts:68`. That file has no diff
+from the base. All 648 catalog-web tests, 246 app tests and 2,308 tooling tests passed.
+
+### After review, pull request D
+
+- Match indexed the labels by the tag, as the scratch plan proposed. The frontend guide requires the contract’s
+  matcher. The screen now uses `ColumnMatch.match` and reads each label from `howWords`. The guide now identifies
+  data tables as the home of shared labels. Giving a person’s choice the unmatched label failed the render test.
+- The architecture guide counted six public kinds and described data as future work. It now lists all eight
+  and names the readers of data and of the step value.
+- The D4 account counted only removals. The page keeps one entry per distinct import whose card was drawn, for
+  the page’s life. Reading the card and `perKey` confirmed this. The removal code needed no change.
+- The UI guide now gives the created outcome’s label as “Imported” and drops the old words-ledger claim.
+- The component guide named a context the import page no longer uses. It now names the `barSlot` atom.
+- Both reviewers found that the workbook test checked only the first field. It now compares all three field names
+  in sorted order and keeps both description checks. Dropping `chosen` failed the test. After both deliberate
+  breaks were undone, all 40 Import, Match and Result tests passed.
+- The introduction now records all five parts as built and leaves the fresh-database browser walk open.
+- The comment on re-exports gave a retired package key as an example. It now describes how the law handles a key
+  that omits the kind. Removing the example paths lowered the file’s comment-paths count from eight to six.
+
+### The screen check of pull request D
+
+Done by the orchestrating session after the review, with `main` merged in. Seen in the headless browser at 1440 px
+on a dev server of this branch (port 5177, plain Vite, a fresh local database).
+
+- The Match step: a copy of the clean sample with its first header changed from `sku` to `Warehouse token`, chosen
+  through "Choose file". The address read `?import=<id>&step=match` and the page "Match columns | unmatched.csv · 14
+  of 15 fields matched | Review 25 rows | Match SKU to a column to review: it is required. | "Warehouse token" is not
+  imported (25 rows have a value)", SKU "Not matched" with "None" chosen. The Match screen's file was asked for from
+  the `Match` folder on that first view.
+- The steps: "Use items_messy.csv" reached Review (`step=review`; Needs a decision 24, Cannot import 21, Ready 155,
+  All 200). The step control Match read "Match columns | items_messy.csv · 15 of 15 fields matched" at `step=match`;
+  Review went back; a refresh kept `step=review` and the four counts.
+- The result: "Import 155, skip 45", then "Import 155 items": `step=result`, "Imported items_messy.csv", Not imported
+  45, Imported 155, Already there 0, All 200; the first row "Oak Cutting Oil | Not imported | SKU YDR-8742 is also on
+  row 10 with different values. Keep one row, or leave one out." A refresh read the same totals.
+- The first screen after it: "Imported before | items_messy.csv | Imported | 155".
+- An import that is not there (`?import=00000000-0000-4000-8000-000000000999&step=review`): "This import is not here
+  any more | Somebody removed it, or it belongs to another organization. ...". An address that names no import
+  (`?import=abc&step=review`): "This import could not be opened | The address does not name an import. Check the
+  link, or choose a file. | Choose a file".
+- No page error. The console's errors were the failed WebSocket of the live read.
+
+Seen, and the same on `main` (8b2dba5e6, same port, its own database, the same presses), on plain Vite, which has no
+Worker for the live read: on the Match step the selects are disabled and "Review 25 rows" and "Review 200 rows" stay
+disabled, even with 15 of 15 fields matched; and the first screen shows no card for the file left at the Match step,
+so there was no "Continue" and no "Remove" to press.
+
+Not seen on screen: a column chosen on the Match step and "By a person", "Continue" and "Remove" on an open import
+(the dialog "Remove <file>?" and "Removed <file>"), "This import could not be read again", "Take back this import",
+phone width, a build.
+
+## Pull request E
+
+### E1. Upload state, atoms and sheet selection
+
+All seven moves below are Git renames in `packages/catalog/web`. The counts include test readers and count files, so the import and type re-export of the state from the atoms count once.
+
+| Before | After | Readers |
+| --- | --- | --- |
+| `src/Upload.atoms.ts` | `src/Upload/Upload.atoms.ts` | 5. UploadStep, SheetButton, UploadOwner, UploadRetries and the app's session test |
+| `src/Upload.state.ts` | `src/Upload/Upload.state.ts` | 5. UploadStep, Upload atoms, UploadMachine, UploadOwner and the session test |
+| `src/internal/SheetButton.tsx` | `src/Upload/SheetButton.component.tsx` | 1. ImportPage |
+| `src/internal/SheetChooser.tsx` | `src/Upload/SheetChooser.component.tsx` | 1 production reader, SheetButton, and a new sheet chooser test |
+| `test/UploadMachine.test.ts` | `test/Upload/UploadMachine.test.ts` | Found by Vitest |
+| `test/UploadOwner.test.ts` | `test/Upload/UploadOwner.test.ts` | Found by Vitest |
+| `test/UploadRetries.test.ts` | `test/Upload/UploadRetries.test.ts` | Found by Vitest |
+
+Each component declares its props. The app's session test imports the atoms and state through the existing pattern keys.
+The two old exact keys are gone. The package already listed Upload. The screen still imports the atoms at load,
+and Saving still prefetches the review screen. The state machine rewrite belongs to H2.
+
+The architecture, building, kit, laws, patterns, errors and working guides and the frontend and domain agent notes
+now give the current paths. The UI guide had no old path. The reader worker and the state-file law describe the
+code they refer to by name. The law tests still use made-up trees, and earlier decisions and history record the paths
+that existed when they were written. No mutant names a moved file.
+
+| File | Ledger entries before → after |
+| --- | --- |
+| Upload atoms | module-folders 1 → 0, pattern-keys 1 → 0, comment-paths 1 → 0. block-files 3 → 3, unchecked 5 → 5, provenance 1 → 1 and defaults [1, 0, 0, 0] follow the rename. |
+| Upload state | module-folders 1 → 0, pattern-keys 1 → 0, block-files 5 → 5 under the new path. |
+| SheetButton | block-files 1 → 0, props-types 1 → 0. |
+| SheetChooser | block-files 1 → 0, props-types 1 → 0. |
+| UploadMachine test | module-folders 1 → 0, block-files 1 → 1 under the new path. |
+| UploadOwner test | module-folders 1 → 0, block-files 1 → 1 and test-asserts 2 → 2 under the new path. |
+| UploadRetries test | module-folders 1 → 0. |
+| Tooling's patternKeysCode | comment-paths 9 → 6. Its examples use an example package in place of the retired upload paths. |
+| Tooling's stateFilesCode | comment-paths 8 → 7 after removing the retired key from its explanation. |
+
+There is no new split allowance. The earlier Reading move already took two defaults. Its historical source in
+the baseline stays the old path. E1 moves the one default still in the upload atoms.
+
+Changing both schema identifiers produced both wrong strings in the new UploadOwner assertion.
+Allowing the chooser to appear for one readable sheet made the new sheet chooser test render a select where
+the person should see nothing. Both tests passed with the original behavior restored.
+Temporary checks in both Review mock factories confirmed the prefetch reached each factory after pending
+dynamic imports settled. The three upload suites passed 33 tests. The controller tests use the same support
+modules from one folder deeper. The app's workspace, session and upload-progress suites passed 44 tests.
+The saved-progress tests still check the literal screen name and stored bytes. Encoded generation wrote
+1,876 drift tests across 30 packages. Fallow found no import cycle. No browser walk or deployment was run.
+
+### E1 production build
+
+Both runs of `bun run --cwd apps/inventory build` passed, including the production identity check.
+The lists below include all JavaScript chunks. Sizes are the kB Vite printed before compression.
+The reader, import page and review remain separate chunks. E2 will measure the effect of moving the
+short past-import list. Both builds reported the existing warning for chunks over 500 kB.
+
+| Before E1 | kB | After E1 | kB |
+| --- | ---: | --- | ---: |
+| `inventory/assets/kysely-adapter-BSKVzO7o.js` | 0.08 | `inventory/assets/kysely-adapter-BSKVzO7o.js` | 0.08 |
+| `inventory/assets/compiled-query-DzDs87o3.js` | 0.44 | `inventory/assets/compiled-query-DzDs87o3.js` | 0.44 |
+| `inventory/assets/sqlite-adapter-CEcQHYfO.js` | 2.13 | `inventory/assets/sqlite-adapter-CEcQHYfO.js` | 2.13 |
+| `inventory/assets/node-sqlite-dialect-CiKW5kGp.js` | 3.14 | `inventory/assets/node-sqlite-dialect-CiKW5kGp.js` | 3.14 |
+| `inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js` | 3.15 | `inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js` | 3.15 |
+| `inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js` | 5.26 | `inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js` | 5.26 |
+| `inventory/assets/dist-ClgusCZB.js` | 15.65 | `inventory/assets/dist-ClgusCZB.js` | 15.65 |
+| `inventory/assets/dist-DUu6ulqF.js` | 228.43 | `inventory/assets/dist-DUu6ulqF.js` | 228.43 |
+| `inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js` | 281.43 | `inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js` | 281.43 |
+| `inventory/assets/factory-DZhPgtO7.js` | 290.28 | `inventory/assets/factory-DZhPgtO7.js` | 290.28 |
+| `inventory/index.js` | 6,322.46 | `inventory/index.js` | 6,322.46 |
+| `client/assets/SheetLayout.rules-ii3tmgPa.js` | 13.60 | `client/assets/SheetLayout.rules-ii3tmgPa.js` | 13.60 |
+| `client/assets/Csv.rules-C8Dfo03J.js` | 27.05 | `client/assets/Csv.rules-C8Dfo03J.js` | 27.05 |
+| `client/assets/Xlsx.rules-BEQVmJF9.js` | 108.11 | `client/assets/Xlsx.rules-BEQVmJF9.js` | 108.11 |
+| `client/assets/Reader.main-BHJUQJnv.js` | 245.99 | `client/assets/Reader.main-BHJUQJnv.js` | 245.99 |
+| `client/assets/SessionDecode.rules-CBTev-O9.js` | 0.14 | `client/assets/SessionDecode.rules-BfQGtPdB.js` | 0.14 |
+| `client/assets/NotSet.component-BoXSTXrW.js` | 0.15 | `client/assets/NotSet.component-C_MLXW-W.js` | 0.15 |
+| `client/assets/HeldCsv.rules-CE5RLZ3r.js` | 0.17 | `client/assets/HeldCsv.rules-DCQEfI4B.js` | 0.17 |
+| `client/assets/ImportWords.data-CWUHW9Oa.js` | 0.20 | `client/assets/ImportWords.data-CWUHW9Oa.js` | 0.20 |
+| `client/assets/rotate-ccw-clock-D-S1JXT5.js` | 0.29 | `client/assets/rotate-ccw-clock-BIKDa8Fo.js` | 0.29 |
+| `client/assets/Drawn.rules-1NjKCbNf.js` | 0.34 | `client/assets/Drawn.rules-BE9GA7sC.js` | 0.34 |
+| `client/assets/Views.component-Bz4pO12D.js` | 0.41 | `client/assets/Views.component-zXavqEeX.js` | 0.41 |
+| `client/assets/NotImported.rules-D-vTYdbx.js` | 0.46 | `client/assets/NotImported.rules-DC2A4sXZ.js` | 0.46 |
+| `client/assets/sparkles-B1e0Zr-5.js` | 0.54 | `client/assets/sparkles-BiUenSOl.js` | 0.54 |
+| `client/assets/TablePageSkeleton.component-CkqRoflA.js` | 0.55 | `client/assets/TablePageSkeleton.component-Da1d7qIS.js` | 0.55 |
+| `client/assets/PageHeader.component-9ZtDEdJp.js` | 1.49 | `client/assets/PageHeader.component-wkxgz1zt.js` | 1.49 |
+| `client/assets/itemText-Bp1rZ5zm.js` | 1.52 | `client/assets/itemText-CQ7MkhC9.js` | 1.52 |
+| `client/assets/badge-CXNIiYOj.js` | 1.61 | `client/assets/badge-CV2c497m.js` | 1.61 |
+| `client/assets/ColumnMatch.hook-Cn5RRvnL.js` | 1.61 | `client/assets/ColumnMatch.hook-KM_-WgaD.js` | 1.61 |
+| `client/assets/ReviewStepSkeleton.component-C6juqO0h.js` | 1.83 | `client/assets/ReviewStepSkeleton.component-BexrwgIc.js` | 1.83 |
+| `client/assets/PastImports.atoms-Dc-vgDog.js` | 1.84 | `client/assets/PastImports.atoms-D9zJ1qB_.js` | 1.84 |
+| `client/assets/data-table-records-bFHDYikD.js` | 2.13 | `client/assets/data-table-records-CuLfmvxX.js` | 2.13 |
+| `client/assets/progress-Bi3GtgJt.js` | 2.19 | `client/assets/progress-C2e80Gh_.js` | 2.19 |
+| `client/assets/dialog-C0ZLMJ1r.js` | 2.49 | `client/assets/dialog-DGtUr3G4.js` | 2.49 |
+| `client/assets/data-table-date-filter-Cq6S1656.js` | 2.88 | `client/assets/data-table-date-filter-BShk78KU.js` | 2.88 |
+| `client/assets/CatalogForms.runtime-DfbAaLzv.js` | 3.09 | `client/assets/CatalogForms.runtime-B3k3Lxox.js` | 3.09 |
+| `client/assets/MatchStep.screen-CVndInrl.js` | 3.43 | `client/assets/MatchStep.screen-U90tqsmZ.js` | 3.43 |
+| `client/assets/ImportWords.rules-B6RYndy2.js` | 3.57 | `client/assets/ImportWords.rules-BicxUJop.js` | 3.57 |
+| `client/assets/StatusPill.component-CyUNUmP6.js` | 4.10 | `client/assets/StatusPill.component-G_0pFSJ3.js` | 4.10 |
+| `client/assets/ProposedValue.component-COQjLxzK.js` | 4.24 | `client/assets/ProposedValue.component-CQj3i0jS.js` | 4.24 |
+| `client/assets/alert-dialog-UeuWx-fw.js` | 4.56 | `client/assets/alert-dialog-DItpZmlf.js` | 4.56 |
+| `client/assets/ListTable.component-CETH8e1I.js` | 5.26 | `client/assets/ListTable.component-C1aN0BUL.js` | 5.26 |
+| `client/assets/data-table-sort-menu-B8kSVkia.js` | 5.98 | `client/assets/data-table-sort-menu-BS7U7jQH.js` | 5.98 |
+| `client/assets/ActivityPage.screen-uUOGfTKd.js` | 7.05 | `client/assets/ActivityPage.screen-DybCMgtU.js` | 7.05 |
+| `client/assets/TableSkeleton.component-CqoVtTTu.js` | 7.40 | `client/assets/TableSkeleton.component-C_4GeICo.js` | 7.40 |
+| `client/assets/PeoplePage.screen-DtqsyW4-.js` | 8.62 | `client/assets/PeoplePage.screen-Bv3G8KHy.js` | 8.62 |
+| `client/assets/data-table-toolbar-4rkiX0au.js` | 9.87 | `client/assets/data-table-toolbar-oJifXCAB.js` | 9.87 |
+| `client/assets/ResultStep.screen-BUZ8MUtq.js` | 10.10 | `client/assets/ResultStep.screen-B8RgKIG5.js` | 10.10 |
+| `client/assets/Catalog.data-DTEW10Zq.js` | 11.12 | `client/assets/Catalog.data-CXZXZnoT.js` | 11.12 |
+| `client/assets/data-table-filter-menu-Bj5xkdri.js` | 13.67 | `client/assets/data-table-filter-menu-RuaFWrem.js` | 13.67 |
+| `client/assets/data-table-slider-filter-BpAkiFkB.js` | 15.76 | `client/assets/data-table-slider-filter-B6sPdU11.js` | 15.76 |
+| `client/assets/Otlp.layer-DC_nOkr3.js` | 15.91 | `client/assets/Otlp.layer-ZRlATCWN.js` | 15.91 |
+| `client/assets/Workspace.component-CNenlejF.js` | 18.70 | `client/assets/Workspace.component-D0HZomRn.js` | 18.70 |
+| `client/assets/PhoneDrawer.component-CauZd9q3.js` | 31.51 | `client/assets/PhoneDrawer.component-DSQRCWHX.js` | 31.51 |
+| `client/assets/data-table-DcTOrn92.js` | 31.97 | `client/assets/data-table-D7QGFLCm.js` | 31.97 |
+| `client/assets/dropdown-menu-CbwNnTxL.js` | 32.01 | `client/assets/dropdown-menu-nocG8NTH.js` | 32.01 |
+| `client/assets/data-table-view-options-DTLzaoU4.js` | 33.08 | `client/assets/data-table-view-options-gGdLdylH.js` | 33.08 |
+| `client/assets/Csv-B1Gq1fOW.js` | 38.69 | `client/assets/Csv-Ds4tZ7dc.js` | 38.69 |
+| `client/assets/browserClient-Crm_o_Up.js` | 40.66 | `client/assets/browserClient-Crm_o_Up.js` | 40.66 |
+| `client/assets/ImportView.atoms-CM2w0plx.js` | 42.59 | `client/assets/ImportView.atoms-Dxm02Ck7.js` | 42.59 |
+| `client/assets/ReviewDraft.atoms-CQFMvNd2.js` | 48.54 | `client/assets/ReviewDraft.atoms-DzH-Rp7h.js` | 48.54 |
+| `client/assets/ItemsPage.screen-D4X-YR0W.js` | 51.45 | `client/assets/ItemsPage.screen-Dk0J_yjA.js` | 51.45 |
+| `client/assets/sortable-B-aEK3UH.js` | 56.50 | `client/assets/sortable-DRJJ68WH.js` | 56.50 |
+| `client/assets/calendar-CiDoN1zK.js` | 71.96 | `client/assets/calendar-CYSUGqCd.js` | 71.96 |
+| `client/assets/ImportPage.screen-DrxQRQ2s.js` | 83.32 | `client/assets/ImportPage.screen-D8mAwOmB.js` | 83.31 |
+| `client/assets/Optimistic.rules-CfZ_JngH.js` | 104.36 | `client/assets/Optimistic.rules-Brt6GpRr.js` | 104.36 |
+| `client/assets/ReviewStep.screen-DzWvUoWx.js` | 259.18 | `client/assets/ReviewStep.screen-DgrFFZCq.js` | 259.18 |
+| `client/assets/index-svAHhVLZ.js` | 1,415.72 | `client/assets/index-DT_ixDm4.js` | 1,415.72 |
+
+### E2. Upload screen, progress and past imports
+
+Four files read the old screen. ImportPage imports the moved screen directly and its test mocks the same path.
+The app's saved-progress test imports the screen through the existing screen pattern. The session test now reads
+both the problem and upload state from its existing atoms import. Preload had no reference. The exact UploadStep
+key is gone. Upload still loads with ImportPage. Its saved screen name, picker extensions and sample definitions
+stay private. The atoms still prefetch Review on Saving.
+
+| Source | Destination and readers |
+| --- | --- |
+| Upload step and its props | `Upload/UploadStep.screen.tsx`, read by ImportPage, the ImportPage test mock and the app's saved-progress test |
+| Upload progress and its props | `Upload/UploadProgress.component.tsx`, read by the step |
+| File keeping message | `Upload/FileNotKeptLine.component.tsx`, read by UploadProgress |
+| Open import card and its props | `Upload/OpenImport.component.tsx`, read by the step |
+| Whole numbers, noun counts and status lines | `Upload/UploadProgress.rules.ts`, read by the step, the progress view, the open import card, the short past-import list and its rules test |
+| File drag listeners and member's upload problem | `Upload/Upload.atoms.ts`, read by the step. The app's session test reads the problem and the file-drop test mounts the drag atom. The three DOM helpers stay private. |
+| Short past-import list | `Activity/PastImports.component.tsx` exports `PastImportsShort`, read by the step and the Activity tests. The full list keeps its own columns. |
+
+The old screen lost these ledger entries. No extracted file has a ledger entry.
+
+| Ledger | Before | After |
+| --- | ---: | ---: |
+| atom-builds | 1 | 0 |
+| component-names | 4 | 0 |
+| fast-refresh | 1 | 0 |
+| props-types | 1 | 0 |
+| pattern-keys | 1 | 0 |
+| module-folders | 1 | 0 |
+| block-files | 2 | 0 |
+
+Git detects the screen rename. Its defaults line held two fallbacks. One follows the screen and one follows the
+short list into the existing Activity component through the baseline's split rule. Both lines hold [1, 0, 0, 0].
+The original path in the Activity line records the source on main. E1's block-files, provenance, unchecked and
+test-asserts entries followed Git renames at their old counts or fell. Tooling's two comment-paths entries fell.
+The E1 table above records the counts. No E1 correction was needed.
+
+The rules tests caught disabled number grouping, a plural for one row and the wrong cancellation text.
+The drag tests caught losing the nested drag depth and handing a file to the picker twice after a drop in the box.
+They also cover the viewer, a text drag and disposal of the window listeners. Replacing the Upload step at the
+empty import address made the ImportPage test miss its mocked screen. Giving the short table Activity's full
+columns made the Activity test fail. All passed after restoring the code. The app's stored-byte and session
+tests cover the two new public import paths. The app, catalog-web and tooling fast tests run in the changed gate.
+No mutant names the files moved. No browser walk, slow suite, deployment or hosted check was run in this lane.
+
+Both production builds emitted 57 browser and 11 Worker JavaScript chunks. The import page went from 83.31 to
+79.05 kB and Activity from 7.05 to 6.62 kB. The 1.84 kB PastImports atoms chunk gave way to a 6.90 kB shared
+PastImports component chunk. Both emitted page files import it. The two tables' code is therefore reachable on
+Import through the shared chunk. Review stayed separate at 259.18 kB and the reader worker at 245.99 kB.
+Vite reported the existing warning for chunks above 500 kB. The production identity check passed both times.
+
+| Before E2 | kB | After E2 | kB |
+| --- | ---: | --- | ---: |
+| `inventory/assets/kysely-adapter-BSKVzO7o.js` | 0.08 | `inventory/assets/kysely-adapter-BSKVzO7o.js` | 0.08 |
+| `inventory/assets/compiled-query-DzDs87o3.js` | 0.44 | `inventory/assets/compiled-query-DzDs87o3.js` | 0.44 |
+| `inventory/assets/sqlite-adapter-CEcQHYfO.js` | 2.13 | `inventory/assets/sqlite-adapter-CEcQHYfO.js` | 2.13 |
+| `inventory/assets/node-sqlite-dialect-CiKW5kGp.js` | 3.14 | `inventory/assets/node-sqlite-dialect-CiKW5kGp.js` | 3.14 |
+| `inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js` | 3.15 | `inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js` | 3.15 |
+| `inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js` | 5.26 | `inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js` | 5.26 |
+| `inventory/assets/dist-ClgusCZB.js` | 15.65 | `inventory/assets/dist-ClgusCZB.js` | 15.65 |
+| `inventory/assets/dist-DUu6ulqF.js` | 228.43 | `inventory/assets/dist-DUu6ulqF.js` | 228.43 |
+| `inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js` | 281.43 | `inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js` | 281.43 |
+| `inventory/assets/factory-DZhPgtO7.js` | 290.28 | `inventory/assets/factory-DZhPgtO7.js` | 290.28 |
+| `inventory/index.js` | 6,322.46 | `inventory/index.js` | 6,322.46 |
+| `client/assets/SheetLayout.rules-ii3tmgPa.js` | 13.60 | `client/assets/SheetLayout.rules-ii3tmgPa.js` | 13.60 |
+| `client/assets/Csv.rules-C8Dfo03J.js` | 27.05 | `client/assets/Csv.rules-C8Dfo03J.js` | 27.05 |
+| `client/assets/Xlsx.rules-BEQVmJF9.js` | 108.11 | `client/assets/Xlsx.rules-BEQVmJF9.js` | 108.11 |
+| `client/assets/Reader.main-BHJUQJnv.js` | 245.99 | `client/assets/Reader.main-BHJUQJnv.js` | 245.99 |
+| `client/assets/SessionDecode.rules-BfQGtPdB.js` | 0.14 | `client/assets/SessionDecode.rules-D2zzXXjm.js` | 0.14 |
+| `client/assets/NotSet.component-C_MLXW-W.js` | 0.15 | `client/assets/NotSet.component-kxgjPKhr.js` | 0.15 |
+| `client/assets/HeldCsv.rules-DCQEfI4B.js` | 0.17 | `client/assets/HeldCsv.rules-DQ1QQweZ.js` | 0.17 |
+| `client/assets/ImportWords.data-CWUHW9Oa.js` | 0.20 | `client/assets/ImportWords.data-CWUHW9Oa.js` | 0.20 |
+| `client/assets/rotate-ccw-clock-BIKDa8Fo.js` | 0.29 | `client/assets/rotate-ccw-clock-Crja5SOt.js` | 0.29 |
+| `client/assets/Drawn.rules-BE9GA7sC.js` | 0.34 | `client/assets/Drawn.rules-C3h5uPp6.js` | 0.34 |
+| `client/assets/Views.component-zXavqEeX.js` | 0.41 | `client/assets/Views.component-Xzssm4jJ.js` | 0.41 |
+| `client/assets/NotImported.rules-DC2A4sXZ.js` | 0.46 | `client/assets/NotImported.rules-BIHx8BUT.js` | 0.46 |
+| `client/assets/sparkles-BiUenSOl.js` | 0.54 | `client/assets/sparkles-CkQwfdfg.js` | 0.54 |
+| `client/assets/TablePageSkeleton.component-Da1d7qIS.js` | 0.55 | `client/assets/TablePageSkeleton.component-DTk-9iaS.js` | 0.55 |
+| `client/assets/PageHeader.component-wkxgz1zt.js` | 1.49 | `client/assets/PageHeader.component-DSf0JJmi.js` | 1.49 |
+| `client/assets/itemText-CQ7MkhC9.js` | 1.52 | `client/assets/itemText-BCu6X3C-.js` | 1.52 |
+| `client/assets/badge-CV2c497m.js` | 1.61 | `client/assets/badge-DsOKfMDn.js` | 1.61 |
+| `client/assets/ColumnMatch.hook-KM_-WgaD.js` | 1.61 | `client/assets/ColumnMatch.hook-CIh_B_nx.js` | 1.61 |
+| `client/assets/ReviewStepSkeleton.component-BexrwgIc.js` | 1.83 | `client/assets/ReviewStepSkeleton.component-e4PR35bb.js` | 1.83 |
+| `client/assets/PastImports.atoms-D9zJ1qB_.js` | 1.84 | — | — |
+| `client/assets/data-table-records-CuLfmvxX.js` | 2.13 | `client/assets/data-table-records-CX2oeq6p.js` | 2.13 |
+| `client/assets/progress-C2e80Gh_.js` | 2.19 | `client/assets/progress-Dk0CW6EJ.js` | 2.19 |
+| `client/assets/dialog-DGtUr3G4.js` | 2.49 | `client/assets/dialog-Cpwuye59.js` | 2.49 |
+| `client/assets/data-table-date-filter-BShk78KU.js` | 2.88 | `client/assets/data-table-date-filter-Dx0_UKP1.js` | 2.88 |
+| `client/assets/CatalogForms.runtime-B3k3Lxox.js` | 3.09 | `client/assets/CatalogForms.runtime-y8h7tj9z.js` | 3.09 |
+| `client/assets/MatchStep.screen-U90tqsmZ.js` | 3.43 | `client/assets/MatchStep.screen-DTogRSYJ.js` | 3.43 |
+| `client/assets/ImportWords.rules-BicxUJop.js` | 3.57 | `client/assets/ImportWords.rules-BwmnQuEj.js` | 3.57 |
+| `client/assets/StatusPill.component-G_0pFSJ3.js` | 4.10 | `client/assets/StatusPill.component-B3o7IghX.js` | 4.10 |
+| `client/assets/ProposedValue.component-CQj3i0jS.js` | 4.24 | `client/assets/ProposedValue.component-DKDVD7zH.js` | 4.24 |
+| `client/assets/alert-dialog-DItpZmlf.js` | 4.56 | `client/assets/alert-dialog-C-AFCItn.js` | 4.56 |
+| `client/assets/ListTable.component-C1aN0BUL.js` | 5.26 | `client/assets/ListTable.component-D8bQgn_o.js` | 5.26 |
+| `client/assets/data-table-sort-menu-BS7U7jQH.js` | 5.98 | `client/assets/data-table-sort-menu-BtftopKD.js` | 5.98 |
+| `client/assets/ActivityPage.screen-DybCMgtU.js` | 7.05 | `client/assets/ActivityPage.screen-B7OK847a.js` | 6.62 |
+| `client/assets/TableSkeleton.component-C_4GeICo.js` | 7.40 | `client/assets/TableSkeleton.component-Bn_tH8zt.js` | 7.40 |
+| `client/assets/PeoplePage.screen-Bv3G8KHy.js` | 8.62 | `client/assets/PeoplePage.screen-Bw0xQyJv.js` | 8.62 |
+| `client/assets/data-table-toolbar-oJifXCAB.js` | 9.87 | `client/assets/data-table-toolbar-Ceccv8uE.js` | 9.87 |
+| `client/assets/ResultStep.screen-B8RgKIG5.js` | 10.10 | `client/assets/ResultStep.screen-a31DvMy1.js` | 10.10 |
+| `client/assets/Catalog.data-CXZXZnoT.js` | 11.12 | `client/assets/Catalog.data-01ivqq-g.js` | 11.12 |
+| `client/assets/data-table-filter-menu-RuaFWrem.js` | 13.67 | `client/assets/data-table-filter-menu-Bcxqtu00.js` | 13.67 |
+| `client/assets/data-table-slider-filter-B6sPdU11.js` | 15.76 | `client/assets/data-table-slider-filter-D-zrJm1l.js` | 15.76 |
+| `client/assets/Otlp.layer-ZRlATCWN.js` | 15.91 | `client/assets/Otlp.layer-2L18zmWN.js` | 15.91 |
+| `client/assets/Workspace.component-D0HZomRn.js` | 18.70 | `client/assets/Workspace.component-B7RZgiHn.js` | 18.71 |
+| `client/assets/PhoneDrawer.component-DSQRCWHX.js` | 31.51 | `client/assets/PhoneDrawer.component-BgzySfk5.js` | 31.51 |
+| `client/assets/data-table-D7QGFLCm.js` | 31.97 | `client/assets/data-table-DaJO_ACP.js` | 31.97 |
+| `client/assets/dropdown-menu-nocG8NTH.js` | 32.01 | `client/assets/dropdown-menu-aLtpYp1B.js` | 32.01 |
+| `client/assets/data-table-view-options-gGdLdylH.js` | 33.08 | `client/assets/data-table-view-options-ZQojO_BS.js` | 33.08 |
+| `client/assets/Csv-Ds4tZ7dc.js` | 38.69 | `client/assets/Csv-CcL8aofY.js` | 38.69 |
+| `client/assets/browserClient-Crm_o_Up.js` | 40.66 | `client/assets/browserClient-Crm_o_Up.js` | 40.66 |
+| `client/assets/ImportView.atoms-Dxm02Ck7.js` | 42.59 | `client/assets/ImportView.atoms-Bjbx3IfS.js` | 42.59 |
+| `client/assets/ReviewDraft.atoms-DzH-Rp7h.js` | 48.54 | `client/assets/ReviewDraft.atoms-Dsro1Q2U.js` | 48.54 |
+| `client/assets/ItemsPage.screen-Dk0J_yjA.js` | 51.45 | `client/assets/ItemsPage.screen-DQ2lxvl-.js` | 51.45 |
+| `client/assets/sortable-DRJJ68WH.js` | 56.50 | `client/assets/sortable-CXEq3Ehy.js` | 56.50 |
+| `client/assets/calendar-CYSUGqCd.js` | 71.96 | `client/assets/calendar-CvwQ7oAa.js` | 71.96 |
+| `client/assets/ImportPage.screen-D8mAwOmB.js` | 83.31 | `client/assets/ImportPage.screen-BLbAPlxT.js` | 79.05 |
+| `client/assets/Optimistic.rules-Brt6GpRr.js` | 104.36 | `client/assets/Optimistic.rules-CsbILCCh.js` | 104.36 |
+| `client/assets/ReviewStep.screen-DgrFFZCq.js` | 259.18 | `client/assets/ReviewStep.screen-Y71mtbas.js` | 259.18 |
+| `client/assets/index-DT_ixDm4.js` | 1,415.72 | `client/assets/index-BqtLeaHn.js` | 1,415.73 |
+| — | — | `client/assets/PastImports.component-BHEWYPLO.js` | 6.90 |
+
+### E after review
+
+The short past-import list, Upload step and progress rules now use the formatter that already formats
+counts in the import words. Those are its three new source readers. The upload atoms still load with the
+Import page, in their original order. No schema, atom initializer or ledger changed.
+
+The new Activity test caught the previous dependency by observing the upload state module load when
+the past-import tables loaded. It passes after the move. In the production build, the Activity page's
+22 statically imported chunks (including the page) contain no `UploadFailureStep`. The Import page's
+24 include it in the page chunk. Both routes still share the past-import table.
+
+At `be4a590fd` the Upload step used `new Intl.NumberFormat()`. Both original progress tests failed under
+German. Their expected counts now use an independent default-locale formatter. Forcing US formatting
+in production made both tests fail under German. Restoring the formatter passed both tests under German
+and the workstation locale, including the exact counted and estimated reading sentences.
+
+Both drag tests now dispatch a cancelable file drop after disposal. Removing only the drop cleanup made
+both fail. Giving the editor a different three-byte file made the identity assertion fail. The editor
+test checks one file, the same object and exactly one change after the first drop, after an already-handled
+drop and after disposal. The two drag tests and six past-import tests passed with the restored code.
+
+The kit and patterns guides show the file, sheet choice and callback the upload request takes. The building
+guide describes that request. Patterns and errors give the empty-file heading “This file has no items”.
+The kit names both sample buttons and the links an editor and a viewer see.
+
+Both production builds passed the identity check and emitted 57 client and 11 Worker JavaScript files.
+The table lists Vite's uncompressed kB. PastImports fell from 6.90 to 3.58 and ImportPage grew from
+79.05 to 82.06. ActivityPage stayed at 6.62 and the reader worker stayed at 245.99. Review still loads
+separately. The bundler also changed how it groups the import words and saved progress. Both builds
+reported the size warning for chunks above 500 kB. Fallow found no cycles. The live desktop and phone
+walk, browser timing, slow suites and deployment were outside this lane.
+
+| Before review | kB | After fixes | kB |
+| --- | ---: | --- | ---: |
+| inventory/assets/kysely-adapter-BSKVzO7o.js | 0.08 | inventory/assets/kysely-adapter-BSKVzO7o.js | 0.08 |
+| inventory/assets/compiled-query-DzDs87o3.js | 0.44 | inventory/assets/compiled-query-DzDs87o3.js | 0.44 |
+| inventory/assets/sqlite-adapter-CEcQHYfO.js | 2.13 | inventory/assets/sqlite-adapter-CEcQHYfO.js | 2.13 |
+| inventory/assets/node-sqlite-dialect-CiKW5kGp.js | 3.14 | inventory/assets/node-sqlite-dialect-CiKW5kGp.js | 3.14 |
+| inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js | 3.15 | inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js | 3.15 |
+| inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js | 5.26 | inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js | 5.26 |
+| inventory/assets/dist-ClgusCZB.js | 15.65 | inventory/assets/dist-ClgusCZB.js | 15.65 |
+| inventory/assets/dist-DUu6ulqF.js | 228.43 | inventory/assets/dist-DUu6ulqF.js | 228.43 |
+| inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js | 281.43 | inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js | 281.43 |
+| inventory/assets/factory-DZhPgtO7.js | 290.28 | inventory/assets/factory-DZhPgtO7.js | 290.28 |
+| inventory/index.js | 6,322.46 | inventory/index.js | 6,322.46 |
+| client/assets/SheetLayout.rules-ii3tmgPa.js | 13.60 | client/assets/SheetLayout.rules-ii3tmgPa.js | 13.60 |
+| client/assets/Csv.rules-C8Dfo03J.js | 27.05 | client/assets/Csv.rules-C8Dfo03J.js | 27.05 |
+| client/assets/Xlsx.rules-BEQVmJF9.js | 108.11 | client/assets/Xlsx.rules-BEQVmJF9.js | 108.11 |
+| client/assets/Reader.main-BHJUQJnv.js | 245.99 | client/assets/Reader.main-BHJUQJnv.js | 245.99 |
+| client/assets/SessionDecode.rules-D2zzXXjm.js | 0.14 | client/assets/SessionDecode.rules-BerAktKQ.js | 0.14 |
+| client/assets/NotSet.component-kxgjPKhr.js | 0.15 | client/assets/NotSet.component-o5P0XQeA.js | 0.15 |
+| client/assets/HeldCsv.rules-DQ1QQweZ.js | 0.17 | client/assets/HeldCsv.rules-CKLa2PSm.js | 0.17 |
+| client/assets/ImportWords.data-CWUHW9Oa.js | 0.20 | client/assets/ImportWords.data-CWUHW9Oa.js | 0.20 |
+| client/assets/rotate-ccw-clock-Crja5SOt.js | 0.29 | client/assets/rotate-ccw-clock-BJsVXJhK.js | 0.29 |
+| client/assets/Drawn.rules-C3h5uPp6.js | 0.34 | client/assets/Drawn.rules-CnGHZJ6_.js | 0.34 |
+| client/assets/Views.component-Xzssm4jJ.js | 0.41 | client/assets/Views.component-BcSgchPh.js | 0.41 |
+| client/assets/NotImported.rules-BIHx8BUT.js | 0.46 | client/assets/NotImported.rules-DVqG9zjs.js | 0.46 |
+| client/assets/sparkles-CkQwfdfg.js | 0.54 | client/assets/sparkles-DcV9LxC7.js | 0.54 |
+| client/assets/TablePageSkeleton.component-DTk-9iaS.js | 0.55 | client/assets/TablePageSkeleton.component-DVeZl0vg.js | 0.55 |
+| client/assets/PageHeader.component-DSf0JJmi.js | 1.49 | client/assets/PageHeader.component-BKyirIsK.js | 1.49 |
+| client/assets/itemText-BCu6X3C-.js | 1.52 | client/assets/itemText-BSQpHCdv.js | 1.52 |
+| client/assets/badge-DsOKfMDn.js | 1.61 | client/assets/badge-D5HOpodx.js | 1.61 |
+| client/assets/ColumnMatch.hook-CIh_B_nx.js | 1.61 | client/assets/ColumnMatch.hook-Dg7gh3_P.js | 1.61 |
+| client/assets/ReviewStepSkeleton.component-e4PR35bb.js | 1.83 | client/assets/ReviewStepSkeleton.component-CIrqlsaE.js | 1.83 |
+| client/assets/data-table-records-CX2oeq6p.js | 2.13 | client/assets/data-table-records-SoRdtbLO.js | 2.13 |
+| client/assets/progress-Dk0CW6EJ.js | 2.19 | client/assets/progress-DVljJrP1.js | 2.19 |
+| client/assets/dialog-Cpwuye59.js | 2.49 | client/assets/dialog-D0QIlzhS.js | 2.49 |
+| client/assets/data-table-date-filter-Dx0_UKP1.js | 2.88 | client/assets/data-table-date-filter-B26Ujngv.js | 2.88 |
+| client/assets/CatalogForms.runtime-y8h7tj9z.js | 3.09 | client/assets/CatalogForms.runtime-CzWIj0nR.js | 3.09 |
+| client/assets/MatchStep.screen-DTogRSYJ.js | 3.43 | client/assets/MatchStep.screen-D8cln7HX.js | 3.38 |
+| client/assets/ImportWords.rules-BwmnQuEj.js | 3.57 | — | — |
+| client/assets/StatusPill.component-B3o7IghX.js | 4.10 | client/assets/StatusPill.component-l-g_Lqo3.js | 5.51 |
+| client/assets/ProposedValue.component-DKDVD7zH.js | 4.24 | client/assets/ProposedValue.component-nEuty4jg.js | 4.24 |
+| client/assets/alert-dialog-C-AFCItn.js | 4.56 | client/assets/alert-dialog-D6LtBlOY.js | 4.56 |
+| client/assets/ListTable.component-D8bQgn_o.js | 5.26 | client/assets/ListTable.component-Gs4q0j5-.js | 5.26 |
+| client/assets/data-table-sort-menu-BtftopKD.js | 5.98 | client/assets/data-table-sort-menu-C5t1G7Gs.js | 5.98 |
+| client/assets/ActivityPage.screen-B7OK847a.js | 6.62 | client/assets/ActivityPage.screen-BD-78ZDc.js | 6.62 |
+| client/assets/PastImports.component-BHEWYPLO.js | 6.90 | client/assets/PastImports.component-CYxq9EZo.js | 3.58 |
+| client/assets/TableSkeleton.component-Bn_tH8zt.js | 7.40 | client/assets/TableSkeleton.component-DPVq40VV.js | 7.40 |
+| client/assets/PeoplePage.screen-Bw0xQyJv.js | 8.62 | client/assets/PeoplePage.screen-BKzd80js.js | 8.62 |
+| client/assets/data-table-toolbar-Ceccv8uE.js | 9.87 | client/assets/data-table-toolbar-BIgS7F4o.js | 9.87 |
+| client/assets/ResultStep.screen-a31DvMy1.js | 10.10 | client/assets/ResultStep.screen-C0nI9dJz.js | 10.05 |
+| client/assets/Catalog.data-01ivqq-g.js | 11.12 | client/assets/Catalog.data-BsvIbNvb.js | 11.12 |
+| client/assets/data-table-filter-menu-Bcxqtu00.js | 13.67 | client/assets/data-table-filter-menu-D5mT0_Qu.js | 13.67 |
+| client/assets/data-table-slider-filter-D-zrJm1l.js | 15.76 | client/assets/data-table-slider-filter-DUyUohRt.js | 15.76 |
+| client/assets/Otlp.layer-2L18zmWN.js | 15.91 | client/assets/Otlp.layer-Ci1M0r16.js | 15.91 |
+| client/assets/Workspace.component-B7RZgiHn.js | 18.71 | client/assets/Workspace.component-e2h4zeda.js | 18.71 |
+| client/assets/PhoneDrawer.component-BgzySfk5.js | 31.51 | client/assets/PhoneDrawer.component-CCJAztuk.js | 31.51 |
+| client/assets/data-table-DaJO_ACP.js | 31.97 | client/assets/data-table-CA4b_vod.js | 31.97 |
+| client/assets/dropdown-menu-aLtpYp1B.js | 32.01 | client/assets/dropdown-menu-BRg5rN9t.js | 32.01 |
+| client/assets/data-table-view-options-ZQojO_BS.js | 33.08 | client/assets/data-table-view-options-xZXmLIP9.js | 33.08 |
+| client/assets/Csv-CcL8aofY.js | 38.69 | client/assets/Csv-nKa_UIB_.js | 38.69 |
+| client/assets/browserClient-Crm_o_Up.js | 40.66 | client/assets/browserClient-Crm_o_Up.js | 40.66 |
+| client/assets/ImportView.atoms-Bjbx3IfS.js | 42.59 | client/assets/ImportView.atoms-C2tsu0ai.js | 42.59 |
+| client/assets/ReviewDraft.atoms-Dsro1Q2U.js | 48.54 | client/assets/ReviewDraft.atoms-DvqrbdY2.js | 48.54 |
+| client/assets/ItemsPage.screen-DQ2lxvl-.js | 51.45 | client/assets/ItemsPage.screen-B1rgAgpx.js | 51.45 |
+| client/assets/sortable-CXEq3Ehy.js | 56.50 | client/assets/sortable-C5fScg1t.js | 56.50 |
+| client/assets/calendar-CvwQ7oAa.js | 71.96 | client/assets/calendar-pyfwXnDd.js | 71.96 |
+| client/assets/ImportPage.screen-BLbAPlxT.js | 79.05 | client/assets/ImportPage.screen-DMuDJFwA.js | 82.06 |
+| client/assets/Optimistic.rules-CsbILCCh.js | 104.36 | client/assets/Optimistic.rules-CylGWd-z.js | 104.36 |
+| client/assets/ReviewStep.screen-Y71mtbas.js | 259.18 | client/assets/ReviewStep.screen-By7NUoUO.js | 259.13 |
+| client/assets/index-BqtLeaHn.js | 1,415.73 | client/assets/index-DIpKnKqv.js | 1,415.73 |
+| — | — | client/assets/SavedProgress.atoms-Bl9R1tP9.js | 2.18 |
+
+### The screen check of pull request E
+
+Looked at in the headless browser on a plain Vite dev server (port 5177, a fresh local database, signed in as Dana
+Whitfield), on the branch with main merged in, at 1440 px and at 390 px.
+
+- **The first screen.** It reads "Import items", ".csv or .xlsx", "Drop a file here, or anywhere on this page",
+  "Choose file", "Sample files", "Use items_messy.csv" and "Use items_clean.csv", each with a "Download" link.
+- **The sample.** Pressed "Use items_messy.csv": the progress read "Reading", then "Reading 202 of 202 rows", with
+  "Cancel", then "Preparing the review"; the page went to Review, which read "200 rows read", Needs a decision 24,
+  Cannot import 21, Ready 155 and "Import 155, skip 45".
+- **The open import.** Back on Upload the card read "items_messy.csv", "24 of 200 rows need a decision, 21 cannot be
+  imported" and "Dana Whitfield · Dec 3, 11:15 AM", with "Remove" and "Continue". "Remove" opened "Remove
+  items_messy.csv?" with "This deletes the 200 rows it loaded from this file and any decisions made on them. Nothing
+  from it was imported, and the file itself is untouched."; "Keep" closed it and the card stayed. "Continue" went to
+  Review.
+- **A file over the page.** A file dragged over the page showed "Drop the file to load it"; it went when the drag
+  left.
+- **A dropped file.** A 30,000-row CSV dropped on the page showed its name once, "Cancel" and a bar named "Progress
+  of big.csv", then "Reading N of N rows" and "Saving 22,000 of 30,000 rows".
+- **Imported before.** After "Import 155, skip 45" and "Import 155 items" in its dialog, Upload showed "Imported
+  before" with File, Status, Items and When: items_messy.csv, Imported, 155. The table is named "Files imported
+  before" and its search "Search past imports". The file name opened the import's Result.
+- **Activity.** Imports 1 showed the full table (File, Status, Items, Not imported, Rows, Confirmed by, When):
+  items_messy.csv, Imported, 155, 45, 200, Dana Whitfield. Its search is named "Search imports".
+- **Phone width.** At 390 px the drop sentence is hidden, "Choose file" shows and the page does not scroll sideways.
+
+Not seen on screen: "Preparing" with an estimate ("of about"), Cancel pressed mid-upload (the press was made but its
+result was not read), the file-not-kept line and "Stopped before it was saved", the sheet chooser of an .xlsx with
+several sheets, the "This file has no items" refusal, a German browser locale, and a build (the step's close looks at
+an upload in a build).
+
+## Pull request F
+
+### F1. Review rules, cell forms and match notices
+
+Paths in the next table are inside `packages/catalog/web`. A reader is a distinct source or test file with an import from the old file or its package key, counted on the base commit.
+
+| Before | After | Readers before |
+| --- | --- | ---: |
+| `src/internal/cellDrafts.ts` | `src/Review/CellDrafts.rules.ts`, `src/Review/values/DimensionsDraft.value.ts`, `src/Review/values/VendorDraft.value.ts` | 7 |
+| `src/Dimensions.form.ts` | `src/Review/Dimensions.form.ts` | 3 |
+| `src/ImportReview.rules.ts` | `src/Review/ImportReview.rules.ts`, `src/Review/ImportReview.data.ts`, `src/Review/values/StoredAnswer.value.ts` | 9 |
+| `src/MatchNotices.atoms.ts` | `src/Review/MatchNotices.atoms.ts` | 2 |
+| `src/TakeBack.rules.ts` | `src/Review/TakeBack.rules.ts` | 3 |
+| `src/Vendors.form.ts` | `src/Review/Vendors.form.ts`, `src/Review/Vendors.rules.ts` | 3 |
+| `src/internal/CellForms.tsx` | `src/Review/VendorsForm.component.tsx`, `src/Review/DimensionsForm.component.tsx`, `src/Review/CellFormActions.component.tsx`, `src/Review/CellForms.rules.ts` | 1 |
+| `src/internal/WhyFlagged.tsx` | `src/Review/WhyFlagged.component.tsx`, `src/Review/WhyFlagged.rules.ts` | 1 |
+| `test/CellFormsFocus.test.ts` | `test/Review/CellFormsFocus.test.ts` | 0 |
+| `test/Dimensions.form.test.ts` | `test/Review/Dimensions.form.test.ts` | 0 |
+| `test/ItemImport.test.ts` | `test/Review/ItemImport.test.ts` | 0 |
+| `test/ReviewRules.test.ts` | `test/Review/ReviewRules.test.ts` | 0 |
+| `test/Vendors.form.test.ts` | `test/Review/Vendors.form.test.ts` | 0 |
+| `test/reviewHonesty.test.ts` | `test/Review/reviewHonesty.test.ts` | 0 |
+| `test/reviewParity.test.ts` | `test/Review/reviewParity.test.ts` | 0 |
+
+The two exact package keys, `./CellDrafts` and `./ImportReview`, closed. All readers use existing patterns or relative imports. The two form definitions remain private. The two new tests in `test/Review/` cover draft defaults, popover actions, field errors and proposal wording. The fold tests already live under Review. The test of the review draft stays with its atoms for F4.
+
+The vendor rules also provide the count check used by the form. Each preceding vendor is a valid placeholder, so the import reader names the same line and box as before. Building those lines from the known index keeps the form’s three-line limit in one place and avoids importing the form from its own rules.
+
+### F1 ledgers
+
+Paths below start in `packages/catalog/web/`. A missing line counts as zero. The WhyFlagged display trims stay with the component. Its one fallback picks a label for a proposal and follows that function into the rules under the defaults split rule. The cell draft trims follow their rules. The old combined component had no trim, so its exact exemption was removed.
+
+| Law | Old file | New file with a line | Before | After |
+| --- | --- | --- | ---: | ---: |
+| block-files | `src/ImportReview.rules.ts` | — | 1 | 0 |
+| block-files | `src/internal/CellForms.tsx` | — | 1 | 0 |
+| block-files | `src/internal/WhyFlagged.tsx` | — | 1 | 0 |
+| block-files | `src/internal/cellDrafts.ts` | — | 1 | 0 |
+| comment-paths | `test/Dimensions.form.test.ts` | — | 1 | 0 |
+| comment-paths | `test/Vendors.form.test.ts` | — | 1 | 0 |
+| comment-paths | `test/reviewHonesty.test.ts` | — | 1 | 0 |
+| comment-paths | `test/reviewParity.test.ts` | — | 2 | 0 |
+| module-folders | `src/Dimensions.form.ts` | — | 1 | 0 |
+| module-folders | `src/ImportReview.rules.ts` | — | 1 | 0 |
+| module-folders | `src/MatchNotices.atoms.ts` | — | 1 | 0 |
+| module-folders | `src/TakeBack.rules.ts` | — | 1 | 0 |
+| module-folders | `src/Vendors.form.ts` | — | 1 | 0 |
+| module-folders | `test/CellFormsFocus.test.ts` | — | 1 | 0 |
+| module-folders | `test/Dimensions.form.test.ts` | — | 1 | 0 |
+| module-folders | `test/ItemImport.test.ts` | — | 1 | 0 |
+| module-folders | `test/ReviewRules.test.ts` | — | 1 | 0 |
+| module-folders | `test/Vendors.form.test.ts` | — | 1 | 0 |
+| module-folders | `test/reviewHonesty.test.ts` | — | 1 | 0 |
+| module-folders | `test/reviewParity.test.ts` | — | 1 | 0 |
+| pattern-keys | `src/ImportReview.rules.ts` | — | 1 | 0 |
+| pattern-keys | `src/internal/cellDrafts.ts` | — | 1 | 0 |
+| props-types | `src/internal/CellForms.tsx` | — | 2 | 0 |
+| props-types | `src/internal/WhyFlagged.tsx` | — | 1 | 0 |
+| provenance | `src/ImportReview.rules.ts` | `src/Review/ImportReview.rules.ts` | 3 | 3 |
+| provenance | `test/CellFormsFocus.test.ts` | `test/Review/CellFormsFocus.test.ts` | 1 | 1 |
+| provenance | `test/Dimensions.form.test.ts` | — | 1 | 0 |
+| provenance | `test/Vendors.form.test.ts` | — | 1 | 0 |
+| test-asserts | `test/ItemImport.test.ts` | `test/Review/ItemImport.test.ts` | 15 | 15 |
+| test-asserts | `test/ReviewRules.test.ts` | `test/Review/ReviewRules.test.ts` | 7 | 7 |
+| test-asserts | `test/Vendors.form.test.ts` | `test/Review/Vendors.form.test.ts` | 1 | 1 |
+| test-asserts | `test/reviewHonesty.test.ts` | `test/Review/reviewHonesty.test.ts` | 4 | 4 |
+| test-asserts | `test/reviewParity.test.ts` | `test/Review/reviewParity.test.ts` | 1 | 1 |
+| unchecked | `src/internal/cellDrafts.ts` | `src/Review/CellDrafts.rules.ts` | 1 | 1 |
+| words | `src/ImportReview.rules.ts` | — | 1 | 0 |
+| words | `src/Vendors.form.ts` | — | 3 | 0 |
+| words | `src/internal/CellForms.tsx` | — | 1 | 0 |
+| words | `src/internal/WhyFlagged.tsx` | — | 1 | 0 |
+| defaults-baseline | `src/ImportReview.rules.ts` | `src/Review/ImportReview.rules.ts` | [2, 0, 0, 0] | [2, 0, 0, 0] |
+| defaults-baseline | `src/MatchNotices.atoms.ts` | `src/Review/MatchNotices.atoms.ts` | [1, 0, 0, 0] | [1, 0, 0, 0] |
+| defaults-baseline | `src/internal/WhyFlagged.tsx` | `src/Review/WhyFlagged.rules.ts` | [1, 0, 0, 0] | [1, 0, 0, 0] |
+
+### F1 checks
+
+Changing the default unit from cm to in failed the draft defaults test. Replacing the Keep label failed all three keep-or-replace button tests. Changing the shared Save label, ignoring a field error’s message and replacing the word “empty” each failed its own popover test. Changing the match notice key, writing width in the length field, withholding a vendor name and reducing the number of named take-back rows each failed a test. The focused tests passed after restoring these changes.
+
+Fallow found no import cycles. The production identity check passed before and after. This part had no browser walk, deployment or live import. The existing fold files, lazy imports, screen prefetch and two import-time atom modules stay in place. F2 owns the Review screen split, F3 the Result screen and F4 the draft and live-review atoms.
+
+### F1 production chunks
+
+Both builds emitted 57 browser and 11 Worker JavaScript files. All sizes below are kB before gzip as Vite reported them. The four lazy modules still have separate browser chunks.
+
+| Environment | Chunk | Before | After |
+| --- | --- | ---: | ---: |
+| Browser | `ActivityPage.screen` | 6.62 | 6.62 |
+| Browser | `Catalog.data` | 11.12 | 11.12 |
+| Browser | `CatalogForms.runtime` | 3.09 | 3.09 |
+| Browser | `ColumnMatch.hook` | 1.61 | 1.61 |
+| Browser | `Csv` | 38.69 | 38.69 |
+| Browser | `Csv.rules` | 27.05 | 27.05 |
+| Browser | `Drawn.rules` | 0.34 | 0.34 |
+| Browser | `HeldCsv.rules` | 0.17 | 0.17 |
+| Browser | `ImportPage.screen` | 82.06 | 82.06 |
+| Browser | `ImportView.atoms` | 42.59 | 42.58 |
+| Browser | `ImportWords.data` | 0.20 | 0.20 |
+| Browser | `ItemsPage.screen` | 51.45 | 51.44 |
+| Browser | `ListTable.component` | 5.26 | 5.26 |
+| Browser | `MatchStep.screen` | 3.38 | 3.38 |
+| Browser | `NotImported.rules` | 0.46 | 0.46 |
+| Browser | `NotSet.component` | 0.15 | 0.15 |
+| Browser | `Optimistic.rules` | 104.36 | 104.37 |
+| Browser | `Otlp.layer` | 15.91 | 15.91 |
+| Browser | `PageHeader.component` | 1.49 | 1.49 |
+| Browser | `PastImports.component` | 3.58 | 3.58 |
+| Browser | `PeoplePage.screen` | 8.62 | 8.62 |
+| Browser | `PhoneDrawer.component` | 31.51 | 31.51 |
+| Browser | `ProposedValue.component` | 4.24 | 4.24 |
+| Browser | `Reader.main` | 245.99 | 245.99 |
+| Browser | `ResultStep.screen` | 10.05 | 10.05 |
+| Browser | `ReviewDraft.atoms` | 48.54 | 48.53 |
+| Browser | `ReviewStep.screen` | 259.13 | 259.11 |
+| Browser | `ReviewStepSkeleton.component` | 1.83 | 1.83 |
+| Browser | `SavedProgress.atoms` | 2.18 | 2.18 |
+| Browser | `SessionDecode.rules` | 0.14 | 0.14 |
+| Browser | `SheetLayout.rules` | 13.60 | 13.60 |
+| Browser | `StatusPill.component` | 5.51 | 5.51 |
+| Browser | `TablePageSkeleton.component` | 0.55 | 0.55 |
+| Browser | `TableSkeleton.component` | 7.40 | 7.40 |
+| Browser | `Views.component` | 0.41 | 0.41 |
+| Browser | `Workspace.component` | 18.71 | 18.71 |
+| Browser | `Xlsx.rules` | 108.11 | 108.11 |
+| Browser | `alert-dialog` | 4.56 | 4.56 |
+| Browser | `badge` | 1.61 | 1.61 |
+| Browser | `browserClient` | 40.66 | 40.66 |
+| Browser | `calendar` | 71.96 | 71.96 |
+| Browser | `data-table` | 31.97 | 31.97 |
+| Browser | `data-table-date-filter` | 2.88 | 2.88 |
+| Browser | `data-table-filter-menu` | 13.67 | 13.67 |
+| Browser | `data-table-records` | 2.13 | 2.13 |
+| Browser | `data-table-slider-filter` | 15.76 | 15.77 |
+| Browser | `data-table-sort-menu` | 5.98 | 5.98 |
+| Browser | `data-table-toolbar` | 9.87 | 9.87 |
+| Browser | `data-table-view-options` | 33.08 | 33.09 |
+| Browser | `dialog` | 2.49 | 2.49 |
+| Browser | `dropdown-menu` | 32.01 | 32.01 |
+| Browser | `index` | 1,415.73 | 1,415.69 |
+| Browser | `itemText` | 1.52 | 1.52 |
+| Browser | `progress` | 2.19 | 2.19 |
+| Browser | `rotate-ccw-clock` | 0.29 | 0.29 |
+| Browser | `sortable` | 56.50 | 56.50 |
+| Browser | `sparkles` | 0.54 | 0.54 |
+| Worker | `bun-sqlite-dialect-C1xgdqho` | 3.15 | 3.15 |
+| Worker | `compiled-query` | 0.44 | 0.44 |
+| Worker | `d1-sqlite-dialect-CFQyWgtB` | 5.26 | 5.26 |
+| Worker | `dist` | 15.65 | 15.65 |
+| Worker | `dist (second)` | 228.43 | 228.43 |
+| Worker | `factory` | 290.28 | 290.28 |
+| Worker | `index` | 6,322.46 | 6,322.46 |
+| Worker | `kysely-adapter` | 0.08 | 0.08 |
+| Worker | `node-sqlite-dialect` | 3.14 | 3.14 |
+| Worker | `sqlite-adapter` | 2.13 | 2.13 |
+| Worker | `sqlite-introspector-DeY-XxNH` | 281.43 | 281.43 |
+
+### F2. The Review step
+
+The old `packages/catalog/web/src/ReviewStep.screen.tsx` had six direct readers. Three loaded the screen (the app's address preload, ImportPage and Upload), and three replaced it in tests (ImportPage, UploadOwner and UploadRetries). All six now name the screen in `Review/`. The app uses the existing screen pattern. The exact `./ReviewStep` key closed. The frontend guide, architecture, kit, review-table guide, prefetch example and atom-builds example now point to the code they describe.
+
+The following files are all under `packages/catalog/web/src/Review/`. The code in each came from that one screen.
+
+| File | What moved |
+| --- | --- |
+| `ReviewStep.screen.tsx` | The deferred first paint and its skeleton |
+| `ReviewBody.component.tsx` | The region, its two draft sources, editors, number format and line focus callback |
+| `AboveReview.component.tsx` | The scrolling notices above the region |
+| `NotSavedYet.component.tsx` | The unsaved row count and Save again |
+| `ReviewRefusals.component.tsx` | A refused action and its dismissal |
+| `ReviewLines.component.tsx` | LinesAsking became ReviewLines and LinesOf became ReviewLinesGroup. The first stopped row receives the body's focus callback. |
+| `MatchTakeBacks.component.tsx` | The decisions a column match took back |
+| `NotImportedYet.component.tsx` | A refused confirmation and the changes it would make |
+| `ReaderWarnings.component.tsx` | The reader's warnings in file order |
+| `ReviewStep.atoms.ts` | The local and live review, rows, columns, read-only state, recheck, draft epoch and line count. The keyed atoms use perKey and names ending in Of. |
+
+Only ReviewBody and ReviewLines import the new atoms file. The Refusals component added since the earlier research moved with its own props. The waiting-line count now uses the required perKey in place of Atom.family. Its string key and initial count are the same. `linesShownOf` keeps each group key it encounters for the life of the page. The focus callback travels through both line components because the group assigns the ref. F1 already moved ItemImport and the other Review tests. The fold tests and their support from #735 are still in place. F4 owns the ReviewDraft test.
+
+| Ledger for the old screen | Before | After |
+| --- | ---: | ---: |
+| atom-builds | 15 | 0 |
+| component-names | 9 | 0 |
+| fast-refresh | 0 | 0 |
+| props-types | 2 | 0 |
+| pattern-keys | 1 | 0 |
+| module-folders | 1 | 0 |
+| block-files | 1 | 0 |
+
+The branch had one named import from Draft.state. ReviewBody now reads the module as DraftState. The plan counted two block-files places. The old screen had no fast-refresh line. No line carried to any new file.
+
+The new ReviewBody test draws the region with the import and its table in a test registry. Suppressing the reader's notes failed its check of the warning, title and row count. Starting the list at nine rows failed the ReviewLines test, which checks the tenth row, the count still hidden, the save notice and the region below. Returning an empty component from ImportPage's Review loader failed its page test. Prefetching the skeleton in Upload failed both upload tests at their checks of the screen mock. Omitting the Review preload from the app's review address failed the workspace test. Restoring all five changes passed all 39 tests across the six files.
+
+No import cycle was found. The production app's first JavaScript file has no static route to ReviewStep, ReviewDraft, ResultStep or NotImported. The compiled Review and Result screens both import ReviewDraft. TabRows uses a dynamic import in a test. The production identity check passed. Browser interaction, a live import and hosted checks remain with the orchestrator.
+
+### F2 production chunks
+
+The production build emitted the same 57 browser and 11 Worker JavaScript chunks. Sizes are kB before gzip. The browser's file reader worker is listed with the browser files.
+
+| Environment | Chunk | Before | After |
+| --- | --- | ---: | ---: |
+| Browser | `ActivityPage.screen` | 6.62 | 6.62 |
+| Browser | `Catalog.data` | 11.12 | 11.12 |
+| Browser | `CatalogForms.runtime` | 3.09 | 3.09 |
+| Browser | `ColumnMatch.hook` | 1.61 | 1.61 |
+| Browser | `Csv` | 38.69 | 38.69 |
+| Browser | `Csv.rules` | 27.05 | 27.05 |
+| Browser | `Drawn.rules` | 0.34 | 0.34 |
+| Browser | `HeldCsv.rules` | 0.17 | 0.17 |
+| Browser | `ImportPage.screen` | 82.06 | 82.06 |
+| Browser | `ImportView.atoms` | 42.58 | 42.58 |
+| Browser | `ImportWords.data` | 0.20 | 0.20 |
+| Browser | `ItemsPage.screen` | 51.44 | 51.44 |
+| Browser | `ListTable.component` | 5.26 | 5.26 |
+| Browser | `MatchStep.screen` | 3.38 | 3.38 |
+| Browser | `NotImported.rules` | 0.46 | 0.46 |
+| Browser | `NotSet.component` | 0.15 | 0.15 |
+| Browser | `Optimistic.rules` | 104.37 | 104.37 |
+| Browser | `Otlp.layer` | 15.91 | 15.91 |
+| Browser | `PageHeader.component` | 1.49 | 1.49 |
+| Browser | `PastImports.component` | 3.58 | 3.58 |
+| Browser | `PeoplePage.screen` | 8.62 | 8.62 |
+| Browser | `PhoneDrawer.component` | 31.51 | 31.51 |
+| Browser | `ProposedValue.component` | 4.24 | 4.24 |
+| Browser | `Reader.main` | 245.99 | 245.99 |
+| Browser | `ResultStep.screen` | 10.05 | 10.05 |
+| Browser | `ReviewDraft.atoms` | 48.53 | 48.53 |
+| Browser | `ReviewStep.screen` | 259.11 | 259.13 |
+| Browser | `ReviewStepSkeleton.component` | 1.83 | 1.83 |
+| Browser | `SavedProgress.atoms` | 2.18 | 2.18 |
+| Browser | `SessionDecode.rules` | 0.14 | 0.14 |
+| Browser | `SheetLayout.rules` | 13.60 | 13.60 |
+| Browser | `StatusPill.component` | 5.51 | 5.51 |
+| Browser | `TablePageSkeleton.component` | 0.55 | 0.55 |
+| Browser | `TableSkeleton.component` | 7.40 | 7.40 |
+| Browser | `Views.component` | 0.41 | 0.41 |
+| Browser | `Workspace.component` | 18.71 | 18.71 |
+| Browser | `Xlsx.rules` | 108.11 | 108.11 |
+| Browser | `alert-dialog` | 4.56 | 4.56 |
+| Browser | `badge` | 1.61 | 1.61 |
+| Browser | `browserClient` | 40.66 | 40.66 |
+| Browser | `calendar` | 71.96 | 71.96 |
+| Browser | `data-table` | 31.97 | 31.97 |
+| Browser | `data-table-date-filter` | 2.88 | 2.88 |
+| Browser | `data-table-filter-menu` | 13.67 | 13.67 |
+| Browser | `data-table-records` | 2.13 | 2.13 |
+| Browser | `data-table-slider-filter` | 15.77 | 15.77 |
+| Browser | `data-table-sort-menu` | 5.98 | 5.98 |
+| Browser | `data-table-toolbar` | 9.87 | 9.87 |
+| Browser | `data-table-view-options` | 33.09 | 33.09 |
+| Browser | `dialog` | 2.49 | 2.49 |
+| Browser | `dropdown-menu` | 32.01 | 32.01 |
+| Browser | `index` | 1,415.69 | 1,415.69 |
+| Browser | `itemText` | 1.52 | 1.52 |
+| Browser | `progress` | 2.19 | 2.19 |
+| Browser | `rotate-ccw-clock` | 0.29 | 0.29 |
+| Browser | `sortable` | 56.50 | 56.50 |
+| Browser | `sparkles` | 0.54 | 0.54 |
+| Worker | `bun-sqlite-dialect-C1xgdqho` | 3.15 | 3.15 |
+| Worker | `compiled-query` | 0.44 | 0.44 |
+| Worker | `d1-sqlite-dialect-CFQyWgtB` | 5.26 | 5.26 |
+| Worker | `dist` | 15.65 | 15.65 |
+| Worker | `dist (second)` | 228.43 | 228.43 |
+| Worker | `factory` | 290.28 | 290.28 |
+| Worker | `index` | 6,322.46 | 6,322.46 |
+| Worker | `kysely-adapter` | 0.08 | 0.08 |
+| Worker | `node-sqlite-dialect` | 3.14 | 3.14 |
+| Worker | `sqlite-adapter` | 2.13 | 2.13 |
+| Worker | `sqlite-introspector-DeY-XxNH` | 281.43 | 281.43 |
+
+### F3. The Result step
+
+The old Result screen had three direct readers. The import page loads the screen from
+`Result/ResultStep.screen.tsx` on demand and the app preloads it at a Result address through the existing
+screen pattern. The row test now reads the atoms directly, so it no longer needs a window or toast stand-in.
+The exact `./ResultStep` package key closed. The architecture and patterns guides and the frontend agent's
+screen list name the moved screen.
+
+| Former part of the screen | Where it lives under `src/Result/` |
+| --- | --- |
+| The Result step with its actions and table | `ResultStep.screen.tsx`, with `ResultStepProps` |
+| The changed items and their “and … more” line | `ChangedList.component.tsx`, with `ChangedListItem` |
+| The name, status and SKU cells | `ResultTable.component.tsx`, beside the text and outcome components |
+| The five columns, widths, sort keys, reasons and row numbers | `ResultTable.data.ts` |
+| The chosen filter, stored answer, filtered rows and CSV download | `ResultStep.atoms.ts`, with `chosenFilterOf`, `viewAnswerOf`, `shownRowsOf` and `saveNotImported` |
+| Choosing the opening view, filtering rows, item counts and history lines | `ResultStep.rules.ts` |
+| The six filter names | `values/ResultFilter.value.ts`; the literals, order and description follow the original schema |
+
+The source lost its atom-builds line (3), component-names line (2), and one place each in block-files,
+fast-refresh, module-folders, pattern-keys and props-types. Moving `ResultRows.test.ts` into `test/Result/`
+removed a second module-folders line. With no defaults allowance on either destination, the defaults law found
+one fallback in `ResultStep.rules.ts` (the person's filter) and two in `ResultTable.data.ts` (a reason and the
+name of the person who decided). These three places carry their original line in the defaults baseline.
+No other line carries.
+
+Changing the original filter's “all” literal failed its new pin before the move. Ignoring a person's choice
+failed the moved row test. Drawing the SKU in the Name column failed the table test, which reads all five
+cells. Saying “plus” for the extra changed items failed the changed-list test. Returning no screen from the
+Result loader failed the import-page test. Omitting Result from the preload failed the app's workspace test.
+Fallow found no import cycles. The code and tests still import the CSV rules and the review draft at the
+points that loaded them before.
+
+### F3 production chunks
+
+Both production builds passed the identity check. Each emitted the full F2 list above, 57 browser JavaScript
+files and 11 Worker JavaScript files, with the following differences in Vite's reported sizes (kB before gzip).
+Every unlisted name and size in the F2 “After” column matches both F3 builds.
+
+| Browser chunk before | Browser chunk after | Before | After |
+| --- | --- | ---: | ---: |
+| `ResultStep.screen` | `ResultStep.screen` | 10.05 | 10.13 |
+| `ImportPage.screen` | `ImportPage.screen` | 82.06 | 82.05 |
+| `ReviewDraft.atoms` | `SaveFile.browser` | 48.53 | 48.53 |
+
+The Result and Review screen chunks both import the renamed shared file. It contains the draft's refusal
+“Nothing was confirmed. Your decisions are kept in this browser; confirm again once you are signed in as
+yourself.” The entry chunk has no static import of either screen, the shared draft code or the CSV writer.
+The compiled Result chunk still imports `NotImported.rules` dynamically. The existing large-chunk warning
+appeared in both builds. No browser session, live import or hosted check was run for this part.
+
+### F4. The draft and the live review
+
+`src/ReviewDraft.atoms.ts` moved to `src/Review/ReviewDraft.atoms.ts`. Its 20 exported keyed
+atoms gained `Of` names, including `regionStateOf` for the old `reviewStateAt` and `reviewUntickedOf`
+for `reviewUntickedAt`. Its 14 source and test readers include the Result screen and the tab-reload test,
+whose dynamic import and failure message now name the same new path. Readers of `draftOf` import it
+from `Draft/Draft.atoms.ts`. The screen and the draft share the same `ReviewLocal` codec in
+`Review/values/ReviewLocal.value.ts`, including its state object's identity and its constructor defaults.
+`Review/ReviewDraft.rules.ts` holds `acceptsSentence` and its private row and field sentence builders.
+
+`src/LiveReview.atoms.ts` moved to `src/Review/LiveReview.atoms.ts`. Its 11 exported keyed atoms gained
+`Of` names, including the write atoms. The model's state is exported directly as `liveReviewStateOf`.
+The seven source and test readers now get the review read from `Import/Imports.atoms.ts` as `importReviewOf`
+where they used the old hand-on. The queue request schemas stay private. `test/ReviewDraft.test.ts`
+moved to `test/Review/ReviewDraft.test.ts`. The earlier F parts placed the item import test and closed all four exact keys.
+G4 removed the LiveReview block-files entry in `887b09061`.
+
+| Ledger | Change in F4 |
+| --- | --- |
+| atom-names | Removed 20 on ReviewDraft and 11 on LiveReview |
+| block-files | Removed 3 on ReviewDraft and 2 on its test. Both now read the draft state module whole |
+| module-folders | Removed one each for both atoms files and the test |
+| words | Removed all 3 on ReviewDraft. The package ledger is empty |
+| defaults | LiveReview keeps 4 fallback places. ReviewDraft keeps 3 and carries the fourth to its rules file for the field label |
+| provenance, unchecked, test-asserts | Both atoms files keep 1 provenance place each. ReviewDraft keeps its 5 unchecked places and its test keeps 7 test-asserts places at the new paths |
+
+Before the move, copying a region state instead of preserving its reference failed the region's write test.
+Changing the saved-progress screen name failed the stored-key and reload test. Skipping the field label
+lookup failed the tests for a save answer and a refused confirm. Changing the local codec's suggestions
+property failed the new encoded-shape test, which pins the empty decisions, undo and redo arrays as well
+as the absent suggestions. The tab-reload and model-queue tests ran with their new imports.
+
+The builds before and after F4 both passed build identity. The 57 browser and 11 Worker JavaScript chunks
+kept every name and reported size from the F3 list, apart from content hashes. The two lazy screen chunks
+still import the 48.53 kB shared draft code in `SaveFile.browser`. The 10.13 kB Result chunk still loads
+`NotImported.rules` (0.46 kB) on demand. The 259.13 kB Review chunk and the draft code remain outside
+the initial entry's static imports. Fallow found no import cycles. F4 had no browser walk or hosted run.
+
+### Independent reviews of F
+
+The move review compared F1 through F4 with E, inspected import chunks, compared the screen words and ran 142 focused tests.
+Two changes to the loaders escaped the existing tests. Removing the Saving guard fetched Review while the file was still being read.
+Adding Review to the Result preload fetched both screens on a direct visit to Result. The upload test now checks before the first
+header arrives. The workspace test gives Review a fresh module factory for the Result visit. Each deliberate change failed its
+new assertion. With both loaders restored, all 23 upload-owner tests and all four workspace tests passed.
+
+The laws review traced the defaults and ledger entries to their sources and checked that the moved tests still run in their
+original projects. Its two documentation corrections point to the atom that calls the domain review and credit G4 for the
+earlier LiveReview allowance removal.
+
+### F after the locale laws landed
+
+The four list indents now use logical start padding. The direction ledger drops the four old occurrences.
+The Review body and flagged-row counts use the existing `countText` grouping for stock quantities and row counts.
+The stock-value property test still computes cents with BigDecimal and formats the whole-dollar digits with `countText`.
+The locale-format ledger drops the old Review screen, WhyFlagged, and review-honesty entries (two places each).
+
+The eleven Result plural expressions moved as ten on the screen and one in its rules. The two Review screen expressions
+moved one each to MatchTakeBacks and ReaderWarnings. The four on ReviewDraft, one on WhyFlagged and one in reviewParity
+followed their renamed files. These source and destination totals match.
+
+### The screen check of pull request F
+
+Dana Whitfield opened items_messy.csv on a fresh local database. Review read 200 rows and offered to import 155 and skip 45. Why flagged? showed two SKU clashes, including row 148 against row 43. On row 91, Dana typed 10, 20 and 30 in the dimensions dialog and kept cm. The Ready count rose to 156. Expanding Zinc-Plated Spring showed the original dimensions without a height, the new 10 × 20 × 30 cm and Dana's name.
+
+In the vendors dialog for row 80, adding an empty second vendor and pressing Save reported the first vendor's missing unit cost and the second vendor's missing name. After Dana typed 12.50 for the first cost, only the message under the second name remained. Escape closed the dialog. Separately, uploading a three-row Windows-1252 CSV showed the reader warning above Review. It named the encoding, identified row 2 and suggested saving as CSV UTF-8. Row 2 displayed Café bolt with its accent.
+
+The confirmation counted 156 to import and 44 to skip. The first confirmation received HTTP 401 and showed “We could not tell who you are.” Reload preserved the edit. Confirming again opened Result. Dana selected all four filters and read their counts: 44 not imported, 156 imported, zero already there and 200 in all. The downloaded CSV contained a header with the reason column and 44 data rows. On a fresh Result load, the browser fetched the not-imported writer after Dana pressed Download.
+
+From View items, Dana changed AAT-7076 to Brass Washer M6 checked. Back on Result, taking back the import removed 155 items and kept the edited washer. The history named Dana. Uploading the same sample again showed one stored difference. Its two choices displayed the stored and incoming names. Keeping the stored washer put one row under Already there. Undo brought the difference back and offered Redo.
+
+The save-again message appeared briefly after the choice. That choice did not show competing decisions requiring a choice between two screens. The HTTP 401 above occurred on import confirmation. The first attempt to undo the dimensions edit had no visible effect. Undo of the stored-item decision was observed separately.
+
+Dana also opened the same three-row Review in two tabs. After the second tab imported the rows, the first tab still offered Leave out. Pressing it for Café bolt briefly showed Save again and two to import. The tab then opened Result with all three rows imported, including Café bolt. Both tabs agreed on the result.
+
+In a separate browser run, Dana took the browser offline and pressed Leave out on Café bolt. The model requests failed with the browser's disconnected error. Pressing Save again while offline left “1 decision is not saved yet” visible alongside the connection warning. After reconnecting and retrying, the notice cleared. Reload still showed one row left out, Dana's name and the Put back button. This was a transport failure. A server refusal while connected was not seen on this walk.
+
+Two independent browser sessions then opened the same row with a missing height. One entered 10 × 20 × 30 cm while offline. The other saved 11 × 20 × 30 cm while connected. On reconnecting, the first browser showed “1 row waits for you.” The line for row 2 displayed both sets of dimensions and offered Use mine and Keep theirs. Pressing Import left the competing row on Review. Pressing Keep theirs cleared the line. After reload, all three rows were ready and row 2 was marked Edited by Dana.
+
+## Pull request I
+
+### I1. The Items table configuration and its display rules
+
+The two remaining catalog display helpers moved from `internal/` to `Items/ItemText.rules.ts` and `Items/DataTable.rules.ts`. Their bodies are unchanged. Review, the Items page, the item editor and the review-honesty test now use the Items rules. The review-honesty test was the last user of the exact `./ItemText` package key. Both defaults exceptions now point to the rules that contain the expressions.
+
+The Items page query and its optimistic result moved to `Items/Items.atoms.ts`. The item editor and three tests follow the moved atoms. The Items page uses the query atoms and imports the table configuration from `Items/ItemsTable.data.ts`. That file constructs both configurations once. The ordinary table sorts by SKU and the searched table keeps the server's relevance order.
+
+The two internal-helper entries left the block-files ledger. The item-text entry left pattern-keys. The old Items atoms entry left module-folders and comment-paths. Its three unchecked constructors followed the renamed file. All six affected laws passed. The catalog web source and test type checks passed. Six focused test files passed all 59 tests. Changing the default page size from 20 to 10 made the pending-filter pagination test write an unexpected `perPage=20` into the address.
+
+Before this move the four Items test files passed all 34 tests, Fallow reported no import cycles, and the production build passed its Worker identity check. The Items page chunk was 51.45 kB, the sort menu 5.98 kB and the filter menu 13.67 kB.
+
+### I2. The Items page and its columns
+
+The Items screen now draws the toolbar, table and cards from the Items folder. The toolbar component still loads Sort and Filter separately. The cell components keep the same references across facet reads. The column rules build the definitions and apply new facet values to column metadata. The column data builds the editor and viewer lists once. A separate layout data file holds widths, labels and construction options so the rules and the already-built lists can import in one direction. The column atoms still use the same request key and keep the facet query unwatched.
+
+The app workspace, route preload and workspace test now use the screen pattern key. The column and address tests use the actual table configuration. The assistant test imports the kept columns from their atom module. The exact ItemsPage key and the itemsTableConfig alias have gone.
+
+The old screen's ledger entries fell by five atom builds, five block-file occurrences, nineteen component names, five fast-refresh occurrences, one exact key and one file outside its module. The three right alignments now use logical end alignment. Quantity, reorder point and page totals use the same default-locale whole-number formatter already used by Upload. Its old formatter entry fell by one. The two plural expressions stayed on the screen. The one unchecked construction option went to the layout data. Four of the five fallback counts went to the column rules and one stayed on the screen. The ledger records name the old file as the source.
+
+Against the same repository base, the production Items page went from 51.46 to 51.26 kB. The sort menu stayed at 5.98 kB and the filter menu at 13.67 kB. The build passed production identity and Fallow found no import cycle. The catalog web source and test type checks and 25 column, address and assistant tests passed. Replacing a cell function while applying new facet values failed the column identity test. Substituting a different screen in the lazy Items route failed two workspace tests. After restoring the code, both column tests and all four workspace tests passed.
+
+### I3. The item editor and its keyed atoms
+
+The editor, edit form, four tests and their imports moved into Items. The edit and conflict helpers now live in the editor rules. EditorState and ItemSave each have a value file. The six per-key editor atom maps retain the item IDs encountered during the page lifetime. The member-scoped saved items and drafts keep their scope. The editor still writes through the existing atoms. The editor machine is scheduled for H3.
+
+The ItemSave regression checks the schema identifier and encoded base, edit, opened and typed fields. Changing its identifier made the test fail. The restored Items suite passed all 37 tests. Fallow found no import cycle. The production identity check passed. The Items chunk was 51.24 kB, Sort 5.98 kB and Filter 13.67 kB. The independent laws review found a retired package key in the architecture guide. The guide now lists the two remaining fixture exports.
+
+### The screen check of pull request I
+
+As Dana, I imported 155 ready items from the messy sample and skipped 45. Items opened on page 1 of 8 at 20 per page. Next and Previous moved between pages 1 and 2. Typing washer found seven matches, with Brass Washer M6 first. Selecting packaging found 28 items. The KG quick filter found 20 of 155, with Oak Rod 1/2in first. A bookmarked 201-character search read “A search can be at most 200 characters; this one has 201.” Clear the search returned to Items.
+
+In View I turned on the remaining columns. Brass Washer M6 showed $26.99, 2,455 BX, rohs and 69 × 27.3 × 45.4 cm. Oak Sanding Disc showed domestic, two vendors including Acme Industrial as preferred, a reorder point of 312 EA and a first-received date of 2024-09-11. After the table assistant hid SKU, a reload kept it hidden. Manual View toggles returned to the fitted layout on reload. Sort opened on SKU ascending and Filter offered Add filter. On a fresh visit to the dev server, Network showed the sort module already requested on the landing page, followed by the Items and filter modules on navigation to Items. Both menus had separate production chunks.
+
+I changed Brass Washer M6 from components to supplies and pressed Save. That dialog closed. With its real update request held in the browser, I opened Oak Sanding Disc and typed “Oak Sanding Disc unsaved”. I released the request. After HTTP 200 and the saving indicator cleared, Brass Washer M6 showed supplies and the second dialog still held the typed name. At 390 pixels the first card showed AAT-7076, supplies, BX, $26.99, 2,455 BX and Edit. Screenshots record the open second editor and the phone cards.
+
+### H1. The draft machine
+
+The Review screen and its atoms read the draft machine as DraftState. Its update takes a state and a message and returns the new state and the intents to perform, in order. The interpreter still writes the new state and applies local intents in the same atom batch. It then keeps the waiting rows in the browser before performing the server intents.
+
+State, Message, Intent and Stepped have their own value files. The transition rules read those values directly so update can call the rules without an import cycle. The decision helpers moved into the draft rules. The shared empty intent list lives in the draft data. None of the four original schemas had an explicit identifier annotation. The shape tests check those annotations, the existing descriptions and encoded draft fields, and the new state and intents fields of a transition reply. Adding an Ask intent to the default list made the new test fail.
+
+The catalog block-files ledger fell from 52 places across 29 files to 10 places across four Upload files. The fallback in the rule that applies row changes moved with that function. Two constructors in startAgain now check their inputs when rebuilding a stray flight and the reopened draft. On a valid draft retaining 5,000 flight rows and their earlier decisions, the two warm benchmark runs measured median increases of 18.32 and 20.07 ms for startAgain. With 200 rows the increases were 2.82 and 0.83 ms. The encoded results matched at both sizes. The focused reopen and delayed-save regression tests passed. Fallow found no import cycle, the production build passed its Worker identity check, and all 100 app web tests passed.
+
+### The screen check of pull request H1
+
+Dana opened the messy sample with 24 rows needing a decision, 21 that could not import and 155 ready. Entering 10 × 20 × 30 cm on row 91 made 156 ready. The expanded row showed the new dimensions and who had changed them. Adding a vendor with no name showed the error under that vendor. Filling the other vendor's missing cost removed its own error. Result showed 156 imported, 44 skipped and zero already there. All four filters agreed with those counts. Download requested the writer and produced 44 CSV data rows. After Dana edited one washer, take-back removed 155 items and kept the edited one. On re-import, Undo restored its stored-item choice.
+
+In a fresh database, pressing Leave out 2 changed the count from 155/45 to 157/43. After the pending save cleared, 157/43 survived reload. Undo and Redo restored the two counts. Undo in a second tab showed 155/45 there. The first tab still showed 157/43 after 20 seconds and showed 155/45 after reload. The same sequence ran on the merged PR I base and on H1.
+
+A three-row Windows-1252 file showed the encoding warning and Café bolt. Offline, leaving that row out showed one unsaved decision and Save again. Attempting to reload raised the browser's leave warning. After reconnecting and retrying, Left out survived reload. Two sessions that entered different dimensions saw both values. Keep theirs cleared the conflict. A stale tab attempting a decision after another tab confirmed the import was told the import was no longer open. An ordinary uncontested online save refusal was not seen.
+
+After the owning tab released its lock, a second tab took up its pending row. The browser queue key moved to the second tab's ID under the same organization, member and import. The returning original tab showed the saved count but no ownership notice during the 15-second observation. On the local Alchemy stack Dana accepted two SKU proposals, changed the SKU source to Internal Notes, and read that the match took back the proposals on rows 148 and 195. The notice remained after reload. The match was chosen by Dana.

@@ -113,13 +113,13 @@ describe("laws waits", () => {
     } = dual(2, (file: string, source: string) =>
       A.map(foundIn(readWaits({ file, source })), ({ kind, line }) => `${line} ${kind}`)
     )
-    expect(at("packages/x/test/a.test.ts", waitingTest)).toEqual(["2 sleep", "4 sleep", "6 timer"])
+    expect(at("packages/x/test/a.test.ts", waitingTest)).toEqual(["2 Sleep", "4 Sleep", "6 Timer"])
     expect(at("packages/x/test/a.test.ts", allowedTest)).toEqual([])
     expect(at("packages/x/src/a.ts", allowedSource)).toEqual([])
     // A test may read the wall clock, and source may wait: each rule is for its own kind of file.
     expect(at("packages/x/test/a.test.ts", "DateTime.nowUnsafe()\n")).toEqual([])
     expect(at("packages/x/src/a.ts", "export const n = DateTime.nowUnsafe()\nsetTimeout(f, 1)\n")).toEqual([
-      "1 wall-clock"
+      "1 WallClock"
     ])
   })
 
@@ -142,7 +142,7 @@ describe("laws waits", () => {
     )
     expect(
       A.map(foundIn(readWaits({ file: "apps/a/test/t.test.ts", source })), ({ kind, line }) => `${line} ${kind}`)
-    ).toEqual(["1 timer", "2 timer", "3 timer", "4 timer", "5 timer", "6 timer"])
+    ).toEqual(["1 Timer", "2 Timer", "3 Timer", "4 Timer", "5 Timer", "6 Timer"])
   })
 
   it.effect(

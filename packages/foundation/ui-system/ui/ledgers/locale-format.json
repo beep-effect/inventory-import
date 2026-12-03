@@ -1,0 +1,11 @@
+{
+  "packages/foundation/ui-system/ui/src/Dates.rules.ts": 4,
+  "packages/foundation/ui-system/ui/src/components/calendar.tsx": 2,
+  "packages/foundation/ui-system/ui/src/components/chart.tsx": 1,
+  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-utils.ts": 4,
+  "packages/foundation/ui-system/ui/src/components/data-table/data-table-faceted-filter.tsx": 1,
+  "packages/foundation/ui-system/ui/src/components/data-table/data-table-pagination.tsx": 2,
+  "packages/foundation/ui-system/ui/src/components/data-table/data-table-slider-filter.tsx": 1,
+  "packages/foundation/ui-system/ui/src/components/data-table/format.ts": 2,
+  "packages/foundation/ui-system/ui/test/Dates.test.ts": 2
+}

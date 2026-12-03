@@ -15,17 +15,17 @@ import * as S from "effect/Schema"
  */
 export class DraftUploadActivity extends S.Opaque<DraftUploadActivity, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("upload"),
+    kind: S.tag("Upload"),
     by: S.String.pipe(S.annotateKey({ description: "The member who staged the file" })),
-    action: S.Literal("Uploaded a file").pipe(S.annotateKey({ description: "The title shown in Activity" })),
+    action: S.Literal("UploadedAFile").pipe(S.annotateKey({ description: "The title shown in Activity" })),
     detail: S.String.pipe(S.annotateKey({ description: "The staged file name and row count shown in Activity" }))
   }).annotate({ description: "The Activity line for a staged upload" })
 ) {}
 export declare namespace DraftUploadActivity {
   export interface Encoded {
-    readonly kind: "upload"
+    readonly kind: "Upload"
     readonly by: string
-    readonly action: "Uploaded a file"
+    readonly action: "UploadedAFile"
     readonly detail: string
   }
 }

@@ -22,10 +22,11 @@ import { session, sessionView } from "@inventory/access-web/Session/Session.atom
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 import { askBeforeLeaving } from "@inventory/catalog-web/Draft/Leaving.atoms"
-import { importViewShown } from "@inventory/catalog-web/Imports"
+import { importInAddress, stepInAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
+import { importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { ImportStep } from "@inventory/catalog-web/Import/values/ImportStep.value"
 import { KeptNotices } from "@inventory/catalog-web/Notices/KeptNotices.component"
 import { ReviewStepSkeleton } from "@inventory/catalog-web/Review/ReviewStepSkeleton.component"
-import { ImportStep, importInAddress, stepInAddress } from "@inventory/catalog-web/Route"
 import { UploadStepSkeleton } from "@inventory/catalog-web/Upload/UploadStepSkeleton.component"
 import type { ChunkLoad } from "@inventory/client/Chunk.browser"
 import { ChunkNotLoaded, loadChunk, prefetchChunk } from "@inventory/client/Chunk.browser"
@@ -56,6 +57,7 @@ import type { AppPage } from "@/components/app/AppSidebar.component"
 import { AppSidebar, appPages } from "@/components/app/AppSidebar.component"
 
 /** The path of one of the workspace's pages: the sidebar's links, and the page and skeleton the workspace draws. */
+// literal-case: the application URL paths.
 const AppPath = LiteralKit(["/", "/items", "/activity", "/people"]).annotate({
   description: "The path of one of the workspace's pages"
 })
@@ -65,19 +67,20 @@ export type AppPath = typeof AppPath.Type
 
 /** The encoded value of `AppPath`, written out. */
 export declare namespace AppPath {
+  // literal-case: the application URL paths.
   export type Encoded = "/" | "/items" | "/activity" | "/people"
 }
 
 // Each page is its own chunk, fetched when it is first opened: the shell loads without the review table, the
 // spreadsheet reader or the other pages.
-const importPage: ChunkLoad<typeof import("@inventory/catalog-web/ImportPage")> = () =>
-  import("@inventory/catalog-web/ImportPage")
+const importPage: ChunkLoad<typeof import("@inventory/catalog-web/Import/ImportPage.screen")> = () =>
+  import("@inventory/catalog-web/Import/ImportPage.screen")
 // A page whose code did not load (a deploy replaced it) reads "A newer version is out" in its place (LazyScreen).
 const importPageScreen = loadChunk(importPage).pipe(Effect.map((module) => module.ImportPage))
 // A signed-in person most likely lands on the import page: its code is fetched with this chunk, not after it. An
 // import the address names is already on its way (`Preload.browser.ts` asks for its view and rows early).
 if (window.location.pathname === "/") prefetchChunk(importPage)
-const itemsPageScreen = loadChunk(() => import("@inventory/catalog-web/ItemsPage")).pipe(
+const itemsPageScreen = loadChunk(() => import("@inventory/catalog-web/Items/ItemsPage.screen")).pipe(
   Effect.map((module) => module.ItemsPage)
 )
 const activityPageScreen = loadChunk(() => import("@/pages/ActivityPage.screen")).pipe(
@@ -151,7 +154,7 @@ const noImport = Atom.make(AsyncResult.initial<never, never>())
 function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<ImportId> }) {
   const { actor } = useAtomValue(sessionView)
   // The same read the import page shows: no second request.
-  const opened = useAtomValue(O.match(props.importId, { onNone: () => noImport, onSome: importViewShown }))
+  const opened = useAtomValue(O.match(props.importId, { onNone: () => noImport, onSome: importViewShownOf }))
   const fileName = AsyncResult.isSuccess(opened) ? O.some(opened.value.fileName) : O.none()
   const inImport = AppPath.is["/"](props.page.path) && O.isSome(props.importId)
   // The organization is already named at the top of the sidebar: beside a narrow page the bar keeps its room.

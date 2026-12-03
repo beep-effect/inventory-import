@@ -135,7 +135,7 @@ export declare namespace AlchemyRelease {
  *
  * @category schemas
  */
-export const BlockMissing = LiteralKit(["no-module", "no-name"]).pipe(
+export const BlockMissing = LiteralKit(["NoModule", "NoName"]).pipe(
   $I.annoteSchema("BlockMissing", { description: "Why a release does not hold a block the code imports" })
 )
 
@@ -144,7 +144,7 @@ export type BlockMissing = typeof BlockMissing.Type
 
 /** `BlockMissing` as it is written. */
 export declare namespace BlockMissing {
-  export type Encoded = "no-module" | "no-name"
+  export type Encoded = "NoModule" | "NoName"
 }
 
 /**

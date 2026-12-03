@@ -114,7 +114,7 @@ export class OpenRouterTest {
         Effect.gen(function* () {
           const cursor = MutableRef.make(0)
           const { fallbackModels, policy } = options
-          const status: OpenRouterShape["status"] = Status.cases.on.make({
+          const status: OpenRouterShape["status"] = Status.cases.On.make({
             model: options.model,
             fallbackModels
           })

@@ -28,7 +28,7 @@ const writeRecord: {
   return A.join(
     A.map(record, (raw) => {
       const cell = applyFormulaGuard(options.formulaGuard, raw)
-      return CsvQuoteStyle.is.always(options.quoteStyle) || needsQuotes(cell, options.delimiter) ? quote(cell) : cell
+      return CsvQuoteStyle.is.Always(options.quoteStyle) || needsQuotes(cell, options.delimiter) ? quote(cell) : cell
     }),
     options.delimiter
   )

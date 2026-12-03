@@ -1,5 +1,5 @@
 ---
-type: Tooling Guide
+type: Guide
 title: Versions and configuration kept in step
 description: The three commands that move dependencies, hold every repeated version to its one source and write the configuration that follows from the workspaces; what each covers, what it leaves alone, and the dependencies held back with their reasons.
 tags: [tooling, dependencies, configuration]
@@ -15,7 +15,7 @@ tree and changes nothing) and only then writes, so a check, a dry run and a writ
 | --- | --- | --- |
 | `bun run beep deps update` | Moves every dependency of every package to the registry's newest version, except the ones held back; runs `version-sync --write`; then installs once. `--dry-run` lists the moves and the held, and writes nothing: what `version-sync` would then bring along is not listed | no: it asks the registry |
 | `bun run version-sync` | Names every place where a version or a date differs from its one source, and fails. `-- --write` rewrites them, `-- --dry-run` lists what would be written | yes |
-| `bun run config-sync` | Writes the lists and paths that follow from the workspaces. `-- --dry-run` lists what would be written | as `config-sync:check` |
+| `bun run config-sync` | Writes the lists and paths that follow from the workspaces. `-- --dry-run` lists what would be written | as `bun run config-sync --check` |
 | `bun run beep config-sync --check` | Names what `config-sync` would write, and fails | yes |
 | `bun run beep deps lockfile` | `bun.lock` holds what every package.json asks for, so a fresh `bun install` changes nothing: a copy of the manifests resolved again from bun's cache, never the network, and compared with `bun.lock` byte for byte, writing nothing in the working tree | yes |
 | `bun run beep deps lint` | syncpack: one version of a dependency across the packages, Effect's pinned exactly, and every dependency of the catalog asked for as `catalog:`. The exact pins of the root's catalog are held in `bun run check` by `config-sync:check` (its rule pins) | no |
@@ -49,7 +49,7 @@ where it is.
 - **The lockfile.** `bun.lock` records the catalog. Moving a dependency into it changes no installed version: check
   with `git diff bun.lock`, where only the `catalog` block and the `"catalog:"` references may differ.
 
-## Moving dependencies: `deps:update`
+## Moving dependencies with `bun run beep deps update`
 
 - **Every package.** The root's `package.json` and every workspace's under `apps` and `packages`, 26 files today.
   The scratchpad's is not one of them: it is no workspace, and its libraries and its own lockfile are the
@@ -155,7 +155,7 @@ depends on where it is and what it holds is written from that.
 | paths | a `$schema`, an `extends` and a path in a script that names nothing where it is, and would from the root | the depth of the folder it is in |
 | references | a solution file (`"files": []`) references every project beside it, the root's also each package's projects other than its `tsconfig.json`; a reference that names nothing is removed, one a person added is kept. A package's own projects are type-checked from source and have no references; none is derived | the `tsconfig*.json` files on disk |
 | scripts | `check` type-checks each of the package's projects and counts against its ceiling file; `test` exists beside a `vitest.config.ts`; `lint` exists unless the package is vendored | what the package holds |
-| tasks | each law has its script beside it: a root task of `turbo.json` in the root's `package.json`, and a law of the tooling package's `turbo.json` (a task no package shares) in that package's (a problem when it has none); `check`, `check:full` and `check:ci` read them from the two and name none | the `//#name` tasks of `turbo.json` and the laws of `packages/tooling/tool/cli/turbo.json` |
+| tasks | each law has its script beside it: a root task of `turbo.json` in the root's `package.json`, and a law of the tooling package's `turbo.json` (a task no package shares) in that package's (a problem when it has none); the loop, full and CI tiers read them from both and name none | the `//#name` tasks of `turbo.json` and the laws of `packages/tooling/tool/cli/turbo.json` |
 | vendored | the formatter's `ignorePatterns` name every vendored package, and no package of the repository's own | the packages with a `vendor.json` |
 
 A reference a person added by hand to a solution file is kept while it names something. The scratchpad is no workspace, and no rule reads it. A list or object that holds
@@ -188,14 +188,14 @@ list (the install's files, a workflow, the check commands' own rules) and the do
 `check profile` all read them; each job's subjects are in that file's `jobs` table.
 
 
-`bun run check`, `check:ci` and `check:full` run `bun run beep check run --tier loop`, `--tier ci` and
-`--tier full`. A tier's package tasks are a three-line table in the CLI
+`bun run check` runs the loop tier and `bun run check:full` runs the full tier. For the CI tier, run
+`bun run beep check run --tier ci`. A tier's package tasks are a three-line table in the CLI
 (`packages/tooling/tool/cli/src/commands/Check/CheckTier.schema.ts`); its laws are every task of the tooling package's
 `turbo.json` that no package shares (`packages/tooling/tool/cli/turbo.json`, goals/root-scripts), read from there, so
 a new law is one task in that `turbo.json` and one script in that package's `package.json`, each where its name sorts
 (`bun run beep laws registry-order`), and no list names it a second time (goals/merge-conflicts, step 5). Its command
 goes in `lawsCommand` where its name sorts, with its reach (`withReach("own")`, or one of the other three words of
-[the map](map.md#laws)); `bun run docs:check` refuses a law with none. The words
+[the map](map.md#laws)); `bun run beep docs check` refuses a law with none. The words
 after `--` go to turbo (`bun run beep check run --tier ci -- --filter=…`). `check run -- <command>`, without `--tier`, runs the
 command as it is written. The runner
 passes the task list and flags to turbo, adds `--continue --summarize` and a structured `--log-file`, and

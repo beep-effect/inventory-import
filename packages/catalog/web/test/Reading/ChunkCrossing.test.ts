@@ -18,13 +18,12 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-
-import { BrowserFile } from "../../src/Reading/values/BrowserFile.value.ts"
-import { ReadRequest } from "../../src/Reading/values/ReadRequest.value.ts"
-import { ReaderCause } from "../../src/Reading/values/ReaderCause.value.ts"
-import { ReaderProgress } from "../../src/Reading/values/ReaderProgress.value.ts"
-import { StagedRows } from "../../src/Reading/values/StagedRows.value.ts"
-import { ReaderWorkbook, WorkbookDetails } from "../../src/Reading/values/WorkbookDetails.value.ts"
+import { BrowserFile } from "@inventory/catalog-web/Reading/values/BrowserFile.value"
+import { ReadRequest } from "@inventory/catalog-web/Reading/values/ReadRequest.value"
+import { ReaderCause } from "@inventory/catalog-web/Reading/values/ReaderCause.value"
+import { ReaderProgress } from "@inventory/catalog-web/Reading/values/ReaderProgress.value"
+import { StagedRows } from "@inventory/catalog-web/Reading/values/StagedRows.value"
+import { ReaderWorkbook, WorkbookDetails } from "@inventory/catalog-web/Reading/values/WorkbookDetails.value"
 
 // Row 2 of an Excel file whose date cell shows a formatted day, and row 3 of plain cells.
 const rows: ReadonlyArray<StagedRow> = [
@@ -109,7 +108,7 @@ describe("the reader wire's schemas", () => {
     name: "Stock",
     position: 1,
     sheetCount: 1,
-    reason: "onlySheetWithData",
+    reason: "OnlySheetWithData",
     explanation: "The only sheet with data."
   } as const
 

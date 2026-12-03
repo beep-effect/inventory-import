@@ -6,7 +6,7 @@ are the review's: `packages/catalog/domain/mutants/README.md`. This page says on
 
 No proof reads a contract, so no mutant names one: each runs the three test files `mutants.json` names in `stories`
 alone (`test/AccessContract.test.ts`, `test/AccessGroups.test.ts`, `test/AccessOpenApi.test.ts`), each is kept as
-`expect: "story"`, and only a test can hold it.
+`expect: "Story"`, and only a test can hold it.
 
 `mutants.json` holds 25 mutants:
 
@@ -18,8 +18,8 @@ alone (`test/AccessContract.test.ts`, `test/AccessGroups.test.ts`, `test/AccessO
 | `PersonNotFound` (1), `LastAdmin` (1) | `src/People/People.rejection.ts` | the 404 and the 409 each made 400 |
 | `AddPerson` (2), `ChangeRole` (1) | `src/People/People.payload.ts` | each payload's role read as any text; the missing email's own words dropped |
 | `AddPersonProblem` (1) | `src/People/values/AddPersonProblem.value.ts` | "already a member" dropped from the reasons |
-| `EmailToFind` (2) | `src/People/values/EmailToFind.value.ts` | the lookup key not lower-cased; not trimmed |
-| `AccountEmail` (3) | `src/values/AccountEmail.value.ts` | 254 characters made 255; a space let through; a second `@` let through |
+| `EmailToFind` (4) | `src/People/values/EmailToFind.value.ts` | refuses mixed-case input, skips trimming, accepts internal whitespace, or accepts a second `@` |
+| `AccountEmail` (1) | `src/values/AccountEmail.value.ts` | lowers the maximum length from 254 characters to 253 |
 | `AuditTrail` (1) | `src/Activity/AuditTrail.read.ts` | 500 lines made 501 |
 | `TestAccountsOffer` (3), `TestAccount` (1) | `src/Session/values/` | the password's 1 to 128 characters made 0 and 129; 50 accounts made 51; 20 memberships made 21 |
 | `SignInFeatures` (2) | `src/Session/values/SignInFeatures.value.ts` | a response with no `signUp` read as open, not closed; `invited` dropped from the offers |

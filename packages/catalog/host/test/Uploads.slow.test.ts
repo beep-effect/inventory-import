@@ -152,7 +152,7 @@ layer(stores)("D1 staged uploads", (it) => {
         rowCount: 1,
         chunkCount: 1
       })
-      assertFailure(refused, fileProblem.tooLong({ fileName: over.fileName, part: "headings" }))
+      assertFailure(refused, fileProblem.tooLong({ fileName: over.fileName, part: "Headings" }))
       const stored = yield* sql`SELECT id, headJson FROM importUpload
       WHERE organizationId = ${editor.organizationId} AND fileName = ${over.fileName}`
       expect(A.map(stored, (row) => row.id)).toEqual([accepted.success])
@@ -184,7 +184,7 @@ layer(stores)("D1 staged uploads", (it) => {
       const accepted = yield* store.putChunk(upload.value, editor, 0, exact)
       assertSuccess(accepted, undefined)
       const refused = yield* store.putChunk(upload.value, editor, 1, rowsAt(`${filler}a`))
-      assertFailure(refused, fileProblem.tooLong({ fileName: head.fileName, part: "cells" }))
+      assertFailure(refused, fileProblem.tooLong({ fileName: head.fileName, part: "Cells" }))
       const chunks = yield* sql`SELECT seq, rowCount, length(rowsJson) AS chars FROM importUploadChunk
       WHERE organizationId = ${editor.organizationId} AND uploadId = ${upload.value.id}`
       expect(chunks).toEqual([{ seq: 0, rowCount: 1, chars: maxChunkChars }])
@@ -218,7 +218,7 @@ layer(stores)("D1 staged uploads", (it) => {
       const over = euroRows(`${euroFiller(utf8Bytes(empty))}a`)
       expect((yield* encodeRows(over)).length).toBeLessThan(maxChunkChars)
       const refused = yield* store.putChunk(upload, editor, 1, over)
-      assertFailure(refused, fileProblem.tooLong({ fileName: head.fileName, part: "cells" }))
+      assertFailure(refused, fileProblem.tooLong({ fileName: head.fileName, part: "Cells" }))
       const chunks = yield* sql`SELECT seq FROM importUploadChunk
       WHERE organizationId = ${editor.organizationId} AND uploadId = ${upload.id}`
       expect(chunks).toEqual([{ seq: 0 }])
@@ -249,7 +249,7 @@ layer(stores)("D1 staged uploads", (it) => {
         rowCount: 1,
         chunkCount: 1
       })
-      assertFailure(refused, fileProblem.tooLong({ fileName: over.fileName, part: "headings" }))
+      assertFailure(refused, fileProblem.tooLong({ fileName: over.fileName, part: "Headings" }))
       const stored = yield* sql`SELECT id FROM importUpload
       WHERE organizationId = ${editor.organizationId} AND fileName = ${over.fileName}`
       expect(A.map(stored, (row) => row.id)).toEqual([acceptedId])
@@ -294,7 +294,7 @@ layer(stores)("D1 staged uploads", (it) => {
       AND importId = ${draft.value.id}`
       expect(chunks).toEqual([{ rowsJson: encoded }])
       const activity = yield* sql`SELECT detail FROM activity WHERE organizationId = ${editor.organizationId}
-      AND action = 'Uploaded a file' AND detail LIKE 'retry.csv%'`
+      AND action = 'UploadedAFile' AND detail LIKE 'retry.csv%'`
       expect(activity).toHaveLength(1)
     })
   )

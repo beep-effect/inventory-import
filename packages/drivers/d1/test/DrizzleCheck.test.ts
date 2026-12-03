@@ -15,7 +15,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { sql } from "drizzle-orm"
-import { SQLiteDialect, blob, integer, numeric, real, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { SQLiteDialect, blob, check, integer, numeric, real, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { Bound, ColumnRule, ValueRule } from "@beep/d1/CheckRule"
 import { CheckName, CheckParts, checkNameOf, refusedCheck } from "@beep/d1/D1Check"
@@ -129,6 +129,21 @@ describe("checkName", () => {
 })
 
 describe("misnamedChecks", () => {
+  it("refuses a repeated check name", () => {
+    const table = sqliteTable("sample", { uom: text("uom") }, (t) => [
+      check("sample_uom_known", sql`${t.uom} IS NOT NULL`),
+      check("sample_uom_known", sql`${t.uom} != ''`)
+    ])
+    expect(misnamedChecks(table)).toContain("sample_uom_known")
+  })
+
+  it("refuses a name whose column occurs only as a literal or comment", () => {
+    const table = sqliteTable("sample", { sku: text("sku"), uom: text("uom") }, (t) => [
+      check("sample_sku_known", sql`${t.uom} != 'sku' /* sku */`)
+    ])
+    expect(misnamedChecks(table)).toEqual(["sample_sku_known"])
+  })
+
   it("lists a check whose name is not ours, names another table, or a column the table does not have", () => {
     const table = sqliteTable("sample", { uom: text("uom").notNull() }, (c) => [
       ...derivedCheck({
@@ -216,12 +231,14 @@ describe("ruleOf and the SQL it writes", () => {
     [
       "a union of literals and a length, with NULL",
       t.order,
+      // literal-case: text inserted in the expected SQLite CHECK expression.
       S.NullOr(S.Union([S.Literal("a"), S.String.check(S.isMinLength(3)), S.Literal(2)])),
       `"order" IS NULL OR (typeof("order") = 'text' AND "order" IN ('a')) OR (typeof("order") = 'integer' AND "order" IN (2)) OR (typeof("order") = 'text' AND length(CAST("order" AS BLOB)) >= 3)`
     ],
     [
       "a list of text and numbers: each type with its own literals, so a text '1' is not the number 1",
       t.order,
+      // literal-case: text constants in the expected SQLite CHECK expression.
       S.Literals(["a", 1, 2.5, "b"]),
       `(typeof("order") = 'text' AND "order" IN ('a', 'b')) OR (typeof("order") = 'integer' AND "order" IN (1)) OR (typeof("order") = 'real' AND "order" IN (2.5))`
     ],
@@ -245,7 +262,19 @@ describe("ruleOf and the SQL it writes", () => {
       S.Int,
       `typeof("raw") IN ('integer', 'real') AND "raw" = CAST("raw" AS INTEGER)`
     ],
-    ["an integer on a NUMERIC column, which stores it whole", t.amount, S.Int, `typeof("amount") = 'integer'`]
+    ["an integer on a NUMERIC column, which stores it whole", t.amount, S.Int, `typeof("amount") = 'integer'`],
+    [
+      "a whole literal at 2^63 or beyond: a real, which no 64-bit integer holds",
+      t.count,
+      LiteralKit([1e21, -(2 ** 63), 2 ** 62, 2]),
+      `(typeof("count") = 'real' AND "count" IN (1e+21, -9223372036854776000)) OR (typeof("count") = 'integer' AND "count" IN (4611686018427387904, 2))`
+    ],
+    [
+      "an end beyond the safe integers, written with every digit",
+      t.count,
+      S.Finite.check(S.isGreaterThanOrEqualTo(2 ** 62)),
+      `typeof("count") IN ('integer', 'real') AND "count" >= 4611686018427387904`
+    ]
   ] as const)("%s", (_name, column, schema, expected) => {
     expect(on(column)(schema)).toEqual(O.some(expected))
   })

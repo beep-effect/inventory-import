@@ -53,7 +53,7 @@ describe("the names of the access screens' schemas", () => {
     expect(named(StaleAnotherMember)).toBe("@beep/inventory/access/web/Session/StaleAnotherMember")
     expect(named(StalePage)).toBe("@beep/inventory/access/web/Session/StalePage")
     expect(named(SessionView)).toBe("@beep/inventory/access/web/Session/SessionView")
-    expect(named(SessionView.cases.loading)).toBe("@beep/inventory/access/web/Session/LoadingView")
+    expect(named(SessionView.cases.Loading)).toBe("@beep/inventory/access/web/Session/LoadingView")
     expect(named(SessionUnreadable)).toBe("@beep/inventory/access/web/Session/SessionUnreadable")
     expect(named(SwitchRefused)).toBe("@beep/inventory/access/web/Session/SwitchRefused")
   })
@@ -106,11 +106,11 @@ it("generates valid Add person values", () => {
 it.effect(
   "encodes an Add person payload back to its form fields",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const email = AccountEmail.make("sam@example.test")
+    const email = Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test"))
     const schema = new TestSchema.Asserts(AddPersonForm)
     const payload = AddPerson.make({ email, role: "editor" })
     yield* schema.decoding().succeedEffect({ email: "  Sam@Example.test ", role: "editor" }, payload)
-    yield* schema.encoding().succeedEffect(payload, { email, role: "editor" })
+    yield* schema.encoding().succeedEffect(payload, { email: "sam@example.test", role: "editor" })
   })
 )
 
@@ -125,7 +125,7 @@ it("generates valid session views", () => {
 })
 
 it("documents the loading hint and the error independently of the answer", () => {
-  const fields = SessionView.cases.loading.fields
+  const fields = SessionView.cases.Loading.fields
   expect(S.resolveAnnotationsKey(fields.probablySignedOut)?.description).toContain("no record of being signed in")
   expect(S.resolveAnnotationsKey(fields.error)?.description).toContain("last answer retained on screen")
   expect(S.resolveAnnotationsKey(fields.organizations)?.description).toContain("No organizations")
@@ -139,7 +139,7 @@ it("documents the stale reload marker and prior page owner in each case", () => 
 })
 
 const loading = {
-  status: "loading",
+  status: "Loading",
   actor: null,
   email: null,
   features: null,
@@ -151,7 +151,7 @@ const loading = {
 it.effect.each([true, false])(
   "round-trips a complete loading view with the signed-out hint set to %s",
   Effect.fnUntraced(function* (probablySignedOut: boolean): Effect.fn.Return<void> {
-    const view = SessionView.cases.loading.make({ probablySignedOut, error: O.none() })
+    const view = SessionView.cases.Loading.make({ probablySignedOut, error: O.none() })
     const encoded = { ...loading, probablySignedOut }
     const schema = new TestSchema.Asserts(SessionView)
     yield* schema.encoding().succeedEffect(view, encoded)
@@ -170,7 +170,7 @@ it.each(["actor", "email", "features", "organizations"] as const)("requires load
 })
 
 const features = SignInFeatures.make({ pwnedPasswordCheck: false, testAccounts: O.none() })
-const email = AccountEmail.make("dana@example.test")
+const email = Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example.test"))
 const actor = Member.make({
   id: MemberId.make("mem_dana"),
   name: DisplayName.make("Dana"),
@@ -186,9 +186,9 @@ const present = <A>(value: A): O.Some<A> => {
 const common = { features: present(features), error: O.none() } as const
 const memberDetails = { ...common, email: present(email), organizations: [] } as const
 const answered = [
-  SessionView.cases["signed-out"].make(common),
-  SessionView.cases["no-organization"].make(memberDetails),
-  SessionView.cases.ready.make({ ...memberDetails, actor: present(actor) })
+  SessionView.cases.SignedOut.make(common),
+  SessionView.cases.NoOrganization.make(memberDetails),
+  SessionView.cases.Ready.make({ ...memberDetails, actor: present(actor) })
 ]
 
 it.effect.each(answered)(
@@ -207,8 +207,8 @@ it.effect.each(answered)(
 )
 
 it.effect.each([
-  SessionView.cases["no-organization"].make(memberDetails),
-  SessionView.cases.ready.make({
+  SessionView.cases.NoOrganization.make(memberDetails),
+  SessionView.cases.Ready.make({
     ...memberDetails,
     actor: present(actor)
   })
@@ -216,7 +216,7 @@ it.effect.each([
   "requires a valid account email in the $status view",
   Effect.fnUntraced(function* (view: SessionView): Effect.fn.Return<void, S.SchemaError> {
     const encoded = yield* S.encodeEffect(SessionView)(view)
-    expect(encoded.email).toBe(email)
+    expect(encoded.email).toBe("dana@example.test")
     const read = S.decodeUnknownResult(SessionView)
     expect(Result.isFailure(read({ ...encoded, email: "" }))).toBe(true)
     expect(Result.isFailure(read({ ...encoded, email: "no-at-sign" }))).toBe(true)

@@ -14,6 +14,7 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -28,7 +29,7 @@ import { recordingTracer } from "./support/spans.ts"
 const recording = recordingTracer()
 
 layer(
-  inMemoryHandlers({ member: tom, ai: OpenRouterTest.off("noKey", ModelId.make("test/model")) }).pipe(
+  inMemoryHandlers({ member: tom, ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")) }).pipe(
     Layer.provideMerge(recording.layer)
   )
 )("service spans", (it) => {
@@ -40,9 +41,11 @@ layer(
       | NotSignedIn
       | StorageUnavailable
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"system" | "activity" | "assistant">
     > {
       const client = yield* HttpApiTest.groups(Api, ["activity", "assistant", "system"])
@@ -55,7 +58,7 @@ layer(
             CatalogColumn.make({
               id: "name",
               label: "Name",
-              type: "text",
+              type: "Text",
               sortable: true,
               hideable: false,
               operators: [],

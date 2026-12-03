@@ -34,12 +34,16 @@
     { "path": "./packages/usage/domain/tsconfig.test.json" },
     { "path": "./packages/usage/contract/tsconfig.test.json" },
     { "path": "./apps/model/tsconfig.test.json" },
+    { "path": "./apps/taxonomy/tsconfig.test.json" },
     { "path": "./packages/foundation/ui-system/form/tsconfig.test.json" },
     { "path": "./packages/foundation/primitive/observability/tsconfig.test.json" },
     { "path": "./packages/foundation/browser/browser/tsconfig.test.json" },
     { "path": "./packages/foundation/primitive/cli-help/tsconfig.test.json" },
     { "path": "./packages/foundation/modeling/agent-record-model/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/identity-next/tsconfig.test.json" },
     { "path": "./packages/tooling/tool/agent-record/tsconfig.test.json" },
-    { "path": "./packages/foundation/primitive/locale/tsconfig.test.json" }
+    { "path": "./packages/foundation/primitive/locale/tsconfig.test.json" },
+    { "path": "./packages/drivers/agent-record-ingest/tsconfig.test.json" },
+    { "path": "./packages/drivers/duckdb/tsconfig.test.json" }
   ]
 }

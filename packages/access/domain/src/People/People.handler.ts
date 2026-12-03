@@ -92,19 +92,19 @@ export const addPerson = Effect.fnUntraced(function* (
   const actor = yield* requireRole("admin")
   const store = yield* PeopleStore
   const account = yield* store.accountByEmail(command.email)
-  if (O.isNone(account)) return Result.fail(noAccount(command.email)) satisfies AddPersonOutcome
+  if (O.isNone(account)) return command.email.pipe(noAccount, Result.fail) satisfies AddPersonOutcome
   const random = yield* SecureRandom.SecureRandom
   const member = yield* random.uuidV4()
   const audit = yield* auditLine(
     actor,
-    saidOf(PeopleChange.cases.added.make({ name: account.value.name, role: command.role }))
+    saidOf(PeopleChange.cases.Added.make({ name: account.value.name, role: command.role }))
   )
   const write = yield* store.add(
     AddPersonWrite.make({ member: MemberId.make(member), account: account.value, role: command.role, audit })
   )
   return AddWrite.match(write, {
-    added: ({ person }): AddPersonOutcome => Result.succeed(person),
-    alreadyMember: ({ existing }): AddPersonOutcome =>
+    Added: ({ person }): AddPersonOutcome => Result.succeed(person),
+    AlreadyMember: ({ existing }): AddPersonOutcome =>
       O.match(
         O.filter(existing, (person) => person.role === command.role),
         {
@@ -159,7 +159,7 @@ export const changeRole = Effect.fnUntraced(function* (change: {
   // then; the store records the one that matches, or none when nothing changes.
   const lines = yield* Effect.all(
     A.map(Role.literals, (from) =>
-      auditLine(actor, saidOf(PeopleChange.cases.roleChanged.make({ name: before.name, from, to }))).pipe(
+      auditLine(actor, saidOf(PeopleChange.cases.RoleChanged.make({ name: before.name, from, to }))).pipe(
         Effect.map((audit) => RoleLine.make({ from, audit }))
       )
     ),
@@ -167,12 +167,12 @@ export const changeRole = Effect.fnUntraced(function* (change: {
   )
   const write = yield* store.setRole(SetRoleWrite.make({ member: change.member, role: to, lines }))
   return yield* RoleWrite.match(write, {
-    changed: ({ person }): Effect.Effect<Person, PersonNotFound | LastAdmin> => Effect.succeed(person),
-    lastAdmin: () =>
+    Changed: ({ person }): Effect.Effect<Person, PersonNotFound | LastAdmin> => Effect.succeed(person),
+    LastAdmin: () =>
       Effect.fail(
         LastAdmin.make({ reason: lastAdminSentence({ person: before.name, organization: actor.organizationName }) })
       ),
-    missing: () => Effect.fail(PersonNotFound.make({ reason: personNotFoundSentence }))
+    Missing: () => Effect.fail(PersonNotFound.make({ reason: personNotFoundSentence }))
   })
 })
 
@@ -193,15 +193,15 @@ export const removePerson = Effect.fnUntraced(function* (
   const before = yield* personNamed(store, { organization: actor.organizationId, member })
   const audit = yield* auditLine(
     actor,
-    saidOf(PeopleChange.cases.removed.make({ name: before.name, role: before.role }))
+    saidOf(PeopleChange.cases.Removed.make({ name: before.name, role: before.role }))
   )
   const write = yield* store.remove(RemovePersonWrite.make({ member, audit }))
   return yield* RemoveWrite.match(write, {
-    removed: (): Effect.Effect<void, PersonNotFound | LastAdmin> => Effect.void,
-    lastAdmin: () =>
+    Removed: (): Effect.Effect<void, PersonNotFound | LastAdmin> => Effect.void,
+    LastAdmin: () =>
       Effect.fail(
         LastAdmin.make({ reason: lastAdminSentence({ person: before.name, organization: actor.organizationName }) })
       ),
-    missing: () => Effect.fail(PersonNotFound.make({ reason: personNotFoundSentence }))
+    Missing: () => Effect.fail(PersonNotFound.make({ reason: personNotFoundSentence }))
   })
 })

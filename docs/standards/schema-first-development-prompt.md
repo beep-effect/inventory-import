@@ -1,5 +1,5 @@
 ---
-type: Playbook
+type: Guide
 title: Schema-first development session prompt
 description: Start a schema-heavy session with a task, the rules to read, and the checks that prove the change.
 reach: offered to beep-effect
@@ -81,7 +81,7 @@ module, and check the current symbol and signature.
 
 Before introducing a helper, schema, model, utility, or public export, search
 live package source and public exports. Check `packages/foundation/modeling/schema`,
-`packages/foundation/modeling/identity`, and `packages/foundation/modeling/utils`
+`packages/foundation/modeling/identity-next`, and `packages/foundation/modeling/utils`
 for existing kit primitives. Use the public aliases named in their manifests.
 
 ## Hard Boundaries
@@ -210,13 +210,20 @@ complete. Report the exact commands and outcomes.
   overload surfaces, and genuinely type-level machinery.
 - Name the value for the domain concept it models.
 
+In `src/internal/identity.ts`, import `* as Identity` from `@beep/identity-next/Identity` and write
+`export const $I = Identity.make("<npm name>")` with the name from `package.json`. Import that
+file from each declaration. Use `$I.id("Name")` for a class or service identifier,
+`$I.annotate("Name", { description })` in a plain schema's pipe, and `$I.named("Name", { description })`
+for a domain block's record or a wire-side annotation.
+A package not yet swept still uses the old composer.
+
 ### Precision carries invariants
 
 - Replace broad primitives with the real domain where the domain is narrower:
   non-empty strings, patterns, brands, finite or integral numbers, ranges, and
   bounded or non-empty collections.
 - Prefer built-in schemas and checks before custom filters.
-- Reusable custom checks must have `identifier`, `title`, `description`, and a
+- Reusable custom checks must have a plain record with `title`, `description`, and a
   user-facing `message`.
 - Do not weaken the production schema to make tests or arbitrary generation
   easier.
@@ -351,12 +358,9 @@ export const isTaskInput = (input: unknown): input is TaskInput => {
 **Target:**
 
 ```ts
-import { make } from "@beep/identity/Id";
+import { $I } from "./internal/identity.ts";
 import * as S from "effect/Schema";
 
-// Illustrative package composer; no registered workspace package is assumed.
-const { $ExampleId } = make("example");
-const $I = $ExampleId.create("SessionPrompt");
 
 /**
  * Validated input for creating one task.
@@ -368,7 +372,7 @@ export class TaskInput extends S.Opaque<TaskInput, { readonly brand: unique symb
     id: S.NonEmptyString,
     title: S.NonEmptyString,
   }).pipe(
-    $I.annoteSchema("TaskInput", {
+    $I.annotate("TaskInput", {
       description: "Validated input for creating a task.",
     })
   )
@@ -392,23 +396,20 @@ regular-expression helper, assertion, or comment.
 **Target:**
 
 ```ts
-import { make } from "@beep/identity/Id";
+import { $I } from "./internal/identity.ts";
 import * as S from "effect/Schema";
 
-// Illustrative package composer; no registered workspace package is assumed.
-const { $ExampleId } = make("example");
-const $I = $ExampleId.create("SessionPrompt");
 const SLUG_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
 export const Slug = S.String.check(
-  S.isPattern(SLUG_PATTERN, $I.annote("SlugPatternCheck", {
+  S.isPattern(SLUG_PATTERN, {
     title: "Slug",
     description: "A lowercase hyphen-delimited identifier.",
     message: "Expected a lowercase slug beginning with a letter",
-  }))
+  })
 ).pipe(
   S.brand("Slug"),
-  $I.annoteSchema("Slug", {
+  $I.annotate("Slug", {
     description: "Lowercase identifier used in stable URL and storage keys.",
   })
 );
@@ -449,13 +450,10 @@ const makeImportOptions = (input: {
 **Target:**
 
 ```ts
-import { make } from "@beep/identity/Id";
+import { $I } from "./internal/identity.ts";
 import * as Effect from "effect/Effect";
 import * as S from "effect/Schema";
 
-// Illustrative package composer; no registered workspace package is assumed.
-const { $ExampleId } = make("example");
-const $I = $ExampleId.create("SessionPrompt");
 
 export class ImportOptions extends S.Opaque<ImportOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -464,7 +462,7 @@ export class ImportOptions extends S.Opaque<ImportOptions, { readonly brand: uni
       S.withConstructorDefault(Effect.succeedNone)
     ),
   }).pipe(
-    $I.annoteSchema("ImportOptions", {
+    $I.annotate("ImportOptions", {
       description: "Import behavior with canonical construction defaults.",
     })
   )
@@ -502,23 +500,20 @@ interface Job {
 **Target:**
 
 ```ts
-import { make } from "@beep/identity/Id";
+import { $I } from "./internal/identity.ts";
 import { LiteralKit } from "@beep/schema/LiteralKit";
 import * as DateTime from "effect/DateTime";
 import * as S from "effect/Schema";
 import * as Tuple from "effect/Tuple";
 
-// Illustrative package composer; no registered workspace package is assumed.
-const { $ExampleId } = make("example");
-const $I = $ExampleId.create("SessionPrompt");
-const JobKind = LiteralKit(["queued", "completed"]);
+const JobKind = LiteralKit(["Queued", "Completed"]);
 
 class JobQueued extends S.Opaque<JobQueued, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("queued"),
+    kind: S.tag("Queued"),
     queuedAt: S.DateTimeUtcFromString,
   }).pipe(
-    $I.annoteSchema("JobQueued", {
+    $I.annotate("JobQueued", {
       description: "Job waiting to be processed.",
     })
   )
@@ -526,26 +521,26 @@ class JobQueued extends S.Opaque<JobQueued, { readonly brand: unique symbol }>()
 
 class JobCompleted extends S.Opaque<JobCompleted, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("completed"),
+    kind: S.tag("Completed"),
     completedAt: S.DateTimeUtcFromString,
     result: S.String,
   }).pipe(
-    $I.annoteSchema("JobCompleted", {
+    $I.annotate("JobCompleted", {
       description: "Successfully completed job.",
     })
   )
 ) {}
 
 export const Job = JobKind.mapMembers(() => Tuple.make(JobQueued, JobCompleted)).pipe(
-  $I.annoteSchema("Job", { description: "Job lifecycle state discriminated by `kind`." }),
+  $I.annotate("Job", { description: "Job lifecycle state discriminated by `kind`." }),
   S.toTaggedUnion("kind")
 );
 
 export type Job = typeof Job.Type;
 
 export const summarizeJob = Job.match({
-  queued: ({ queuedAt }) => `queued at ${DateTime.formatIso(queuedAt)}`,
-  completed: ({ result }) => `completed: ${result}`,
+  Queued: ({ queuedAt }) => `queued at ${DateTime.formatIso(queuedAt)}`,
+  Completed: ({ result }) => `completed: ${result}`,
 });
 ```
 
@@ -581,67 +576,63 @@ type MediaTag = "image-full" | "image-locked" | "video-full" | "video-locked";
 **Target:**
 
 ```ts
-import { make } from "@beep/identity/Id";
+import { $I } from "./internal/identity.ts";
 import { LiteralKit } from "@beep/schema/LiteralKit";
 import * as A from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as S from "effect/Schema";
 import * as Tuple from "effect/Tuple";
 
-// Illustrative package composer; no registered workspace package is assumed.
-const { $ExampleId } = make("example");
-const $I = $ExampleId.create("SessionPrompt");
-
-const AccessKind = LiteralKit(["full", "locked"]);
+const AccessKind = LiteralKit(["Full", "Locked"]);
 
 class AccessFull extends S.Opaque<AccessFull, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("full"),
+    kind: S.tag("Full"),
     urls: S.NonEmptyArray(S.URLFromString),
-  }).pipe($I.annoteSchema("AccessFull", { description: "Every rendition can be fetched." }))
+  }).pipe($I.annotate("AccessFull", { description: "Every rendition can be fetched." }))
 ) {}
 
 class AccessLocked extends S.Opaque<AccessLocked, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("locked"),
-  }).pipe($I.annoteSchema("AccessLocked", { description: "The item exists and nothing can be fetched." }))
+    kind: S.tag("Locked"),
+  }).pipe($I.annotate("AccessLocked", { description: "The item exists and nothing can be fetched." }))
 ) {}
 
 export const Access = AccessKind.mapMembers(() => Tuple.make(AccessFull, AccessLocked)).pipe(
-  $I.annoteSchema("Access", { description: "What the viewer may fetch of one item." }),
+  $I.annotate("Access", { description: "What the viewer may fetch of one item." }),
   S.toTaggedUnion("kind")
 );
 
-const MediaKind = LiteralKit(["image", "video"]);
+const MediaKind = LiteralKit(["Image", "Video"]);
 
 class MediaImage extends S.Opaque<MediaImage, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("image"),
+    kind: S.tag("Image"),
     access: Access,
-  }).pipe($I.annoteSchema("MediaImage", { description: "A still image." }))
+  }).pipe($I.annotate("MediaImage", { description: "A still image." }))
 ) {}
 
 class MediaVideo extends S.Opaque<MediaVideo, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("video"),
+    kind: S.tag("Video"),
     access: Access,
     duration: S.DurationFromMillis,
-  }).pipe($I.annoteSchema("MediaVideo", { description: "A video and its running time." }))
+  }).pipe($I.annotate("MediaVideo", { description: "A video and its running time." }))
 ) {}
 
 export const Media = MediaKind.mapMembers(() => Tuple.make(MediaImage, MediaVideo)).pipe(
-  $I.annoteSchema("Media", { description: "One gallery item, by kind and then by access." }),
+  $I.annotate("Media", { description: "One gallery item, by kind and then by access." }),
   S.toTaggedUnion("kind")
 );
 
 const fetchable = Access.match({
-  full: ({ urls }) => `${A.length(urls)} files`,
-  locked: () => "locked",
+  Full: ({ urls }) => `${A.length(urls)} files`,
+  Locked: () => "locked",
 });
 
 export const describeMedia = Media.match({
-  image: ({ access }) => `image, ${fetchable(access)}`,
-  video: ({ access, duration }) => `video of ${Duration.toSeconds(duration)}s, ${fetchable(access)}`,
+  Image: ({ access }) => `image, ${fetchable(access)}`,
+  Video: ({ access, duration }) => `video of ${Duration.toSeconds(duration)}s, ${fetchable(access)}`,
 });
 ```
 

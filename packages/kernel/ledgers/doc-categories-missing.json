@@ -1,9 +1,11 @@
 {
-  "packages/kernel/src/AccessError.errors.ts": 5,
+  "packages/kernel/src/AccessError.errors.ts": 8,
+  "packages/kernel/src/Activity.schema.ts": 1,
   "packages/kernel/src/AgentRun.schema.ts": 1,
   "packages/kernel/src/Ids.id.ts": 6,
   "packages/kernel/src/Invariant.errors.ts": 1,
   "packages/kernel/src/Member.schema.ts": 3,
+  "packages/kernel/src/RequestValidation.middleware.ts": 3,
   "packages/kernel/src/Role.schema.ts": 1,
   "packages/kernel/src/SameOrigin.middleware.ts": 1,
   "packages/kernel/src/SessionLookup.port.ts": 1,

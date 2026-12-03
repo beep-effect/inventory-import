@@ -2,7 +2,6 @@
 type: Plan
 title: "Infra, plan"
 description: The steps of the infra goal, their status, the choices made, what was proved without a cloud, what waits for the first apply, and what Benjamin does by hand.
-from: explorations/ideal-architecture
 ---
 
 # Plan

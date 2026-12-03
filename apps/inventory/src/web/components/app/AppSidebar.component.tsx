@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
@@ -32,7 +33,17 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { sessionView, switchOrganization, switching } from "@inventory/access-web/Session/Session.atoms"
+import { LocaleTag, Shipped, readerTags } from "@beep/locale/LocaleTag"
+
+import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
+import {
+  readerLanguage,
+  sessionView,
+  signedInAsked,
+  switchOrganization,
+  switching
+} from "@inventory/access-web/Session/Session.atoms"
 import { signInAs, signOut } from "@inventory/access-web/Session/Session.browser"
 import { toastCause, toastError } from "@inventory/client/Toast.browser"
 import { linkTo, navigate } from "@inventory/ui/Route.browser"
@@ -100,9 +111,9 @@ const Initials = S.String.pipe(
 const roleWords = { admin: "Admin", editor: "Editor", viewer: "Viewer" } as const
 
 const themes: ReadonlyArray<{ readonly value: Theme; readonly label: string; readonly icon: LucideIcon }> = [
-  { value: "light", label: "Light", icon: SunIcon },
-  { value: "dark", label: "Dark", icon: MoonIcon },
-  { value: "system", label: "System", icon: MonitorIcon }
+  { value: "Light", label: "Light", icon: SunIcon },
+  { value: "Dark", label: "Dark", icon: MoonIcon },
+  { value: "System", label: "System", icon: MonitorIcon }
 ]
 
 /**
@@ -133,9 +144,14 @@ const switchSaid = Atom.fn(
 
 /** Signing in as another test account, said as it happens. When it works the page reloads, so only a refusal is said. */
 const signInSaid = Atom.fn(
-  (target: { readonly email: string; readonly password: string; readonly name: string; readonly from: string }) => {
+  (target: {
+    readonly email: AccountEmail
+    readonly password: string
+    readonly name: string
+    readonly from: string
+  }) => {
     const switching = toast.loading(`Signing in as ${target.name}`)
-    return signInAs({ email: target.email, password: target.password }).pipe(
+    return signInAs({ email: target.email, password: Redacted.make(target.password) }).pipe(
       Effect.catch((refused) =>
         Effect.sync(() => {
           toast.dismiss(switching)
@@ -222,11 +238,19 @@ function OrganizationPicker() {
   )
 }
 
-/**
- * The signed-in person, at the foot of the sidebar: who they are, the theme, signing out and, while the server offers
- * test accounts (TEST_ACCOUNTS, on in development only), signing in as another of them in one click.
- */
+const languageNames = {
+  en: "English",
+  es: "Español",
+  [readerTags.mexicanSpanish]: "Español (México)",
+  [readerTags.preview]: readerTags.preview
+} satisfies Record<LocaleTag, string>
+
+/** The signed-in person, their language and theme, and the accounts this build offers. */
 function UserMenu() {
+  const language = useAtomValue(readerLanguage)
+  const choose = useAtomSet(chooseLanguage)
+  const savingLanguage = useAtomValue(chooseLanguage).waiting
+  const sessionPending = useAtomValue(signedInAsked)
   const { actor: member, email, features } = useAtomValue(sessionView)
   const theme = useAtomValue(themeChoice)
   const setTheme = useAtomSet(themeChoice)
@@ -252,7 +276,7 @@ function UserMenu() {
       <span className="grid flex-1 text-left text-sm leading-tight">
         <span className="truncate font-medium">{actor.name}</span>
         <span className="truncate text-xs text-muted-foreground">
-          {O.match(email, { onNone: () => null, onSome: (email) => email })}
+          {O.match(email, { onNone: () => null, onSome: Redacted.value })}
         </span>
       </span>
     </>
@@ -262,7 +286,12 @@ function UserMenu() {
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" tooltip={actor.name} aria-label={`${actor.name}. Theme and sign out`}>
+            <SidebarMenuButton
+              size="lg"
+              tooltip={actor.name}
+              aria-label={`${actor.name}. Theme and sign out`}
+              aria-description="Choose your language."
+            >
               {who}
               <ChevronsUpDownIcon className="ml-auto" />
             </SidebarMenuButton>
@@ -299,6 +328,29 @@ function UserMenu() {
                 ))}
               </DropdownMenuRadioGroup>
             </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Language</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={language}
+                onValueChange={(value) => {
+                  const choice = S.decodeUnknownOption(LocaleTag)(value)
+                  if (O.isSome(choice)) choose(choice.value)
+                }}
+              >
+                {A.map(import.meta.env.DEV ? LocaleTag.literals : Shipped.literals, (tag) => (
+                  <DropdownMenuRadioItem
+                    key={tag}
+                    value={tag}
+                    lang={tag}
+                    disabled={savingLanguage || sessionPending}
+                    onSelect={(event) => event.preventDefault()}
+                  >
+                    {languageNames[tag]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
             {O.match(offered, {
               onNone: () => null,
               onSome: ({ password, others }) => (
@@ -308,7 +360,7 @@ function UserMenu() {
                     <DropdownMenuLabel>Sign in as a test account</DropdownMenuLabel>
                     {A.map(others, (account) => (
                       <DropdownMenuItem
-                        key={account.email}
+                        key={Redacted.value(account.email)}
                         onSelect={() => {
                           signInTo({
                             email: account.email,

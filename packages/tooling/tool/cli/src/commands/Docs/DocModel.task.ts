@@ -13,6 +13,7 @@
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -24,6 +25,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
+import { DocLinkTargets } from "../Laws/DocLaw.schema.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
 import type { DocApi, DocLink } from "./DocModel.schema.ts"
@@ -40,6 +42,7 @@ const outputKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The model'
  * @category schemas
  */
 export const ModelFinding = S.TaggedUnion({
+  Inputs: { output: outputKey },
   Written: {
     output: outputKey,
     packages: countKey("How many packages were read"),
@@ -65,6 +68,13 @@ export type ModelFinding = typeof ModelFinding.Type
 
 /** `ModelFinding` and each case, written out. */
 export declare namespace ModelFinding {
+  export type Inputs = Extract<ModelFinding, { readonly _tag: "Inputs" }>
+  export namespace Inputs {
+    export interface Encoded {
+      readonly _tag: "Inputs"
+      readonly output: string
+    }
+  }
   export type Written = Extract<ModelFinding, { readonly _tag: "Written" }>
   export namespace Written {
     export interface Encoded {
@@ -95,7 +105,7 @@ export declare namespace ModelFinding {
       readonly reason: string
     }
   }
-  export type Encoded = Written.Encoded | Current.Encoded | Unresolved.Encoded
+  export type Encoded = Inputs.Encoded | Written.Encoded | Current.Encoded | Unresolved.Encoded
 }
 
 /**
@@ -105,6 +115,7 @@ export declare namespace ModelFinding {
  * @category rendering
  */
 export const modelSentence: (finding: ModelFinding) => Line = ModelFinding.match({
+  Inputs: ({ output }) => out(`docs model  wrote compiler input hash to ${output}`),
   Written: ({ output, packages, modules, records, links, unresolved, millis }) =>
     out(
       `docs model  ${output} written: ${packages} packages, ${modules} modules, ${records} records, ${links} links (${unresolved} resolve to no record), in ${millis} ms`
@@ -150,16 +161,26 @@ export const unresolvedFindings = Effect.fn("Docs.model.unresolved")(function* (
   const repo = yield* Repo
   const texts = MutableHashMap.empty<string, string>()
   const unresolved = A.getSomes(
-    A.map(A.flatMap(model.apis, linksOf), ([file, link]) =>
-      DocLinkResolution.match(link.resolution, {
-        Resolved: () => O.none(),
-        Unresolved: ({ reason, candidates }) =>
-          O.some({
-            file,
-            link,
-            reason: reason === "ambiguous" ? `ambiguous: ${A.join(candidates, ", ")}` : "no record of that name"
-          })
-      })
+    A.map(
+      [
+        ...A.flatMap(model.apis, linksOf),
+        ...A.flatMap(model.modules, (module) =>
+          A.map(
+            [...module.links, ...(module.signatureLinks ?? []), ...A.flatMap(module.see, (tag) => tag.links)],
+            (link): readonly [string, DocLink.Encoded] => [module.file, link]
+          )
+        )
+      ],
+      ([file, link]) =>
+        DocLinkResolution.match(link.resolution, {
+          Resolved: () => O.none(),
+          Unresolved: ({ reason, candidates }) =>
+            O.some({
+              file,
+              link,
+              reason: reason === "Ambiguous" ? `ambiguous: ${A.join(candidates, ", ")}` : "no record of that name"
+            })
+        })
     )
   )
   return yield* Effect.forEach(
@@ -187,8 +208,36 @@ export const unresolvedFindings = Effect.fn("Docs.model.unresolved")(function* (
  */
 export interface ModelOptions {
   readonly package: O.Option<string>
+  readonly inputsOnly?: boolean
+  readonly workspaceInputsOnly?: boolean
+  readonly usePreparedInputs?: boolean
   readonly force: boolean
 }
+
+const workspaceFingerprint = ".data/docs/workspace.sha256"
+const validFingerprint = S.is(S.String.check(S.isPattern(/^[a-f0-9]{64}$/)))
+
+// Other Turbo runs may consume this fingerprint while this run refreshes it.
+const writeFingerprint = Effect.fn("Docs.writeFingerprint")(function* ({
+  file,
+  hash
+}: {
+  readonly file: string
+  readonly hash: string
+}): Effect.fn.Return<void, RepoError, Repo | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const directory = repo.dirname(file)
+  yield* Effect.gen(function* () {
+    yield* fs.makeDirectory(directory, { recursive: true })
+    const temp = yield* fs.makeTempFileScoped({ directory, prefix: ".fingerprint-" })
+    yield* fs.writeFileString(temp, hash)
+    yield* fs.rename(temp, file)
+  }).pipe(
+    Effect.scoped,
+    Effect.mapError((cause) => RepoError.make({ path: file, message: cause.message }))
+  )
+})
 
 /**
  * Reads the packages, and writes their model where it is not current.
@@ -197,13 +246,26 @@ export interface ModelOptions {
  */
 export const docsModel = Effect.fn("Docs.model")(function* (
   options: ModelOptions
-): Effect.fn.Return<ReadonlyArray<ModelFinding>, RepoError, Repo | DocExtractor> {
+): Effect.fn.Return<ReadonlyArray<ModelFinding>, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
   const repo = yield* Repo
   const extractor = yield* DocExtractor
   const started = yield* Clock.currentTimeMillis
   const all = yield* extractor.packages
+  if (options.workspaceInputsOnly === true) {
+    if (O.isSome(options.package) || options.inputsOnly === true || options.usePreparedInputs === true) {
+      return yield* RepoError.make({
+        path: "docs model",
+        message: "--workspace-inputs-only is run without package or prepared-input options"
+      })
+    }
+    const hash = yield* extractor.workspaceHash(all)
+    yield* writeFingerprint({ file: repo.join(repo.root, workspaceFingerprint), hash })
+    return [ModelFinding.cases.Inputs.make({ output: workspaceFingerprint })]
+  }
   const asked = O.map(options.package, (written) => Str.replace(/\/+$/, "")(Str.replace(/^\.\//, "")(written)))
-  const one = O.flatMap(asked, (written) => A.findFirst(all, (pkg) => pkg.dir === written || pkg.name === written))
+  const local = O.contains(asked, ".")
+  const target = local ? O.some(repo.relative(repo.cwd, repo.root)) : asked
+  const one = O.flatMap(target, (written) => A.findFirst(all, (pkg) => pkg.dir === written || pkg.name === written))
   if (O.isSome(asked) && O.isNone(one)) {
     return yield* RepoError.make({
       path: asked.value,
@@ -211,9 +273,36 @@ export const docsModel = Effect.fn("Docs.model")(function* (
     })
   }
   const chosen = O.match(one, { onNone: () => all, onSome: (pkg) => [pkg] })
-  const output = modelOutput(one)
+  const output = local && O.isSome(one) ? `${one.value.dir}/.data/docs/model.json` : modelOutput(one)
   const path = repo.join(repo.root, output)
-  const hash = yield* extractor.inputHash(chosen)
+  const prepared = options.usePreparedInputs === true
+  if (prepared && !local) {
+    return yield* RepoError.make({
+      path: output,
+      message: "--use-prepared-inputs is for the package task and needs --package ."
+    })
+  }
+  const readFingerprint = (file: string) =>
+    repo
+      .text(repo.join(repo.root, file))
+      .pipe(
+        Effect.filterOrElse(validFingerprint, () =>
+          RepoError.make({ path: file, message: "the prepared documentation fingerprint is not a SHA-256 digest" })
+        )
+      )
+  const fingerprint = Str.replace(/\.json$/, ".sha256")(output)
+  const inputsOnly = options.inputsOnly === true
+  const hash =
+    prepared && !inputsOnly
+      ? yield* readFingerprint(fingerprint)
+      : yield* Effect.flatMap(
+          prepared ? readFingerprint(workspaceFingerprint) : extractor.workspaceHash(all),
+          (workspaceHash) => extractor.inputHash({ packages: chosen, workspaceHash })
+        )
+  if (inputsOnly) {
+    yield* writeFingerprint({ file: repo.join(repo.root, fingerprint), hash })
+    return [ModelFinding.cases.Inputs.make({ output: fingerprint })]
+  }
   const present = yield* repo.exists(path)
   const written = present ? yield* Effect.asSome(repo.text(path)) : O.none<string>()
   const stored = O.filter(O.flatMap(written, S.decodeOption(Stored)), ({ inputHash }) => inputHash === hash)
@@ -222,15 +311,40 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   }
   // A model of unchanged inputs written again keeps the time it was first taken, so its bytes are the same.
   const generatedAt = O.flatMap(stored, ({ generatedAt }) => O.fromUndefinedOr(generatedAt))
-  const model = yield* extractor.model({ packages: chosen, generatedAt })
+  const model = yield* extractor.model({ packages: chosen, generatedAt, inputHash: hash })
   const unwritable = (cause: S.SchemaError) =>
     RepoError.make({ path: output, message: `the model could not be written: ${cause.message}` })
   const encoded = yield* S.encodeEffect(DocModel)(model).pipe(Effect.mapError(unwritable))
   const json = yield* S.encodeEffect(DocModelJson)(model).pipe(Effect.mapError(unwritable))
   yield* repo.write(path, `${json}\n`)
+  if (local && O.isSome(one)) {
+    const targets = A.map(encoded.apis, ({ id, moduleName, apiFqn, apiName, localName, source, twins }) => ({
+      id,
+      moduleName,
+      apiFqn,
+      apiName,
+      localName,
+      source,
+      twins
+    }))
+    const targetJson = yield* S.encodeEffect(DocLinkTargets.pipe(S.toEncoded, S.fromJsonString))(targets).pipe(
+      Effect.mapError(unwritable)
+    )
+    yield* repo.write(repo.join(repo.root, one.value.dir, ".data/docs/targets.json"), targetJson)
+  }
   const unresolved = yield* unresolvedFindings(encoded)
   const ended = yield* Clock.currentTimeMillis
-  const links = A.length(A.flatMap(encoded.apis, linksOf))
+  const links =
+    A.length(A.flatMap(encoded.apis, linksOf)) +
+    A.reduce(
+      encoded.modules,
+      0,
+      (count, module) =>
+        count +
+        module.links.length +
+        (module.signatureLinks?.length ?? 0) +
+        A.flatMap(module.see, (see) => see.links).length
+    )
   return [
     ModelFinding.cases.Written.make({
       output,

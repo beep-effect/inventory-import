@@ -365,7 +365,7 @@ import * as Meter from "@beep/observability/Meter"
 export const a = Metric.counter("a", { incremental: true })
 export const b = Metric.histogram("b", { boundaries: [1, 2] })
 export const c = Metric.update(Metric.withAttributes(a, { "organization.id": "org_1" }), 1)
-export const d = Meter.put(a, { "app.outcome": "ok" }, 1)
+export const d = Meter.put(a, { "app.outcome": "Ok" }, 1)
 export const e = Metric.value(a)
 `
 

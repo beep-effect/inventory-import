@@ -2,7 +2,6 @@
 type: History
 title: "The two-form test for row 37"
 description: The test that proves each form of one definition ends with its own result when two are saved at once, written for part 34's concurrent submit and carried to row 37.
-from: goals/quality-shortlist-build
 ---
 
 # The two-form test for row 37

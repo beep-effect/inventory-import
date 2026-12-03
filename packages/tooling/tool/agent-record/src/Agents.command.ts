@@ -8,28 +8,39 @@
 
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import type * as Digest from "effect/crypto/Digest"
+import type * as HttpClient from "effect/http/HttpClient"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { Redactor } from "@beep/agent-record-model/Redactor"
 import { SourceReader } from "@beep/agent-record-model/SourceReader"
 import { helpTreeCommand } from "@beep/cli-help/Mount"
 
-import type { LedgerUnreadable, OutboxUnwritable } from "./AgentRecordTool.errors.ts"
-import { CaptureStopped, EnrollmentUnreadable } from "./AgentRecordTool.errors.ts"
+import type { LedgerUnreadable, OutboxUnwritable, TransferStopped } from "./AgentRecordTool.errors.ts"
+import { CaptureStopped, EnrollmentUnreadable, RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { capture, captureSentence } from "./Capture.task.ts"
 import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
+import { eraseCommand } from "./Erase.command.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
-import { redactorKeepsAll } from "./Redaction.service.ts"
+import { sweep } from "./Outcomes.task.ts"
+import { rebuild } from "./Rebuild.task.ts"
+import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
+import { scheduleCommand } from "./Schedule.command.ts"
+import { sharedRebuild } from "./SharedRebuild.task.ts"
+import { enrollCommand, sendCommand, urlOf } from "./Transfer.command.ts"
+import { viewCommand } from "./View.command.ts"
 
 /** The folders the record uses on this machine, each from its flag or from the home folder. */
 const folders = Effect.fn("agents.folders")(function* (given: {
@@ -86,22 +97,28 @@ export const agentsCaptureCommand = Command.make(
   },
   Effect.fnUntraced(function* (args): Effect.fn.Return<
     void,
-    Config.ConfigError | CaptureStopped | EnrollmentUnreadable | LedgerUnreadable | OutboxUnwritable,
+    | Config.ConfigError
+    | ConfigProvider.SourceError
+    | CaptureStopped
+    | EnrollmentUnreadable
+    | LedgerUnreadable
+    | OutboxUnwritable,
     FileSystem.FileSystem | Path.Path | Digest.Digest
   > {
     const where = yield* folders(args)
     const enrollment = yield* readEnrollment(where.enrollment)
     const reader = yield* makeClaudeCodeReader({ projects: where.projects, enrollment })
+    const secrets = yield* machineSecrets
     const summary = yield* capture({ enrollment, data: where.data }).pipe(
       Effect.provideService(SourceReader, reader),
-      Effect.provideService(Redactor, redactorKeepsAll),
+      Effect.provideService(Redactor, makeRedactor({ machineSecrets: secrets })),
       Effect.catchTag("SourceUnreadable", (error) => Effect.fail(CaptureStopped.make({ reason: error.message })))
     )
     yield* Console.log(captureSentence(summary))
   })
 ).pipe(
   Command.withDescription(
-    "Capture the enrolled repositories' Claude Code sessions, sub-agent and workflow files included, into the local outbox, with a receipt for each source. Nothing leaves the machine"
+    "Capture the enrolled repositories' Claude Code sessions, sub-agent and workflow files included, into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine"
   ),
   examples([
     { does: "Captures what is new since the last run into ~/.local/share/agent-record/outbox" },
@@ -112,11 +129,79 @@ export const agentsCaptureCommand = Command.make(
   ])
 )
 
+const rebuildCommand = Command.make(
+  "rebuild",
+  {
+    data: Flag.String("data").pipe(Flag.withDescription("Rebuild only a local capture directory"), Flag.optional),
+    worker: Flag.String("worker").pipe(
+      Flag.withDescription("Shared ingest Worker origin (default AGENT_RECORD_WORKER)"),
+      Flag.optional
+    )
+  },
+  ({ data, worker }) => {
+    if (O.isSome(data) && O.isSome(worker))
+      return Effect.fail(RebuildStopped.make({ reason: "Choose either --worker or --data." }))
+    const action = O.isSome(data)
+      ? rebuild({ data: data.value })
+      : O.match(worker, {
+          onNone: (): Effect.Effect<string, Config.ConfigError> => Config.String("AGENT_RECORD_WORKER"),
+          onSome: Effect.succeed
+        }).pipe(Effect.flatMap(urlOf), Effect.flatMap(sharedRebuild))
+    return action.pipe(Effect.scoped, Effect.flatMap(Console.log))
+  }
+).pipe(
+  Command.withDescription(
+    "Rebuild date-partitioned Witness tables through the Worker using AGENT_RECORD_REBUILD and report unread records; --data rebuilds a local capture directory"
+  ),
+  example({
+    words: "--data /home/me/record",
+    does: "Reads both capture queues and replaces the Witness tables in /home/me/record/tables"
+  })
+)
+
+const outcomesCommand = Command.make(
+  "outcomes",
+  {
+    enrollment: Flag.String("enrollment").pipe(
+      Flag.withDescription("The rebuild machine's enrollment file"),
+      Flag.optional
+    ),
+    worker: Flag.String("worker").pipe(Flag.withDescription("The ingest Worker origin"), Flag.optional)
+  },
+  Effect.fnUntraced(function* (args): Effect.fn.Return<
+    void,
+    Config.ConfigError | PlatformError.PlatformError | S.SchemaError | TransferStopped | EnrollmentUnreadable,
+    FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | ChildProcessSpawner.ChildProcessSpawner
+  > {
+    const where = yield* folders({ enrollment: args.enrollment, data: O.none(), projects: O.none() })
+    const enrollment = yield* readEnrollment(where.enrollment)
+    const origin = O.getOrUndefined(args.worker) ?? enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
+    const url = yield* urlOf(origin)
+    const summary = yield* sweep({ enrollment, url })
+    yield* Console.log(summary)
+  })
+).pipe(
+  Command.withDescription(
+    "Record new first-parent main commits, their pull requests and checks for enrolled repositories"
+  ),
+  example({ does: "Resumes from each repository's saved outcome checkpoint" })
+)
+
 /** The agent record's CLI, `bun run beep agents`. */
 export const agentsCommand = Command.make("agents").pipe(
-  Command.withDescription("The coding-agent record: each harness's own session files, kept on the machine"),
+  Command.withDescription("Enroll a machine, schedule capture and delivery, and rebuild the coding-agent record"),
   example({ words: "--help", does: "Lists the agents commands" }),
   Command.withSubcommands(
-    A.make(agentsCaptureCommand, helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door }))
+    A.make(
+      agentsCaptureCommand,
+      enrollCommand,
+      sendCommand,
+      rebuildCommand,
+      eraseCommand,
+      viewCommand,
+      scheduleCommand,
+      outcomesCommand,
+      helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })
+    )
   )
 )

@@ -126,11 +126,11 @@ const prepareOn = (db: Database & { readonly $client: D1Client.D1Client }) =>
   Effect.fnUntraced(function* (
     build: (builders: DrizzleBuilders) => DrizzleBuilt
   ): Effect.fn.Return<Statement.Statement<unknown>, D1Error> {
-    const built = yield* Effect.try({ try: () => build(db), catch: D1Error.during("encode", 0) })
-    const query = yield* Effect.try({ try: () => built.toSQL(), catch: D1Error.during("encode", 0) })
+    const built = yield* Effect.try({ try: () => build(db), catch: D1Error.during("Encode", 0) })
+    const query = yield* Effect.try({ try: () => built.toSQL(), catch: D1Error.during("Encode", 0) })
     const refused = A.findFirst(answeredBy(built), (field) => !answersAsStored(field))
     if (O.isSome(refused)) {
-      return yield* D1Error.during("encode", 0)(DrizzleAnswerRefused.make({ field: refused.value.key }))
+      return yield* D1Error.during("Encode", 0)(DrizzleAnswerRefused.make({ field: refused.value.key }))
     }
     yield* boundValuesFit(query.params.length)
     return db.$client.unsafe(query.sql, query.params)
@@ -139,7 +139,7 @@ const prepareOn = (db: Database & { readonly $client: D1Client.D1Client }) =>
 /** Fails at `encode` when a statement binds more values than D1 takes. */
 const boundValuesFit = (values: number): Effect.Effect<void, D1Error> =>
   values > D1BoundValuesLimit
-    ? D1TooManyValues.make({ values, limit: D1BoundValuesLimit }).pipe(D1Error.during("encode", 0), Effect.fail)
+    ? D1TooManyValues.make({ values, limit: D1BoundValuesLimit }).pipe(D1Error.during("Encode", 0), Effect.fail)
     : Effect.void
 
 /**
@@ -148,7 +148,7 @@ const boundValuesFit = (values: number): Effect.Effect<void, D1Error> =>
  *
  * **Example** (A write built with Drizzle, in one batch with a hand-written one)
  *
- * ```ts
+ * ```ts broken
  * import { D1, NoRows } from "@beep/d1/D1"
  * import { Drizzle } from "@beep/d1/Drizzle"
  *
@@ -202,7 +202,7 @@ export class Drizzle extends Context.Service<Drizzle, DrizzleShape>()($I`Drizzle
     return Effect.fnUntraced(function* (
       request: Req["Type"]
     ): Effect.fn.Return<D1Query<Res["Type"]>, D1Error, Req["EncodingServices"] | Res["DecodingServices"]> {
-      const encoded = yield* S.encodeEffect(options.Request)(request).pipe(Effect.mapError(D1Error.during("encode", 0)))
+      const encoded = yield* S.encodeEffect(options.Request)(request).pipe(Effect.mapError(D1Error.during("Encode", 0)))
       const statement = yield* drizzle.prepare((db) => options.build({ request: encoded, db }))
       const services = yield* Effect.context<Res["DecodingServices"]>()
       return {
@@ -222,10 +222,10 @@ export class Drizzle extends Context.Service<Drizzle, DrizzleShape>()($I`Drizzle
     build: (db: DrizzleReads) => Effect.Effect<A, EffectDrizzleQueryError>
   ): Effect.fn.Return<A, D1Error, Drizzle> {
     const drizzle = yield* Drizzle
-    const query = yield* Effect.try({ try: () => build(drizzle.reads), catch: D1Error.during("encode", 0) })
+    const query = yield* Effect.try({ try: () => build(drizzle.reads), catch: D1Error.during("Encode", 0) })
     if (P.hasProperty(query, "toSQL") && P.isFunction(query.toSQL)) {
       const toSQL = query.toSQL
-      const built = yield* Effect.try({ try: (): unknown => toSQL.call(query), catch: D1Error.during("encode", 0) })
+      const built = yield* Effect.try({ try: (): unknown => toSQL.call(query), catch: D1Error.during("Encode", 0) })
       yield* boundValuesFit(P.hasProperty(built, "params") && A.isArray(built.params) ? built.params.length : 0)
     }
     return yield* query.pipe(Effect.mapError(D1Error.atExecution))

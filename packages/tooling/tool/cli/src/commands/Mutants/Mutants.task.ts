@@ -46,11 +46,25 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Mutant, VitestReport } from "./Mutants.schema.ts"
-import { classOf, keysIn, noteOf, passThroughTrial, rulesOf, storiesOf, tookOf, whyOf } from "./Mutants.schema.ts"
+import {
+  classOf,
+  holderWords,
+  keysIn,
+  mutantKindWords,
+  noteOf,
+  passThroughTrial,
+  rulesOf,
+  storiesOf,
+  tookOf,
+  trialClassWords,
+  verdictWords,
+  whyOf
+} from "./Mutants.schema.ts"
 import {
   FailingVerdict,
   FileStatus,
   Holder,
+  MutantKind,
   MutantsFile,
   TestStatus,
   Trial,
@@ -97,8 +111,8 @@ export const MutantsFinding = S.TaggedUnion({
   Listed: {
     key,
     target: S.String.pipe(S.annotateKey({ description: "Its target" })),
-    kind: S.String.pipe(S.annotateKey({ description: "Its kind" })),
-    expect: S.String.pipe(S.annotateKey({ description: "What held it in its first run" })),
+    kind: MutantKind.pipe(S.annotateKey({ description: "Its kind" })),
+    expect: Holder.pipe(S.annotateKey({ description: "What held it in its first run" })),
     file: S.String.pipe(S.annotateKey({ description: "The file it changes" }))
   },
   LeftOut: { keys },
@@ -176,8 +190,8 @@ export declare namespace MutantsFinding {
       readonly _tag: "Listed"
       readonly key: string
       readonly target: string
-      readonly kind: string
-      readonly expect: string
+      readonly kind: MutantKind.Encoded
+      readonly expect: Holder.Encoded
       readonly file: string
     }
   }
@@ -380,7 +394,7 @@ const inSeconds: {
 export const mutantsSentence: (finding: MutantsFinding) => Line = MutantsFinding.match({
   Listed: (m) =>
     out(
-      `${Str.padEnd(36)(m.key)} ${Str.padEnd(12)(m.target)} ${Str.padEnd(8)(m.kind)} ${Str.padEnd(6)(m.expect)} ${m.file}`
+      `${Str.padEnd(36)(m.key)} ${Str.padEnd(12)(m.target)} ${Str.padEnd(8)(mutantKindWords(m.kind))} ${Str.padEnd(6)(holderWords(m.expect))} ${m.file}`
     ),
   LeftOut: ({ keys: left }) => out(`left out, to be run apart: ${A.join(left, ", ")}`),
   NotRun: ({ key: name, reason }) => out(`NOT RUN ${name}: ${reason}`),
@@ -392,12 +406,12 @@ export const mutantsSentence: (finding: MutantsFinding) => Line = MutantsFinding
     ),
   Ran: ({ key: name, found, took: t, verdict, said }) =>
     out(
-      `${Str.padEnd(36)(name)} ${Str.padEnd(8)(found)} ${Str.padStart(7)(inSeconds(t, 1))}s  ${Str.padEnd(11)(verdict)} ${short(said, 120)}`
+      `${Str.padEnd(36)(name)} ${Str.padEnd(8)(trialClassWords(found))} ${Str.padStart(7)(inSeconds(t, 1))}s  ${Str.padEnd(11)(verdictWords(verdict))} ${short(said, 120)}`
     ),
   Counted: ({ label, counts }) =>
     out(
       `${Str.padEnd(9)(`${label}:`)}${A.join(
-        A.map(counts, (c) => `${c.name} ${c.count}`),
+        A.map(counts, (c) => `${trialClassWords(c.name)} ${c.count}`),
         ", "
       )}`
     ),
@@ -755,18 +769,18 @@ export const verdictOf: {
     ...passThroughTrial,
     Rule: (): Verdict =>
       Holder.match(mutant.expect, {
-        rule: (): Verdict => (A.isReadonlyArrayEmpty(weakerRules(mutant, trial)) ? "same" : "weaker"),
-        story: (): Verdict => "improvement"
+        Rule: (): Verdict => (A.isReadonlyArrayEmpty(weakerRules(mutant, trial)) ? "Same" : "Weaker"),
+        Story: (): Verdict => "Improvement"
       }),
     // The first run had a story only: a story must still fail. The proof's own numbers moving is not the story
     // noticing.
     Proof: (r): Verdict =>
       Holder.match(mutant.expect, {
-        rule: (): Verdict => "weaker",
-        story: (): Verdict => (A.isReadonlyArrayNonEmpty(r.stories) ? "same" : "weaker")
+        Rule: (): Verdict => "Weaker",
+        Story: (): Verdict => (A.isReadonlyArrayNonEmpty(r.stories) ? "Same" : "Weaker")
       }),
     // A story trial has a story failing (its schema holds one at least), and that is what a story kept asks.
-    Story: (): Verdict => Holder.match(mutant.expect, { rule: (): Verdict => "weaker", story: (): Verdict => "same" })
+    Story: (): Verdict => Holder.match(mutant.expect, { Rule: (): Verdict => "Weaker", Story: (): Verdict => "Same" })
   })
 )
 
@@ -902,10 +916,10 @@ const trialTable: {
       [
         m.key,
         m.target,
-        m.kind,
-        m.expect,
-        classOf(trial),
-        verdictOf(m, trial),
+        mutantKindWords(m.kind),
+        holderWords(m.expect),
+        trialClassWords(classOf(trial)),
+        verdictWords(verdictOf(m, trial)),
         inSeconds(tookOf(trial), 1),
         dash(A.join(whyOf(trial), "; ")),
         dash(A.join(storiesOf(trial), " | ")),
@@ -1018,13 +1032,13 @@ export const mutants: {
           m.trialRules,
           (t) => standing.test(t) && !Str.startsWith("violated ")(Str.toLowerCase(t))
         )
-        if (Holder.is.rule(m.expect) && O.isNone(m.proof)) {
+        if (Holder.is.Rule(m.expect) && O.isNone(m.proof)) {
           return O.some({
             mutant: m,
             reason: "kept as held by a rule with no proof: only a proof can show a rule broken"
           })
         }
-        return Holder.is.rule(m.expect) && A.isReadonlyArrayNonEmpty(gaveUp)
+        return Holder.is.Rule(m.expect) && A.isReadonlyArrayNonEmpty(gaveUp)
           ? O.some({
               mutant: m,
               reason: `kept as held by a rule on a standing that is not a rule violated: ${A.join(gaveUp, "; ")}`
@@ -1181,7 +1195,10 @@ export const mutants: {
                         proof,
                         took: tookOf(base),
                         said: A.join(
-                          A.filter([classOf(base), ...whyOf(base), ...storiesOf(base), noteOf(base)], Str.isNonEmpty),
+                          A.filter(
+                            [trialClassWords(classOf(base)), ...whyOf(base), ...storiesOf(base), noteOf(base)],
+                            Str.isNonEmpty
+                          ),
                           " "
                         )
                       })
@@ -1247,11 +1264,11 @@ export const mutants: {
       return cases.TargetCounted.make({
         target,
         mutants: ms.length,
-        rule: countOf(ms, "rule"),
-        proof: countOf(ms, "proof"),
-        story: countOf(ms, "story"),
-        neither: countOf(ms, "neither"),
-        timeout: countOf(ms, "timeout"),
+        rule: countOf(ms, "Rule"),
+        proof: countOf(ms, "Proof"),
+        story: countOf(ms, "Story"),
+        neither: countOf(ms, "Neither"),
+        timeout: countOf(ms, "TimedOut"),
         testTime: A.reduce(times, Duration.zero, Duration.sum),
         longest: A.reduce(times, Duration.zero, Duration.max)
       })
@@ -1259,7 +1276,7 @@ export const mutants: {
     const finished = yield* Clock.currentTimeMillis
     const loadAfter = yield* loadAverage()
     const improved = A.map(
-      A.filter(chosen, (m) => verdictOf(m, trialFor(m)) === "improvement"),
+      A.filter(chosen, (m) => verdictOf(m, trialFor(m)) === "Improvement"),
       (m) => m.key
     )
     const failing = A.filterMap(chosen, (m) => {
@@ -1269,17 +1286,17 @@ export const mutants: {
     })
     const failed = A.map(failing, ({ m, trial, verdict }) => {
       const gone = weakerRules(m, trial)
-      const weaker = Holder.is.story(m.expect)
+      const weaker = Holder.is.Story(m.expect)
         ? "the trial saw a story fail, and none does now"
         : !Trial.guards.Rule(trial)
           ? `a rule got weaker: no rule is named now, where the trial saw ${dash(A.join(m.trialRules, "; "))}`
           : `a rule got weaker: no longer named, ${A.join(gone, ", ")}`
       const what = FailingVerdict.match(verdict, {
-        neither: () => "held by neither",
-        weaker: () => weaker,
-        timeout: () => "only ran out of time: nothing held it",
-        notapplied: () => "does not apply",
-        error: () => "no result"
+        Neither: () => "held by neither",
+        Weaker: () => weaker,
+        TimedOut: () => "only ran out of time: nothing held it",
+        NotApplied: () => "does not apply",
+        NoResult: () => "no result"
       })
       return cases.Failed.make({
         key: m.key,

@@ -22,13 +22,13 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
-import type { FileClass, InternalsRule } from "../Internals.schema.ts"
-import { Break } from "../Internals.schema.ts"
+import type { InternalsRule } from "../Internals.schema.ts"
+import { Break, FileClass } from "../Internals.schema.ts"
 import type { Layer } from "../Kinds.schema.ts"
 import { normalize } from "./importPathsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, specifierName, stringValueOf } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, specifierName, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
 
 /** One import or re-export of a file, as written. */
 export interface Link {
@@ -314,7 +314,7 @@ export const readLinks = (input: { readonly file: string; readonly source: strin
 
 /** The name a reference starts with: `A` of `A`, of `A.B` and of `A.B.C`. */
 const rootOf = (node: Node): O.Option<string> =>
-  node.type === "Identifier"
+  node.type === syntaxNodeTypes.Identifier
     ? O.liftPredicate(nameOf(node), Str.isNonEmpty)
     : node.type === "TSQualifiedName"
       ? O.flatMap(child(node, "left"), rootOf)
@@ -343,7 +343,7 @@ const typeNamesUnder = (node: Node): ReadonlyArray<string> =>
  * field of an argument. A name that is only called (`make` of `make(…)`, `$I` of a tagged template) is left out.
  */
 const valuesGiven = (node: Node): ReadonlyArray<string> =>
-  node.type === "Identifier" || node.type === "MemberExpression"
+  node.type === syntaxNodeTypes.Identifier || node.type === "MemberExpression"
     ? O.toArray(rootOf(node))
     : node.type === "CallExpression"
       ? A.appendAll(
@@ -619,7 +619,7 @@ const fileBreaks = (input: {
       detail: found.detail,
       vendored: file.vendored || pkg.vendored
     })
-  const source = Str.startsWith("src/")(file.within) && file.is !== "test"
+  const source = Str.startsWith("src/")(file.within) && !FileClass.is.Test(file.is)
   const inside = isInternalPath(file.within)
   const exported = pkg.exports
   const ways = O.match(exported, {
@@ -648,7 +648,7 @@ const fileBreaks = (input: {
   const ofFile = source
     ? A.flatten([
         stemOf(file.within) === "index" && file.code ? [at({ rule: "barrel", line: 1, detail: "an index file" })] : [],
-        inside && file.code && file.is !== "generated"
+        inside && file.code && !FileClass.is.Generated(file.is)
           ? A.map(O.toArray(nameFormOf(file.within)), (form) => at({ rule: "internal-name", line: 1, detail: form }))
           : [],
         inside
@@ -657,7 +657,7 @@ const fileBreaks = (input: {
               (way) => at({ rule: "reachable-internal", line: 1, detail: `${way.key} opens it as ${way.subpath}` })
             )
           : [],
-        !inside && file.code && file.is !== "generated" && exactLibrary(pkg) && A.isReadonlyArrayEmpty(ways)
+        !inside && file.code && !FileClass.is.Generated(file.is) && exactLibrary(pkg) && A.isReadonlyArrayEmpty(ways)
           ? [at({ rule: "unexported-public", line: 1, detail: "outside internal/, and no key opens it" })]
           : []
       ])

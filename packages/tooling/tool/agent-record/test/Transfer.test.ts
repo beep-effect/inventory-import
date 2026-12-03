@@ -1,0 +1,304 @@
+/**
+ * Real conditional writes, sender stamps and enrollment files are exercised with invented evidence.
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { layer } from "@effect/vitest"
+import { assertFailure, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import type * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import type * as CliError from "effect/cli/CliError"
+import * as Command from "effect/cli/Command"
+import * as Digest from "effect/crypto/Digest"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Hex from "effect/encoding/Hex"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import type * as HttpClient from "effect/http/HttpClient"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as TestConsole from "effect/testing/TestConsole"
+
+import { DuckDBInstance } from "@duckdb/node-api"
+import { Miniflare, convertV4MiniflareOptions } from "miniflare"
+
+import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
+import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
+import { LocalEnrollmentFromJson } from "@beep/agent-record/LocalEnrollment"
+
+import { sharedRebuild } from "../src/SharedRebuild.task.ts"
+import { enrollCommand, sendCommand, urlOf } from "../src/Transfer.command.ts"
+import { send } from "../src/Transfer.task.ts"
+import { workerScript } from "./support/Worker.fixture.ts"
+
+const run = "2026-12-03T01-00-00-000Z-000001"
+const fake = () => Hex.encode(crypto.getRandomValues(new Uint8Array(32)))
+
+layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (it) => {
+  it.effect(
+    "accepts exact HTTPS and loopback origins and refuses other Worker settings",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TransferStopped> {
+      for (const origin of ["https://example.test", "http://localhost:8080", "http://127.0.0.1", "http://[::1]"]) {
+        const resolved = yield* urlOf(origin)
+        strictEqual(resolved, origin)
+      }
+      for (const value of [
+        undefined,
+        "invalid",
+        "http://example.test",
+        "https://example.test/extra",
+        "https://example.test?x=1"
+      ]) {
+        const rejected = yield* Effect.result(urlOf(value))
+        assertFailure(
+          rejected,
+          TransferStopped.make({
+            reason: "Give the Worker HTTPS origin with --worker or in the enrollment."
+          })
+        )
+      }
+    })
+  )
+  it.effect(
+    "binds identity, refuses replacement and deletion, resumes delivery, then enforces revocation",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Config.ConfigError
+      | CliError.CliError
+      | S.SchemaError
+      | PlatformError.PlatformError
+      | TransferStopped
+      | RebuildStopped,
+      | Scope.Scope
+      | Path.Path
+      | FileSystem.FileSystem
+      | HttpClient.HttpClient
+      | Command.Environment
+      | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const path = yield* Path.Path
+      const fs = yield* FileSystem.FileSystem
+      const root = yield* fs.makeTempDirectoryScoped()
+      const script = yield* workerScript
+      const admin = fake()
+      const rebuildSecret = fake()
+      const options = (credential: string) =>
+        convertV4MiniflareOptions({
+          modules: true,
+          script,
+          compatibilityDate: "2026-11-01",
+          compatibilityFlags: ["nodejs_compat"],
+          r2Buckets: ["EVIDENCE"],
+          bindings: { AGENT_RECORD_ADMIN: admin, AGENT_RECORD_REBUILD: credential }
+        })
+      const worker = yield* Effect.acquireRelease(
+        Effect.sync(() => new Miniflare(options(rebuildSecret))),
+        (mf) => Effect.promise(() => mf.dispose())
+      )
+      const url = (yield* Effect.promise(() => worker.ready)).origin
+      const tokenFile = path.join(root, ".config", "agent-record", "token")
+      const enrollmentFile = path.join(root, ".config", "agent-record", "enrollment.json")
+      const config = ConfigProvider.fromUnknown({ HOME: root, AGENT_RECORD_ADMIN: admin })
+      yield* Command.runWith(enrollCommand, { version: "0.0.0" })([
+        "--worker",
+        url,
+        "--person",
+        "octocat",
+        "--machine",
+        "studio",
+        "--repository",
+        "example/project=/tmp/invented"
+      ]).pipe(Effect.provideService(ConfigProvider.ConfigProvider, config))
+      strictEqual((yield* fs.stat(tokenFile)).mode & 0o777, 0o600)
+      const saved = yield* fs.readFileString(enrollmentFile)
+      const enrolled = yield* S.decodeEffect(LocalEnrollmentFromJson)(saved)
+      strictEqual(enrolled.worker, url)
+      strictEqual(enrolled.repositories[0].repository, "example/project")
+      const token = yield* fs.readFileString(tokenFile)
+      const evidence = `${url}/runs/${run}?file=receipts.json&person=impostor`
+      const call = (input: {
+        readonly method: string
+        readonly credential: string
+        readonly target: string
+        readonly body?: string
+      }) =>
+        Effect.promise(() =>
+          worker.dispatchFetch(input.target, {
+            method: input.method,
+            headers: {
+              Authorization: `Bearer ${input.credential}`,
+              "content-type": "application/octet-stream",
+              "x-machine": "impostor"
+            },
+            ...(input.body === undefined ? {} : { body: input.body })
+          })
+        )
+      const put = (body: string) => call({ method: "PUT", target: evidence, credential: token, body })
+      strictEqual((yield* put("first")).status, 204)
+      strictEqual((yield* put("replacement")).status, 409)
+      strictEqual((yield* call({ method: "DELETE", target: evidence, credential: token })).status, 403)
+      const bucket = yield* Effect.promise(() => worker.getR2Bucket("EVIDENCE"))
+      const kept = yield* Effect.promise(() => bucket.get(`evidence/octocat/studio/${run}/receipts.json`))
+      assertTrue(kept !== null)
+      strictEqual(kept?.customMetadata?.person, "octocat")
+      strictEqual(kept?.customMetadata?.machine, "studio")
+      assertTrue(Boolean(kept?.customMetadata?.receivedAt))
+      const original = kept === null ? undefined : yield* Effect.promise(() => kept.text())
+      strictEqual(original, "first")
+      const folder = path.join(root, "outbox", run)
+      const segmentHash = yield* Effect.promise(() =>
+        crypto.subtle.digest("SHA-256", new TextEncoder().encode("bytes"))
+      )
+      const segment = `${Hex.encode(new Uint8Array(segmentHash))}.seg`
+      yield* fs.makeDirectory(path.join(folder, "segments"), { recursive: true })
+      yield* fs.writeFileString(path.join(folder, "segments", segment), "bytes")
+      yield* fs.writeFileString(path.join(folder, "receipts.json"), "first")
+      yield* fs.writeFileString(path.join(folder, "manifest.json"), "{}")
+      const deliver = send({ data: root, url, tokenFile })
+      const sendCli = Command.runWith(sendCommand, { version: "0.0.0" })(["--data", root]).pipe(
+        Effect.provideService(ConfigProvider.ConfigProvider, config)
+      )
+      yield* sendCli
+      const lines = yield* TestConsole.logLines
+      assertTrue(A.contains(lines, "Sent 1 run, 3 objects, 12 bytes."))
+      const remaining = yield* fs.readDirectory(path.join(root, "outbox"))
+      deepStrictEqual(remaining, [])
+      const archived = yield* fs.exists(path.join(root, "sent", run, "manifest.json"))
+      assertTrue(archived)
+      yield* sendCli
+      const second = yield* deliver
+      deepStrictEqual(second, { runs: 0, objects: 0, bytes: 0 })
+      const list = `${url}/rebuild/evidence`
+      for (const credential of [token, admin]) {
+        strictEqual((yield* call({ method: "GET", target: list, credential })).status, 401)
+      }
+      strictEqual(
+        (yield* call({ method: "PUT", target: evidence, credential: rebuildSecret, body: "unauthorized" })).status,
+        401
+      )
+      const sample = '{"type":"user","sessionId":"invented","timestamp":"2031-01-01T02:00:00Z"}'
+      const bytes = new TextEncoder().encode(sample)
+      const hash = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", bytes))
+      const sha256 = Hex.encode(new Uint8Array(hash))
+      const writer = { person: "impostor", machine: "impostor", account: { kind: "Unknown" } }
+      const capturedAt = "2031-01-02T00:00:00Z"
+      const manifest = {
+        writer,
+        createdAt: capturedAt,
+        redactions: [],
+        segments: [
+          {
+            writer,
+            capturedAt,
+            sha256,
+            file: "sample.jsonl",
+            size: bytes.length,
+            cursor: { kind: "Bytes", from: 0, to: bytes.length },
+            source: {
+              harness: "ClaudeCode",
+              repository: "example/project",
+              root: "/invented",
+              capture: { kind: "AppendOnly" }
+            }
+          }
+        ]
+      }
+      const sharedRun = `${url}/runs/2031-01-02T00-00-00-000Z-000002?file=`
+      strictEqual(
+        (yield* call({ method: "PUT", target: `${sharedRun}segments/${sha256}.seg`, credential: token, body: sample }))
+          .status,
+        204
+      )
+      const manifestText = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(manifest)
+      strictEqual(
+        (yield* call({ method: "PUT", target: `${sharedRun}manifest.json`, credential: token, body: manifestText }))
+          .status,
+        204
+      )
+      // Earlier runs reference the same segment. One lost its bytes, the other retained a corrupt copy.
+      const replica = "evidence/octocat/studio/2031-01-01T00-00-00-000Z-"
+      yield* Effect.promise(() => bucket.put(`${replica}000001/manifest.json`, manifestText))
+      yield* Effect.promise(() => bucket.put(`${replica}000002/manifest.json`, manifestText))
+      yield* Effect.promise(() => bucket.put(`${replica}000002/segments/${sha256}.seg`, "damaged"))
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      const shared = spawner.string(
+        ChildProcess.make("bun", ["run", "beep", "agents", "rebuild"], {
+          cwd: path.resolve(import.meta.dirname, "../../../../.."),
+          extendEnv: true,
+          env: { HOME: root, AGENT_RECORD_WORKER: url, AGENT_RECORD_REBUILD: rebuildSecret }
+        })
+      )
+      const firstSummary = yield* shared
+      assertTrue(Str.includes("Read 1 session")(firstSummary))
+      const secondSummary = yield* sharedRebuild(url).pipe(
+        Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
+        Effect.provideService(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromUnknown({ AGENT_RECORD_REBUILD: rebuildSecret })
+        )
+      )
+      strictEqual(secondSummary, Str.trim(firstSummary))
+      const pointer = yield* Effect.promise(() => bucket.get("witness/current"))
+      assertTrue(pointer !== null)
+      const generation = pointer === null ? "" : yield* Effect.promise(() => pointer.text())
+      const partitions = yield* Effect.promise(() =>
+        bucket.list({ prefix: `witness/${generation}/session/date=2031-01-01/` })
+      )
+      strictEqual(partitions.objects.length, 1)
+      const partition = partitions.objects[0]
+      assertTrue(partition !== undefined)
+      const parquet = partition === undefined ? null : yield* Effect.promise(() => bucket.get(partition.key))
+      assertTrue(parquet !== null)
+      if (parquet !== null) {
+        const physical = path.join(root, "witness.parquet")
+        const contents = yield* Effect.promise(() => parquet.arrayBuffer())
+        yield* fs.writeFile(physical, new Uint8Array(contents))
+        const db = yield* Effect.acquireRelease(
+          Effect.promise(() => DuckDBInstance.create(":memory:")),
+          (db) => Effect.sync(() => db.closeSync())
+        )
+        const connection = yield* Effect.acquireRelease(
+          Effect.promise(() => db.connect()),
+          (connection) => Effect.sync(() => connection.closeSync())
+        )
+        const identities = yield* Effect.promise(() =>
+          connection.runAndReadAll("SELECT writer.person, writer.machine, parsedBy FROM read_parquet(?)", [physical])
+        )
+        deepStrictEqual(identities.getRows(), [["octocat", "studio", "claude-code@1"]])
+      }
+      const stale = `${url}/rebuild/current?generation=${generation}`
+      strictEqual((yield* call({ method: "PUT", target: stale, credential: rebuildSecret })).status, 409)
+      const rotated = fake()
+      yield* Effect.promise(() => worker.setOptions(options(rotated)))
+      strictEqual((yield* call({ method: "GET", target: list, credential: rebuildSecret })).status, 401)
+      strictEqual((yield* call({ method: "GET", target: list, credential: rotated })).status, 200)
+      strictEqual((yield* put("still enrolled")).status, 409)
+      const hashed = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))
+      const digest = Hex.encode(new Uint8Array(hashed))
+      const revoke = `${url}/writers/${digest}`
+      strictEqual((yield* call({ method: "DELETE", target: revoke, credential: token })).status, 401)
+      strictEqual((yield* call({ method: "DELETE", target: revoke, credential: admin })).status, 204)
+      strictEqual((yield* put("revoked")).status, 401)
+      yield* fs.rename(path.join(root, "sent", run), folder)
+      const rejected = yield* Effect.result(deliver)
+      assertFailure(
+        rejected,
+        TransferStopped.make({ reason: `The Worker did not acknowledge ${run}/segments/${segment}.` })
+      )
+      const pending = yield* fs.readDirectory(path.join(root, "outbox"))
+      deepStrictEqual(pending, [run])
+      strictEqual((yield* call({ method: "PUT", target: evidence, credential: fake(), body: "unknown" })).status, 401)
+    }),
+    30000
+  )
+})

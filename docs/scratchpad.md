@@ -1,5 +1,5 @@
 ---
-type: Tooling Guide
+type: Guide
 title: Trying an idea in the scratchpad
 description: "How to try an idea against the repository's own packages without touching them: one folder for each experiment, from a template whose test already runs, apart from the check, the build and a deploy, and ended by graduating its code into a package or dropping it."
 tags: [tooling, experiments, scratchpad]
@@ -47,15 +47,15 @@ it); until then the test's name says they were not run, and they were checked by
 | --- | --- |
 | `probe` | A plain function, the same as an Effect, and a test of both. It imports `@inventory/kernel/Role`, to show that any package is imported by its name |
 | `service` | A `Context.Service`, its twin for tests with everything in memory, something that uses it, and a test through the twin |
-| `screen` | A page of its own (`index.html`, `web.main.tsx`), a screen from the design system's components over atoms, and a test of the atoms. Served by `scratch:serve`; the app never loads it |
-| `verify` | An aggregate the prover reads, its model with a `sometimes` rule and its Api (`<Name>.aggregate.ts`), every declaration with its `description`, written as the catalog's model is. Its test runs a story, holds every rule `Verify.aggregate` reports to "proved" (a rule that slips to "checked" fails it, by its name, and no rule name is written by hand), and runs `Verify.model` through the Api with nothing left undone. A graduated model adds a lock and `require.proved` read from it, as a comment in the test says; the template writes no lock. It takes `@alchemy.run/domain` from the root's install: until a package asks for it, `scratch:new` refuses this template and says so. An event or a rejection is built with `.make` in every file, the aggregate included: the prover reads it as the instance it builds (the repository's third patch to the library, `docs/patches.md`) |
+| `screen` | A page of its own (`index.html`, `web.main.tsx`), a screen from the design system's components over atoms, and a test of the atoms. Served by `bun run beep scratch serve`; the app never loads it |
+| `verify` | An aggregate the prover reads, its model with a `sometimes` rule and its Api (`<Name>.aggregate.ts`), every declaration with its `description`, written as the catalog's model is. Its test runs a story, holds every rule `Verify.aggregate` reports to "proved" (a rule that slips to "checked" fails it, by its name, and no rule name is written by hand), and runs `Verify.model` through the Api with nothing left undone. A graduated model adds a lock and `require.proved` read from it, as a comment in the test says; the template writes no lock. It takes `@alchemy.run/domain` from the root's install: until a package asks for it, `bun run beep scratch new` refuses this template and says so. An event or a rejection is built with `.make` in every file, the aggregate included: the prover reads it as the instance it builds (the repository's third patch to the library, `docs/patches.md`) |
 | `served` | The blocks the app's own models do not use yet, in `<Name>.model.ts`: the same shelf, a view of it (`ShelfCount`), an outside system declared by the one operation the model uses (`Notifier`), a policy that calls it when a shelf is full with a key made from the event, since a policy may run twice (`TellWhenFull`), the model and its Api. Its test runs a story with the notifier stubbed, which answers the policy's call (and fails when the call is left unanswered), and calls the Api in process on the library's memory host, with a twin of the notifier that records what it was told. Refused, as `verify` is, until `@alchemy.run/domain` is installed at the root |
 
 ## What is and is not enforced inside it
 
-- **On, in `scratch:check`:** the type-checker with the repository's whole Effect profile (`tsconfig.base.json`, nothing
+- **On, in `bun run beep scratch check`:** the type-checker with the repository's whole Effect profile (`tsconfig.base.json`, nothing
   turned off). What it says of an experiment is what it would say of a package. No file may turn a diagnostic off.
-  `scratch:check` refuses, with the file and line:
+  `bun run beep scratch check` refuses, with the file and line:
   - any `@effect-diagnostics` line, wherever it stands (the checker reads it in a string too);
   - `@effect-leakable-service` and `@effect-expect-leaking`, the two comments that silence the `leakingRequirements`
     diagnostic, in any mix of capitals, wherever they stand;
@@ -80,7 +80,7 @@ it); until then the test's name says they were not run, and they were checked by
   folder where none of its projects reads (a `test` folder of a package with no test project), is read.
 
   The scratchpad's `types`, `tests` and `serve` scripts are the CLI's as well: the type-check and the compiler's
-  list both run through `bun run types`, so `scratch:check` fails on a script that says anything else.
+  list both run through `bun run types`, so `bun run beep scratch check` fails on a script that says anything else.
 - **Not enforced inside:** the laws on how code is written (no `_tag` told apart by hand, the form of an Effect
   import, a ref that stays the same across draws) and the linter. Each of those laws names the scratchpad as left
   out. They apply the moment code graduates into a package, so write an experiment the way a package is written when
@@ -104,7 +104,7 @@ it); until then the test's name says they were not run, and they were checked by
   only it needs. An experiment that ended has no folder; its line in `scratchpad/LOG.md` says whether it graduated
   and where to, or was dropped.
 - **No install of its own.** A `package.json`, a lockfile or a `node_modules` inside an experiment fails
-  `scratch:check`. That is how a scratchpad becomes a second repository.
+  `bun run beep scratch check`. That is how a scratchpad becomes a second repository.
 - **A library only an experiment needs** goes in the scratchpad's own `package.json`
   (`bun add --cwd scratchpad <name>`), installed in `scratchpad/node_modules` with the scratchpad's own lockfile,
   `scratchpad/bun.lock`, which is committed (bun writes it with the first library), and in the experiment's note
@@ -112,18 +112,18 @@ it); until then the test's name says they were not run, and they were checked by
   it. `bun run beep deps update` leaves both files alone, and ending the experiment removes the library unless another
   experiment names it too.
 - **Never a library the root already has.** `effect`, `@effect/*`, React and every package of the repository come
-  from the root's install, as they are: `scratch:check` refuses one in the scratchpad's `package.json`, since a second
+  from the root's install, as they are: `bun run beep scratch check` refuses one in the scratchpad's `package.json`, since a second
   copy of `effect` beside the packages' breaks them. So an experiment cannot try another version of a shared library.
 - **Graduate or delete.** Graduating does not move code: move it into a package first, make `bun run check` pass
   there, then graduate, in the same change.
-- **A warning, not a failure:** `scratch:list` names an experiment older than 30 days or larger than 200 files.
+- **A warning, not a failure:** `bun run beep scratch list` names an experiment older than 30 days or larger than 200 files.
 - **State stays out of git and off the app's port.** A screen's dev server keeps its cache in its experiment's own
   `.state` folder (ignored) and takes the first free port from 5273, never the app's 5173. A database is the
   experiment's to put under its own `.state` too: no template or helper gives it a path, and nothing stops an
   experiment from using the app's local database.
 
 Trial code written while building something belongs here too, not in a cache folder: it is type-checked, it can
-import the packages, and `scratch:list` shows that it is still there.
+import the packages, and `bun run beep scratch list` shows that it is still there.
 
 ## What the rest of the repository does with it
 
@@ -133,6 +133,6 @@ import the packages, and `scratch:list` shows that it is still there.
   (`keys:check`) and a home path or a private folder (`private-paths:check`). No other check, the formatter included,
   reads it, and an edit inside an experiment changes the cache key of those three tasks only.
 - **Its configuration is the CLI's** (`packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts`):
-  `scratch:new` writes a file that is missing, `scratch:check` names one that differs, and the CLI's slow test of the
+  `bun run beep scratch new` writes a file that is missing, `bun run beep scratch check` names one that differs, and the CLI's slow test of the
   templates builds its scratchpad from those texts, so CI reads nothing of this folder.
 - Turbo runs no task in it: it has no `check`, `lint`, `test` or `build` script.

@@ -23,7 +23,7 @@ import { importDecisionsCaption } from "@inventory/catalog-web/Activity/ImportDe
 import { importDecisionColumns } from "@inventory/catalog-web/Activity/ImportDecisionsTable.data"
 import { PastImports } from "@inventory/catalog-web/Activity/PastImports.component"
 import { pastImportColumns, pastImportsCaption } from "@inventory/catalog-web/Activity/PastImports.data"
-import { pastImports } from "@inventory/catalog-web/Imports"
+import { pastImports } from "@inventory/catalog-web/Import/Imports.atoms"
 import { ofMember } from "@inventory/client/Member.atoms"
 import { failureOf, sayError } from "@inventory/client/SayError.rules"
 import { PageHeader, PageHeaderContent, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
@@ -34,7 +34,7 @@ import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/al
 import { Button } from "@inventory/ui/components/button"
 
 /** The three lists of the page. */
-const ActivityView = LiteralKit(["decisions", "events", "imports"]).annotate({
+const ActivityView = LiteralKit(["Decisions", "Events", "Imports"]).annotate({
   description: "The lists of the Activity page: import decisions, audit events, confirmed imports"
 })
 /** One of the Activity page's lists. */
@@ -88,10 +88,10 @@ export function ActivityPage() {
     onSome: (chosen) => chosen,
     onNone: () =>
       O.exists(changes.data, A.isReadonlyArrayEmpty) && O.exists(events.data, A.isReadonlyArrayNonEmpty)
-        ? "events"
-        : "decisions"
+        ? "Events"
+        : "Decisions"
   })
-  const shown = ActivityView.match(view, { decisions: () => changes, events: () => events, imports: () => past })
+  const shown = ActivityView.match(view, { Decisions: () => changes, Events: () => events, Imports: () => past })
   const loading = O.isNone<unknown>(shown.data)
   return (
     <div className="flex h-full flex-col">
@@ -104,19 +104,19 @@ export function ActivityPage() {
         <Button
           variant="ghost"
           size="sm"
-          aria-pressed={ActivityView.is.decisions(view)}
-          onClick={() => setView("decisions")}
+          aria-pressed={ActivityView.is.Decisions(view)}
+          onClick={() => setView("Decisions")}
         >
           Decisions {O.match(changes.data, { onNone: () => "", onSome: (rows) => rows.length })}
         </Button>
-        <Button variant="ghost" size="sm" aria-pressed={ActivityView.is.events(view)} onClick={() => setView("events")}>
+        <Button variant="ghost" size="sm" aria-pressed={ActivityView.is.Events(view)} onClick={() => setView("Events")}>
           Events {O.match(events.data, { onNone: () => "", onSome: (rows) => rows.length })}
         </Button>
         <Button
           variant="ghost"
           size="sm"
-          aria-pressed={ActivityView.is.imports(view)}
-          onClick={() => setView("imports")}
+          aria-pressed={ActivityView.is.Imports(view)}
+          onClick={() => setView("Imports")}
         >
           Imports {O.match(past.data, { onNone: () => "", onSome: (page) => page.imports.length + page.older })}
         </Button>
@@ -138,20 +138,20 @@ export function ActivityPage() {
         ),
         onNone: () =>
           ActivityView.match(view, {
-            imports: () =>
+            Imports: () =>
               O.match(past.data, {
                 onNone: () => (
                   <TableSkeleton caption={pastImportsCaption} columns={skeletonColumns(pastImportColumns)} />
                 ),
                 onSome: (page) => <PastImports older={page.older} />
               }),
-            decisions: () =>
+            Decisions: () =>
               loading ? (
                 <TableSkeleton caption={importDecisionsCaption} columns={skeletonColumns(importDecisionColumns)} />
               ) : (
                 <ImportDecisions />
               ),
-            events: () =>
+            Events: () =>
               loading ? (
                 <TableSkeleton caption={auditEventsCaption} columns={skeletonColumns(auditEventColumns)} />
               ) : (

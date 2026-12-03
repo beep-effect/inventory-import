@@ -94,7 +94,7 @@ describe("a ledger line follows a split", () => {
     expect(Result.isFailure(S.decodeResult(LedgerLine)({ places: 0, from: [big] }))).toBe(true)
     expect(Result.isFailure(S.decodeResult(LedgerLine)({ places: 3, from: [""] }))).toBe(true)
     // A number alone reads as a plain line, and each line writes as it was read.
-    expect(S.decodeResult(LedgerLine)(3)).toEqual(Result.succeed(expect.objectContaining({ kind: "plain", places: 3 })))
+    expect(S.decodeResult(LedgerLine)(3)).toEqual(Result.succeed(expect.objectContaining({ kind: "Plain", places: 3 })))
     expect(Result.flatMap(S.decodeResult(LedgerLine)(3), S.encodeResult(LedgerLine))).toEqual(Result.succeed(3))
     expect(Result.flatMap(S.decodeResult(LedgerLine)({ places: 3, from: [big] }), S.encodeResult(LedgerLine))).toEqual(
       Result.succeed({ places: 3, from: [big] })

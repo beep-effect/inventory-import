@@ -25,8 +25,9 @@ import type { RepoError } from "../../Cli.errors.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
-import { CorpusFolder, FileLine, Frontmatter, FrontmatterHolds, LinkTarget, RootPath } from "./Corpus.schema.ts"
+import { CorpusFolder, Edge, FileLine, Frontmatter, FrontmatterHolds, LinkTarget, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
+import { DocumentTypeName } from "./DocumentType.schema.ts"
 
 const $I = $RepoCliId.create("commands/Docs/Graph.task")
 
@@ -42,7 +43,8 @@ const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted fr
 export class TypeCount extends S.Opaque<TypeCount, { readonly brand: unique symbol }>()(
   S.Struct({
     type: S.NonEmptyString.pipe(S.annotateKey({ description: "The value of `type`" })),
-    documents: countKey("How many documents name it")
+    documents: countKey("How many documents name it"),
+    declared: S.Boolean.pipe(S.annotateKey({ description: "Whether it is one of the sixteen types a schema declares" }))
   }).pipe($I.annoteSchema("TypeCount", { description: "How many documents name one type" }))
 ) {}
 
@@ -51,6 +53,7 @@ export declare namespace TypeCount {
   export interface Encoded {
     readonly type: string
     readonly documents: number
+    readonly declared: boolean
   }
 }
 
@@ -137,9 +140,9 @@ export declare namespace GraphFinding {
 
 /** What a frontmatter block that is no mapping holds, said. */
 const holdsSentence: (holds: FrontmatterHolds) => string = FrontmatterHolds.match({
-  empty: () => "it is empty",
-  scalar: () => "YAML reads it as one value",
-  list: () => "YAML reads it as a list"
+  Empty: () => "it is empty",
+  Scalar: () => "YAML reads it as one value",
+  List: () => "YAML reads it as a list"
 })
 
 /** Why a document's frontmatter is no YAML mapping; none when it has none or it is one. */
@@ -176,7 +179,9 @@ export const graphFindings = (graph: DocumentGraph): ReadonlyArray<GraphFinding>
   const types = pipe(
     A.groupBy(A.getSomes(A.map(documents, (document) => document.type)), (type) => type),
     R.toEntries,
-    A.map(([type, named]) => TypeCount.make({ type, documents: A.length(named) })),
+    A.map(([type, named]) =>
+      TypeCount.make({ type, documents: A.length(named), declared: S.is(DocumentTypeName)(type) })
+    ),
     A.sort(
       Order.combine(
         Order.mapInput(Order.flip(Order.Number), (count: TypeCount) => count.documents),
@@ -195,7 +200,7 @@ export const graphFindings = (graph: DocumentGraph): ReadonlyArray<GraphFinding>
     types,
     untyped: A.length(A.filter(documents, (document) => O.isNone(document.type))),
     internal: count(LinkTarget.isAnyOf(["Document", "File"])),
-    edges: A.length(graph.edges),
+    edges: A.length(A.filter(graph.edges, Edge.guards.Body)),
     missing: A.length(missing),
     external: count(LinkTarget.guards.External),
     unparsed: A.length(unparsed)
@@ -227,8 +232,11 @@ export const graphSentence: (finding: GraphFinding) => Line = GraphFinding.match
       A.join(
         [
           `docs graph  ${counted({ count: documents, one: "document", many: "documents" })} in ${foldersSaid} read as one corpus`,
-          `docs graph  ${counted({ count: A.length(types), one: "type", many: "types" })}; ${counted({ count: untyped, one: "document names", many: "documents name" })} none`,
-          ...A.map(types, (count) => `    ${count.type}: ${count.documents}`),
+          `docs graph  ${counted({ count: A.length(types), one: "type", many: "types" })}, ${A.length(A.filter(types, (count) => count.declared))} of them of the sixteen a schema declares; ${counted({ count: untyped, one: "document names", many: "documents name" })} none`,
+          ...A.map(
+            types,
+            (count) => `    ${count.type}: ${count.documents}${count.declared ? "" : " (no schema declares it)"}`
+          ),
           `docs graph  ${counted({ count: internal + missing + external, one: "link", many: "links" })} outside code: ${internal} to a file or folder that is there (${edges} of them to a document), ${missing} to a path where nothing is, ${external} outside the repository`,
           `docs graph  ${counted({ count: unparsed, one: "frontmatter block is", many: "frontmatter blocks are" })} no YAML mapping; ${counted({ count: missing, one: "link names", many: "links name" })} a path where nothing is`
         ],

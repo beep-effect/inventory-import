@@ -38,8 +38,8 @@ describe("InfraStage", () => {
         const context = yield* deployed
         const plan = Context.get(context, InfraStage)
         expect([plan.kind, plan.address.at, plan.seeds]).toEqual([
-          "preview",
-          "workersDev",
+          "Preview",
+          "WorkersDev",
           ["organizations", "accounts"]
         ])
       })
@@ -84,11 +84,11 @@ describe("InfraStage", () => {
       > {
         const plan = yield* InfraStage.personal
         expect([plan.kind, plan.deployed, plan.seeds, plan.modelKey.from, plan.signUp.from]).toEqual([
-          "personal",
+          "Personal",
           false,
           ["organizations", "accounts"],
-          "nowhere",
-          "nowhere"
+          "Nowhere",
+          "Nowhere"
         ])
       })
     )

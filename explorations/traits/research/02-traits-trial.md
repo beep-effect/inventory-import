@@ -2,7 +2,6 @@
 type: Research
 title: "The Traits trial: six crispen traits on 24 known files, twice"
 description: "Traits 0.5.17 installed in a worktree under bun 1.4.4 and node 22, six approved traits from crispen's ladder checked twice against 24 file snapshots from this repository's history, every finding judged by reading the code, and the result held against the pass bar."
-from: explorations/traits
 ---
 
 # The Traits trial

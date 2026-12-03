@@ -7,8 +7,8 @@ tags: [verify, model, review, effect]
 
 # Break a rule and watch Verify catch it
 
-The review of an import is written twice. The screens and the server run it on D1, as before. It is also a model of
-`@alchemy.run/domain` that runs in memory (`packages/catalog/domain`):
+The hosted Review screen sends row and group decisions to the Catalog model. Verify exercises the same domain
+commands in memory (`packages/catalog/domain`). The model contains:
 
 - `Import`, the import's lifecycle, which numbers every change;
 - `Row`, one instance for each decided row;
@@ -17,9 +17,11 @@ The review of an import is written twice. The screens and the server run it on D
   a row, `DecidingGroup` and `UndoingGroup` for a group;
 - `Item`, one instance for each item of an organization, keyed by the organization and the key of its SKU: created,
   replaced, restored and removed, each only on the version its command names; a restore or a removal of an item
-  changed since, or not stored, is accepted, writes nothing and answers `Kept`. Nothing sends its commands yet.
+  changed since, or not stored, is accepted, writes nothing and answers `Kept`.
 
-Nothing a person sees uses the model yet, and nothing is stored through it.
+[ReviewBody](../packages/catalog/web/src/Review/ReviewBody.component.tsx) selects the model-backed press and
+history handlers for a modeled draft. [LiveReview](../packages/catalog/web/src/Review/LiveReview.atoms.ts) queues
+the command and reads the projected review at its receipt. The fallback review still uses the old save.
 
 ## What is proved, and what tests hold
 
@@ -59,10 +61,10 @@ reads or it does not. When it does not, it is no change: nothing is recorded, an
 row gives up the group's effect with the rest (Benjamin, 2026-11-22: "No change, Ana's undo applies"; the story
 "a press that leaves a row reading as it reads is no change"). When it does, the row keeps that person's whole
 decision, the group's effect included, after the group is taken back, and the screen names it ("Row 14 stays
-whole"). There the model and the review region's `act` of today differ on purpose: `act` puts back what the row held
-before the group and loses the later decision. The model is what was chosen; `act` changes at the move that puts the
-review on the model. The fold's property compares the two only where one shared history has an answer, and its test
-"row 14 stays whole" shows that case on its own.
+whole"). On the fallback review, the region's `act` restores the row as it was before the group. The modeled screen
+keeps the later decision. The fold test "row 14 stays whole" checks this case separately. The
+[two-reviewer journey](../apps/inventory/cli/src/commands/Journey/TwoReviewers.command.ts) checks it on both
+screens after a reload.
 
 Which of the two a press is, the model cannot tell: it keeps no reading of a row through its groups. The sender says
 it, in `DecideRow`'s `covered` (a group in force covers the row since its own decision) and `asItReads` (the press
@@ -89,7 +91,7 @@ from a screen that is behind is never dropped without a word and never applied; 
 
 One of them is a row's undo from under a later group: Dana's decision is under Ana's group in force, so Dana's undo
 is refused naming that group (`GroupedAfter`), nothing is recorded, and once the group is taken back the same undo is
-taken. Today's `act` differs there: it takes the step back at once and puts the row back to what it held before it,
+taken. The fallback region's `act` takes the step back at once and restores the row to its earlier value,
 so the group's effect goes from that row while its other rows keep it. The fold's test "a row's undo under a later
 group is refused naming the group, and taken once the group is taken back" shows it.
 

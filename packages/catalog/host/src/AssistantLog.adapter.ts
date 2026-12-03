@@ -29,7 +29,7 @@ export const AssistantLogD1 = Layer.effect(
       function* (activity: Activity): Effect.fn.Return<void, D1Error> {
         yield* run(line(activity))
       },
-      storageRefused({ step: "AssistantLog.item", during: "write" })
+      storageRefused({ step: "AssistantLog.item", during: "Write" })
     )
     return AssistantLog.of({ record })
   })

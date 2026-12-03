@@ -11,20 +11,24 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
 import type { DocApi, DocDiagnostic, DocModule } from "../src/commands/Docs/DocModel.schema.ts"
 import { DocLinkResolution, DocModel } from "../src/commands/Docs/DocModel.schema.ts"
 import { ModelFinding, docsModel, modelSentence } from "../src/commands/Docs/DocModel.task.ts"
-import { inTree, json, onMain } from "./support/tree.ts"
+import { inTree, json, onMain, repoRunLayer } from "./support/tree.ts"
 
 const shapes = `/**
  * Shapes the fixture documents.
@@ -292,6 +296,81 @@ const byName = (apis: ReadonlyArray<DocApi.Encoded>) => (apiName: string) =>
 
 describe("docs model", () => {
   it.effect(
+    "reuses the workspace and package fingerprints prepared by the model task graph",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
+      const local = { package: O.some("."), force: true }
+      const workspaceInputs = { package: O.none<string>(), force: false, workspaceInputsOnly: true }
+      const prepared = { ...local, inputsOnly: true, usePreparedInputs: true }
+      const consume = { ...local, usePreparedInputs: true }
+      yield* inTree(
+        tree,
+        Effect.gen(function* () {
+          yield* onMain()
+          const repo = yield* Repo
+          const extractor = yield* Layer.build(DocExtractorLive)
+          const workspace = yield* docsModel(workspaceInputs).pipe(Effect.provideContext(extractor))
+          expect(A.map(workspace, ModelFinding.guards.Inputs)).toEqual([true])
+          yield* docsModel(prepared).pipe(Effect.provideContext(extractor))
+          const hash = yield* repo.text(repo.join(repo.cwd, ".data/docs/model.sha256"))
+          yield* docsModel(consume).pipe(Effect.provideContext(extractor))
+          const modelPath = repo.join(repo.cwd, ".data/docs/model.json")
+          const stagedText = yield* repo.text(modelPath)
+          const staged = yield* S.decodeEffect(S.fromJsonString(DocModel))(stagedText)
+          assertSome(staged.inputHash, hash)
+          yield* docsModel(local).pipe(Effect.provideContext(extractor))
+          const directText = yield* repo.text(modelPath)
+          expect(directText).toBe(stagedText)
+        }),
+        "packages/fixture"
+      )
+    })
+  )
+
+  it.effect(
+    "invalidates a package model when a dual's imported signature example outside src changes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const base = "node_modules/@fixture/compiler/base.json"
+      const auxiliary = "packages/fixture/auxiliary.ts"
+      const source = "packages/fixture/src/Independent.ts"
+      const calls =
+        "export interface Calls {\n/** Data-first.\n *\n * **Example** (Add)\n * ```ts\n * plus(1,2)\n * ```\n */\n(a:number,b:number):number\n(b:number):(a:number)=>number\n}"
+      const fixture = {
+        "packages/fixture/package.json": tree["packages/fixture/package.json"],
+        "packages/fixture/tsconfig.json": json({ extends: "@fixture/compiler/base.json", include: ["src"] }),
+        [base]: json({ compilerOptions }),
+        [auxiliary]: calls,
+        [source]:
+          'import { dual } from "effect/Function"\nimport type {Calls} from "../auxiliary"\nexport const plus: Calls = dual(2,(x:number,y:number)=>x+y)'
+      }
+      const listing = repoRunLayer(() =>
+        Effect.succeed(
+          toolAnswer({ code: 0, bytes: new Uint8Array(), stdout: A.join(R.keys(fixture), "\0"), stderr: "" })
+        )
+      )
+      yield* inTree(
+        fixture,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const repoContext = yield* Layer.build(listing)
+          const extractor = yield* Layer.build(DocExtractorLive).pipe(Effect.provideContext(repoContext))
+          const run = docsModel({ package: O.some("packages/fixture"), force: false }).pipe(
+            Effect.provideContext(Context.merge(repoContext, extractor))
+          )
+          yield* run
+          yield* repo.write(repo.join(repo.root, auxiliary), Str.replace("plus(1,2)", "unrelated(1,2)")(calls))
+          const afterSource = yield* run
+          expect(A.map(A.take(afterSource, 1), ModelFinding.guards.Written)).toEqual([true])
+          yield* repo.write(
+            repo.join(repo.root, base),
+            json({ compilerOptions: { ...compilerOptions, strict: false } })
+          )
+          const afterConfig = yield* run
+          expect(A.map(A.take(afterConfig, 1), ModelFinding.guards.Written)).toEqual([true])
+        })
+      )
+    })
+  )
+  it.effect(
     "reads each form of export of a fixture package into a model that decodes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const { findings, text, kit } = yield* extracted
@@ -310,22 +389,22 @@ describe("docs model", () => {
           (record) => `${record.scope} ${record.bucket ?? "none"} ${record.apiName}`
         )
       ).toEqual([
-        "root-declaration type Point",
-        "root-declaration value origin",
-        "root-declaration value add",
-        "root-declaration value Box",
-        "member none Box.width",
-        "member none Box.area",
-        "root-declaration type Size",
-        "namespace none Geometry",
-        "namespace-declaration type Geometry.Unit",
-        "namespace-declaration type Geometry.Length",
-        "root-declaration type Wide",
-        "root-declaration type Bare",
-        "root-declaration type OldOptions",
-        "member none OldOptions.size",
-        "root-declaration value Hidden",
-        "namespace none Internal"
+        "RootDeclaration Type Point",
+        "RootDeclaration Value origin",
+        "RootDeclaration Value add",
+        "RootDeclaration Value Box",
+        "Member none Box.width",
+        "Member none Box.area",
+        "RootDeclaration Type Size",
+        "Namespace none Geometry",
+        "NamespaceDeclaration Type Geometry.Unit",
+        "NamespaceDeclaration Type Geometry.Length",
+        "RootDeclaration Type Wide",
+        "RootDeclaration Type Bare",
+        "RootDeclaration Type OldOptions",
+        "Member none OldOptions.size",
+        "RootDeclaration Value Hidden",
+        "Namespace none Internal"
       ])
 
       const point = api("Point")
@@ -341,7 +420,7 @@ describe("docs model", () => {
       ])
       expect(point.tags.category).toBe("models")
       // An interface's role is generated from its form; the tag as written stays in its tags.
-      expect(point.category).toEqual({ role: "models", from: "generated" })
+      expect(point.category).toEqual({ role: "models", from: "Generated" })
 
       // An import alias reaches the declaration it names; a member link reaches the member; a web address and a link
       // in a fence are no links.
@@ -349,26 +428,26 @@ describe("docs model", () => {
         [
           "{@link Renamed}",
           Resolved.make({
-            apiId: "root-declaration:value:@fixture/docs/internal.Hidden",
+            apiId: "RootDeclaration:Value:@fixture/docs/internal.Hidden",
             apiFqn: "@fixture/docs/internal.Hidden"
           })
         ],
         [
           "{@link Box.area}",
-          Resolved.make({ apiId: "member:none:@fixture/docs/Shapes.Box.area", apiFqn: "@fixture/docs/Shapes.Box.area" })
+          Resolved.make({ apiId: "Member:none:@fixture/docs/Shapes.Box.area", apiFqn: "@fixture/docs/Shapes.Box.area" })
         ]
       ])
       expect(A.map(point.see, (see) => A.map(see.links, (link) => link.resolution))).toEqual([
         [
           Resolved.make({
-            apiId: "root-declaration:value:@fixture/docs/Shapes.Box",
+            apiId: "RootDeclaration:Value:@fixture/docs/Shapes.Box",
             apiFqn: "@fixture/docs/Shapes.Box"
           })
         ]
       ])
 
       // A link to a name nothing declares is listed, with its line.
-      expect(api("origin").links[0]?.resolution).toEqual(Unresolved.make({ reason: "not-found", candidates: [] }))
+      expect(api("origin").links[0]?.resolution).toEqual(Unresolved.make({ reason: "NotFound", candidates: [] }))
       expect(A.map(A.drop(findings, 1), (finding) => modelSentence(finding).text)).toEqual([
         "  link resolves to no record  packages/fixture/src/Shapes.ts:46  {@link Missing}  no record of that name"
       ])
@@ -385,14 +464,14 @@ describe("docs model", () => {
           "{@link\nBox.area}",
           "Box.area",
           false,
-          Resolved.make({ apiId: "member:none:@fixture/docs/Shapes.Box.area", apiFqn: "@fixture/docs/Shapes.Box.area" })
+          Resolved.make({ apiId: "Member:none:@fixture/docs/Shapes.Box.area", apiFqn: "@fixture/docs/Shapes.Box.area" })
         ],
         [
           "{@link Passed}",
           "Passed",
           false,
           Resolved.make({
-            apiId: "root-declaration:value:@fixture/docs/internal.Hidden",
+            apiId: "RootDeclaration:Value:@fixture/docs/internal.Hidden",
             apiFqn: "@fixture/docs/internal.Hidden"
           })
         ]
@@ -407,7 +486,7 @@ describe("docs model", () => {
               "{@link\nSize}",
               "Size",
               Resolved.make({
-                apiId: "root-declaration:type:@fixture/docs/Shapes.Size",
+                apiId: "RootDeclaration:Type:@fixture/docs/Shapes.Size",
                 apiFqn: "@fixture/docs/Shapes.Size"
               })
             ]
@@ -443,7 +522,14 @@ describe("docs model", () => {
           ),
           (diagnostic: DocDiagnostic.Encoded) => diagnostic.code
         )
-      ).toEqual(["when-to-use-format", "url-link", "unresolved-link", "missing-description"])
+      ).toEqual([
+        "when-to-use-format",
+        "see-purpose",
+        "url-link",
+        "unresolved-link",
+        "see-purpose",
+        "missing-description"
+      ])
     })
   )
 

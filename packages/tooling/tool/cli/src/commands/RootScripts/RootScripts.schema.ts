@@ -9,8 +9,69 @@
 import * as S from "effect/Schema"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 const $I = $RepoCliId.create("commands/RootScripts/RootScripts.schema")
+
+/**
+ * The names the root `package.json` keeps: the closed list `scripts:check` holds, every other command reached as
+ * `bun run beep <group> <command>`.
+ *
+ * @category schemas
+ */
+// literal-case: script names in package.json, typed on the command line
+export const KeptScript = LiteralKit([
+  "beep",
+  "build",
+  "check",
+  "check:changed",
+  "check:full",
+  "config-sync",
+  "db:make-migrations",
+  "db:migrate",
+  "db:reset",
+  "dev",
+  "format",
+  "lint",
+  "lint:fix",
+  "prepare",
+  "start",
+  "test",
+  "version-sync"
+]).pipe($I.annoteSchema("KeptScript", { description: "A name the root package.json keeps" }))
+
+/**
+ * The decoded value of `KeptScript`.
+ *
+ * @category models
+ */
+export type KeptScript = typeof KeptScript.Type
+
+/**
+ * `KeptScript` as it is written.
+ *
+ * @category models
+ */
+export declare namespace KeptScript {
+  export type Encoded =
+    | "beep"
+    | "build"
+    | "check"
+    | "check:changed"
+    | "check:full"
+    | "config-sync"
+    | "db:make-migrations"
+    | "db:migrate"
+    | "db:reset"
+    | "dev"
+    | "format"
+    | "lint"
+    | "lint:fix"
+    | "prepare"
+    | "start"
+    | "test"
+    | "version-sync"
+}
 
 /** One root script that goes: its name, and the line that runs its command from the root. */
 export class RemovedScript extends S.Opaque<RemovedScript, { readonly brand: unique symbol }>()(

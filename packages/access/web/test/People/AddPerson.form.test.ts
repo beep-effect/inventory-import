@@ -16,6 +16,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
@@ -46,7 +47,7 @@ import { installFailureReporting } from "@inventory/client/SayError.runtime"
 import { drawnIn } from "@inventory/form/FormFocus.browser"
 import { FormSentence } from "@inventory/form/values/FormSentence.value"
 import { Problems, noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -82,7 +83,7 @@ describe("what each box says", () => {
     assertFailure(form.read(typed({ email: "   " })), onBoxes({ email: emailMissing }))
   })
 
-  it.each(["dana", "dana@", "@example.test", "dana @example.test", "a@b@c.test"])(
+  it.each(["dana", "dana@", "@example.test", "dana @example.test", "a@b@c.test", "dana@localhost"])(
     "says an email the contract does not read as one: %j",
     (email) => assertFailure(form.read(typed({ email })), onBoxes({ email: emailRefused }))
   )
@@ -108,7 +109,7 @@ describe("what each box says", () => {
   it("reads a good email and role into the AddPerson that is sent, trimmed and lower-cased", () => {
     assertSuccess(
       form.read(typed({ email: "  Sam@Example.TEST ", role: "viewer" })),
-      AddPerson.make({ email: AccountEmail.make("sam@example.test"), role: "viewer" })
+      AddPerson.make({ email: Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test")), role: "viewer" })
     )
   })
 })
@@ -159,8 +160,8 @@ describe("parity with the contract's reading of the two boxes", () => {
 describe("each failure of adding a person, where it can be repaired", () => {
   it("puts an email nobody signed up with on the email box, the problem and then what to do", () => {
     const noAccount = AddPersonProblem.make({
-      kind: "noAccount",
-      problem: "Nobody has signed up with nobody@example.test yet.",
+      kind: "NoAccount",
+      problem: Redacted.make("Nobody has signed up with nobody@example.test yet."),
       todo: "Ask them to create an account, then add them here."
     })
     expect(form.refusal(Cause.fail(noAccount))).toEqual(
@@ -172,8 +173,8 @@ describe("each failure of adding a person, where it can be repaired", () => {
 
   it("puts a member who is already there with another role on the email box", () => {
     const alreadyMember = AddPersonProblem.make({
-      kind: "alreadyMember",
-      problem: "Sam Okafor is already in Example Works as an editor.",
+      kind: "AlreadyMember",
+      problem: Redacted.make("Sam Okafor is already in Example Works as an editor."),
       todo: "Change their role in the list instead."
     })
     expect(form.refusal(Cause.fail(alreadyMember))).toEqual(
@@ -219,11 +220,11 @@ describe("each failure of adding a person, where it can be repaired", () => {
 
   it("says any other failure of the form: a role that does not allow it, a switch of organization, a defect", () => {
     const forbidden = Forbidden.make({
-      reason: "You are an editor. Adding people needs the admin role.",
+      detail: AccessReason.cases.MemberRole.make({ role: "editor", organization: "Example Works", required: "admin" }),
       required: "admin"
     })
     expect(form.refusal(Cause.fail(forbidden))).toEqual(
-      saidOfForm("You are an editor. Adding people needs the admin role.")
+      saidOfForm("You are a editor in Example Works. This needs the admin role: ask an admin there.")
     )
     expect(form.refusal(Cause.fail(notSentElsewhere()))).toEqual(saidOfForm(notSentElsewhere().reason))
     expect(form.refusal(Cause.die("boom"))).toEqual(
@@ -250,7 +251,7 @@ describe("each failure of adding a person, where it can be repaired", () => {
       })
     )
     const forbidden = Forbidden.make({
-      reason: "You are an editor. Adding people needs the admin role.",
+      detail: AccessReason.cases.MemberRole.make({ role: "editor", organization: "Example Works", required: "admin" }),
       required: "admin"
     })
     assertNone(O.flatMap(form.refusal(Cause.fail(forbidden)).form, (said) => said.reference))
@@ -267,7 +268,7 @@ const ourSideSentence = "It may not have gone through. Reload the page to see wh
 const sam = Person.make({
   memberId: MemberId.make("mem_sam"),
   name: "Sam Okafor",
-  email: O.some(AccountEmail.make("sam@example.test")),
+  email: S.decodeOption(AccountEmail)("sam@example.test"),
   role: "viewer",
   joinedAt: O.none()
 })
@@ -403,8 +404,8 @@ describe("Save, through the people endpoint", () => {
     "puts the endpoint's answer that nobody signed up with the email on the email box, the dialog open",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const problem = AddPersonProblem.make({
-        kind: "noAccount",
-        problem: "Nobody has signed up with nobody@example.test yet.",
+        kind: "NoAccount",
+        problem: Redacted.make("Nobody has signed up with nobody@example.test yet."),
         todo: "Ask them to create an account, then add them here."
       })
       const nobody = yield* opened(Result.fail(problem))
@@ -413,9 +414,12 @@ describe("Save, through the people endpoint", () => {
       expect(sent).toHaveLength(1)
       assertSome(
         O.flatten(A.head(sent)),
-        AddPerson.make({ email: AccountEmail.make("nobody@example.test"), role: "editor" })
+        AddPerson.make({
+          email: Result.getOrThrow(S.decodeResult(AccountEmail)("nobody@example.test")),
+          role: "editor"
+        })
       )
-      expect(api.getFieldMeta("email")?.errors).toEqual([`${problem.problem} ${problem.todo}`])
+      expect(api.getFieldMeta("email")?.errors).toEqual([`${Redacted.value(problem.problem)} ${problem.todo}`])
       expect(focused).toEqual(["email"])
       expect(registry.get(addOpen)).toBe(true)
       api.setFieldValue("email", "sam@example.test")
@@ -460,7 +464,7 @@ describe("Save, through the people endpoint", () => {
       expect(sent).toHaveLength(1)
       assertSome(
         O.flatten(A.head(sent)),
-        AddPerson.make({ email: AccountEmail.make("sam@example.test"), role: "editor" })
+        AddPerson.make({ email: Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test")), role: "editor" })
       )
       expect(registry.get(addOpen)).toBe(true)
       expect(success).not.toHaveBeenCalled()

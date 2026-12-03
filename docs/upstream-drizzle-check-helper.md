@@ -1,5 +1,5 @@
 ---
-type: Upstream Note
+type: Note
 title: "For beep-effect: what the inventory app's check helper could give @beep/effect-drizzle"
 description: The note to send to beep-effect about the small Drizzle check helper built here in goals/drizzle step 5 - what it derives from a column's schema, how it names and quotes a check, what it leaves out and why, how it was tested on D1, and what @beep/effect-drizzle would need before this repository could use it instead. Not sent; sending it is Benjamin's.
 tags: [database, upstream]

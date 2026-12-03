@@ -2,7 +2,6 @@
 type: Plan
 title: "agent-loop, plan"
 description: The four steps of the agent-loop goal, a pull request each, and their status.
-from: explorations/agent-metrics
 ---
 
 # Plan

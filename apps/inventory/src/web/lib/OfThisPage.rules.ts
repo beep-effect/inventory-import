@@ -16,7 +16,11 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import { readerTags } from "@beep/locale/LocaleTag"
+import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
+
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import { readerLanguage } from "@inventory/access-web/Session/Session.atoms"
 import { serverAnswered } from "@inventory/client/Connection.browser"
 import { memberKey, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
 import { askWhoIsSignedIn, onceBackAs, onceSignedInKnown } from "@inventory/client/Member.runtime"
@@ -42,6 +46,17 @@ const sentForOf = (request: HttpClientRequest.HttpClientRequest): Effect.Effect<
     onSome: (text) => Effect.option(S.decodeEffect(MemberKey)(text))
   })
 
+/** Adds the device zone and this registry's development preview to an outgoing HTTP request. */
+export const withReaderHeaders = (request: HttpClientRequest.HttpClientRequest) =>
+  Effect.map(Effect.serviceOption(AtomRegistry.AtomRegistry), (registry) =>
+    HttpClientRequest.setHeaders(
+      request,
+      browserZoneHeaders(
+        import.meta.env.DEV && O.exists(registry, (one) => one.get(readerLanguage) === readerTags.preview)
+      )
+    )
+  )
+
 /** The request named for the member this page is for, when it has one. */
 const named = (request: HttpClientRequest.HttpClientRequest) =>
   Effect.map(
@@ -65,6 +80,7 @@ const named = (request: HttpClientRequest.HttpClientRequest) =>
 export const ofThisPage = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
   client.pipe(
     HttpClient.mapRequestEffect(named),
+    HttpClient.mapRequestEffect(withReaderHeaders),
     HttpClient.transform((response, request) => {
       const send = Effect.tap(response, (answer) => Effect.sync(() => serverAnswered(answer.status)))
       return Effect.flatMap(send, (answer) =>

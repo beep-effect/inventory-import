@@ -77,7 +77,7 @@ const warningDetail = (reason: AiError.AiError["reason"]): string => {
   return `${reason._tag}: ${reason.message}`
 }
 
-/** One attempt took longer than the policy allows: not retried, worded as "down". */
+/** One attempt took longer than the policy allows: not retried, worded as "Down". */
 class AttemptTimedOut extends S.TaggedError<AttemptTimedOut, { readonly brand: unique symbol }>()(
   "AttemptTimedOut",
   {},
@@ -165,11 +165,11 @@ export const ask = Effect.fnUntraced(
         if (AiError.isAiError(error)) {
           return error.pipe(troubleOf, (trouble) => ModelUnavailable.make(trouble))
         }
-        return ModelUnavailable.make({ trouble: "down", retryable: true })
+        return ModelUnavailable.make({ trouble: "Down", retryable: true })
       }),
       Effect.timeoutOrElse({
         duration: policy.deadline,
-        orElse: () => Effect.fail(ModelUnavailable.make({ trouble: "down", retryable: true }))
+        orElse: () => Effect.fail(ModelUnavailable.make({ trouble: "Down", retryable: true }))
       })
     )
 
@@ -187,7 +187,7 @@ export const ask = Effect.fnUntraced(
       // Totals the provider sent that are not counts are a malformed reply: said as a bad answer, as one that does not
       // fit the caller's schema is (decisions/2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once.md).
       Effect.catchTag("SchemaError", () =>
-        Effect.fail(ModelUnavailable.make({ trouble: "badAnswer", retryable: false }))
+        Effect.fail(ModelUnavailable.make({ trouble: "BadAnswer", retryable: false }))
       )
     )
     return {
@@ -221,7 +221,7 @@ export const ask = Effect.fnUntraced(
         const model = { "gen_ai.request.model": options.model }
         return Effect.all(
           [
-            Meter.put(modelCalls, { ...model, "app.outcome": "ok", "app.ai.fallback": `${answered.fallback}` }, 1),
+            Meter.put(modelCalls, { ...model, "app.outcome": "Ok", "app.ai.fallback": `${answered.fallback}` }, 1),
             Meter.put(modelTokens, { ...model, "gen_ai.token.type": "input" }, answered.usage.inputTokens),
             Meter.put(modelTokens, { ...model, "gen_ai.token.type": "output" }, answered.usage.outputTokens),
             O.match(answered.usage.costMicroUsd, {
@@ -237,7 +237,7 @@ export const ask = Effect.fnUntraced(
           Span.line("Model did not answer", { "gen_ai.request.model": options.model, "error.type": error.trouble }),
           Meter.put(
             modelCalls,
-            { "gen_ai.request.model": options.model, "app.outcome": "refused", "error.type": error.trouble },
+            { "gen_ai.request.model": options.model, "app.outcome": "Refused", "error.type": error.trouble },
             1
           )
         )

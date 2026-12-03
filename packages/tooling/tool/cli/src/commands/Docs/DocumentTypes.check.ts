@@ -1,0 +1,591 @@
+/**
+ * The part of `docs check` that holds each document to the schema of its type (`DocumentFrontmatter`), over the one
+ * corpus the `Corpus` service reads. For every document that names a `type` and is not a reserved `index.md` or
+ * `log.md`:
+ *
+ * - **Its `type` is one of the sixteen** `DocumentTypeName` declares; any other is refused with the sixteen listed.
+ * - **Every key of its frontmatter is one its type declares**; any other is refused with what the type carries and
+ *   what it may carry.
+ * - **Each key the type requires is there, and each key given decodes** with the type's own field schema; a refusal
+ *   names the key's line (the `type` key's for a key that is missing) and says what the key takes, from the `expected`
+ *   annotation of the field's schema, so the words are said once, on the schema.
+ *
+ * The literal sets of a goal's `status` and an exploration's `status` and `stage` are the schemas' (`GoalStatus`,
+ * `ExplorationStatus`, `ExplorationStage`): the schema is the one source of the words, and the README of each folder,
+ * which names them in backticks after the key for a person, is held to agree with it, read from the tree when the
+ * graph holds it. A document with no frontmatter, a block that is no mapping, or no `type` is the corpus part's and
+ * the OKF part's to refuse, before this part runs; it is not read here.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
+import { pipe } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
+import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Document, DocumentGraph } from "./Corpus.schema.ts"
+import { CorpusFolder, FileLine, Frontmatter, RootPath } from "./Corpus.schema.ts"
+import { Corpus } from "./Corpus.service.ts"
+import { DocumentFrontmatter, DocumentTypeName, isTermFile } from "./DocumentType.schema.ts"
+import { ExplorationStage, ExplorationStatus, GoalStatus, choicesSaid } from "./FrontmatterValue.schema.ts"
+import { ReservedName } from "./Okf.check.ts"
+
+const $I = $RepoCliId.create("commands/Docs/DocumentTypes.check")
+
+const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from the repository's root" }))
+const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted from 1 at the top of the file" }))
+const typeKey = DocumentTypeName.pipe(S.annotateKey({ description: "The document's type" }))
+const frontmatterKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The frontmatter key" }))
+
+/**
+ * A folder whose README names, for a person, the words a key of its packets' frontmatter takes.
+ *
+ * @category schemas
+ */
+export const ReadmeFolder = CorpusFolder.pick(["goals", "explorations"]).pipe(
+  $I.annoteSchema("ReadmeFolder", { description: "A folder whose README names the words a key takes" })
+)
+
+/** The decoded value of `ReadmeFolder`. */
+export type ReadmeFolder = typeof ReadmeFolder.Type
+
+/** The encoded value of `ReadmeFolder`, written out. */
+export declare namespace ReadmeFolder {
+  export type Encoded = "goals" | "explorations"
+}
+
+/**
+ * A key whose words a README names: a packet's `status`, an exploration's `stage`.
+ *
+ * @category schemas
+ */
+// literal-case: names of Markdown frontmatter fields
+export const ReadmeKey = LiteralKit(["status", "stage"]).pipe(
+  $I.annoteSchema("ReadmeKey", { description: "A key whose words a folder's README names" })
+)
+
+/** The decoded value of `ReadmeKey`. */
+export type ReadmeKey = typeof ReadmeKey.Type
+
+/** The encoded value of `ReadmeKey`, written out. */
+export declare namespace ReadmeKey {
+  export type Encoded = "status" | "stage"
+}
+
+/**
+ * How many documents of one type were held.
+ *
+ * @category schemas
+ */
+export class TypeHeld extends S.Opaque<TypeHeld, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: typeKey,
+    documents: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+      S.annotateKey({ description: "How many documents of it were held" })
+    )
+  }).pipe($I.annoteSchema("TypeHeld", { description: "How many documents of one type were held" }))
+) {}
+
+/** The encoded value of `TypeHeld`, written out. */
+export declare namespace TypeHeld {
+  export interface Encoded {
+    readonly type: DocumentTypeName.Encoded
+    readonly documents: number
+  }
+}
+
+/**
+ * What `docs check` finds against the schemas of the document types: a type no schema declares, a key the type does
+ * not declare, a key it requires missing, a value of the wrong shape, a README whose words for a key differ from the
+ * schema's, or that every document holds.
+ *
+ * @category schemas
+ */
+export const TypeFinding = S.TaggedUnion({
+  UnknownType: {
+    file: fileKey,
+    line: lineKey,
+    written: S.NonEmptyString.pipe(S.annotateKey({ description: "The `type` the document gives" }))
+  },
+  TermDefinition: { file: fileKey, line: lineKey },
+  MisplacedTerm: { file: fileKey, line: lineKey },
+  UndeclaredKey: {
+    file: fileKey,
+    line: lineKey,
+    type: typeKey,
+    key: S.String.pipe(S.annotateKey({ description: "The undeclared YAML key" })),
+    carries: S.NonEmptyArray(S.NonEmptyString).pipe(S.annotateKey({ description: "The keys the type requires" })),
+    may: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "The keys the type allows beside them" }))
+  },
+  MissingKey: {
+    file: fileKey,
+    line: lineKey,
+    type: typeKey,
+    key: frontmatterKey,
+    expected: S.NonEmptyString.pipe(S.annotateKey({ description: "What the key takes, said" }))
+  },
+  WrongShape: {
+    file: fileKey,
+    line: lineKey,
+    type: typeKey,
+    key: frontmatterKey,
+    written: S.NonEmptyString.pipe(S.annotateKey({ description: "The value the document gives, said" })),
+    expected: S.NonEmptyString.pipe(S.annotateKey({ description: "What the key takes, said" }))
+  },
+  ReadmeWords: {
+    folder: ReadmeFolder.pipe(S.annotateKey({ description: "The folder whose README names the words" })),
+    key: ReadmeKey.pipe(S.annotateKey({ description: "The key the words are for" })),
+    type: typeKey,
+    named: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "The words the README names, in its order" })),
+    declared: S.NonEmptyArray(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The words the type's schema declares" })
+    )
+  },
+  Held: {
+    types: S.Array(TypeHeld).pipe(S.annotateKey({ description: "Each of the sixteen types, with its documents" }))
+  }
+}).pipe(
+  $I.annoteSchema("TypeFinding", {
+    description: "A document refused against the schema of its type, a README that disagrees with one, or all held"
+  })
+)
+
+/** The decoded value of `TypeFinding`. */
+export type TypeFinding = typeof TypeFinding.Type
+
+/** `TypeFinding` and each case, written out. */
+export declare namespace TypeFinding {
+  export type UnknownType = Extract<TypeFinding, { readonly _tag: "UnknownType" }>
+  export namespace UnknownType {
+    export interface Encoded {
+      readonly _tag: "UnknownType"
+      readonly file: string
+      readonly line: number
+      readonly written: string
+    }
+  }
+  export type TermDefinition = Extract<TypeFinding, { readonly _tag: "TermDefinition" }>
+  export namespace TermDefinition {
+    export interface Encoded {
+      readonly _tag: "TermDefinition"
+      readonly file: string
+      readonly line: number
+    }
+  }
+  export type MisplacedTerm = Extract<TypeFinding, { readonly _tag: "MisplacedTerm" }>
+  export namespace MisplacedTerm {
+    export interface Encoded {
+      readonly _tag: "MisplacedTerm"
+      readonly file: string
+      readonly line: number
+    }
+  }
+  export type UndeclaredKey = Extract<TypeFinding, { readonly _tag: "UndeclaredKey" }>
+  export namespace UndeclaredKey {
+    export interface Encoded {
+      readonly _tag: "UndeclaredKey"
+      readonly file: string
+      readonly line: number
+      readonly type: DocumentTypeName.Encoded
+      readonly key: string
+      readonly carries: readonly [string, ...ReadonlyArray<string>]
+      readonly may: ReadonlyArray<string>
+    }
+  }
+  export type MissingKey = Extract<TypeFinding, { readonly _tag: "MissingKey" }>
+  export namespace MissingKey {
+    export interface Encoded {
+      readonly _tag: "MissingKey"
+      readonly file: string
+      readonly line: number
+      readonly type: DocumentTypeName.Encoded
+      readonly key: string
+      readonly expected: string
+    }
+  }
+  export type WrongShape = Extract<TypeFinding, { readonly _tag: "WrongShape" }>
+  export namespace WrongShape {
+    export interface Encoded {
+      readonly _tag: "WrongShape"
+      readonly file: string
+      readonly line: number
+      readonly type: DocumentTypeName.Encoded
+      readonly key: string
+      readonly written: string
+      readonly expected: string
+    }
+  }
+  export type ReadmeWords = Extract<TypeFinding, { readonly _tag: "ReadmeWords" }>
+  export namespace ReadmeWords {
+    export interface Encoded {
+      readonly _tag: "ReadmeWords"
+      readonly folder: ReadmeFolder.Encoded
+      readonly key: ReadmeKey.Encoded
+      readonly type: DocumentTypeName.Encoded
+      readonly named: ReadonlyArray<string>
+      readonly declared: readonly [string, ...ReadonlyArray<string>]
+    }
+  }
+  export type Held = Extract<TypeFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly types: ReadonlyArray<TypeHeld.Encoded>
+    }
+  }
+  export type Encoded =
+    | TermDefinition.Encoded
+    | MisplacedTerm.Encoded
+    | UnknownType.Encoded
+    | UndeclaredKey.Encoded
+    | MissingKey.Encoded
+    | WrongShape.Encoded
+    | ReadmeWords.Encoded
+    | Held.Encoded
+}
+
+const fail = (text: string): Line => err(`docs:check FAIL  ${text}`)
+
+/** Names in a sentence: `a`, `a and b`, `a, b and c`. */
+const said = (names: A.NonEmptyReadonlyArray<string>): string =>
+  names.length === 1 ? A.headNonEmpty(names) : `${A.join(A.initNonEmpty(names), ", ")} and ${A.lastNonEmpty(names)}`
+
+/** A type with its article: "a Goal", "an Exploration". */
+const aType = (type: DocumentTypeName): string => `${/^[AEIOU]/.test(type) ? "an" : "a"} ${type}`
+
+/** Each key in backticks. */
+const ticked = (keys: A.NonEmptyReadonlyArray<string>): A.NonEmptyReadonlyArray<string> =>
+  A.map(keys, (key) => `\`${key}\``)
+
+/**
+ * The line each finding prints: a refusal to standard error, the count to standard output.
+ *
+ * @category rendering
+ */
+export const typeSentence: (finding: TypeFinding) => Line = TypeFinding.match({
+  TermDefinition: ({ file, line }) =>
+    fail(`${file}:${line} must carry exactly one of \`description\` and \`vocabulary\`.`),
+  MisplacedTerm: ({ file, line }) =>
+    fail(`${file}:${line} declares a Term. Give it an address of the form docs/terms/<slug>.md.`),
+  UnknownType: ({ file, line, written }) =>
+    fail(
+      `${file}:${line} gives \`type\` "${written}", which no schema declares. A document's type is one of\n` +
+        `    ${choicesSaid(DocumentTypeName.literals)}; a new one needs its schema and the owner's word (docs/laws.md).`
+    ),
+  UndeclaredKey: ({ file, line, type, key, carries, may }) =>
+    fail(
+      `${file}:${line} gives ${aType(type)} the key \`${key || '""'}\`, which the type does not declare: ${aType(type)} carries\n` +
+        `    ${said(ticked(carries))}${A.isReadonlyArrayNonEmpty(may) ? ` and may carry ${choicesSaid(ticked(may))}` : ", and nothing else"}; take \`${key || '""'}\` out, or spell it as one of those (docs/laws.md).`
+    ),
+  MissingKey: ({ file, line, type, key, expected }) =>
+    fail(
+      `${file}:${line} is ${aType(type)} with no \`${key}\`, which every ${type} carries: give it, ${expected}\n` +
+        "    (docs/laws.md)."
+    ),
+  WrongShape: ({ file, line, type, key, written, expected }) =>
+    fail(
+      `${file}:${line} gives \`${key}\` ${written}, which ${aType(type)} does not take: its \`${key}\` is\n` +
+        `    ${expected} (docs/laws.md).`
+    ),
+  ReadmeWords: ({ folder, key, type, named, declared }) =>
+    fail(
+      `${folder}/README.md names ${A.isReadonlyArrayNonEmpty(named) ? choicesSaid(named) : "no word"} for \`${key}\`, and the schema of ${aType(type)}\n` +
+        `    declares ${choicesSaid(declared)}: the schema is the one source, so write its words in backticks after\n` +
+        `    \`${key}\`, as "\`${key}\` (${choicesSaid(ticked(declared))})" (docs/laws.md).`
+    ),
+  Held: ({ types }) =>
+    out(
+      `docs:check OK  ${A.reduce(types, 0, (sum, held) => sum + held.documents)} documents held to the schema of their type: ${A.join(
+        A.map(types, ({ type, documents }) => `${documents} ${type}`),
+        ", "
+      )}`
+    )
+})
+
+/** A value YAML gave, said for a refusal: nothing for null or empty text, text in quotes, and what anything else is. */
+const valueSaid = (value: unknown): string =>
+  P.isNullish(value) || (P.isString(value) && Str.isEmpty(value))
+    ? "nothing"
+    : P.isString(value)
+      ? `"${value}"`
+      : P.isNumber(value)
+        ? `${value} (a number)`
+        : P.isBoolean(value)
+          ? `${value} (true or false)`
+          : A.isArray(value)
+            ? "a list"
+            : "a mapping"
+
+/** What a field of a type's schema says of itself: whether it is required, and what it takes. */
+const fieldOf = (field: S.Top): { readonly required: boolean; readonly expected: string } => {
+  const encoded = S.toEncoded(field).ast
+  return {
+    required: !SchemaAST.isOptional(encoded),
+    expected: O.getOrElse(O.fromNullishOr(SchemaAST.resolveAt<string>("expected")(encoded)), () => "as its schema says")
+  }
+}
+
+/**
+ * The keys a type declares besides `type`, each with whether it is required and what it takes, in the order the schema
+ * writes them.
+ *
+ * @category rules
+ */
+export const keysOf = (
+  type: DocumentTypeName
+): ReadonlyArray<{
+  readonly key: string
+  readonly field: S.Codec<unknown, unknown>
+  readonly required: boolean
+  readonly expected: string
+}> =>
+  A.filterMap(R.toEntries<string, S.Codec<unknown, unknown>>(DocumentFrontmatter.cases[type].fields), ([key, field]) =>
+    key === "type" ? Result.failVoid : Result.succeed({ key, field, ...fieldOf(field) })
+  )
+
+/** Whether one key's value, or its absence, decodes with the type's field schema for it. */
+const decodesKey = (input: {
+  readonly key: string
+  readonly field: S.Codec<unknown, unknown>
+  readonly given: O.Option<unknown>
+}): boolean =>
+  input.given.pipe(
+    O.match({ onNone: R.empty, onSome: (value) => R.singleton(input.key, value) }),
+    S.decodeOption(S.Struct(R.singleton(input.key, input.field))),
+    O.isSome
+  )
+
+/** The refusals of one document's frontmatter against its type's schema. */
+const documentFindings = (input: {
+  readonly file: string
+  readonly written: string
+  readonly fields: { readonly [key: string]: unknown }
+  readonly keys: { readonly [key: string]: number }
+}): ReadonlyArray<TypeFinding> => {
+  const { file, written, fields, keys } = input
+  const lineOf = (key: string): number => O.getOrElse(R.get(keys, key), () => 1)
+  return O.match(S.decodeUnknownOption(DocumentTypeName)(written), {
+    onNone: () => [TypeFinding.cases.UnknownType.make({ file, line: lineOf("type"), written })],
+    onSome: (type) => {
+      if (type === "Term" && !isTermFile(file))
+        return [TypeFinding.cases.MisplacedTerm.make({ file, line: lineOf("type") })]
+      if (O.isSome(S.decodeUnknownOption(DocumentFrontmatter.cases[type])(fields))) return []
+      const declared = keysOf(type)
+      const carries = A.prepend(
+        A.map(
+          A.filter(declared, (key) => key.required),
+          (key) => key.key
+        ),
+        "type"
+      )
+      const may = A.map(
+        A.filter(declared, (key) => !key.required),
+        (key) => key.key
+      )
+      const names = HashSet.fromIterable(
+        A.prepend(
+          A.map(declared, (key) => key.key),
+          "type"
+        )
+      )
+      const undeclared = A.filterMap(
+        A.sort(
+          R.keys(keys),
+          Order.mapInput(Order.Number, (key: string) => lineOf(key))
+        ),
+        (key) =>
+          HashSet.has(names, key)
+            ? Result.failVoid
+            : Result.succeed(TypeFinding.cases.UndeclaredKey.make({ file, line: lineOf(key), type, key, carries, may }))
+      )
+      const shapes = A.filterMap(declared, ({ key, field, expected }) => {
+        const given = R.get(fields, key)
+        if (decodesKey({ key, field, given })) return Result.failVoid
+        return Result.succeed(
+          O.match(given, {
+            onNone: (): TypeFinding =>
+              TypeFinding.cases.MissingKey.make({ file, line: lineOf("type"), type, key, expected }),
+            onSome: (value): TypeFinding =>
+              TypeFinding.cases.WrongShape.make({
+                file,
+                line: lineOf(key),
+                type,
+                key,
+                written: valueSaid(value),
+                expected
+              })
+          })
+        )
+      })
+      const findings = A.appendAll(undeclared, shapes)
+      return type === "Term" && R.has(fields, "description") === R.has(fields, "vocabulary")
+        ? A.append(
+            findings,
+            TypeFinding.cases.TermDefinition.make({
+              file,
+              line: lineOf(R.has(fields, "vocabulary") ? "vocabulary" : "type")
+            })
+          )
+        : findings
+    }
+  })
+}
+
+/** A document held here: its frontmatter a mapping that names a type, and its file not reserved. */
+const heldOf = (
+  document: Document
+): O.Option<{
+  readonly file: string
+  readonly written: string
+  readonly fields: { readonly [key: string]: unknown }
+  readonly keys: { readonly [key: string]: number }
+}> =>
+  S.is(ReservedName)(A.lastNonEmpty(Str.split("/")(document.path)))
+    ? O.none()
+    : Frontmatter.match(document.frontmatter, {
+        Mapping: ({ fields, keys }) =>
+          O.map(document.type, (written) => ({ file: document.path, written, fields, keys })),
+        Absent: () => O.none(),
+        NotMapping: () => O.none(),
+        Unparsed: () => O.none()
+      })
+
+/**
+ * Each folder's README, the key its words are for, the type whose schema declares them, and the words declared.
+ *
+ * @category rules
+ */
+export const readmeKeys: ReadonlyArray<{
+  readonly folder: ReadmeFolder
+  readonly key: ReadmeKey
+  readonly type: DocumentTypeName
+  readonly declared: A.NonEmptyReadonlyArray<string>
+}> = [
+  { folder: "goals", key: "status", type: "Goal", declared: GoalStatus.literals },
+  { folder: "explorations", key: "status", type: "Exploration", declared: ExplorationStatus.literals },
+  { folder: "explorations", key: "stage", type: "Exploration", declared: ExplorationStage.literals }
+]
+
+/**
+ * The words a README names for a key: those in backticks between `` `<key>` ( `` and the bracket that closes them,
+ * over as many lines as they take.
+ *
+ * @example wordsNamed({ readme: "`status` (`active` or `done`)", key: "status" }) // ["active", "done"]
+ * @category rules
+ */
+export const wordsNamed = (input: { readonly readme: string; readonly key: ReadmeKey }): ReadonlyArray<string> =>
+  A.flatMap(A.fromNullishOr(new RegExp(`\`${input.key}\` \\(([^)]*)\\)`).exec(input.readme)?.[1]), (words) =>
+    A.filterMap(A.fromIterable(Str.matchAll(/`([^`]+)`/g)(words)), (match) =>
+      Result.fromNullishOr(match[1], () => match)
+    )
+  )
+
+/**
+ * The corpus held to the schemas of its types: each refusal in the order of the documents' paths, each key in the order
+ * of its line, then each README whose words disagree with a schema's; when nothing is refused, how many documents of
+ * each of the sixteen types were held. `readmes` gives the text of each folder's README the graph holds.
+ *
+ * @category rules
+ */
+export const typeFindings = (input: {
+  readonly graph: DocumentGraph
+  readonly readmes: HashMap.HashMap<ReadmeFolder, string>
+  readonly goalLists?: HashSet.HashSet<string>
+  readonly inherited?: HashSet.HashSet<string>
+}): ReadonlyArray<TypeFinding> => {
+  const held = A.getSomes(
+    A.map(
+      A.sort(
+        HashMap.toValues(input.graph.documents),
+        Order.mapInput(Order.String, (document: Document) => document.path)
+      ),
+      heldOf
+    )
+  )
+  const inherited = input.inherited ?? HashSet.empty<string>()
+  const refused = A.filter(
+    A.flatMap(held, documentFindings),
+    (finding) =>
+      !TypeFinding.guards.UndeclaredKey(finding) ||
+      !(
+        (finding.key === "from" && HashSet.has(inherited, finding.file)) ||
+        (finding.key === "goals" && input.goalLists !== undefined && HashSet.has(input.goalLists, finding.file))
+      )
+  )
+  const readme = A.filterMap(readmeKeys, ({ folder, key, type, declared }) =>
+    O.match(HashMap.get(input.readmes, folder), {
+      onNone: () =>
+        A.some(held, (doc) => doc.written === type)
+          ? Result.succeed(TypeFinding.cases.ReadmeWords.make({ folder, key, type, named: [], declared }))
+          : Result.failVoid,
+      onSome: (text) => {
+        const named = A.filter(wordsNamed({ readme: text, key }), Str.isNonEmpty)
+        return Eq.equals(HashSet.fromIterable(named), HashSet.fromIterable(declared))
+          ? Result.failVoid
+          : Result.succeed(TypeFinding.cases.ReadmeWords.make({ folder, key, type, named, declared }))
+      }
+    })
+  )
+  const all = A.appendAll(refused, readme)
+  if (A.isReadonlyArrayNonEmpty(all)) return all
+  const counts = pipe(
+    A.groupBy(held, (document) => document.written),
+    R.map(A.length)
+  )
+  return [
+    TypeFinding.cases.Held.make({
+      types: A.map(DocumentTypeName.literals, (type) =>
+        TypeHeld.make({ type, documents: O.getOrElse(R.get(counts, type), () => 0) })
+      )
+    })
+  ]
+}
+
+/**
+ * Reads the corpus and holds each document to the schema of its type. The README of each folder whose words a schema
+ * declares is read from the tree when the graph holds it, since the graph keeps no document's text; one that cannot be
+ * read names no word.
+ *
+ * @category rules
+ */
+export const typesCheck = Effect.fn("DocumentTypes.check")(function* (exceptions?: {
+  readonly origins: HashSet.HashSet<string>
+  readonly goalLists: HashSet.HashSet<string>
+}): Effect.fn.Return<ReadonlyArray<TypeFinding>, RepoError, Corpus | Repo> {
+  const corpus = yield* Corpus
+  const repo = yield* Repo
+  const graph = yield* corpus.graph
+  const readmes = yield* Effect.forEach(
+    A.filter(ReadmeFolder.literals, (folder) => HashMap.has(graph.documents, `${folder}/README.md`)),
+    (folder) =>
+      Effect.map(
+        repo.text(repo.join(repo.root, folder, "README.md")).pipe(Effect.orElseSucceed(() => "")),
+        (text) => [folder, text] as const
+      ),
+    { concurrency: 2 }
+  )
+  return typeFindings({
+    graph,
+    readmes: HashMap.fromIterable(readmes),
+    inherited: exceptions?.origins ?? HashSet.empty<string>(),
+    goalLists: exceptions?.goalLists ?? HashSet.empty<string>()
+  })
+})

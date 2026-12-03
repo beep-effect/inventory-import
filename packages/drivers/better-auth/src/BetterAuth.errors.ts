@@ -8,18 +8,16 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $BetterAuthId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { minimumSecretLength } from "./internal/signingSecret.ts"
-
-const $I = $BetterAuthId.create("BetterAuthError")
 
 /**
  * Which call into Better Auth failed: starting it, answering an /api/auth request, or looking a session up.
  *
  * @category schemas
  */
-export const BetterAuthOperation = LiteralKit(["start", "handle", "session"]).pipe(
-  $I.annoteSchema("BetterAuthOperation", {
+export const BetterAuthOperation = LiteralKit(["Start", "Handle", "Session"]).pipe(
+  $I.annotate("BetterAuthOperation", {
     description:
       "Starting Better Auth (its database adapter and plugins), answering an /api/auth request, or looking a session up"
   })
@@ -38,17 +36,17 @@ export type BetterAuthOperation = typeof BetterAuthOperation.Type
  * @category models
  */
 export declare namespace BetterAuthOperation {
-  export type Encoded = "start" | "handle" | "session"
+  export type Encoded = "Start" | "Handle" | "Session"
 }
 
 /**
- * What is wrong with the sign-in secret in production: not set, or shorter than 32 characters.
+ * What is wrong with the sign-in secret in production: not set, or shorter than the signing minimum.
  *
  * @category schemas
  */
-export const BetterAuthConfigProblem = LiteralKit(["missingSecret", "shortSecret"]).pipe(
-  $I.annoteSchema("BetterAuthConfigProblem", {
-    description: `The secret is not set, or is shorter than ${minimumSecretLength} characters`
+export const BetterAuthConfigProblem = LiteralKit(["MissingSecret", "ShortSecret"]).pipe(
+  $I.annotate("BetterAuthConfigProblem", {
+    description: "The signing secret is missing or shorter than the required minimum length"
   })
 )
 
@@ -65,7 +63,7 @@ export type BetterAuthConfigProblem = typeof BetterAuthConfigProblem.Type
  * @category models
  */
 export declare namespace BetterAuthConfigProblem {
-  export type Encoded = "missingSecret" | "shortSecret"
+  export type Encoded = "MissingSecret" | "ShortSecret"
 }
 
 /**
@@ -75,7 +73,7 @@ export declare namespace BetterAuthConfigProblem {
  * @category errors
  */
 export class BetterAuthError extends S.TaggedError<BetterAuthError, { readonly brand: unique symbol }>(
-  $I`BetterAuthError`
+  $I.id("BetterAuthError")
 )(
   "BetterAuthError",
   {
@@ -89,7 +87,7 @@ export class BetterAuthError extends S.TaggedError<BetterAuthError, { readonly b
       S.annotateKey({ description: "What Better Auth threw or rejected with" })
     )
   },
-  $I.annoteError<BetterAuthError>("BetterAuthError", { description: "A call into Better Auth failed" })
+  { description: "A call into Better Auth failed" }
 ) {}
 
 /**
@@ -106,13 +104,13 @@ export declare namespace BetterAuthError {
 }
 
 /**
- * The settings cannot sign sessions safely: in production the secret is missing or shorter than 32 characters.
+ * The settings cannot sign sessions safely: in production the secret is missing or shorter than the signing minimum.
  * Sessions signed with a guessable key could be forged, so the service does not start.
  *
  * @category errors
  */
 export class BetterAuthConfigError extends S.TaggedError<BetterAuthConfigError, { readonly brand: unique symbol }>(
-  $I`BetterAuthConfigError`
+  $I.id("BetterAuthConfigError")
 )(
   "BetterAuthConfigError",
   {
@@ -120,16 +118,16 @@ export class BetterAuthConfigError extends S.TaggedError<BetterAuthConfigError, 
       S.annotateKey({ description: `The secret is not set, or is shorter than ${minimumSecretLength} characters` })
     )
   },
-  $I.annoteError<BetterAuthConfigError>("BetterAuthConfigError", {
+  {
     description: "The sign-in secret is missing or too short in production"
-  })
+  }
 ) {
   /** What is wrong and how to fix it, in one sentence for whoever deploys. */
   override get message(): string {
     return (
       `BETTER_AUTH_SECRET is ${BetterAuthConfigProblem.match(this.problem, {
-        missingSecret: () => "not set",
-        shortSecret: () => `shorter than ${minimumSecretLength} characters`
+        MissingSecret: () => "not set",
+        ShortSecret: () => `shorter than ${minimumSecretLength} characters`
       })}. ` + "Set it with `wrangler secret put BETTER_AUTH_SECRET` (a value from `openssl rand -base64 32`)."
     )
   }
@@ -156,13 +154,13 @@ export declare namespace BetterAuthConfigError {
  * @category errors
  */
 export class BetterAuthInvariant extends S.TaggedError<BetterAuthInvariant, { readonly brand: unique symbol }>(
-  $I`BetterAuthInvariant`
+  $I.id("BetterAuthInvariant")
 )(
   "BetterAuthInvariant",
   { message: S.String.pipe(S.annotateKey({ description: "What the driver relied on that did not hold" })) },
-  $I.annoteError<BetterAuthInvariant>("BetterAuthInvariant", {
+  {
     description: "Something the Better Auth driver relies on did not hold: a defect"
-  })
+  }
 ) {}
 
 /**

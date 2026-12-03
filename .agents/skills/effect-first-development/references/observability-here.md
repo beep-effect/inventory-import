@@ -1,5 +1,7 @@
 # Observability in this repository
 
+A package not yet swept still uses the old composer.
+
 How failures, logs and telemetry are written here, on top of the copied skill. The rules, each with its check, are in
 `docs/standards/errors.md` and `docs/standards/config-and-logs.md`; this file is the how-to. Its failure half is
 whole, as `goals/failures-said` built it and read against the code on 2026-11-29; `goals/rich-telemetry` adds the
@@ -135,9 +137,9 @@ import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 
 // Declared once, at the top of the module: `screenOf` is keyed by this Effect, so one made on every draw would fetch
 // again on every draw.
-const matchStep = loadChunk(() => import("./MatchStep.screen.tsx")).pipe(Effect.map((m) => m.MatchStep))
+const matchStep = loadChunk(() => import("../Match/MatchStep.screen.tsx")).pipe(Effect.map((m) => m.MatchStep))
 // Fetched ahead: a chunk that does not load is logged at Debug, never an unhandled rejection.
-prefetchChunk(() => import("./ReviewStep.screen.tsx"))
+prefetchChunk(() => import("../Review/ReviewStep.screen.tsx"))
 
 // Drawn inside a Suspense as React.lazy is; where its chunk did not load, NewerVersion stands in its place. Where one
 // slot draws one screen or another, each LazyScreen there takes a `key` of its own, so a switch starts afresh.
@@ -159,10 +161,10 @@ Info for the rest. `ErrorReporter.severity` is a key Effect reads off the error
 (`node_modules/effect/src/ErrorReporter.ts`); on an `S.TaggedError` it is a getter.
 
 ```ts
-export class LastAdmin extends S.TaggedError<LastAdmin, { readonly brand: unique symbol }>($I`LastAdmin`)(
+export class LastAdmin extends S.TaggedError<LastAdmin, { readonly brand: unique symbol }>($I.id("LastAdmin"))(
   "LastAdmin",
   { reason: Sentence },
-  $I.annoteError<LastAdmin>("LastAdmin", { description: "…", httpApiStatus: 409 })
+  { description: "…", httpApiStatus: 409 }
 ) {
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
@@ -371,8 +373,8 @@ export const commit = Effect.fn("Imports.commit")(
   text, a file's name, an error's message, a name or an email.
 - `Span.before` builds its record when the function is called: fine for a count over a plan, not inside a loop over
   rows.
-- `Span.outcome` writes `ok`, `refused`, `defect` or `interrupted`. **Where it sits decides the word**: after
-  `Effect.orDie` a typed failure reads `defect`, which is what the caller gets; before it, `refused`. Put it last.
+- `Span.outcome` writes `Ok`, `Refused`, `Defect` or `Interrupted`. **Where it sits decides the word**: after
+  `Effect.orDie` a typed failure reads `Defect`, which is what the caller gets; before it, `Refused`. Put it last.
 - `error.type` is the failure's name (the last part of a class identifier) or `"defect"`. The span's status stays
   as Effect sets it: Error for a refusal and for a defect alike, which is why charts filter on `app.outcome`.
 - A metric label comes from `MetricLabel`, the subset of keys with bounded values. An organization, import or

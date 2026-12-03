@@ -52,7 +52,7 @@ export declare namespace SessionKey {
 }
 
 /**
- * A run's settings. Each one the harness did not record is "unknown", and decoding refuses a missing one: none has a
+ * A run's settings. Each one the harness did not record is "Unknown", and decoding refuses a missing one: none has a
  * default.
  *
  * @category models
@@ -93,6 +93,7 @@ const evidence = S.NonEmptyArray(Sha256).pipe(S.annotateKey({ description: "The 
  *
  * @category models
  */
+// literal-case: each kind names its Witness table
 export const WitnessTable = LiteralKit([
   "session",
   "turn",
@@ -145,7 +146,7 @@ export declare namespace WitnessSession {
   }
 }
 
-const Role = LiteralKit(["person", "agent", "system"]).pipe(
+const Role = LiteralKit(["Person", "Agent", "System"]).pipe(
   $I.annoteSchema("Role", { description: "Who spoke in a turn" })
 )
 
@@ -172,7 +173,7 @@ export declare namespace WitnessTurn {
     readonly kind: "turn"
     readonly session: SessionKey.Encoded
     readonly turn: number
-    readonly role: "person" | "agent" | "system"
+    readonly role: "Person" | "Agent" | "System"
     readonly at: string
     readonly parsedBy: string
     readonly evidence: A.NonEmptyReadonlyArray<string>
@@ -396,7 +397,9 @@ export class WitnessUnread extends S.Opaque<WitnessUnread, { readonly brand: uni
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The file, relative to its source's root" })),
     reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why the parser could not read it" })),
     parsedBy,
-    evidence
+    evidence: S.Array(Sha256).pipe(
+      S.annotateKey({ description: "Available evidence digests, empty when the file itself could not be read" })
+    )
   }).pipe($I.annoteSchema("WitnessUnread", { description: "A captured file no parser could read" }))
 ) {}
 
@@ -408,7 +411,7 @@ export declare namespace WitnessUnread {
     readonly file: string
     readonly reason: string
     readonly parsedBy: string
-    readonly evidence: A.NonEmptyReadonlyArray<string>
+    readonly evidence: ReadonlyArray<string>
   }
 }
 

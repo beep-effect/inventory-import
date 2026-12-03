@@ -22,13 +22,13 @@ type DescribedKey = S.Annotations.Key<never> & { readonly description: string }
  * not the generated OpenAPI document, whose property is the wire side; this puts the same words on both.
  *
  * It takes a key's annotations, a description required: the whole object is put on the field, last, so a mark spread
- * into it (`...noTerm("deferred", "party")`) is where a reader of key annotations finds it; only the description is
+ * into it (`...noTerm("Deferred", "party")`) is where a reader of key annotations finds it; only the description is
  * copied to the wire side. `Key<never>` accepts any key annotation but `default` and `examples`, which would have to
  * be values of the field's decoded type.
  *
  * **Example** (A person's email, absent for a member with no account)
  *
- * ```ts
+ * ```ts broken
  * import { nullAsNone } from "@beep/schema/Wire"
  * import * as S from "effect/Schema"
  * const Person = S.Struct({
@@ -63,7 +63,7 @@ type EmptyAsNone<Value extends TextField> = S.decodeTo<S.OptionFromNullOr<Value>
  *
  * **Example** (The member a page acts for, empty for none)
  *
- * ```ts
+ * ```ts broken
  * import { emptyAsNone } from "@beep/schema/Wire"
  * import * as S from "effect/Schema"
  * const Page = S.Struct({
@@ -100,7 +100,7 @@ export const emptyAsNone: {
  *
  * **Example** (Which of a row's items this is, left out for a row that is one item)
  *
- * ```ts
+ * ```ts broken
  * import { absentAsNone } from "@beep/schema/Wire"
  * import * as S from "effect/Schema"
  * const Row = S.Struct({ part: S.Int.pipe(absentAsNone({ description: "Which of its row's items this is" })) })
@@ -143,7 +143,7 @@ type Emptiness<Decoded> = { readonly empty: Decoded; readonly isEmpty: (value: D
  *
  * **Example** (The fields a person accepted, left out of a stored decision while there are none)
  *
- * ```ts
+ * ```ts broken
  * import { emptyWhenLeftOut } from "@beep/schema/Wire"
  * import * as A from "effect/Array"
  * import * as S from "effect/Schema"

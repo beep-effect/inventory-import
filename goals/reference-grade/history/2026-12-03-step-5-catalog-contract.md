@@ -2,7 +2,6 @@
 type: History
 title: "Step 5, catalog-contract's unchecked ledger emptied"
 description: How catalog-contract's two unchecked places took their checks back in step 5 of reference-grade, and why neither refuses anything new.
-from: goals/reference-grade
 ---
 
 # Step 5: catalog/contract, 2026-12-03

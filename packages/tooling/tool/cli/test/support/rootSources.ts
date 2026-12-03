@@ -55,9 +55,9 @@ export const keptNoticesSource = "packages/catalog/web/src/Notices/KeptNotices.c
  * of it by name. The Notices module read it so until its shapes moved to `Draft/values/` (goals/ui-grammar, step 12).
  */
 export const draftWholeReaders = [
-  "packages/catalog/web/src/Draft/DraftHolds.rules.ts",
-  "packages/catalog/web/src/Draft/DraftParts.rules.ts",
-  "packages/catalog/web/src/Draft/DraftSaves.rules.ts"
+  "packages/catalog/web/src/Draft/Draft.atoms.ts",
+  "packages/catalog/web/src/Review/ReviewBody.component.tsx",
+  "packages/catalog/web/src/Review/ReviewDraft.atoms.ts"
 ] as const
 
 /** Workspace manifests read when the CLI resolves the real checkout's CI subjects and dependency graph. */

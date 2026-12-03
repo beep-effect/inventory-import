@@ -1,5 +1,5 @@
 ---
-type: Integration Guide
+type: Guide
 title: Sign-in
 description: How sign-in, sessions, organizations and roles are wired (Better Auth on D1), how development opens signed in, the People page, its settings, how it stays fast, how to change the schema, and what is not done.
 tags: [security, cloudflare]
@@ -92,7 +92,7 @@ are in `.dev.vars.example`.
 | --- | --- | --- |
 | Password hashing | scrypt, Better Auth's default; in workerd it runs on `node:crypto` (`nodejs_compat`) | no hashing code of ours |
 | Password length | 12 to 128 | test "refuses a short password" |
-| Session cookie | `inventory.session_token`, HttpOnly, SameSite=Lax, Path=/, 7 days; production: `__Secure-` prefix and Secure | tests check HttpOnly and SameSite, and a production build's `__Secure-` and Secure; `curl -I` on `bun run preview` |
+| Session cookie | `inventory.session_token`, HttpOnly, SameSite=Lax, Path=/, 7 days; production: `__Secure-` prefix and Secure | tests check HttpOnly and SameSite, and a production build's `__Secure-` and Secure; `curl -I` on `bun run start` |
 | Session expiry | 7 days, extended once a day while used; no cookie cache, so sign-out applies at once in every tab | test "signs out, and the session ends at once" |
 | CSRF and origins | our cross-site check first (`RequestSource.allows` from `@inventory/kernel/SameOrigin`, as on the API), then Better Auth's origin, callback and Fetch Metadata checks, on even under test (`disableOriginCheck: false`); trusted origins from `BETTER_AUTH_URL` | test "refuses sign-in and sign-out sent from another site, and a foreign callback address" |
 | Rate limits | stored in D1 (`rateLimit` table; Workers keep no memory between isolates), per address from `cf-connecting-ip`: sign-in 10 a minute, sign-up 5 a minute, the rest 100 a minute | test "limits sign-in attempts" (the 11th is 429) |
@@ -101,7 +101,7 @@ are in `.dev.vars.example`.
 | Usage telemetry | off (`telemetry: { enabled: false }`): it reports to Better Auth's servers | `packages/access/host/src/AuthOptions.config.ts` |
 | Tracing | Better Auth's own instrumentation does nothing inside a Worker, so every call into it is an Effect span: `BetterAuth.handle` (SDK route template or `unknown`, HTTP method, and status) and `BetterAuth.session` | `@beep/better-auth` (`BetterAuth.service.ts`) |
 | Changing one's own name or picture | off: `POST /api/auth/update-user` answers 404 (`disabledPaths`) | test "refuses a rename through Better Auth's update-user" |
-| Headers | the API's security headers apply to `/api/auth/*` too | `curl -I` on `bun run preview` |
+| Headers | the API's security headers apply to `/api/auth/*` too | `curl -I` on `bun run start` |
 
 ## Keeping it fast
 
@@ -116,27 +116,15 @@ Better Auth's performance guide, item by item:
 - **The cookie cache is off**: every request reads the session row, so a revoked session ends at once. A cookie
   cache would save that one D1 read per request and keep a revoked session working until it expires;
   `{ enabled: true, maxAge: 60 }` accepts up to a minute of that. A production choice, written beside the setting.
-- **`better-auth/minimal` is not used**: it cannot take a direct D1 connection and has no migration planner. The
-  reason is beside the import in `@beep/better-auth` (`BetterAuth.service.ts`).
+- **Database joins** are enabled in both Workers. The site uses `better-auth/minimal` with the relations-v2 Drizzle adapter.
+  The model Worker uses Alchemy's Better Auth Drizzle layer to read the same cookie on the same D1 database.
 
-## Coming: Better Auth on Drizzle
+## Better Auth on Drizzle
 
-None of this is built yet. [goals/drizzle](../goals/drizzle/PLAN.md) moves Better Auth off its Kysely D1 dialect, as
-Benjamin decided on 2026-12-03; the rules are in [the tables standard](standards/tables.md) (TB-17). Until it lands,
-everything above holds as written.
-
-- **Our tables, its adapter.** Better Auth's six tables, `organization` and `member` become Drizzle tables in
-  `access-host`, written by us with the checks the table can hold, and Better Auth reads and writes them through
-  `@better-auth/drizzle-adapter` (pinned in the root catalog at better-auth's version; no package uses it yet).
-  Stored names and rows do not change.
-- **Both Workers.** The site Worker gives `drizzleAdapter` a plain `drizzle-orm/d1` instance and moves to
-  `better-auth/minimal`, which the adapter makes possible; full better-auth stays only in the `auth schema` command
-  and its test. The model Worker uses `@alchemy.run/better-auth/Drizzle`.
-- **Faster sign-in.** Better Auth's joins are turned on, with an index `member(userId, createdAt)`, each proved by
-  the query-plan test.
-- **Changing the schema** becomes a table change and a migration drizzle-kit generates (`db make-migrations`), and a
-  `diffSchema` test compares our tables with what Better Auth expects. The steps under "Changing the schema" below
-  hold until then.
+Both adapters use the eight tables and relations declared in `access-host` over a Promise-based `drizzle-orm/d1`
+connection. The schema command uses full Better Auth for its migration planner. The schema diff test compares the
+declarations with Better Auth's expected columns. The index on `member(userId, createdAt)` and its query-plan test
+belong to step 12 of the [Drizzle plan](../goals/drizzle/PLAN.md).
 
 ## Agents act for a person
 

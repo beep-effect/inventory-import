@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -41,7 +42,7 @@ const authWith = (pwnedPasswordCheck: boolean) =>
         invitation: [],
         rateLimit: []
       }),
-      secret: Str.repeat(32)("x"),
+      secret: Redacted.make(Str.repeat(32)("x")),
       pwnedPasswordCheck,
       rateLimit: false
     })

@@ -99,7 +99,7 @@ const noEdits: Readonly<Record<string, string>> = {}
  * undecided, which is also a rival whose only decisions are accepted or undone fixes.
  */
 const $I = $ReviewId.create("Standing")
-const Standing = LiteralKit(["gone", "kept", "decided", "undecided"]).pipe(
+const Standing = LiteralKit(["Gone", "Kept", "Decided", "Undecided"]).pipe(
   $I.annoteSchema("Standing", { description: "Whether a rival still contends for the same key" })
 )
 type Standing = typeof Standing.Type
@@ -126,7 +126,7 @@ type Rivals = {
 
 /** No rival has a decision: every one is undecided, and none is ever named. */
 const undecidedRivals: Rivals = {
-  standing: dual(2, (_rowId: string, _column: O.Option<string>): Standing => Standing.Enum.undecided),
+  standing: dual(2, (_rowId: string, _column: O.Option<string>): Standing => Standing.Enum.Undecided),
   name: identity,
   keeperOf: () => O.none(),
   keeps: () => false
@@ -171,7 +171,7 @@ const build: {
   ): RowView => {
     const original = totalCells(columns, row.cells)
     if (ReviewRow.isStored(row))
-      return { row, status: "stored", cells: original, original, written: row.cells, marks: {} }
+      return { row, status: "Stored", cells: original, original, written: row.cells, marks: {} }
     // Marks and written cells are gathered in hash maps, not plain objects: a column named `__proto__` is a key like any
     // other, never the object's prototype.
     const marked = MutableHashMap.empty<string, CellMark>()
@@ -194,8 +194,8 @@ const build: {
           Problem.make({
             kind: fix.kind,
             answer: rejects
-              ? ({ kind: "type", column: fix.column } satisfies ProblemAnswer)
-              : ({ kind: "fix", fix, column: O.some(fix.column) } satisfies ProblemAnswer),
+              ? ({ kind: "Type", column: fix.column } satisfies ProblemAnswer)
+              : ({ kind: "Fix", fix, column: O.some(fix.column) } satisfies ProblemAnswer),
             reason: fix.reason
           })
         )
@@ -229,7 +229,7 @@ const build: {
       if (O.isSome(candidate.rivals)) {
         const named = candidate.rivals.value
         const standings = A.map(named, (rival) => [rival, rivals.standing(rival, column)] as const)
-        const keptRival = A.findFirst(standings, ([, standing]) => Standing.is.kept(standing))
+        const keptRival = A.findFirst(standings, ([, standing]) => Standing.is.Kept(standing))
         // The caller's rule already left the row out: the rival it names is the kept row, whatever is known of it here.
         const keptFor = O.orElse(
           O.map(keptRival, ([id]) => id),
@@ -249,7 +249,7 @@ const build: {
         const contending = A.map(
           A.filter(
             standings,
-            ([, standing]) => !(Standing.is.gone(standing) || (kept && Standing.is.undecided(standing)))
+            ([, standing]) => !(Standing.is.Gone(standing) || (kept && Standing.is.Undecided(standing)))
           ),
           ([id]) => id
         )
@@ -295,26 +295,26 @@ const build: {
     const common = { row, cells: complete, original, written: cells, marks: R.fromEntries(marked) }
     if (leftOutRow(decision) || O.isSome(ruled))
       // What a row left out by a keep still offers. It is not asked and not counted.
-      return { ...common, status: "out", problem, leftOut: ruled, rival: O.flatMap(ruled, () => rival) }
+      return { ...common, status: "Out", problem, leftOut: ruled, rival: O.flatMap(ruled, () => rival) }
     if (O.isSome(problem)) {
       // A problem nothing here can settle is counted apart from the ones the person can decide.
-      if (!fixable(problem.value.kind)) return { ...common, status: "cannot", problem: problem.value }
+      if (!fixable(problem.value.kind)) return { ...common, status: "Cannot", problem: problem.value }
       const blocked = O.match(
-        RowStanding.matchOrElse(row.standing, { problem: (standing) => standing.blocked }, () => O.none()),
-        { onNone: () => O.contains(problem.value.tone, "blocker"), onSome: identity }
+        RowStanding.matchOrElse(row.standing, { Problem: (standing) => standing.blocked }, () => O.none()),
+        { onNone: () => O.contains(problem.value.tone, "Blocker"), onSome: identity }
       )
-      return { ...common, status: "needs", problem: problem.value, blocked }
+      return { ...common, status: "Needs", problem: problem.value, blocked }
     }
     const decided: O.Option<Decided> = typed
-      ? O.some("edited")
+      ? O.some("Edited")
       : O.isSome(decision) && remembersKeep(decision.value.place) && rivals.keeps(row.id)
-        ? O.some("kept")
+        ? O.some("Kept")
         : took
-          ? O.some("accepted")
+          ? O.some("Accepted")
           : auto
-            ? O.some("auto")
+            ? O.some("Auto")
             : O.none()
-    return { ...common, status: "ready", decided }
+    return { ...common, status: "Ready", decided }
   }
 )
 
@@ -360,14 +360,14 @@ export function viewRows(input: {
   // displayed problem names nobody is still found. Empty, and no row indexed, while nothing is kept.
   const standing: Rivals["standing"] = dual(2, (rowId: string, column: O.Option<string>): Standing => {
     const decision = decisionOf(rowId)
-    if (O.isNone(decision)) return Standing.Enum.undecided
-    if (isLeftOut(decision.value.place)) return Standing.Enum.gone
-    if (O.exists(column, (column) => R.has(decision.value.edits, column))) return Standing.Enum.gone
+    if (O.isNone(decision)) return Standing.Enum.Undecided
+    if (isLeftOut(decision.value.place)) return Standing.Enum.Gone
+    if (O.exists(column, (column) => R.has(decision.value.edits, column))) return Standing.Enum.Gone
     return isKept(decision.value.place)
-      ? Standing.Enum.kept
+      ? Standing.Enum.Kept
       : ReviewDecision.protectsRival(decision)
-        ? Standing.Enum.decided
-        : Standing.Enum.undecided
+        ? Standing.Enum.Decided
+        : Standing.Enum.Undecided
   })
   const keptOver = MutableHashMap.empty<string, string>()
   // The kept rows a row is left out for now: by this rule, or by the caller's (it names the kept row first).
@@ -383,12 +383,12 @@ export function viewRows(input: {
       if (O.exists(column, (column) => R.has(decision.edits, column))) continue
       for (const rival of problem.value.rivals.value) {
         if (!MutableHashMap.has(keptOver, rival)) MutableHashMap.set(keptOver, rival, rowId)
-        if (Standing.is.undecided(standing(rival, column))) MutableHashSet.add(keeping, rowId)
+        if (Standing.is.Undecided(standing(rival, column))) MutableHashSet.add(keeping, rowId)
       }
     }
     if (anyKept)
       for (const row of input.rows) {
-        if (!RowStanding.guards.leftOut(row.standing)) continue
+        if (!RowStanding.guards.LeftOut(row.standing)) continue
         const kept = O.flatMap(
           O.flatMap(row.standing.problem, (problem) => problem.rivals),
           A.head

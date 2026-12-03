@@ -29,8 +29,8 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { importView, importViewShown } from "@inventory/catalog-web/Imports"
-import { followDraft, reviewLocal, reviewState } from "@inventory/catalog-web/ReviewDraft.atoms"
+import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { followDraftOf, reviewLocalOf, reviewStateOf } from "@inventory/catalog-web/Review/ReviewDraft.atoms"
 import { libraryClockFaked, settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -97,8 +97,8 @@ const memberOf = (member: string) =>
   )
 
 /** The Review step of one import opened in a page of its own: a refresh is another page on the same storage. */
-const visitStart: { readonly member: string; readonly saves: "taken" | "lost"; readonly reads: "answered" | "silent" } =
-  { member: "mem_dana", saves: "taken", reads: "silent" }
+const visitStart: { readonly member: string; readonly saves: "Taken" | "Lost"; readonly reads: "Answered" | "Silent" } =
+  { member: "mem_dana", saves: "Taken", reads: "Silent" }
 
 /**
  * The library's wall clock faked, and set to the test's time, for the rest of the test. A visit opens the step on a
@@ -141,7 +141,7 @@ const visit: {
         imports: {
           // A read of the import never answers, unless the test says the server answers it with what it holds.
           get: () =>
-            options.reads === "answered"
+            options.reads === "Answered"
               ? Effect.sync(() =>
                   viewAt({ id, revision: server.current.revision, decisions: server.current.decisions })
                 )
@@ -149,7 +149,7 @@ const visit: {
           // The server takes every save, unless the test says the network loses them: those never answer.
           decide: (request: { readonly payload: SaveRequest }) => {
             sent.push(request.payload)
-            if (options.saves === "lost") return Deferred.await(Deferred.makeUnsafe<Saved>())
+            if (options.saves === "Lost") return Deferred.await(Deferred.makeUnsafe<Saved>())
             server.current = { ...server.current, revision: server.current.revision + 1 }
             return Effect.succeed({
               revision: server.current.revision,
@@ -169,25 +169,25 @@ const visit: {
       open: dual(2, (revision: number, decisions: SavedDecisions): void => {
         server.current = { ...server.current, revision: revision }
         server.current = { ...server.current, decisions: decisions }
-        registry.set(importView(id), viewAt({ id, revision, decisions }))
-        registry.mount(importViewShown(id))
-        registry.mount(reviewLocal(id))
-        registry.mount(followDraft(id))
-        registry.mount(reviewState(id))
+        registry.set(importViewOf(id), viewAt({ id, revision, decisions }))
+        registry.mount(importViewShownOf(id))
+        registry.mount(reviewLocalOf(id))
+        registry.mount(followDraftOf(id))
+        registry.mount(reviewStateOf(id))
       }),
-      state: () => registry.get(reviewState(id)),
+      state: () => registry.get(reviewStateOf(id)),
       /** The person takes a step on the region. */
       run: (action: Action) => {
         const next = act({
           columns: reviewColumns,
           rows: A.map(["row-2", "row-3"], (rowId, index) => ReviewRow.make({ id: rowId, line: index + 2, cells: {} })),
-          state: registry.get(reviewState(id)),
+          state: registry.get(reviewStateOf(id)),
           action,
           recheck: O.none(),
           fixable: () => false,
           rejects: false
         }).state
-        registry.set(reviewState(id), next)
+        registry.set(reviewStateOf(id), next)
         return next
       }
     }
@@ -207,8 +207,8 @@ describe("the undo history kept in the browser", () => {
       first.open(10, {})
       yield* settle
       expect(labels(first.state())).toEqual([])
-      first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
-      const left = first.run({ type: "leaveOut" as const, rowIds: ["row-3"] })
+      first.run({ type: "LeaveOut" as const, rowIds: ["row-2"] })
+      const left = first.run({ type: "LeaveOut" as const, rowIds: ["row-3"] })
       yield* settle
       expect(labels(left)).toHaveLength(2)
       // Written to the browser with each step, not when the screen leaves.
@@ -220,7 +220,7 @@ describe("the undo history kept in the browser", () => {
       yield* settle
       expect(labels(again.state())).toEqual(labels(left))
       // "Undo last step" takes back the last step taken before the refresh.
-      const undone = again.run({ type: "undo" as const })
+      const undone = again.run({ type: "Undo" as const })
       expect(R.keys(saved(undone))).toEqual(["row-2"])
     })
   )
@@ -234,7 +234,7 @@ describe("the undo history kept in the browser", () => {
       const first = yield* visit(id, { ...visitStart, time })
       first.open(10, {})
       yield* settle
-      first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
+      first.run({ type: "LeaveOut" as const, rowIds: ["row-2"] })
       yield* settle
 
       // Somebody else has since put row 2 back and left row 3 out: the kept history ends somewhere else.
@@ -253,15 +253,15 @@ describe("the undo history kept in the browser", () => {
       const time = yield* testTime
       const id = importNo(63)
       // The network loses the save: row 2 is on the screen, kept in this browser, and not on the server.
-      const first = yield* visit(id, { ...visitStart, saves: "lost", time })
+      const first = yield* visit(id, { ...visitStart, saves: "Lost", time })
       first.open(10, {})
       yield* settle
-      first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
+      first.run({ type: "LeaveOut" as const, rowIds: ["row-2"] })
       yield* settle
       expect(first.sent).toEqual([{ madeOn: { "row-2": 10 }, over: {}, set: { "row-2": out }, clear: [] }])
 
       // A refresh. Somebody else has left row 3 out meanwhile: the server holds that, and not row 2.
-      const again = yield* visit(id, { ...visitStart, reads: "answered", time })
+      const again = yield* visit(id, { ...visitStart, reads: "Answered", time })
       again.open(13, { "row-3": out })
       yield* settle
       // Both are on the screen: what the server holds, with the person's waiting row over it.
@@ -287,7 +287,7 @@ describe("the undo history kept in the browser", () => {
       const first = yield* visit(id, { ...visitStart, time })
       first.open(10, {})
       yield* settle
-      first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
+      first.run({ type: "LeaveOut" as const, rowIds: ["row-2"] })
       yield* settle
 
       const other = yield* visit(id, { ...visitStart, member: "mem_lee", time })

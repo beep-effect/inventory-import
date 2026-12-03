@@ -55,7 +55,7 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { exactTrueOf, inWorkflow, redactedTextOf, refusalsAsConfig, secretOf, textOf } from "./internal/deployment.ts"
+import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 
 /**
  * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
@@ -68,11 +68,11 @@ const settingFrom =
   <A>(read: (variable: string) => Config.Config<O.Option<A>>) =>
   (source: PlanSource) =>
     PlanSource.match(source, {
-      nowhere: () => Config.succeed(O.none<A>()),
-      environment: ({ variable }) => read(variable)
+      Nowhere: () => Config.succeed(O.none<A>()),
+      Environment: ({ variable }) => read(variable)
     })
 
-const redactedTextFrom = settingFrom(redactedTextOf)
+const signUpFrom = settingFrom(signUpListOf)
 const secretFrom = settingFrom(secretOf)
 
 /**
@@ -114,6 +114,15 @@ export const KeptAcrossRestarts = Context.Reference<boolean>("@beep/infra/Invent
 })
 
 /**
+ * The local preview serves the checked production bundle using the same model and database bindings as the site.
+ *
+ * @category references
+ */
+export const ServeProductionBuild = Context.Reference<boolean>("@beep/infra/Inventory.stack/ServeProductionBuild", {
+  defaultValue: () => false
+})
+
+/**
  * The linked worktree a personal stage runs from, as its folder's absolute path: `InventoryLocal.stack.ts` reads it
  * for `bun run dev`. None, for the primary clone and for every other stack, and the Workers keep their plain names
  * (`localWorkerName`), so two checkouts of one person never answer to one name in Alchemy's dev registry.
@@ -144,7 +153,7 @@ export const inventory = Effect.gen(function* () {
   // Decision I3: minted once and kept in Alchemy's state. Losing the state signs every person out. A personal stage
   // takes the one it is given (`GivenSignInSecret`), so its state, kept in memory but for the database's record, never
   // has to keep one; a deployed stage never takes one given.
-  const givenSecret = StagePlan.guards.personal(plan) ? yield* GivenSignInSecret : O.none()
+  const givenSecret = StagePlan.guards.Personal(plan) ? yield* GivenSignInSecret : O.none()
   const signInSecret = O.isSome(givenSecret)
     ? givenSecret.value
     : (yield* Alchemy.Random("SignInSecret", { bytes: 32 })).text
@@ -157,7 +166,7 @@ export const inventory = Effect.gen(function* () {
   )
   // Decision of 2026-11-30: the invited emails are a secret, so the Worker binds them as secret_text; only an empty
   // value counts as absent, as before.
-  const signUp = yield* redactedTextFrom(plan.signUp)
+  const signUp = yield* signUpFrom(plan.signUp)
   // Decision of 2026-11-26: a preview answers only the emails its environment's secret names, behind Cloudflare
   // Access, and stops without them. Read as a secret, so no log shows an email; no other stage reads the variable.
   const namedToOpen = yield* secretFrom(plan.access)
@@ -169,8 +178,8 @@ export const inventory = Effect.gen(function* () {
   // collector their environment names; with no address, and on every other stage, no destination is declared. The
   // site and model Workers export their own spans, logs and metrics to the same collector by the same rule.
   const [collectorAddress, collectorHeader] = yield* TelemetrySource.match(plan.telemetry, {
-    nowhere: () => Config.succeed([O.none<string>(), O.none<Redacted.Redacted<string>>()] as const),
-    collector: ({ address, authorization }) => Config.all([textOf(address), secretOf(authorization)] as const)
+    Nowhere: () => Config.succeed([O.none<string>(), O.none<Redacted.Redacted<string>>()] as const),
+    Collector: ({ address, authorization }) => Config.all([textOf(address), secretOf(authorization)] as const)
   })
   const sendsTo = yield* Effect.fromResult(
     telemetryFor({
@@ -214,8 +223,8 @@ export const inventory = Effect.gen(function* () {
     readonly secret: O.Option<Output.Output<Redacted.Redacted<string>, never> | Redacted.Redacted<string>>
     readonly shown: string | Output.Output<string, never>
   } = yield* TestPassword.match(testPasswordOf(plan), {
-    none: () => Effect.succeed({ secret: O.none(), shown: "none: this stage has no test account" }),
-    minted: () =>
+    None: () => Effect.succeed({ secret: O.none(), shown: "none: this stage has no test account" }),
+    Minted: () =>
       Alchemy.Random("TestAccountPassword", { bytes: 12 }).pipe(
         Effect.map((minted) => ({
           secret: O.some(minted.text),
@@ -226,7 +235,7 @@ export const inventory = Effect.gen(function* () {
               : Output.map(minted.text, Redacted.value)
         }))
       ),
-    given: () =>
+    Given: () =>
       secretOf(previewPasswordVariable).pipe(
         Effect.flatMap((given) => Effect.fromResult(givenTestPassword({ stage: plan.stage, given }))),
         Effect.map((password) => ({ secret: O.some(password), shown: "the one every preview shares; never shown" }))
@@ -249,12 +258,17 @@ export const inventory = Effect.gen(function* () {
   // A personal stage that keeps its data names its two Workers itself, so a restart of `bun run dev` finds the
   // Durable Objects' records on disk where the last start left them (their folders are named after the Worker); any
   // other stage keeps the names Alchemy makes.
-  const personal = StagePlan.guards.personal(plan)
+  const personal = StagePlan.guards.Personal(plan)
+  const previewBuild = personal && dev && (yield* ServeProductionBuild)
   const kept = personal ? yield* KeptAcrossRestarts : false
   const localSettings = personal ? yield* GivenLocalSettings : {}
   const linkedWorktree = kept ? yield* LinkedWorktree : O.none()
   const named = (worker: string) =>
-    kept ? O.some(localWorkerName({ stage: plan.stage, worker, linkedWorktree })) : O.none()
+    kept
+      ? O.some(
+          localWorkerName({ stage: plan.stage, worker: previewBuild ? `preview-${worker}` : worker, linkedWorktree })
+        )
+      : O.none()
   const models = yield* ModelWorker.pipe(
     Effect.provideService(ModelWorkerName, named("model")),
     Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret, secureCookies: !dev })),
@@ -264,13 +278,10 @@ export const inventory = Effect.gen(function* () {
     )
   )
 
-  const website = yield* Cloudflare.Website.Vite("Website", {
+  const websiteProps = {
     ...O.match(named("website"), { onNone: () => ({}), onSome: (name) => ({ name }) }),
-    rootDir: app,
-    main: "src/server/worker.main.ts",
     // Written out: Better Auth's password hashing needs the flag, and Alchemy does not add it for this date.
-    compatibility: { date: "2026-11-01", flags: ["nodejs_compat", "enable_request_signal"] },
-    assets: { notFoundHandling: "single-page-application", runWorkerFirst: ["/api/*"] },
+    compatibility: { date: "2026-11-01", flags: ["nodejs_compat" as const, "enable_request_signal" as const] },
     observability: O.match(destinations, {
       onNone: () => ({ enabled: true, headSamplingRate }),
       onSome: (to) => ({
@@ -280,14 +291,18 @@ export const inventory = Effect.gen(function* () {
         logs: { enabled: true, invocationLogs: true, headSamplingRate, destinations: [to.logs] }
       })
     }),
-    workersDev: plan.address.at === "workersDev",
-    ...(plan.address.at === "hostname" ? { domain: { name: plan.address.hostname, zoneName: plan.address.zone } } : {}),
+    workersDev: plan.address.at === "WorkersDev",
+    ...(plan.address.at === "Hostname" ? { domain: { name: plan.address.hostname, zoneName: plan.address.zone } } : {}),
     // One Access application of the Worker's own, made and removed with it: the address and its version previews
     // ask for a login first, and only the named emails pass.
     ...O.match(mayOpen, {
       onNone: () => ({}),
       onSome: (emails) => ({
-        access: { policies: [{ decision: "allow" as const, include: A.map(emails, (email) => ({ email })) }] }
+        access: {
+          policies: [
+            { decision: "allow" as const, include: A.map(emails, (email) => ({ email: Redacted.value(email) })) }
+          ]
+        }
       })
     }),
     env: {
@@ -300,7 +315,7 @@ export const inventory = Effect.gen(function* () {
       // `wrangler.jsonc`. The namespace is one for the account, so the app keys each count by its own host.
       ABUSE_LIMIT: Cloudflare.RateLimit("ABUSE_LIMIT", { namespaceId: 1001, simple: { limit: 30, period: 60 } }),
       // Each stage trusts its own address; none is kept by hand.
-      BETTER_AUTH_URL: Cloudflare.Worker.URL,
+      BETTER_AUTH_URL: previewBuild ? "http://localhost:4173" : Cloudflare.Worker.URL,
       BETTER_AUTH_SECRET: signInSecret,
       ...modelIds,
       TELEMETRY_TRACE_SAMPLING_RATE: String(headSamplingRate),
@@ -322,7 +337,21 @@ export const inventory = Effect.gen(function* () {
       }),
       ...localSettings
     }
-  })
+  }
+  const assets = { notFoundHandling: "single-page-application" as const, runWorkerFirst: ["/api/*"] }
+  const website = yield* previewBuild
+    ? Cloudflare.Worker("Website", {
+        ...websiteProps,
+        main: path.join(app, "dist/inventory/index.js"),
+        assets: { ...assets, directory: path.join(app, "dist/client") },
+        dev: { port: 4174 }
+      })
+    : Cloudflare.Website.Vite("Website", {
+        ...websiteProps,
+        rootDir: app,
+        main: "src/server/worker.main.ts",
+        assets
+      })
 
   return {
     stage: plan.stage,

@@ -29,16 +29,16 @@ const whole = (description: string) =>
  * @category schemas
  */
 export const XlsxContainer = LiteralKit([
-  "workbook",
-  "macroWorkbook",
-  "encrypted",
-  "legacyXls",
-  "binaryWorkbook",
-  "openDocument",
-  "word",
-  "otherZip",
-  "otherOle",
-  "notAnArchive"
+  "Workbook",
+  "MacroWorkbook",
+  "Encrypted",
+  "LegacyXls",
+  "BinaryWorkbook",
+  "OpenDocument",
+  "Word",
+  "OtherZip",
+  "OtherOle",
+  "NotAnArchive"
 ]).pipe($I.annoteSchema("XlsxContainer", { description: "What a file is, from its first bytes and the names inside" }))
 
 /**
@@ -51,17 +51,35 @@ export type XlsxContainer = typeof XlsxContainer.Type
 /** `XlsxContainer` on the wire. */
 export declare namespace XlsxContainer {
   export type Encoded =
-    | "workbook"
-    | "macroWorkbook"
-    | "encrypted"
-    | "legacyXls"
-    | "binaryWorkbook"
-    | "openDocument"
-    | "word"
-    | "otherZip"
-    | "otherOle"
-    | "notAnArchive"
+    | "Workbook"
+    | "MacroWorkbook"
+    | "Encrypted"
+    | "LegacyXls"
+    | "BinaryWorkbook"
+    | "OpenDocument"
+    | "Word"
+    | "OtherZip"
+    | "OtherOle"
+    | "NotAnArchive"
 }
+
+/**
+ * The name each container kind is described by in a finding's sentence ("the file is not an .xlsx workbook (legacyXls)").
+ *
+ * @category utilities
+ */
+export const containerName = XlsxContainer.match({
+  Workbook: () => "workbook",
+  MacroWorkbook: () => "macroWorkbook",
+  Encrypted: () => "encrypted",
+  LegacyXls: () => "legacyXls",
+  BinaryWorkbook: () => "binaryWorkbook",
+  OpenDocument: () => "openDocument",
+  Word: () => "word",
+  OtherZip: () => "otherZip",
+  OtherOle: () => "otherOle",
+  NotAnArchive: () => "notAnArchive"
+})
 
 /** The file is not a workbook this package reads. */
 export class NotAWorkbook extends S.Opaque<NotAWorkbook, { readonly brand: unique symbol }>()(
@@ -189,16 +207,16 @@ export declare namespace DamagedXml {
  * @category schemas
  */
 export const XlsxLimit = LiteralKit([
-  "inputBytes",
-  "inflatedBytes",
-  "partBytes",
-  "parts",
-  "sheets",
-  "sharedStrings",
-  "rows",
-  "columns",
-  "cellChars",
-  "xml"
+  "InputBytes",
+  "InflatedBytes",
+  "PartBytes",
+  "Parts",
+  "Sheets",
+  "SharedStrings",
+  "Rows",
+  "Columns",
+  "CellChars",
+  "Xml"
 ]).pipe($I.annoteSchema("XlsxLimit", { description: "Which cap a read ran into" }))
 
 /**
@@ -211,17 +229,35 @@ export type XlsxLimit = typeof XlsxLimit.Type
 /** `XlsxLimit` on the wire. */
 export declare namespace XlsxLimit {
   export type Encoded =
-    | "inputBytes"
-    | "inflatedBytes"
-    | "partBytes"
-    | "parts"
-    | "sheets"
-    | "sharedStrings"
-    | "rows"
-    | "columns"
-    | "cellChars"
-    | "xml"
+    | "InputBytes"
+    | "InflatedBytes"
+    | "PartBytes"
+    | "Parts"
+    | "Sheets"
+    | "SharedStrings"
+    | "Rows"
+    | "Columns"
+    | "CellChars"
+    | "Xml"
 }
+
+/**
+ * The name each cap is described by in a finding's sentence ("its cap on rows").
+ *
+ * @category utilities
+ */
+export const limitName = XlsxLimit.match({
+  InputBytes: () => "inputBytes",
+  InflatedBytes: () => "inflatedBytes",
+  PartBytes: () => "partBytes",
+  Parts: () => "parts",
+  Sheets: () => "sheets",
+  SharedStrings: () => "sharedStrings",
+  Rows: () => "rows",
+  Columns: () => "columns",
+  CellChars: () => "cellChars",
+  Xml: () => "xml"
+})
 
 /** The file went past one of its caps. */
 export class LimitExceeded extends S.Opaque<LimitExceeded, { readonly brand: unique symbol }>()(
@@ -247,7 +283,7 @@ export declare namespace LimitExceeded {
  *
  * @category schemas
  */
-export const XlsxPartProblem = LiteralKit(["notAWorksheet", "sharedBySheets"]).pipe(
+export const XlsxPartProblem = LiteralKit(["NotAWorksheet", "SharedBySheets"]).pipe(
   $I.annoteSchema("XlsxPartProblem", { description: "How a part is not what the workbook says it is" })
 )
 
@@ -260,7 +296,7 @@ export type XlsxPartProblem = typeof XlsxPartProblem.Type
 
 /** `XlsxPartProblem` on the wire. */
 export declare namespace XlsxPartProblem {
-  export type Encoded = "notAWorksheet" | "sharedBySheets"
+  export type Encoded = "NotAWorksheet" | "SharedBySheets"
 }
 
 /** A part is not what the workbook says it is, so no reading of it would be the sheet the file means. */
@@ -315,7 +351,7 @@ export declare namespace NoSheets {
  *
  * @category schemas
  */
-export const XlsxUnreadableReason = LiteralKit(["sharedString", "number", "boolean", "errorCode", "date"]).pipe(
+export const XlsxUnreadableReason = LiteralKit(["SharedString", "Number", "Boolean", "ErrorCode", "Date"]).pipe(
   $I.annoteSchema("XlsxUnreadableReason", { description: "What kind of value the cell failed to be" })
 )
 
@@ -328,8 +364,21 @@ export type XlsxUnreadableReason = typeof XlsxUnreadableReason.Type
 
 /** `XlsxUnreadableReason` on the wire. */
 export declare namespace XlsxUnreadableReason {
-  export type Encoded = "sharedString" | "number" | "boolean" | "errorCode" | "date"
+  export type Encoded = "SharedString" | "Number" | "Boolean" | "ErrorCode" | "Date"
 }
+
+/**
+ * The name each kind of value is described by in a finding's sentence ("could not be read as a number").
+ *
+ * @category utilities
+ */
+export const unreadableName = XlsxUnreadableReason.match({
+  SharedString: () => "sharedString",
+  Number: () => "number",
+  Boolean: () => "boolean",
+  ErrorCode: () => "errorCode",
+  Date: () => "date"
+})
 
 /** A cell the file itself gets wrong: a text index that points nowhere, text where a number belongs. */
 export class UnreadableCell extends S.Opaque<UnreadableCell, { readonly brand: unique symbol }>()(
@@ -583,7 +632,7 @@ export declare namespace XlsxFatalFinding {
 /** An oddity the read went past. */
 export class XlsxWarning extends S.Opaque<XlsxWarning, { readonly brand: unique symbol }>()(
   S.Struct({
-    severity: S.tag("warning"),
+    severity: S.tag("Warning"),
     finding: XlsxWarningFinding.pipe(S.annotateKey({ description: "What was read past" }))
   }).pipe($I.annoteSchema("XlsxWarning", { description: "An oddity the read went past" }))
 ) {}
@@ -591,7 +640,7 @@ export class XlsxWarning extends S.Opaque<XlsxWarning, { readonly brand: unique 
 /** `XlsxWarning` on the wire. */
 export declare namespace XlsxWarning {
   export interface Encoded {
-    readonly severity: "warning"
+    readonly severity: "Warning"
     readonly finding: XlsxWarningFinding.Encoded
   }
 }
@@ -599,7 +648,7 @@ export declare namespace XlsxWarning {
 /** A problem that stopped the read. */
 export class XlsxFatal extends S.Opaque<XlsxFatal, { readonly brand: unique symbol }>()(
   S.Struct({
-    severity: S.tag("fatal"),
+    severity: S.tag("Fatal"),
     finding: XlsxFatalFinding.pipe(S.annotateKey({ description: "What stopped the read" }))
   }).pipe($I.annoteSchema("XlsxFatal", { description: "A problem that stopped the read" }))
 ) {}
@@ -607,7 +656,7 @@ export class XlsxFatal extends S.Opaque<XlsxFatal, { readonly brand: unique symb
 /** `XlsxFatal` on the wire. */
 export declare namespace XlsxFatal {
   export interface Encoded {
-    readonly severity: "fatal"
+    readonly severity: "Fatal"
     readonly finding: XlsxFatalFinding.Encoded
   }
 }
@@ -617,7 +666,7 @@ export declare namespace XlsxFatal {
  *
  * @category schemas
  */
-export const XlsxDiagnostic = LiteralKit(["warning", "fatal"])
+export const XlsxDiagnostic = LiteralKit(["Warning", "Fatal"])
   .mapMembers(() => Tuple.make(XlsxWarning, XlsxFatal))
   .pipe(S.toTaggedUnion("severity"), $I.annoteSchema("XlsxDiagnostic", { description: "One finding and how serious" }))
 
@@ -649,21 +698,21 @@ const isFatalFinding = (finding: XlsxWarningFinding | XlsxFatalFinding): finding
 export const describeFinding: (finding: XlsxWarningFinding | XlsxFatalFinding) => string = (finding) =>
   isFatalFinding(finding)
     ? XlsxFatalFinding.match(finding, {
-        NotAWorkbook: (f) => `the file is not an .xlsx workbook (${f.container})`,
+        NotAWorkbook: (f) => `the file is not an .xlsx workbook (${containerName(f.container)})`,
         MissingPart: (f) => `the part ${f.path} is missing`,
         DuplicatePart: (f) => `the archive holds ${f.path} twice`,
         DamagedArchive: (f) => `the archive is damaged (${f.damage}): ${f.reason}`,
         DamagedXml: (f) => `${f.path} is not well-formed at ${f.line}:${f.column}: ${f.reason}`,
-        LimitExceeded: (f) => `the file went past its cap on ${f.limit} in ${f.path}`,
+        LimitExceeded: (f) => `the file went past its cap on ${limitName(f.limit)} in ${f.path}`,
         MalformedPart: (f) =>
-          f.problem === "notAWorksheet"
+          XlsxPartProblem.is.NotAWorksheet(f.problem)
             ? `${f.path} is named as a sheet and is not a worksheet`
             : `${f.path} is named by two of the sheets read`,
         InvalidOptions: () => "the read options are outside the bounds XlsxReadOptions sets",
         NoSheets: () => "the workbook has no sheet"
       })
     : XlsxWarningFinding.match(finding, {
-        UnreadableCell: (f) => `${at(f)} could not be read as a ${f.reason}`,
+        UnreadableCell: (f) => `${at(f)} could not be read as a ${unreadableName(f.reason)}`,
         BadAddress: (f) => `a reference in row ${f.row} of "${f.sheet}" cannot be used: ${f.raw}`,
         RowOutOfOrder: (f) => `row ${f.row} of "${f.sheet}" was written after a later row`,
         UnknownStyle: (f) => `${at(f)} names style ${f.style}, which the workbook does not have`,

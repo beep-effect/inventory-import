@@ -5,7 +5,6 @@ description: The work and evidence that would close each deduction in the review
 status: graduated
 stage: graduated
 next: Follow the repository acceptance goal.
-goals: [repository-acceptance]
 ---
 
 # Repository acceptance
@@ -28,3 +27,7 @@ Follow the [goal](../../goals/repository-acceptance/SPEC.md) and its [plan](../.
 
 - 2026-11-29 — Opened from the repository rating. Benjamin requested a goal covering every deduction and an interview before decisions are locked.
 - 2026-11-29 — Benjamin signed the brief after four decisions. Graduated to the repository acceptance goal.
+
+## Goals
+
+List this packet’s goals and their status with `bun run beep docs links explorations/repository-acceptance`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/repository-acceptance[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.

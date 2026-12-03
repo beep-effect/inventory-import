@@ -89,7 +89,7 @@ const familyTargetOf = (request: PackageRequest): Result.Result<PackageTarget, s
   const named: Result.Result<string, string> = S.is(PackageName)(request.name)
     ? Result.succeed(request.name)
     : Result.fail(
-        `"${request.name}" cannot name a package: use small letters and digits in at most four words joined by single hyphens, starting with a letter, at most 40 characters (pricing, stock-count)`
+        `"${request.name}" cannot name a package: use small letters and digits in words joined by single hyphens, starting with a letter, at most 40 characters (pricing, stock-count)`
       )
   const singleton = (family: string): Result.Result<PackageTarget, string> =>
     Result.fail(
@@ -310,59 +310,19 @@ export const folderOf: (target: PackageTarget) => string = PackageTarget.match({
  * @category rules
  */
 export const runsOf: (target: PackageTarget) => PackageRuns = PackageTarget.match({
-  context: ({ layer }): PackageRuns => (layer === "web" ? "screens" : "node"),
-  drivers: (): PackageRuns => "node",
-  foundation: ({ kind }): PackageRuns => (kind === "browser" ? "browser" : "node"),
-  tooling: (): PackageRuns => "node",
-  "ui-system": (): PackageRuns => "screens"
+  context: ({ layer }): PackageRuns => (layer === "web" ? "Screens" : "Node"),
+  drivers: (): PackageRuns => "Node",
+  foundation: ({ kind }): PackageRuns => (kind === "browser" ? "Browser" : "Node"),
+  tooling: (): PackageRuns => "Node",
+  "ui-system": (): PackageRuns => "Screens"
 })
 
 /**
- * Whether a package has screens, so the app's two stylesheet lists name it: `runsOf` says `screens`.
+ * Whether a package has screens, so the app's two stylesheet lists name it: `runsOf` says `Screens`.
  *
  * @category rules
  */
-export const hasScreens = (target: PackageTarget): boolean => runsOf(target) === "screens"
-
-/**
- * A name's words as one word of a type's name, as `@beep/identity` spells an accessor: `stock-count` is
- * `StockCount`, `d1` is `D1`.
- *
- * @category rules
- */
-export const pascal = (name: string): string =>
-  A.join(
-    A.map(Str.split("-")(name), (word) => `${Str.toUpperCase(Str.slice(0, 1)(word))}${Str.slice(1)(word)}`),
-    ""
-  )
-
-/**
- * The name the package's identity composer is exported under: `$PricingDomainId`, `$StripeId`.
- *
- * @category rules
- */
-export const composerOf: (target: PackageTarget) => string = PackageTarget.match({
-  context: ({ context, layer }) => `$${pascal(context)}${pascal(layer)}Id`,
-  drivers: ({ name }) => `$${pascal(name)}Id`,
-  foundation: ({ name }) => `$${pascal(name)}Id`,
-  tooling: ({ name }) => `$${pascal(name)}Id`,
-  "ui-system": ({ name }) => `$${pascal(name)}Id`
-})
-
-/**
- * The identifier the composer makes for a name inside the package: `@beep/inventory/pricing/domain/<name>` for the
- * product's packages (the vendored `@beep/identity` roots everything under `@beep`), `@beep/stripe/<name>` for the
- * rest.
- *
- * @category rules
- */
-export const identifierRootOf: (target: PackageTarget) => string = PackageTarget.match({
-  context: ({ context, layer }) => `@beep/inventory/${context}/${layer}`,
-  drivers: ({ name }) => `@beep/${name}`,
-  foundation: ({ name }) => `@beep/${name}`,
-  tooling: ({ name }) => `@beep/${name}`,
-  "ui-system": ({ name }) => `@beep/inventory/${name}`
-})
+export const hasScreens = (target: PackageTarget): boolean => runsOf(target) === "Screens"
 
 /**
  * How many folders down from the root a package sits: `packages/pricing/domain` is 3.

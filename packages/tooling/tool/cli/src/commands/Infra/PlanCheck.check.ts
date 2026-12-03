@@ -55,6 +55,7 @@ export const modelWorkerResource = "ModelWorker"
  *
  * @category schemas
  */
+// literal-case: Alchemy's plan writes these actions
 export const PlanAction = LiteralKit(["create", "update", "adopted", "replace", "delete", "orphaned", "noop"]).pipe(
   $I.annoteSchema("PlanAction", { description: "What a plan does to one resource, in Alchemy's words" })
 )

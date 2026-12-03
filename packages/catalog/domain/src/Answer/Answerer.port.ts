@@ -43,13 +43,13 @@ export interface ModelAnswered<A> {
   readonly answeredBy: AnsweredBy.Model
 }
 
-const ScriptedAnswerKind = LiteralKit(["answer", "trouble"]).annotate({
+const ScriptedAnswerKind = LiteralKit(["Answer", "Trouble"]).annotate({
   identifier: "ScriptedAnswerKind",
   description: "Whether the model twin gives an answer or reports trouble."
 })
 
 class ScriptedValue extends S.Opaque<ScriptedValue, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(ScriptedAnswerKind.Enum.answer), value: S.Unknown }).annotate({
+  S.Struct({ kind: S.tag(ScriptedAnswerKind.Enum.Answer), value: S.Unknown }).annotate({
     identifier: "ScriptedValue",
     description: "A model twin's answer before the question's schema decodes it."
   })
@@ -57,7 +57,7 @@ class ScriptedValue extends S.Opaque<ScriptedValue, { readonly brand: unique sym
 
 class ScriptedTrouble extends S.Opaque<ScriptedTrouble, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(ScriptedAnswerKind.Enum.trouble),
+    kind: S.tag(ScriptedAnswerKind.Enum.Trouble),
     trouble: AiTrouble,
     retryable: S.Boolean
   }).annotate({ identifier: "ScriptedTrouble", description: "The trouble reported by the model twin." })
@@ -75,8 +75,8 @@ export const ScriptedAnswer = ScriptedAnswerKind.mapMembers(() => Tuple.make(Scr
 export type ScriptedAnswer = typeof ScriptedAnswer.Type
 export declare namespace ScriptedAnswer {
   export type Encoded =
-    | { readonly kind: "answer"; readonly value: unknown }
-    | { readonly kind: "trouble"; readonly trouble: AiTrouble.Encoded; readonly retryable: boolean }
+    | { readonly kind: "Answer"; readonly value: unknown }
+    | { readonly kind: "Trouble"; readonly trouble: AiTrouble.Encoded; readonly retryable: boolean }
 }
 
 /**
@@ -106,14 +106,14 @@ export class Answerer extends Context.Service<Answerer, AnswererShape>()(
 ) {
   /** A twin with no model: `status` is no key, and asking it anyway is the trouble "no key". */
   static readonly off: Layer.Layer<Answerer> = Layer.sync(Answerer, () => {
-    const status: AnswererShape["status"] = "noKey"
+    const status: AnswererShape["status"] = "NoKey"
     const ask: AnswererShape["ask"] = dual<
       AnswererShape["ask"],
       (self: ModelQuestion, schema: AnswerSchema) => Effect.Effect<never, AiUnavailable>
     >(
       2,
       Effect.fnUntraced(function* (): Effect.fn.Return<never, AiUnavailable> {
-        return yield* aiUnavailable({ kind: "noKey", retryable: false })
+        return yield* aiUnavailable({ kind: "NoKey", retryable: false })
       })
     )
     return Answerer.of({ status, ask })
@@ -132,7 +132,7 @@ export class Answerer extends Context.Service<Answerer, AnswererShape>()(
       Answerer,
       Effect.gen(function* () {
         const left = yield* Ref.make(input.answers)
-        const status: AnswererShape["status"] = "on"
+        const status: AnswererShape["status"] = "On"
         const ask: AnswererShape["ask"] = dual(
           2,
           Effect.fnUntraced(function* <Sc extends AnswerSchema>(
@@ -141,16 +141,16 @@ export class Answerer extends Context.Service<Answerer, AnswererShape>()(
           ): Effect.fn.Return<ModelAnswered<Sc["Type"]>, AiUnavailable> {
             const script = yield* Ref.getAndUpdate(left, (answers) => A.drop(answers, 1))
             const next = O.fromUndefinedOr(script[0])
-            if (O.isNone(next)) return yield* aiUnavailable({ kind: "down", retryable: true })
-            if (ScriptedAnswer.guards.trouble(next.value)) {
+            if (O.isNone(next)) return yield* aiUnavailable({ kind: "Down", retryable: true })
+            if (ScriptedAnswer.guards.Trouble(next.value)) {
               return yield* aiUnavailable({ kind: next.value.trouble, retryable: next.value.retryable })
             }
             const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(next.value.value).pipe(
-              Effect.mapError(() => aiUnavailable({ kind: "badAnswer", retryable: true }))
+              Effect.mapError(() => aiUnavailable({ kind: "BadAnswer", retryable: true }))
             )
             const answered: ModelAnswered<Sc["Type"]> = {
               value,
-              answeredBy: AnsweredBy.cases.Model.make({ provider: "openrouter", model: input.model, fallback: false })
+              answeredBy: AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: input.model, fallback: false })
             }
             return answered
           })

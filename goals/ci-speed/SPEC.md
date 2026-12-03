@@ -2,7 +2,7 @@
 type: Goal
 title: "ci-speed"
 description: A CI run that answers in about half the time it takes today, by splitting its two jobs, keeping turbo's results between runs and fixing what makes every task miss, with nothing checked less than it is now.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -64,8 +64,8 @@ Three things carry it, in this order of return:
 - [x] CI uploads turbo's own per-task times (`.turbo/runs/*.json`), and PLAN holds a baseline of ten runs from them.
 - [x] The check's work runs in parallel jobs with the two required names still reported: a pull request's run shows
       the jobs side by side, and the ruleset still blocks a merge when any part is red (a red part on a test branch).
-- [ ] The proofs' three long tasks start at once: a run with nothing replayed finishes the proofs in at most 7.5
-      minutes, read from the run.
+- [x] The proofs' three long tasks start at once: a run with nothing replayed finishes the proofs in at most 7.5
+      minutes, read from the run ([74 seconds without replay](history/2026-12-03-seen-after-steps-15-to-17.md)).
 - [x] `Draft.machine.test.ts` no longer sets the run's length: `catalog-web:test` under 200 s on CI over five runs.
 - [x] An edit to one CLI source file changes the hash of no proof task, and an edit to `@beep/schema` changes the
       hash of every one: both shown with `turbo run ... --dry=json` and written in PLAN.
@@ -85,7 +85,7 @@ Three things carry it, in this order of return:
       2026-11-29: `test:slow` replaying on CI.
 - [x] The 8 seeds' orderings are pinned and each fails against the code before its fix: the commits and the
       failing output in PLAN (ten seeds, "Step 4" and "Step 14").
-- [ ] Median run on pull requests at most 420 s over ten runs after the last step, against 673 s before, with the
+- [x] Median run on pull requests at most 420 s over ten runs after the last step, against 673 s before, with the
       before and after in PLAN. A run's time is its longest job, from that job's start to its end, not the span from
       its first job's start to its last job's end, which also holds the time jobs wait for a runner (Benjamin,
       2026-12-03:
@@ -112,3 +112,5 @@ and the largest save" and "CI speed: what a shared cache asks, now that the work
 7. The team's settings are declared in `packages/infra/src/GitHub.stack.ts`; Benjamin deploys it.
 8. Fewer property runs on a pull request, today's counts nightly, the variable hashed.
 9. Main's runs are not cancelled. `WriteLimits.slow.test.ts` stays on every pull request at 50,000 rows.
+
+Opened from his request of 2026-11-26 for an audit. [Opening record](../../explorations/ideal-architecture/DECISIONS.md).

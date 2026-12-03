@@ -13,25 +13,24 @@ import * as S from "effect/Schema"
 import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { ReviewQueueNotKept } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
 import { QueuedActRefused } from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
-
-import { ConfirmPhase } from "../../src/Draft/values/ConfirmPhase.value.ts"
-import { Flight } from "../../src/Draft/values/Flight.value.ts"
-import { HeldBack } from "../../src/Draft/values/HeldBack.value.ts"
-import { Keep } from "../../src/Draft/values/Keep.value.ts"
-import { Line } from "../../src/Draft/values/Line.value.ts"
-import { LineAction } from "../../src/Draft/values/LineAction.value.ts"
-import { LineGroup } from "../../src/Draft/values/LineGroup.value.ts"
-import { LinePick } from "../../src/Draft/values/LinePick.value.ts"
-import { LinesAction } from "../../src/Draft/values/LinesAction.value.ts"
-import { MemberRef } from "../../src/Draft/values/MemberRef.value.ts"
-import { Named } from "../../src/Draft/values/Named.value.ts"
-import { OlderClosed } from "../../src/Draft/values/OlderClosed.value.ts"
-import { OlderHeld } from "../../src/Draft/values/OlderHeld.value.ts"
-import { Outcome } from "../../src/Draft/values/Outcome.value.ts"
-import { Picture } from "../../src/Draft/values/Picture.value.ts"
-import { QueuedCommand } from "../../src/Draft/values/QueuedCommand.value.ts"
-import { QueuedReviewAct } from "../../src/Draft/values/QueuedReviewAct.value.ts"
-import { Retry, RetryDrop, RetryHold, RetryKind, RetrySend } from "../../src/Draft/values/Retry.value.ts"
+import { ConfirmPhase } from "@inventory/catalog-web/Draft/values/ConfirmPhase.value"
+import { Flight } from "@inventory/catalog-web/Draft/values/Flight.value"
+import { HeldBack } from "@inventory/catalog-web/Draft/values/HeldBack.value"
+import { Keep } from "@inventory/catalog-web/Draft/values/Keep.value"
+import { Line } from "@inventory/catalog-web/Draft/values/Line.value"
+import { LineAction } from "@inventory/catalog-web/Draft/values/LineAction.value"
+import { LineGroup } from "@inventory/catalog-web/Draft/values/LineGroup.value"
+import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
+import { LinesAction } from "@inventory/catalog-web/Draft/values/LinesAction.value"
+import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
+import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+import { OlderClosed } from "@inventory/catalog-web/Draft/values/OlderClosed.value"
+import { OlderHeld } from "@inventory/catalog-web/Draft/values/OlderHeld.value"
+import { Outcome } from "@inventory/catalog-web/Draft/values/Outcome.value"
+import { Picture } from "@inventory/catalog-web/Draft/values/Picture.value"
+import { QueuedCommand } from "@inventory/catalog-web/Draft/values/QueuedCommand.value"
+import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+import { Retry, RetryDrop, RetryHold, RetryKind, RetrySend } from "@inventory/catalog-web/Draft/values/Retry.value"
 import {
   ActHeld,
   ActNotSaved,
@@ -39,18 +38,19 @@ import {
   ActWaiting,
   ReviewActEntry,
   ReviewActState
-} from "../../src/Draft/values/ReviewActEntry.value.ts"
-import { ReviewActSend } from "../../src/Draft/values/ReviewActSend.value.ts"
-import { Said } from "../../src/Draft/values/Said.value.ts"
-import { Side } from "../../src/Draft/values/Side.value.ts"
-import { StoredLine } from "../../src/Draft/values/StoredLine.value.ts"
-import { StoredReviewQueue } from "../../src/Draft/values/StoredReviewQueue.value.ts"
-import { StoredSide } from "../../src/Draft/values/StoredSide.value.ts"
-import { StoredWaiting } from "../../src/Draft/values/StoredWaiting.value.ts"
-import { Stray } from "../../src/Draft/values/Stray.value.ts"
-import { TakenBackAt } from "../../src/Draft/values/TakenBackAt.value.ts"
-import { Waiting } from "../../src/Draft/values/Waiting.value.ts"
-import { WaitingEntry } from "../../src/Draft/values/WaitingEntry.value.ts"
+} from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+import { ReviewActSend } from "@inventory/catalog-web/Draft/values/ReviewActSend.value"
+import { Said } from "@inventory/catalog-web/Draft/values/Said.value"
+import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+import { Stepped } from "@inventory/catalog-web/Draft/values/Stepped.value"
+import { StoredLine } from "@inventory/catalog-web/Draft/values/StoredLine.value"
+import { StoredReviewQueue } from "@inventory/catalog-web/Draft/values/StoredReviewQueue.value"
+import { StoredSide } from "@inventory/catalog-web/Draft/values/StoredSide.value"
+import { StoredWaiting } from "@inventory/catalog-web/Draft/values/StoredWaiting.value"
+import { Stray } from "@inventory/catalog-web/Draft/values/Stray.value"
+import { TakenBackAt } from "@inventory/catalog-web/Draft/values/TakenBackAt.value"
+import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
+import { WaitingEntry } from "@inventory/catalog-web/Draft/values/WaitingEntry.value"
 
 /** A schema's name and description, as its annotations say them. */
 const said = (schema: S.Top): { readonly identifier: string | undefined; readonly description: string | undefined } => {
@@ -83,7 +83,7 @@ describe("the draft's shapes", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const dismiss = LineAction.make({ keep: Keep.cases.Theirs.make({}), label: "Dismiss" })
       const group = LineGroup.make({
-        asked: "refused",
+        asked: "Refused",
         lines: [{ rowId: "row-12", text: "Row 12: x", actions: [dismiss] }],
         all: [
           LinesAction.make({
@@ -94,7 +94,7 @@ describe("the draft's shapes", () => {
       })
       const text = yield* S.encodeEffect(S.fromJsonString(LineGroup))(group)
       expect(text).toBe(
-        '{"asked":"refused","lines":[{"rowId":"row-12","text":"Row 12: x","actions":[{"keep":{"_tag":"Theirs"},"label":"Dismiss"}]}],"all":[{"label":"Dismiss for all 2","picks":[{"rowId":"row-12","keep":{"_tag":"Theirs"}}]}]}'
+        '{"asked":"Refused","lines":[{"rowId":"row-12","text":"Row 12: x","actions":[{"keep":{"_tag":"Theirs"},"label":"Dismiss"}]}],"all":[{"label":"Dismiss for all 2","picks":[{"rowId":"row-12","keep":{"_tag":"Theirs"}}]}]}'
       )
     })
   )
@@ -119,18 +119,33 @@ describe("the draft's shapes", () => {
       description: "No confirm, waiting for a save, or a confirm sent to the server"
     })
     expect(said(Said).description).toBe("What a draft transition tells the person")
-    expect(said(DraftState.Draft).description).toBe("The catalog review draft on one screen")
-    expect(said(DraftState.DraftEvent).description).toBe("An event received by the review draft")
-    expect(said(DraftState.DraftEffect).description).toBe("Work a draft transition asks its caller to perform")
-    expect(said(DraftState.Stepped).description).toBe(
-      "A draft after one step of the machine, and what is to be done about it"
-    )
+    expect([
+      said(DraftState.State).identifier,
+      said(DraftState.Message).identifier,
+      said(DraftState.Intent).identifier,
+      said(Stepped).identifier
+    ]).toEqual([undefined, undefined, undefined, undefined])
+    expect(said(DraftState.State).description).toBe("The catalog review draft on one screen")
+    expect(said(DraftState.Message).description).toBe("An event received by the review draft")
+    expect(said(DraftState.Intent).description).toBe("Work a draft transition asks its caller to perform")
+    expect(said(Stepped).description).toBe("A draft after one step of the machine, and what is to be done about it")
   })
+
+  it.effect(
+    "an unrelated save failure encodes the initial state and an empty intent list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const reply = DraftState.update(DraftState.initial, DraftState.Message.cases.SaveFailed.make({ id: 7 }))
+      const initial = yield* S.encodeEffect(DraftState.State)(DraftState.initial)
+      const encoded = yield* S.encodeEffect(Stepped)(reply)
+      expect(encoded).toEqual({ state: initial, intents: [] })
+      expect(Stepped.make({ state: DraftState.initial }).intents).toEqual([])
+    })
+  )
 
   it.effect(
     "a draft keeps its encoded fields, in order",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const draft = yield* S.encodeEffect(DraftState.Draft)(DraftState.emptyDraft)
+      const draft = yield* S.encodeEffect(DraftState.State)(DraftState.initial)
       expect(R.keys(draft)).toEqual([
         "held",
         "landed",
@@ -215,15 +230,15 @@ describe("the draft's shapes", () => {
   })
 
   it.effect(
-    "the queue of review acts keeps an older held act, a refusal, and none, as this browser kept them",
+    "the queue codec keeps a held act without a refusal, a refusal, and none",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const text = S.fromJsonString(StoredReviewQueue)
       const act =
         '{"commandId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61","command":{"_tag":"UndoGroup","importId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60","step":"one-group","undo":2,"opening":1,"seen":3}}'
-      const older = `[{"act":${act},"state":"held"},{"act":${act},"state":"notSaved"}]`
+      const older = `[{"act":${act},"state":"Held"},{"act":${act},"state":"NotSaved"}]`
       const olderAgain = yield* S.decodeEffect(text)(older).pipe(Effect.flatMap(S.encodeEffect(text)))
       expect(olderAgain).toBe(older)
-      const refused = `[{"act":${act},"refusal":{"_tag":"QueuedActRefused","outcome":"Held","rejection":{"_tag":"X"}},"state":"held"}]`
+      const refused = `[{"act":${act},"refusal":{"_tag":"QueuedActRefused","outcome":"Held","rejection":{"_tag":"X"}},"state":"Held"}]`
       const refusedAgain = yield* S.decodeEffect(text)(refused).pipe(Effect.flatMap(S.encodeEffect(text)))
       expect(refusedAgain).toBe(refused)
       const none = yield* S.decodeEffect(text)("null").pipe(Effect.flatMap(S.encodeEffect(text)))

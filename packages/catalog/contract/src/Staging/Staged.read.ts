@@ -36,7 +36,7 @@ export const maxPart = 9_999
 export class StagedTable extends S.Opaque<StagedTable, { readonly brand: unique symbol }>()(
   S.Struct({
     fileName: bounded(255).annotateKey({ description: "The file's name as it was chosen", examples: ["items.csv"] }),
-    kind: S.Literals(["csv", "xlsx"]).annotateKey({ description: "What kind of file it was read as" }),
+    kind: S.Literals(["Csv", "Xlsx"]).annotateKey({ description: "What kind of file it was read as" }),
     sheet: bounded(200).pipe(nullAsNone({ description: "The sheet the table came from; null for a CSV" })),
     headerRowNumber: RowNumber.annotateKey({
       description: "The row the headings are on, as Excel numbers it",
@@ -61,7 +61,7 @@ export class StagedTable extends S.Opaque<StagedTable, { readonly brand: unique 
 export declare namespace StagedTable {
   export interface Encoded {
     readonly fileName: string
-    readonly kind: "csv" | "xlsx"
+    readonly kind: "Csv" | "Xlsx"
     readonly sheet: string | null
     readonly headerRowNumber: number
     readonly columns: ReadonlyArray<StagedColumn.Encoded>

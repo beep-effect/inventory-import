@@ -7,8 +7,10 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -145,12 +147,12 @@ export const isReference = S.is(OpReference)
  * What `op.env` holds for one variable. A line still holding the template's `<vault>` is not a reference.
  *
  * @example
- * referenceState({ text: "# OPENROUTER_API_KEY=op://<vault>/<item>/<field>", name: "OPENROUTER_API_KEY" }) // "missing"
+ * referenceState({ text: "# OPENROUTER_API_KEY=op://<vault>/<item>/<field>", name: "OPENROUTER_API_KEY" }) // "Missing"
  */
 export const referenceState = (input: { readonly text: string; readonly name: string }): ReferenceState => {
   const given = A.filter(linesOf(input.text), Str.startsWith(`${input.name}=`))
-  if (!A.isReadonlyArrayNonEmpty(given)) return "missing"
-  return A.every(given, (line) => isReference(Str.slice(input.name.length + 1)(line))) ? "reference" : "not-a-reference"
+  if (!A.isReadonlyArrayNonEmpty(given)) return "Missing"
+  return A.every(given, (line) => isReference(Str.slice(input.name.length + 1)(line))) ? "Reference" : "NotAReference"
 }
 
 /**
@@ -212,7 +214,7 @@ export const withReference = (input: {
   readonly reference: string
 }): string => {
   const lines = envLinesOf(input.text)
-  const given = EnvLine.cases.Assignment.make({ name: input.name, value: input.reference })
+  const given = EnvLine.cases.Assignment.make({ name: input.name, value: Redacted.make(input.reference) })
   const at = A.findFirstIndex(lines, (one) => EnvLine.guards.Commented(one) && one.name === input.name)
   return envTextOf(
     O.match(at, {
@@ -223,8 +225,8 @@ export const withReference = (input: {
   )
 }
 
-const emptyLine = EnvLine.cases.Other.make({ text: "" })
-const isEmptyLine = (line: EnvLine): boolean => EnvLine.guards.Other(line) && Str.isEmpty(line.text)
+const emptyLine = EnvLine.cases.Other.make({ text: Redacted.make("") })
+const isEmptyLine = (line: EnvLine): boolean => EnvLine.guards.Other(line) && Eq.equals(line.text, emptyLine.text)
 
 /**
  * Whether a failed call's error lines are 1Password's own: `op` writes `[ERROR] <date> <time> <what>`, and a client
@@ -277,9 +279,9 @@ export const refusedWords = [
  * locked app is never sent to look at references that are fine.
  *
  * @example
- * onePasswordFailure("[ERROR] 2026/11/22 10:00:00 authorization prompt dismissed, please try again") // "held"
- * onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "x" isn\'t an item in the "v" vault') // "refused"
- * onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "Cloudflare timeout token" isn\'t an item in the "v" vault') // "refused"
+ * onePasswordFailure("[ERROR] 2026/11/22 10:00:00 authorization prompt dismissed, please try again") // "Held"
+ * onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "x" isn\'t an item in the "v" vault') // "Refused"
+ * onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "Cloudflare timeout token" isn\'t an item in the "v" vault') // "Refused"
  */
 export const onePasswordFailure = (stderr: string): OnePasswordFailure => {
   // A quoted name ends at its own kind of quote followed by what op writes after one. A double-quoted name ends at
@@ -292,10 +294,10 @@ export const onePasswordFailure = (stderr: string): OnePasswordFailure => {
   )
   const says = (words: ReadonlyArray<string>) =>
     A.some(unquoted, (line) => A.some(words, (word) => Str.includes(word)(line)))
-  if (onePasswordUnreachable(stderr)) return "unreachable"
-  if (says(heldWords)) return "held"
-  if (says(refusedWords)) return "refused"
-  return "unclear"
+  if (onePasswordUnreachable(stderr)) return "Unreachable"
+  if (says(heldWords)) return "Held"
+  if (says(refusedWords)) return "Refused"
+  return "Unclear"
 }
 
 /** Where to look when 1Password answered and refused: the reference a run fills, or the vault it lists or writes. */
@@ -316,11 +318,11 @@ export const onePasswordFailed: {
   const words = reasonOf({ stdout: "", stderr })
   return stop(
     OnePasswordFailure.match(onePasswordFailure(stderr), {
-      unreachable: () =>
+      Unreachable: () =>
         `1Password did not answer, so ${what} was never asked: ${words}. To fix it, ${theApp}. Nothing was changed.`,
-      held: () => `1Password did not let ${what} through: ${words}. To fix it, ${theApp}. Nothing was changed.`,
-      refused: () => `1Password refused ${what}: ${words}. Check ${refused}, then run this again. Nothing was changed.`,
-      unclear: () =>
+      Held: () => `1Password did not let ${what} through: ${words}. To fix it, ${theApp}. Nothing was changed.`,
+      Refused: () => `1Password refused ${what}: ${words}. Check ${refused}, then run this again. Nothing was changed.`,
+      Unclear: () =>
         `1Password stopped ${what}: ${words}. Either the app was locked or its prompt went unanswered (${theApp}), or it refused (check ${refused}). Nothing was changed.`
     })
   )

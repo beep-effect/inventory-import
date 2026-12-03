@@ -2,7 +2,6 @@
 type: Plan
 title: Schema and unions, plan
 description: The order of the schema-and-unions work, from the standards and the unions law to the shared schemas and one lane a package, each step's owner and where it stands.
-from: explorations/ideal-architecture
 ---
 
 # Plan
@@ -29,7 +28,7 @@ branch from fresh `main` and its own pull request.
 | 8 | Agents and hook: `backend.md`, `frontend.md` and `domain.md` name the rules. The edit hook names a new break | agent | done [history](history/2026-12-01-step-8.md) |
 | 9 | The lock-held bodies, one list with each body before and after, for one approval (decision 6). The list is drawn up and merged (#654). Benjamin chose A, C and D now, B once `LevelState` is written, E to G in a later round, and H as it is ([decision](decisions/2026-12-02-step-9-lock-families-a-c-d.md)). A and D are in the lock (#697); C was kept out, because the prover does not read `SealedBelow`'s pattern check. `LevelState` is written (#698); B was tried on it and kept out, because it fails its proofs (census line 161), and stays out ([decision](decisions/2026-12-03-family-b-kept-out.md)). E to G are kept lines for the close ([decision](decisions/2026-12-03-close-with-e-g-kept.md)) | Benjamin | done [list](history/2026-12-01-step-9-lock-held-bodies.md) |
 | 10 | The kit's 20 places go on package-quality-loop's list for beep-effect. An issue or a pull request there is on Benjamin's word | agent | done [list](../package-quality-loop/beep-effect.md) |
-| 11 | Close: the ledger empty and deleted, the kept lines shown to Benjamin, `bun run check:full`, the walk, the closing note | agent | doing [kept lines](history/2026-12-01-step-11-kept-lines.md) |
+| 11 | Close: the ledger empty and deleted, the kept lines shown to Benjamin, `bun run check:full`, the walk, the closing note | agent | doing [evidence](history/2026-12-03-step-11-rehearsal.md) |
 
 Benjamin's throughout, and not steps: a change that a person would see, a new exception in the law, a stored shape
 that cannot keep its encoded side, and the merge of each pull request.

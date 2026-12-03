@@ -105,13 +105,13 @@ export function Div(props: React.ComponentProps<"div">) { return <div {...props}
 export function Why(props: WhyProps) { return <b /> }
 `
       expect(at(source)).toEqual([
-        "5 Inline inline",
-        "6 Joined written",
-        "7 Narrowed misnamed",
-        "8 ReviewGrid misnamed",
-        "9 Shared misnamed",
-        "10 Div misnamed",
-        "11 Why elsewhere"
+        "5 Inline Inline",
+        "6 Joined Written",
+        "7 Narrowed Misnamed",
+        "8 ReviewGrid Misnamed",
+        "9 Shared Misnamed",
+        "10 Div Misnamed",
+        "11 Why Elsewhere"
       ])
     })
 
@@ -138,12 +138,12 @@ export const Box = forwardRef((props: BoxProps, ref: React.Ref<HTMLDivElement>) 
 export const Loose = memo(({ at }: { readonly at: number }) => <p />)
 export const Wrong = forwardRef<HTMLDivElement, { readonly open: boolean }>((props, ref) => <div ref={ref} />)
 `
-      expect(at(source)).toEqual(["7 Loose inline", "8 Wrong inline"])
+      expect(at(source)).toEqual(["7 Loose Inline", "8 Wrong Inline"])
     })
 
     it("reads a default export and a component exported under another name, by the name it is declared under", () => {
       expect(at("export default function Main(props: { readonly at: number }) { return <main /> }\n")).toEqual([
-        "1 Main inline"
+        "1 Main Inline"
       ])
       expect(
         at(
@@ -155,15 +155,15 @@ const Later = (props: LaterProps) => <div />
 const Other = (props: { readonly at: number }) => <div />
 export { Later as Shown, Other as default }
 `
-      expect(at(renamed)).toEqual(["3 Other inline"])
+      expect(at(renamed)).toEqual(["3 Other Inline"])
     })
 
     it("refuses a default export with no name that takes props, and passes one that takes none", () => {
       expect(at("export default function (props: { readonly at: number }) { return <main /> }\n")).toEqual([
-        "1  anonymous"
+        "1  Anonymous"
       ])
       expect(at("type PanelProps = { readonly at: number }\nexport default (props: PanelProps) => <main />\n")).toEqual(
-        ["2  anonymous"]
+        ["2  Anonymous"]
       )
       expect(at("export default () => <main />\n")).toEqual([])
     })
@@ -189,7 +189,7 @@ export function Screen() { return <><MatchStep /><Cell at={1} /><PhoneDrawer /><
 }
 `
       expect(placesOf({ file: "packages/foundation/ui-system/ui/src/Theme.tsx", source })).toEqual([
-        "1 ThemeProvider inline"
+        "1 ThemeProvider Inline"
       ])
     })
 
@@ -268,9 +268,9 @@ export function Why(props: WhyProps) { return <b /> }
 
   it("never tells a type built on <Component>Props to be aliased as itself, and asks a nameless default export for a name", () => {
     const sentence: {
-      (fault: "written" | "misnamed" | "anonymous", written: string): (component: string) => ReadonlyArray<string>
-      (component: string, fault: "written" | "misnamed" | "anonymous", written: string): ReadonlyArray<string>
-    } = dual(3, (component: string, fault: "written" | "misnamed" | "anonymous", written: string) =>
+      (fault: "Written" | "Misnamed" | "Anonymous", written: string): (component: string) => ReadonlyArray<string>
+      (component: string, fault: "Written" | "Misnamed" | "Anonymous", written: string): ReadonlyArray<string>
+    } = dual(3, (component: string, fault: "Written" | "Misnamed" | "Anonymous", written: string) =>
       printed(
         render(propsTypesSentence)([
           PropsTypesFinding.cases.At.make({
@@ -285,15 +285,15 @@ export function Why(props: WhyProps) { return <b /> }
     const folded = (written: string) => [
       `err: packages/stock/web/src/Panel.component.tsx:3  Panel takes ${written}, a type built on PanelProps: write what it adds in the declaration of PanelProps in this file (or give the base type another name), so its first parameter is PanelProps alone; ${standard}`
     ]
-    expect(sentence("Panel", "written", "PanelProps & { readonly extra: string }")).toEqual(
+    expect(sentence("Panel", "Written", "PanelProps & { readonly extra: string }")).toEqual(
       folded("PanelProps & { readonly extra: string }")
     )
-    expect(sentence("Panel", "misnamed", "Readonly<PanelProps>")).toEqual(folded("Readonly<PanelProps>"))
+    expect(sentence("Panel", "Misnamed", "Readonly<PanelProps>")).toEqual(folded("Readonly<PanelProps>"))
     // A name that only contains <Component>Props is another type, aliased as usual.
-    expect(sentence("Panel", "misnamed", "SubPanelProps")).toEqual([
+    expect(sentence("Panel", "Misnamed", "SubPanelProps")).toEqual([
       `err: packages/stock/web/src/Panel.component.tsx:3  Panel takes SubPanelProps, a type of another name: its props type is named for it, PanelProps, declared in this file (type PanelProps = SubPanelProps where a type is shared), and write PanelProps on its first parameter; ${standard}`
     ])
-    expect(sentence("", "anonymous", "{ readonly at: number }")).toEqual([
+    expect(sentence("", "Anonymous", "{ readonly at: number }")).toEqual([
       `err: packages/stock/web/src/Panel.component.tsx:3  the default export is a component with no name, so its props type { readonly at: number } has none to take: name it and its props (export default function Panel(props: PanelProps), with type PanelProps declared in this file); ${standard}`
     ])
   })

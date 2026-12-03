@@ -2,7 +2,6 @@
 type: Plan
 title: "Build the quality loop's shortlist, plan"
 description: Each of Benjamin's 27 shortlist answers as parts, one pull request a package, each with the running goal it waits for and the check that shows it failing without the change and, where a person sees it, on screen; the parts built now first, then the parts that wait, then the list for beep-effect.
-from: goals/package-quality-loop
 ---
 
 # Plan
@@ -53,7 +52,7 @@ before each part starts.
 | 17 | Fixable deploy refusals print as named config errors, and only `NotFound` counts as an absent file (`OpReferences.stack.ts:99`, `:122`, `Deployment.config.ts:65`, `InfraStage.service.ts:103`) | 23 | `@beep/infra` | Benjamin's word | A test for each refusal: on `main` it is a defect. No screen | done [#535](https://github.com/kriegcloud/inventory-import/pull/535) |
 | 18 | The confirm-plan sweep retries transient D1 failures as a tagged step error, and keeps real defects visible. Served requests use the configured logger (`ConfirmPlanSweep.host.ts:61`, `:63`, `Telemetry.layer.ts:115`) | 23 | `@inventory/model-app` | Benjamin's word. schema-and-unions lane l meets it | A test with a failing D1 for each case. No screen | done [history](history/2026-12-01-built-tonight.md#part-18-inventorymodel-app-answer-23) |
 | 19 | The repository CLI's 24 findings, one pull request each, and the three `PrNumber` rows are one change (22 pull requests) | 25 | `@beep/repo-cli` | Benjamin's word | A test for each finding, as its held row proposes. No screen | done [part 19](history/2026-12-01-repo-cli.md) |
-| 20 | The ontology gate's 15 findings, one pull request each. Done: the machine's failures (`ReasonMachine.service.ts:177`), [#537](https://github.com/kriegcloud/inventory-import/pull/537) | 25 | `@inventory/ontology` | Benjamin's word. schema-and-unions lane i meets it | A test for each finding, for example a stopped reasoner that fails the expected-inconsistent check. No screen | doing |
+| 20 | The ontology gate's 15 findings, one pull request each. Gate 9's machine failures landed in [#537](https://github.com/beep-effect/inventory-import/pull/537). The remaining 14 landed in #557 through [#570](https://github.com/beep-effect/inventory-import/pull/570) | 25 | `@inventory/ontology` | Benjamin's word. schema-and-unions lane i meets it | A test for each finding, including a stopped reasoner that fails the expected-inconsistent check. No screen | done |
 | 21 | One `PropertyRuns` type and its `ProvidedContext`, exported from `vitest.shared.ts`. catalog-domain's test support imports them (`vitest.shared.ts:35`) | 24 | the root and catalog-domain's `test/support.ts` | Benjamin's word | The type-check fails on `main` when the two declarations differ. No screen | done [#598](https://github.com/kriegcloud/inventory-import/pull/598) |
 | 22 | The API document's six access findings: descriptions restored, caps set (`SessionState.read.ts:60`, `:111`, `Membership.value.ts:29`, `AddPersonProblem.value.ts:49`, `People.payload.ts:29`, `:47`, `:64`) | 17 | `@inventory/access-contract` | the orchestrator's word, given 2026-12-01 | A test reads the published OpenAPI document. On `main`, each field has no description; after the change, it has one. No screen | done [#506](https://github.com/kriegcloud/inventory-import/pull/506) |
 
@@ -79,7 +78,7 @@ Benjamin.
 | 35 | The screen kit's 17 fixes. The upload, the grid's clipboard and the row toasts say app words (3 findings) | 13, 9 | `@inventory/ui` | ui-grammar step 8. schema-and-unions lane c | One pull request per answer. Seen on screen: a filter typed and then Back on Items, and a failed upload's sentence | done [history](history/2026-12-01-built-tonight.md#part-35-inventoryui-answers-9-and-13) |
 | 36 | A pending edit stays with its organization (`Optimistic.atoms.ts:59`, `Model.atoms.ts:468`). The 13 client findings of answer 16 | 6, 16 | `@inventory/client` | ui-grammar step 9. schema-and-unions lane f | One pull request per answer. Seen on screen: an edit, then a switch of organization before it lands | done [history](history/2026-12-01-built-tonight.md#part-36-inventoryclient-answers-6-and-16) |
 | 37 | The picker and writes lock until the session answers. A failed "sign in as" lands signed out (`Session.atoms.ts:436`, `:688`, `:728`). Sign-in words (`authWords.ts:19`, `SignIn.screen.tsx:76`, `Session.atoms.ts:64`). Answer 16's two findings (`SignIn.screen.tsx:314`, `Session.atoms.ts:328`). From part 11: Better Auth's refusals said by code in app sentences (`authWords.ts`, `SignIn.form.ts:202`, `Session.atoms.ts:695`), and the client chunk that fails to load (`BetterAuthClient.service.ts:110`) typed and said as a newer version with Reload. From part 34, the form's finding 10 (`Form.runtime.ts`, the shared `submit`): each mounted form gets its own submit and press atoms (`submitOf(form)`) and its own waiting flag, so `Atom.Reset` lets go of that form's attempt only, with the two-form test (two forms of one definition saved at once, the first refused and the second accepted, each ending with its own result and neither interrupted: [history](history/2026-12-01-two-forms-of-one-definition-test.md); decision "the shared form submit stays one run at a time") | 6, 9, 16 | `@inventory/access-web` | ui-grammar step 11. schema-and-unions lane g | One pull request per answer. Seen on screen: two quick organization picks, and a failed "sign in as". Words quoted before and after | done [history](history/2026-12-03-row-37-answer-6.md) |
-| 38 | `ResultStep.screen.tsx:173` offers Reload. Upload, reader and Match fixes of answer 16 (5 findings). The conversation's stored entries tightened, read leniently (`Conversation.state.ts:51`, `protocol.ts:82`) | 9, 16, 19 | `@inventory/catalog-web` | ui-grammar step 12. alchemy-domain-uptake. schema-and-unions lane k | One pull request per answer. Seen on screen: an upload refused for good says its sentence once, with no retry | todo |
+| 38 | `ResultStep.screen.tsx:173` offers Reload. Upload, reader and Match fixes of answer 16 (5 findings). The conversation's stored entries tightened, read leniently (`Conversation.state.ts:51`, `protocol.ts:82`) | 9, 16, 19 | `@inventory/catalog-web` | ui-grammar step 12. alchemy-domain-uptake. schema-and-unions lane k | One pull request per answer. Seen on screen: an upload refused for good says its sentence once, with no retry | doing [Result download](history/2026-12-03-result-download-reload.md) |
 | 39 | The import page placeholder shows the page's own step (`Workspace.component.tsx:116`) | 16 | `@inventory/app` (web) | ui-grammar step 13 | Seen on screen: a reload on Review shows the Review placeholder | todo |
 | 40 | `AiStatus` and `AiCheck` change shape together (`Api.contract.ts:61`, `:117`) | 18 | `@inventory/app` (API) | version 2 of the API document, which no goal opens yet | Nothing is built now | todo |
 | 41 | The vocabulary's coherence rules stay in the gate | 21 | `@beep/vocabulary` | nothing | Nothing changes, as the answer says | done |
@@ -136,11 +135,8 @@ Benjamin's to open, or to give to an agent in beep-effect.
 
 ## Current blocker
 
-What each part that is not done waits for, on 2026-12-02. Part 20 is as said on the night of 2026-12-01.
-
-- 20: its last pull requests, in the merge queue.
-- 37 (`@inventory/access-web`): ui-grammar step 11. 38 (`@inventory/catalog-web`): ui-grammar step 12. 39 (the app's web
-  folder): ui-grammar step 13. All three are still `todo`, with no pull request open.
+- 38 (`@inventory/catalog-web`) waits for ui-grammar step 12 and the catalog-web work named in the row.
+- 39 (the app's web folder) waits for ui-grammar step 13.
 - 40: version 2 of the API document, which no goal opens.
 
 The morning list: the one-off audit of the stored `D1Instant` texts in the preview and production databases (part 15).

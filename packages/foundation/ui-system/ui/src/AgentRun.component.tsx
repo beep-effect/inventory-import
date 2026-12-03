@@ -30,9 +30,9 @@ export interface RunStep {
 }
 
 const icon = RunStatus.match({
-  running: () => <LoaderIcon className="animate-spin text-muted-foreground" aria-hidden />,
-  done: () => <CheckIcon className="text-success-foreground" aria-hidden />,
-  failed: () => <CircleAlertIcon className="text-destructive" aria-hidden />
+  Running: () => <LoaderIcon className="animate-spin text-muted-foreground" aria-hidden />,
+  Done: () => <CheckIcon className="text-success-foreground" aria-hidden />,
+  Failed: () => <CircleAlertIcon className="text-destructive" aria-hidden />
 })
 
 /** What `AgentRun` takes: the run's title, which path made the result, and its steps. */
@@ -47,7 +47,7 @@ export type AgentRunProps = {
  * It is a log the person can audit, not a chat. `producer` says which path made the result ("AI" or "Rules").
  */
 export function AgentRun(props: AgentRunProps) {
-  const running = A.some(props.steps, (step) => RunStatus.is.running(step.status))
+  const running = A.some(props.steps, (step) => RunStatus.is.Running(step.status))
   return (
     <section aria-label={props.title} className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-4">

@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -31,20 +32,17 @@ import {
   MemoryAccount,
   MemoryMembership
 } from "../AccessState.memory.ts"
-import { $AccessDomainId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { AdminCandidate, keepsAnAdmin } from "./LastAdmin.rules.ts"
 import { Account } from "./values/Account.value.ts"
 import { AddWrite } from "./values/AddWrite.value.ts"
 import { RemoveWrite } from "./values/RemoveWrite.value.ts"
 import { RoleWrite } from "./values/RoleWrite.value.ts"
 
-// Spans of this port are named `People.<method>`, in memory as on D1: the names the traces have always carried.
-const $I = $AccessDomainId.create("People/PeopleStore")
-
 /** The account, its new membership and the audit line written with it. */
 export class AddPersonWrite extends S.Opaque<AddPersonWrite, { readonly brand: unique symbol }>()(
   S.Struct({ member: MemberId, account: Account, role: Role, audit: Activity.pipe(S.toType) }).pipe(
-    $I.annoteSchema("AddPersonWrite", { description: "The account and role to add with an audit line" })
+    $I.annotate("AddPersonWrite", { description: "The account and role to add with an audit line" })
   )
 ) {}
 
@@ -63,7 +61,7 @@ export class RoleLine extends S.Opaque<RoleLine, { readonly brand: unique symbol
   S.Struct({
     from: Role.pipe(S.annotateKey({ description: "The role the member must hold, as stored, for this line" })),
     audit: Activity.pipe(S.toType, S.annotateKey({ description: "The line that names the change from that role" }))
-  }).pipe($I.annoteSchema("RoleLine", { description: "The audit line of a role change from one stored role" }))
+  }).pipe($I.annotate("RoleLine", { description: "The audit line of a role change from one stored role" }))
 ) {}
 
 /** A role line at the schema boundary. */
@@ -81,7 +79,7 @@ export declare namespace RoleLine {
  */
 export class SetRoleWrite extends S.Opaque<SetRoleWrite, { readonly brand: unique symbol }>()(
   S.Struct({ member: MemberId, role: Role, lines: S.NonEmptyArray(RoleLine) }).pipe(
-    $I.annoteSchema("SetRoleWrite", {
+    $I.annotate("SetRoleWrite", {
       description: "The member's requested role, and the audit line for each role they may hold as it lands"
     })
   )
@@ -116,7 +114,7 @@ export const lineFor: {
 /** The member to remove and the audit line to write with the removal. */
 export class RemovePersonWrite extends S.Opaque<RemovePersonWrite, { readonly brand: unique symbol }>()(
   S.Struct({ member: MemberId, audit: Activity.pipe(S.toType) }).pipe(
-    $I.annoteSchema("RemovePersonWrite", { description: "The member to remove with an audit line" })
+    $I.annotate("RemovePersonWrite", { description: "The member to remove with an audit line" })
   )
 ) {}
 
@@ -168,7 +166,7 @@ export interface PeopleStoreShape {
  *
  * @category ports
  */
-export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>()($I`PeopleStore`) {
+export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>()($I.id("PeopleStore")) {
   /** The people over the shared in-memory state, deciding the last-admin rule by `keepsAnAdmin`. */
   static readonly memory: Layer.Layer<PeopleStore, never, AccessMemoryRef> = Layer.effect(
     PeopleStore,
@@ -231,7 +229,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
       ): Effect.fn.Return<O.Option<Account>> {
         const state = yield* Ref.get(ref)
         return O.map(
-          A.findFirst(state.accounts, (account) => account.emailKey === email),
+          A.findFirst(state.accounts, (account) => Eq.equals(account.emailKey, email)),
           MemoryAccount.toAccount
         )
       })
@@ -244,7 +242,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
               MemoryMembership.isCurrentIn(row, organization) && MemoryMembership.isLinkedTo(row, write.account.userId)
           )
           if (O.isSome(existing)) {
-            return [AddWrite.cases.alreadyMember.make({ existing: O.some(personOf(state, existing.value)) }), state]
+            return [AddWrite.cases.AlreadyMember.make({ existing: O.some(personOf(state, existing.value)) }), state]
           }
           const organizationName = O.match(
             A.findFirst(state.memberships, (row) => row.member.organizationId === organization),
@@ -258,7 +256,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
               organizationId: organization,
               organizationName
             }),
-            link: MembershipLink.cases.linked.make({ userId: write.account.userId }),
+            link: MembershipLink.cases.Linked.make({ userId: write.account.userId }),
             joinedAt: O.some(write.audit.createdAt)
           })
           const next = AccessMemoryState.make({
@@ -266,7 +264,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
             memberships: A.append(state.memberships, row),
             lines: A.append(state.lines, write.audit)
           })
-          return [AddWrite.cases.added.make({ person: personOf(next, row) }), next]
+          return [AddWrite.cases.Added.make({ person: personOf(next, row) }), next]
         })
       })
       const setRole: PeopleStoreShape["setRole"] = Effect.fn("People.setRole")(
@@ -274,13 +272,13 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
           const organization = SetRoleWrite.organizationOf(write)
           return yield* Ref.modify(ref, (state): readonly [RoleWrite, AccessMemoryState] => {
             const row = found(state, organization, write.member)
-            if (O.isNone(row)) return [RoleWrite.cases.missing.make({}), state]
+            if (O.isNone(row)) return [RoleWrite.cases.Missing.make({}), state]
             const allowed = keepsAnAdmin({
               members: candidates(state, organization),
               member: write.member,
               next: O.some(write.role)
             })
-            if (!allowed) return [RoleWrite.cases.lastAdmin.make({}), state]
+            if (!allowed) return [RoleWrite.cases.LastAdmin.make({}), state]
             const changed = MemoryMembership.withRole(row.value, write.role)
             const next = AccessMemoryState.make({
               ...state,
@@ -292,7 +290,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
                 onSome: (line) => A.append(state.lines, line)
               })
             })
-            return [RoleWrite.cases.changed.make({ person: personOf(next, changed) }), next]
+            return [RoleWrite.cases.Changed.make({ person: personOf(next, changed) }), next]
           })
         }
       )
@@ -301,16 +299,16 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
           const organization = write.audit.organizationId
           return yield* Ref.modify(ref, (state): readonly [RemoveWrite, AccessMemoryState] => {
             const row = found(state, organization, write.member)
-            if (O.isNone(row)) return [RemoveWrite.cases.missing.make({}), state]
+            if (O.isNone(row)) return [RemoveWrite.cases.Missing.make({}), state]
             const allowed = keepsAnAdmin({
               members: candidates(state, organization),
               member: write.member,
               next: O.none()
             })
-            if (!allowed) return [RemoveWrite.cases.lastAdmin.make({}), state]
+            if (!allowed) return [RemoveWrite.cases.LastAdmin.make({}), state]
             const gone = MemoryMembership.retire(row.value)
             return [
-              RemoveWrite.cases.removed.make({}),
+              RemoveWrite.cases.Removed.make({}),
               AccessMemoryState.make({
                 ...state,
                 memberships: A.map(state.memberships, (each) => (each === row.value ? gone : each)),

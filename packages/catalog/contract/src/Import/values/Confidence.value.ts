@@ -7,12 +7,12 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** How sure a proposal's source is, in a word. Code sets it from the file's own rows. */
-export const Confidence = LiteralKit(["high", "medium", "low"]).annotate({
+export const Confidence = LiteralKit(["High", "Medium", "Low"]).annotate({
   description: "How sure a proposal's source is, in a word"
 })
 /** The decoded value of `Confidence`: how sure a proposal's source is, in a word. */
 export type Confidence = typeof Confidence.Type
 /** The encoded value of `Confidence`, written out. */
 export declare namespace Confidence {
-  export type Encoded = "high" | "medium" | "low"
+  export type Encoded = "High" | "Medium" | "Low"
 }

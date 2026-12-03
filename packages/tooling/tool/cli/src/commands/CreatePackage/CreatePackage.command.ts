@@ -18,7 +18,7 @@ import { createPackage, rootFormat, rootInstall } from "./CreatePackage.task.ts"
 
 const name = Argument.String("name").pipe(
   Argument.withDescription(
-    "The package's name, or for a context's layer the context's: small letters and digits, at most four words joined by hyphens (pricing, stock-count)"
+    "The package's name, or for a context's layer the context's: small letters and digits, in words joined by hyphens (pricing, stock-count)"
   )
 )
 const family = Flag.Literals("family", FamilyName.literals).pipe(

@@ -26,6 +26,7 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 
 /** The options of `no-restricted-imports` as the atoms rule writes them. */
 const RestrictedImports = S.Tuple([
+  // literal-case: ESLint's severity word in the rule options
   S.Literal("error"),
   S.Struct({
     patterns: S.Array(S.Struct({ group: S.Array(S.String), message: S.String })),

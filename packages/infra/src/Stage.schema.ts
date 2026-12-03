@@ -14,6 +14,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
+import { Email } from "@beep/schema/Email"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $InfraId } from "./internal/identity.ts"
@@ -25,6 +26,7 @@ const $I = $InfraId.create("Stage")
  *
  * @category schemas
  */
+// literal-case: the stage name people supply to Alchemy's --stage option
 export const ProductionStageName = S.Literal("prod").pipe(
   $I.annoteSchema("ProductionStageName", { description: "Production's stage name: prod" })
 )
@@ -42,6 +44,7 @@ export type ProductionStageName = typeof ProductionStageName.Type
  * @category models
  */
 export declare namespace ProductionStageName {
+  // literal-case: the stage name people supply to Alchemy's --stage option
   export type Encoded = "prod"
 }
 
@@ -50,6 +53,7 @@ export declare namespace ProductionStageName {
  *
  * @category schemas
  */
+// literal-case: the stage name people supply to Alchemy's --stage option
 export const StagingStageName = S.Literal("staging").pipe(
   $I.annoteSchema("StagingStageName", { description: "Staging's stage name: staging" })
 )
@@ -67,6 +71,7 @@ export type StagingStageName = typeof StagingStageName.Type
  * @category models
  */
 export declare namespace StagingStageName {
+  // literal-case: the stage name people supply to Alchemy's --stage option
   export type Encoded = "staging"
 }
 
@@ -238,7 +243,7 @@ export declare namespace VariableName {
  *
  * @category schemas
  */
-export const StageKind = LiteralKit(["personal", "test", "preview", "staging", "production"]).pipe(
+export const StageKind = LiteralKit(["Personal", "Test", "Preview", "Staging", "Production"]).pipe(
   $I.annoteSchema("StageKind", { description: "What a stage is for" })
 )
 
@@ -255,7 +260,7 @@ export type StageKind = typeof StageKind.Type
  * @category models
  */
 export declare namespace StageKind {
-  export type Encoded = "personal" | "test" | "preview" | "staging" | "production"
+  export type Encoded = "Personal" | "Test" | "Preview" | "Staging" | "Production"
 }
 
 /**
@@ -263,6 +268,7 @@ export declare namespace StageKind {
  *
  * @category schemas
  */
+// literal-case: these members name SQL files in the seed directory
 export const Seed = LiteralKit(["organizations", "accounts"]).pipe(
   $I.annoteSchema("Seed", { description: "A seed file: the two test organizations, or the test accounts" })
 )
@@ -280,17 +286,18 @@ export type Seed = typeof Seed.Type
  * @category models
  */
 export declare namespace Seed {
+  // literal-case: these members name SQL files in the seed directory
   export type Encoded = "organizations" | "accounts"
 }
 
 /**
- * Where a stage's test accounts get their password. `none`: the stage has no test account, or runs on a developer's
- * machine with the password written in the repository. `minted`: the stack makes one for the stage. `given`: the
+ * Where a stage's test accounts get their password. `None`: the stage has no test account, or runs on a developer's
+ * machine with the password written in the repository. `Minted`: the stack makes one for the stage. `Given`: the
  * deploy is handed one, the same for every preview.
  *
  * @category schemas
  */
-export const TestPassword = LiteralKit(["none", "minted", "given"]).pipe(
+export const TestPassword = LiteralKit(["None", "Minted", "Given"]).pipe(
   $I.annoteSchema("TestPassword", { description: "Where a stage's test accounts get their password" })
 )
 
@@ -307,12 +314,12 @@ export type TestPassword = typeof TestPassword.Type
  * @category models
  */
 export declare namespace TestPassword {
-  export type Encoded = "none" | "minted" | "given"
+  export type Encoded = "None" | "Minted" | "Given"
 }
 
 /** The stage answers at the address Cloudflare gives every Worker, on `workers.dev`. */
 export class OnWorkersDev extends S.Opaque<OnWorkersDev, { readonly brand: unique symbol }>()(
-  S.Struct({ at: S.tag("workersDev") }).pipe(
+  S.Struct({ at: S.tag("WorkersDev") }).pipe(
     $I.annoteSchema("OnWorkersDev", { description: "The Worker's own workers.dev address" })
   )
 ) {}
@@ -324,14 +331,14 @@ export class OnWorkersDev extends S.Opaque<OnWorkersDev, { readonly brand: uniqu
  */
 export declare namespace OnWorkersDev {
   export interface Encoded {
-    readonly at: "workersDev"
+    readonly at: "WorkersDev"
   }
 }
 
 /** The stage answers at a host name on a zone the account already holds; the zone is looked up, never managed. */
 export class OnHostname extends S.Opaque<OnHostname, { readonly brand: unique symbol }>()(
   S.Struct({
-    at: S.tag("hostname"),
+    at: S.tag("Hostname"),
     hostname: Hostname.pipe(S.annotateKey({ description: "The address people open" })),
     zone: Hostname.pipe(S.annotateKey({ description: "The zone the host name is on" }))
   }).pipe($I.annoteSchema("OnHostname", { description: "A host name on an existing zone" }))
@@ -344,7 +351,7 @@ export class OnHostname extends S.Opaque<OnHostname, { readonly brand: unique sy
  */
 export declare namespace OnHostname {
   export interface Encoded {
-    readonly at: "hostname"
+    readonly at: "Hostname"
     readonly hostname: Hostname.Encoded
     readonly zone: Hostname.Encoded
   }
@@ -355,7 +362,7 @@ export declare namespace OnHostname {
  *
  * @category schemas
  */
-export const StageAddress = LiteralKit(["workersDev", "hostname"])
+export const StageAddress = LiteralKit(["WorkersDev", "Hostname"])
   .mapMembers(() => Tuple.make(OnWorkersDev, OnHostname))
   .pipe(S.toTaggedUnion("at"), $I.annoteSchema("StageAddress", { description: "Where a stage answers" }))
 
@@ -377,7 +384,7 @@ export declare namespace StageAddress {
 
 /** The stage has no such value: the app's own default holds (the rules answer; sign-up is closed). */
 export class NotGiven extends S.Opaque<NotGiven, { readonly brand: unique symbol }>()(
-  S.Struct({ from: S.tag("nowhere") }).pipe(
+  S.Struct({ from: S.tag("Nowhere") }).pipe(
     $I.annoteSchema("NotGiven", { description: "No value: the app's default holds" })
   )
 ) {}
@@ -389,22 +396,24 @@ export class NotGiven extends S.Opaque<NotGiven, { readonly brand: unique symbol
  */
 export declare namespace NotGiven {
   export interface Encoded {
-    readonly from: "nowhere"
+    readonly from: "Nowhere"
   }
 }
 
 /** Production's own address: the real host name on its zone, and no other. */
 class ProductionAddress extends S.Opaque<ProductionAddress, { readonly brand: unique symbol }>()(
   S.Struct({
-    at: S.tag("hostname"),
+    at: S.tag("Hostname"),
+    // literal-case: the deployed DNS name
     hostname: S.tag("inventory.beep-effect.com").pipe(S.annotateKey({ description: "The address people open" })),
+    // literal-case: the deployed DNS name
     zone: S.tag("beep-effect.com").pipe(S.annotateKey({ description: "The zone the host name is on" }))
   }).pipe($I.annoteSchema("ProductionAddress", { description: "Production's host name on its zone" }))
 ) {}
 
 type DeployVariable<Name extends string> = S.withConstructorDefault<
   S.Struct<{
-    readonly from: S.tag<"environment">
+    readonly from: S.tag<"Environment">
     readonly variable: S.tag<Name>
   }>
 >
@@ -414,7 +423,7 @@ const fromVariable: {
   (description: string): <const Name extends string>(variable: Name) => DeployVariable<Name>
   <const Name extends string>(variable: Name, description: string): DeployVariable<Name>
 } = dual(2, <const Name extends string>(variable: Name, description: string): DeployVariable<Name> =>
-  S.Struct({ from: S.tag("environment"), variable: S.tag(variable) }).pipe(
+  S.Struct({ from: S.tag("Environment"), variable: S.tag(variable) }).pipe(
     (source) => source.pipe(S.withConstructorDefault(Effect.sync(() => source.make({})))),
     S.annotateKey({ description })
   )
@@ -441,7 +450,9 @@ export const previewAccessVariable = "PREVIEW_ACCESS"
 
 /** What every stage but production is seeded with: the two test organizations, then the test accounts. */
 const rehearsalSeedTuple = S.Tuple([
+  // literal-case: these members name SQL files in the seed directory
   S.Literal(Seed.Enum.organizations).pipe(S.annotateKey({ description: "The test organizations loaded first" })),
+  // literal-case: these members name SQL files in the seed directory
   S.Literal(Seed.Enum.accounts).pipe(
     S.annotateKey({ description: "The test accounts loaded after their organizations" })
   )
@@ -461,7 +472,7 @@ const rehearsalSeeds = rehearsalSeedTuple.pipe(
  * @category models
  */
 export class SendsNothing extends S.Opaque<SendsNothing, { readonly brand: unique symbol }>()(
-  S.Struct({ to: S.tag("nowhere") }).pipe(
+  S.Struct({ to: S.tag("Nowhere") }).pipe(
     $I.annoteSchema("SendsNothing", { description: "No destination: the telemetry stays in Cloudflare's dashboard" })
   )
 ) {}
@@ -473,7 +484,7 @@ export class SendsNothing extends S.Opaque<SendsNothing, { readonly brand: uniqu
  */
 export declare namespace SendsNothing {
   export interface Encoded {
-    readonly to: "nowhere"
+    readonly to: "Nowhere"
   }
 }
 
@@ -485,10 +496,12 @@ export declare namespace SendsNothing {
  */
 export class ToCollector extends S.Opaque<ToCollector, { readonly brand: unique symbol }>()(
   S.Struct({
-    to: S.tag("collector"),
+    to: S.tag("Collector"),
+    // literal-case: an environment variable name the deploy reads
     address: S.tag("TELEMETRY_COLLECTOR_URL").pipe(
       S.annotateKey({ description: "The variable that holds the collector's https address; unset, nothing is sent" })
     ),
+    // literal-case: an environment variable name the deploy reads
     authorization: S.tag("TELEMETRY_COLLECTOR_AUTHORIZATION").pipe(
       S.annotateKey({ description: "The variable that holds the collector's authorization header, a secret" })
     )
@@ -502,8 +515,10 @@ export class ToCollector extends S.Opaque<ToCollector, { readonly brand: unique 
  */
 export declare namespace ToCollector {
   export interface Encoded {
-    readonly to: "collector"
+    readonly to: "Collector"
+    // literal-case: an environment variable name the deploy reads
     readonly address: "TELEMETRY_COLLECTOR_URL"
+    // literal-case: an environment variable name the deploy reads
     readonly authorization: "TELEMETRY_COLLECTOR_AUTHORIZATION"
   }
 }
@@ -513,7 +528,7 @@ export declare namespace ToCollector {
  *
  * @category schemas
  */
-export const TelemetrySource = LiteralKit(["nowhere", "collector"])
+export const TelemetrySource = LiteralKit(["Nowhere", "Collector"])
   .mapMembers(() => Tuple.make(SendsNothing, ToCollector))
   .pipe(
     S.toTaggedUnion("to"),
@@ -544,7 +559,7 @@ const parsesAsUrl = S.makeFilter((address: string) => O.isSome(decodeUrl(address
 })
 
 /**
- * A collector's address as a person typed it into a variable: surrounding spaces dropped, `https` only, no query,
+ * A collector's address as a person typed it into a variable: surrounding spaces dropped, `https` only, no userinfo or query,
  * and without the slashes at its end, so `/v1/traces` and `/v1/logs` are added to it once.
  *
  * @example
@@ -554,7 +569,7 @@ const parsesAsUrl = S.makeFilter((address: string) => O.isSome(decodeUrl(address
  */
 export const CollectorAddress = S.Trim.pipe(
   S.decodeTo(
-    S.String.check(S.isMaxLength(2000), S.isPattern(/^https:\/\/[^\s/?#]+(\/[^\s?#]*)?$/), parsesAsUrl),
+    S.String.check(S.isMaxLength(2000), S.isPattern(/^https:\/\/[^\s/@?#\\]+(\/[^\s?#]*)?$/), parsesAsUrl),
     SchemaTransformation.transform({
       decode: (text: string) => Str.replace(/\/+$/, "")(text),
       encode: (address: string) => address
@@ -601,13 +616,32 @@ const toTheCollector = ToCollector.pipe(
  * One email of a list a person typed: surrounding spaces dropped, lower case, and shaped like an address. Cloudflare
  * Access compares the address a visitor proves they own with this one.
  */
-const AccessEmail = S.Trim.pipe(
-  S.decodeTo(
-    S.String.check(S.isMaxLength(254), S.isPattern(/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/)),
-    SchemaTransformation.toLowerCase()
-  ),
+const AccessEmail = Email.pipe(
   $I.annoteSchema("AccessEmail", { description: "One email that may open a preview, lower case" })
 )
+const isSignUpMode = S.is(S.String.check(S.isPattern(/^(?:open|closed)$/i)))
+
+/** The invitation setting, validated without changing the bytes the deploy binds. */
+export const SignUpSettingText = S.String.check(
+  S.makeFilter((setting) => {
+    const words = A.filter(Str.split(/[\s,]+/)(setting), Str.isNonEmpty)
+    if (words.length === 1 && A.every(words, isSignUpMode)) return true
+    const invalid = A.findFirstIndex(words, (word) => O.isNone(S.decodeOption(Email)(word)))
+    return O.match(invalid, {
+      onNone: () => true,
+      onSome: (index) => `SIGN_UP entry ${index + 1} is not a valid email address. Correct that entry and deploy again.`
+    })
+  })
+).pipe(
+  $I.annoteSchema("SignUpSettingText", { description: "The sign-up setting as supplied, with every entry validated" })
+)
+
+/** Validated setting text. */
+export type SignUpSettingText = typeof SignUpSettingText.Type
+/** The setting as supplied by the operator. */
+export declare namespace SignUpSettingText {
+  export type Encoded = string
+}
 
 /**
  * The emails that may open a preview, as the preview environment's secret `PREVIEW_ACCESS` holds them: one or more,
@@ -677,7 +711,8 @@ const rehearsal = {
  */
 export class ProductionPlan extends S.Opaque<ProductionPlan, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("production"),
+    kind: S.tag("Production"),
+    // literal-case: the stage name people supply to Alchemy's --stage option
     stage: S.tag("prod").pipe(S.annotateKey({ description: "The stage's name" })),
     address: ProductionAddress.pipe(
       S.withConstructorDefault(Effect.sync(() => ProductionAddress.make({}))),
@@ -705,16 +740,21 @@ export class ProductionPlan extends S.Opaque<ProductionPlan, { readonly brand: u
  */
 export declare namespace ProductionPlan {
   export interface Encoded {
-    readonly kind: "production"
+    readonly kind: "Production"
+    // literal-case: the stage name people supply to Alchemy's --stage option
     readonly stage: "prod"
     readonly address: {
-      readonly at: "hostname"
+      readonly at: "Hostname"
+      // literal-case: the deployed DNS name
       readonly hostname: "inventory.beep-effect.com"
+      // literal-case: the deployed DNS name
       readonly zone: "beep-effect.com"
     }
     readonly seeds: readonly []
-    readonly modelKey: { readonly from: "environment"; readonly variable: "OPENROUTER_API_KEY" }
-    readonly signUp: { readonly from: "environment"; readonly variable: "SIGN_UP" }
+    // literal-case: an environment variable name the deploy reads
+    readonly modelKey: { readonly from: "Environment"; readonly variable: "OPENROUTER_API_KEY" }
+    // literal-case: an environment variable name the deploy reads
+    readonly signUp: { readonly from: "Environment"; readonly variable: "SIGN_UP" }
     readonly access: NotGiven.Encoded
     readonly telemetry: ToCollector.Encoded
     readonly deployed: true
@@ -730,7 +770,8 @@ export declare namespace ProductionPlan {
  */
 export class StagingPlan extends S.Opaque<StagingPlan, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("staging"),
+    kind: S.tag("Staging"),
+    // literal-case: the stage name people supply to Alchemy's --stage option
     stage: S.tag("staging").pipe(S.annotateKey({ description: "The stage's name" })),
     ...rehearsal,
     signUp: fromVariable(signUpVariable, "The emails that may sign up, read from this variable at deploy; unset, none"),
@@ -746,12 +787,14 @@ export class StagingPlan extends S.Opaque<StagingPlan, { readonly brand: unique 
  */
 export declare namespace StagingPlan {
   export interface Encoded {
-    readonly kind: "staging"
+    readonly kind: "Staging"
+    // literal-case: the stage name people supply to Alchemy's --stage option
     readonly stage: "staging"
     readonly address: OnWorkersDev.Encoded
     readonly seeds: readonly ["organizations", "accounts"]
     readonly modelKey: NotGiven.Encoded
-    readonly signUp: { readonly from: "environment"; readonly variable: "SIGN_UP" }
+    // literal-case: an environment variable name the deploy reads
+    readonly signUp: { readonly from: "Environment"; readonly variable: "SIGN_UP" }
     readonly access: NotGiven.Encoded
     readonly telemetry: ToCollector.Encoded
     readonly deployed: true
@@ -778,7 +821,7 @@ export const previewAccessSource: PreviewPlan["access"] = previewAccess.make({})
  */
 export class PreviewPlan extends S.Opaque<PreviewPlan, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("preview"),
+    kind: S.tag("Preview"),
     stage: PreviewStageName.pipe(S.annotateKey({ description: "The stage's name" })),
     ...rehearsal,
     access: previewAccess,
@@ -793,13 +836,14 @@ export class PreviewPlan extends S.Opaque<PreviewPlan, { readonly brand: unique 
  */
 export declare namespace PreviewPlan {
   export interface Encoded {
-    readonly kind: "preview"
+    readonly kind: "Preview"
     readonly stage: PreviewStageName.Encoded
     readonly address: OnWorkersDev.Encoded
     readonly seeds: readonly ["organizations", "accounts"]
     readonly modelKey: NotGiven.Encoded
     readonly signUp: NotGiven.Encoded
-    readonly access: { readonly from: "environment"; readonly variable: "PREVIEW_ACCESS" }
+    // literal-case: an environment variable name the deploy reads
+    readonly access: { readonly from: "Environment"; readonly variable: "PREVIEW_ACCESS" }
     readonly telemetry: SendsNothing.Encoded
     readonly deployed: true
   }
@@ -812,7 +856,7 @@ export declare namespace PreviewPlan {
  */
 export class TestPlan extends S.Opaque<TestPlan, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("test"),
+    kind: S.tag("Test"),
     stage: TestStageName.pipe(S.annotateKey({ description: "The stage's name" })),
     ...rehearsal,
     deployed: S.tag(true)
@@ -826,7 +870,7 @@ export class TestPlan extends S.Opaque<TestPlan, { readonly brand: unique symbol
  */
 export declare namespace TestPlan {
   export interface Encoded {
-    readonly kind: "test"
+    readonly kind: "Test"
     readonly stage: TestStageName.Encoded
     readonly address: OnWorkersDev.Encoded
     readonly seeds: readonly ["organizations", "accounts"]
@@ -845,7 +889,7 @@ export declare namespace TestPlan {
  */
 export class PersonalPlan extends S.Opaque<PersonalPlan, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("personal"),
+    kind: S.tag("Personal"),
     stage: PersonalStageName.pipe(S.annotateKey({ description: "The stage's name" })),
     ...rehearsal,
     deployed: S.tag(false)
@@ -859,7 +903,7 @@ export class PersonalPlan extends S.Opaque<PersonalPlan, { readonly brand: uniqu
  */
 export declare namespace PersonalPlan {
   export interface Encoded {
-    readonly kind: "personal"
+    readonly kind: "Personal"
     readonly stage: PersonalStageName.Encoded
     readonly address: OnWorkersDev.Encoded
     readonly seeds: readonly ["organizations", "accounts"]
@@ -908,10 +952,10 @@ export declare namespace StagePlan {
  *
  * @category schemas
  */
-export const PlanSource = LiteralKit(["nowhere", "environment"])
+export const PlanSource = LiteralKit(["Nowhere", "Environment"])
   .toTaggedUnion("from")({
-    nowhere: {},
-    environment: {
+    Nowhere: {},
+    Environment: {
       variable: VariableName.pipe(S.annotateKey({ description: "The variable the setting is read from" }))
     }
   })
@@ -930,15 +974,15 @@ export type PlanSource = typeof PlanSource.Type
  * @category models
  */
 export declare namespace PlanSource {
-  export type Encoded = { readonly from: "nowhere" } | { readonly from: "environment"; readonly variable: string }
+  export type Encoded = { readonly from: "Nowhere" } | { readonly from: "Environment"; readonly variable: string }
 }
 
 /** Where the stage's test accounts get their password. A test deploy mints its own and rehearsals in CI share one. */
 export const testPasswordOf = (plan: StagePlan): TestPassword =>
   StagePlan.match(plan, {
-    personal: (): TestPassword => "none",
-    test: (): TestPassword => "minted",
-    preview: (): TestPassword => "given",
-    staging: (): TestPassword => "given",
-    production: (): TestPassword => "none"
+    Personal: (): TestPassword => "None",
+    Test: (): TestPassword => "Minted",
+    Preview: (): TestPassword => "Given",
+    Staging: (): TestPassword => "Given",
+    Production: (): TestPassword => "None"
   })

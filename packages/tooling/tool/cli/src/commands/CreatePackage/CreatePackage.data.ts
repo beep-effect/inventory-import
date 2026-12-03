@@ -19,18 +19,17 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import { encodedWriteScript } from "../Laws/Encoded.check.ts"
+import { docPackageScripts } from "../../Turbo.schema.ts"
+import { examplesWriteScript } from "../Docs/Examples.task.ts"
+import { encodedWriteTask } from "../Laws/Encoded.check.ts"
 import {
   beepOf,
-  composerOf,
   depthOf,
   folderOf,
   hasScreens,
-  identifierRootOf,
   moduleDataPathOf,
   moduleOf,
   packageNameOf,
-  pascal,
   pathFrom,
   runsOf
 } from "./CreatePackage.rules.ts"
@@ -116,14 +115,13 @@ export const manifestOf = (input: {
     exports: { "./package.json": "./package.json" },
     scripts: {
       check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
-      "doc-annotation-leads:check": "beep-cli laws doc-annotation-leads --package .",
-      "doc-categories:check": "beep-cli laws doc-categories --package .",
-      "docs:model": "beep-cli docs model --package . --package-cache",
-      "encoded:write": encodedWriteScript,
+      ...docPackageScripts,
+      [encodedWriteTask[0]]: encodedWriteTask[1],
+      "examples:write": examplesWriteScript,
       lint,
       test: isDomain(input.target) ? "vitest run --project fast" : "vitest run"
     },
-    dependencies: { "@beep/identity": "workspace:*", effect: "catalog:" },
+    dependencies: { "@beep/identity-next": "workspace:*", effect: "catalog:" },
     devDependencies: catalog(
       screens
         ? [
@@ -166,8 +164,8 @@ const browserTsconfig = (input: { readonly up: string; readonly test: boolean })
 
 const tsconfigs = (input: { readonly up: string; readonly runs: PackageRuns }): ReadonlyArray<PackageFile> =>
   PackageRuns.match(input.runs, {
-    browser: () => [browserTsconfig({ up: input.up, test: false }), browserTsconfig({ up: input.up, test: true })],
-    screens: () => [
+    Browser: () => [browserTsconfig({ up: input.up, test: false }), browserTsconfig({ up: input.up, test: true })],
+    Screens: () => [
       {
         path: "tsconfig.json",
         text: lines([
@@ -196,7 +194,7 @@ const tsconfigs = (input: { readonly up: string; readonly runs: PackageRuns }): 
         ])
       }
     ],
-    node: () => [
+    Node: () => [
       {
         path: "tsconfig.json",
         text: lines([
@@ -384,47 +382,21 @@ const screenFiles = (input: { readonly folder: string; readonly up: string }): R
   }
 ]
 
-/** The identity composer's one line, as `@beep/identity` composes the package's path. */
-const composeLine: (target: PackageTarget) => string = PackageTarget.match({
-  context: ({ context, layer }) =>
-    `Id.make("inventory").$InventoryId.compose("${context}").$${pascal(context)}Id.compose("${layer}").$${pascal(layer)}Id`,
-  drivers: ({ name }) => `$I.compose("${name}").$${pascal(name)}Id`,
-  foundation: ({ name }) => `$I.compose("${name}").$${pascal(name)}Id`,
-  tooling: ({ name }) => `$I.compose("${name}").$${pascal(name)}Id`,
-  "ui-system": ({ name }) => `Id.make("inventory").$InventoryId.compose("${name}").$${pascal(name)}Id`
+const identity = (target: PackageTarget): PackageFile => ({
+  path: "src/internal/identity.ts",
+  text: lines([
+    "/**",
+    ` * The names of declarations in \`${packageNameOf(target)}\`.`,
+    " *",
+    " * @packageDocumentation",
+    " */",
+    "",
+    'import * as Identity from "@beep/identity-next/Identity"',
+    "",
+    `/** Identity composer for \`${packageNameOf(target)}\`. */`,
+    `export const $I = Identity.make("${packageNameOf(target)}")`
+  ])
 })
-
-const isProduct: (target: PackageTarget) => boolean = PackageTarget.match({
-  context: () => true,
-  drivers: () => false,
-  foundation: () => false,
-  tooling: () => false,
-  "ui-system": () => true
-})
-
-const identity = (target: PackageTarget): PackageFile => {
-  const product = isProduct(target)
-  return {
-    path: "src/internal/identity.ts",
-    text: lines([
-      "/**",
-      product
-        ? ` * The identity composer of ${wordsOf(target)}. The vendored \`@beep/identity\` makes every root under \`@beep\`, so`
-        : ` * The identity composer of ${wordsOf(target)}, composed from the root of \`@beep/identity/packages\`, which has`,
-      product
-        ? ` * the identifiers read \`${identifierRootOf(target)}/...\` (decision "kernel identity").`
-        : ` * no entry for it, so the identifiers read \`${identifierRootOf(target)}/...\`, as they would from one.`,
-      " *",
-      " * @packageDocumentation",
-      " */",
-      "",
-      product ? 'import * as Id from "@beep/identity/Id"' : 'import { $I } from "@beep/identity/packages"',
-      "",
-      `/** Identity composer for \`${packageNameOf(target)}\`. */`,
-      `export const ${composerOf(target)} = ${composeLine(target)}`
-    ])
-  }
-}
 
 /**
  * A module's name as a string literal of TypeScript: a name `--module` accepts holds no line break, so only `\` and
@@ -469,7 +441,7 @@ const moduleData = (target: PackageTarget): ReadonlyArray<PackageFile> =>
  */
 const smokeTest = (target: PackageTarget): PackageFile => {
   const module = moduleOf(target)
-  const identityImport = `import { ${composerOf(target)} } from "${O.isSome(module) ? "../../" : "../"}src/internal/identity.ts"`
+  const identityImport = `import { $I } from "${O.isSome(module) ? "../../" : "../"}src/internal/identity.ts"`
   // The imports in the order the formatter sorts them, by the path they name.
   const imports = O.match(module, {
     onNone: () => [identityImport],
@@ -504,7 +476,7 @@ const smokeTest = (target: PackageTarget): PackageFile => {
       "",
       `describe("${packageNameOf(target)}", () => {`,
       '  it("composes its identifiers under its own path", () => {',
-      `    expect(${composerOf(target)}.make("Smoke")).toBe("${identifierRootOf(target)}/Smoke")`,
+      `    expect($I.id("Smoke")).toBe("${packageNameOf(target)}/Smoke")`,
       "  })",
       ...O.match(module, {
         onNone: A.empty<string>,
@@ -536,8 +508,8 @@ export const filesOf = (target: PackageTarget): ReadonlyArray<PackageFile> => {
     tsconfigs({ up, runs }),
     [vitestConfig({ up, domain })],
     domain ? [turboJson(up)] : [],
-    runs === "screens" ? screenFiles({ folder, up }) : [],
-    runs === "browser" ? [browserLint(up)] : [],
+    runs === "Screens" ? screenFiles({ folder, up }) : [],
+    runs === "Browser" ? [browserLint(up)] : [],
     [identity(target)],
     moduleData(target),
     [smokeTest(target)]

@@ -132,7 +132,7 @@ const parts = Effect.gen(function* () {
 
 const withPredicate = (predicate: string) => (triple: Triple) => triple.predicate === predicate
 
-const iriOf = (triple: Triple): string => (ObjectNode.guards.iri(triple.object) ? triple.object.iri : "")
+const iriOf = (triple: Triple): string => (ObjectNode.guards.Iri(triple.object) ? triple.object.iri : "")
 
 /** The committed OWL file as a graph: what a question's walk down `rdfs:subClassOf*` reads. */
 const ontologyGraph = Effect.flatMap(threadContext, ({ vocabulary }) => readTurtle(vocabulary.base, ontology))
@@ -347,7 +347,7 @@ const bareStep = (query: string) => Str.replaceAll(walk, "a")(query)
  * here, stated a subclass of it. A question that walks the subclasses gives the same rows over the result.
  */
 const movedDown = (graph: ReadonlyArray<Triple>): ReadonlyArray<Triple> => {
-  const isTyping = (triple: Triple) => triple.predicate === type && ObjectNode.guards.iri(triple.object)
+  const isTyping = (triple: Triple) => triple.predicate === type && ObjectNode.guards.Iri(triple.object)
   const typed = A.filter(graph, isTyping)
   const classes = A.dedupe(A.map(typed, iriOf))
   return [
@@ -586,7 +586,7 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { context, written } = yield* parts
       const n = yield* names
-      const copy = memberWithRole(noTerm("screen"))
+      const copy = memberWithRole(noTerm("Screen"))
       const graph = yield* graphOf(context, copy, threadRows, threadHandWritten)
       const rows = yield* asked(graph, membersAndRoles, membersVariables)
       expect(rows).toStrictEqual([])
@@ -1411,7 +1411,7 @@ describe("gate 8, CQ-P01: the organizations a tenant both buys from and sells to
       expect(records).toContain(second)
       expect(objectsOf(graph, works, n.inv("inTenant"))).toStrictEqual([n.works])
       expect(objectsOf(graph, second, n.inv("inTenant"))).toStrictEqual([n.second])
-      expect(idOf(works)).toMatchObject([{ kind: "literal", value: "0001" }])
+      expect(idOf(works)).toMatchObject([{ kind: "Literal", value: "0001" }])
       expect(idOf(second)).toStrictEqual(idOf(works))
     })
   )
@@ -1679,9 +1679,9 @@ const objectsOf: {
     A.filter(graph, (triple) => triple.subject === subject && triple.predicate === predicate),
     (triple) =>
       ObjectNode.match(triple.object, {
-        iri: (node) => node.iri,
-        literal: (node) => node.value,
-        text: (node) => node.value
+        Iri: (node) => node.iri,
+        Literal: (node) => node.value,
+        Text: (node) => node.value
       })
   )
 )

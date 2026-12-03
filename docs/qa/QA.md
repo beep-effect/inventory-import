@@ -1,5 +1,5 @@
 ---
-type: QA Report
+type: Guide
 title: Browser test passes
 description: One dated section per browser test pass, appended by the qa agent, with findings and what was not tested.
 tags: [qa, evidence]
@@ -817,7 +817,7 @@ Dev server http://localhost:5174, own headless browser (playwright-qa), 1440-wid
 - **403**: Priya (Viewer) sees no write control on People or Import ("Importing needs an editor"), so the request was
   sent by `fetch` from her page: `POST /api/v1/people/mem_marcus/role {"role":"editor"}` (Marcus's current role) gave
   403. Log: `INFO ... Refused POST /api/v1/people/mem_marcus/role: Forbidden`, `actor.id: mem_priya`, `actor.role:
-  viewer`, `organization.id: org_prairie`, `error.type: @beep/inventory/kernel/AccessError/Forbidden`. No stack.
+  viewer`, `organization.id: org_prairie`, `error.type: @inventory/kernel/Forbidden`. No stack.
 - **"another member"**: switching account in the user menu of a second tab makes the first tab follow at once (storage
   event), so the case is reached only by signing in with `fetch('/api/auth/sign-in/email')` from tab 2. Two tries
   (tab 1 showed Priya, pressed Items; then showed Dana, pressed Activity): the server logged `Refused GET

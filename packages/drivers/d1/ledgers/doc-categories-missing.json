@@ -8,5 +8,5 @@
   "packages/drivers/d1/src/StoredTable.schema.ts": 15,
   "packages/drivers/d1/src/internal/identity.ts": 1,
   "packages/drivers/d1/src/internal/indexPart.ts": 1,
-  "packages/drivers/d1/src/internal/sqlText.ts": 1
+  "packages/drivers/d1/src/internal/sqlText.ts": 2
 }

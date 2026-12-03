@@ -87,16 +87,17 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
         OpenRouter,
         Effect.gen(function* () {
           const access = modelAccessOf(settings)
-          if (ModelAccess.guards.off(access)) {
+          if (ModelAccess.guards.Off(access)) {
             const off = offService(access)
             const status: OpenRouterShape["status"] = off.status
             const generateObject: OpenRouterShape["generateObject"] = off.generateObject
             return OpenRouter.of({ status, generateObject })
           }
           const status: OpenRouterShape["status"] = modelStatusOf(access)
-          const key = Redacted.value(access.apiKey)
           // The provider's text is logged in development only (Benjamin, 2026-11-29); there the key is cut out of it.
-          const providerText = settings.providerText ? O.some(Str.replaceAll(key, "[REDACTED]")) : O.none()
+          const providerText = settings.providerText
+            ? O.some((text: string) => Str.replaceAll(Redacted.value(access.apiKey), "[REDACTED]")(text))
+            : O.none()
           const models = yield* Layer.build(
             OpenRouterLanguageModel.model(access.model, {
               models: [access.model, ...access.fallbackModels],

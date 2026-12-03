@@ -106,9 +106,9 @@ export const isFallbackOf: {
  *
  * @category schemas
  */
-export const OffReason = LiteralKit(["noKey", "disabled"]).pipe(
+export const OffReason = LiteralKit(["NoKey", "Disabled"]).pipe(
   $I.annoteSchema("OffReason", {
-    description: "noKey: no key is set, and AI is not turned off. disabled: AI is turned off, with or without a key"
+    description: "noKey: no key is set, and AI is not turned off. Disabled: AI is turned off, with or without a key"
   })
 )
 
@@ -125,10 +125,10 @@ export type OffReason = typeof OffReason.Type
  * @category models
  */
 export declare namespace OffReason {
-  export type Encoded = "noKey" | "disabled"
+  export type Encoded = "NoKey" | "Disabled"
 }
 
-const AccessKind = LiteralKit(["on", "off"]).pipe(
+const AccessKind = LiteralKit(["On", "Off"]).pipe(
   $I.annoteSchema("AccessKind", { description: "Whether the driver can call a model" })
 )
 
@@ -140,14 +140,14 @@ const onModelFields = {
 }
 
 const offFields = {
-  kind: S.tag("off"),
+  kind: S.tag("Off"),
   why: OffReason.pipe(S.annotateKey({ description: "Why AI is off" })),
   model: ModelId.pipe(S.annotateKey({ description: "The model that would be asked" }))
 }
 
 class AccessOn extends S.Opaque<AccessOn, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("on"),
+    kind: S.tag("On"),
     apiKey: S.Redacted(S.String).pipe(S.annotateKey({ description: "The OpenRouter key" })),
     ...onModelFields
   }).pipe(
@@ -187,13 +187,13 @@ export type ModelAccess = typeof ModelAccess.Type
  */
 export declare namespace ModelAccess {
   /** AI is on: the key, the model and its fallbacks. */
-  export type On = Extract<ModelAccess, { readonly kind: "on" }>
+  export type On = Extract<ModelAccess, { readonly kind: "On" }>
   /** AI is off, and why. */
-  export type Off = Extract<ModelAccess, { readonly kind: "off" }>
+  export type Off = Extract<ModelAccess, { readonly kind: "Off" }>
   export type Encoded = On.Encoded | Off.Encoded
   export namespace On {
     export interface Encoded {
-      readonly kind: "on"
+      readonly kind: "On"
       readonly apiKey: Redacted.Redacted<string>
       readonly model: ModelId.Encoded
       readonly fallbackModels: ReadonlyArray<ModelId.Encoded>
@@ -201,7 +201,7 @@ export declare namespace ModelAccess {
   }
   export namespace Off {
     export interface Encoded {
-      readonly kind: "off"
+      readonly kind: "Off"
       readonly why: OffReason.Encoded
       readonly model: ModelId.Encoded
     }
@@ -214,9 +214,9 @@ export declare namespace ModelAccess {
  * @category behaviour
  */
 export const modelAccessOf = (settings: OpenRouterSettings): ModelAccess => {
-  if (!settings.enabled) return AccessOff.make({ why: "disabled", model: settings.model })
+  if (!settings.enabled) return AccessOff.make({ why: "Disabled", model: settings.model })
   return O.match(settings.apiKey, {
-    onNone: () => AccessOff.make({ why: "noKey", model: settings.model }),
+    onNone: () => AccessOff.make({ why: "NoKey", model: settings.model }),
     onSome: (apiKey: Redacted.Redacted<string>) =>
       AccessOn.make({ apiKey, model: settings.model, fallbackModels: settings.fallbackModels })
   })
@@ -224,7 +224,7 @@ export const modelAccessOf = (settings: OpenRouterSettings): ModelAccess => {
 
 class StatusOn extends S.Opaque<StatusOn, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("on"),
+    kind: S.tag("On"),
     ...onModelFields
   }).pipe(
     S.annotateKey({ description: "AI is on: the model and its fallbacks" }),
@@ -263,20 +263,20 @@ export type ModelStatus = typeof ModelStatus.Type
  */
 export declare namespace ModelStatus {
   /** AI is on: the model and its fallbacks. */
-  export type On = Extract<ModelStatus, { readonly kind: "on" }>
+  export type On = Extract<ModelStatus, { readonly kind: "On" }>
   /** AI is off, and why. */
-  export type Off = Extract<ModelStatus, { readonly kind: "off" }>
+  export type Off = Extract<ModelStatus, { readonly kind: "Off" }>
   export type Encoded = On.Encoded | Off.Encoded
   export namespace On {
     export interface Encoded {
-      readonly kind: "on"
+      readonly kind: "On"
       readonly model: ModelId.Encoded
       readonly fallbackModels: ReadonlyArray<ModelId.Encoded>
     }
   }
   export namespace Off {
     export interface Encoded {
-      readonly kind: "off"
+      readonly kind: "Off"
       readonly why: OffReason.Encoded
       readonly model: ModelId.Encoded
     }
@@ -290,8 +290,8 @@ export declare namespace ModelStatus {
  */
 export const modelStatusOf = (access: ModelAccess): ModelStatus =>
   ModelAccess.match(access, {
-    on: ({ model, fallbackModels }): ModelStatus => StatusOn.make({ model, fallbackModels }),
-    off: ({ why, model }): ModelStatus => StatusOff.make({ why, model })
+    On: ({ model, fallbackModels }): ModelStatus => StatusOn.make({ model, fallbackModels }),
+    Off: ({ why, model }): ModelStatus => StatusOff.make({ why, model })
   })
 
 /**
@@ -300,7 +300,7 @@ export const modelStatusOf = (access: ModelAccess): ModelStatus =>
  *
  * @category schemas
  */
-export const ModelTrouble = LiteralKit(["noKey", "off", "refused", "busy", "badAnswer", "down"]).pipe(
+export const ModelTrouble = LiteralKit(["NoKey", "Off", "Refused", "Busy", "BadAnswer", "Down"]).pipe(
   $I.annoteSchema("ModelTrouble", { description: "noKey, off, refused, busy, badAnswer or down" })
 )
 
@@ -317,7 +317,7 @@ export type ModelTrouble = typeof ModelTrouble.Type
  * @category models
  */
 export declare namespace ModelTrouble {
-  export type Encoded = "noKey" | "off" | "refused" | "busy" | "badAnswer" | "down"
+  export type Encoded = "NoKey" | "Off" | "Refused" | "Busy" | "BadAnswer" | "Down"
 }
 
 /**
@@ -348,26 +348,26 @@ export declare namespace Trouble {
 
 const troubleForReason = Match.type<AiError.AiError["reason"]>().pipe(
   Match.tag("AuthenticationError", "QuotaExhaustedError", (): Trouble =>
-    Trouble.make({ trouble: "refused", retryable: false })
+    Trouble.make({ trouble: "Refused", retryable: false })
   ),
-  Match.tag("RateLimitError", (): Trouble => Trouble.make({ trouble: "busy", retryable: true })),
+  Match.tag("RateLimitError", (): Trouble => Trouble.make({ trouble: "Busy", retryable: true })),
   Match.tag(
     "StructuredOutputError",
     "InvalidOutputError",
     "InvalidResponseError",
     "UnsupportedSchemaError",
-    (): Trouble => Trouble.make({ trouble: "badAnswer", retryable: false })
+    (): Trouble => Trouble.make({ trouble: "BadAnswer", retryable: false })
   ),
   Match.tag("UnknownError", (reason): Trouble =>
     reason.http?.response?.status === 402
-      ? Trouble.make({ trouble: "refused", retryable: false })
-      : Trouble.make({ trouble: "down", retryable: false })
+      ? Trouble.make({ trouble: "Refused", retryable: false })
+      : Trouble.make({ trouble: "Down", retryable: false })
   ),
-  Match.tag("InternalProviderError", (): Trouble => Trouble.make({ trouble: "down", retryable: true })),
+  Match.tag("InternalProviderError", (): Trouble => Trouble.make({ trouble: "Down", retryable: true })),
   Match.tag("NetworkError", (reason): Trouble =>
-    Trouble.make({ trouble: "down", retryable: reason.reason === "TransportError" })
+    Trouble.make({ trouble: "Down", retryable: reason.reason === "TransportError" })
   ),
-  Match.orElse((): Trouble => Trouble.make({ trouble: "down", retryable: false }))
+  Match.orElse((): Trouble => Trouble.make({ trouble: "Down", retryable: false }))
 )
 
 /**

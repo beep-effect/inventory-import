@@ -59,7 +59,7 @@ export const twinHasAdditionalWords = (blocks: { readonly twin: string; readonly
  * @category getters
  */
 export const categoryFindings = (api: DocApi) => {
-  if (api.scope === "member") return []
+  if (api.scope === "Member") return []
   const tags = [...O.toArray(api.tags.category), ...(api.tags.extraCategories ?? [])]
   const found: Array<{ readonly rule: (typeof categoryRules)[number]; readonly message: string }> = []
   if (A.isReadonlyArrayEmpty(tags)) found.push({ rule: "missing", message: "Public JSDoc must include @category" })
@@ -70,7 +70,7 @@ export const categoryFindings = (api: DocApi) => {
         rule: "outside",
         message: Str.isEmpty(tag) ? "@category must include a value" : `@category ${tag} is outside the thirteen roles`
       })
-    if (O.isSome(api.category) && api.category.value.from === "generated" && api.category.value.role !== tag) {
+    if (O.isSome(api.category) && api.category.value.from === "Generated" && api.category.value.role !== tag) {
       found.push({ rule: "different", message: `Write @category ${api.category.value.role} for this declaration` })
     }
   })

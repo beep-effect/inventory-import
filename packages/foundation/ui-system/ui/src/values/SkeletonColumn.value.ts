@@ -18,6 +18,7 @@ export class SkeletonColumn extends S.Opaque<SkeletonColumn, { readonly brand: u
       S.annotateKey({ description: "Fixed width in pixels, when supplied" }),
       S.OptionFromOptionalKey
     ),
+    // literal-case: CSS text-align's word, passed as it is to the kit's sticky-table align
     align: S.Literal("right").pipe(
       S.annotateKey({ description: "Right alignment for numeric cells" }),
       S.OptionFromOptionalKey
@@ -35,6 +36,7 @@ export declare namespace SkeletonColumn {
   export interface Encoded {
     readonly label: O.Option<string>
     readonly width?: number
+    // literal-case: CSS text-align's word, as the schema above
     readonly align?: "right"
   }
 }

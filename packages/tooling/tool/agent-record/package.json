@@ -4,6 +4,9 @@
   "private": true,
   "description": "The agent record on the machine: capture of each harness's own session files for the enrolled repositories into a local outbox, with a receipt for each source on each run, behind bun run beep agents",
   "license": "MIT",
+  "bin": {
+    "agent-record": "./src/bin.main.ts"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {
@@ -13,14 +16,22 @@
     "./ClaudeCodeReader": "./src/ClaudeCodeReader.service.ts",
     "./LocalEnrollment": "./src/LocalEnrollment.schema.ts",
     "./Redaction": "./src/Redaction.service.ts",
-    "./AgentRecordTool": "./src/AgentRecordTool.errors.ts"
+    "./AgentRecordTool": "./src/AgentRecordTool.errors.ts",
+    "./ClaudeWitness": "./src/ClaudeWitness.task.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
-    "doc-annotation-leads:check": "beep-cli laws doc-annotation-leads --package .",
-    "doc-categories:check": "beep-cli laws doc-categories --package .",
-    "docs:model": "beep-cli docs model --package . --package-cache",
+    "doc-annotation-leads:check": "beep-cli laws doc-annotation-leads --local",
+    "doc-blocks:check": "beep-cli laws doc-blocks --local",
+    "doc-categories:check": "beep-cli laws doc-categories --local",
+    "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
+    "doc-layout:check": "beep-cli laws doc-layout --local",
+    "doc-links:check": "beep-cli laws doc-links --local",
+    "doc-overloads:check": "beep-cli laws doc-overloads --local",
+    "doc-tags:check": "beep-cli laws doc-tags --local",
+    "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
     "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
     "lint": "oxlint --quiet src test",
     "test": "vitest run"
   },
@@ -28,14 +39,19 @@
     "@beep/agent-record-model": "workspace:*",
     "@beep/cli-help": "workspace:*",
     "@beep/identity": "workspace:*",
+    "@beep/identity-next": "workspace:*",
+    "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@duckdb/node-api": "catalog:",
     "@effect/platform-bun": "catalog:",
+    "@effect/platform-node": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261129.0-beta",
     "vitest": "catalog:"
   },
   "beep": {

@@ -12,6 +12,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
 import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
@@ -106,7 +107,7 @@ export const makeBetterAuthClient = <NotLoaded>(
     password
   }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    return yield* asked(() => client.signIn.email({ email, password }))
+    return yield* asked(() => client.signIn.email({ email: Redacted.value(email), password: Redacted.value(password) }))
   }),
   signUp: Effect.fn("BetterAuthClient.signUp")(function* ({
     name,
@@ -114,7 +115,9 @@ export const makeBetterAuthClient = <NotLoaded>(
     password
   }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    return yield* asked(() => client.signUp.email({ name, email, password }))
+    return yield* asked(() =>
+      client.signUp.email({ name, email: Redacted.value(email), password: Redacted.value(password) })
+    )
   }),
   signOut: Effect.flatMap(load, (client) => asked(() => client.signOut())).pipe(
     Effect.withSpan("BetterAuthClient.signOut")

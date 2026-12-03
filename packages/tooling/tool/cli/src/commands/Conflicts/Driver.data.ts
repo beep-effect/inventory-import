@@ -6,11 +6,11 @@
  */
 
 import * as A from "effect/Array"
-import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { door } from "../../Door.data.ts"
 import type { DriverKind } from "./Conflicts.schema.ts"
+import { GeneratedPage } from "./Conflicts.schema.ts"
 
 /**
  * The driver's name, as the attributes file names it (`merge=beep`) and git's configuration holds it.
@@ -46,25 +46,15 @@ export const tableMarker = (index: number): string => `<!-- beep conflicts merge
  *
  * @category data
  */
-export const generatedPages: ReadonlyArray<readonly [string, string]> = [
-  ["docs/commands.md", `${door} docs commands --write`],
-  ["docs/map.md", `${door} docs map --write`]
+export const generatedPages = [
+  GeneratedPage.make({ path: "docs/commands.md", command: "commands" }),
+  GeneratedPage.make({ path: "docs/map.md", command: "map" })
 ]
 
 /**
- * The command that writes a generated page again, or nothing when the path is not one.
+ * What the driver does with a path: defer a generated page until commit, or merge a plan.
  *
  * @category data
  */
-export const rewriteOf = (path: string): O.Option<string> =>
-  O.map(
-    A.findFirst(generatedPages, ([page]) => page === path),
-    ([, command]) => command
-  )
-
-/**
- * What the driver does with a path: a generated page is kept, anything else is merged as a plan.
- *
- * @category data
- */
-export const driverKindOf = (path: string): DriverKind => (O.isSome(rewriteOf(Str.trim(path))) ? "generated" : "plan")
+export const driverKindOf = (path: string): DriverKind =>
+  A.some(generatedPages, (page) => page.path === Str.trim(path)) ? "Generated" : "Plan"

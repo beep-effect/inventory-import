@@ -20,13 +20,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import type { Draft, MadeOn, RowChanges, Several } from "@inventory/catalog-web/Draft/Draft.state"
-import { DraftEvent, emptyDraft, sameDecision } from "@inventory/catalog-web/Draft/Draft.state"
+import { sameDecision } from "@inventory/catalog-web/Draft/Draft.rules"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
-
-import type { Picture } from "../../src/Draft/values/Picture.value.ts"
-import type { TakenBackAt } from "../../src/Draft/values/TakenBackAt.value.ts"
-import type { Waiting } from "../../src/Draft/values/Waiting.value.ts"
+import type { Picture } from "@inventory/catalog-web/Draft/values/Picture.value"
+import type { MadeOn, RowChanges, Several } from "@inventory/catalog-web/Draft/values/State.value"
+import type { TakenBackAt } from "@inventory/catalog-web/Draft/values/TakenBackAt.value"
+import type { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
 
 export type Value = O.Option<SavedDecisions[string]>
 
@@ -34,15 +34,15 @@ export const out = decisionFromFlags({ out: true })
 export const kept = decisionFromFlags({ kept: true })
 export const accepted = decisionFromFlags({ accepted: ["unitCost"] })
 
-const Row = LiteralKit(["a", "b", "c"]).annotate({ description: "A row of the simulated import" })
+const Row = LiteralKit(["A", "B", "C"]).annotate({ description: "A row of the simulated import" })
 /** True for one of the world's rows. */
 export const isRow = S.is(Row)
-const To = LiteralKit(["out", "kept", "accepted", "acceptedOut", "empty", "nothing"]).annotate({
+const To = LiteralKit(["Out", "Kept", "Accepted", "AcceptedOut", "Empty", "Nothing"]).annotate({
   description: "A decision the model can make on a row"
 })
 type To = typeof To.Type
 /** Which of the saves out: the one the draft waits for, or an earlier one it no longer does. */
-const Which = LiteralKit(["first", "last"]).annotate({ description: "Which in-flight save the simulated server sees" })
+const Which = LiteralKit(["First", "Last"]).annotate({ description: "Which in-flight save the simulated server sees" })
 
 /** Everything that can happen, in any order. */
 export const Command = S.TaggedUnion({
@@ -69,11 +69,11 @@ export const Command = S.TaggedUnion({
   TakeUp: {
     row: Row,
     to: To,
-    beside: S.Literals(["no", "refused", "another"]),
-    as: S.Literals(["waiting", "landed", "refused"])
+    beside: S.Literals(["No", "Refused", "Another"]),
+    as: S.Literals(["Waiting", "Landed", "Refused"])
   },
-  Settle: { row: Row, which: S.Literals(["theirs", "first", "second"]) },
-  SettleAll: { which: S.Literals(["theirs", "first"]) },
+  Settle: { row: Row, which: S.Literals(["Theirs", "First", "Second"]) },
+  SettleAll: { which: S.Literals(["Theirs", "First"]) },
   SomeoneConfirms: {},
   SomeoneReopens: {},
   PressConfirm: {},
@@ -89,7 +89,7 @@ export declare namespace Command {
   export namespace Decide {
     export interface Encoded {
       readonly _tag: "Decide"
-      readonly row: "a" | "b" | "c"
+      readonly row: "A" | "B" | "C"
       readonly to: To
     }
   }
@@ -97,7 +97,7 @@ export declare namespace Command {
   export namespace SomeoneElse {
     export interface Encoded {
       readonly _tag: "SomeoneElse"
-      readonly row: "a" | "b" | "c"
+      readonly row: "A" | "B" | "C"
       readonly to: To
     }
   }
@@ -111,35 +111,35 @@ export declare namespace Command {
   export namespace ServerTakesSave {
     export interface Encoded {
       readonly _tag: "ServerTakesSave"
-      readonly which: "first" | "last"
+      readonly which: "First" | "Last"
     }
   }
   export type SaveAnswers = Extract<Command, { readonly _tag: "SaveAnswers" }>
   export namespace SaveAnswers {
     export interface Encoded {
       readonly _tag: "SaveAnswers"
-      readonly which: "first" | "last"
+      readonly which: "First" | "Last"
     }
   }
   export type SaveFails = Extract<Command, { readonly _tag: "SaveFails" }>
   export namespace SaveFails {
     export interface Encoded {
       readonly _tag: "SaveFails"
-      readonly which: "first" | "last"
+      readonly which: "First" | "Last"
     }
   }
   export type SaveSignedOut = Extract<Command, { readonly _tag: "SaveSignedOut" }>
   export namespace SaveSignedOut {
     export interface Encoded {
       readonly _tag: "SaveSignedOut"
-      readonly which: "first" | "last"
+      readonly which: "First" | "Last"
     }
   }
   export type SaveRefused = Extract<Command, { readonly _tag: "SaveRefused" }>
   export namespace SaveRefused {
     export interface Encoded {
       readonly _tag: "SaveRefused"
-      readonly which: "first" | "last"
+      readonly which: "First" | "Last"
     }
   }
   export type SaveAgain = Extract<Command, { readonly _tag: "SaveAgain" }>
@@ -206,25 +206,25 @@ export declare namespace Command {
   export namespace TakeUp {
     export interface Encoded {
       readonly _tag: "TakeUp"
-      readonly row: "a" | "b" | "c"
+      readonly row: "A" | "B" | "C"
       readonly to: To
-      readonly beside: "no" | "refused" | "another"
-      readonly as: "waiting" | "landed" | "refused"
+      readonly beside: "No" | "Refused" | "Another"
+      readonly as: "Waiting" | "Landed" | "Refused"
     }
   }
   export type Settle = Extract<Command, { readonly _tag: "Settle" }>
   export namespace Settle {
     export interface Encoded {
       readonly _tag: "Settle"
-      readonly row: "a" | "b" | "c"
-      readonly which: "theirs" | "first" | "second"
+      readonly row: "A" | "B" | "C"
+      readonly which: "Theirs" | "First" | "Second"
     }
   }
   export type SettleAll = Extract<Command, { readonly _tag: "SettleAll" }>
   export namespace SettleAll {
     export interface Encoded {
       readonly _tag: "SettleAll"
-      readonly which: "theirs" | "first"
+      readonly which: "Theirs" | "First"
     }
   }
   export type SomeoneConfirms = Extract<Command, { readonly _tag: "SomeoneConfirms" }>
@@ -302,12 +302,12 @@ export declare namespace Command {
 
 export const valueOf = (to: To): Value => {
   const values: Record<To, Value> = {
-    out: O.some(out),
-    kept: O.some(kept),
-    accepted: O.some(accepted),
-    acceptedOut: O.some(decisionFromFlags({ accepted: ["unitCost"], out: true })),
-    empty: O.some(decisionFromFlags({})),
-    nothing: O.none()
+    Out: O.some(out),
+    Kept: O.some(kept),
+    Accepted: O.some(accepted),
+    AcceptedOut: O.some(decisionFromFlags({ accepted: ["unitCost"], out: true })),
+    Empty: O.some(decisionFromFlags({})),
+    Nothing: O.none()
   }
   return values[to]
 }
@@ -318,18 +318,18 @@ export const change: {
 } = dual(2, (row: string, to: To): RowChanges => ({ [row]: valueOf(to) }))
 
 /** Who wrote a decision the server holds. */
-export const Writer = LiteralKit(["this tab", "another tab", "somebody else"]).annotate({
+export const Writer = LiteralKit(["ThisTab", "AnotherTab", "SomebodyElse"]).annotate({
   description: "Who wrote the decision in the model"
 })
 export type Writer = typeof Writer.Type
 export declare namespace Writer {
-  export type Encoded = "this tab" | "another tab" | "somebody else"
+  export type Encoded = "ThisTab" | "AnotherTab" | "SomebodyElse"
 }
 class WriterStart extends S.Opaque<WriterStart, { readonly brand: unique symbol }>()(
   S.Struct({
     by: Writer.pipe(
-      S.withConstructorDefault(Effect.succeed<Writer>("somebody else")),
-      S.withDecodingDefaultTypeKey(Effect.succeed<Writer>("somebody else"))
+      S.withConstructorDefault(Effect.succeed<Writer>("SomebodyElse")),
+      S.withDecodingDefaultTypeKey(Effect.succeed<Writer>("SomebodyElse"))
     )
   }).annotate({ identifier: "WriterStart", description: "The oracle's attribution before it recorded a writer" })
 ) {}
@@ -353,7 +353,7 @@ export interface Save {
   readonly over: Several
   /** The rows that had not waited when it was sent, as the world itself recorded it (`waited`): its live presses. */
   readonly live: ReadonlyArray<string>
-  readonly answer: O.Option<Omit<Extract<DraftEvent, { readonly notApplied: unknown }>, "_tag" | "id">>
+  readonly answer: O.Option<Omit<Extract<DraftState.Message, { readonly notApplied: unknown }>, "_tag" | "id">>
 }
 
 /** One decision the person made that must be somewhere. */
@@ -365,7 +365,7 @@ interface Fact {
 
 /** The screen, the server, and what is on its way between them. */
 export interface WorldState {
-  readonly draft: Draft
+  readonly draft: DraftState.State
   readonly server: Snapshot
   /** Every state the server has been in, by revision. */
   readonly history: Record<number, Snapshot>
@@ -414,7 +414,7 @@ export interface WorldState {
     readonly madeOn: MadeOn
     readonly shown: SavedDecisions
     readonly live: ReadonlyArray<string>
-    readonly answer: O.Option<"made" | "moved" | "stale">
+    readonly answer: O.Option<"Made" | "Moved" | "Stale">
   }>
   /** The person's decisions, each to be found somewhere. */
   readonly facts: ReadonlyArray<Fact>
@@ -478,10 +478,10 @@ export const updateWorld: {
 export const start = (decisions: SavedDecisions): World => {
   const server: Snapshot = { revision: 1, decisions, open: true, confirms: 0, matchedAt: 0, takenBack: [] }
   return MutableRef.make<WorldState>({
-    draft: emptyDraft,
+    draft: DraftState.initial,
     server,
     history: { 1: server },
-    everHeld: { a: [R.get(decisions, "a")], b: [R.get(decisions, "b")], c: [R.get(decisions, "c")] },
+    everHeld: { A: [R.get(decisions, "A")], B: [R.get(decisions, "B")], C: [R.get(decisions, "C")] },
     byElse: {},
     decidedByHer: {},
     writes: {},

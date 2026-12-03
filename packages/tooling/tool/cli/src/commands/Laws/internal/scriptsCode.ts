@@ -36,6 +36,8 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { KeptScript } from "../../RootScripts/RootScripts.schema.ts"
+
 const $I = $RepoCliId.create("commands/Laws/internal/scriptsCode")
 
 /**
@@ -45,12 +47,13 @@ const $I = $RepoCliId.create("commands/Laws/internal/scriptsCode")
  * @category schemas
  */
 export const ScriptsKind = LiteralKit([
-  "script-file",
-  "scripts-folder",
-  "package-script",
-  "github-script",
-  "inline-eval",
-  "long-run"
+  "ScriptFile",
+  "ScriptsFolder",
+  "PackageScript",
+  "GitHubScript",
+  "InlineEval",
+  "LongRun",
+  "RootScript"
 ]).pipe($I.annoteSchema("ScriptsKind", { description: "What kind of place runs a script instead of a command" }))
 
 /**
@@ -67,12 +70,13 @@ export type ScriptsKind = typeof ScriptsKind.Type
  */
 export declare namespace ScriptsKind {
   export type Encoded =
-    | "script-file"
-    | "scripts-folder"
-    | "package-script"
-    | "github-script"
-    | "inline-eval"
-    | "long-run"
+    | "ScriptFile"
+    | "ScriptsFolder"
+    | "PackageScript"
+    | "GitHubScript"
+    | "InlineEval"
+    | "LongRun"
+    | "RootScript"
 }
 
 /**
@@ -99,11 +103,11 @@ export const scriptsFolderName = "scripts"
 /**
  * What kind of script file a path from the root names, if any: its ending first, then a `scripts` folder on its way.
  *
- * @example scriptFileKind("packages/x/scripts/tsconfig.json") // O.some("scripts-folder")
+ * @example scriptFileKind("packages/x/scripts/tsconfig.json") // O.some("ScriptsFolder")
  */
 export const scriptFileKind = (path: string): O.Option<ScriptsKind> => {
-  if (S.is(ScriptFile)(path)) return O.some("script-file")
-  return A.contains(Str.split("/")(path), scriptsFolderName) ? O.some("scripts-folder") : O.none()
+  if (S.is(ScriptFile)(path)) return O.some(ScriptsKind.Enum.ScriptFile)
+  return A.contains(Str.split("/")(path), scriptsFolderName) ? O.some(ScriptsKind.Enum.ScriptsFolder) : O.none()
 }
 
 /** The interpreters a `package.json` line may not start a command with. */
@@ -205,6 +209,23 @@ export interface ScriptLine {
   readonly runs: string
 }
 
+/** The line of a `package.json` a script's name is on, from 1; the scripts block's own line when it is not found. */
+const scriptLineOf = (text: string) => {
+  const lines = Str.split("\n")(text)
+  const block = O.getOrElse(
+    A.findFirstIndex(lines, (line) => /^\s*"scripts"\s*:/.test(line)),
+    () => 0
+  )
+  return (name: string): number =>
+    O.getOrElse(
+      O.map(
+        A.findFirstIndex(A.drop(lines, block), (line) => Str.startsWith(`"${name}"`)(Str.trimStart(line))),
+        (index) => block + index + 1
+      ),
+      () => block + 1
+    )
+}
+
 /**
  * Each line of a `package.json`'s scripts that runs a file or inline code through an interpreter, with the line of
  * the file it is on; none for a file that is not JSON (`O.none()`).
@@ -213,24 +234,40 @@ export interface ScriptLine {
  */
 export const scriptLines = (text: string): O.Option<ReadonlyArray<ScriptLine>> =>
   O.map(S.decodeOption(Manifest)(text), (manifest) => {
-    const lines = Str.split("\n")(text)
-    const block = O.getOrElse(
-      A.findFirstIndex(lines, (line) => /^\s*"scripts"\s*:/.test(line)),
-      () => 0
-    )
-    const lineOf = (name: string): number =>
-      O.getOrElse(
-        O.map(
-          A.findFirstIndex(A.drop(lines, block), (line) => Str.startsWith(`"${name}"`)(Str.trimStart(line))),
-          (index) => block + index + 1
-        ),
-        () => block + 1
-      )
+    const lineOf = scriptLineOf(text)
     return A.filterMap(R.toEntries(manifest.scripts), ([name, value]) =>
       O.match(lineRuns(value), {
         onNone: () => Result.failVoid,
         onSome: (runs) => Result.succeed<ScriptLine>({ line: lineOf(name), name, runs })
       })
+    )
+  })
+
+/**
+ * The names of a `package.json`'s scripts; none for a file that is not JSON (`O.none()`).
+ *
+ * @example scriptNames('{"scripts":{"check":"x"}}') // O.some(["check"])
+ */
+export const scriptNames = (text: string): O.Option<ReadonlyArray<string>> =>
+  O.map(S.decodeOption(Manifest)(text), (manifest) => R.keys(manifest.scripts))
+
+/** One name of the root `package.json` that is not on the closed list: its line in the file and its name. */
+export interface ExtraScript {
+  readonly line: number
+  readonly name: string
+}
+
+/**
+ * Each script of the root `package.json` whose name is not one of `KeptScript`'s, with the line it is on; none for a
+ * file that is not JSON (`O.none()`).
+ *
+ * @example extraRootScripts('{"scripts":{"check":"x","docs:check":"y"}}') // O.some([{ line: 1, name: "docs:check" }])
+ */
+export const extraRootScripts = (text: string): O.Option<ReadonlyArray<ExtraScript>> =>
+  O.map(S.decodeOption(Manifest)(text), (manifest) => {
+    const lineOf = scriptLineOf(text)
+    return A.filterMap(R.keys(manifest.scripts), (name) =>
+      S.is(KeptScript)(name) ? Result.failVoid : Result.succeed<ExtraScript>({ line: lineOf(name), name })
     )
   })
 
@@ -316,14 +353,14 @@ const placesOfKey = (
 ): ReadonlyArray<WorkflowPlace> => {
   if (key.name === "uses") {
     return /^['"]?actions\/github-script(@|['"\s]|$)/.test(Str.trim(key.value))
-      ? [{ line: key.line, kind: "github-script" }]
+      ? [{ line: key.line, kind: ScriptsKind.Enum.GitHubScript }]
       : []
   }
   if (key.name !== "run") return []
   const long: ReadonlyArray<WorkflowPlace> =
-    key.block && key.body.length > runLinesAllowed ? [{ line: key.line, kind: "long-run" }] : []
+    key.block && key.body.length > runLinesAllowed ? [{ line: key.line, kind: ScriptsKind.Enum.LongRun }] : []
   const inline: ReadonlyArray<WorkflowPlace> = A.some(A.prepend(key.body, key.value), (part) => inlineEval.test(part))
-    ? [{ line: key.line, kind: "inline-eval" }]
+    ? [{ line: key.line, kind: ScriptsKind.Enum.InlineEval }]
     : []
   return A.appendAll(long, inline)
 }
@@ -333,7 +370,7 @@ const placesOfKey = (
  * code for `node`, `bun` or `python`, and a `run:` block of more than {@link runLinesAllowed} lines. A `run:` that is
  * both long and holds inline code is two places, each at the `run:` line.
  *
- * @example workflowPlaces("    - uses: actions/github-script@v7\n") // [{ line: 1, kind: "github-script" }]
+ * @example workflowPlaces("    - uses: actions/github-script@v7\n") // [{ line: 1, kind: "GitHubScript" }]
  */
 export const workflowPlaces = (text: string): ReadonlyArray<WorkflowPlace> => {
   const lines = Str.split("\n")(text)

@@ -48,6 +48,7 @@ const assertPiece = Effect.fnUntraced(function* (items: ItemsPiece): Effect.fn.R
 class LongText extends S.Opaque<LongText, { readonly brand: unique symbol }>()(
   S.Struct({
     size: S.Int.check(S.isBetween({ minimum: 1, maximum: 1_000_010 })),
+    // literal-case: exact cell characters exercise row round trips
     char: S.Literals(["a", "é", '"', "€"])
   })
 ) {}
@@ -98,7 +99,7 @@ const written: ItemInsert.Encoded = {
   sku: "AAT-7076",
   name: "Brass Washer M6",
   description: "Brass washer m6 for general use.",
-  category: "components",
+  category: "Components",
   uom: "BX",
   unitCost: "12.5",
   quantityOnHand: 2455,
@@ -124,7 +125,7 @@ const item = ItemInsert.make({
   sku: "AAT-7076",
   name: "Brass Washer M6",
   description: O.some("Brass washer m6 for general use."),
-  category: "components",
+  category: "Components",
   uom: "BX",
   unitCost: BigDecimal.fromStringUnsafe("12.5"),
   quantityOnHand: 2455,

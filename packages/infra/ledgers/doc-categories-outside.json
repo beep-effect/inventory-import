@@ -1,6 +1,8 @@
 {
-  "packages/infra/src/Inventory.stack.ts": 6,
-  "packages/infra/src/InventoryDev.stack.ts": 1,
+  "packages/infra/src/GitHub.stack.ts": 1,
+  "packages/infra/src/Inventory.stack.ts": 8,
+  "packages/infra/src/InventoryDev.stack.ts": 2,
+  "packages/infra/src/InventoryLocal.stack.ts": 1,
   "packages/infra/src/OpReferences.rules.ts": 2,
   "packages/infra/src/OpReferences.stack.ts": 1,
   "packages/infra/src/Stage.schema.ts": 17,

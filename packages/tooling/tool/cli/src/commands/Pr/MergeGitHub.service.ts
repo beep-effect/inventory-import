@@ -176,9 +176,9 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
         filters: ["--event", "pull_request", "--commit", head, "--limit", "1"]
       })
       const latest = A.head(runs)
-      if (O.isNone(latest)) return PrRun.cases.none.make({})
+      if (O.isNone(latest)) return PrRun.cases.None.make({})
       const jobs = yield* jobsOf(latest.value.databaseId)
-      return PrRun.cases.found.make({
+      return PrRun.cases.Found.make({
         runId: latest.value.databaseId,
         jobs: jobsAsRead(jobs),
         testedMain: testedMainOf(A.flatMap(jobs, (job) => A.map(job.steps, (one) => one.name)))
@@ -191,9 +191,9 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
         filters: ["--branch", "main", "--event", "push", "--status", "completed", "--limit", "20"]
       })
       const last = A.findFirst(runs, (run) => run.conclusion !== "cancelled" && run.conclusion !== "skipped")
-      if (O.isNone(last)) return MainRun.cases.none.make({})
+      if (O.isNone(last)) return MainRun.cases.None.make({})
       const jobs = yield* jobsOf(last.value.databaseId)
-      return MainRun.cases.found.make({
+      return MainRun.cases.Found.make({
         runId: last.value.databaseId,
         head: last.value.headSha,
         jobs: jobsAsRead(jobs)

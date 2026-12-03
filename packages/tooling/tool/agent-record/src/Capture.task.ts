@@ -168,7 +168,8 @@ export const capture = Effect.fn("capture")(function* (input: {
   const suffix = Str.padStart(6, "0")(draw.toString(16))
   const stamp = now.pipe(DateTime.formatIso, Str.replace(/[:.]/g, "-"))
   const run = path.join(input.data, "outbox", `${stamp}-${suffix}`)
-  const segmentsFolder = path.join(run, "segments")
+  const staging = path.join(input.data, "capturing", path.basename(run))
+  const segmentsFolder = path.join(staging, "segments")
   yield* fs.makeDirectory(segmentsFolder, { recursive: true }).pipe(Effect.mapError(unwritable(segmentsFolder)))
 
   const writer = Writer.make({
@@ -222,12 +223,12 @@ export const capture = Effect.fn("capture")(function* (input: {
       if (O.isNone(chunk)) break
       const read = yield* sha256(chunk.value.bytes)
       // A file rewritten whole is kept again only when its bytes changed.
-      if (Cursor.guards.whole(chunk.value.cursor) && O.exists(last, (previous) => previous.read === read)) break
+      if (Cursor.guards.Whole(chunk.value.cursor) && O.exists(last, (previous) => previous.read === read)) break
       const kept = yield* keep({ source, file, cursor: chunk.value.cursor, bytes: chunk.value.bytes })
       segments.push(kept.segment)
       redactions.push(...kept.redactions)
       entry = O.some(LedgerEntry.make({ root: source.root, file, cursor: chunk.value.cursor, read }))
-      if (!Cursor.guards.bytes(chunk.value.cursor)) break
+      if (!Cursor.guards.Bytes(chunk.value.cursor)) break
       after = O.some(chunk.value.cursor)
     }
     const captured: FileCapture = { segments, redactions, entry }
@@ -293,7 +294,7 @@ export const capture = Effect.fn("capture")(function* (input: {
     (acc, count) => HashMap.set(acc, count.kind, O.getOrElse(HashMap.get(acc, count.kind), () => 0) + count.count)
   )
 
-  const receiptsFile = path.join(run, "receipts.json")
+  const receiptsFile = path.join(staging, "receipts.json")
   const receiptsText = yield* S.encodeEffect(ReceiptsJson)(receipts).pipe(
     Effect.catchTag("SchemaError", () =>
       Effect.die(CaptureInvariant.make({ message: "a record of the capture did not encode as ReceiptsJson" }))
@@ -307,7 +308,7 @@ export const capture = Effect.fn("capture")(function* (input: {
       segments,
       redactions: A.map(A.fromIterable(totals), ([kind, count]) => RedactionCount.make({ kind, count }))
     })
-    const manifestFile = path.join(run, "manifest.json")
+    const manifestFile = path.join(staging, "manifest.json")
     const manifestText = yield* S.encodeEffect(ManifestJson)(manifest).pipe(
       Effect.catchTag("SchemaError", () =>
         Effect.die(CaptureInvariant.make({ message: "a record of the capture did not encode as ManifestJson" }))
@@ -315,6 +316,9 @@ export const capture = Effect.fn("capture")(function* (input: {
     )
     yield* fs.writeFileString(manifestFile, manifestText).pipe(Effect.mapError(unwritable(manifestFile)))
   }
+
+  yield* fs.makeDirectory(path.dirname(run), { recursive: true }).pipe(Effect.mapError(unwritable(run)))
+  yield* fs.rename(staging, run).pipe(Effect.mapError(unwritable(run)))
 
   // The ledger moves on last, written whole beside itself and then renamed over the old one.
   const nextLedger = record(index)(A.flatMap(bySource, (one) => one.entries))
@@ -330,10 +334,10 @@ export const capture = Effect.fn("capture")(function* (input: {
   const count = (is: (coverage: Coverage) => boolean) => A.filter(receipts, (one) => is(one.coverage)).length
   return CaptureSummary.make({
     run,
-    covered: count(Coverage.guards.covered),
-    idle: count(Coverage.guards.idle),
-    unparsed: count(Coverage.guards.unparsed),
-    absent: count(Coverage.guards.absent),
+    covered: count(Coverage.guards.Covered),
+    idle: count(Coverage.guards.Idle),
+    unparsed: count(Coverage.guards.Unparsed),
+    absent: count(Coverage.guards.Absent),
     segments: segments.length,
     size: ByteSize.bytes(A.reduce(segments, 0, (total, segment) => total + Number(ByteSize.toBigInt(segment.size)))),
     unjudged: A.reduce(bySource, 0, (total, one) => total + one.unjudged)

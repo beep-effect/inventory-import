@@ -36,7 +36,7 @@ const appAs = (member: Member) =>
       http: noNetwork,
       settings: { ...testSettings, LOG_LEVEL: "Info", LOG_FORMAT: "json" },
       member,
-      ai: OpenRouterTest.off("noKey", ModelId.make("test/model"))
+      ai: OpenRouterTest.off("NoKey", ModelId.make("test/model"))
     })
   )
 
@@ -71,7 +71,7 @@ layer(appAs(priya))("a viewer's write", (it) => {
       expect(lines[0]).toContain('"level":"INFO"')
       expect(lines[0]).toContain("Refused POST /api/v1/people: Forbidden")
       expect(lines[0]).toContain('"actor.id":"mem_priya"')
-      expect(lines[0]).toContain('"error.type":"@beep/inventory/kernel/AccessError/Forbidden"')
+      expect(lines[0]).toContain('"error.type":"@inventory/kernel/Forbidden"')
       expect(lines[0]).not.toContain("    at ")
       // The refusal is counted once, by its short name.
       const after = yield* counted

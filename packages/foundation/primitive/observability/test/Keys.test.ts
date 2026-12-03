@@ -43,7 +43,7 @@ describe("the key registry", () => {
   })
 
   it("ends work in one of four words", () => {
-    expect(Outcome.literals).toEqual(["ok", "refused", "defect", "interrupted"])
+    expect(Outcome.literals).toEqual(["Ok", "Refused", "Defect", "Interrupted"])
   })
 
   it("refuses, by type, a key outside the registry and a value that is no string, number or boolean", () => {

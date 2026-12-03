@@ -123,7 +123,7 @@ layer(fixture)("D1 draft comparison", (it) => {
         flags: '{"accepted":["uom"]}',
         madeOn: 0
       })
-      const activity = DraftUploadActivity.make({ by: editor.id, action: "Uploaded a file", detail })
+      const activity = DraftUploadActivity.make({ by: editor.id, action: "UploadedAFile", detail })
       const start = DraftStart.make({ organizationId, fileName: head.fileName, needsAtStart: 1, activity })
       const decision = DecisionRow.make({
         row,
@@ -139,7 +139,7 @@ layer(fixture)("D1 draft comparison", (it) => {
           ...emptyLists,
           importId,
           place: InputPlace.make({ stream, seq: 1 }),
-          at: DraftPlace.make({ change: 0, standing: "open" }),
+          at: DraftPlace.make({ change: 0, standing: "Open" }),
           kind: StagedWrite.make({ start, fromUpload: false }),
           facts: [first]
         }),
@@ -148,7 +148,7 @@ layer(fixture)("D1 draft comparison", (it) => {
           importId,
           place: InputPlace.make({ stream, seq: 2 }),
           kind: ActedWrite.make({}),
-          at: DraftPlace.make({ change: 1, standing: "open" }),
+          at: DraftPlace.make({ change: 1, standing: "Open" }),
           facts: [second],
           decisions: [decision],
           history: [act]
@@ -170,9 +170,9 @@ layer(fixture)("D1 draft comparison", (it) => {
       const secondJson = yield* S.encodeEffect(S.fromJsonString(DraftFact))(second)
       const actJson = yield* S.encodeEffect(S.fromJsonString(HistoryRow))(act)
       expect(journal).toEqual([
-        { kind: "fact", payload: firstJson },
-        { kind: "fact", payload: secondJson },
-        { kind: "act", payload: actJson }
+        { kind: "Fact", payload: firstJson },
+        { kind: "Fact", payload: secondJson },
+        { kind: "Act", payload: actJson }
       ])
       const facts = yield* drafts.facts(importId)
       expect(facts).toEqual([first, second])

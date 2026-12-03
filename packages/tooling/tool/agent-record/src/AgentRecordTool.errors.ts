@@ -169,3 +169,83 @@ export declare namespace CaptureInvariant {
     readonly message: string
   }
 }
+/**
+ * The transfer failed before the Worker or the local filesystem acknowledged it.
+ *
+ * @category errors
+ */
+export class TransferStopped extends S.TaggedError<TransferStopped, { readonly brand: unique symbol }>(
+  $I`TransferStopped`
+)(
+  "TransferStopped",
+  { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why, in words" })) },
+  $I.annoteError<TransferStopped>("TransferStopped", { description: "The transfer stopped" })
+) {
+  /** The reason, in one sentence. */
+  override get message(): string {
+    return this.reason
+  }
+
+  /** The same sentence, which the command line prints once, with no stack. */
+  override get [CliError.userMessage](): string {
+    return this.message
+  }
+}
+
+/** `TransferStopped` on the wire. */
+export declare namespace TransferStopped {
+  export interface Encoded {
+    readonly _tag: "TransferStopped"
+    readonly reason: string
+  }
+}
+
+/**
+ * The local engine could not write the replacement Witness tables.
+ *
+ * @category errors
+ */
+export class RebuildStopped extends S.TaggedError<RebuildStopped, { readonly brand: unique symbol }>(
+  $I`RebuildStopped`
+)(
+  "RebuildStopped",
+  { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why, in words" })) },
+  $I.annoteError<RebuildStopped>("RebuildStopped", { description: "The rebuild stopped" })
+) {
+  /** The reason, in one sentence. */
+  override get message(): string {
+    return this.reason
+  }
+
+  /** The same sentence, which the command line prints once, with no stack. */
+  override get [CliError.userMessage](): string {
+    return this.message
+  }
+}
+
+/** `RebuildStopped` on the wire. */
+export declare namespace RebuildStopped {
+  export interface Encoded {
+    readonly _tag: "RebuildStopped"
+    readonly reason: string
+  }
+}
+
+/** The local viewer could not open the requested Witness session. */
+export class ViewStopped extends S.TaggedError<ViewStopped, { readonly brand: unique symbol }>($I`ViewStopped`)(
+  "ViewStopped",
+  { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "How to open the viewer" })) },
+  $I.annoteError<ViewStopped>("ViewStopped", { description: "The local viewer stopped" })
+) {
+  override get [CliError.userMessage](): string {
+    return this.reason
+  }
+}
+
+/** `ViewStopped` on the wire. */
+export declare namespace ViewStopped {
+  export interface Encoded {
+    readonly _tag: "ViewStopped"
+    readonly reason: string
+  }
+}

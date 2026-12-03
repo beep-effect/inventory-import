@@ -10,13 +10,12 @@ import * as O from "effect/Option"
 import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import { NoOrganization, Ready, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { MemberDirectory } from "./MemberDirectory.port.ts"
-import { noActorSentence, signInSentence } from "./Session.rules.ts"
 import type { SignedInUser } from "./values/SignedInUser.value.ts"
 
 /**
@@ -28,12 +27,14 @@ import type { SignedInUser } from "./values/SignedInUser.value.ts"
 export const actorOf = Effect.fnUntraced(function* (
   user: O.Option<SignedInUser>
 ): Effect.fn.Return<Member, NotSignedIn | StorageUnavailable, MemberDirectory> {
-  if (O.isNone(user)) return yield* NotSignedIn.make({ reason: signInSentence })
+  if (O.isNone(user)) return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
   const directory = yield* MemberDirectory
   const member = yield* directory.actorFor(user.value)
   if (O.isNone(member)) {
     const chose = O.isSome(user.value.active)
-    return yield* NotSignedIn.make({ reason: noActorSentence(chose) })
+    return yield* NotSignedIn.make({
+      detail: chose ? AccessReason.cases.MembershipEnded.make({}) : AccessReason.cases.NoOrganization.make({})
+    })
   }
   return member.value
 })

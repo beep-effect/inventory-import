@@ -31,20 +31,20 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { takeBackSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
-import { heldBackSentence } from "@inventory/catalog-web/ImportWords"
-import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { heldBackSentence } from "@inventory/catalog-web/Import/ImportWords.rules"
 import {
-  acceptsWords,
-  confirmHeldBack,
-  draftEvents,
-  followDraft,
-  reviewLocal,
-  shownDecisions,
-  takeBacksNamed
-} from "@inventory/catalog-web/ReviewDraft.atoms"
-import { takenPartsSentence } from "@inventory/catalog-web/TakeBack.rules"
+  confirmHeldBackOf,
+  draftEventsOf,
+  followDraftOf,
+  reviewLocalOf,
+  shownDecisionsOf,
+  takeBacksNamedOf
+} from "@inventory/catalog-web/Review/ReviewDraft.atoms"
+import { acceptsSentence } from "@inventory/catalog-web/Review/ReviewDraft.rules"
+import { takenPartsSentence } from "@inventory/catalog-web/Review/TakeBack.rules"
 import { settle, testTime } from "@inventory/client/TestWorld"
 
 import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
@@ -72,8 +72,8 @@ vi.mock("sonner", () => {
   return { toast: Object.assign(say, { dismiss: () => undefined, success: () => 0, loading: () => 0, error: say }) }
 })
 
-const replaced = decisionFromFlags({ stored: "replace" })
-const keepStored = decisionFromFlags({ stored: "keep" })
+const replaced = decisionFromFlags({ stored: "Replace" })
+const keepStored = decisionFromFlags({ stored: "Keep" })
 
 interface Saved {
   readonly revision: number
@@ -84,15 +84,15 @@ interface Saved {
 
 /** Rows 7 and 9 as the server names them: taken back because Unit cost was matched again. */
 const taken = [
-  StaleAccept.make({ rowId: "row-7", field: "unitCost", kind: "stored" }, { disableChecks: true }),
-  StaleAccept.make({ rowId: "row-9", field: "unitCost", kind: "stored" }, { disableChecks: true })
+  StaleAccept.make({ rowId: "row-7", field: "unitCost", kind: "Stored" }, { disableChecks: true }),
+  StaleAccept.make({ rowId: "row-9", field: "unitCost", kind: "Stored" }, { disableChecks: true })
 ]
 
 type World = {
   readonly registry: AtomRegistry.AtomRegistry
   readonly saves: ReadonlyArray<Deferred.Deferred<Saved, HttpApiError.InternalServerErrorProblem>>
   readonly confirms: ReadonlyArray<Deferred.Deferred<ImportView, AcceptsTakenBack>>
-  readonly happened: (event: DraftEvent) => void
+  readonly happened: (event: DraftState.Message) => void
   readonly shownHere: () => SavedDecisions
 }
 
@@ -125,14 +125,14 @@ const worldOn = (options: {
     }
   }).pipe(
     Effect.map((registry) => {
-      registry.set(importView(id), viewAt({ id, revision: 10, ...parts }))
-      registry.mount(importViewShown(id))
-      registry.mount(reviewLocal(id))
-      registry.mount(followDraft(id))
-      const happened = (event: DraftEvent) => registry.set(draftEvents(id), event)
+      registry.set(importViewOf(id), viewAt({ id, revision: 10, ...parts }))
+      registry.mount(importViewShownOf(id))
+      registry.mount(reviewLocalOf(id))
+      registry.mount(followDraftOf(id))
+      const happened = (event: DraftState.Message) => registry.set(draftEventsOf(id), event)
       const shownHere = (): SavedDecisions => {
-        const expectedSome1 = registry.get(shownDecisions(id))
-        assertTrue(O.isSome(expectedSome1), "expected registry.get(shownDecisions(id))")
+        const expectedSome1 = registry.get(shownDecisionsOf(id))
+        assertTrue(O.isSome(expectedSome1), "expected registry.get(shownDecisionsOf(id))")
         return expectedSome1.value
       }
       return { registry, saves, confirms, happened, shownHere }
@@ -152,13 +152,15 @@ const takenBack = [
     revision: 10,
     by: "Marcus",
     field: "unitCost",
-    kind: "stored",
+    kind: "Stored",
     count: 2,
     rows: [RowId.make("row-7"), RowId.make("row-9")]
   })
 ]
 
-const decides = DraftEvent.cases.Decided.make({ changes: { "row-7": O.some(replaced), "row-9": O.some(keepStored) } })
+const decides = DraftState.Message.cases.Decided.make({
+  changes: { "row-7": O.some(replaced), "row-9": O.some(keepStored) }
+})
 
 describe("a Replace and a Keep-stored taken back because another column than the SKU was matched again", () => {
   it.effect(
@@ -200,22 +202,19 @@ describe("a Replace and a Keep-stored taken back because another column than the
       yield* Deferred.fail(requiredEntry2.value, HttpApiError.InternalServerErrorProblem.make({}))
       yield* settle
       page.said.length = 0
-      t.happened(DraftEvent.cases.ConfirmPressed.make({}))
+      t.happened(DraftState.Message.cases.ConfirmPressed.make({}))
       yield* settle
       const requiredEntry3 = A.get(t.confirms, 0)
       assertTrue(O.isSome(requiredEntry3), "expected t.confirms[0]")
-      yield* Deferred.fail(
-        requiredEntry3.value,
-        AcceptsTakenBack.make({ reason: "A column was matched again.", accepts: taken })
-      )
+      yield* Deferred.fail(requiredEntry3.value, AcceptsTakenBack.make({ accepts: taken }))
       yield* settle
       expect(page.said).toEqual([
         "2 decisions were taken back: A column was matched again after you decided: the keep-or-replace on row 7 (Unit cost matched again); the keep-or-replace on row 9 (Unit cost matched again). Each row shows what it reads now, to decide again."
       ])
-      const expectedSome2 = t.registry.get(confirmHeldBack(id))
-      assertTrue(O.isSome(expectedSome2), "expected t.registry.get(confirmHeldBack(id))")
+      const expectedSome2 = t.registry.get(confirmHeldBackOf(id))
+      assertTrue(O.isSome(expectedSome2), "expected t.registry.get(confirmHeldBackOf(id))")
       const why = expectedSome2.value
-      expect(heldBackSentence({ why, accepts: acceptsWords(why.accepts) })).toBe(
+      expect(heldBackSentence({ why, accepts: acceptsSentence(why.accepts) })).toBe(
         "Nothing was imported: the import changed while you were reviewing. A column was matched again after you decided, so those decisions were taken back: the keep-or-replace on row 7 (Unit cost matched again); the keep-or-replace on row 9 (Unit cost matched again). The review and its totals below show the import as it is now. Check them, then import again."
       )
       expect(t.shownHere()).toEqual({})
@@ -227,9 +226,9 @@ describe("a Replace and a Keep-stored taken back because another column than the
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(93)
       const t = yield* world({ id, parts: { takenBack } })
-      t.registry.mount(takeBacksNamed(id))
+      t.registry.mount(takeBacksNamedOf(id))
       yield* settle
-      expect(A.map(t.registry.get(takeBacksNamed(id)), takeBackSentence)).toEqual([
+      expect(A.map(t.registry.get(takeBacksNamedOf(id)), takeBackSentence)).toEqual([
         "Marcus matched Unit cost again: 2 keep-or-replace answers were taken back, on rows 7 and 9."
       ])
     })
@@ -243,27 +242,27 @@ describe("the sentence a take-back ends with", () => {
 
   it("names ten rows and counts the rest", () => {
     expect(
-      takenPartsSentence({ lead: "L", kind: "accept", count: 12, rows: rows(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) })
+      takenPartsSentence({ lead: "L", kind: "Accept", count: 12, rows: rows(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) })
     ).toBe("L: 12 accepted proposals were taken back, on rows 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and 2 more.")
   })
 
   it("says one row kept over its twin, and two undone fixes", () => {
-    expect(takenPartsSentence({ lead: "L", kind: "twin", count: 1, rows: rows(4) })).toBe(
+    expect(takenPartsSentence({ lead: "L", kind: "Twin", count: 1, rows: rows(4) })).toBe(
       "L: 1 row kept over its twin was taken back, on row 4."
     )
-    expect(takenPartsSentence({ lead: "L", kind: "twin", count: 2, rows: rows(4, 9) })).toBe(
+    expect(takenPartsSentence({ lead: "L", kind: "Twin", count: 2, rows: rows(4, 9) })).toBe(
       "L: 2 rows kept over their twins were taken back, on rows 4 and 9."
     )
-    expect(takenPartsSentence({ lead: "L", kind: "undo", count: 1, rows: rows(4) })).toBe(
+    expect(takenPartsSentence({ lead: "L", kind: "Undo", count: 1, rows: rows(4) })).toBe(
       "L: 1 undone fix was taken back, on row 4."
     )
-    expect(takenPartsSentence({ lead: "L", kind: "undo", count: 2, rows: rows(4, 9) })).toBe(
+    expect(takenPartsSentence({ lead: "L", kind: "Undo", count: 2, rows: rows(4, 9) })).toBe(
       "L: 2 undone fixes were taken back, on rows 4 and 9."
     )
   })
 
   it("names no rows when it has none to name", () => {
-    expect(takenPartsSentence({ lead: "L", kind: "stored", count: 3, rows: [] })).toBe(
+    expect(takenPartsSentence({ lead: "L", kind: "Stored", count: 3, rows: [] })).toBe(
       "L: 3 keep-or-replace answers were taken back."
     )
   })

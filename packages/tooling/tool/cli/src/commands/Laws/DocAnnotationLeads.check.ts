@@ -15,12 +15,12 @@ import type { DocApi } from "../Docs/DocModel.schema.ts"
  * @category getters
  */
 export const annotationLead = (api: DocApi) => {
-  const schema = O.contains(api.form, "schema")
+  const schema = O.contains(api.form, "Schema")
   const block =
-    O.contains(api.form, "class") &&
+    O.contains(api.form, "Class") &&
     O.exists(
       api.category,
-      ({ from, role }) => from === "generated" && (role === "models" || role === "errors" || role === "services")
+      ({ from, role }) => from === "Generated" && (role === "models" || role === "errors" || role === "services")
     )
   return schema || block ? O.flatMap(api.annotations, (annotation) => annotation.description) : O.none<string>()
 }

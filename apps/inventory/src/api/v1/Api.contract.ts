@@ -15,12 +15,14 @@ import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as OpenApi from "effect/http-api/OpenApi"
 
 import { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
+import { ReaderMiddleware } from "@inventory/access-contract/Session/Reader.contract"
 import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AiProvider } from "@inventory/catalog-contract/Answer/values/AiProvider.value"
 import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
+import { RequestValidation } from "@inventory/kernel/RequestValidation"
 import { SameOrigin } from "@inventory/kernel/SameOrigin"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ModelCallsUncounted, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
@@ -60,7 +62,7 @@ export declare namespace AiRoute {
 export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol }>()(
   S.Struct({
     available: S.Boolean.annotateKey({ description: "False with no key, or with AI_ENABLED=false." }),
-    provider: S.Literals([...AiProvider.literals, "none"]).annotateKey({
+    provider: S.Literals([...AiProvider.literals, "None"]).annotateKey({
       description: "The provider asked first, or none when AI is off."
     }),
     model: S.String.annotateKey({ description: "The model asked first (AI_MODEL), even when AI is off." }),
@@ -80,7 +82,7 @@ export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol
 export declare namespace AiStatus {
   export interface Encoded {
     readonly available: boolean
-    readonly provider: AiProvider.Encoded | "none"
+    readonly provider: AiProvider.Encoded | "None"
     readonly model: string
     readonly routes: ReadonlyArray<AiRoute.Encoded>
     readonly reason: string
@@ -163,8 +165,8 @@ export class SystemApi extends HttpApiGroup.make("system")
   .annotate(OpenApi.Description, "Whether the stack works, as the current member sees it.") {}
 
 /**
- * Everything the browser can call. A request that does not match its Schema gets a 400 problem document listing
- * every field that is wrong at once (`errors: "all"`, `HttpApiMiddleware.ProblemDetails`); a write that did not come
+ * Everything the browser can call. A request that does not match its Schema gets a 400 with a bounded list of
+ * validation issues (`errors: "all"`, `RequestValidation`); a write that did not come
  * from this app's own pages is refused first (`SameOrigin`).
  */
 export class Api extends HttpApi.make("inventory")
@@ -175,14 +177,16 @@ export class Api extends HttpApi.make("inventory")
   .add(ItemsApi)
   .add(PeopleApi)
   .add(AssistantApi)
+  .middleware(RequestValidation)
   .middleware(HttpApiMiddleware.ProblemDetails)
+  .middleware(ReaderMiddleware)
   .middleware(SameOrigin)
   .prefix(apiPrefix)
   .annotate(HttpApi.PayloadParseOptions, { errors: "all" })
   .annotate(OpenApi.Title, "Items API")
   // The document's own version, not the path's and not package.json's (each release bumps that): the major is
   // the `v1` of the address, the minor goes up when the contract gains something, the patch when only words change.
-  .annotate(OpenApi.Version, "1.0.0")
+  .annotate(OpenApi.Version, "1.1.0")
   // No `OpenApi.Servers`: OpenAPI reads a document without one as served from "/" of whichever host serves it, which
   // is the truth here. Written out as "/", it is joined to every path as "//api/v1/..." on the reference page.
   .annotate(

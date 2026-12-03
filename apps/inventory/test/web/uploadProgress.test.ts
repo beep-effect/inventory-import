@@ -46,7 +46,7 @@ const uploadStep = Effect.fnUntraced(function* (kept: Record<string, string>): E
     [
       Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
       Effect.promise(() => import("@effect/atom-react")),
-      Effect.promise(() => import("@inventory/catalog-web/UploadStep")),
+      Effect.promise(() => import("@inventory/catalog-web/Upload/UploadStep.screen")),
       Effect.promise(() => import("@inventory/ui/components/file-upload")),
       Effect.promise(() => import("@inventory/client/Member.atoms"))
     ],
@@ -54,7 +54,7 @@ const uploadStep = Effect.fnUntraced(function* (kept: Record<string, string>): E
   )
   const registry = root.rootRegistry({ api: Layer.empty })
   yield* until(() => A.isReadonlyArrayNonEmpty(page.asked))
-  answerAt(page, 0, signedInAs({ who: "dana", organization: "prairie" }), 200)
+  answerAt(page, 0, signedInAs({ who: "Dana", organization: "Prairie" }), 200)
   yield* until(() => O.isSome(registry.get(members.member)))
   const chosen: Array<FileUploadProps["onAccept"]> = []
   vi.mocked(fileUpload.FileUpload).mockImplementation((props) => {

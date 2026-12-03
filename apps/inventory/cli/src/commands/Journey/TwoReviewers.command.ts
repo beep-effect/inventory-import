@@ -7,13 +7,13 @@
  * changed must still show his value and the group's fix and say it was his change that stayed, and the other row
  * must have lost the group's fix (goals/repository-acceptance, step 4).
  *
- * Once Dana's undo has landed, her screen must also say, once, that the row Marcus changed stays ("Row 2 was changed
+ * Once Dana's undo has landed, her screen must also say, once, that the row Marcus changed stays ("Row 135 was changed
  * by Marcus Oyelaran and stays"; decisions/2026-11-30-review-names-who-changed-a-row-on-the-row-and-after-a-group-undo).
  *
  * CI runs `--expect chosen`, the review on the model. `--expect former` holds the group undo from before the review
  * moved to the model, which took the later change with it.
  *
- * The draft is a file of five rows made from `public/samples/items_clean.csv` (`TwoReviewers.rules.ts`, `draftText`),
+ * The draft is a 200-row copy of `public/samples/items_messy.csv` (`TwoReviewers.rules.ts`, `draftText`),
  * uploaded through the Upload step as a chosen file is. `--expect chosen` starts the local two-Worker stack
  * (`bun run beep infra dev`), which keeps its state in memory, so every start has an empty database. `--expect former` starts this checkout's
  * development server on a free port and an empty database of its own (`INVENTORY_LOCAL_STATE`, a new folder). Neither
@@ -226,10 +226,24 @@ const marcusSettles = Effect.fn("journey.twoReviewers.marcusSettles")(function* 
   yield* Effect.tryPromise({ try: () => marcus.goto(input.review), catch: threw })
   yield* reviewShown(marcus)
   yield* Effect.tryPromise({
+    try: () =>
+      marcus
+        .getByRole("navigation", { name: "Problems to settle" })
+        .getByRole("radio", { name: /^Date:/ })
+        .click(),
+    catch: threw
+  })
+  yield* Effect.tryPromise({
     try: () => marcus.getByRole("button", { name: `Use ${marcusDate} (day first) for ${changed.name}` }).click(),
     catch: threw
   })
   yield* Effect.tryPromise({ try: () => marcus.getByRole("button", { name: /^Undo: / }).waitFor(), catch: threw })
+  const other = yield* judged({ page: marcus, row: untouched })
+  if (!other.groupFix) {
+    return yield* JourneyFailed.make({
+      message: `${untouched.name} did not show the accepted group fix before the undo`
+    })
+  }
   const before = yield* judged({ page: marcus, row: changed })
   if (!before.marcusDate || !before.groupFix) {
     return yield* JourneyFailed.make({
@@ -295,14 +309,14 @@ const migrated = Effect.fn("journey.twoReviewers.migrated")(function* (
   }
 })
 
-/** The draft written in the run's folder, from the clean sample. */
+/** The draft written in the run's folder, from the messy sample. */
 const drafted = Effect.fn("journey.twoReviewers.drafted")(function* (
   folder: string
 ): Effect.fn.Return<string, JourneyFailed, App | FileSystem.FileSystem> {
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
   const failed = (cause: { readonly message: string }) => JourneyFailed.make({ message: cause.message })
-  const sample = yield* fs.readFileString(app.file("public/samples/items_clean.csv")).pipe(Effect.mapError(failed))
+  const sample = yield* fs.readFileString(app.file("public/samples/items_messy.csv")).pipe(Effect.mapError(failed))
   const path = `${folder}/two-reviewers.csv`
   const text = yield* draftText(sample)
   yield* fs.writeFileString(path, text).pipe(Effect.mapError(failed))

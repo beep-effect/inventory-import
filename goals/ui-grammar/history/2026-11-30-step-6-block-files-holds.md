@@ -2,7 +2,6 @@
 type: History
 title: "Step 6, block-files' rule holds: a UI file exports only what its kind's file holds"
 description: What rule holds of laws block-files reads and leaves out, its 77 places in 32 files by package and by kind with two real examples each, how the ledger rose for holds alone, what was proven by breaking each guard, what was not checked, and the count of what is left to the type-checker.
-from: goals/ui-grammar
 ---
 
 # Rule holds of `laws block-files`, 2026-11-30

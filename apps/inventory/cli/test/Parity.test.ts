@@ -39,6 +39,7 @@ interface Committed {
 }
 
 /** `parity record <reader>`, its snapshots kept: how it ended, what it printed, what it wrote and what is committed. */
+// literal-case: the parity command reader arguments.
 const recorded = Effect.fnUntraced(function* (reader: "csv" | "xlsx"): Effect.fn.Return<{
   readonly result: Result.Result<void, unknown>
   readonly printed: ReadonlyArray<string>

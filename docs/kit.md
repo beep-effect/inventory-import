@@ -1,5 +1,5 @@
 ---
-type: Component Guide
+type: Guide
 title: The import kit
 description: The components ready for an import screen and a list of records, when to use each, and what was changed after installing them.
 tags: [ui, components, import]
@@ -15,17 +15,17 @@ and the decisions behind them in `DECISIONS.md`.
 
 | Need | Use | File |
 | --- | --- | --- |
-| Upload, Match, Review, Result | `Stepper`, its value in `?step=`, each screen in a `StepperContent`; the import page draws its steps into the shell's top bar (`BarSlotContext`) | `packages/foundation/ui-system/ui/src/components/stepper.tsx`, `packages/catalog/web/src/ImportPage.screen.tsx` |
-| Choose the file | `FileUpload` (Dice UI): a labelled file input, drag and drop on its box, Enter opens the picker; a file dropped anywhere else on the page goes to the same input (`UploadStep.screen.tsx`); then the `startUpload` atom is set to the file, which reads in a worker and stages in chunks, with progress and Cancel | `packages/foundation/ui-system/ui/src/components/file-upload.tsx`, `packages/catalog/web/src/Upload.atoms.ts`, `packages/catalog/web/src/UploadStep.screen.tsx` |
-| Which sheet of a workbook | `SheetChooser`: "Sheet 3 of 6: Records", why, and a select; nothing when one sheet has data | `packages/catalog/web/src/internal/SheetChooser.tsx` |
+| Upload, Match, Review, Result | `Stepper`, its value in `?step=`, each screen in a `StepperContent`; on wide screens the import page draws its steps into the shell’s top bar when the `barSlot` atom supplies a target | `packages/foundation/ui-system/ui/src/components/stepper.tsx`, `packages/catalog/web/src/Import/ImportPage.screen.tsx` |
+| Choose the file | `FileUpload` (Dice UI): a labelled file input, drag and drop on its box, Enter opens the picker; a file dropped anywhere else on the page goes to the same input (`fileOverPage` in the upload atoms); `startUpload` starts the worker read and sends the rows in chunks, with progress and Cancel | `packages/foundation/ui-system/ui/src/components/file-upload.tsx`, `packages/catalog/web/src/Upload/Upload.atoms.ts`, `packages/catalog/web/src/Upload/UploadStep.screen.tsx` |
+| Which sheet of a workbook | `SheetChooser`: "Sheet 3 of 6: Records", why, and a select; nothing when one sheet has data | `packages/catalog/web/src/Upload/SheetChooser.component.tsx` |
 | A refresh loses nothing | `useSavedProgress(scope, catalogRuntime())`: the chosen file until the server has it, and the review's undo history beside the decisions the server keeps, for one person in one organization; cleared on Confirm | `packages/review/src/SavedProgress/SavedProgress.hook.ts` |
-| A table of rows to decide on | `ReviewRegion`: one card with one toolbar (search, views, Undo and Redo, column, filter, row height, download and activity icons, the counted Import button), a work list of the problem kinds beside the table, columns sized to their values (`fit`) or sharing the rest (`fill`), cut text in a hover card, one decision per group, one decision at a time on a phone. Read [the review region](review-table.md) | `packages/review/src/` |
-| A list the server pages (records, anything a second import adds to) | `DataTable` + `useDataTable` with `urlState`, the toolbar's one search box (`TableSearch`), sort and filter menus, the table assistant | `packages/foundation/ui-system/ui/src/components/data-table/`, `packages/catalog/web/src/ItemsPage.screen.tsx` |
+| A table of rows to decide on | `ReviewRegion`: one card with one toolbar (search, views, Undo and Redo, column, filter, row height, download and activity icons, the counted Import button), a work list of the problem kinds beside the table, columns sized to their values (`Fit`) or sharing the rest (`Fill`), cut text in a hover card, one decision per group, one decision at a time on a phone. Read [the review region](review-table.md) | `packages/review/src/` |
+| A list the server pages (records, anything a second import adds to) | `DataTable` + `useDataTable` with `urlState`, the toolbar's one search box (`TableSearch`), sort and filter menus, the table assistant | `packages/foundation/ui-system/ui/src/components/data-table/`, `packages/catalog/web/src/Items/ItemsPage.screen.tsx` |
 | A list the page already holds (people, a result's rows) | `RecordsTable`: the same data table in client mode, cards on a phone | `packages/foundation/ui-system/ui/src/components/data-table/data-table-records.tsx` |
 | A spreadsheet to edit in bulk | `DataGrid` + `useDataGrid` from the tablecn registry (TanStack Table 9, virtualised) | `packages/foundation/ui-system/ui/src/components/data-grid/` |
 | Something on its way | `TableSkeleton` (and `TableSkeletonGrid`, the review's grid), `TablePageSkeleton`, `StepsSkeleton` in the real boxes, with `someColumns` for a table whose page has not loaded; a screen's own skeleton beside it (`ReviewStepSkeleton`, `UploadStepSkeleton` in catalog-web's `Review/` and `Upload/`); `PageHeaderSkeleton` beside the header's parts and `ViewsSkeleton` beside `Views` | `@inventory/ui/TableSkeleton.component`, `@inventory/ui/TableSkeleton.rules`, `@inventory/ui/TablePageSkeleton.component`, `@inventory/ui/StepsSkeleton.component` (`packages/foundation/ui-system/ui/src/`), `@inventory/catalog-web/Review/ReviewStepSkeleton.component`, `@inventory/catalog-web/Upload/UploadStepSkeleton.component`, `@inventory/ui/PageHeader.component` (`PageHeader.component.tsx`), `@inventory/ui/Views.component` (`Views.component.tsx`) |
 | A failure, in words | `sayError(error)`: title, sentence and every problem; `toastError`; `answeredByLine` for which path answered | `@inventory/client/SayError.rules`, `toastError` in `@inventory/client/Toast.browser`; `answeredByLine` in `packages/catalog/web/src/Assistant/AnsweredBy.rules.ts` |
-| A form and its problems | `@inventory/form`: declare it through the context's `makeForms` factory (`@inventory/form/Form.runtime`) and open it with the definition's `useForm`; `fieldCodec` and `across` from `@inventory/form/Form.rules`, `Problems` and `noProblems` from `@inventory/form/values/Problems.value`, a form's state as an atom with `formStateOf` (`@inventory/form/Form.atoms`) | [Forms standard](standards/forms.md), `packages/catalog/web/src/ItemEdit.form.ts` and `ItemEditor.screen.tsx` |
+| A form and its problems | `@inventory/form`: declare it through the context's `makeForms` factory (`@inventory/form/Form.runtime`) and open it with the definition's `useForm`; `fieldCodec` and `across` from `@inventory/form/Form.rules`, `Problems` and `noProblems` from `@inventory/form/values/Problems.value`, a form's state as an atom with `formStateOf` (`@inventory/form/Form.atoms`) | [Forms standard](standards/forms.md), `packages/catalog/web/src/Items/ItemEdit.form.ts` and `Items/ItemEditor.component.tsx` |
 | Reading and writing the API | `makeApiAtoms(tag)`: `query` (a read as an atom), `write`, `ask`, `send`; `invalidate(keys)`; `optimisticWrite`; each package's keys | `@inventory/client/Api.runtime`, `@inventory/client/Optimistic.atoms`; `packages/catalog/web/src/Catalog.data.ts`, `packages/access/web/src/Access.data.ts` |
 | The browser, read without a throw | `@beep/browser`: the DOM's nullable reads as Options (`query`, `closest`, `data`, `byId`, `refCallback`, `portalTarget` and the rest); the two storages and the file database (`sharedStorage`, `tabStorage`, `localStore`, `fileDatabase`), each refusal none; the window, the navigator and Web Locks; `focusReturned` for focus a dialog gives back; the page's one runtime (`pageRuntime`, for work that is not an atom's); and `perKey`, the one way to key an atom. Every family may import it | `@beep/browser/Dom.browser`, `Storage.browser`, `Window.browser`, `Focus.browser`, `PageRuntime.runtime`, `PerKey.runtime` (`packages/foundation/browser/browser/src/`) |
 | Act on selected rows or cells | `ActionBar`, passed to `DataGrid` as `actionBar` | `packages/foundation/ui-system/ui/src/components/action-bar.tsx` |
@@ -60,14 +60,13 @@ and the decisions behind them in `DECISIONS.md`.
   trigger has `aria-current="step"`. Arrow keys move between steps; disable steps the person cannot reach yet with
   `<StepperItem disabled>`.
 - Take the chosen file from `onAccept`, not `onValueChange`: with a controlled `value` the component calls
-  `onValueChange` twice for one choice, which staged every file twice here. Hand it to `startUpload` from
-  `@inventory/catalog-web/Upload` (an atom: `useAtomSet(startUpload)({ file })`), which reads it in a worker with `readSpreadsheet` (.csv and .xlsx, [patterns](patterns.md) section 7),
-  stages it in chunks and shows progress with a Cancel. A "Use the sample file" ghost button beside "Choose file" is
-  the demo path.
+  `onValueChange` twice for one choice, which staged every file twice here. Import `startUpload` from
+  `@inventory/catalog-web/Upload/Upload.atoms`. In the component, use `const start = useAtomSet(startUpload)`. In the file handler,
+  call `start({ file, sheet: O.none(), onEnd })`. A worker reads the spreadsheet. The upload sends its rows in chunks. The screen shows progress and Cancel. See [pattern 7](patterns.md) for sheet selection.
 
-Under the dropzone, always: an outline button "Use the sample file" that fetches `/samples/<name>` and hands the text
-or bytes to the same handler as a chosen file, and a link `<a href="/samples/<name>" download>` beside it. If the
-fetch fails, say so and point at the download.
+Under “Sample files”, editors see two outline buttons, “Use items_messy.csv” and “Use items_clean.csv”, each beside
+a “Download” link. Each button loads its sample through the same handler as a chosen file. If the fetch fails, the
+message points to the download. Viewers see “Download items_messy.csv” and “Download items_clean.csv”.
 
 ## Review table, point and ask, proposals
 
@@ -90,15 +89,15 @@ fetch fails, say so and point at the download.
 toast("Accepted 6 changes", { action: { label: "Undo", onClick: undo } })
 ```
 
-`source="rule" | "model" | "person"` adds a small label after the new value (its mark, with `state`) when proposals from different sources mix
+`source="Rule" | "Model" | "Person"` adds a small label after the new value (its mark, with `state`) when proposals from different sources mix
 on one screen; leave it out when the bar already says who prepared them.
 
 ## Run log and walkthrough
 
 ```tsx
 <AgentRun title="What the review did" producer={aiAvailable ? "AI (model name)" : "Rules (no AI key)"} steps={[
-  { id: "read", label: "Read 13 rows from items_messy.csv", status: "done", input: "items_messy.csv", output: "8 columns" },
-  { id: "flag", label: "Flagging rows that need a decision", status: "running" }]} />
+  { id: "read", label: "Read 13 rows from items_messy.csv", status: "Done", input: "items_messy.csv", output: "8 columns" },
+  { id: "flag", label: "Flagging rows that need a decision", status: "Running" }]} />
 
 <Button variant="outline" onClick={() => setTourOpen(true)}>Show me around</Button>
 <Tour open={tourOpen} onOpenChange={setTourOpen} stepFooter={
@@ -192,7 +191,7 @@ already holds (People, Activity, a result's rows, the columns to match): the sam
 sorting from the headings, a page at a time and cards on a phone. Choose `ReviewRegion` for rows to decide on. Every
 table in the app is one of these three; nothing outside `@inventory/ui` draws a table of its own.
 
-The pattern is tablecn's own, in three pieces (`packages/catalog/web/src/ItemsPage.screen.tsx` is the worked example):
+The pattern is tablecn's own, in three pieces (`packages/catalog/web/src/Items/ItemsPage.screen.tsx` is the worked example):
 
 ```tsx
 // 1. What can be sorted and filtered, and how the state reads in the address. A `variant` gives the column a filter.
@@ -268,7 +267,7 @@ return (
   toolbar opens a panel where a person types what they want to see ("sort by quantity descending and only
   Kilogram"); the answer is a change to the table's own sort, filters, search and columns, listed one by one, each
   removable, each request undoable. The page hands it a catalog of its columns (`itemsCatalog` in
-  `ItemsPage.screen.tsx`); the server checks every answer against that catalog (`checkCommand` in `packages/catalog/domain/src/Assistant/TableView.rules.ts`).
+  `Items/ItemColumns.rules.ts`); the server checks every answer against that catalog (`checkCommand` in `packages/catalog/domain/src/Assistant/TableView.rules.ts`).
   With no key the fixed rules answer "find", "sort by", "hide", "show", "only" and "clear" and the panel says so; a
   model's call comes from the day's allowance (`ModelAllowanceGateway`, `@inventory/usage-contract/Allowance/ModelAllowance.port`), and once that is used up the rules answer
   and the panel says why.
@@ -287,7 +286,7 @@ return (
 
 `e.preventDefault()` keeps the selection (and the bar) open while the action's answer shows. Put that answer in a
 `role="status"` line above the grid that names the lines it is about. A suggested change is data, not an edit:
-render it with `<ProposedValue from="21.50 m" to="22.00 m" source="rule" state="proposed" />` in the column's `cell`,
+render it with `<ProposedValue from="21.50 m" to="22.00 m" source="Rule" state="Proposed" />` in the column's `cell`,
 offer Accept all, Step through and Dismiss in the title row, and confirm with
 `toast("Accepted 12 changes", { action: { label: "Undo", onClick: restore } })`. Without a key, the same proposals
 come from rules and say `rule`; the model's say `AI`.
@@ -310,10 +309,10 @@ review's undo history beside the decisions (localStorage, written before the nex
 and the step are on the server and in the address. The scope is the acting member, organization and screen, from the
 session, never from the address: another member, or the same person in another organization, never sees it.
 
-- **The upload step** (`packages/catalog/web/src/UploadStep.screen.tsx`) keeps the chosen file until the server has it; after a reload
+- **The upload step** (`packages/catalog/web/src/Upload/UploadStep.screen.tsx`) keeps the chosen file until the server has it; after a reload
   or a closed tab it offers "Continue", which reads the same file again; once an import of that file exists it is not
   offered. A save that failed on the network keeps the file, so Continue is there.
-- **The review step** (`packages/catalog/web/src/ReviewStep.screen.tsx`) keeps the undo and redo history per import, used only while it
+- **The review step** (`packages/catalog/web/src/Review/ReviewBody.component.tsx`) keeps the undo and redo history per import, used only while it
   ends at the decisions the server holds (`toDraft` and `fromDraft` of the region). Confirm clears it.
 - A draft that no longer decodes (an older version) is dropped, never shown half. When the browser refuses to store (a
   private window), `progress.refused` turns true: say so once with `sayError({ _tag: "FileNotKept" })`.
@@ -321,7 +320,7 @@ session, never from the address: another member, or the same person in another o
 
 ## Reading and writing: the cache, the buttons, the errors
 
-The Records page and its editor (`packages/catalog/web/src/ItemsPage.screen.tsx`, `ItemEditor.screen.tsx`) are the worked example of a
+The Records page and its editor (`packages/catalog/web/src/Items/ItemsPage.screen.tsx`, `Items/ItemEditor.component.tsx`) are the worked example of a
 screen that reads and writes; the People page's role change is a second one.
 
 ```tsx
@@ -498,7 +497,7 @@ browser) and `.scratch/playwright-qa/` (`qa`'s), screenshots to `.scratch/shots/
 relative to the folder the server started in: a side session in a git worktree that should keep its files there
 starts in that worktree, not in the main checkout.
 
-**A production build** (`bun run preview`) opens on the sign-in page and offers no test accounts, as a deployed copy
+**A production build** (`bun run start`) opens on the sign-in page and offers no test accounts, as a deployed copy
 does. Its local database has the test accounts all the same (migrate applies `seeds/accounts.sql`): sign in
 with the first one's email and the test password (`README.md` lists them all). The dev server opens signed in.
 

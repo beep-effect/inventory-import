@@ -1,5 +1,5 @@
 ---
-type: Architecture Overview
+type: Guide
 title: Architecture in four diagrams
 description: The stored data model, one row through the import, one import through its steps, and how the layers depend on each other, as Mermaid diagrams read from the code.
 tags: [architecture, data-model, import]
@@ -135,7 +135,7 @@ values inside the item, stored as JSON text and decoded through their Schemas. E
 point at a row of another. A file on its way in sits in `importUpload` and `importUploadChunk` (not drawn) until it is
 whole, and then becomes an `importDraft` with the same id.
 
-**Coming, not built: the tables in Drizzle.** Today every table is hand-written SQL in the fourteen migrations of
+**Tables and migrations.** The original fourteen migrations are SQL in
 `migrations/`, one folder each (`<time>_<name>/migration.sql`, re-housed byte for byte for drizzle-kit), and the hosts query it with hand-written `sql` templates through `@beep/d1`.
 [goals/drizzle](../goals/drizzle/PLAN.md) (Benjamin, 2026-12-03) declares each stored table once, as a Drizzle
 `*.table.ts` in its context's host (catalog's in `catalog-host`, access's and Better Auth's in `access-host`) beside
@@ -144,7 +144,7 @@ migrations after those fourteen, Alchemy still applies them, and the
 stores move to Drizzle's builders through a `@beep/d1/Drizzle` service, every atomic write still one D1 batch. No
 stored name or row changes. The rules, each with the step that builds its check, are in
 [the tables standard](standards/tables.md). So far the versions are pinned in the root catalog (`config-sync:check`
-holds them exact and paired), the migrations are re-housed, and the laws wait for the first table: the kinds `table` and `relations`, a host's
+holds them exact and paired), the migrations are re-housed, and the laws check the kinds `table` and `relations`, a host's
 alone; a host reading another context's `.table.ts` files and nothing else of that host; Drizzle refused outside its
 two drivers, the hosts, the app's `src/server/`, `cli/` and `drizzle.config.ts`, `apps/inventory/test/server/` and
 `apps/model/src/`; and the app's browser code, everything outside its server side (those places and the rest of
@@ -152,13 +152,13 @@ two drivers, the hosts, the app's `src/server/`, `cli/` and `drizzle.config.ts`,
 (`bun run beep laws boundaries`). The driver is there too (step 4): `@beep/d1/Drizzle` over the `D1Client` both Workers
 provide, its bridge that runs a write Drizzle built as a statement of `D1.batch`, `@beep/d1/D1Check`'s reader of a
 refused check's name with `D1.run` and `D1.batch` dying by it as `D1CheckRefused`, and `@beep/d1/DrizzleColumn`'s
-`date` and `bigint` column types. No table file exists yet, and
-no store uses the driver's Drizzle half.
+`date` and `bigint` column types. The access and catalog hosts declare 34 tables. Both Workers use the access tables for Better Auth through the
+Promise-based D1 driver. The app's other stores still use the batch and query interfaces of `@beep/d1`.
 
 ## 2. One row through the import
 
 From `packages/catalog/domain/src/Review/Review.rules.ts` (`RowOutcome`, `Proposal.confidence`, `RowDecision`), `packages/catalog/host/src/ImportStore.adapter.ts` and the
-words in `packages/review/src/Region/ReviewWords.data.ts` and `packages/catalog/web/src/internal/format.tsx`.
+words in `packages/review/src/Region/ReviewWords.data.ts` and `packages/catalog/web/src/Import/ImportWords.data.ts`.
 
 ```mermaid
 stateDiagram-v2
@@ -203,7 +203,7 @@ turns `created` into `takenBack` only where nobody has changed the item since.
 ## 3. One import through its steps
 
 From `packages/catalog/host/src/ImportStore.adapter.ts` (`importDraft.status`, `commit`, `takeBack`, `reopen`, `remove`) and
-`packages/catalog/web/src/ImportPage.screen.tsx` (the steps Upload, Match, Review, Result).
+`packages/catalog/web/src/Import/ImportPage.screen.tsx` (the steps Upload, Match, Review, Result).
 
 ```mermaid
 stateDiagram-v2
@@ -235,7 +235,7 @@ force. Reopening puts it back in Review, where rows an earlier confirm created c
 ## 4. How the parts depend on each other
 
 From the imports in `src/`, `src/server/Models.service.ts`, `packages/catalog/domain/src/Assistant/Assistant.handler.ts` and the two callers of `review`
-(`packages/catalog/web/src/ReviewStep.screen.tsx`, `packages/catalog/domain/src/Import/Imports.handler.ts`).
+(`packages/catalog/web/src/Review/ReviewStep.atoms.ts`, `packages/catalog/domain/src/Import/Imports.handler.ts`).
 
 ```mermaid
 flowchart LR
@@ -287,23 +287,23 @@ sign-in secret into `.dev.vars` the first time).
   one click away in the user menu ("Sign in as a test account"). After a sign-out that tab shows the sign-in page. A
   production build always shows the sign-in page, and offers no test accounts.
 - **The import of a file of items**, in four steps, each its own file in `@inventory/catalog-web` (`packages/catalog/web/src/`), on the page
-  `packages/catalog/web/src/ImportPage.screen.tsx` (the import and its step are in the address, so a refresh lands on the same step):
+  `packages/catalog/web/src/Import/ImportPage.screen.tsx` (the import and its step are in the address, so a refresh lands on the same step):
 
   | Step | File | What it does |
   | --- | --- | --- |
-  | Upload | `UploadStep.screen.tsx` | A .csv or .xlsx read in a worker and sent up in pieces, with progress and Cancel (the upload's atoms, `@inventory/catalog-web/Upload`); "Use items_messy.csv" (each sample its own button) and a download link; the open imports with Continue and Remove |
-  | Match | `MatchStep.screen.tsx` | Which file column fills which field, by heading, changed by hand; shown when a required field found no column. Review waits until every required field has a column and names the ones left |
-  | Review | `ReviewStep.screen.tsx`, `ImportReview.rules.ts` | The review region (`@inventory/review`, `packages/review`) on the rows: accept a proposal for a row or a group, pick one of two readings, type a value, keep one of two rows, leave a row out, undo and redo; the confirm button says what it will import |
-  | Result | `ResultStep.screen.tsx` | What the confirm did, counted from what is stored, the rows not imported downloadable with their reasons, and the take-back (a changed record is kept and named) |
+  | Upload | `Upload/UploadStep.screen.tsx` | A .csv or .xlsx read in a worker and sent up in pieces, with progress and Cancel (the upload's atoms, `@inventory/catalog-web/Upload/Upload.atoms`); "Use items_messy.csv" (each sample its own button) and a download link; the open imports with Continue and Remove |
+  | Match | `Match/MatchStep.screen.tsx` | Which file column fills which field, by heading, changed by hand; shown when a required field found no column. Review waits until every required field has a column and names the ones left |
+  | Review | `Review/ReviewStep.screen.tsx`, `Review/ImportReview.rules.ts` | The review region (`@inventory/review`, `packages/review`) on the rows: accept a proposal for a row or a group, pick one of two readings, type a value, keep one of two rows, leave a row out, undo and redo; the confirm button says what it will import |
+  | Result | `Result/ResultStep.screen.tsx` | What the confirm did, counted from what is stored, the rows not imported downloadable with their reasons, and the take-back (a changed record is kept and named) |
 
   The server stages the file and runs the same pure `review` (`packages/catalog/domain/src/Review/Review.rules.ts`) at the confirm
   (`packages/catalog/host/src/ImportStore.adapter.ts`, and `packages/catalog/domain/src/Import/Imports.handler.ts`). Loading the same file again creates nothing: its rows are "Already
   there", counted from the stored SKU keys.
-- **The Items page** (`packages/catalog/web/src/ItemsPage.screen.tsx`): the data table paged, sorted and filtered by the server
+- **The Items page** (`packages/catalog/web/src/Items/ItemsPage.screen.tsx`): the data table paged, sorted and filtered by the server
   (`packages/catalog/host/src/ItemStore.adapter.ts`), one search box that finds every word in any order and forgives one wrong letter (a
   full-text index in the migration, `packages/catalog/domain/src/Item/ItemSearch.rules.ts`), the table assistant (a request in words becomes a
   checked change to the view: `packages/catalog/web/src/Assistant/TableAssistant.component.tsx`, `packages/catalog/domain/src/Assistant/Assistant.handler.ts`), and an
-  editor for one item (`ItemEditor.screen.tsx`, editors and admins). With no key the assistant's fixed rules answer and
+  editor for one item (`Items/ItemEditor.component.tsx`, editors and admins). With no key the assistant's fixed rules answer and
   it says so.
 - **Activity** (`src/web/pages/ActivityPage.screen.tsx`): every value an import wrote that differs from its file, who decided
   it, and the audit trail of uploads, imports, take-backs and changes of role. A confirm or take-back that failed on our
@@ -337,6 +337,9 @@ apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own
                         stack, the build's checks, the readers' snapshots, Lighthouse and the two browser journeys
                         (`journey grid-keys`, `journey two-reviewers`).
   src/build/            What the build reads: the production identity check's markers.
+apps/taxonomy/          The standalone Effect UI reference app. Its build runs the ontology's browser-index command,
+                        which emits public labels, definitions and relationships from the kernel vocabulary. Vite
+                        embeds that snapshot. Hash links open a selected term without an API or an ERP session.
 apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026-11-26), a second Worker that hosts the
                         Usage and Catalog models on Durable Objects. `src/ModelWorker.main.ts` is the Worker, its one
                         export to the stack (`@inventory/model-app/Worker`); `src/Model.route.ts` sends a path under
@@ -391,12 +394,11 @@ packages/usage/          The usage context (the day's model calls), as two packa
                         and domain/ (the
                         allowance as a model of `@alchemy.run/domain`: its aggregate, view, Apis, proof, stories and
                         mutants, hosted by apps/model).
-packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter). The kernel
+packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, duckdb, agent-record-ingest). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
                         the typed helpers a record is marked with (`Terms.rules.ts`, `@inventory/kernel/TermsPointer`).
 packages/ontology/       @inventory/ontology: what is made from the vocabulary and what checks it. The projector and the
-                        writer (generated/ holds the OWL and SKOS Turtle, never edited by hand: `bun run
-                        ontology:write`), the lift of a record to triples, the competency questions and their fixtures,
+                        writer (generated/ holds the OWL and SKOS Turtle, never edited by hand: `bun run beep ontology write`), the lift of a record to triples, the competency questions and their fixtures,
                         and seven of the vocabulary's nine gates as tests, the last a reasoner (`src/bin.main.ts reason`,
                         pinned in `robot.lock.json`); the other two are the type-check and the `ontology-terms` law. Nothing imports it. Its goals are goals/erp-vocabulary and goals/party-slice.
 packages/infra/          @beep/infra: what is deployed, per stage. The stage plan as a schema and a pure function
@@ -438,6 +440,10 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         services and the en-XA pseudo-locale. `@beep/unsafe-assert` (typing/) holds
                         the sole explicit compiler claim for approved library typing gaps; `@beep/test-throw`
                         (testing/) the sole `throw`, for a test double that fails as the platform does. And
+                        @beep/identity-next (modeling/identity-next): the names a package gives its declarations, one
+                        composer with three verbs (docs/standards/identity.md); built under that name until the vendored
+                        @beep/identity goes and it takes the name (goals/identity), and no package's `src` imports it
+                        yet (the tests of `@inventory/usage-domain` do). And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
                         Effect, the page's one runtime and `perKey` (goals/ui-grammar, step 7); every family may
                         import it, and it imports only `@beep/identity` and `effect`. Never edit
@@ -508,10 +514,24 @@ A technique that reads the same in another product fails the test. It goes to a 
 | Where | What it holds | Example |
 | --- | --- | --- |
 | `packages/kernel/` | Language that the contexts share. | `MemberId`, `Role`, `CurrentActor`, the ERP terms |
-| `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv` |
+| `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity-next` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |
 | `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. | `@beep/same-origin` |
-| `packages/drivers/` | An external engine, SDK or service. | `@beep/d1` |
+| `packages/drivers/` | An external engine, SDK or service. | `@beep/d1`, `@beep/duckdb` (the Witness tables), `@beep/agent-record-ingest` (the R2 ingest Worker) |
+
+The agent record keeps shared capture evidence under `evidence/` in its private R2 bucket.
+`bun run beep agents rebuild --worker <origin>` reads it through the Worker with the independently revocable
+`AGENT_RECORD_REBUILD` credential. The command stages files in a private temporary directory and publishes the
+generation identifier to `witness/current` after all Parquet partitions have been written. A reader uses
+`witness/<generation>/<table>/date=*/*.parquet` for that generation. Concurrent rebuilds compare the previous
+generation before publishing. To rebuild a local capture directory, pass `--data <folder>` and read its
+`tables/<table>/date=*/*.parquet` files.
+
+`bun run beep agents erase` uses `AGENT_RECORD_ERASE` to edit evidence and the rebuild credential to publish the
+result. The Worker records the erasing operator from its `ERASE_PERSON` and `ERASE_MACHINE` bindings. If a session
+belongs to several senders, pass both `--person` and `--machine` to select one. For fingerprint erasure pass the
+SHA-256 digest and the original UTF-8 byte length. Supply a reason suitable for the permanent tombstone.
+After an interrupted operation, rerun the identical command to resume its journal and finish rebuilding Witness.
 
 The files that say who acts pass the test: `Identity.middleware.ts`, `Actor.context.ts`, `Agent.context.ts` and
 `SessionLookup.port.ts`. They are not an exception ([who acts is kernel language](../explorations/ideal-architecture/decisions/2026-12-01-who-acts-is-kernel-language.md)).
@@ -564,8 +584,8 @@ What each kind's files declare is its row's `declares`. A word can mean another 
 says so (`elsewhere`): a tool's `.command.ts` is a command of the terminal, the kernel's `.context.ts` a service a
 request carries. Three endings are refused with the one to write: `.store.ts` and `.gateway.ts` are `.port.ts`, and
 `.hooks.ts` is `.hook.ts`. The kinds `machine`, `controller` and `keys` are gone (decision 34 of
-explorations/module-taxonomy): a screen's state machine is `.state.ts` (`Upload.state.ts`), a controller's atoms
-`.atoms.ts` (`Upload.atoms.ts`) and its functions `.rules.ts` (`ImportReview.rules.ts`), a table of keys `.data.ts`
+explorations/module-taxonomy): a screen's state machine is `.state.ts` (`Upload/Upload.state.ts`), a controller's atoms
+`.atoms.ts` (`Upload/Upload.atoms.ts`) and its functions `.rules.ts` (`Review/ImportReview.rules.ts`), a table of keys `.data.ts`
 (`Catalog.data.ts`).
 
 **What a UI file holds.** In a UI layer (a slice's web package, the review kit, the client, the kit, the form package
@@ -630,16 +650,14 @@ of a kind the registry does not open to that layer. It resolves each import of a
 written or by the pattern, to its file, and the file's ending is its kind: a port, a handler, an in-memory twin, a
 policy or a saga is never loaded by a screen. A slice's web package may open screen, component, atoms, runtime,
 rules, data and state the same way (`exportedBy`), and value and browser since step 11 of goals/ui-grammar, each only
-once the app reads a file of it; `packages/catalog/web`
-opens six since step 12, screen, component, atoms, runtime, rules and state (`"./*.component": "./src/*.component.tsx"`,
-read as `@inventory/catalog-web/Notices/KeptNotices.component`), keeps an exact key for each other file it exports
-until that file's last reader moves (each in its `ledgers/pattern-keys.json`), and opens data with the first file of
-that kind read from outside;
+once the app reads a file of it. The eight kinds open in `packages/catalog/web` are screen, component, atoms,
+runtime, rules, data, state and value. For example, `"./*.component": "./src/*.component.tsx"` lets readers
+import `@inventory/catalog-web/Notices/KeptNotices.component`. Activity reads data for its imports table.
+The value key lets the preload and workspace read `@inventory/catalog-web/Import/values/ImportStep.value`. Catalog’s two shared test fixtures retain their exact keys, `./CsvCorpus` and `./XlsxParityCases`.
 `packages/access/web` opens seven, screen, component, atoms, runtime, data, value and browser, and since step 11 names
 no file by an exact key and holds no ledger of the law.
 `bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a
-domain's; the exact keys the UI packages keep today (`@inventory/catalog-web/Imports`) are each
-package's `ledgers/pattern-keys.json`, which shrinks package by package (`goals/ui-grammar`, steps 8 to 13). A host, a
+domain's. The catalog web package’s pattern-keys ledger is empty. A host, a
 driver and a foundation package keep a key for each file they export, which no law reads.
 
 A package with screens is named in two lists, or its classes are missing from the stylesheet and only the look is

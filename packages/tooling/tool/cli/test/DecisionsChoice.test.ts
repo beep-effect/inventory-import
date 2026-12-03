@@ -11,6 +11,7 @@ import { assertFalse } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -24,12 +25,13 @@ import { decisions, decisionsSentence } from "../src/commands/Decisions/Decision
 import { decisionsListCommand } from "../src/commands/Decisions/Decisions.command.ts"
 import { isDecisionFile } from "../src/commands/Decisions/Decisions.rules.ts"
 import { ChoiceFinding, OfferedOptions, agreementOf } from "../src/commands/Decisions/Decisions.schema.ts"
-import { listAgainst, listDecisions } from "../src/commands/Decisions/Decisions.task.ts"
+import { listAgainst, listDecisions, listUnconfirmed } from "../src/commands/Decisions/Decisions.task.ts"
 import { freeze, freezeSentence } from "../src/commands/Decisions/Freeze.check.ts"
+import { supersedeDecisions } from "../src/commands/Decisions/Supersede.task.ts"
 import { frontmatterOf } from "../src/commands/Docs/Corpus.rules.ts"
 import { Frontmatter } from "../src/commands/Docs/Corpus.schema.ts"
 import { consoleMark, printedSince } from "./support/console.ts"
-import { inTree, onMain, printed } from "./support/tree.ts"
+import { inGitTree, inTree, onMain, printed } from "./support/tree.ts"
 
 /** A decision file: its frontmatter's lines after `date:`, then its body. */
 const decision = (input: { readonly front: ReadonlyArray<string>; readonly title?: string }): string =>
@@ -92,18 +94,18 @@ const meaning =
 
 describe("agreement, computed in one place", () => {
   it("is agree when the answer is the recommendation", () => {
-    expect(agreementOf({ recommended: O.some("Fields"), answer: O.some("Fields") })).toBe("agree")
+    expect(agreementOf({ recommended: O.some("Fields"), answer: O.some("Fields") })).toBe("Agree")
   })
   it("is against when the answer is another option", () => {
-    expect(agreementOf({ recommended: O.some("Fields"), answer: O.some("A sentence") })).toBe("against")
+    expect(agreementOf({ recommended: O.some("Fields"), answer: O.some("A sentence") })).toBe("Against")
   })
   it("is against when Benjamin answered outside the options, in his own words", () => {
-    expect(agreementOf({ recommended: O.some("Fields"), answer: O.some("Neither: a table") })).toBe("against")
+    expect(agreementOf({ recommended: O.some("Fields"), answer: O.some("Neither: a table") })).toBe("Against")
   })
   it("is unknown when a decision carries neither field, or only one", () => {
-    expect(agreementOf({ recommended: O.none(), answer: O.none() })).toBe("unknown")
-    expect(agreementOf({ recommended: O.some("Fields"), answer: O.none() })).toBe("unknown")
-    expect(agreementOf({ recommended: O.none(), answer: O.some("Fields") })).toBe("unknown")
+    expect(agreementOf({ recommended: O.none(), answer: O.none() })).toBe("Unknown")
+    expect(agreementOf({ recommended: O.some("Fields"), answer: O.none() })).toBe("Unknown")
+    expect(agreementOf({ recommended: O.none(), answer: O.some("Fields") })).toBe("Unknown")
   })
 })
 
@@ -111,7 +113,7 @@ describe("the who-chose fields of one decision", () => {
   it("are read each by its own schema", () => {
     const read = choiceOf({ chose: "benjamin", asked: "chat", options: ["a", "b"], recommended: "a", answer: "b" })
     expect(read.unread).toEqual([])
-    expect(agreementOf(read.choice)).toBe("against")
+    expect(agreementOf(read.choice)).toBe("Against")
     assertFalse(S.is(OfferedOptions)(["a", "a"]))
     expect(A.map(choiceOf({ chose: "agent", options: "a, b", answer: 3 }).unread, (one) => one.key)).toEqual([
       "chose",
@@ -222,6 +224,20 @@ describe("the who-chose fields of one decision", () => {
 })
 
 describe("the who-chose fields in a repository, against main", () => {
+  it.effect("keeps an answered decision without choice fields at its unique new path", () =>
+    inTree(
+      { [old]: oldText },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        yield* repo.remove(repo.join(repo.root, old))
+        yield* repo.write(repo.join(repo.root, file), oldText)
+        const findings = yield* choices()
+        expect(findings).toEqual([found.Held.make({ fresh: 0, carrying: 0 })])
+      })
+    )
+  )
+
   it.effect(
     "refuses a decision new on a branch of Markdown alone without the fields, with the file, the line and what to write",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -336,7 +352,7 @@ describe("the who-chose fields in a repository, against main", () => {
   )
 
   it.effect(
-    "fails where main cannot be compared, as the freeze does, and holds nothing new outside a git checkout",
+    "fails where main cannot be compared, as the freeze does, and names the missing Git inventory outside a checkout",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const noMain = yield* inTree(
         { [file]: decision({ front: ["state: answered"] }) },
@@ -349,14 +365,12 @@ describe("the who-chose fields in a repository, against main", () => {
       )
       const outside = yield* inTree(
         { [file]: decision({ front: ["state: answered"] }) },
-        Effect.map(choices(), render(choiceSentence))
+        Effect.match(choices(), { onFailure: (error) => error.path, onSuccess: () => "unexpected success" })
       )
       expect(printed(noMain)).toEqual([
         "err: docs:check FAIL  the who-chose fields could not be held against main, which says which decisions are new: neither origin/main nor main is here. Fetch it (git fetch origin main)."
       ])
-      expect(printed(outside)).toEqual([
-        "out: docs:check OK  no decision is new against main (this folder is not a git checkout); the who-chose fields present are each in shape"
-      ])
+      expect(outside).toBe("git ls-files")
     })
   )
 })
@@ -386,7 +400,7 @@ describe("decisions list --against", () => {
   it.effect(
     "prints those taken against, then those it cannot tell, then those that agree",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const lines = yield* inTree(tree, listAgainst(["explorations/a"]))
+      const lines = yield* inGitTree(tree, listAgainst(["explorations/a"]))
       expect(lines).toEqual([
         "explorations/a/decisions/: 5 answered decisions, 2 taken against the recommendation, 2 it cannot tell, 1 agree; 1 open, not answered yet, left out",
         "Taken against the recommendation (2):",
@@ -406,9 +420,9 @@ describe("decisions list --against", () => {
   it.effect(
     "reads the root's decisions as the packet decisions, and every folder when none is named",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const root = yield* inTree(tree, listAgainst(["decisions"]))
-      const every = yield* inTree(tree, listAgainst([]))
-      const plain = yield* inTree(tree, listDecisions(["decisions"]))
+      const root = yield* inGitTree(tree, listAgainst(["decisions"]))
+      const every = yield* inGitTree(tree, listAgainst([]))
+      const plain = yield* inGitTree(tree, listDecisions(["decisions"]))
       expect(root[0]).toBe(
         "decisions/: 1 answered decisions, 0 taken against the recommendation, 1 it cannot tell, 0 agree; 0 open, not answered yet, left out"
       )
@@ -547,7 +561,7 @@ describe("decision review cases", () => {
   }
 
   it.effect("reads only the requested packet, including a packet named decisions", () =>
-    inTree(
+    inGitTree(
       { "goals/decisions/decisions/2026-12-04-one.md": oldText, [old]: oldText },
       Effect.gen(function* () {
         const repo = yield* Repo
@@ -561,7 +575,7 @@ describe("decision review cases", () => {
   )
 
   it.effect("prints decoded titles and separates unreadable states and unknown attribution", () =>
-    inTree(
+    inGitTree(
       {
         [old]: Str.replace(
           '"One thing"',
@@ -589,7 +603,7 @@ describe("decision review cases", () => {
   )
 
   it.effect("routes the actual list flag independently of plain packet arguments", () =>
-    inTree(
+    inGitTree(
       { "decisions/2026-11-29-product.md": oldText },
       Effect.gen(function* () {
         const list = Command.runWith(decisionsListCommand, { version: "0.0.0" })
@@ -603,5 +617,278 @@ describe("decision review cases", () => {
         expect(flaggedOutput).toContain("Cannot tell, without the who-chose fields (1):")
       })
     )
+  )
+})
+
+describe("confirming a delegated choice", () => {
+  const witness = "decisions/2026-12-04-witness.md"
+  const named = "explorations/a/decisions/2026-12-04-one-thing"
+  const delegated = five({ answer: "Fields", chose: "orchestrator", asked: "delegated" })
+  const byOwner = five({ answer: "Fields" })
+  const shape = "write a non-empty YAML list of different quoted whole decision paths without .md or #part."
+  const example = ' Example: confirms: ["decisions/2026-12-01-a-choice"].'
+  for (const [description, value, front, target, reason] of [
+    [
+      "missing target",
+      '["decisions/missing"]',
+      byOwner,
+      delegated,
+      "decisions/missing names no decision. Write the path of an existing delegated choice."
+    ],
+    [
+      "no chooser",
+      `["${named}"]`,
+      ["state: answered"],
+      delegated,
+      "only Benjamin can confirm a delegated choice. Record his answer in a new decision with chose: benjamin."
+    ],
+    ["sentence", "I confirm it", byOwner, delegated, shape],
+    ["part", `["${named}#one"]`, byOwner, delegated, shape],
+    ["extension", `["${named}.md"]`, byOwner, delegated, shape],
+    ["unquoted path", `[${named}]`, byOwner, delegated, shape],
+    ["empty list", "[]", byOwner, delegated, shape],
+    ["repeated target", `["${named}", "${named}"]`, byOwner, delegated, shape],
+    [
+      "orchestrator confirming",
+      `["${named}"]`,
+      delegated,
+      delegated,
+      "only Benjamin can confirm a delegated choice. Record his answer in a new decision with chose: benjamin."
+    ],
+    [
+      "open confirmation",
+      `["${named}"]`,
+      ["state: open"],
+      delegated,
+      "only an answered decision can confirm a choice. Remove confirms: until the confirmation says state: answered."
+    ],
+    [
+      "self confirmation",
+      '["decisions/2026-12-04-witness"]',
+      byOwner,
+      delegated,
+      "a decision cannot confirm itself. Name the earlier delegated choice."
+    ],
+    [
+      "owner's choice",
+      `["${named}"]`,
+      byOwner,
+      byOwner,
+      `${named} is not an orchestrator choice. Name a delegated choice or remove confirms:.`
+    ]
+  ] as const) {
+    it.effect(
+      `refuses ${description}`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        yield* inTree(
+          { [file]: decision({ front: target }) },
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            yield* onMain()
+            yield* repo.write(repo.join(repo.root, witness), decision({ front: [...front, `confirms: ${value}`] }))
+            const report = yield* Effect.map(decisions(), render(decisionsSentence))
+            expect(printed(report)).toEqual([
+              `err: docs:check FAIL  ${witness}:${front.length + 5}: confirms: ${reason}${example}`
+            ])
+          })
+        )
+      })
+    )
+  }
+
+  for (const ignored of [file, witness]) {
+    it.effect(`excludes the ignored confirmation endpoint ${ignored}`, () =>
+      inGitTree(
+        { ".gitignore": ignored },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* repo.write(repo.join(repo.root, file), decision({ front: delegated }))
+          yield* repo.write(repo.join(repo.root, witness), decision({ front: [...byOwner, `confirms: ["${named}"]`] }))
+          const report = yield* Effect.map(decisions(), render(decisionsSentence))
+          expect(report.failed).toBe(ignored === file)
+          if (ignored === file)
+            expect(printed(report)).toEqual([
+              `err: docs:check FAIL  ${witness}:${byOwner.length + 5}: confirms: ${named} names no decision. Write the path of an existing delegated choice.${example}`
+            ])
+          const lines = yield* listUnconfirmed([])
+          expect(lines).toContain(`Unconfirmed delegated choices (${ignored === witness ? 1 : 0}):`)
+          expect(lines).toContain("Confirmed delegated choices (0):")
+        })
+      )
+    )
+  }
+
+  it.effect("prints both active witnesses and counts the confirmed choice once", () =>
+    inGitTree(
+      { [file]: decision({ front: delegated }) },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const other = "decisions/2026-12-04-second.md"
+        for (const path of [witness, other])
+          yield* repo.write(repo.join(repo.root, path), decision({ front: [...byOwner, `confirms: ["${named}"]`] }))
+        const lines = yield* listUnconfirmed([])
+        expect(lines).toContain("Confirmed delegated choices (1):")
+        expect(lines).toContain(`  ${file}  One thing  2026-12-04  answer: Fields  confirmed by ${other}, ${witness}`)
+      })
+    )
+  )
+  for (const part of ["", "#first clause"]) {
+    it.effect(`tracks a confirmation after supersession of ${part || "the whole decision"}`, () =>
+      inTree(
+        {
+          [file]: decision({ front: delegated }),
+          [witness]: decision({ front: [...byOwner, `confirms: ["${named}"]`] })
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          const reversal = "decisions/2026-12-04-reversal.md"
+          yield* repo.write(
+            repo.join(repo.root, reversal),
+            decision({ front: [...byOwner, `supersedes: ["decisions/2026-12-04-witness${part}"]`] })
+          )
+          yield* supersedeDecisions([reversal])
+          expect((yield* Effect.map(decisions(), render(decisionsSentence))).failed).toBe(false)
+          expect((yield* Effect.map(freeze(), render(freezeSentence))).failed).toBe(false)
+          const lines = yield* listUnconfirmed([])
+          expect(lines).toContain(`Unconfirmed delegated choices (${Str.isNonEmpty(part) ? 0 : 1}):`)
+          expect(lines).toContain(
+            `  ${file}  One thing  2026-12-04  answer: Fields  ${Str.isNonEmpty(part) ? "confirmed by" : "formerly confirmed by superseded decision"} ${witness}`
+          )
+          if (Str.isEmpty(part)) {
+            yield* repo.write(repo.join(repo.root, file), "")
+            const report = yield* Effect.map(decisions(), render(decisionsSentence))
+            expect(printed(report)).toContain(
+              `err: docs:check FAIL  ${witness}:${byOwner.length + 5}: confirms: ${named} names no decision. Write the path of an existing delegated choice.${example}`
+            )
+          }
+        })
+      )
+    )
+  }
+
+  it.effect("keeps an unrelated frozen edit out of the skipped confirmations", () =>
+    inTree(
+      {
+        [file]: decision({ front: delegated }),
+        [witness]: decision({ front: [...byOwner, `confirms: ["${named}"]`] })
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        yield* repo.write(repo.join(repo.root, file), decision({ front: delegated, title: "Changed title" }))
+        const lines = yield* listUnconfirmed([])
+        expect(A.join(lines, "\n")).not.toContain("Skipped confirmation:")
+        expect(lines).toContain("Confirmed delegated choices (1):")
+      })
+    )
+  )
+
+  for (const state of ["open", "superseded"]) {
+    it.effect(`refuses adding confirms to an existing ${state} file`, () =>
+      inTree(
+        { [file]: decision({ front: delegated }), [witness]: decision({ front: [`state: ${state}`] }) },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          yield* repo.write(repo.join(repo.root, witness), decision({ front: [...byOwner, `confirms: ["${named}"]`] }))
+          const lines = yield* listUnconfirmed([])
+          expect(lines).toContain("Unconfirmed delegated choices (1):")
+          expect(lines).toContain("Confirmed delegated choices (0):")
+          expect(A.join(lines, "\n")).toContain(`Skipped confirmation: docs:check FAIL  ${witness}:`)
+          const frozen = yield* Effect.map(freeze(), render(freezeSentence))
+          expect(printed(frozen)).toContain(
+            `err: docs:check FAIL  ${witness}:${byOwner.length + 5}: write confirms: in a new answered decision, for example confirms: ["decisions/2026-12-01-a-choice"]. Restore this frozen file.`
+          )
+        })
+      )
+    )
+  }
+
+  it.effect("routes the packet report and recognizes each historical spelling", () =>
+    inGitTree(
+      {
+        [file]: decision({ front: ["state: answered", "chose: orchestrator", "answer: [broken]"] }),
+        [witness]: oldText + "Benjamin delegated this decision to the orchestrator.",
+        ...R.fromEntries(
+          A.map(
+            [
+              "Benjamin delegated this decision to the orchestrator",
+              "Benjamin delegated these decisions to the orchestrator",
+              "Benjamin delegated the night's decisions to the orchestrator",
+              "He had delegated that night's decisions to the orchestrator",
+              "The orchestrator session reported that Benjamin had delegated decisions to it",
+              'A search counted "the orchestrator chose".'
+            ],
+            (phrase, i) =>
+              [
+                `explorations/a/decisions/2026-12-01-phrase-${i}.md`,
+                oldText + Str.replace(" to ", "\n to ")(phrase)
+              ] as const
+          )
+        )
+      },
+      Effect.gen(function* () {
+        const list = Command.runWith(decisionsListCommand, { version: "0.0.0" })
+        const start = yield* consoleMark
+        yield* list(["--unconfirmed", "explorations/a"])
+        const output = yield* printedSince(start)
+        expect(output).toContain(`${file}  One thing  2026-12-04  answer: (not said)`)
+        expect(output).toContain("legacy evidence of delegation (5):")
+        expect(output).not.toContain("phrase-5.md")
+        expect(output).not.toContain(witness)
+        const failure = yield* Effect.flip(list(["--unconfirmed", "--against"]))
+        expect(failure.message).toContain(
+          "Use beep decisions list --against [packet...] or beep decisions list --unconfirmed [packet...]."
+        )
+      })
+    )
+  )
+
+  it.effect(
+    "lists a choice until another packet confirms it and keeps the frozen targets intact",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const legacy = oldText
+      yield* inTree(
+        { [file]: decision({ front: delegated }), [old]: legacy },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          const before = yield* listUnconfirmed(["explorations/a"])
+          expect(before).toContain("Unconfirmed delegated choices (1):")
+          expect(before).toContain(`  ${file}  One thing  2026-12-04  answer: Fields`)
+          yield* repo.write(
+            repo.join(repo.root, witness),
+            decision({
+              front: [...byOwner, "confirms:", `  - "${named}"`, '  - "explorations/a/decisions/2026-11-29-old"']
+            })
+          )
+          expect((yield* Effect.map(decisions(), render(decisionsSentence))).failed).toBe(false)
+          expect((yield* Effect.map(choices(), render(choiceSentence))).failed).toBe(false)
+          expect((yield* Effect.map(freeze(), render(freezeSentence))).failed).toBe(false)
+          const oldAfter = yield* repo.text(repo.join(repo.root, old))
+          expect(oldAfter).toBe(legacy)
+          const delegatedAfter = yield* repo.text(repo.join(repo.root, file))
+          expect(delegatedAfter).toBe(decision({ front: delegated }))
+          const after = yield* listUnconfirmed(["explorations/a"])
+          expect(after).toEqual([
+            "Unconfirmed delegated choices (0):",
+            "Confirmed delegated choices (1):",
+            `  ${file}  One thing  2026-12-04  answer: Fields  confirmed by ${witness}`,
+            "Confirmed choices without who-chose fields (1):",
+            `  ${old}  confirmed by ${witness}`,
+            "Cannot tell who chose from fields; legacy evidence of delegation (0):"
+          ])
+          yield* repo.write(
+            repo.join(repo.root, old),
+            Str.replace("state: answered", `state: answered\nconfirms: ["${named}"]`)(legacy)
+          )
+          const changed = yield* Effect.map(freeze(), render(freezeSentence))
+          expect(printed(changed)).toContain(
+            `err: docs:check FAIL  ${old}:6: write confirms: in a new answered decision, for example confirms: ["decisions/2026-12-01-a-choice"]. Restore this frozen file.`
+          )
+        })
+      )
+    })
   )
 })

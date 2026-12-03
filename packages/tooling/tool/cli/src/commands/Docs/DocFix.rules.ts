@@ -189,7 +189,7 @@ export const fixSource = (input: {
   const host = hostsIn(parsed)
   const nl = Str.includes("\r\n")(source) ? "\r\n" : "\n"
   const edits: Array<Edit> = []
-  const leftTwins: Array<string> = []
+  const leftTwins: Array<{ readonly offset: number; readonly message: string }> = []
   let removedTwins = 0
   const refused = (message: string) => ({
     text: source,
@@ -199,7 +199,7 @@ export const fixSource = (input: {
     problem: O.some(message)
   })
   for (const api of records) {
-    if (api.scope === "member") continue
+    if (api.scope === "Member") continue
     const node = O.getOrUndefined(host(api.source.range))
     if (node === undefined) return refused(`Cannot locate the declaration of ${api.apiFqn}`)
     const site = siteOf(parsed)(node)
@@ -215,18 +215,21 @@ export const fixSource = (input: {
         for (const block of blocks) {
           const raw = Str.slice(block.pos, block.end)(source)
           if (!next) {
-            next = O.exists(api.category, (facet) => facet.from === "generated")
+            next = O.exists(api.category, (facet) => facet.from === "Generated")
               ? raw
               : withCategory({ indent: site.indent, nl })(null)(raw) || "/** */"
           } else if (twinHasAdditionalWords({ twin: raw, value: next })) {
-            leftTwins.push(`${api.apiFqn}: the ${twin.form} twin has words absent from the value's block`)
+            leftTwins.push({
+              offset: block.pos,
+              message: `${api.apiFqn}: the ${twin.form} twin has words absent from the value's block`
+            })
             continue
           }
           removedTwins++
           edits.push(removeBlock(parsed)(block))
         }
       }
-      if (O.isSome(api.category) && api.category.value.from === "generated") {
+      if (O.isSome(api.category) && api.category.value.from === "Generated") {
         next = withCategory({ indent: site.indent, nl })(api.category.value.role)(next)
       }
     } else if (A.isReadonlyArrayNonEmpty(leadFindings(api))) {

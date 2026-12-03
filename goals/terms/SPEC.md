@@ -2,7 +2,7 @@
 type: Goal
 title: "terms"
 description: "A glossary of one file a term for the repository's working words and the trade words, each with an identifier a document can point at, the glossary page generated, and an ERP word pointing at its vocabulary entry."
-status: active
+status: done
 from: explorations/knowledge-format
 ---
 
@@ -26,7 +26,7 @@ its own packet. No SKOS or other RDF is generated. No single table or module hol
 
 ## Constraints
 
-- Each step is its own pull request, and `bun run check` passes on each.
+- Each step is its own pull request, and `bun run check` passes on each. Step 2 uses [separate pull requests for the tested command and its output](../../explorations/knowledge-format/decisions/2026-12-03-three-migrations-use-separate-sweep-prs.md).
 - A term is a document held by `documents-graph`'s schemas and links; this goal adds one type and its link kinds.
 - The definition of a working word is Benjamin's: each is drafted from the sentence that already uses the word in
   `CLAUDE.md` or a README and shown to him before it lands.
@@ -36,16 +36,16 @@ its own packet. No SKOS or other RDF is generated. No single table or module hol
 
 ## Acceptance
 
-- [ ] `docs/terms/<slug>.md` of type `Term` is held by a schema; a term with no label or no definition fails
+- [x] `docs/terms/<slug>.md` of type `Term` is held by a schema; a term with no label or no definition fails
       `bun run beep docs check`.
-- [ ] The working words Benjamin accepted are term files, each with the sentence he accepted.
-- [ ] `docs/glossary.md` is generated from the term files and refused by `bun run beep docs check` when out of date;
+- [x] The working words Benjamin accepted are term files, each with the sentence he accepted.
+- [x] `docs/glossary.md` is generated from the term files and refused by `bun run beep docs check` when out of date;
       every word and every "Mistake" of the page as it was on `main` is in the generated one.
-- [ ] A term that names an entry of the ERP vocabulary that does not exist fails the check, and such a term has no
+- [x] A term that names an entry of the ERP vocabulary that does not exist fails the check, and such a term has no
       definition of its own.
-- [ ] A document's link to a term that does not exist fails the check, and
+- [x] A document's link to a term that does not exist fails the check, and
       `bun run beep docs links terms/<slug>` prints the documents that point at a term.
-- [ ] "A term nothing points at" is a question with its fixture, printed and not refused.
+- [x] "A term nothing points at" is a question with its fixture, printed and not refused.
 
 ## Open, Benjamin's
 
@@ -63,3 +63,11 @@ All in [the packet's decisions](../../explorations/knowledge-format/decisions/),
 [a term is a file and the glossary is generated](../../explorations/knowledge-format/decisions/2026-12-03-a-term-is-a-file-and-the-glossary-is-generated.md)
 and [one glossary for working words and trade words](../../explorations/knowledge-format/decisions/2026-12-03-one-glossary-for-working-words-and-trade-words.md).
 A step that meets a new question writes it there.
+
+## Closing note
+
+Each working or trade term has a file and a stable identifier. The glossary is generated from those files,
+and the document check verifies its contents and its typed references. The [closing history](history/2026-12-03-close.md)
+records the original trade rows, the ERP vocabulary lookup and the incoming-link check.
+
+Opened from [the packet brief](../../explorations/knowledge-format/BRIEF.md). One file a term, the glossary page generated. Waits on: `documents-graph` 5.

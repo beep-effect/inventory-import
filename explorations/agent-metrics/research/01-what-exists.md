@@ -2,7 +2,6 @@
 type: Research
 title: What exists
 description: beep-effect's ai-metrics system as built and what became of it, the data each harness leaves on one machine, the agent evidence this repository already holds, and what the DuckDB and Phoenix checkouts show.
-from: explorations/agent-metrics
 ---
 
 # What exists

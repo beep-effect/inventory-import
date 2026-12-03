@@ -9,14 +9,12 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
-import { Forbidden } from "./AccessError.errors.ts"
+import { AccessReason, Forbidden } from "./AccessError.errors.ts"
 import { CurrentAgent } from "./Agent.context.ts"
 import { AgentRun } from "./AgentRun.schema.ts"
 import { Member } from "./Member.schema.ts"
 import type { Role } from "./Role.schema.ts"
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("Actor")
+import { $I } from "./internal/identity.ts"
 
 /**
  * What `CurrentActor` holds: the member making this request, every field of `Member` as it is.
@@ -30,7 +28,7 @@ export interface CurrentActorShape extends Member {}
  *
  * @category services
  */
-export class CurrentActor extends Context.Service<CurrentActor, CurrentActorShape>()($I`CurrentActor`) {}
+export class CurrentActor extends Context.Service<CurrentActor, CurrentActorShape>()($I.id("CurrentActor")) {}
 
 /**
  * Fails with `Forbidden` unless the current actor has at least `minimum`, and, when an agent is acting for them,
@@ -47,14 +45,22 @@ export const requireRole = Effect.fn("Actor.requireRole")(function* (
   const actor = yield* CurrentActor
   if (!Member.allows(actor, minimum)) {
     return yield* Forbidden.make({
-      reason: `You are a ${actor.role} in ${actor.organizationName}. This needs the ${minimum} role: ask an admin there.`,
+      detail: AccessReason.cases.MemberRole.make({
+        role: actor.role,
+        organization: actor.organizationName,
+        required: minimum
+      }),
       required: minimum
     })
   }
   const agent = yield* Effect.serviceOption(CurrentAgent)
   if (O.isSome(agent) && !AgentRun.allows(agent.value, minimum)) {
     return yield* Forbidden.make({
-      reason: `${agent.value.agent} acts for you with at most the ${agent.value.maxRole} role. This needs the ${minimum} role. Do this yourself to continue.`,
+      detail: AccessReason.cases.AgentRole.make({
+        agent: agent.value.agent,
+        maxRole: agent.value.maxRole,
+        required: minimum
+      }),
       required: minimum
     })
   }

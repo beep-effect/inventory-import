@@ -2,7 +2,6 @@
 type: History
 title: "Step 6, atom-names: what the law reads, its first ledger, and what was proven"
 description: The law of atom names built standalone in step 6, what it reads in a UI package's .atoms.ts files and what it cannot read, its first run's 36 names in 7 files (49 in 8 once main was merged) by package, the tests proven by breaking what each guards, and what was not checked.
-from: goals/ui-grammar
 ---
 
 # atom-names, 2026-11-30

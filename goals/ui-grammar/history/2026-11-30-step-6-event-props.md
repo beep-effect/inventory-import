@@ -2,7 +2,6 @@
 type: History
 title: "Step 6, event-props: a prop named on<X> is a function, never an atom"
 description: What the event-props law reads and leaves out, how it decides what a prop is and which types pass, its ledger by package with real examples, what was proven by breaking it, and what was not checked.
-from: goals/ui-grammar
 ---
 
 # The event-props law, 2026-11-30

@@ -11,7 +11,8 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as UrlParams from "effect/http/UrlParams"
 
-import { ImportStep, importInAddress, stepInAddress } from "@inventory/catalog-web/Route"
+import { importInAddress, stepInAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
+import { ImportStep } from "@inventory/catalog-web/Import/values/ImportStep.value"
 import type { ChunkLoad } from "@inventory/client/Chunk.browser"
 import { prefetchChunk } from "@inventory/client/Chunk.browser"
 import { early } from "@inventory/client/Early.browser"
@@ -22,7 +23,7 @@ import { apiPrefix } from "../api/v1/Version.data.ts"
 export const workspace: ChunkLoad<typeof import("./Workspace.component.tsx")> = () =>
   import("./Workspace.component.tsx")
 
-const importPage: ChunkLoad<unknown> = () => import("@inventory/catalog-web/ImportPage")
+const importPage: ChunkLoad<unknown> = () => import("@inventory/catalog-web/Import/ImportPage.screen")
 
 /** The import page's code, and the code of the step the address names. */
 const importCode = (step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown>> =>
@@ -32,8 +33,8 @@ const importCode = (step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown
       ImportStep.matchOrElse(
         named,
         {
-          review: () => [importPage, () => import("@inventory/catalog-web/ReviewStep")],
-          result: () => [importPage, () => import("@inventory/catalog-web/ResultStep")]
+          review: () => [importPage, () => import("@inventory/catalog-web/Review/ReviewStep.screen")],
+          result: () => [importPage, () => import("@inventory/catalog-web/Result/ResultStep.screen")]
         },
         () => [importPage]
       )
@@ -47,7 +48,7 @@ const pageCode: {
   (path: string, step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown>>
 } = dual(2, (path: string, step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown>> =>
   path === "/items"
-    ? [() => import("@inventory/catalog-web/ItemsPage")]
+    ? [() => import("@inventory/catalog-web/Items/ItemsPage.screen")]
     : path === "/activity"
       ? [() => import("@/pages/ActivityPage.screen")]
       : path === "/people"
@@ -68,7 +69,7 @@ export const preload = () => {
     O.flatMap(opened, () => stepInAddress(search))
   ))
     prefetchChunk(load)
-  // The import page's and the breadcrumb's atoms (`importViewShown`, `importTable`) take these answers on their first
+  // The import page's and the breadcrumb's atoms (`importViewShownOf`, `importTableOf`) take these answers on their first
   // request (`takeEarly`): asked for now, they are on their way before the page's code has loaded. Nothing else asks.
   // Only an id the page itself would ask for: anything else there names no import (`importInAddress`).
   const asked = importInAddress(search).id

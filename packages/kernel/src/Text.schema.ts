@@ -8,9 +8,7 @@
 import * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
 
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("Text")
+import { $I } from "./internal/identity.ts"
 
 /**
  * A name people read: 1 to 200 characters with at least one that is not a space. Not unique and can change, so it
@@ -19,7 +17,7 @@ const $I = $KernelId.create("Text")
  * @category schemas
  */
 export const DisplayName = S.String.check(S.isMinLength(1), S.isMaxLength(200), S.isPattern(/\S/)).pipe(
-  $I.annoteSchema("DisplayName", {
+  $I.annotate("DisplayName", {
     description: "A name people read. Not unique and can change, so it never decides a permission",
     examples: ["Marcus Oyelaran"]
   })
@@ -48,7 +46,7 @@ export declare namespace DisplayName {
  * @category schemas
  */
 export const Sentence = S.String.check(S.isMinLength(1), S.isMaxLength(1000), S.isPattern(/\S/)).pipe(
-  $I.annoteSchema("Sentence", {
+  $I.annotate("Sentence", {
     description: "What happened and what to do, in words for the person. A screen can show it as it is"
   })
 )
@@ -87,18 +85,18 @@ export const Instant = S.DateTimeUtcFromString.check(
   isBetweenMoments(
     { minimum: earliest, maximum: latest },
     {
-      identifier: $I.make("InstantYear"),
       description: "Between 0000-01-01 and 9999-12-31 in UTC, where ISO text sorts as time"
     }
   )
 ).pipe(
-  $I.annoteSchema("Instant", { description: "A moment the server recorded, as an ISO 8601 instant in UTC" }),
+  $I.annotate("Instant", { description: "A moment the server recorded, as an ISO 8601 instant in UTC" }),
   // The wire side named too: inside a `S.Result` the document is written from the wire side alone, and an unnamed
   // one would be a second, different copy of every schema that holds an instant.
-  S.annotateEncoded({
-    identifier: $I.make("Instant"),
-    description: "A moment the server recorded, as an ISO 8601 instant in UTC"
-  })
+  S.annotateEncoded(
+    $I.named("Instant", {
+      description: "A moment the server recorded, as an ISO 8601 instant in UTC"
+    })
+  )
 )
 
 /**

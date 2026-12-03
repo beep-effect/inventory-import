@@ -1,0 +1,279 @@
+/**
+ * The shapes a document's frontmatter values take, as the YAML reader gives them (YAML 1.2 with the core schema, so a
+ * day such as `2026-12-03` is text): words, a day, a list of words, a path, a lifecycle's literal set, the trust field
+ * `generated`. Each carries an `expected` annotation, the words a refusal prints for a value of the wrong shape, so a
+ * schema of a document type says once what each key takes and the check reads it back from the schema.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import { CalendarDay } from "@beep/schema/LocalDate"
+
+const $I = $RepoCliId.create("commands/Docs/FrontmatterValue.schema")
+
+/** Rejects unexpected keys before a struct can discard them during decoding. */
+export const closedFields = <const Fields extends S.Struct.Fields>(struct: S.Struct<Fields>) => {
+  const undeclared = S.String.check(S.makeFilter((key) => !R.has(struct.fields, key)))
+  return struct.rebuild(S.StructWithRest(struct, [S.Record(undeclared, S.Never)]).ast)
+}
+
+/**
+ * Names in a sentence as choices: `a`, `a or b`, `a, b or c`.
+ *
+ * @example choicesSaid(["active", "done", "dropped"]) // "active, done or dropped"
+ * @category rendering
+ */
+export const choicesSaid = (names: A.NonEmptyReadonlyArray<string>): string =>
+  names.length === 1 ? A.headNonEmpty(names) : `${A.join(A.initNonEmpty(names), ", ")} or ${A.lastNonEmpty(names)}`
+
+/**
+ * Words a frontmatter key holds: text, never empty.
+ *
+ * @category schemas
+ */
+export const DocumentText = S.NonEmptyString.pipe(
+  $I.annoteSchema("DocumentText", { description: "Words a frontmatter key holds, never empty", expected: "text" })
+)
+
+/** The decoded value of `DocumentText`. */
+export type DocumentText = typeof DocumentText.Type
+
+/** The encoded value of `DocumentText`, written out. */
+export declare namespace DocumentText {
+  export type Encoded = string
+}
+
+/**
+ * A day a frontmatter key gives, written year-month-day, as YAML 1.2 reads it: text.
+ *
+ * @category schemas
+ */
+export const DocumentDay = CalendarDay.pipe(
+  $I.annoteSchema("DocumentDay", {
+    description: "A day a frontmatter key gives, written YYYY-MM-DD",
+    expected: "a day written YYYY-MM-DD"
+  })
+)
+
+/** The decoded value of `DocumentDay`. */
+export type DocumentDay = typeof DocumentDay.Type
+
+/** The encoded value of `DocumentDay`, written out. */
+export declare namespace DocumentDay {
+  export type Encoded = string
+}
+
+/**
+ * A path from the repository's root a frontmatter key names, such as the folder of an exploration or of a goal.
+ *
+ * @category schemas
+ */
+export const DocumentPath = S.NonEmptyString.pipe(
+  $I.annoteSchema("DocumentPath", {
+    description: "A path from the repository's root that a frontmatter key names",
+    expected: "a path from the repository's root, as text"
+  })
+)
+
+/** The decoded value of `DocumentPath`. */
+export type DocumentPath = typeof DocumentPath.Type
+
+/** The encoded value of `DocumentPath`, written out. */
+export declare namespace DocumentPath {
+  export type Encoded = string
+}
+
+/**
+ * The free words of `tags`, a list, each word text: `[ui, review]`.
+ *
+ * @category schemas
+ */
+export const Tags = S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One tag" }))).pipe(
+  $I.annoteSchema("Tags", { description: "Free words that group a document", expected: "a list of words, as [a, b]" })
+)
+
+/** The decoded value of `Tags`. */
+export type Tags = typeof Tags.Type
+
+/** The encoded value of `Tags`, written out. */
+export declare namespace Tags {
+  export type Encoded = ReadonlyArray<string>
+}
+
+/**
+ * The words of a list a frontmatter key holds, such as an exploration's `goals`.
+ *
+ * @category schemas
+ */
+export const WordList = S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One entry" }))).pipe(
+  $I.annoteSchema("WordList", { description: "A list of words a frontmatter key holds", expected: "a list of words" })
+)
+
+/** Optional glossary references shared by the document types that can use terms. */
+export const termReferenceFields = {
+  terms: WordList.pipe(
+    S.annotateKey({ description: "Glossary terms this document uses, by identifier" }),
+    S.OptionFromOptionalKey,
+    S.withConstructorDefault(Effect.succeedNone)
+  )
+}
+
+/** The decoded value of `WordList`. */
+export type WordList = typeof WordList.Type
+
+/** The encoded value of `WordList`, written out. */
+export declare namespace WordList {
+  export type Encoded = ReadonlyArray<string>
+}
+
+/**
+ * Words a frontmatter key holds as one text or as a list of texts, such as a decision's `supersedes`: the shape is held
+ * here, and what each entry names is left to the check that owns the key.
+ *
+ * @category schemas
+ */
+export const TextOrList = S.Union([
+  DocumentText.pipe(S.annotateKey({ description: "A single entry" })),
+  S.NonEmptyArray(S.NonEmptyString.pipe(S.annotateKey({ description: "One entry" }))).pipe(
+    S.annotateKey({ description: "Several entries" })
+  )
+]).pipe(
+  $I.annoteSchema("TextOrList", {
+    description: "Words a frontmatter key holds, as one text or as a list of texts",
+    expected: "text, or a list of texts, one a line"
+  })
+)
+
+/** The decoded value of `TextOrList`. */
+export type TextOrList = typeof TextOrList.Type
+
+/** The encoded value of `TextOrList`, written out. */
+export declare namespace TextOrList {
+  export type Encoded = string | readonly [string, ...ReadonlyArray<string>]
+}
+
+const goalStatuses = ["active", "done", "dropped"] as const
+
+/**
+ * Where a goal stands, the words the goals' README names: `active`, `done` or `dropped`.
+ *
+ * @category schemas
+ */
+export const GoalStatus = LiteralKit(goalStatuses).pipe(
+  $I.annoteSchema("GoalStatus", { description: "Where a goal stands", expected: choicesSaid(goalStatuses) })
+)
+
+/** The decoded value of `GoalStatus`. */
+export type GoalStatus = typeof GoalStatus.Type
+
+/** The encoded value of `GoalStatus`, written out. */
+export declare namespace GoalStatus {
+  export type Encoded = "active" | "done" | "dropped"
+}
+
+const explorationStatuses = ["active", "parked", "graduated", "dropped"] as const
+
+/**
+ * Where an exploration stands, the words the explorations' README names: `active`, `parked`, `graduated` or
+ * `dropped`.
+ *
+ * @category schemas
+ */
+export const ExplorationStatus = LiteralKit(explorationStatuses).pipe(
+  $I.annoteSchema("ExplorationStatus", {
+    description: "Where an exploration stands",
+    expected: choicesSaid(explorationStatuses)
+  })
+)
+
+/** The decoded value of `ExplorationStatus`. */
+export type ExplorationStatus = typeof ExplorationStatus.Type
+
+/** The encoded value of `ExplorationStatus`, written out. */
+export declare namespace ExplorationStatus {
+  export type Encoded = "active" | "parked" | "graduated" | "dropped"
+}
+
+const explorationStages = ["capture", "research", "shape", "graduated"] as const
+
+/**
+ * How far an exploration's question is shaped, the words the explorations' README names: `capture`, `research`,
+ * `shape` or `graduated`.
+ *
+ * @category schemas
+ */
+export const ExplorationStage = LiteralKit(explorationStages).pipe(
+  $I.annoteSchema("ExplorationStage", {
+    description: "How far an exploration's question is shaped",
+    expected: choicesSaid(explorationStages)
+  })
+)
+
+/** The decoded value of `ExplorationStage`. */
+export type ExplorationStage = typeof ExplorationStage.Type
+
+/** The encoded value of `ExplorationStage`, written out. */
+export declare namespace ExplorationStage {
+  export type Encoded = "capture" | "research" | "shape" | "graduated"
+}
+
+const pageStatuses = ["draft", "stable", "deprecated"] as const
+
+/**
+ * Where a page of the documentation stands, Open Knowledge Format's three: an unreviewed page is `draft`.
+ *
+ * @category schemas
+ */
+export const PageStatus = LiteralKit(pageStatuses).pipe(
+  $I.annoteSchema("PageStatus", {
+    description: "Where a page of the documentation stands; an unreviewed one is draft",
+    expected: choicesSaid(pageStatuses)
+  })
+)
+
+/** The decoded value of `PageStatus`. */
+export type PageStatus = typeof PageStatus.Type
+
+/** The encoded value of `PageStatus`, written out. */
+export declare namespace PageStatus {
+  export type Encoded = "draft" | "stable" | "deprecated"
+}
+
+/**
+ * Who wrote a page and when, the trust field `generated`: `{ by: <the writer>, at: <a UTC time> }`.
+ *
+ * @category schemas
+ */
+export class Generated extends S.Opaque<Generated, { readonly brand: unique symbol }>()(
+  S.Struct({
+    by: S.String.check(S.isPattern(/\S/)).pipe(
+      S.annotateKey({ description: "The writer: the harness and the model, or a person" })
+    ),
+    at: S.String.check(
+      S.isPattern(/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/),
+      S.makeFilter((value) => S.is(CalendarDay)(Str.slice(0, 10)(value)))
+    ).pipe(S.decodeTo(S.DateTimeUtcFromString), S.annotateKey({ description: "When it was written, an ISO 8601 time" }))
+  }).pipe(
+    closedFields,
+    $I.annoteSchema("Generated", {
+      description: "Who wrote a page and when",
+      expected: "a mapping of by (the writer) and at (an ISO 8601 time), as { by: <writer>, at: <time> }"
+    })
+  )
+) {}
+
+/** The encoded value of `Generated`, written out. */
+export declare namespace Generated {
+  export interface Encoded {
+    readonly by: string
+    readonly at: string
+  }
+}

@@ -15,15 +15,15 @@ import * as R from "effect/Record"
 
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-import type { Draft } from "@inventory/catalog-web/Draft/Draft.state"
-import { DraftEvent, emptyDraft, over, sameDecision } from "@inventory/catalog-web/Draft/Draft.state"
+import { over, sameDecision } from "@inventory/catalog-web/Draft/Draft.rules"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { decisionsIn } from "@inventory/catalog-web/Draft/DraftNaming.rules"
 import { keptForm } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
+import { Line } from "@inventory/catalog-web/Draft/values/Line.value"
+import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+import { TakenBackAt } from "@inventory/catalog-web/Draft/values/TakenBackAt.value"
+import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
 
-import { Line } from "../../src/Draft/values/Line.value.ts"
-import { Side } from "../../src/Draft/values/Side.value.ts"
-import { TakenBackAt } from "../../src/Draft/values/TakenBackAt.value.ts"
-import { Waiting } from "../../src/Draft/values/Waiting.value.ts"
 import type { Value, World } from "./draftWorld.ts"
 import { Command, change, regionShows, updateWorld, valueOf, writerAtStart } from "./draftWorld.ts"
 import {
@@ -76,7 +76,7 @@ export const runIn: {
   Command.match(command, {
     PressConfirm: () => {
       if (world.current.draft.onScreen)
-        O.map(world.current.draft.held, () => dispatchIn(world, DraftEvent.cases.ConfirmPressed.make({})))
+        O.map(world.current.draft.held, () => dispatchIn(world, DraftState.Message.cases.ConfirmPressed.make({})))
     },
     ServerTakesConfirm: () =>
       void O.map(world.current.confirm, (confirm) => {
@@ -86,24 +86,24 @@ export const runIn: {
             if (!world.current.server.open) return
             // Made on another revision than the draft is at: the server writes nothing.
             if (confirm.revision !== world.current.server.revision) {
-              updateWorld(world, { confirm: O.some({ ...confirm, answer: O.some("moved") }) })
+              updateWorld(world, { confirm: O.some({ ...confirm, answer: O.some("Moved") }) })
               return
             }
             const rows = rowsOf(confirm.delta)
             if (R.some(rows, (value, row) => hasAccept(value) && staleOn(world, R.get(confirm.madeOn, row)))) {
-              updateWorld(world, { confirm: O.some({ ...confirm, answer: O.some("stale") }) })
+              updateWorld(world, { confirm: O.some({ ...confirm, answer: O.some("Stale") }) })
               return
             }
             for (const [row, value] of R.toEntries(rows)) {
               replaces(world, { row, value, named: O.none(), isLive: A.contains(confirm.live, row) })
               keeps(world, row, value)
-              if (!Eq.equals(R.get(world.current.server.decisions, row), value)) stores(world, row, value, "this tab")
+              if (!Eq.equals(R.get(world.current.server.decisions, row), value)) stores(world, row, value, "ThisTab")
             }
             const written = over(world.current.server.decisions, rows)
             // The rule: what a confirm writes is what its screen showed. No decision it had not shown, none missing.
             expect(written, "a confirm wrote another thing than its screen showed").toEqual(confirm.shown)
             moves(world, { decisions: written, open: false, confirms: world.current.server.confirms + 1 })
-            updateWorld(world, { confirm: O.some({ ...confirm, answer: O.some("made") }) })
+            updateWorld(world, { confirm: O.some({ ...confirm, answer: O.some("Made") }) })
           }
         })
       }),
@@ -112,7 +112,7 @@ export const runIn: {
         O.map(confirm.answer, (received) => {
           updateWorld(world, { confirm: O.none() })
           const { id } = confirm
-          if (received === "made") {
+          if (received === "Made") {
             // The answer is the closed import, put into the tab's view first, as the runner does (`putConfirmed`).
             updateWorld(world, { confirmed: {} })
             updateWorld(world, { region: O.none() })
@@ -125,7 +125,7 @@ export const runIn: {
             updateWorld(world, { told: Math.max(world.current.told, made.revision) })
             dispatchIn(
               world,
-              DraftEvent.cases.ConfirmDone.make(
+              DraftState.Message.cases.ConfirmDone.make(
                 { id, revision: made.revision, decisions: made.decisions },
                 { disableChecks: true }
               )
@@ -137,19 +137,19 @@ export const runIn: {
               R.toEntries(rowsOf(confirm.delta)),
               ([row, value]) => hasAccept(value) && staleOn(world, R.get(confirm.madeOn, row))
             ),
-            ([row]) => StaleAccept.make({ rowId: row, field: "unitCost", kind: "accept" }, { disableChecks: true })
+            ([row]) => StaleAccept.make({ rowId: row, field: "unitCost", kind: "Accept" }, { disableChecks: true })
           )
           // Nothing was written: the rows wait.
           allWaited(world)
           dispatchIn(
             world,
-            received === "moved"
-              ? DraftEvent.cases.ConfirmMoved.make({
+            received === "Moved"
+              ? DraftState.Message.cases.ConfirmMoved.make({
                   id,
                   revision: world.current.server.revision,
                   reason: "Someone else changed this import."
                 })
-              : DraftEvent.cases.ConfirmStale.make({ id, accepts })
+              : DraftState.Message.cases.ConfirmStale.make({ id, accepts })
           )
         })
       }),
@@ -159,7 +159,7 @@ export const runIn: {
       void O.map(world.current.confirm, ({ id }) => {
         updateWorld(world, { confirm: O.none() })
         allWaited(world)
-        dispatchIn(world, DraftEvent.cases.ConfirmFailed.make({ id }))
+        dispatchIn(world, DraftState.Message.cases.ConfirmFailed.make({ id }))
       }),
     Decide: ({ row, to }) => {
       if (!world.current.draft.onScreen) return
@@ -219,7 +219,7 @@ export const runIn: {
         )
         if (!theirsStands) updateWorld(world, { besideWaited: R.remove(world.current.besideWaited, row) })
         updateWorld(world, { region: O.some(after) })
-        dispatchIn(world, DraftEvent.cases.Decided.make({ changes: change(row, to) }))
+        dispatchIn(world, DraftState.Message.cases.Decided.make({ changes: change(row, to) }))
         // Decided back to what the screen knew before anything of it was sent: an undo, not a decision of its own.
         const is = (fact: { readonly row: string; readonly value: Value }) =>
           fact.row === row && sameDecision(fact.value, value)
@@ -233,7 +233,7 @@ export const runIn: {
       if (!world.current.server.open) return
       const decisions = over(world.current.server.decisions, change(row, to))
       if (Eq.equals(decisions, world.current.server.decisions)) return
-      stores(world, row, valueOf(to), "somebody else")
+      stores(world, row, valueOf(to), "SomebodyElse")
       moves(world, { decisions })
     },
     Match: () => {
@@ -303,8 +303,8 @@ export const runIn: {
       // Written as the browser keeps it and read back: every side of every line, and what each may be written over.
       const back = keptForm(world.current.kept)
       expect(back, "what the browser keeps is not what comes back after a reload").toEqual(world.current.kept)
-      updateWorld(world, { draft: emptyDraft })
-      dispatchIn(world, DraftEvent.cases.Opened.make({ kept: back }))
+      updateWorld(world, { draft: DraftState.initial })
+      dispatchIn(world, DraftState.Message.cases.Opened.make({ kept: back }))
       updateWorld(world, { read: O.some(O.none()) })
     },
     ServerTakesSave: ({ which }) =>
@@ -369,14 +369,14 @@ export const runIn: {
               }
             }
           }
-          dispatchIn(world, DraftEvent.cases.SaveAnswered.make({ id: save.id, ...answer }))
+          dispatchIn(world, DraftState.Message.cases.SaveAnswered.make({ id: save.id, ...answer }))
         })
       }),
     SaveFails: ({ which }) =>
       void O.map(saveOf(world, which), (save) => {
         if (isCurrent(world, save)) allWaited(world)
         dropSave(world, save)
-        dispatchIn(world, DraftEvent.cases.SaveFailed.make({ id: save.id }))
+        dispatchIn(world, DraftState.Message.cases.SaveFailed.make({ id: save.id }))
       }),
     SaveSignedOut: ({ which }) =>
       void O.map(saveOf(world, which), (save) => {
@@ -386,7 +386,7 @@ export const runIn: {
             if (isCurrent(world, save)) allWaited(world)
             lost(world, save)
             dropSave(world, save)
-            dispatchIn(world, DraftEvent.cases.SaveSignedOut.make({ id: save.id }))
+            dispatchIn(world, DraftState.Message.cases.SaveSignedOut.make({ id: save.id }))
           }
         })
       }),
@@ -408,12 +408,12 @@ export const runIn: {
             dropSave(world, save)
             dispatchIn(
               world,
-              DraftEvent.cases.SaveRefused.make({ id: save.id, reason: "The import was already imported." })
+              DraftState.Message.cases.SaveRefused.make({ id: save.id, reason: "The import was already imported." })
             )
           }
         })
       }),
-    SaveAgain: () => dispatchIn(world, DraftEvent.cases.SaveAgain.make({})),
+    SaveAgain: () => dispatchIn(world, DraftState.Message.cases.SaveAgain.make({})),
     // The tab asks for the import again, and gives the view it holds again meanwhile, as waiting.
     ReturnToTab: () => {
       if (!world.current.draft.onScreen) return
@@ -437,7 +437,7 @@ export const runIn: {
       O.map(first, (view) => put(world, view))
     },
     Leave: () => {
-      if (world.current.draft.onScreen) dispatchIn(world, DraftEvent.cases.Left.make({}))
+      if (world.current.draft.onScreen) dispatchIn(world, DraftState.Message.cases.Left.make({}))
     },
     ComeBack: () => {
       if (world.current.draft.onScreen) return
@@ -475,7 +475,7 @@ export const runIn: {
         })
       )
       const refused = O.some("Your role was changed.")
-      const other = valueOf(to === "out" ? "kept" : "out")
+      const other = valueOf(to === "Out" ? "Kept" : "Out")
       const add = (one: Value): void => {
         updateWorld(world, { facts: [...world.current.facts, { row, value: one, here: false }] })
         updateWorld(world, {
@@ -490,10 +490,10 @@ export const runIn: {
       // A decision of the row newer than any save of this tab's whose answer was lost: that one is not what goes now.
       forget(world, row)
       const landed =
-        as === "landed" && world.current.server.open && Eq.equals(R.get(world.current.server.decisions, row), base)
+        as === "Landed" && world.current.server.open && Eq.equals(R.get(world.current.server.decisions, row), base)
       if (landed) {
         // Its last save reached the server, and its answer was lost with the tab.
-        stores(world, row, value, "another tab")
+        stores(world, row, value, "AnotherTab")
         updateWorld(world, {
           sentByHer: R.set(world.current.sentByHer, row, [
             ...O.match(R.get(world.current.sentByHer, row), { onNone: A.empty, onSome: identity }),
@@ -506,12 +506,12 @@ export const runIn: {
       add(value)
       const own = side(value, {
         ...(landed ? { seen: [base, value] } : {}),
-        ...(as === "refused" ? { refused } : {})
+        ...(as === "Refused" ? { refused } : {})
       })
       const sides =
-        beside === "no" || sameDecision(other, value)
+        beside === "No" || sameDecision(other, value)
           ? []
-          : [side(other, { here: false, ...(beside === "refused" ? { refused } : {}) })]
+          : [side(other, { here: false, ...(beside === "Refused" ? { refused } : {}) })]
       for (const one of sides) add(one.decision)
       for (const one of [own, ...sides]) {
         // Made again in that tab and not refused there, it is no refused decision any more.
@@ -523,7 +523,7 @@ export const runIn: {
           })
         })
       }
-      const onLine = as === "refused" ? [own, ...sides] : beside === "another" ? [own, ...sides] : sides
+      const onLine = as === "Refused" ? [own, ...sides] : beside === "Another" ? [own, ...sides] : sides
       const entry = Waiting.make({
         rows: A.contains(onLine, own) ? {} : { [row]: own },
         lines: A.isReadonlyArrayEmpty(onLine) ? {} : { [row]: Line.make({ sides: onLine, theirs: O.none() }) },
@@ -552,16 +552,16 @@ export const runIn: {
       updateWorld(world, { refused: A.filter(world.current.refused, (one) => !isOwn(one)) })
       const expectedSome1 = O.some(entry).pipe(keptForm)
       assertTrue(O.isSome(expectedSome1), "expected O.some(entry).pipe(keptForm)")
-      dispatchIn(world, DraftEvent.cases.TakenUp.make({ here: false, kept: expectedSome1.value }))
+      dispatchIn(world, DraftState.Message.cases.TakenUp.make({ here: false, kept: expectedSome1.value }))
       // What it added to the row waited: it is sent over what it names, never as a live press.
       // (A refused one beside is a notice: this tab's own press is as it was.) Added only beside this tab's own, waiting
       // or on its way, as a side of the row's line, that press is as it was too: what waited is the side
       // (`besideWaited`). With no press of this tab's of the row, what goes of it later is what the take-up brought.
-      const ownOf = (draft: Draft) => [
+      const ownOf = (draft: DraftState.State) => [
         R.get(draft.unsent, row),
         O.flatMap(draft.flight, (flight) => R.get(flight.rows, row))
       ]
-      const ofRow = (draft: Draft) => [
+      const ofRow = (draft: DraftState.State) => [
         ...ownOf(draft),
         A.filter(O.match(O.fromUndefinedOr(draft.lines[row]?.sides), { onNone: A.empty, onSome: identity }), (side) =>
           O.isNone(side.refused)

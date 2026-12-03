@@ -25,9 +25,11 @@ import type { D1 } from "@beep/d1/D1"
 import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
 import { AccessLive } from "@inventory/access-host/Host"
+import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import { SignInRoute } from "@inventory/access-host/SignIn"
 import { CatalogLive } from "@inventory/catalog-host/Host"
 import type { Identity } from "@inventory/kernel/Identity"
+import { RequestValidation } from "@inventory/kernel/RequestValidation"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
@@ -89,6 +91,7 @@ export const DocsRoute = import.meta.env.DEV
  * pass the header identity, `IdentityLive`), so this file never pulls one into a build.
  */
 export const makeRoutes = <E, R>(options: {
+  readonly development: boolean
   readonly docs: boolean
   readonly identity: Layer.Layer<Identity, E, R>
   /** The coarse limit's counter (AddressLimit.service.ts): the Worker's binding, or none in a test that is not about it. */
@@ -106,7 +109,9 @@ export const makeRoutes = <E, R>(options: {
   ).pipe(
     Layer.provide(Handlers),
     Layer.provide(options.identity),
+    Layer.provide(readerMiddleware({ development: options.development })),
     Layer.provide(SameOriginLive),
+    Layer.provide(RequestValidation.layer),
     Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true }))
   )
 
@@ -158,7 +163,12 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   /** The one session lookup (`SessionLookupLive` in the Worker). */
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
 }) =>
-  makeRoutes({ docs: options.docs, identity: options.identity, limit: options.limit }).pipe(
+  makeRoutes({
+    development: !options.production,
+    docs: options.docs,
+    identity: options.identity,
+    limit: options.limit
+  }).pipe(
     Layer.provide(options.http),
     Layer.provide(
       servicesWith({

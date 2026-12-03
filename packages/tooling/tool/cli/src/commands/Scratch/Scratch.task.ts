@@ -107,6 +107,7 @@ export declare namespace GraduationPath {
  *
  * @category schemas
  */
+// literal-case: the status words people write in an experiment note
 export const Status = LiteralKit(["open", "graduated", "dropped"]).pipe(
   $I.annoteSchema("Status", { description: "Open, graduated into a package, or dropped" })
 )
@@ -128,6 +129,7 @@ const day = S.String.pipe(
  */
 export class Note extends S.Class<Note, { readonly brand: unique symbol }>($I`Note`)(
   {
+    // literal-case: the status words people write in an experiment note
     status: S.Literal("open").pipe(S.annotateKey({ description: "An experiment with a folder is open" })),
     started: day,
     template: Template.pipe(S.annotateKey({ description: "What it started from" })),

@@ -18,6 +18,7 @@ import type { AppShape, ToolRun } from "../src/App.service.ts"
 import { CommandFailed, ToolUnstarted } from "../src/Cli.errors.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
+import { differences } from "../src/commands/Journey/TwoReviewers.rules.ts"
 import { built, cliOf, ranIn } from "./support/folder.ts"
 
 const journey = cliOf(journeyCommand)
@@ -79,4 +80,24 @@ describe("journey, run through its command line", () => {
       expect(Str.includes('Invalid value for flag --expect: "bogus". Expected: "chosen" | "former"')(said)).toBe(true)
     })
   )
+})
+
+describe("the two-reviewer undo notice", () => {
+  it("rejects a notice naming the untouched row even when both reviewers see the right values", () => {
+    const changed = { marcusDate: true, groupFix: true, namesMarcus: true }
+    const untouched = { marcusDate: false, groupFix: false, namesMarcus: false }
+    const screen = { counts: "", changed, untouched }
+    const seen = {
+      who: { a: "Dana Whitfield", b: "Marcus Oyelaran" },
+      fresh: "",
+      accepted: "",
+      marcusBefore: changed,
+      told: "Row 172 was changed by Marcus Oyelaran and stays",
+      after: { Dana: screen, Marcus: screen },
+      problems: []
+    }
+    expect(differences({ seen, expect: "chosen" })).toEqual([
+      `Dana's undo: expected "Row 135 was changed by Marcus Oyelaran and stays", saw "${seen.told}"`
+    ])
+  })
 })

@@ -41,7 +41,7 @@ export const readRefused =
     Effect.catchTags(effect, {
       SchemaError: () =>
         Effect.die(Invariant.make({ message: `${query}: its request or the stored rows failed their own Schema` })),
-      SqlError: (failure) => unreachable({ during: "read", failure })
+      SqlError: (failure) => unreachable({ during: "Read", failure })
     })
 
 /**
@@ -56,9 +56,9 @@ export const writeRefused =
     Effect.catchTag(effect, "D1Error", (failure) => {
       const defect = () => Effect.die(Invariant.make({ message: `${write}: ${failure.message}` }))
       return D1Stage.match(failure.stage, {
-        execute: () => unreachable({ during: "write", failure }),
-        encode: defect,
-        decode: defect
+        Execute: () => unreachable({ during: "Write", failure }),
+        Encode: defect,
+        Decode: defect
       })
     })
 
@@ -70,4 +70,4 @@ export const writeRefused =
 export const sessionRefused = <A, R>(
   effect: Effect.Effect<A, BetterAuthError, R>
 ): Effect.Effect<A, StorageUnavailable, R> =>
-  Effect.catchTag(effect, "BetterAuthError", (failure) => unreachable({ during: "read", failure }))
+  Effect.catchTag(effect, "BetterAuthError", (failure) => unreachable({ during: "Read", failure }))

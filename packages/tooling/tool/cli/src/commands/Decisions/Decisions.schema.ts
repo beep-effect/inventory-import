@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -17,6 +18,17 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import {
+  DocumentDay,
+  DocumentPath,
+  DocumentText,
+  TextOrList,
+  choicesSaid,
+  closedFields,
+  termReferenceFields
+} from "../Docs/FrontmatterValue.schema.ts"
+import { GovernsLine } from "../Laws/Comments.schema.ts"
 
 const $I = $RepoCliId.create("commands/Decisions/Decisions.schema")
 
@@ -28,6 +40,7 @@ const lineKey = S.Int.pipe(S.annotateKey({ description: "The line, counted from 
  *
  * @category schemas
  */
+// literal-case: the file names of the frozen logs
 export const LogName = LiteralKit(["DECISIONS.md", "VERDICTS.md"]).pipe(
   $I.annoteSchema("LogName", { description: "The file name of a frozen log: decisions or field verdicts" })
 )
@@ -67,6 +80,7 @@ export declare namespace PacketFolder {
  *
  * @category schemas
  */
+// literal-case: the state words people write in a decision file
 export const DecisionState = LiteralKit(["open", "answered", "superseded"]).pipe(
   $I.annoteSchema("DecisionState", { description: "Open, answered, or superseded by a later decision" })
 )
@@ -115,6 +129,25 @@ export declare namespace DecisionId {
   export type Encoded = string
 }
 
+/** The distinct whole decisions named by a confirmation. */
+export const ConfirmedDecisions = S.NonEmptyArray(
+  DecisionId.pipe(S.annotateKey({ description: "A whole decision confirmed by this answer" }))
+)
+  .check(S.isUnique())
+  .pipe(
+    $I.annoteSchema("ConfirmedDecisions", {
+      description: "One or more distinct whole decisions confirmed by this answer"
+    })
+  )
+
+/** The decoded value of `ConfirmedDecisions`. */
+export type ConfirmedDecisions = typeof ConfirmedDecisions.Type
+
+/** The encoded value of `ConfirmedDecisions`. */
+export declare namespace ConfirmedDecisions {
+  export type Encoded = readonly [string, ...ReadonlyArray<string>]
+}
+
 /**
  * The name of one part of a decision, in the writer's words: a decision has no anchors, so any words do, but not none
  * and not only white space.
@@ -149,6 +182,18 @@ export class DecisionReference extends S.Opaque<DecisionReference, { readonly br
     )
   }).pipe($I.annoteSchema("DecisionReference", { description: "A decision named whole, or one part of it" }))
 ) {}
+
+/** The document file named by a decoded decision reference. */
+export const decisionFile = (reference: Pick<DecisionReference, "decision">): string => `${reference.decision}.md`
+
+/** Resolve a reference against the caller's index of decision files. */
+export const resolveDecisionFile = (input: {
+  readonly reference: Pick<DecisionReference, "decision">
+  readonly isDecision: (path: string) => boolean
+}): O.Option<string> => {
+  const path = decisionFile(input.reference)
+  return input.isDecision(path) ? O.some(path) : O.none()
+}
 
 /** The encoded value of `DecisionReference`, written out. */
 export declare namespace DecisionReference {
@@ -222,6 +267,7 @@ export declare namespace DecisionReferences {
  *
  * @category schemas
  */
+// literal-case: field names and values people write in decision frontmatter
 export const LinkKey = LiteralKit(["supersedes", "superseded_by"]).pipe(
   $I.annoteSchema("LinkKey", { description: "A decision's link field: supersedes or superseded_by" })
 )
@@ -241,6 +287,7 @@ export declare namespace LinkKey {
  *
  * @category schemas
  */
+// literal-case: field names and values people write in decision frontmatter
 export const UnfrozenKey = LiteralKit(["governs"]).pipe(
   $I.annoteSchema("UnfrozenKey", { description: "A key of a frozen decision whose value may change: governs" })
 )
@@ -259,6 +306,7 @@ export declare namespace UnfrozenKey {
  * @example S.is(WhoChose)("benjamin") // true
  * @category schemas
  */
+// literal-case: field names and values people write in decision frontmatter
 export const WhoChose = LiteralKit(["benjamin", "orchestrator"]).pipe(
   $I.annoteSchema("WhoChose", {
     description: "Who chose the answer: benjamin, or the orchestrator under delegation",
@@ -281,6 +329,7 @@ export declare namespace WhoChose {
  * @example S.is(HowAsked)("dialog") // true
  * @category schemas
  */
+// literal-case: field names and values people write in decision frontmatter
 export const HowAsked = LiteralKit(["dialog", "chat", "delegated"]).pipe(
   $I.annoteSchema("HowAsked", {
     description: "How the question was put: dialog, chat or delegated",
@@ -302,6 +351,7 @@ export declare namespace HowAsked {
  *
  * @category schemas
  */
+// literal-case: field names and values people write in decision frontmatter
 export const ChoiceKey = LiteralKit(["chose", "asked", "options", "recommended", "answer"]).pipe(
   $I.annoteSchema("ChoiceKey", {
     description: "A key saying who chose: chose, asked, options, recommended or answer"
@@ -382,7 +432,7 @@ export declare namespace OfferedOptions {
  *
  * @category schemas
  */
-export const Agreement = LiteralKit(["agree", "against", "unknown"]).pipe(
+export const Agreement = LiteralKit(["Agree", "Against", "Unknown"]).pipe(
   $I.annoteSchema("Agreement", { description: "Whether the answer is the recommendation: agree, against or unknown" })
 )
 
@@ -391,7 +441,7 @@ export type Agreement = typeof Agreement.Type
 
 /** The encoded value of `Agreement`, written out. */
 export declare namespace Agreement {
-  export type Encoded = "agree" | "against" | "unknown"
+  export type Encoded = "Agree" | "Against" | "Unknown"
 }
 
 /**
@@ -427,15 +477,15 @@ export declare namespace Choice {
  * Whether a decision's answer is its recommendation: the one place agreement is computed. `agree` when both are
  * given and equal, `against` when both are given and differ, `unknown` when either is missing.
  *
- * @example agreementOf({ recommended: O.some("Fields"), answer: O.some("Fields") }) // "agree"
- * @example agreementOf({ recommended: O.some("Fields"), answer: O.some("Neither, a sentence") }) // "against"
- * @example agreementOf({ recommended: O.none(), answer: O.none() }) // "unknown"
+ * @example agreementOf({ recommended: O.some("Fields"), answer: O.some("Fields") }) // "Agree"
+ * @example agreementOf({ recommended: O.some("Fields"), answer: O.some("Neither, a sentence") }) // "Against"
+ * @example agreementOf({ recommended: O.none(), answer: O.none() }) // "Unknown"
  * @category rules
  */
 export const agreementOf = (choice: Pick<Choice, "recommended" | "answer">): Agreement =>
   O.match(O.all({ recommended: choice.recommended, answer: choice.answer }), {
-    onNone: () => Agreement.Enum.unknown,
-    onSome: ({ recommended, answer }) => (recommended === answer ? Agreement.Enum.agree : Agreement.Enum.against)
+    onNone: () => Agreement.Enum.Unknown,
+    onSome: ({ recommended, answer }) => (recommended === answer ? Agreement.Enum.Agree : Agreement.Enum.Against)
   })
 
 /**
@@ -447,18 +497,128 @@ export const isOffered = (input: { readonly options: O.Option<OfferedOptions>; r
   O.exists(input.options, A.contains(input.label))
 
 /**
- * What a decision's frontmatter says of it for `decisions list`: its title, date and state. Its link fields are read
- * apart, each by its own key through `DecisionReferences` (`referencesOf`), so that a refusal names the key and
- * its line and a decision whose title is missing still has its links checked.
+ * The frontmatter of a document of the type `Decision`: what every decision file carries (`title`, `date`, `state`)
+ * and what some carry (`reversal`, `supersedes` and `superseded_by`, each a sentence or a list whose pointers another
+ * check reads, and `governs`, the list the decision-pointers law reads). It is the
+ * `Decision` member of the union of document types, and `Decision` below takes its fields from it.
+ *
+ * @category schemas
+ */
+export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Decision").pipe(S.annotateKey({ description: "The document type" })),
+    title: DocumentText.pipe(S.annotateKey({ description: "The decision in one line" })),
+    date: DocumentDay.pipe(S.annotateKey({ description: "The day it was asked, written YYYY-MM-DD" })),
+    state: DecisionState.pipe(
+      S.annotate({ expected: choicesSaid(DecisionState.literals) }),
+      S.annotateKey({ description: "Where it stands: open, answered or superseded" })
+    ),
+    chose: WhoChose.pipe(
+      S.annotate({ expected: choicesSaid(WhoChose.literals) }),
+      S.annotateKey({ description: "Who chose the answer" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    asked: HowAsked.pipe(
+      S.annotate({ expected: choicesSaid(HowAsked.literals) }),
+      S.annotateKey({ description: "How the question was put" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    options: OfferedOptions.pipe(
+      S.annotate({ expected: "a non-empty list of distinct, nonblank option labels" }),
+      S.annotateKey({ description: "The distinct labels offered" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    recommended: ChoiceText.pipe(
+      S.annotate({ expected: "nonblank text naming the recommended option" }),
+      S.annotateKey({ description: "The label recommended" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    answer: ChoiceText.pipe(
+      S.annotate({ expected: "nonblank text giving the answer" }),
+      S.annotateKey({ description: "The chosen answer" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    confirms: ConfirmedDecisions.pipe(
+      S.annotate({ expected: "a non-empty list of distinct whole decision paths without .md or #part" }),
+      S.annotateKey({ description: "The delegated decisions this answer confirms" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    reversal: DocumentText.pipe(
+      S.annotateKey({ description: "How it is undone, when the file says so in its frontmatter" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    supersedes: TextOrList.pipe(
+      S.annotateKey({ description: "The decisions, or parts of them, it replaces: a list of pointers, or a sentence" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    superseded_by: TextOrList.pipe(
+      S.annotateKey({
+        description: "The decisions that replace it, or a part of it: a list of pointers, or a sentence"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    decides: DocumentPath.pipe(
+      S.annotateKey({ description: "The goal, numbered step or exploration decided by this decision" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    governs: S.Array(
+      GovernsLine.pipe(S.annotateKey({ description: "A file, or a file and a declaration in it" }))
+    ).pipe(
+      S.annotate({ expected: "a list of files from the repository's root, each maybe with #declaration" }),
+      S.annotateKey({ description: "What it governs, which a `decision:` pointer in a comment may name" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    ...termReferenceFields
+  }).pipe(closedFields, $I.annoteSchema("DecisionFrontmatter", { description: "The frontmatter of a decision file" }))
+) {}
+
+/** The encoded value of `DecisionFrontmatter`, written out. */
+export declare namespace DecisionFrontmatter {
+  export interface Encoded {
+    readonly type: "Decision"
+    readonly title: string
+    readonly date: string
+    readonly state: DecisionState.Encoded
+    readonly chose?: WhoChose.Encoded
+    readonly asked?: HowAsked.Encoded
+    readonly options?: OfferedOptions.Encoded
+    readonly recommended?: ChoiceText.Encoded
+    readonly answer?: ChoiceText.Encoded
+    readonly confirms?: ConfirmedDecisions.Encoded
+    readonly reversal?: string
+    readonly supersedes?: TextOrList.Encoded
+    readonly superseded_by?: TextOrList.Encoded
+    readonly decides?: DocumentPath.Encoded
+    readonly governs?: ReadonlyArray<GovernsLine.Encoded>
+    readonly terms?: ReadonlyArray<string>
+  }
+}
+
+/**
+ * What a decision's frontmatter says of it for `decisions list`: its file, and its title, date and state as
+ * `DecisionFrontmatter` reads them. Its link fields are read apart, each by its own key through `DecisionReferences`
+ * (`referencesOf`), so that a refusal names the key and its line and a decision whose title is missing still has its
+ * links checked.
  *
  * @category schemas
  */
 export class Decision extends S.Class<Decision, { readonly brand: unique symbol }>($I`Decision`)(
   {
     file: fileKey,
-    title: S.String.pipe(S.annotateKey({ description: "The decision in one line" })),
-    date: S.String.pipe(S.annotateKey({ description: "The day it was asked, as YYYY-MM-DD" })),
-    state: DecisionState.pipe(S.annotateKey({ description: "Where it stands" }))
+    title: DecisionFrontmatter.fields.title,
+    date: DecisionFrontmatter.fields.date,
+    state: DecisionFrontmatter.fields.state
   },
   $I.annote("Decision", { description: "One decision file: its title, date and state" })
 ) {}
@@ -514,6 +674,9 @@ export class Linked extends S.Opaque<Linked, { readonly brand: unique symbol }>(
       S.annotateKey({ description: "Each top-level key with its value as the YAML parser gave it" })
     ),
     keys: S.Record(S.String, S.Int).pipe(S.annotateKey({ description: "The line of each top-level key in the file" })),
+    confirmsQuoted: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the confirmation list uses quoted YAML scalars" })
+    ),
     type: S.Option(S.String).pipe(S.annotateKey({ description: "What its type: says, when it says one" }))
   }).pipe($I.annoteSchema("Linked", { description: "A decision file read for its links" }))
 ) {}
@@ -524,6 +687,7 @@ export declare namespace Linked {
     readonly file: string
     readonly fields: { readonly [key: string]: unknown }
     readonly keys: { readonly [key: string]: number }
+    readonly confirmsQuoted: boolean
     readonly type: O.Option<string>
   }
 }
@@ -602,6 +766,7 @@ export declare namespace MaskedBody {
  *
  * @category schemas
  */
+// literal-case: field names and values people write in decision frontmatter
 export const LegacyKey = LiteralKit(["supersedes"]).pipe(
   $I.annoteSchema("LegacyKey", { description: "A key whose value written before the freeze is kept" })
 )
@@ -646,7 +811,7 @@ export declare namespace LegacyValue {
 
 /**
  * What `docs check` finds of the decisions: a frozen log changed or gone, a new log, a decision file misnamed or
- * without its frontmatter, or all of it held.
+ * without its frontmatter, a file name two decision files share, or all of it held.
  *
  * @category schemas
  */
@@ -655,10 +820,17 @@ export const DecisionsFinding = S.TaggedUnion({
   FrozenMissing: { file: fileKey },
   NewLog: { file: fileKey },
   IrregularPath: { file: fileKey },
+  Misplaced: { file: fileKey, line: lineKey },
   Misnamed: { file: fileKey },
   Unreadable: {
     file: fileKey,
     field: S.String.pipe(S.annotateKey({ description: "The frontmatter field that is missing or wrong" }))
+  },
+  SharedName: {
+    slug: S.String.pipe(
+      S.annotateKey({ description: "The slug, the file name without its date and `.md`, that more than one has" })
+    ),
+    files: S.Array(fileKey).pipe(S.annotateKey({ description: "Each decision file of that name, from the root" }))
   },
   LinkUnread: {
     file: fileKey,
@@ -682,6 +854,11 @@ export const DecisionsFinding = S.TaggedUnion({
     entry: S.String.pipe(S.annotateKey({ description: "The entry of superseded_by: no supersedes: answers" }))
   },
   SelfNamed: { file: fileKey, line: lineKey },
+  ConfirmationRefused: {
+    file: fileKey,
+    line: lineKey,
+    said: S.String.pipe(S.annotateKey({ description: "Why this confirmation is refused and how to record it" }))
+  },
   OpenSupersedes: { file: fileKey, line: lineKey },
   Circular: {
     file: fileKey,
@@ -714,6 +891,14 @@ export type DecisionsFinding = typeof DecisionsFinding.Type
  * @category models
  */
 export declare namespace DecisionsFinding {
+  export type Misplaced = Extract<DecisionsFinding, { readonly _tag: "Misplaced" }>
+  export namespace Misplaced {
+    export interface Encoded {
+      readonly _tag: "Misplaced"
+      readonly file: string
+      readonly line: number
+    }
+  }
   export type IrregularPath = Extract<DecisionsFinding, { readonly _tag: "IrregularPath" }>
   export namespace IrregularPath {
     export interface Encoded {
@@ -721,13 +906,24 @@ export declare namespace DecisionsFinding {
       readonly file: string
     }
   }
+  export type ConfirmationRefused = Extract<DecisionsFinding, { readonly _tag: "ConfirmationRefused" }>
+  export namespace ConfirmationRefused {
+    export interface Encoded {
+      readonly _tag: "ConfirmationRefused"
+      readonly file: string
+      readonly line: number
+      readonly said: string
+    }
+  }
   export type Encoded =
     | { readonly _tag: "FrozenChanged"; readonly file: string }
     | { readonly _tag: "FrozenMissing"; readonly file: string }
     | { readonly _tag: "NewLog"; readonly file: string }
+    | Misplaced.Encoded
     | IrregularPath.Encoded
     | { readonly _tag: "Misnamed"; readonly file: string }
     | { readonly _tag: "Unreadable"; readonly file: string; readonly field: string }
+    | { readonly _tag: "SharedName"; readonly slug: string; readonly files: ReadonlyArray<string> }
     | {
         readonly _tag: "LinkUnread"
         readonly file: string
@@ -739,6 +935,7 @@ export declare namespace DecisionsFinding {
     | { readonly _tag: "Unmarked"; readonly file: string; readonly by: string; readonly entry: string }
     | { readonly _tag: "Unclaimed"; readonly file: string; readonly line: number; readonly entry: string }
     | { readonly _tag: "SelfNamed"; readonly file: string; readonly line: number }
+    | ConfirmationRefused.Encoded
     | { readonly _tag: "OpenSupersedes"; readonly file: string; readonly line: number }
     | { readonly _tag: "Circular"; readonly file: string; readonly line: number; readonly named: string }
     | { readonly _tag: "StateStale"; readonly file: string; readonly line: number }
@@ -795,6 +992,7 @@ export const FreezeFinding = S.TaggedUnion({
     line: lineKey,
     text: S.String.pipe(S.annotateKey({ description: "The line as the branch writes it, or main's when it is gone" }))
   },
+  ConfirmationAdded: { file: fileKey, line: lineKey },
   ChoiceAdded: {
     file: fileKey,
     line: lineKey,
@@ -818,6 +1016,9 @@ export const FreezeFinding = S.TaggedUnion({
   },
   Removed: {
     file: fileKey,
+    matches: S.Array(fileKey).pipe(
+      S.annotateKey({ description: "Matching new paths when a unique move cannot be established" })
+    ),
     base: S.NonEmptyString.pipe(
       S.annotateKey({ description: "The commit the decision was compared with: where the branch left main" })
     )
@@ -855,6 +1056,14 @@ export declare namespace FreezeFinding {
       readonly key: ChoiceKey.Encoded
     }
   }
+  export type ConfirmationAdded = Extract<FreezeFinding, { readonly _tag: "ConfirmationAdded" }>
+  export namespace ConfirmationAdded {
+    export interface Encoded {
+      readonly _tag: "ConfirmationAdded"
+      readonly file: string
+      readonly line: number
+    }
+  }
   export type Encoded =
     | {
         readonly _tag: "BodyChanged"
@@ -863,6 +1072,7 @@ export declare namespace FreezeFinding {
         readonly line: number
         readonly text: string
       }
+    | ConfirmationAdded.Encoded
     | ChoiceAdded.Encoded
     | {
         readonly _tag: "ValueChanged"
@@ -872,7 +1082,12 @@ export declare namespace FreezeFinding {
         readonly key: string
       }
     | { readonly _tag: "FrontmatterLost"; readonly file: string; readonly base: string }
-    | { readonly _tag: "Removed"; readonly file: string; readonly base: string }
+    | {
+        readonly _tag: "Removed"
+        readonly file: string
+        readonly base: string
+        readonly matches: ReadonlyArray<string>
+      }
     | { readonly _tag: "Uncompared"; readonly problem: string }
     | { readonly _tag: "NotCompared"; readonly why: string }
     | { readonly _tag: "Held"; readonly decisions: number }
@@ -1178,14 +1393,18 @@ export declare namespace Frozen {
 }
 
 /**
- * A file of a `decisions/` folder, from the root.
+ * A file of a `decisions/` folder, from the root: any Markdown file there but its `index.md`, which Open Knowledge
+ * Format reserves for the folder's index and which is no decision.
  *
  * @example S.is(DecisionFile)("goals/x/decisions/2026-12-01-a.md") // true
+ * @example S.is(DecisionFile)("decisions/index.md") // false
  * @category schemas
  */
 export const DecisionFile = S.String.check(
-  S.isPattern(/(^|\/)decisions\/[^/]+\.md$/, { expected: "a file of a decisions/ folder" })
-).pipe($I.annoteSchema("DecisionFile", { description: "A file of a `decisions/` folder, from the root" }))
+  S.isPattern(/^(?:(?:explorations|goals)\/[^/]+\/)?decisions\/(?!index\.md$)[^/]+\.md$/, {
+    expected: "a file of a decisions/ folder, not its index.md"
+  })
+).pipe($I.annoteSchema("DecisionFile", { description: "A decision's file of a `decisions/` folder, from the root" }))
 
 /** The decoded value of `DecisionFile`. */
 export type DecisionFile = typeof DecisionFile.Type

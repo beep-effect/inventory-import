@@ -374,7 +374,7 @@ export const vendorSync: {
     const resolveSpecifier = (specifier: string): Effect.Effect<O.Option<Chosen>, RepoError> => {
       // A kit package's specifier: its name, and the export subpath the path inside it names (`.` for none).
       const kit = O.filter(
-        O.filter(readModuleSpecifier(specifier), ModuleSpecifierParts.guards.package),
+        O.filter(readModuleSpecifier(specifier), ModuleSpecifierParts.guards.Package),
         ({ name }) => Str.startsWith("@beep/")(name) && R.has(byName, name)
       )
       if (O.isNone(kit)) return Effect.succeedNone
@@ -501,6 +501,7 @@ export const vendorSync: {
           exports: exportsMap,
           scripts: {
             "encoded:write": "beep-cli laws encoded --write --package .",
+            "examples:write": "beep-cli docs examples --write --package .",
             check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
             test: "vitest run"
           },

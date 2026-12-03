@@ -9,12 +9,15 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
 
 import { ActivityId, MemberId, OrganizationId, TraceId } from "./Ids.id.ts"
 import { aboutClass, aboutPath, aboutProperty, noTerm } from "./Terms.rules.ts"
 import { DisplayName } from "./Text.schema.ts"
+import { $I } from "./internal/identity.ts"
 
 // The marks of the four fields built as a `Model` `Field` (report 14 section 3.5). A `Field` is marked on each variant
 // it has with `Model.fieldEvolve`, each function written in place as `(s) => s.annotateKey(mark)` so that it keeps the
@@ -33,7 +36,31 @@ const atMark = aboutProperty("inv:recordedAt")
 const referenceMark = {
   description:
     "The reference a person quotes for a confirm or take-back that failed on our side: the request's trace id. None on every other line",
-  ...noTerm("error")
+  ...noTerm("Error")
+}
+
+/** The words Activity shows for each action the app records. */
+const activityWords: Readonly<Record<string, string>> = {
+  AddedPerson: "Added a person",
+  ChangedRole: "Changed a role",
+  RemovedPerson: "Removed a person",
+  ImportedItems: "Imported items",
+  TookBackAnImport: "Took back an import",
+  ReopenedAnImport: "Reopened an import",
+  RemovedAnImport: "Removed an import",
+  MatchedAColumn: "Matched a column",
+  UploadedAFile: "Uploaded a file",
+  AskedForAView: "Asked for a view",
+  AskedForSuggestions: "Asked for suggestions",
+  EditedAnItem: "Edited an item",
+  ImportFailed: "Import failed, nothing was written",
+  TakeBackFailed: "Take-back failed, nothing was changed"
+}
+
+/** Read an action for the audit trail, with the text of an older or custom action as written. */
+export const activityActionWord = (action: string): string => {
+  const word = R.get(activityWords, action)
+  return O.isSome(word) ? word.value : action
 }
 
 /**
@@ -48,7 +75,7 @@ const referenceMark = {
  *
  * @category schemas
  */
-export class Activity extends Model.Class<Activity>("Activity")(
+export class Activity extends Model.Class<Activity>($I.id("Activity"))(
   {
     id: Model.fieldEvolve(Model.UuidV4Insert(ActivityId), {
       select: (s) => s.annotateKey(subjectMark),
@@ -62,13 +89,13 @@ export class Activity extends Model.Class<Activity>("Activity")(
     actorName: DisplayName.pipe(
       S.annotateKey({
         description: "Who did it: the member's name as it was then, for the screen. Not an id",
-        ...noTerm("screen")
+        ...noTerm("Screen")
       })
     ),
     action: S.String.check(S.isMinLength(1), S.isMaxLength(120)).pipe(
       S.annotateKey({
         description: "What was done, in a few words a person reads",
-        examples: ["Imported items"],
+        examples: ["ImportedItems"],
         ...aboutProperty("inv:action")
       })
     ),
@@ -76,7 +103,7 @@ export class Activity extends Model.Class<Activity>("Activity")(
       S.annotateKey({
         description: "What it was done to and what came of it, in a sentence; may be empty",
         examples: ["Created 11 items from items.csv"],
-        ...noTerm("screen")
+        ...noTerm("Screen")
       })
     ),
     agent: Model.fieldEvolve(Model.FieldOption(DisplayName), {
@@ -103,7 +130,10 @@ export class Activity extends Model.Class<Activity>("Activity")(
     })
   },
   {
-    description: "One line of the audit trail: who did what, in words a person can read",
-    ...aboutClass("inv:AuditEntry")
+    ...aboutClass("inv:AuditEntry"),
+    description: "One line of the audit trail: who did what, in words a person can read"
   }
-) {}
+) {
+  /** Keep the public title of the audit-trail item when the model identifier changes. */
+  static override readonly json = super.json.annotate({ title: "Activity.json" })
+}

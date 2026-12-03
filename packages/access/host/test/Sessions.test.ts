@@ -49,7 +49,7 @@ layer(app({ production: false }, {}))("a development build", (it) => {
     "offers the test accounts the database holds (none here) and skips the breach check",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Sessions> {
       const state = yield* answer
-      expect(state.status).toBe("signed-out")
+      expect(state.status).toBe("SignedOut")
       assertSome(
         O.map(state.features.testAccounts, (offer) => offer.accounts),
         []

@@ -116,6 +116,7 @@ export const codexRootQuery = (threadId: SessionKey): string =>
  * The kind of a transcript line, as Claude Code writes it. The line's word is read as any string and asked with this
  * kit, so a kind Claude Code adds later is passed over instead of refusing the line.
  */
+// literal-case: Claude Code's transcript line types
 const TranscriptLineType = LiteralKit(["assistant", "user"])
 
 /** The last assistant message's model among a transcript's lines, read from the end. */

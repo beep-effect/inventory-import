@@ -1,0 +1,289 @@
+import { RegistryContext, useAtomMount } from "@effect/atom-react"
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+// What the import page draws of an import its address names, and what it follows while it is drawn. A read that failed
+// with an answer from before keeps the step drawn (the same one, with whatever is typed in it) under a line that says
+// so; only a first read that failed, or an import found gone, takes its place. What could not be read is read again by
+// itself when the connection is back. And an import found removed is followed, whatever step the page draws.
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
+import type * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
+
+import * as React from "react"
+import { vi } from "vitest"
+
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
+import { readAgain, readAgainWhenBackOf } from "@inventory/catalog-web/Import/ImportPage.atoms"
+import { ImportPage } from "@inventory/catalog-web/Import/ImportPage.screen"
+import {
+  followRemovalOf,
+  importTableOf,
+  importViewOf,
+  importViewShownOf
+} from "@inventory/catalog-web/Import/ImportView.atoms"
+import { serverAnswered } from "@inventory/client/Connection.browser"
+import { answersAfter, settle } from "@inventory/client/TestWorld"
+import { OrganizationId } from "@inventory/kernel/Ids"
+
+import { emptyTable } from "../support/catalog.ts"
+import { importNo, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import type { RenderBodyFailed, RenderFailed } from "../support/render.ts"
+import { rendered } from "../support/render.ts"
+import { memberOf, memberStart, sessionStandIn } from "../support/session.ts"
+
+const id = importNo(98)
+
+// A desk-wide page at the import's review. What a component mounts while it is drawn is read from the calls of
+// `useAtomMount`, which is watched, not replaced: drawn on a server, where no effect runs, nothing is mounted by it.
+vi.hoisted(() => {
+  Object.assign(globalThis, {
+    document: Object.assign(new EventTarget(), { cookie: "", visibilityState: "visible", querySelector: () => null }),
+    window: Object.assign(new EventTarget(), {
+      innerWidth: 1440,
+      location: { pathname: "/", search: "?import=00000000-0000-4000-8000-000000000198&step=review" },
+      matchMedia: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined })
+    })
+  })
+})
+vi.mock("@effect/atom-react", { spy: true })
+const mounted = vi.mocked(useAtomMount)
+vi.mock("sonner", () => ({
+  toast: Object.assign(() => 0, { dismiss: () => undefined, success: () => 0, error: () => 0 })
+}))
+vi.mock("../../src/Review/ReviewStep.screen.tsx", () => ({ ReviewStep: () => "THE REVIEW" }))
+vi.mock("../../src/Result/ResultStep.screen.tsx", () => ({ ResultStep: () => "THE RESULT" }))
+vi.mock("../../src/Upload/UploadStep.screen.tsx", () => ({ UploadStep: () => "THE UPLOAD" }))
+
+type Refusal = ImportNotFound | HttpApiError.InternalServerErrorProblem
+type PageAnswer = { readonly answer: Effect.Effect<ImportView, Refusal>; readonly reads: number }
+type PageWorld = {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly server: MutableRef.MutableRef<PageAnswer>
+}
+
+/** A page on one import, whose reads answer as the test says. */
+const pageStart = Effect.succeed(viewAt({ id, revision: 4, fileName: "items.csv", result: O.none() }))
+const world = Effect.fnUntraced(function* (
+  first: Effect.Effect<ImportView, Refusal>
+): Effect.fn.Return<PageWorld, never, Scope.Scope> {
+  const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
+  const server = MutableRef.make<PageAnswer>({
+    answer: first,
+    reads: 0
+  })
+  const registry = yield* registryOnTestClock({
+    ...registryStart,
+    endpoints: {
+      imports: {
+        get: () =>
+          Effect.suspend(() => {
+            server.current = { ...server.current, reads: server.current.reads + 1 }
+            return answersAfter("2 millis")(server.current.answer)
+          }),
+        table: () => Effect.succeed(emptyTable)
+      }
+    },
+    signedIn: O.some(session.signedIn),
+    asked: O.some(session.asked)
+  })
+  // The page is drawn: it reads the import and its rows, and follows what it mounts.
+  registry.mount(importViewShownOf(id))
+  registry.mount(importTableOf(id))
+  return { registry, server }
+})
+
+// The stand-in takes 2 ms per request. A transient failure can send one more request.
+const readsAnswer = settle.pipe(Effect.andThen(TestClock.adjust("4 millis")), Effect.andThen(settle))
+
+/** What the page draws now, as a browser would be given it. */
+const drawn = (registry: AtomRegistry.AtomRegistry) =>
+  Effect.sync(() => mounted.mockClear()).pipe(
+    Effect.andThen(rendered(React.createElement(RegistryContext, { value: registry }, React.createElement(ImportPage))))
+  )
+
+const down = Effect.fail(HttpApiError.InternalServerErrorProblem.make({}))
+const notFound = Effect.fail(
+  ImportNotFound.make({
+    detail: ReviewFailure.cases.MissingImport.make({}),
+    organizationId: OrganizationId.make("org_prairie")
+  })
+)
+const line = "This import could not be read again"
+const couldNot = "This import could not be opened"
+const gone = "This import is not here any more"
+
+/** Which of the page's sentences are drawn, and whether the review is. */
+const says = (html: string) => A.filter([line, couldNot, gone, "THE REVIEW"], (words) => Str.includes(words)(html))
+
+/** The box the step is drawn in: the same whether the line is above it or not, so the step stays the one drawn. */
+const stepBox = '<div class="min-h-0 flex-1">'
+const inStepBox = (html: string) =>
+  Str.includes(`${stepBox}THE REVIEW`)(Str.replace(/<!--[^>]*-->/g, "")(html)) &&
+  Str.includes('<div class="flex h-full flex-col">')(html)
+
+describe("the import page", () => {
+  it.effect(
+    "opens the Upload step when the address names no import",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+      const search = window.location.search
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          window.location.search = search
+        })
+      )
+      window.location.search = ""
+      const t = yield* world(pageStart)
+      const html = yield* drawn(t.registry)
+      expect(html).toContain("THE UPLOAD")
+    })
+  )
+
+  it.effect(
+    "opens the Result step with the stored result of a confirmed import",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+      const search = window.location.search
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          window.location.search = search
+        })
+      )
+      window.location.search = `?import=${id}&step=result`
+      const result = ImportResult.make({
+        importedBy: "Dana",
+        importedAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
+        created: 0,
+        updated: 0,
+        already: 0,
+        notImported: 0,
+        takenBack: 0,
+        fixed: { cells: 0, rows: 0 },
+        rows: []
+      })
+      const t = yield* world(Effect.succeed(viewAt({ id, revision: 4, status: "Imported", result: O.some(result) })))
+      yield* readsAnswer
+      const html = yield* drawn(t.registry)
+      expect(html).toContain("THE RESULT")
+    })
+  )
+
+  it.effect(
+    "keeps the step drawn, the same one, when a later read fails, also while it is asked once more",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+      const t = yield* world(pageStart)
+      yield* readsAnswer
+      const before = yield* drawn(t.registry)
+      expect([says(before), inStepBox(before)]).toEqual([["THE REVIEW"], true])
+      t.server.current = { ...t.server.current, answer: down }
+      importViewOf(id).askAgain(t.registry, O.none())
+      yield* readsAnswer
+      const after = yield* drawn(t.registry)
+      expect([says(after), inStepBox(after)]).toEqual([[line, "THE REVIEW"], true])
+      importViewOf(id).askAgain(t.registry, O.none())
+      const asking = yield* drawn(t.registry)
+      expect(says(asking)).toEqual([line, "THE REVIEW"])
+      yield* readsAnswer
+      t.server.current = { ...t.server.current, answer: Effect.succeed(viewAt({ id, revision: 5, result: O.none() })) }
+      importViewOf(id).askAgain(t.registry, O.none())
+      yield* readsAnswer
+      const back = yield* drawn(t.registry)
+      expect(says(back)).toEqual(["THE REVIEW"])
+    })
+  )
+
+  it.effect(
+    "draws nothing from before for an import found gone, also while it is asked once more",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+      const t = yield* world(pageStart)
+      yield* readsAnswer
+      t.server.current = { ...t.server.current, answer: notFound }
+      importViewOf(id).askAgain(t.registry, O.none())
+      yield* readsAnswer
+      const found = yield* drawn(t.registry)
+      expect(says(found)).toEqual([gone])
+      importViewOf(id).askAgain(t.registry, O.none())
+      expect(t.registry.get(importViewOf(id)).waiting).toBe(true)
+      const asking = yield* drawn(t.registry)
+      expect(says(asking)).toEqual([gone])
+    })
+  )
+
+  it.effect(
+    "says a first read that failed in the step's place",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+      const t = yield* world(down)
+      yield* readsAnswer
+      const html = yield* drawn(t.registry)
+      expect(says(html)).toEqual([couldNot])
+    })
+  )
+
+  it.effect(
+    "follows the import being removed, and what could not be read being read again, on any of its steps",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+      const t = yield* world(pageStart)
+      yield* readsAnswer
+      yield* drawn(t.registry)
+      const follows = (atom: Atom.Atom<unknown>) => A.some(mounted.mock.calls, ([one]) => one === atom)
+      expect([follows(followRemovalOf(id)), follows(readAgainWhenBackOf(id))]).toEqual([true, true])
+      // Found gone too: there is no step then, and the page still follows it.
+      t.server.current = { ...t.server.current, answer: notFound }
+      importViewOf(id).askAgain(t.registry, O.none())
+      yield* readsAnswer
+      yield* drawn(t.registry)
+      expect(follows(followRemovalOf(id))).toBe(true)
+    })
+  )
+
+  it.effect(
+    "reads what could not be read again by itself: online, or once the server has answered anything",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world(pageStart)
+      t.registry.mount(readAgainWhenBackOf(id))
+      yield* readsAnswer
+      for (const back of [() => window.dispatchEvent(new Event("online")), () => serverAnswered(200)]) {
+        t.server.current = { ...t.server.current, answer: down }
+        importViewOf(id).askAgain(t.registry, O.none())
+        yield* readsAnswer
+        expect(AsyncResult.isFailure(t.registry.get(importViewOf(id)))).toBe(true)
+        t.server.current = {
+          ...t.server.current,
+          answer: Effect.succeed(viewAt({ id, revision: 5, result: O.none() }))
+        }
+        back()
+        yield* readsAnswer
+        expect(AsyncResult.isSuccess(t.registry.get(importViewOf(id)))).toBe(true)
+      }
+    })
+  )
+
+  it.effect(
+    "reads the import again when the person asks, and only what could not be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world(down)
+      yield* readsAnswer
+      const failed = [AsyncResult.isFailure(t.registry.get(importViewOf(id))), t.server.current.reads]
+      t.server.current = { ...t.server.current, answer: Effect.succeed(viewAt({ id, revision: 5, result: O.none() })) }
+      t.registry.set(readAgain, id)
+      yield* readsAnswer
+      const after = [AsyncResult.isSuccess(t.registry.get(importViewOf(id))), t.server.current.reads]
+      t.registry.set(readAgain, id)
+      yield* readsAnswer
+      expect([failed, after, t.server.current.reads]).toEqual([
+        [true, failed[1]],
+        [true, Number(failed[1]) + 1],
+        Number(failed[1]) + 1
+      ])
+    })
+  )
+})

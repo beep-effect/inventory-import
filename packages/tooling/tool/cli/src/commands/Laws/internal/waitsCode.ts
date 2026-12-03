@@ -45,7 +45,7 @@ import { bare, isTest } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, parsedAs } from "./tryCode.ts"
+import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/waitsCode")
 
@@ -55,7 +55,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/waitsCode")
  *
  * @category schemas
  */
-export const WaitKind = LiteralKit(["sleep", "timer", "wall-clock"]).pipe(
+export const WaitKind = LiteralKit(["Sleep", "Timer", "WallClock"]).pipe(
   $I.annoteSchema("WaitKind", { description: "What kind of place waits in real time, or reads the wall clock" })
 )
 
@@ -72,7 +72,7 @@ export type WaitKind = typeof WaitKind.Type
  * @category models
  */
 export declare namespace WaitKind {
-  export type Encoded = "sleep" | "timer" | "wall-clock"
+  export type Encoded = "Sleep" | "Timer" | "WallClock"
 }
 
 /** One place: its line, from 1, and its kind. */
@@ -88,7 +88,9 @@ export type WaitsRead = LawRead<WaitAt>
 const globalObjects: ReadonlyArray<string> = ["globalThis", "window", "self"]
 
 const nameOf = (node: unknown): O.Option<string> =>
-  isNode(node) && (node.type === "Identifier" || node.type === "IdentifierName") && P.isString(node["name"])
+  isNode(node) &&
+  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
+  P.isString(node["name"])
     ? O.some(node["name"])
     : O.none()
 
@@ -96,7 +98,7 @@ const nameOf = (node: unknown): O.Option<string> =>
 const propertyOf = (member: Node): O.Option<string> => {
   const property = member["property"]
   if (member["computed"] !== true) return nameOf(property)
-  return isNode(property) && property.type === "Literal" && P.isString(property["value"])
+  return isNode(property) && property.type === syntaxNodeTypes.Literal && P.isString(property["value"])
     ? O.some(property["value"])
     : O.none()
 }
@@ -128,9 +130,12 @@ const callsSetTimeout = (call: Node): boolean => {
 /** What a node is, as a place, in a test or in source. */
 const kindOf = (input: { readonly node: Node; readonly test: boolean }): O.Option<WaitKind> => {
   const { node, test } = input
-  if (!test) return isMemberOf({ node, objects: ["DateTime"], property: "nowUnsafe" }) ? O.some("wall-clock") : O.none()
-  if (isMemberOf({ node, objects: ["Effect"], property: "sleep" })) return O.some("sleep")
-  return node.type === "CallExpression" && callsSetTimeout(node) ? O.some("timer") : O.none()
+  if (!test)
+    return isMemberOf({ node, objects: ["DateTime"], property: "nowUnsafe" })
+      ? O.some(WaitKind.Enum.WallClock)
+      : O.none()
+  if (isMemberOf({ node, objects: ["Effect"], property: "sleep" })) return O.some(WaitKind.Enum.Sleep)
+  return node.type === "CallExpression" && callsSetTimeout(node) ? O.some(WaitKind.Enum.Timer) : O.none()
 }
 
 const byLine: Order.Order<WaitAt> = Order.mapInput(Order.Number, (found: WaitAt) => found.line)
@@ -139,7 +144,7 @@ const byLine: Order.Order<WaitAt> = Order.mapInput(Order.Number, (found: WaitAt)
  * Every place in `source` that waits in real time (in a test) or reads the wall clock (in source), or where and why it
  * was not read.
  *
- * @example readWaits({ file: "test/a.test.ts", source: "Effect.sleep(1)" }).found // [{ line: 1, kind: "sleep" }]
+ * @example readWaits({ file: "test/a.test.ts", source: "Effect.sleep(1)" }).found // [{ line: 1, kind: "Sleep" }]
  */
 export const readWaits = (input: { readonly file: string; readonly source: string }): WaitsRead => {
   const { file, source } = input

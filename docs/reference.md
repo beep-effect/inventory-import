@@ -1,7 +1,7 @@
 ---
-type: Tooling Guide
+type: Guide
 title: The reference point
-description: "Where an agent from another project reads this repository: the branch `reference`, the last commit whose push run of main passed, which only CI moves, forward only, and which a ruleset keeps every person from pushing."
+description: "Where an agent from another project reads this repository: the branch `reference`, the last commit whose push run of main passed, which CI advances after a passing run and which a ruleset protects from deletion and rewrites."
 tags: [tooling, reference]
 ---
 
@@ -20,7 +20,7 @@ git fetch origin reference   # in a clone you have, to bring it up to date
 
 ## What moves it
 
-Only CI. After a push run of `main` passes, `.github/workflows/reference.yml` runs `bun run beep ci reference
+After a push run of `main` passes, `.github/workflows/reference.yml` runs `bun run beep ci reference
 <commit>`, which moves the branch forward to the commit that run checked:
 
 - the first time, it makes the branch at that commit;
@@ -35,8 +35,8 @@ A failed or cancelled run moves nothing: the workflow's one job runs only when C
 
 No one should. The ruleset "reference point" in `packages/infra/src/GitHub.stack.ts` refuses the branch's deletion and
 every rewrite to everyone, an admin too, with no bypass, so the branch only moves forward. It does not refuse a push
-forward: GitHub refused GitHub Actions as the ruleset's one bypass on this repository, which a person owns, so
+forward: GitHub refused GitHub Actions as the ruleset's one bypass before the repository moved to the organization, so
 someone with write access could move the branch to a commit of `main` that CI did not pass. Only the workflow is
-meant to move it. The ruleset is live once Benjamin deploys that stack. Decisions: [the reference point is the branch
+meant to move it. The ruleset is live. Decisions: [the reference point is the branch
 `reference`](../explorations/ideal-architecture/decisions/2026-12-01-the-reference-point-is-the-branch-reference.md),
 and [it moves forward only](../explorations/ideal-architecture/decisions/2026-12-03-the-reference-point-moves-forward-only.md).

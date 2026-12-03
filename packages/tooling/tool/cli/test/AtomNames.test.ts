@@ -105,16 +105,16 @@ export const held = perKey((id: string) => Atom.make(id))!
 export const { cellAtom, cells } = perKey((id: string) => Atom.make(id))
 `)
     ).toEqual([
-      "4 rowsAtom suffix rows",
-      "5 rows keyed rowsOf",
-      "6 pick keyed pickOf",
-      "7 Region scoped RegionScope",
-      "8 listAtom keyed listOf",
-      "9 gridAtom suffix grid",
-      "10 kinds keyed kindsOf",
-      "11 held keyed heldOf",
+      "4 rowsAtom Suffix rows",
+      "5 rows Keyed rowsOf",
+      "6 pick Keyed pickOf",
+      "7 Region Scoped RegionScope",
+      "8 listAtom Keyed listOf",
+      "9 gridAtom Suffix grid",
+      "10 kinds Keyed kindsOf",
+      "11 held Keyed heldOf",
       // A destructuring's names are parts of the value: read for the suffix only.
-      "12 cellAtom suffix cell"
+      "12 cellAtom Suffix cell"
     ])
   })
 
@@ -127,13 +127,13 @@ export const a = keyedBy((id: string) => Atom.make(id))
 export const b = PerKey.perKey((id: string) => Atom.make(id))
 export const c = (keyedBy((id: string) => Atom.make(id)).pipe(Atom.keepAlive) as never)
 `)
-    ).toEqual(["4 a keyed aOf", "5 b keyed bOf", "6 c keyed cOf"])
+    ).toEqual(["4 a Keyed aOf", "5 b Keyed bOf", "6 c Keyed cOf"])
     expect(
       named(`import * as Atom from "effect/reactivity/Atom"
 export const perKey = <K, A>(make: (key: K) => A): ((key: K) => A) => make
 export const rows = perKey((id: string) => Atom.make(id))
 `)
-    ).toEqual(["3 rows keyed rowsOf"])
+    ).toEqual(["3 rows Keyed rowsOf"])
     // The scoped constructor as the package's root re-exports it, and Atom.family taken by name.
     expect(
       named(`import { make } from "@effect/atom-react"
@@ -141,13 +141,13 @@ import { family } from "effect/reactivity/Atom"
 export const Strip = make(() => 1)
 export const lines = family((id: string) => id)
 `)
-    ).toEqual(["3 Strip scoped StripScope", "4 lines keyed linesOf"])
+    ).toEqual(["3 Strip Scoped StripScope", "4 lines Keyed linesOf"])
     // The root re-exports the scoped constructor, so a namespace of the root reaches it as one of the module does.
     expect(
       named(`import * as AtomReact from "@effect/atom-react"
 export const Panel = AtomReact.make(() => 1)
 `)
-    ).toEqual(["2 Panel scoped PanelScope"])
+    ).toEqual(["2 Panel Scoped PanelScope"])
   })
 
   it("reads the names given in an export list, a re-export's and a namespace re-export's, by the name exported", () => {
@@ -160,11 +160,11 @@ export { kept as keptAtom } from "./Kept.atoms.ts"
 export * as gridAtom from "./Grid.atoms.ts"
 `)
     ).toEqual([
-      "6 rowsAtom suffix rows",
-      "6 picked keyed pickedOf",
-      "7 tableAtom suffix table",
-      "8 keptAtom suffix kept",
-      "9 gridAtom suffix grid"
+      "6 rowsAtom Suffix rows",
+      "6 picked Keyed pickedOf",
+      "7 tableAtom Suffix table",
+      "8 keptAtom Suffix kept",
+      "9 gridAtom Suffix grid"
     ])
   })
 
@@ -209,20 +209,20 @@ export default Atom.make(1)
 export { Atom }
 `)
     ).toEqual([])
-    expect(O.isNone(faultOf({ name: "Atom", maker: "other" }))).toBe(true)
+    expect(O.isNone(faultOf({ name: "Atom", maker: "Other" }))).toBe(true)
   })
 
   it("gives the name to write: Atom dropped, Of or Scope added once", () => {
-    expect(faultOf({ name: "rowsAtom", maker: "keyed" })).toEqual(
-      expect.objectContaining({ value: { fault: "keyed", instead: "rowsOf" } })
+    expect(faultOf({ name: "rowsAtom", maker: "Keyed" })).toEqual(
+      expect.objectContaining({ value: { fault: "Keyed", instead: "rowsOf" } })
     )
-    expect(faultOf({ name: "rowsOfAtom", maker: "keyed" })).toEqual(
-      expect.objectContaining({ value: { fault: "keyed", instead: "rowsOf" } })
+    expect(faultOf({ name: "rowsOfAtom", maker: "Keyed" })).toEqual(
+      expect.objectContaining({ value: { fault: "Keyed", instead: "rowsOf" } })
     )
-    expect(faultOf({ name: "GridScopeAtom", maker: "scoped" })).toEqual(
-      expect.objectContaining({ value: { fault: "scoped", instead: "GridScope" } })
+    expect(faultOf({ name: "GridScopeAtom", maker: "Scoped" })).toEqual(
+      expect.objectContaining({ value: { fault: "Scoped", instead: "GridScope" } })
     )
-    expect(O.isNone(faultOf({ name: "lockOf", maker: "other" }))).toBe(true)
+    expect(O.isNone(faultOf({ name: "lockOf", maker: "Other" }))).toBe(true)
   })
 
   it("reads an atoms file by its ending", () => {

@@ -8,28 +8,31 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import {
   Suggestion,
   suggestionField as suggestionFieldOf,
   suggestionFits
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { categories } from "@inventory/catalog-contract/values/Category.value"
-import { Field, fieldWords } from "@inventory/catalog-contract/values/Field.value"
+import {
+  Category,
+  categories as categoryValues,
+  categoryWords
+} from "@inventory/catalog-contract/values/Category.value"
+import { Field } from "@inventory/catalog-contract/values/Field.value"
 
-import { plural } from "../../Words.rules.ts"
 import {
   DateReadings,
   categoryStem,
   dateReadings,
   decimalComma,
   isCategory,
-  named,
   readDate,
   readDecimal,
   readVendors,
-  said,
   thousandsComma,
   twoDigitYear,
   wasRead,
@@ -51,13 +54,13 @@ import { Proposal } from "../values/Proposal.value.ts"
 import type { Context, FileRow } from "./context.ts"
 import { preferredOf } from "./context.ts"
 
-const quoted = (text: string): string => (Str.isEmpty(text) ? "An empty cell" : said(text))
+const evidence = ProposalEvidence.cases
 
 /** A fixed rule's proposal: no stored suggestion behind it. */
 const proposal = (parts: Omit<(typeof Proposal)["~type.make.in"], "by" | "suggestionId">): Proposal =>
   Proposal.make({
     ...parts,
-    by: "rule",
+    by: "Rule",
     suggestionId: O.none()
   })
 
@@ -68,18 +71,18 @@ const proposal = (parts: Omit<(typeof Proposal)["~type.make.in"], "by" | "sugges
 /** The kind a form-only fix is filed under, by its field. */
 const ruleKind = (field: Field): ProblemKindId =>
   field === "sku" || field === "name"
-    ? "spaces"
+    ? "Spaces"
     : field === "uom"
-      ? "uom"
+      ? "Uom"
       : field === "category"
-        ? "category"
+        ? "Category"
         : field === "unitCost"
-          ? "cost"
+          ? "Cost"
           : field === "tags"
-            ? "tags"
+            ? "Tags"
             : isBooleanField(field)
-              ? "boolean"
-              : "date"
+              ? "Boolean"
+              : "Date"
 
 /**
  * The one proposal for a field of a row, or none, read from the file's own values. Every `basis` is counted from the
@@ -109,8 +112,8 @@ const proposeStored: {
     A.findLast(
       ctx.suggestions,
       // A row's suggestion for this very cell: a column's is offered beside the review, not on a row.
-      (s): s is Exclude<Suggestion, { readonly kind: "column" }> =>
-        Suggestion.isAnyOf(["name", "category"])(s) &&
+      (s): s is Exclude<Suggestion, { readonly kind: "Column" }> =>
+        Suggestion.isAnyOf(["Name", "Category"])(s) &&
         suggestionFieldOf(s) === field &&
         s.rowId === row.id &&
         s.from === row.file[field] &&
@@ -119,8 +122,8 @@ const proposeStored: {
     (s): Proposal =>
       Proposal.make({
         field,
-        kind: Suggestion.guards.name(s) ? "missing" : "category",
-        to: s.to,
+        kind: Suggestion.guards.Name(s) ? "Missing" : "Category",
+        to: Suggestion.guards.Category(s) && S.is(Category)(s.to) ? categoryWords[s.to] : s.to,
         by: s.by.kind,
         suggestionId: O.some(s.id),
         lossless: false,
@@ -137,28 +140,26 @@ const proposeByRule: {
 } = dual(3, (row: FileRow, ctx: Context, field: Field): O.Option<Proposal> => {
   const text = row.file[field]
   const trimmed = cellValue(text)
-  const rows = plural(ctx.countOf(field, text), "row", "rows")
+  const rows = ctx.countOf(field, text)
   const rule = ruleFor({ field, text })
   if (O.isSome(rule)) {
     const { to } = rule.value
-    const others = plural(ctx.countOf(field, to), "row says", "rows say")
-    const spaced = (): string => `${quoted(text)} has spaces around it on ${rows}; the text itself is kept.`
-    const writtenOtherwise = (): string =>
-      `${quoted(trimmed)} on ${rows} is ${to} written another way; it has no other reading.`
-    const asOthersSay = (): string => `${quoted(trimmed)} on ${rows}; ${others} ${to}.`
+    const agreeing = ctx.countOf(field, to)
+    const spaced = () => evidence.TrimSpaces.make({ cell: text, rows })
+    const writtenOtherwise = () => evidence.EquivalentSpelling.make({ cell: trimmed, rows, to })
+    const asOthersSay = () => evidence.OtherRowsSay.make({ cell: trimmed, rows, agreeing, to })
     const basis = Field.match(field, {
       sku: spaced,
       name: spaced,
       description: asOthersSay,
       category: asOthersSay,
       uom: asOthersSay,
-      unitCost: () =>
-        `${quoted(trimmed)} on ${rows} carries a "$"; costs are in US dollars already, and ${plural(ctx.pointCosts, "row writes", "rows write")} the digits alone.`,
+      unitCost: () => evidence.DollarSign.make({ cell: trimmed, rows, writing: ctx.pointCosts }),
       quantityOnHand: asOthersSay,
       reorderPoint: asOthersSay,
       isActive: asOthersSay,
       lotTracked: asOthersSay,
-      tags: () => `${quoted(trimmed)} on ${rows} becomes ${said(to)}: tags are lower case, each once.`,
+      tags: () => evidence.CanonicalTags.make({ cell: trimmed, rows, quotedTo: to }),
       firstReceivedOn: writtenOtherwise,
       discontinuedOn: writtenOtherwise,
       dimensions: asOthersSay,
@@ -170,7 +171,7 @@ const proposeByRule: {
         kind: ruleKind(field),
         to,
         lossless: true,
-        confidence: "high",
+        confidence: "High",
         basis,
         group:
           isDateField(field) || Field.is.tags(field) || Field.is.unitCost(field)
@@ -187,11 +188,14 @@ const proposeByRule: {
       return O.some(
         proposal({
           field,
-          kind: "sku",
+          kind: "Sku",
           to: upper,
           lossless: false,
-          confidence: "medium",
-          basis: `${said(trimmed)} is ${upper} in capitals, the form a SKU has${also > 0 ? `; ${plural(also, "other row already has", "other rows already have")} ${upper}, so the two would then share it` : ""}.`,
+          confidence: "Medium",
+          basis:
+            also > 0
+              ? evidence.CapitalSkuShared.make({ cell: trimmed, to: upper, rivals: also })
+              : evidence.CapitalSku.make({ cell: trimmed, to: upper }),
           group: "sku:capitals"
         })
       )
@@ -200,16 +204,23 @@ const proposeByRule: {
   }
   const categoryProposal = (): O.Option<Proposal> => {
     if (isCategory(text)) return O.none()
+    const categories = A.map(categoryValues, (category) => categoryWords[category])
     const near = A.findFirst(categories, (category) => categoryStem(category) === categoryStem(text))
     if (O.isSome(near)) {
       return O.some(
         proposal({
           field,
-          kind: "category",
+          kind: "Category",
           to: near.value,
           lossless: false,
-          confidence: "medium",
-          basis: `${said(trimmed)} on ${rows} is close to ${near.value}, one of the ${categories.length} categories; ${plural(ctx.countOf(field, near.value), "row says", "rows say")} ${near.value}.`,
+          confidence: "Medium",
+          basis: evidence.NearCategory.make({
+            cell: trimmed,
+            rows,
+            to: near.value,
+            count: categories.length,
+            agreeing: ctx.countOf(field, near.value)
+          }),
           group: `category:${near.value}:near`
         })
       )
@@ -227,11 +238,11 @@ const proposeByRule: {
         return O.some(
           proposal({
             field,
-            kind: "cost",
+            kind: "Cost",
             to: digits,
             lossless: false,
-            confidence: "low",
-            basis: `${said(trimmed)} is ${digits} with a comma between thousands or ${asDecimal} with a decimal comma; the file does not say which.`,
+            confidence: "Low",
+            basis: evidence.PossibleCommaReadings.make({ cell: trimmed, digits, decimal: asDecimal }),
             alternatives: [asDecimal],
             group: `unitCost:ask:${trimmed}`
           })
@@ -241,11 +252,11 @@ const proposeByRule: {
         return O.some(
           proposal({
             field,
-            kind: "cost",
+            kind: "Cost",
             to: digits,
             lossless: false,
-            confidence: "medium",
-            basis: `${said(trimmed)} reads as ${named(digits)} with a comma between thousands.`,
+            confidence: "Medium",
+            basis: evidence.ThousandsCost.make({ cell: trimmed, clippedDigits: digits }),
             group: "unitCost:thousands"
           })
         )
@@ -257,11 +268,16 @@ const proposeByRule: {
         return O.some(
           proposal({
             field,
-            kind: "cost",
+            kind: "Cost",
             to: asDecimal,
             lossless: false,
-            confidence: "medium",
-            basis: `${said(trimmed)} reads as ${asDecimal} with a decimal comma: a comma between thousands is followed by three digits. ${plural(ctx.pointCosts, "cost", "costs")} of ${ctx.filledOf(field)} in this file write a point.`,
+            confidence: "Medium",
+            basis: evidence.DecimalCommaCost.make({
+              cell: trimmed,
+              decimal: asDecimal,
+              costs: ctx.pointCosts,
+              filled: ctx.filledOf(field)
+            }),
             group: "unitCost:decimal-comma"
           })
         )
@@ -269,17 +285,17 @@ const proposeByRule: {
     }
     return O.none()
   }
-  const countProposal = (): O.Option<Proposal> => {
+  const countProposal = (field: "quantityOnHand" | "reorderPoint"): O.Option<Proposal> => {
     if (!/^\d{1,3}(?:,\d{3})+$/.test(trimmed)) return O.none()
     const digits = Str.replaceAll(",", "")(trimmed)
     return O.some(
       proposal({
         field,
-        kind: "number",
+        kind: "Number",
         to: digits,
         lossless: false,
-        confidence: "medium",
-        basis: `${said(trimmed)} on ${rows} reads as ${named(digits)} with a comma between thousands: ${fieldWords[field]} is a whole number, so the comma is not a decimal one.`,
+        confidence: "Medium",
+        basis: evidence.ThousandsCount.make({ cell: trimmed, rows, clippedDigits: digits, field }),
         group: `${field}:thousands`
       })
     )
@@ -289,11 +305,16 @@ const proposeByRule: {
     return O.some(
       proposal({
         field,
-        kind: "boolean",
+        kind: "Boolean",
         to: "true",
         lossless: false,
-        confidence: "low",
-        basis: `${said(trimmed)} on ${rows} is neither true nor false; ${plural(ctx.countOf(field, "true"), "row says", "rows say")} true and ${ctx.countOf(field, "false")} false. Only you know which this is.`,
+        confidence: "Low",
+        basis: evidence.UnknownBoolean.make({
+          cell: trimmed,
+          rows,
+          agreeing: ctx.countOf(field, "true"),
+          falseCount: ctx.countOf(field, "false")
+        }),
         alternatives: ["false"],
         group: `${field}:ask:${trimmed}`
       })
@@ -304,7 +325,7 @@ const proposeByRule: {
     const readings = dateReadings(text)
     // A year written with two digits is never proposed: which century it means is the person's to say.
     if (twoDigitYear(text)) return O.none()
-    if (DateReadings.$is("both")(readings)) {
+    if (DateReadings.$is("Both")(readings)) {
       const { dayFirst, monthFirst } = readings
       const { dayFirst: byDay, monthFirst: byMonth } = ctx.dateOrder[dateField]
       // The column's own rows settle the order only when they all point one way.
@@ -312,11 +333,11 @@ const proposeByRule: {
         return O.some(
           proposal({
             field,
-            kind: "date",
+            kind: "Date",
             to: dayFirst,
             lossless: false,
-            confidence: "medium",
-            basis: `${plural(byDay, "date in this column can", "dates in this column can")} only be day first (as 13/04), and none can only be month first.`,
+            confidence: "Medium",
+            basis: evidence.DayFirst.make({ dates: byDay }),
             group: `${field}:day-first`
           })
         )
@@ -325,11 +346,11 @@ const proposeByRule: {
         return O.some(
           proposal({
             field,
-            kind: "date",
+            kind: "Date",
             to: monthFirst,
             lossless: false,
-            confidence: "medium",
-            basis: `${plural(byMonth, "date in this column can", "dates in this column can")} only be month first (as 04/13), and none can only be day first.`,
+            confidence: "Medium",
+            basis: evidence.MonthFirst.make({ dates: byMonth }),
             group: `${field}:month-first`
           })
         )
@@ -337,13 +358,16 @@ const proposeByRule: {
       return O.some(
         proposal({
           field,
-          kind: "date",
+          kind: "Date",
           to: monthFirst,
           lossless: false,
-          confidence: "low",
-          basis: `${said(trimmed)} is ${monthFirst} with the month first or ${dayFirst} with the day first, and no other date in this column says which.`,
+          confidence: "Low",
+          basis: evidence.AmbiguousDate.make({ cell: trimmed, monthFirst, dayFirst }),
           alternatives: [dayFirst],
-          labels: [`${monthFirst} (month first)`, `${dayFirst} (day first)`],
+          labels: [
+            evidence.MonthFirstLabel.make({ date: monthFirst }),
+            evidence.DayFirstLabel.make({ date: dayFirst })
+          ],
           group: `${field}:ask:${trimmed}`
         })
       )
@@ -358,13 +382,15 @@ const proposeByRule: {
     return O.some(
       proposal({
         field,
-        kind: "discontinued",
+        kind: "Discontinued",
         to: "false",
         lossless: false,
-        confidence: "low",
-        basis: `The row is discontinued on ${date} and ${Str.isEmpty(trimmed) ? "says nothing about Active, which means true" : "active"}; a discontinued item is not active. Either it is not active, or it has no discontinued date.`,
+        confidence: "Low",
+        basis: Str.isEmpty(trimmed)
+          ? evidence.DiscontinuedImplicit.make({ date })
+          : evidence.DiscontinuedActive.make({ date }),
         alternatives: [""],
-        labels: ["Not active", "No discontinued date"],
+        labels: [evidence.NotActive.make({}), evidence.NoDiscontinuedDate.make({})],
         targets: ["isActive", "discontinuedOn"],
         group: `discontinued:ask:${row.id}`
       })
@@ -379,21 +405,21 @@ const proposeByRule: {
           vendor.isPreferred
             ? O.map(withPreferred({ text, keep: index }), (to) => ({
                 to,
-                label: `${vendor.vendorName} preferred`
+                label: evidence.PreferredLabel.make({ name: vendor.vendorName })
               }))
             : O.none()
         )
         const asked = O.map(A.head(picks), (head) =>
           proposal({
             field,
-            kind: "vendors",
+            kind: "Vendors",
             to: head.to,
             lossless: false,
-            confidence: "low",
-            basis: `${preferred.length} vendors are marked preferred (${A.join(
-              A.map(preferred, (vendor) => named(vendor.vendorName)),
-              ", "
-            )}); an item has at most one.`,
+            confidence: "Low",
+            basis: evidence.PreferredChoice.make({
+              count: preferred.length,
+              names: A.map(preferred, (vendor) => vendor.vendorName)
+            }),
             alternatives: A.map(A.drop(picks, 1), (pick) => pick.to),
             labels: A.map(picks, (pick) => pick.label),
             group: `vendors:preferred:${row.id}`
@@ -412,8 +438,8 @@ const proposeByRule: {
     category: categoryProposal,
     uom: noProposal,
     unitCost: costProposal,
-    quantityOnHand: countProposal,
-    reorderPoint: countProposal,
+    quantityOnHand: () => countProposal("quantityOnHand"),
+    reorderPoint: () => countProposal("reorderPoint"),
     isActive: () => O.orElse(booleanProposal(), discontinuedProposal),
     lotTracked: booleanProposal,
     tags: noProposal,

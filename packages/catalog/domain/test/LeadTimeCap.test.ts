@@ -9,9 +9,13 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { maxCount } from "@inventory/catalog-contract/Item/values/Count.value"
-import { readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
+import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { Read, readVendors, wasRead, withPreferred } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 
 import { stagedTableOf } from "./support.ts"
@@ -28,6 +32,7 @@ const line = (input: { readonly sku: string; readonly lead: string }) => ({
 })
 
 const reviewed = review({
+  formatters: englishReviewFormatters,
   table: stagedTableOf({
     fileName: "vendors.csv",
     headings: ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "vendors"],
@@ -47,7 +52,7 @@ const reviewed = review({
 
 describe("a vendor lead time over the cap", () => {
   it("reads the cap itself as a lead time", () => {
-    expect(A.map(reviewed.rows, (row) => row.outcome)).toEqual(["ready", "ready", "cannot"])
+    expect(A.map(reviewed.rows, (row) => row.outcome)).toEqual(["Ready", "Ready", "Cannot"])
   })
 
   it("puts the row over the cap in Cannot import, counted before Confirm", () => {
@@ -56,13 +61,50 @@ describe("a vendor lead time over the cap", () => {
 
   it("names the column, the value and the cap in the reason", () => {
     expect(reviewed.rows[2]?.reasons).toEqual([
-      "Vendors: Vendor 1 (Acme) has the lead time 1000000000000 days. A lead time is at most 999999999999 days."
+      RowReason.cases.VendorLeadTooLong.make({ position: 1, name: "Acme", days: maxCount + 1, maximum: maxCount })
     ])
   })
 
   it("keeps the sentence for a lead time that is not a whole number of days", () => {
     expect(readVendors(vendors("2.5"))).toMatchObject({
-      message: "Vendor 1 (Acme) has the lead time 2.5, not a whole number of days."
+      reason: RowReason.cases.VendorLeadInvalid.make({ position: 1, name: "Acme", days: 2.5 })
     })
+  })
+})
+
+describe("a vendor cost in a JSON cell", () => {
+  it("reads either spelling from the digits and keeps numeric digits through a preferred-vendor fix", () => {
+    const numeric = '[{"vendor_name":"Acme","unit_cost":999999999999.0003}]'
+    const quoted = '[{"vendor_name":"Acme","unit_cost":"999999999999.0003"}]'
+    for (const cell of [numeric, quoted]) {
+      const read = readVendors(cell)
+      expect(wasRead(read) && costDigits(A.getUnsafe(read.value, 0).unitCost)).toBe("999999999999.0003")
+    }
+    expect(withPreferred({ text: numeric, keep: 0 })).toEqual(
+      O.some('[{"vendor_name":"Acme","unit_cost":999999999999.0003,"is_preferred":true}]')
+    )
+  })
+
+  it("names the exact rejected numeric spelling", () => {
+    expect(readVendors('[{"vendor_name":"Acme","unit_cost":-999999999999.0003}]')).toMatchObject({
+      reason: RowReason.cases.VendorCostInvalid.make({ name: "Acme", position: 1, written: "-999999999999.0003" })
+    })
+  })
+
+  it("reads exponent notation exactly when it fits and retains the rejected token when it cannot fit", () => {
+    const fitting = readVendors('[{"vendor_name":"Acme","unit_cost":2.5e-3}]')
+    expect(wasRead(fitting) && costDigits(A.getUnsafe(fitting.value, 0).unitCost)).toBe("0.0025")
+    for (const written of ["1e900000", "1e-900000"]) {
+      expect(readVendors(`[{"vendor_name":"Acme","unit_cost":${written}}]`)).toMatchObject({
+        reason: RowReason.cases.VendorCostInvalid.make({ name: "Acme", position: 1, written })
+      })
+    }
+  })
+
+  it("recognizes an escaped cost key and refuses a real array in its place", () => {
+    expect(wasRead(readVendors('[{"vendor_name":"Acme","unit_\\u0063ost":999999999999.0003}]'))).toBe(true)
+    const unreadable = Read.Bad({ reason: RowReason.cases.UnreadableVendors.make({}) })
+    expect(readVendors('[{"vendor_name":"Acme","unit_cost":["999999999999.0003"]}]')).toEqual(unreadable)
+    expect(readVendors('[{"vendor_name":"Acme","unit_cost":012}]')).toEqual(unreadable)
   })
 })

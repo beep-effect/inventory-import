@@ -50,6 +50,9 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { HeaderIdentity, HeaderSessions, actingAs, directoryFollowing } from "@inventory/access-host/AccessTest"
 import { accessServices } from "@inventory/access-host/Host"
+import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
+import type { ReaderPreferencesShape } from "@inventory/access-host/ReaderPreferences"
+import { ReaderPreferences } from "@inventory/access-host/ReaderPreferences"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
@@ -79,6 +82,7 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
+import { RequestValidation } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
@@ -213,7 +217,7 @@ const seededLines = (at: DateTime.Utc): ReadonlyArray<Activity> =>
       organizationId: OrganizationId.make(org),
       actorId: MemberId.make(org === "org_prairie" ? "mem_dana" : "mem_elena"),
       actorName: "Seeded",
-      action: "Uploaded a file",
+      action: "UploadedAFile",
       detail: "items.csv: 13 rows staged, nothing imported yet",
       agent: O.none(),
       createdAt: at
@@ -226,6 +230,13 @@ const seededLines = (at: DateTime.Utc): ReadonlyArray<Activity> =>
  */
 const InMemoryAccess = (member: Member) =>
   accessServices({ production: false }).pipe(
+    Layer.provideMerge(
+      Layer.sync(ReaderPreferences, () => {
+        const read: ReaderPreferencesShape["read"] = Effect.fn("ReaderPreferences.read")(() => Effect.succeedNone)
+        const save: ReaderPreferencesShape["save"] = Effect.fn("ReaderPreferences.save")(() => Effect.void)
+        return ReaderPreferences.of({ read, save })
+      })
+    ),
     Layer.provideMerge(Layer.unwrap(Effect.map(DateTime.now, (at) => actingAs({ member, lines: seededLines(at) }))))
   )
 
@@ -284,7 +295,7 @@ export const inMemoryAppLimited = <E, R>({
 }) => {
   const access = InMemoryAccess(member)
   const models = InMemoryModels.pipe(Layer.provide(access))
-  return makeRoutes({ docs, identity: HeaderIdentity, limit }).pipe(
+  return makeRoutes({ development: false, docs, identity: HeaderIdentity, limit }).pipe(
     Layer.provide(http),
     Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provide(models),
@@ -319,7 +330,9 @@ export const inMemoryHandlers = <E, R>({
   const models = InMemoryModels.pipe(Layer.provide(access))
   return Handlers.pipe(
     Layer.provideMerge(HeaderIdentity),
+    Layer.provideMerge(readerMiddleware({ development: false })),
     Layer.provideMerge(SameOriginLive),
+    Layer.provideMerge(RequestValidation.layer),
     Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
     Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provideMerge(models),
@@ -368,7 +381,9 @@ const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, 
   })
   return Handlers.pipe(
     Layer.provideMerge(HeaderIdentity),
+    Layer.provideMerge(readerMiddleware({ development: false })),
     Layer.provideMerge(SameOriginLive),
+    Layer.provideMerge(RequestValidation.layer),
     Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
     // The header identity looks up whoever `as` named last, in the real `member` table.
     Layer.provide(directoryFollowing(() => MutableRef.get(acting))),
@@ -386,7 +401,7 @@ const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, 
 }
 
 /** No AI key: the state the app must be complete in. */
-const noAi = OpenRouterTest.off("noKey", ModelId.make(testSettings.AI_MODEL))
+const noAi = OpenRouterTest.off("NoKey", ModelId.make(testSettings.AI_MODEL))
 
 /**
  * The handlers on a fresh test database with the real services and the given model (none, unless the test scripts
@@ -679,6 +694,7 @@ export const signInApp = (options: {
   )
 
 interface BrowserRequest {
+  // literal-case: HTTP method names.
   readonly method: "GET" | "POST" | "PUT" | "DELETE"
   readonly body: O.Option<unknown>
   readonly extra: Record<string, string>
@@ -696,6 +712,7 @@ export const answerAs: {
 )
 
 export interface BrowserAnswer {
+  readonly headers: Headers
   readonly status: number
   /** The answer's JSON, unread: a test decodes it with the schema of that answer. */
   readonly json: unknown
@@ -747,7 +764,7 @@ export const browser = (address: string) => {
       )
       const text = yield* textOf(response)
       const json = Str.isEmpty(text) ? undefined : yield* fromJson(text).pipe(Effect.orElseSucceed(() => text))
-      return { status: response.status, json, setCookie }
+      return { status: response.status, json, setCookie, headers: response.headers }
     })
   )
   return {

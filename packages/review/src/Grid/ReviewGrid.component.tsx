@@ -49,7 +49,7 @@ import { lineMatch } from "./ReviewGrid.rules.ts"
 import { TanStackVirtual } from "./TanStackVirtual.rules.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
-const isColumnMatchUnmatched = ColumnMatch.guards.unmatched
+const isColumnMatchUnmatched = ColumnMatch.guards.Unmatched
 
 /** A column that could not be found in the file: the choice sits in its own header, where the values will appear. */
 function MatchSelect(props: {
@@ -317,7 +317,7 @@ export function ReviewGrid(props: ReviewGridProps) {
                         columns={columns}
                         allColumns={allColumns}
                         under={under}
-                        dense={density === "compact"}
+                        dense={density === "Compact"}
                         showStatus={showStatus}
                         folded={folded}
                         expanded={HashSet.has(expanded, view.row.id)}
@@ -327,7 +327,7 @@ export function ReviewGrid(props: ReviewGridProps) {
                         banded={
                           banding &&
                           O.exists(group, (group) => O.isNone(choicesOf(group))) &&
-                          RowView.guards.needs(view)
+                          RowView.guards.Needs(view)
                         }
                         rowAction={rowAction}
                         cellEditor={props.cellEditor}

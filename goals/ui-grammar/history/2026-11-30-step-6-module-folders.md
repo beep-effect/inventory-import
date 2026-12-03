@@ -2,7 +2,6 @@
 type: History
 title: "Step 6, module-folders: a package lists its modules, every file sits in one, every test in test/<Module>/"
 description: What the module-folders law reads and leaves out, how a package lists its modules and how the law knows a package's context, its ledger by package with real examples, what was proven by breaking it, what was not checked, and the create-package question it leaves open.
-from: goals/ui-grammar
 ---
 
 # The module-folders law, 2026-11-30

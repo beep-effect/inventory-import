@@ -2,7 +2,6 @@
 type: Plan
 title: "agent-briefings, plan"
 description: The five steps of the agent-briefings goal, a pull request each, and their status.
-from: explorations/agent-metrics
 ---
 
 # Plan
@@ -16,7 +15,7 @@ from: explorations/agent-metrics
 | 1 | The MCP server, a command of the CLI on the agent's machine, with one tool: read-only SQL over the tables; Benjamin's: whether a reader other than the MCP server on an enrolled machine is let in, and how | `agent-record` 5, `agent-outcomes` 5 | todo |
 | 2 | Briefings built on a schedule for each package and each skill from events with a stated link only, each stamped with when it was built and what it could not see; a second tool serves them | 1, `agent-outcomes` 6 | todo |
 | 3 | What was read: which briefings a session read, taken afterwards from that session's own tool calls | 2 | todo |
-| 4 | Export to a viewer: `bun run beep agents view <session>` starts a viewer locally and sends it the session as OpenTelemetry spans | `agent-record` 5 | todo |
+| 4 | Export to a viewer: `bun run beep agents view <session>` starts a viewer locally and sends it the session as OpenTelemetry spans | `agent-record` 5 | done [evidence](history/2026-12-03-step-4-local-viewer.md) |
 | 5 | Wired in: the server added to the repository's agent configuration for each harness that takes one | 2 | todo |
 
 Before step 1 starts, Benjamin says this goal starts: it is seeded only

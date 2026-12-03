@@ -1,5 +1,5 @@
 ---
-type: Code Patterns
+type: Guide
 title: Patterns
 description: Code and notes for cases in this stack that are easy to get wrong (D1, the API contract, the model, workbooks, accessibility).
 tags: [effect, cloudflare, ai, accessibility]
@@ -167,7 +167,7 @@ Serve model-written HTML from a Worker route with its own policy (`Content-Secur
 default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none';
 form-action 'none'; frame-ancestors 'self'`) in an `<iframe sandbox="allow-scripts">`, never with
 `allow-same-origin`. `srcdoc` and `blob:` inherit this app's `script-src 'self'`: they work in `bun run dev` (which
-applies no policy) and are blocked in `bun run preview`. `Security.rules.ts` must give that route its own headers. The
+applies no policy) and are blocked in `bun run start`. `Security.rules.ts` must give that route its own headers. The
 frame gets data only by `postMessage` to the host, which checks `event.source` and an allow-list and calls the API as
 the current actor. `withSecurityHeaders` in `Security.rules.ts` already gives one route its own policy: the API reference page
 (pattern 14) gets a policy that allows its two inline scripts by hash. Copy that branch for a frame route, keyed on
@@ -185,8 +185,8 @@ A route beside the HttpApi (a frame document, a stream):
 
 ## 7. Reading a spreadsheet (.csv and .xlsx)
 
-The reader exists; do not write another. A file the person chooses is read by setting the `startUpload` atom to it
-(`@inventory/catalog-web/Upload`, [the kit](kit.md) "Steps and upload"): a module worker runs the reader, so the page never freezes, and
+The reader exists; do not write another. A file the person chooses is read by setting the `startUpload` atom to an upload request
+(`@inventory/catalog-web/Upload/Upload.atoms`, [the kit](kit.md) "Steps and upload"): a module worker runs the reader, so the page never freezes, and
 the screen shows its progress and Cancel. Inside the worker and in tests, `readSpreadsheet({ file, sheet?,
 onProgress? })` from `@inventory/catalog-web/Reading/Spreadsheet.rules` returns an `Effect<SpreadsheetTable, FileProblem>` (shapes in
 `packages/catalog/domain/src/Reading/Spreadsheet.rules.ts` and `packages/catalog/contract/src/Staging/values/FileProblem.value.ts`): `columns` (header as found, a
@@ -194,16 +194,18 @@ unique `label`, the file's column `letter`), `rows` (each with `rowNumber` as Ex
 `type` text, number, date, boolean, empty or error, and `text` with nothing coerced), `headerRowNumber`, `format`
 (CSV delimiter and encoding, or every sheet and which one was chosen and why) and `notes`: what was skipped or needs a
 look, as sentences to show. A file that cannot be read is a `FileProblem`, data and not an error: its `kind`, `problem`
-(what is wrong, naming the file) and `todo` (what to do), shown as they are under `fileProblemTitles[kind]`. Cases
+(what is wrong, naming the file) and `todo` (what to do), shown under the heading from `fileProblemTitle(kind, "items")`. An empty file reads “This file has no items”. Cases
 and tests: `packages/catalog/web/test/Reading/readSpreadsheet.test.ts`.
 
 ```tsx
 const state = useAtomValue(uploadState)   // Idle -> Reading -> Saving -> Preparing, or Cancelling, Refused, Failed
 const start = useAtomSet(startUpload)
 const cancel = useAtomSet(cancelUpload)
-start({ file, onEnd })                    // returns at once; `onEnd` hears how it ended (an `UploadEnd`: Arrived,
-                                          // Cancelled, Refused, Failed or Outdated, told apart with `UploadEnd.match`).
-                                          // Another sheet of a workbook: `start({ file, sheet })`
+// In the file handler, let the reader choose the sheet.
+start({ file, sheet: O.none(), onEnd })
+// When the person selects a different sheet, use this request instead.
+// start({ file, sheet: O.some(sheetName), onEnd })
+// Both return at once. onEnd receives Arrived, Cancelled, Refused, Failed or Outdated.
 // "Refused": state.problem is the file's FileProblem (what is wrong, what to do)
 // "Failed": the reader or the sending broke; the state says so in words
 ```
@@ -369,17 +371,19 @@ The contract is versioned: it is served under `/api/v1` from `src/api/v1/`. Rout
 `/api/auth/*`) are never versioned. The OpenAPI document is generated from the contract at `/api/v1/openapi.json`, in
 development and in production. A development build also serves the API reference page (Scalar) at
 `http://localhost:1337/api/v1/docs` under `bun run dev`, from the bundled script under its own content security policy; a production
-build has no such page, and does not carry Scalar's 3 MB. The descriptions there are the `.annotate({ description })`
-on each schema and field: write them for the person who reads the page. An `annotateKey`'s `messageMissingKey` words
+build has no such page, and does not carry Scalar's 3 MB. The descriptions there are from `$I.annotate("Name", { description })` on a plain schema
+and `Schema.annotateKey({ description })` on a field: write them for the person who reads the page. An `annotateKey`'s `messageMissingKey` words
 the 400 for a missing field and does not reach the page. A description on the decoded side of a schema that
-transforms (a trim, digits to a number) does not either: put it on the wire side with `Schema.annotateEncoded`.
+transforms (a trim, digits to a number) does not either: put it on the wire side with `Schema.annotateEncoded($I.named("Name", { description }))`.
+
+A package not yet swept still uses the old composer.
 
 - **Every endpoint** has an `OpenApi.Summary` and an `OpenApi.Description`: what it does, what is safe to send
   again, what answers 200 with a problem as data, and the role a write needs ("Needs the editor role"). Every group
   has an `OpenApi.Title` (the tag a person reads; the operation id stays `group.endpoint`) and a description, and a
   success that is a bare array or struct carries its own description, or the page says only "Success".
-- **Names**: a struct used in more than one place gets `identifier` in its `.annotate`, so the document holds it once
-  as a component. Not on the schema a model is shown (`ViewCommand` and its changes): a model gets inline shapes.
+- **Names**: a struct used in more than one place takes `$I.annotate("Name", { description })` in its pipe, so the document holds it once
+  as a component. Keep the shapes shown to a model inline (`ViewCommand` and its changes).
 - **Fields**: a moment is `instant("When ...")`, a person's name `personName("Who ...")` and an error's reason
   `ReasonForPerson` (the first two in `packages/catalog/contract/src/internal/described.ts`, the reason in
   `packages/catalog/contract/src/values/ReasonForPerson.value.ts`); `examples` come from the sample file and the seeded accounts.
@@ -396,7 +400,7 @@ transforms (a trim, digits to a number) does not either: put it on the wire side
 
 A confirmed import can be taken back while the records it created are unchanged. The import has the whole shape:
 `POST /api/v1/imports/:id/commit` is the Confirm, `POST /api/v1/imports/:id/take-back` the take-back, and the Result
-step (`packages/catalog/web/src/ResultStep.screen.tsx`) says what it will do and shows what it did. Files:
+step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will do and shows what it did. Files:
 `migrations/20261118191225_0001_init/migration.sql` (`importBatch`, `record.batchId` and `revision`), `packages/catalog/host/src/ImportStore.adapter.ts` (`commit`,
 `takeBack`, the `TakeBackState` in each view), `packages/catalog/host/src/ItemStore.adapter.ts` (`edit`), `test/server/Imports.slow.test.ts`.
 
@@ -454,7 +458,7 @@ A file with a row per item and a quantity column per month, or a row that lists 
 one row. The import does this end to end: one function says how a row becomes records, and the review, the screen,
 the confirm, the result and the take-back key each record on its own id. Files: `packages/catalog/domain/src/Review/Review.rules.ts`
 (`ItemsOfRow`, `recordsOfRow`, `rowId`, `rowPlace`), `packages/catalog/domain/src/Review/ItemsOfRow.reference.ts`, `packages/catalog/host/src/ImportStore.adapter.ts`,
-`migrations/20261118191225_0001_init/migration.sql` (`part`, `sourcePart`) and `packages/catalog/web/src/ImportReview.rules.ts`. The gallery's "One line, several records"
+`migrations/20261118191225_0001_init/migration.sql` (`part`, `sourcePart`) and `packages/catalog/web/src/Review/ImportReview.rules.ts`. The gallery's "One line, several records"
 (`/gallery/review?state=months`) shows the region with it.
 
 - **Say it once, in the domain.** `itemsOfRow` in `packages/catalog/domain/src/Review/Review.rules.ts` says how a row becomes items; the review screen

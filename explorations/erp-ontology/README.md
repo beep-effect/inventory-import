@@ -5,7 +5,6 @@ description: A taxonomy and ontology for an operations ERP and WMS such as Sutto
 status: graduated
 stage: graduated
 next: Specify the next slice; which slice comes second is open under decision 124, Benjamin's.
-goals: [erp-vocabulary, party-slice]
 ---
 
 # ERP ontology
@@ -139,3 +138,7 @@ first class list, a decision log and a product model read from public sources).
   17's P3 to P19 and P21 to P24 are pointed to from the Open section, each deferred to the slice that needs it.
 - 2026-11-29: the brief's dated status note lists the counts, decision numbers and paths it gave that are no longer
   so.
+
+## Goals
+
+List this packet’s goals and their status with `bun run beep docs links explorations/erp-ontology`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/erp-ontology[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.

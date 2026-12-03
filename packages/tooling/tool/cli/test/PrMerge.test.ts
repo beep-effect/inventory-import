@@ -26,15 +26,15 @@ const MAIN_B = sha("b")
 const MAIN_C = sha("c")
 const HEAD = sha("d")
 
-const passing = (name: string) => CiJob.make({ name, state: "passed" })
-const red = (name: string) => CiJob.make({ name, state: "red" })
-const running = (name: string) => CiJob.make({ name, state: "running" })
+const passing = (name: string) => CiJob.make({ name, state: "Passed" })
+const red = (name: string) => CiJob.make({ name, state: "Red" })
+const running = (name: string) => CiJob.make({ name, state: "Running" })
 const required = [passing("Check, test and build"), passing("Proofs and search of the model")]
 
 const target = (body = "") =>
   MergeTarget.make({ number: 452, head: HEAD, body, open: true, draft: false, base: "main" })
-const passedOn = (main: string) => PrRun.cases.found.make({ runId: 2, jobs: required, testedMain: O.some(main) })
-const greenMain = MainRun.cases.found.make({ runId: 1, head: MAIN_A, jobs: required })
+const passedOn = (main: string) => PrRun.cases.Found.make({ runId: 2, jobs: required, testedMain: O.some(main) })
+const greenMain = MainRun.cases.Found.make({ runId: 1, head: MAIN_A, jobs: required })
 
 /** A scripted GitHub and workstation: each list is answered in order, its last answer repeated. */
 interface World {
@@ -45,7 +45,7 @@ interface World {
   readonly recheck: RecheckOutcome
 }
 
-const passed = RecheckOutcome.cases.passed.make({})
+const passed = RecheckOutcome.cases.Passed.make({})
 
 /** What the gate did in a world: what it answered or refused, and what it merged, checked and waited for. */
 interface Seen {
@@ -134,7 +134,7 @@ describe("the merge gate", () => {
           mains: [MAIN_B],
           mainRun: greenMain,
           runs: [passedOn(MAIN_A)],
-          recheck: RecheckOutcome.cases.red.make({ code: 1 })
+          recheck: RecheckOutcome.cases.Red.make({ code: 1 })
         },
         wait: false,
         head: O.none()
@@ -192,7 +192,7 @@ describe("the merge gate", () => {
           target: target(),
           mains: [MAIN_A],
           mainRun: greenMain,
-          runs: [PrRun.cases.found.make({ runId: 2, jobs: required, testedMain: O.none() })],
+          runs: [PrRun.cases.Found.make({ runId: 2, jobs: required, testedMain: O.none() })],
           recheck: passed
         },
         wait: false,
@@ -212,7 +212,7 @@ describe("the merge gate", () => {
           mains: [MAIN_B],
           mainRun: greenMain,
           runs: [passedOn(MAIN_A)],
-          recheck: RecheckOutcome.cases.conflict.make({ files: ["bun.lock"] })
+          recheck: RecheckOutcome.cases.Conflict.make({ files: ["bun.lock"] })
         },
         wait: false,
         head: O.none()
@@ -231,7 +231,7 @@ describe("the merge gate", () => {
           mains: [MAIN_A],
           mainRun: greenMain,
           runs: [
-            PrRun.cases.found.make({
+            PrRun.cases.Found.make({
               runId: 2,
               jobs: [...required, red("Two reviewers on one draft")],
               testedMain: O.some(MAIN_A)
@@ -251,7 +251,7 @@ describe("the merge gate", () => {
   it.effect(
     "stops on a run still running, and with --wait waits for it, then merges",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const stillRunning = PrRun.cases.found.make({
+      const stillRunning = PrRun.cases.Found.make({
         runId: 2,
         jobs: [running("Check, test and build")],
         testedMain: O.some(MAIN_A)
@@ -276,7 +276,7 @@ describe("the merge gate", () => {
     "refuses on a red main (row 24, #443), unless the pull request says it mends that job",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const fold = "The model against the review region, and a sample of its mutants"
-      const redMain = MainRun.cases.found.make({ runId: 1, head: MAIN_A, jobs: [...required, red(fold)] })
+      const redMain = MainRun.cases.Found.make({ runId: 1, head: MAIN_A, jobs: [...required, red(fold)] })
       const world = { target: target(), mains: [MAIN_A], mainRun: redMain, runs: [passedOn(MAIN_A)], recheck: passed }
       const refused = yield* gate({ world, wait: false, head: O.none() })
       expect(refused.merged).toBe(false)
@@ -345,7 +345,7 @@ describe("what the gate reads", () => {
         ],
         jobStateOf
       )
-    ).toEqual(["passed", "passed", "passed", "red", "red", "running", "running"])
+    ).toEqual(["Passed", "Passed", "Passed", "Red", "Red", "Running", "Running"])
   })
 
   it("reads the main a run tested from its step's name, and only a full commit", () => {

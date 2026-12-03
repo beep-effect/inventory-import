@@ -10,7 +10,9 @@ import * as A from "effect/Array"
 import type { NoSuchElementError } from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 
 import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
@@ -20,7 +22,7 @@ import { TestAccountsOffer } from "@inventory/access-contract/Session/values/Tes
 import { MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { actorOf, membersOfActor, sessionState } from "@inventory/access-domain/Session/Session.handler"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, UserId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -52,7 +54,7 @@ const testAccounts = TestAccountsOffer.make({
 const withOffer = SignInFeatures.make({
   testAccounts: O.some(testAccounts),
   pwnedPasswordCheck: true,
-  signUp: "invited"
+  signUp: "Invited"
 })
 
 const firstMembership = MemoryMembership.make({
@@ -67,9 +69,9 @@ layer(accessMemory(seed))("the session", (it) => {
     "nobody signed in: sign in to continue, and an answer with nothing but the features",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Member | StorageUnavailable, MemberDirectory> {
       const refused = yield* O.none().pipe(actorOf, Effect.flip)
-      expect(refused).toEqual(NotSignedIn.make({ reason: "Sign in to continue." }))
+      expect(refused).toEqual(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
       const state = yield* sessionState({ user: O.none(), features: withOffer })
-      expect(state).toEqual({ status: "signed-out", features: withOffer })
+      expect(state).toEqual({ status: "SignedOut", features: withOffer })
     })
   )
 
@@ -78,15 +80,16 @@ layer(accessMemory(seed))("the session", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Member | StorageUnavailable, MemberDirectory> {
       const sam = O.some(signedIn(samAccount))
       const refused = yield* sam.pipe(actorOf, Effect.flip)
-      expect(refused).toEqual(NotSignedIn.make({ reason: "You are signed in but not part of an organization yet." }))
+      expect(refused).toEqual(NotSignedIn.make({ detail: AccessReason.cases.NoOrganization.make({}) }))
       const state = yield* sessionState({ user: sam, features })
-      expect(state).toEqual({ status: "no-organization", email: "Sam@Example.test", organizations: [], features })
+      expect(state.status === "NoOrganization" && Eq.equals(state.email, samAccount.email)).toBe(true)
+      expect(state).toEqual({ status: "NoOrganization", email: samAccount.email, organizations: [], features })
       // Not a member of the organization the session names: no access there, and it is said without naming it.
       const elsewhere = yield* O.some(signedIn({ ...marcusAccount, active: elena.member.organizationId })).pipe(
         actorOf,
         Effect.flip
       )
-      expect(elsewhere).toEqual(NotSignedIn.make({ reason: "You are no longer a member of that organization." }))
+      expect(elsewhere).toEqual(NotSignedIn.make({ detail: AccessReason.cases.MembershipEnded.make({}) }))
     })
   )
 
@@ -126,16 +129,16 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
       expect(selectedActor).toEqual(dana.member)
 
       const first = yield* sessionState({ user: defaultUser, features: withOffer })
-      assertTrue(SessionState.guards.ready(first))
+      assertTrue(SessionState.guards.Ready(first))
       expect(first.actor).toEqual(firstMembership.member)
-      expect(first.email).toBe(danaAccount.email)
+      expect(Eq.equals(first.email, danaAccount.email)).toBe(true)
       expect(first.organizations).toEqual(choices)
       expect(first.features).toEqual(withOffer)
 
       const chosen = yield* sessionState({ user: selectedUser, features })
-      assertTrue(SessionState.guards.ready(chosen))
+      assertTrue(SessionState.guards.Ready(chosen))
       expect(chosen.actor).toEqual(dana.member)
-      expect(chosen.email).toBe(danaAccount.email)
+      expect(Eq.equals(chosen.email, danaAccount.email)).toBe(true)
       expect(chosen.organizations).toEqual(choices)
     })
   )
@@ -151,7 +154,7 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
         samAccount.userId,
         danaAccount.userId
       ])
-      expect(accounts).toEqual([
+      expect(A.map(accounts, (account) => ({ ...account, email: Redacted.value(account.email) }))).toEqual([
         {
           email: "elena@sample-supply.test",
           name: "Elena Sokolova",

@@ -2,7 +2,6 @@
 type: History
 title: "Step 4, commands for the root lines that ran a tool"
 description: Each root package.json line that ran a tool with no command, the beep command that now runs it, the shared piece that runs a tool as its line did, what was seen run, and what was not checked.
-from: goals/root-scripts
 ---
 
 # Step 4, 2026-12-03

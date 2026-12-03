@@ -109,9 +109,11 @@ All in [the packet's decisions](../../explorations/agent-metrics/decisions/), on
   replay reads the harness's own bytes, rebuilt as needed.
 - [Kept and erased by command](../../explorations/agent-metrics/decisions/2026-12-03-kept-and-erased-by-command.md):
   old sessions stay for replay.
-- [Four goals in order](../../explorations/agent-metrics/decisions/2026-12-03-four-goals-in-order.md): the loop waits
+- [Four goals in order](../../explorations/agent-metrics/decisions/2026-12-03-agent-metrics-four-goals-in-order.md): the loop waits
   for a number to move.
 - [The brief matches](../../explorations/agent-metrics/decisions/2026-12-03-the-brief-matches.md): signed as written;
   seeded only, not started.
 
 A step that meets a new question writes it there.
+
+Opened from [the packet brief](../../explorations/agent-metrics/BRIEF.md). The scheduled agent that opens pull requests with its evidence. Waits on: `agent-outcomes` 5, `agent-briefings` 1.

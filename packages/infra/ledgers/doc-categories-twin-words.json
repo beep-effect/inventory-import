@@ -2,7 +2,7 @@
   "packages/infra/src/InfraStage.service.ts": 2,
   "packages/infra/src/OpReferences.rules.ts": 5,
   "packages/infra/src/OpReferences.stack.ts": 2,
-  "packages/infra/src/Stage.schema.ts": 44,
+  "packages/infra/src/Stage.schema.ts": 46,
   "packages/infra/src/StagePlan.rules.ts": 13,
   "packages/infra/src/TurboCache.rules.ts": 3,
   "packages/infra/src/internal/secret.ts": 2

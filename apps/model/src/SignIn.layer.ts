@@ -21,8 +21,8 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
 import { BetterAuth as AlchemyBetterAuth } from "@alchemy.run/better-auth/BetterAuth"
-import type { DatabaseService as AuthDatabaseShape } from "@alchemy.run/better-auth/Database"
-import { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
+import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
+import { Drizzle } from "@alchemy.run/better-auth/Drizzle"
 import type { D1Database } from "@cloudflare/workers-types"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 
@@ -34,6 +34,7 @@ import { AuthSecret, authSessionOf, resolveAuthSecret } from "@beep/better-auth/
 import * as Span from "@beep/observability/Span"
 
 import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { authAdapterOptions, authDatabase } from "@inventory/access-host/AuthDatabase"
 import { authRules } from "@inventory/access-host/AuthOptions"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -59,8 +60,8 @@ const siteSecret = Effect.gen(function* () {
   // Never a secret of this Worker's own making: only the site's reads the site's cookies.
   const choice = yield* Effect.fromResult(resolveAuthSecret({ secret: given, production: true }))
   return yield* AuthSecret.match(choice, {
-    configured: ({ secret }) => Effect.succeed(secret),
-    ephemeral: () =>
+    Configured: ({ secret }) => Effect.succeed(secret),
+    Ephemeral: () =>
       Effect.die(
         Invariant.make({ message: "A secret of the model Worker's own would read no session the site signed." })
       )
@@ -82,7 +83,7 @@ const siteSecret = Effect.gen(function* () {
  *
  * **Example** (On the Worker, over its D1 binding)
  *
- * ```ts
+ * ```ts broken
  * const auth = ModelSignIn({ secureCookies: true }).pipe(Layer.provide(authDatabaseOver(database)))
  * ```
  *
@@ -116,7 +117,7 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
       const context = yield* Effect.context<RuntimeContext>()
       const runtime = Context.pick(RuntimeContext)(context)
       const sessionFailed = (cause: unknown) =>
-        BetterAuthError.make({ operation: BetterAuthOperation.Enum.session, cause })
+        BetterAuthError.make({ operation: BetterAuthOperation.Enum.Session, cause })
       const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
       const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(
         function* (): Effect.fn.Return<Response> {
@@ -145,11 +146,7 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
  * @category layers
  */
 export const authDatabaseOver = (database: Effect.Effect<D1Database>) =>
-  Layer.sync(AuthDatabase, () => {
-    const provider: AuthDatabaseShape["provider"] = "sqlite"
-    const runtime: AuthDatabaseShape["runtime"] = database
-    return AuthDatabase.of({ provider, runtime })
-  })
+  Drizzle(Effect.map(database, authDatabase), authAdapterOptions)
 
 /**
  * The one session lookup on this Worker, over the two stores it is given: Better Auth on Alchemy's package

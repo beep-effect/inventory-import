@@ -31,11 +31,13 @@ import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.pa
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { noticeSentence } from "@inventory/catalog-web/Notices/Notices.rules"
-import type * as ReviewDraft from "@inventory/catalog-web/ReviewDraft.atoms"
+import { noticesFromText } from "@inventory/catalog-web/Notices/values/NoticesKept.value"
+import type * as ReviewDraft from "@inventory/catalog-web/Review/ReviewDraft.atoms"
 import { holdLock } from "@inventory/client/Locks.browser"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -43,7 +45,6 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import { noticesFromText } from "../../src/Notices/values/NoticesKept.value.ts"
 import { TabIdentity } from "../support/TabIdentity.schema.ts"
 import { ModuleNotLoaded, notLoaded } from "../support/promised.ts"
 import { makeWebLocks } from "../support/webLocks.adapter.ts"
@@ -209,12 +210,16 @@ const tab: {
               catch: notLoaded("@inventory/catalog-web/Draft/Leaving.atoms")
             }),
             Effect.tryPromise({
-              try: () => import("@inventory/catalog-web/ReviewDraft.atoms"),
-              catch: notLoaded("@inventory/catalog-web/ReviewDraft.atoms")
+              try: () => import("@inventory/catalog-web/Review/ReviewDraft.atoms"),
+              catch: notLoaded("@inventory/catalog-web/Review/ReviewDraft.atoms")
             }),
             Effect.tryPromise({
-              try: () => import("@inventory/catalog-web/Imports"),
-              catch: notLoaded("@inventory/catalog-web/Imports")
+              try: () => import("@inventory/catalog-web/Import/Imports.atoms"),
+              catch: notLoaded("@inventory/catalog-web/Import/Imports.atoms")
+            }),
+            Effect.tryPromise({
+              try: () => import("@inventory/catalog-web/Import/ImportView.atoms"),
+              catch: notLoaded("@inventory/catalog-web/Import/ImportView.atoms")
             }),
             Effect.tryPromise({
               try: () => import("@inventory/catalog-web/Draft/Draft.state"),
@@ -239,7 +244,7 @@ const tab: {
       Effect.zip(testTime),
       Effect.flatMap(
         Effect.fnUntraced(function* ([
-          [leaving, review, imports, machine, tabs, support, noticed],
+          [leaving, review, imports, importView, DraftState, tabs, support, noticed],
           time
         ]): Effect.fn.Return<Tab, never, Scope.Scope> {
           const saves: Array<SaveRequest> = []
@@ -254,7 +259,7 @@ const tab: {
                     browser.server.current.removed
                       ? Effect.fail(
                           ImportNotFound.make({
-                            reason: "It is gone.",
+                            detail: ReviewFailure.cases.MissingImport.make({}),
                             organizationId: OrganizationId.make("org_prairie")
                           })
                         )
@@ -278,7 +283,7 @@ const tab: {
               id,
               revision: browser.server.current.revision,
               decisions: browser.server.current.decisions,
-              status: browser.closed ? "imported" : "open",
+              status: browser.closed ? "Imported" : "Open",
               fileName: "items_messy.csv"
             })
           registry.mount(noticed.notices)
@@ -293,20 +298,20 @@ const tab: {
             review,
             /** The import's step is drawn over the server's view: the Review step, or the Result once it is confirmed. */
             open: (id: ImportId) => {
-              registry.set(imports.importView(id), view(id))
-              registry.mount(imports.importViewShown(id))
-              registry.mount(review.reviewLocal(id))
-              return registry.mount(review.followDraft(id))
+              registry.set(importView.importViewOf(id), view(id))
+              registry.mount(importView.importViewShownOf(id))
+              registry.mount(review.reviewLocalOf(id))
+              return registry.mount(review.followDraftOf(id))
             },
             decide: dual(3, (id: ImportId, rowId: string, to: typeof out): void =>
               registry.set(
-                review.draftEvents(id),
-                machine.DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(to) } })
+                review.draftEventsOf(id),
+                DraftState.Message.cases.Decided.make({ changes: { [rowId]: O.some(to) } })
               )
             ),
             /** The lines above the review, each row's: its sides, as decision and whether this tab's, and theirs. */
             lines: (id: ImportId) =>
-              R.map(registry.get(review.reviewLines(id)), (line) => ({
+              R.map(registry.get(review.reviewLinesOf(id)), (line) => ({
                 sides: A.map(line.sides, (side) => [side.decision, side.here] as const),
                 going: line.going,
                 theirs: line.theirs
@@ -321,10 +326,10 @@ const tab: {
             /** The import is read again. */
             /** The import page is open on this import's address, with no step drawn yet. */
             openAddress: (id: ImportId) => {
-              registry.mount(imports.importViewShown(id))
-              registry.mount(imports.followRemoval(id))
+              registry.mount(importView.importViewShownOf(id))
+              registry.mount(importView.followRemovalOf(id))
             },
-            readsAgain: (id: ImportId) => imports.importView(id).askAgain(registry, O.none()),
+            readsAgain: (id: ImportId) => importView.importViewOf(id).askAgain(registry, O.none()),
             asks: () => {
               registry.mount(leaving.askBeforeLeaving)
               let asked = false
@@ -343,8 +348,8 @@ const tab: {
             mountsAskAgain: () => registry.mount(leaving.askBeforeLeaving),
             /** The person removes the import, from this tab. */
             remove: (id: ImportId) => {
-              registry.mount(imports.removeImport(id))
-              registry.set(imports.removeImport(id), view(id))
+              registry.mount(imports.removeImportOf(id))
+              registry.set(imports.removeImportOf(id), view(id))
             },
             /** The tab is closed: its lock goes with it. */
             close: () => {
@@ -533,7 +538,7 @@ describe("two tabs of one person", () => {
       yield* settle
       result.open(id)
       yield* settle
-      expect(result.registry.get(result.review.rowsLeftOver(id))).toEqual(
+      expect(result.registry.get(result.review.rowsLeftOverOf(id))).toEqual(
         O.some({ rows: { "row-7": O.some(out) }, beside: {}, theirs: {} })
       )
     })
@@ -688,7 +693,7 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
       back.open(id)
       yield* settle
       const own = A.filter(R.keys(entriesOf(id)), (key) => Str.endsWith(back.id)(key))
-      expect([back.saves, back.lines(id), back.registry.get(back.review.rowsNotSaved(id)), own]).toEqual([
+      expect([back.saves, back.lines(id), back.registry.get(back.review.rowsNotSavedOf(id)), own]).toEqual([
         [],
         {},
         0,
@@ -739,7 +744,7 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
       const all = [...taker.saves, ...back.saves]
       expect(A.map(all, (save) => R.keys(save.set))).toEqual([["row-2"]])
       // The taker's, here: the tab that loaded keeps its id, has nothing of the row, and says so.
-      expect([taker.saves.length, back.id, back.registry.get(back.review.rowsNotSaved(id)), back.says()]).toEqual([
+      expect([taker.saves.length, back.id, back.registry.get(back.review.rowsNotSavedOf(id)), back.says()]).toEqual([
         1,
         discarded.id,
         0,
@@ -802,7 +807,9 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
       taker.open(id)
       yield* settle
       const stored = noticesFromText(R.get(browser.kept, record(gone.id)))
-      expect(O.map(stored, (notices) => A.map(notices, (notice) => notice.at))).toEqual(O.some([now]))
+      expect(O.map(stored, (notices) => A.map(notices, (notice) => DateTime.toEpochMillis(notice.at)))).toEqual(
+        O.some([now])
+      )
       const ofDana = A.filter(R.keys(browser.kept), Str.startsWith(record("")))
       // The newest twenty: the one just left, and the nineteen before it. Nothing of another member's is touched.
       expect([
@@ -956,7 +963,9 @@ describe("an import removed", () => {
         []
       ])
       const stored = noticesFromText(R.get(browser.kept, `progress:v1:org_prairie:mem_dana:notices%3A${open.id}`))
-      expect(O.map(stored, (notices) => A.map(notices, (notice) => notice.at))).toEqual(O.some([now]))
+      expect(O.map(stored, (notices) => A.map(notices, (notice) => DateTime.toEpochMillis(notice.at)))).toEqual(
+        O.some([now])
+      )
     })
   )
 })

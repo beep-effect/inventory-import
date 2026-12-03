@@ -11,5 +11,6 @@
   "packages/access/host/src/Session.table.ts": 1,
   "packages/access/host/src/User.table.ts": 1,
   "packages/access/host/src/Verification.table.ts": 1,
+  "packages/access/host/src/ViolationRules.config.ts": 1,
   "packages/access/host/src/internal/authRows.ts": 8
 }

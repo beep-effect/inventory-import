@@ -1,0 +1,12 @@
+{
+  "packages/drivers/agent-record-ingest/src/Bucket.service.ts": 3,
+  "packages/drivers/agent-record-ingest/src/Quiet.rules.ts": 1,
+  "packages/drivers/agent-record-ingest/src/Quiet.schema.ts": 6,
+  "packages/drivers/agent-record-ingest/src/QuietBucket.service.ts": 2,
+  "packages/drivers/agent-record-ingest/src/QuietWatch.service.ts": 2,
+  "packages/drivers/agent-record-ingest/src/WriterTokens.service.ts": 2,
+  "packages/drivers/agent-record-ingest/src/internal/Rebuild.ts": 1,
+  "packages/drivers/agent-record-ingest/src/internal/Worker.ts": 1,
+  "packages/drivers/agent-record-ingest/src/internal/erase.ts": 1,
+  "packages/drivers/agent-record-ingest/src/internal/identity.ts": 1
+}

@@ -2,7 +2,6 @@
 type: Plan
 title: Defaults at boundaries, plan
 description: The order of the defaults sweep by package, each lane's owner, where it stands, and the evidence behind the packet.
-from: explorations/ideal-architecture
 ---
 
 # Plan

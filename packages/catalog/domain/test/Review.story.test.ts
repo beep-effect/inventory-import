@@ -145,7 +145,7 @@ const leftOut = '{"out":true}'
 const kept = '{"kept":true}'
 const typed = '{"edits":{"name":"Hex bolt M8"}}'
 // A group's texts as the screen writes them (`GroupPatches`, `GroupRows`): `DraftRows` reads them.
-const patch = '[{"kind":"accept","column":"unitCost","lift":false}]'
+const patch = '[{"kind":"Accept","column":"unitCost","lift":false}]'
 const rowsThreeAndTwelve = '[["row-3","row-12"]]'
 
 // What a story's act holds unless it says otherwise: opened at revision 0, nothing seen of a group or an undo, not
@@ -1062,7 +1062,7 @@ it.effect(
       restored: 0,
       kept: 1,
       keptReplaced: 0,
-      keptRows: [ItemKept.make({ row: RowId.make("row-12"), why: "createdChangedSince" })]
+      keptRows: [ItemKept.make({ row: RowId.make("row-12"), why: "CreatedChangedSince" })]
     }
     return story(
       Story.given(
@@ -1136,10 +1136,10 @@ it.effect("an act made on an older matching is refused, whatever it decides", ()
       ColumnMatched.Event.make({ change: 1, matching: 1, columns: skuInB, by: "dana", byName: O.some("Dana") })
     ),
     Story.provide(CurrentActor, ana),
-    Story.when(act({ row: "row-12", step: "a1", saw: 0, flags: '{"stored":"replace"}', madeOn: 0 })),
+    Story.when(act({ row: "row-12", step: "a1", saw: 0, flags: '{"stored":"Replace"}', madeOn: 0 })),
     Story.rejected(MatchedSince.make({ matching: 1 })),
-    Story.when(act({ row: "row-12", step: "a2", saw: 0, flags: '{"stored":"replace"}', madeOn: 1 })),
-    ...recorded({ change: 2, by: "ana", step: "a2", flags: '{"stored":"replace"}', madeOn: 1 }, row12, "row-12"),
+    Story.when(act({ row: "row-12", step: "a2", saw: 0, flags: '{"stored":"Replace"}', madeOn: 1 })),
+    ...recorded({ change: 2, by: "ana", step: "a2", flags: '{"stored":"Replace"}', madeOn: 1 }, row12, "row-12"),
     // Nor is one that decides nothing on a row that holds nothing.
     Story.when(act({ row: "row-3", step: "a3", saw: 0, flags: "{}", madeOn: 0 })),
     Story.rejected(MatchedSince.make({ matching: 1 }))
@@ -1539,7 +1539,7 @@ it.effect(
       Story.rejected(NotYourStep.make({})),
       // Nor is the same step naming another change: the admin's decision is not hers to take back.
       Story.when(undo({ row: "row-12", undo: 4, step: "u1" })),
-      Story.rejected(NotYourStep.make({})),
+      Story.rejected(NotYourStep.make({ otherAuthor: true })),
       // And nobody else is answered for her undo: the same step and change from Ana is refused.
       Story.provide(CurrentActor, ana),
       Story.when(undo({ row: "row-12", undo: 2, step: "u1" })),
@@ -1710,7 +1710,7 @@ it.effect("an undo that puts back another person's decision stops there", () =>
     Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "ana" })),
     Story.then(life, undone({ change: 3, row: "row-12", step: "u1", holds: 1, by: "dana", flags: kept })),
     Story.when(undo({ row: "row-12", undo: 1, step: "u2" })),
-    Story.rejected(NotYourStep.make({}))
+    Story.rejected(NotYourStep.make({ otherAuthor: true }))
   )
 )
 it.effect(
@@ -1802,7 +1802,7 @@ it.effect("a confirm reads as being written, with no count and no row; another o
     Story.then(life, confirmed(1)),
     // Who is the name the member record holds when the confirm is stored (`EveryoneStillIn`'s), not the press's.
     Story.query(ImportResultCounts, { importId: id }, (read) => {
-      expect(ResultCounts.guards.writing(read) ? read.importedBy : read.kind).toBe("Member ana")
+      expect(ResultCounts.guards.Writing(read) ? read.importedBy : read.kind).toBe("Member ana")
     }),
     Story.query(ImportOutcomes, { importId: id }, (page) => {
       expect(page.entries).toEqual([])

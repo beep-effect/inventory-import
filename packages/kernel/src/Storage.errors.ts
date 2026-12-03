@@ -10,11 +10,11 @@ import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 
+import type { Book } from "@beep/locale/Catalog"
+import * as English from "@beep/locale/English"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("Storage")
+import { $I } from "./internal/identity.ts"
 
 /**
  * What failed: a read, so nothing was loaded, or a write, one batch the database runs as one transaction, so nothing
@@ -22,10 +22,10 @@ const $I = $KernelId.create("Storage")
  *
  * @category schemas
  */
-export const StorageStep = LiteralKit(["read", "write"]).pipe(
-  $I.annoteSchema("StorageStep", {
+export const StorageStep = LiteralKit(["Read", "Write"]).pipe(
+  $I.annotate("StorageStep", {
     description: "What failed: a read (nothing was loaded) or a write (one batch, so nothing was saved)",
-    examples: ["write"]
+    examples: ["Write"]
   })
 )
 
@@ -42,19 +42,24 @@ export type StorageStep = typeof StorageStep.Type
  * @category models
  */
 export declare namespace StorageStep {
-  export type Encoded = "read" | "write"
+  export type Encoded = "Read" | "Write"
 }
 
 /**
  * What the person reads for each step, after the title "The records could not be reached" (`sayError`).
  *
- * @example storageSentence("write") // "Nothing was saved. Try again in a moment."
+ * @example storageSentence("Write") // "Nothing was saved. Try again in a moment."
  */
-export const storageSentence = (step: StorageStep): string =>
-  StorageStep.match(step, {
-    read: () => "Nothing could be loaded just now. Try again in a moment.",
-    write: () => "Nothing was saved. Try again in a moment."
-  })
+const storageSteps = {
+  cases: StorageStep,
+  en: {
+    Read: "Nothing could be loaded just now. Try again in a moment.",
+    Write: "Nothing was saved. Try again in a moment."
+  },
+  es: {},
+  "es-MX": {}
+} satisfies Book<typeof StorageStep>
+export const storageSentence = English.words.say(storageSteps)
 
 /**
  * The records could not be reached: the database failed a read or a write. Nothing of a failed write was stored. Its
@@ -63,14 +68,14 @@ export const storageSentence = (step: StorageStep): string =>
  * @category errors
  */
 export class StorageUnavailable extends S.TaggedError<StorageUnavailable, { readonly brand: unique symbol }>(
-  $I`StorageUnavailable`
+  $I.id("StorageUnavailable")
 )(
   "StorageUnavailable",
   { during: StorageStep.pipe(S.annotateKey({ description: "What failed: a read or a write" })) },
-  $I.annoteError<StorageUnavailable>("StorageUnavailable", {
+  {
     description: "The records could not be reached. Nothing of a failed write was saved; try again in a moment.",
     httpApiStatus: 503
-  })
+  }
 ) {
   /** Our side failed, though not the code: one Error line, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
@@ -79,7 +84,7 @@ export class StorageUnavailable extends S.TaggedError<StorageUnavailable, { read
 
   /** Which step failed, on the line the reporter writes. */
   override get [ErrorReporter.attributes](): Readonly<Record<string, unknown>> {
-    return { "app.storage.during": this.during }
+    return { "app.storage.during": StorageStep.match(this.during, { Read: () => "read", Write: () => "write" }) }
   }
 }
 

@@ -39,13 +39,13 @@ export declare namespace HintablePath {
 
 /** The richer values a name can suggest. */
 export const SchemaIdiomKind = LiteralKit([
-  "instant",
-  "duration",
-  "byte-size",
-  "url",
-  "network-address",
-  "port",
-  "version"
+  "Instant",
+  "Duration",
+  "ByteSize",
+  "Url",
+  "NetworkAddress",
+  "Port",
+  "Version"
 ]).pipe(
   $I.annoteSchema("SchemaIdiomKind", {
     description:
@@ -60,8 +60,25 @@ export type SchemaIdiomKind = typeof SchemaIdiomKind.Type
 
 /** `SchemaIdiomKind` as it is written. */
 export declare namespace SchemaIdiomKind {
-  export type Encoded = "instant" | "duration" | "byte-size" | "url" | "network-address" | "port" | "version"
+  export type Encoded = "Instant" | "Duration" | "ByteSize" | "Url" | "NetworkAddress" | "Port" | "Version"
 }
+
+/**
+ * The word a kind had in the idiom hook's state keys before the members were PascalCase, so a hint already shown in a
+ * session is not shown again.
+ *
+ * @example schemaIdiomKindKey("ByteSize") // "byte-size"
+ * @category models
+ */
+export const schemaIdiomKindKey: (kind: SchemaIdiomKind) => string = SchemaIdiomKind.match({
+  Instant: () => "instant",
+  Duration: () => "duration",
+  ByteSize: () => "byte-size",
+  Url: () => "url",
+  NetworkAddress: () => "network-address",
+  Port: () => "port",
+  Version: () => "version"
+})
 
 /** An Effect schema that decodes to a primitive. */
 export class SchemaPrimitiveHead extends S.Opaque<SchemaPrimitiveHead, { readonly brand: unique symbol }>()(

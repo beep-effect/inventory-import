@@ -16,11 +16,11 @@ const $I = $ReviewId.create("ReviewDecision")
 
 /**
  * Where a row stands by the person's own word: open (nothing said), kept over the rows that share its key, or left
- * out. A left-out row remembers whether it had been kept, so putting it back returns it to "kept".
+ * out. A left-out row remembers whether it had been kept, so putting it back returns it to "Kept".
  *
  * @category schemas
  */
-export const RowPlaceKind = LiteralKit(["open", "kept", "leftOut"]).pipe(
+export const RowPlaceKind = LiteralKit(["Open", "Kept", "LeftOut"]).pipe(
   $I.annoteSchema("RowPlaceKind", { description: "open, kept over its rivals, or left out" })
 )
 
@@ -36,22 +36,22 @@ export type RowPlaceKind = typeof RowPlaceKind.Type
  * @category models
  */
 export declare namespace RowPlaceKind {
-  export type Encoded = "open" | "kept" | "leftOut"
+  export type Encoded = "Open" | "Kept" | "LeftOut"
 }
 
 class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("open") }).pipe($I.annoteSchema("Open", { description: "The person has not placed the row" }))
+  S.Struct({ kind: S.tag("Open") }).pipe($I.annoteSchema("Open", { description: "The person has not placed the row" }))
 ) {}
 
 class Kept extends S.Opaque<Kept, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("kept") }).pipe(
+  S.Struct({ kind: S.tag("Kept") }).pipe(
     $I.annoteSchema("Kept", { description: "Kept over the other rows that share its key" })
   )
 ) {}
 
 class LeftOut extends S.Opaque<LeftOut, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("leftOut"),
+    kind: S.tag("LeftOut"),
     wasKept: S.Boolean.pipe(
       S.annotateKey({ description: "True when the row had been kept before it was left out: putting it back keeps it" })
     )
@@ -81,58 +81,58 @@ export type RowPlace = typeof RowPlace.Type
  */
 export declare namespace RowPlace {
   /** Nothing said about the row's place. */
-  export type Open = Extract<RowPlace, { readonly kind: "open" }>
+  export type Open = Extract<RowPlace, { readonly kind: "Open" }>
   /** Kept over its rivals. */
-  export type Kept = Extract<RowPlace, { readonly kind: "kept" }>
+  export type Kept = Extract<RowPlace, { readonly kind: "Kept" }>
   /** Left out by the person. */
-  export type LeftOut = Extract<RowPlace, { readonly kind: "leftOut" }>
+  export type LeftOut = Extract<RowPlace, { readonly kind: "LeftOut" }>
   export type Encoded = Open.Encoded | Kept.Encoded | LeftOut.Encoded
   export namespace Open {
     export interface Encoded {
-      readonly kind: "open"
+      readonly kind: "Open"
     }
   }
   export namespace Kept {
     export interface Encoded {
-      readonly kind: "kept"
+      readonly kind: "Kept"
     }
   }
   export namespace LeftOut {
     export interface Encoded {
-      readonly kind: "leftOut"
+      readonly kind: "LeftOut"
       readonly wasKept: boolean
     }
   }
 }
 
 /** Nothing said about the row's place. */
-export const open: RowPlace = Open.make({ kind: "open" })
+export const open: RowPlace = Open.make({ kind: "Open" })
 /** Kept over its rivals. */
-export const kept: RowPlace = Kept.make({ kind: "kept" })
+export const kept: RowPlace = Kept.make({ kind: "Kept" })
 /** Left out; `wasKept` remembers a keep made before. */
-export const leftOut = (wasKept: boolean): RowPlace => LeftOut.make({ kind: "leftOut", wasKept })
+export const leftOut = (wasKept: boolean): RowPlace => LeftOut.make({ kind: "LeftOut", wasKept })
 
 /**
  * The place a row returns to when it is put back: kept when it had been kept, otherwise open; a row that is not left
  * out stays where it is.
  *
- * @example putBack(leftOut(true)).kind // "kept"
+ * @example putBack(leftOut(true)).kind // "Kept"
  */
 export const putBack: (place: RowPlace) => RowPlace = RowPlace.match({
-  open: identity<RowPlace>,
-  kept: identity<RowPlace>,
-  leftOut: (place) => (place.wasKept ? kept : open)
+  Open: identity<RowPlace>,
+  Kept: identity<RowPlace>,
+  LeftOut: (place) => (place.wasKept ? kept : open)
 })
 
 /** True when the row is left out. */
-export const isLeftOut = RowPlace.isAnyOf(["leftOut"])
+export const isLeftOut = RowPlace.isAnyOf(["LeftOut"])
 
 /** True when the row is kept now or remembers a keep from before it was left out. */
 export const remembersKeep: (place: RowPlace) => boolean = RowPlace.match({
-  open: () => false,
-  kept: () => true,
-  leftOut: (place) => place.wasKept
+  Open: () => false,
+  Kept: () => true,
+  LeftOut: (place) => place.wasKept
 })
 
 /** True when the row is kept over its rivals (and not left out). */
-export const isKept = RowPlace.isAnyOf(["kept"])
+export const isKept = RowPlace.isAnyOf(["Kept"])

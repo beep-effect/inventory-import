@@ -48,7 +48,9 @@ const Said = (props: { readonly problem: O.Option<string> }) =>
 export type FormTextFieldProps = {
   readonly label: string
   readonly hint?: string
+  // literal-case: the DOM's inputmode attribute (HTMLElement.inputMode)
   readonly inputMode?: "decimal" | "numeric"
+  // literal-case: the DOM's input type attribute (HTMLInputElement.type)
   readonly type?: "text" | "email" | "password" | "date"
   readonly placeholder?: string
   readonly autoComplete?: string

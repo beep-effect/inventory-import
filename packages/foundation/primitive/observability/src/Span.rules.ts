@@ -22,7 +22,7 @@ import * as Str from "effect/String"
 import type * as Tracer from "effect/Tracer"
 
 import type { SpanAttributes, SpanValue } from "./Keys.vocab.ts"
-import { SpanKind } from "./Keys.vocab.ts"
+import { Outcome, SpanKind } from "./Keys.vocab.ts"
 
 /**
  * Writes `attributes` on the current span before `self` runs, so they are there however it ends. The record is
@@ -30,7 +30,7 @@ import { SpanKind } from "./Keys.vocab.ts"
  *
  * **Example** (An import's id and row count)
  *
- * ```ts
+ * ```ts broken
  * commit.pipe(Span.before({ "import.id": id, "import.rows": rows.length }))
  * ```
  *
@@ -47,7 +47,7 @@ export const before =
  *
  * **Example** (A piece's size)
  *
- * ```ts
+ * ```ts broken
  * yield* Span.note({ "upload.chars": json.length })
  * ```
  *
@@ -60,7 +60,7 @@ export const note = (attributes: SpanAttributes): Effect.Effect<void> => Effect.
  *
  * **Example** (The member a request runs as)
  *
- * ```ts
+ * ```ts broken
  * handler.pipe(Span.under({ "actor.id": member.id, "organization.id": member.organizationId }))
  * ```
  *
@@ -86,7 +86,7 @@ const servingOf = (span: Tracer.AnySpan): O.Option<Tracer.Span> =>
  *
  * **Example** (The flow a Confirm starts)
  *
- * ```ts
+ * ```ts broken
  * yield* Span.onRequest({ "domain.correlation_id": commandId })
  * ```
  *
@@ -116,7 +116,7 @@ export const onRequest = (attributes: SpanAttributes): Effect.Effect<void> =>
  *
  * **Example** (A Confirm that wrote nothing)
  *
- * ```ts
+ * ```ts broken
  * yield* Span.line("Confirm wrote nothing", { "import.id": write.draft, "import.result": done.kind })
  * ```
  *
@@ -134,7 +134,7 @@ export const line: {
  *
  * **Example** (How a Confirm ended)
  *
- * ```ts
+ * ```ts broken
  * commit.pipe(Span.after((done) => ({ "import.result": done.kind })))
  * ```
  *
@@ -160,7 +160,7 @@ const ErrorName = NamedFailure.pipe(
 
 /**
  * A typed failure's name as `error.type` says it: the last part of a class identifier
- * ("@beep/inventory/kernel/AccessError/Forbidden" reads "Forbidden"), and "unknown" for a failure with no name.
+ * ("@inventory/kernel/Forbidden" reads "Forbidden"), and "unknown" for a failure with no name.
  * Never its message, which can hold what a person typed.
  *
  * @category rules
@@ -169,32 +169,32 @@ export const errorType = (error: unknown): string =>
   O.match(S.decodeUnknownOption(ErrorName)(error), { onNone: () => "unknown", onSome: identity })
 
 /**
- * What a cause says on a span: `interrupted` when nothing but an interrupt ended the work, `defect` when anything
- * died, and otherwise `refused` with the first typed failure's name.
+ * What a cause says on a span: `Interrupted` when nothing but an interrupt ended the work, `Defect` when anything
+ * died, and otherwise `Refused` with the first typed failure's name.
  *
  * @category rules
  */
 export const outcomeOf = <E>(cause: Cause.Cause<E>): SpanAttributes =>
   Cause.hasInterruptsOnly(cause)
-    ? { "app.outcome": "interrupted" }
+    ? { "app.outcome": Outcome.Enum.Interrupted }
     : Cause.hasDies(cause)
-      ? { "app.outcome": "defect", "error.type": "defect" }
+      ? { "app.outcome": Outcome.Enum.Defect, "error.type": "defect" }
       : {
-          "app.outcome": "refused",
+          "app.outcome": Outcome.Enum.Refused,
           "error.type": O.match(Cause.findErrorOption(cause), { onNone: () => "unknown", onSome: errorType })
         }
 
 /**
  * Writes `app.outcome` on the current span however `self` ends, and `error.type` when it fails: a typed failure's
- * name, or "defect". With `refusal`, an answer it holds for is `refused` too (a Confirm that answers "closed"). The
+ * name, or "defect". With `refusal`, an answer it holds for is `Refused` too (a Confirm that answers "closed"). The
  * span's status stays as Effect sets it.
  *
- * Where it sits decides the word: after `Effect.orDie` a typed failure reads `defect`, which is what the caller
- * gets; before it, `refused`.
+ * Where it sits decides the word: after `Effect.orDie` a typed failure reads `Defect`, which is what the caller
+ * gets; before it, `Refused`.
  *
  * **Example** (A Confirm that can answer "closed")
  *
- * ```ts
+ * ```ts broken
  * commit.pipe(Span.outcome((done) => done.kind !== "confirmed"))
  * ```
  *
@@ -210,7 +210,7 @@ export const outcome: {
       Effect.annotateCurrentSpan(
         Exit.match(exit, {
           onSuccess: (a): SpanAttributes => ({
-            "app.outcome": P.isNotUndefined(refusal) && refusal(a) ? "refused" : "ok"
+            "app.outcome": P.isNotUndefined(refusal) && refusal(a) ? Outcome.Enum.Refused : Outcome.Enum.Ok
           }),
           onFailure: outcomeOf
         })

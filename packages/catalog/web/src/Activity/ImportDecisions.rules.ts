@@ -11,17 +11,18 @@ import * as O from "effect/Option"
 import { Change, changeConfidence, changeSource } from "@inventory/catalog-contract/Import/values/Change.value"
 import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 
-import { importWords } from "../internal/format.tsx"
-import { importDecisionSourceWords } from "./ImportDecisions.data.ts"
+import { importWords } from "../Import/ImportWords.data.ts"
+import { importConfidenceWords, importDecisionSourceWords } from "./ImportDecisions.data.ts"
 
 /** Who proposed the value: a rule, the model or a person. */
 export const proposedBy = (record: ChangeRecord): string => importDecisionSourceWords[changeSource(record.change)]
 
 /** Who decided the value: the rule that applied it, else the member's name, or the words that say none was recorded. */
 export const decidedBy = (record: ChangeRecord): string =>
-  Change.guards.appliedByRule(record.change)
+  Change.guards.AppliedByRule(record.change)
     ? "Rule"
     : O.match(record.decidedByName, { onNone: () => importWords.notRecorded, onSome: (name) => name })
 
 /** How sure the proposal's source was, when the value came from a proposal. */
-export const confidenceOf = (record: ChangeRecord): O.Option<string> => changeConfidence(record.change)
+export const confidenceOf = (record: ChangeRecord): O.Option<string> =>
+  O.map(changeConfidence(record.change), (confidence) => importConfidenceWords[confidence])

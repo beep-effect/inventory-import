@@ -56,10 +56,10 @@ number: the rework rate and the red-`main` rate by model and effort, each with w
 
 ## Acceptance
 
-- [ ] Step 1: `bun run beep agents outcomes` walks first-parent `main` from the last recorded commit and writes a
+- [x] Step 1: `bun run beep agents outcomes` walks first-parent `main` from the last recorded commit and writes a
       merge, its pull request and its check runs for each; run twice in a row, the second run writes nothing new
       and says so; a merge whose checks it cannot read is written as "unknown", not as passed.
-- [ ] Step 2: a kinds file (to be made) declares exploration, goal and step; the reader fills a unit of work for
+- [x] Step 2: a kinds file (to be made) declares exploration, goal and step; the reader fills a unit of work for
       every goal and every step of `goals/*/PLAN.md`, each with the identifier `bun run beep docs graph` gives
       (`goals/forms`, `goals/forms#7`), and a merge is tied to the units it touched.
 - [ ] Step 3: each merge carries a rework mark by blame within 30 days, a rewrite by a later step of the same goal
@@ -83,16 +83,14 @@ From the brief's Deferred, each asked when its step is reached:
 - Whether the quality loop writes its rounds where they last, so a review finding can be an outcome: asked once
   step 5 has printed its number, before step 6 starts.
 
-Not in the brief's Deferred: where the sweep's schedule runs (a machine's timer, or a workflow holding its own
-ingest token, which is a secret in a public repository's settings). Report 03 leaves it undecided; step 1 asks it.
-
 ## Decisions
 
 All in [the packet's decisions](../../explorations/agent-metrics/decisions/), one file each. This goal stands on:
 
+- [The rebuild machine runs the outcome sweep](../../explorations/agent-metrics/decisions/2026-12-03-the-rebuild-machine-runs-the-outcome-sweep.md): an hourly machine timer resumes from the recorded checkpoint.
 - [The brief matches](../../explorations/agent-metrics/decisions/2026-12-03-the-brief-matches.md): signed as
   written, goals seeded only.
-- [Four goals in order](../../explorations/agent-metrics/decisions/2026-12-03-four-goals-in-order.md): this is the
+- [Four goals in order](../../explorations/agent-metrics/decisions/2026-12-03-agent-metrics-four-goals-in-order.md): this is the
   second, after `agent-record`.
 - [Held up is rework within thirty days](../../explorations/agent-metrics/decisions/2026-12-03-held-up-is-rework-within-thirty-days.md):
   rework by blame, red `main`, reverts.
@@ -112,3 +110,5 @@ All in [the packet's decisions](../../explorations/agent-metrics/decisions/), on
   fields; unrecorded means unknown.
 
 A step that meets a new question writes it there.
+
+Opened from [the packet brief](../../explorations/agent-metrics/BRIEF.md). The merge sweep, the rework rule, units of work, the session-to-merge link and the first number. Waits on: `agent-record` 5.

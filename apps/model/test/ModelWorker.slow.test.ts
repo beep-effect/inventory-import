@@ -1,4 +1,3 @@
-/** HTTP requests through the model Worker with a real site-issued session cookie. */
 import { describe, expect, it } from "@effect/vitest"
 import { assertFailure, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
@@ -12,12 +11,12 @@ import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import type * as Domain from "@alchemy.run/domain"
 import type { CommandIdReused } from "@alchemy.run/domain/Command"
 
-import { signInSentence } from "@inventory/access-domain/Session/Session.rules"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+/** HTTP requests through the model Worker with a real site-issued session cookie. */
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
@@ -77,7 +76,7 @@ describe("the model's Worker", () => {
             Effect.provideService(HttpClient.HttpClient, client)
           )
           const taken = yield* server.TakeCall(
-            TakeCall.make({ organizationId: dana.organizationId, purpose: "view" }),
+            TakeCall.make({ organizationId: dana.organizationId, purpose: "View" }),
             withCookie
           )
           const read = yield* member.AllowanceToday.get(dana.organizationId, { ...withCookie, atLeast: [taken] })
@@ -110,11 +109,11 @@ describe("the model's Worker", () => {
           )
           // The test session's header names Dana, and the Worker's own session reads no header for who acts.
           const take = yield* server
-            .TakeCall(TakeCall.make({ organizationId: dana.organizationId, purpose: "view" }), as(ana))
+            .TakeCall(TakeCall.make({ organizationId: dana.organizationId, purpose: "View" }), as(ana))
             .pipe(Effect.result)
           assertTrue(Result.isFailure(take))
           expect(take.failure).toBeInstanceOf(NotSignedIn)
-          expect(take.failure).toMatchObject({ reason: signInSentence })
+          expect(take.failure).toMatchObject({ detail: AccessReason.cases.SignIn.make({}) })
           const read = yield* member.AllowanceToday.get(dana.organizationId, {
             headers,
             atLeast: []
@@ -148,11 +147,11 @@ describe("the model's Worker", () => {
             Effect.provideService(HttpClient.HttpClient, client)
           )
           const check = yield* server
-            .TakeCall(TakeCall.make({ organizationId: vic.organizationId, purpose: "check" }), withCookie)
+            .TakeCall(TakeCall.make({ organizationId: vic.organizationId, purpose: "Check" }), withCookie)
             .pipe(Effect.result)
           assertFailure(check, NotPermitted.make({ required: "editor" }))
           const taken = yield* server.TakeCall(
-            TakeCall.make({ organizationId: vic.organizationId, purpose: "view" }),
+            TakeCall.make({ organizationId: vic.organizationId, purpose: "View" }),
             withCookie
           )
           // Only the assistant's call is counted: the refused check took nothing.
@@ -194,8 +193,8 @@ describe("the model's Worker", () => {
           assertFailure(
             refused,
             NotSignedIn.make({
-              reason: "This page was opened for somebody else than is signed in now. Load the page again.",
-              cause: "another member"
+              detail: AccessReason.cases.AnotherMember.make({}),
+              cause: "AnotherMember"
             })
           )
           const read = yield* member.ImportStatus.get(input.importId, {

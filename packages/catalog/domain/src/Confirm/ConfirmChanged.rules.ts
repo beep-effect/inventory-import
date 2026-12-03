@@ -13,14 +13,12 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 
+import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 
 import { ReviewedRow } from "../Review/Review.rules.ts"
-import { plural } from "../Words.rules.ts"
-
-/** An item as a person finds it on the Items page: its SKU, and its name in brackets. */
-const named = (item: ItemFields): string => `${item.sku} (${item.name})`
 
 /**
  * The refusal's sentence, or none when the confirm would replace no stored item (the import's own refusal says it
@@ -32,10 +30,10 @@ const named = (item: ItemFields): string => `${item.sku} (${item.name})`
  * itemsChangedReason({ rows, storedItems })
  * // O.some("SHH-9574 (Oak Foam Insert) changed since this review, so nothing was changed. Look at it again before you confirm.")
  */
-export const itemsChangedReason = (input: {
+export const itemsChangedFailure = (input: {
   readonly rows: ReadonlyArray<ReviewedRow>
   readonly storedItems: ReadonlyArray<ItemFields>
-}): O.Option<string> => {
+}): O.Option<Extract<ReviewFailure, { readonly _tag: "ChangedItem" | "ChangedCompared" | "ChangedReplacement" }>> => {
   const stored = HashMap.fromIterable(A.map(input.storedItems, (item) => Tuple.make(skuKey(item), item)))
   const storedOf = (row: ReviewedRow): O.Option<ItemFields> =>
     O.flatMap(row.comparedSku, (key) => HashMap.get(stored, key))
@@ -47,7 +45,7 @@ export const itemsChangedReason = (input: {
         A.map(
           A.filter(
             input.rows,
-            (row) => row.update || ReviewedRow.guards.already(row) || ReviewedRow.guards.decision(row)
+            (row) => row.update || ReviewedRow.guards.Already(row) || ReviewedRow.guards.Decision(row)
           ),
           storedOf
         )
@@ -68,15 +66,15 @@ export const itemsChangedReason = (input: {
   return O.map(A.head(replaced), (first) => {
     // The only stored item the screen was shown a comparison with: it is the one that changed.
     if (replaced.length === 1 && compared.length === 1) {
-      return `${named(first)} changed since this review, so nothing was changed. Look at it again before you confirm.`
+      return ReviewFailure.cases.ChangedItem.make({ sku: first.sku, name: first.name })
     }
     const others = replaced.length - 1
-    const more = others === 0 ? "" : ` and ${plural(others, "other", "others")}`
-    // Compared with more items than it replaces, the one that changed may be one it only compares with.
-    const which =
-      compared.length > replaced.length
-        ? "An item this import would replace, or one it compares with,"
-        : "An item this import would replace"
-    return `${which} changed since this review, so nothing was changed. Look again at ${named(first)}${more} before you confirm.`
+    const form =
+      compared.length > replaced.length ? ReviewFailure.cases.ChangedCompared : ReviewFailure.cases.ChangedReplacement
+    return form.make({ sku: first.sku, name: first.name, others })
   })
 }
+
+/** The same refusal said for today's review screen. */
+export const itemsChangedReason = (input: Parameters<typeof itemsChangedFailure>[0]): O.Option<string> =>
+  O.map(itemsChangedFailure(input), englishFailure)

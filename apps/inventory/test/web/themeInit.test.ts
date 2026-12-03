@@ -15,7 +15,11 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
+import { Shipped, readerTags } from "@beep/locale/LocaleTag"
+
 import { StorageTwin } from "@inventory/ui/StorageTwin"
+
+import page from "../../index.html?raw"
 
 // The script as the page loads it, run again each time its module is loaded afresh.
 const script = import.meta.glob("../../public/theme-init.js")
@@ -29,10 +33,17 @@ const browserWith = (input: { readonly kept: Record<string, string>; readonly de
     addEventListener: () => undefined,
     removeEventListener: () => undefined
   })
+  vi.stubGlobal("navigator", { languages: [readerTags.mexicanSpanish, readerTags.english] })
   vi.stubGlobal("localStorage", localStorage)
   vi.stubGlobal("matchMedia", matchMedia)
   vi.stubGlobal("window", { localStorage, matchMedia })
-  vi.stubGlobal("document", { documentElement: { classList: { add: (name: string) => classes.push(name) } } })
+  vi.stubGlobal("document", {
+    documentElement: {
+      lang: readerTags.english,
+      dataset: { readerLanguages: A.join(Shipped.literals, " ") },
+      classList: { add: (name: string) => classes.push(name) }
+    }
+  })
   return classes
 }
 
@@ -40,6 +51,7 @@ const browserWith = (input: { readonly kept: Record<string, string>; readonly de
 const paintedBy = Effect.fnUntraced(function* (input: {
   readonly kept: Record<string, string>
   readonly deviceDark: boolean
+  // literal-case: the theme classes written on the document.
 }): Effect.fn.Return<"dark" | "light"> {
   const classes = browserWith(input)
   vi.resetModules()
@@ -49,10 +61,11 @@ const paintedBy = Effect.fnUntraced(function* (input: {
   return A.contains(classes, "dark") ? "dark" : "light"
 })
 
-/** The theme the kit shows, in a browser that keeps `kept`. */
+/** The theme the kit shows, in a browser that keeps `kept`, as the class it puts on <html>. */
 const shownBy = Effect.fnUntraced(function* (input: {
   readonly kept: Record<string, string>
   readonly deviceDark: boolean
+  // literal-case: the theme classes written on the document.
 }): Effect.fn.Return<"dark" | "light"> {
   browserWith(input)
   vi.resetModules()
@@ -60,21 +73,41 @@ const shownBy = Effect.fnUntraced(function* (input: {
   const registry = AtomRegistry.make()
   const shown = registry.get(resolvedTheme)
   registry.dispose()
-  return shown
+  return shown === "Dark" ? "dark" : "light"
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it.live.each([
+  [readerTags.spanish, readerTags.spanish],
+  [readerTags.preview, readerTags.mexicanSpanish]
+] as const)(
+  "paints the hint %s as %s before the bundle",
+  Effect.fnUntraced(function* ([hint, expected]): Effect.fn.Return<void> {
+    yield* paintedBy({ kept: { "reader-language": hint }, deviceDark: false })
+    expect(document.documentElement.lang).toBe(expected)
+  })
+)
+
+it("publishes the shipped languages for the pre-paint script", () => {
+  expect(page).toContain(`data-reader-languages="${A.join(Shipped.literals, " ")}"`)
+})
+
 const stored = [
+  ["Dark", false, "dark"],
+  ["Dark", true, "dark"],
+  ["Light", true, "light"],
+  ["System", true, "dark"],
+  ["System", false, "light"],
   ["dark", false, "dark"],
   ["dark", true, "dark"],
   ["light", true, "light"],
   ["system", true, "dark"],
   ["system", false, "light"],
-  ['"dark"', true, "light"],
-  ["Dark", true, "light"],
+  ['"Dark"', true, "light"],
+  ["DARK", true, "light"],
   ["", true, "light"]
 ] as const
 
@@ -93,7 +126,7 @@ describe("the theme kept under theme in localStorage", () => {
   it.live(
     "is light for both when nothing is kept under that key, whatever is kept under another",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const kept = { "inventory:theme": "dark", Theme: "dark" }
+      const kept = { "inventory:theme": "Dark", Theme: "Dark" }
       expect([yield* paintedBy({ kept, deviceDark: true }), yield* shownBy({ kept, deviceDark: true })]).toEqual([
         "light",
         "light"

@@ -2,7 +2,6 @@
 type: Research
 title: "The rest of the field: agent formats, TypeScript content tools, conventions, the W3C standards and the RDF libraries"
 description: "The candidates beyond OKF, Vault-LD and DOT-LD scored on the four things the standard must give, with what OKF 0.3 changes for our bundles, which published property fits each kind of link, and which RDF libraries run under bun; seven researchers, each checked by two sceptics, on 2026-12-03."
-from: explorations/knowledge-format
 ---
 
 # The rest of the field

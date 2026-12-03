@@ -78,7 +78,7 @@ export declare namespace UnknownStage {
 /**
  * What kind of stage a name is, when it is one.
  *
- * @example kindOf("pr-42") // Result.succeed("preview")
+ * @example kindOf("pr-42") // Result.succeed("Preview")
  * @example kindOf("live_ben") // Result.fail(UnknownStage)
  */
 export const kindOf = (stage: string): Result.Result<StageKind, UnknownStage> =>
@@ -96,11 +96,11 @@ export const kindOf = (stage: string): Result.Result<StageKind, UnknownStage> =>
 export const planFor = (stage: string): Result.Result<StagePlan, UnknownStage> =>
   Result.map(kindOf(stage), (kind): StagePlan =>
     StageKind.match(kind, {
-      production: () => ProductionPlan.make({}),
-      preview: () => PreviewPlan.make({ stage }),
-      staging: () => StagingPlan.make({}),
-      test: () => TestPlan.make({ stage }),
-      personal: () => PersonalPlan.make({ stage })
+      Production: () => ProductionPlan.make({}),
+      Preview: () => PreviewPlan.make({ stage }),
+      Staging: () => StagingPlan.make({}),
+      Test: () => TestPlan.make({ stage }),
+      Personal: () => PersonalPlan.make({ stage })
     })
   )
 
@@ -124,6 +124,7 @@ export const anyPreviewStage = "pr-<number>"
  *
  * @category schemas
  */
+// literal-case: the shared preview stage name used to report deploy settings
 export const EveryPreview = S.Literal(anyPreviewStage).pipe(
   $I.annoteSchema("EveryPreview", {
     description: "Every preview, as the repository's stack writes their shared settings"
@@ -143,6 +144,7 @@ export type EveryPreview = typeof EveryPreview.Type
  * @category models
  */
 export declare namespace EveryPreview {
+  // literal-case: the shared preview stage name used to report deploy settings
   export type Encoded = "pr-<number>"
 }
 
@@ -262,7 +264,7 @@ export const localSettingNames = [
  * Alchemy's one dev registry for the whole machine (`~/.local/state/alchemy/registry`), and the newest Worker of a
  * name takes it over. So a linked worktree (`linkedWorktree`, its folder's absolute path) adds a mark of its own: two
  * checkouts never share a name, and one checkout's site never sends its calls to another checkout's model, which
- * would read another database and another secret and refuse every call "no session". The primary clone keeps the
+ * would read another database and another secret and refuse every call "NoSession". The primary clone keeps the
  * plain name, so the data its earlier starts kept is found again.
  *
  * @example localWorkerName({ stage: "dev_ada", worker: "model", linkedWorktree: O.none() }) // "inventory-model-dev-ada"
@@ -333,7 +335,7 @@ export const givenSignUpList = <List>(given: O.Option<List>): Result.Result<List
  *
  * @category schemas
  */
-export const AccessRefusal = LiteralKit(["unset", "unreadable"]).pipe(
+export const AccessRefusal = LiteralKit(["Unset", "Unreadable"]).pipe(
   $I.annoteSchema("AccessRefusal", { description: "Why a preview has no readable list of who may open it" })
 )
 
@@ -350,7 +352,7 @@ export type AccessRefusal = typeof AccessRefusal.Type
  * @category models
  */
 export declare namespace AccessRefusal {
-  export type Encoded = "unset" | "unreadable"
+  export type Encoded = "Unset" | "Unreadable"
 }
 
 /**
@@ -376,8 +378,8 @@ export class MissingPreviewAccess extends S.TaggedError<MissingPreviewAccess, { 
 ) {
   override get message(): string {
     const what = AccessRefusal.match(this.reason, {
-      unset: () => `${this.variable} is not set`,
-      unreadable: () => `${this.variable} is not a list of emails separated by commas`
+      Unset: () => `${this.variable} is not set`,
+      Unreadable: () => `${this.variable} is not a list of emails separated by commas`
     })
     return (
       `Stage "${this.stage}" has no list of who may open it: ${what}, so the preview would answer anyone. Make a ` +
@@ -407,7 +409,7 @@ export declare namespace MissingPreviewAccess {
  * list it was given, or the reason the deploy stops. The message never repeats what was given.
  *
  * @example
- * accessEmailsFor({ stage: "pr-42", source: { from: "environment", variable: "PREVIEW_ACCESS" }, given: O.none() })
+ * accessEmailsFor({ stage: "pr-42", source: { from: "Environment", variable: "PREVIEW_ACCESS" }, given: O.none() })
  * // Failure(MissingPreviewAccess): "... PREVIEW_ACCESS is not set ..."
  *
  * @category rules
@@ -418,13 +420,13 @@ export const accessEmailsFor = (input: {
   readonly given: O.Option<string>
 }): Result.Result<O.Option<AccessEmails>, MissingPreviewAccess> =>
   PlanSource.match(input.source, {
-    nowhere: (): Result.Result<O.Option<AccessEmails>, MissingPreviewAccess> => Result.succeed(O.none()),
-    environment: ({ variable }) => {
+    Nowhere: (): Result.Result<O.Option<AccessEmails>, MissingPreviewAccess> => Result.succeed(O.none()),
+    Environment: ({ variable }) => {
       const stoppedError = (reason: AccessRefusal) =>
         MissingPreviewAccess.make({ stage: input.stage, variable, reason })
-      return Result.fromOption(input.given, () => stoppedError("unset")).pipe(
+      return Result.fromOption(input.given, () => stoppedError("Unset")).pipe(
         Result.flatMap((text) =>
-          Result.fromOption(S.decodeOption(AccessEmails)(text), () => stoppedError("unreadable"))
+          Result.fromOption(S.decodeOption(AccessEmails)(text), () => stoppedError("Unreadable"))
         ),
         Result.map(O.some)
       )
@@ -446,7 +448,7 @@ export const givenPreviewAccess = (
   O.match(given, {
     onNone: () =>
       Result.fail(
-        MissingPreviewAccess.make({ stage: anyPreviewStage, variable: previewAccessVariable, reason: "unset" })
+        MissingPreviewAccess.make({ stage: anyPreviewStage, variable: previewAccessVariable, reason: "Unset" })
       ),
     onSome: (value) =>
       Result.map(
@@ -480,7 +482,7 @@ export class UnreadableCollector extends S.TaggedError<UnreadableCollector, { re
   override get message(): string {
     return (
       `Stage "${this.stage}" names a telemetry collector that cannot be used: ${this.variable} is not an https ` +
-      `address without a query (for example https://otel.example.com/otlp). Correct the variable in the stage's ` +
+      `address without a query or sign-in details (for example https://otel.example.com/otlp). Correct the variable in the stage's ` +
       `environment, or remove it to send nothing.`
     )
   }
@@ -527,8 +529,8 @@ export const telemetryFor = <Secret>(input: {
   UnreadableCollector
 > =>
   TelemetrySource.match(input.source, {
-    nowhere: () => Result.succeed(O.none()),
-    collector: ({ address: variable }) =>
+    Nowhere: () => Result.succeed(O.none()),
+    Collector: ({ address: variable }) =>
       O.match(input.address, {
         onNone: () => Result.succeed(O.none()),
         onSome: (given) =>
@@ -688,8 +690,8 @@ export const modelKeyFor = <Key>(input: {
   readonly withoutOnPurpose: boolean
 }): Result.Result<O.Option<Key>, MissingModelKey> =>
   PlanSource.match(input.source, {
-    nowhere: (): Result.Result<O.Option<Key>, MissingModelKey> => Result.succeed(O.none()),
-    environment: ({ variable }) =>
+    Nowhere: (): Result.Result<O.Option<Key>, MissingModelKey> => Result.succeed(O.none()),
+    Environment: ({ variable }) =>
       O.isSome(input.key) || input.withoutOnPurpose
         ? Result.succeed(input.key)
         : Result.fail(MissingModelKey.make({ stage: input.stage, variable }))

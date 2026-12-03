@@ -27,12 +27,12 @@ const baseOf = (file: string): string => O.getOrElse(A.last(Str.split("/")(file)
  * of written-out Encoded types or a lock of a model; a root registry is the root's `package.json`, a `turbo.json`, the
  * root's `tsconfig.base.json` or the defaults law's baseline; anything else is source.
  *
- * @example kindOf("explorations/ideal-architecture/DECISIONS.md") // "log"
- * @example kindOf("packages/catalog/domain/ledgers/waits.json") // "generated"
+ * @example kindOf("explorations/ideal-architecture/DECISIONS.md") // "Log"
+ * @example kindOf("packages/catalog/domain/ledgers/waits.json") // "Generated"
  */
 export const kindOf = (file: string): ConflictKind => {
   const base = baseOf(file)
-  if (base === "DECISIONS.md" || base === "VERDICTS.md") return "log"
+  if (base === "DECISIONS.md" || base === "VERDICTS.md") return "Log"
   if (
     file === "CLAUDE.md" ||
     base === "PLAN.md" ||
@@ -40,22 +40,22 @@ export const kindOf = (file: string): ConflictKind => {
     base === "README.md" ||
     (Str.startsWith("docs/")(file) && Str.endsWith(".md")(file))
   )
-    return "status"
+    return "Status"
   if (/(^|\/)ledgers\/[^/]+\.json$/.test(file) || base === "Encoded.types.test.ts" || Str.endsWith(".lock.json")(base))
-    return "generated"
+    return "Generated"
   if (
     file === "package.json" ||
     base === "turbo.json" ||
     file === "tsconfig.base.json" ||
     file === "defaults-baseline.json"
   )
-    return "registry"
-  return "source"
+    return "Registry"
+  return "Source"
 }
 
 /** Whether a merge conflicted in bookkeeping only: at least one file, and none of them source. */
 export const bookkeepingOnly = (merge: ReplayedMerge): boolean =>
-  A.isReadonlyArrayNonEmpty(merge.files) && A.every(merge.files, (file) => kindOf(file) !== "source")
+  A.isReadonlyArrayNonEmpty(merge.files) && A.every(merge.files, (file) => kindOf(file) !== "Source")
 
 /** How many times each value is in `values`, the most first, then by name. */
 const counted = (values: ReadonlyArray<string>): ReadonlyArray<readonly [string, number]> =>

@@ -5,6 +5,7 @@
  */
 
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -18,8 +19,8 @@ import type { DisplayName } from "@inventory/kernel/Text"
  */
 export const noAccount = (email: AccountEmail): AddPersonProblem =>
   AddPersonProblem.make({
-    kind: "noAccount",
-    problem: `Nobody has signed up with ${email} yet.`,
+    kind: "NoAccount",
+    problem: Redacted.make(`Nobody has signed up with ${Redacted.value(email)} yet.`),
     todo: "Ask them to create an account, then add them here."
   })
 
@@ -34,11 +35,13 @@ export const alreadyMember = (found: {
   readonly organization: DisplayName
 }): AddPersonProblem =>
   AddPersonProblem.make({
-    kind: "alreadyMember",
-    problem: O.match(found.existing, {
-      onNone: () => `${found.name} is already in ${found.organization}.`,
-      onSome: (person) =>
-        `${found.name} is already in ${found.organization} as ${person.role === "viewer" ? "a" : "an"} ${person.role}.`
-    }),
+    kind: "AlreadyMember",
+    problem: Redacted.make(
+      O.match(found.existing, {
+        onNone: () => `${found.name} is already in ${found.organization}.`,
+        onSome: (person) =>
+          `${found.name} is already in ${found.organization} as ${person.role === "viewer" ? "a" : "an"} ${person.role}.`
+      })
+    ),
     todo: "Change their role in the list instead."
   })

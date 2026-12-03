@@ -9,15 +9,12 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -31,12 +28,7 @@ import {
   suggestionFromStored,
   suggestionToStored
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
-import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import type { SuggestionStoreShape } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
@@ -44,35 +36,12 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import { auditLine } from "./internal/auditLine.ts"
 import { storageRefused } from "./internal/storage.ts"
+import { suggestionRows } from "./internal/storedSuggestion.ts"
 import { wholeSuggestion } from "./internal/suggestionRows.ts"
-
-// A suggestion as its table's columns hold it; `SuggestionColumns` reads it and writes it.
-const noRowId = "" as const
-class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: SuggestionId,
-    kind: SuggestionKind,
-    rowId: S.Union([RowId, S.Literal("")]).pipe(
-      S.decodeTo(RowId.pipe(S.toType, S.Option), {
-        decode: SchemaGetter.transform((id) => (Str.isEmpty(id) ? O.none() : O.some(id))),
-        encode: SchemaGetter.transform(O.match({ onNone: () => noRowId, onSome: identity }))
-      })
-    ),
-    rowNumber: S.OptionFromNullOr(S.Int),
-    field: Field,
-    from: S.String,
-    to: S.String,
-    column: S.OptionFromNullOr(S.Int),
-    by: SuggestionByKind,
-    model: S.OptionFromNullOr(S.String),
-    confidence: Suggestion.cases.column.fields.confidence,
-    basis: S.String
-  }).annotate({ description: "A suggestion as its table holds it: the row id is empty, not null, for a column" })
-) {}
 
 // A suggestion through its table's columns, by the contract's two mappers: a row that says no whole suggestion (a
 // column one with no position, a row's with no row) is no suggestion, and the read below never selects one.
-const SuggestionColumns = Stored.pipe(
+const SuggestionColumns = suggestionRows.selected.pipe(
   S.decodeTo(
     S.toType(Suggestion),
     SchemaTransformation.transformEffect({
@@ -82,7 +51,7 @@ const SuggestionColumns = Stored.pipe(
             () => new SchemaIssue.InvalidValue({ message: "The stored row says no whole suggestion" }, O.some(row))
           )
         ),
-      encode: (suggestion) => Effect.succeed(Stored.make(suggestionToStored(suggestion)))
+      encode: (suggestion) => Effect.succeed(suggestionRows.selected.make(suggestionToStored(suggestion)))
     })
   ),
   S.annotate({
@@ -102,7 +71,7 @@ export const SuggestionStoreD1 = Layer.effect(
     // Each row read on its own (`suggestionFromStored`): one that says no whole suggestion is left out, never the list.
     const findAll = SqlSchema.findAll({
       Request: S.Struct({ org: OrganizationId, id: S.String }),
-      Result: Stored,
+      Result: suggestionRows.selected,
       execute: (r) => sql`SELECT id,
                                  kind,
                                  rowId,
@@ -151,7 +120,7 @@ export const SuggestionStoreD1 = Layer.effect(
                                  ${r.row.basis},
                                  ${r.actor},
                                  ${r.at} WHERE EXISTS (SELECT 1 FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.importId}
-                              AND status = 'open')
+                              AND status = 'Open')
                           ON CONFLICT (organizationId, importId, rowId, field) DO NOTHING RETURNING id`
     })
 
@@ -165,7 +134,7 @@ export const SuggestionStoreD1 = Layer.effect(
           const rows = yield* findAll({ org: organizationId, id: self })
           return A.getSomes(A.map(rows, suggestionFromStored))
         },
-        storageRefused({ step: "Suggestions.list", during: "read" })
+        storageRefused({ step: "Suggestions.list", during: "Read" })
       )
     )
 
@@ -191,7 +160,7 @@ export const SuggestionStoreD1 = Layer.effect(
         )
         return A.filter(write.suggestions, (suggestion) => HashSet.has(written, suggestion.id))
       },
-      storageRefused({ step: "Suggestions.store", during: "write" })
+      storageRefused({ step: "Suggestions.store", during: "Write" })
     )
 
     return SuggestionStore.of({

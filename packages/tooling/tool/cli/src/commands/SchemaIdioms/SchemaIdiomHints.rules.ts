@@ -15,7 +15,7 @@
  * optional wrappers, `.check` / `.annotate` / `.annotateKey`, or a `.pipe`
  * whose every argument is a type-preserving combinator (`S.check`,
  * `S.brand`, `S.annotate`, `S.annotateKey`, the constructor and decoding
- * defaults, an optional wrapper, or an `annoteSchema` / `annote` call on a
+ * defaults, an optional wrapper, or an `annotate`, `annoteSchema` or `annote` call on a
  * `$`-prefixed identity composer such as `$I`). It may name a top-level
  * `const` once (one hop; an imported identifier is not followed). Anything
  * else, a conversion or collection combinator included, is not a primitive
@@ -59,6 +59,7 @@ import type {
 import { Visitor } from "oxc-parser"
 
 import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
+import { syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
 import type { SchemaIdiomHintInput, SchemaIdiomTell, SchemaPrimitiveHead } from "./SchemaIdiomHints.schema.ts"
 import { HintablePath, SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
 import { SCHEMA_IDIOM_TELLS, SCHEMA_PRIMITIVE_HEADS } from "./SchemaIdiomTells.data.ts"
@@ -94,7 +95,7 @@ const PIPE_PRESERVING = HashSet.make(
 
 const METHOD_PRESERVING = HashSet.make("check", "annotate", "annotateKey")
 
-const ANNOTATION_HELPERS = HashSet.make("annoteSchema", "annote")
+const ANNOTATION_HELPERS = HashSet.make("annoteSchema", "annote", "annotate")
 
 const DIRECT_CONTAINERS: HashMap.HashMap<string, number> = HashMap.make(["Struct", 0], ["TaggedStruct", 1])
 
@@ -170,7 +171,7 @@ const isAlias: {
   (expression: Expression, scope: ScanScope): boolean
 } = dual(2, (expression: Expression, scope: ScanScope): boolean => {
   const node = unwrap(expression)
-  return node.type === "Identifier" && HashSet.has(scope.aliases, node.name)
+  return node.type === syntaxNodeTypes.Identifier && HashSet.has(scope.aliases, node.name)
 })
 
 const isIdentityComposer: {
@@ -178,12 +179,16 @@ const isIdentityComposer: {
   (expression: Expression, scope: ScanScope): boolean
 } = dual(2, (expression: Expression, scope: ScanScope): boolean => {
   const node = unwrap(expression)
-  return node.type === "Identifier" && Str.startsWith(IDENTITY_COMPOSER_PREFIX)(node.name) && scope.boundOnce(node.name)
+  return (
+    node.type === syntaxNodeTypes.Identifier &&
+    Str.startsWith(IDENTITY_COMPOSER_PREFIX)(node.name) &&
+    scope.boundOnce(node.name)
+  )
 })
 
 const calleeMember = (call: CallExpression): O.Option<readonly [object: Expression, name: string]> => {
   const callee = unwrap(call.callee)
-  return callee.type === "MemberExpression" && !callee.computed && callee.property.type === "Identifier"
+  return callee.type === "MemberExpression" && !callee.computed && callee.property.type === syntaxNodeTypes.Identifier
     ? O.some([callee.object, callee.property.name])
     : O.none()
 }
@@ -195,7 +200,7 @@ const aliasMember: {
   const node = unwrap(expression)
   return node.type === "MemberExpression" &&
     !node.computed &&
-    node.property.type === "Identifier" &&
+    node.property.type === syntaxNodeTypes.Identifier &&
     isAlias(node.object, scope)
     ? O.some(node.property.name)
     : O.none()
@@ -227,6 +232,16 @@ const methodPreserves: {
   name === "pipe" ? A.every(args, preservesType(scope)) : HashSet.has(METHOD_PRESERVING, name)
 )
 
+const annotatedSubject: {
+  (scope: ScanScope): (call: CallExpression) => O.Option<Expression>
+  (call: CallExpression, scope: ScanScope): O.Option<Expression>
+} = dual(2, (call: CallExpression, scope: ScanScope): O.Option<Expression> =>
+  call.arguments.length === 3 &&
+  O.exists(calleeMember(call), ([object, name]) => name === "annotate" && isIdentityComposer(object, scope))
+    ? O.flatMap(A.head(call.arguments), argumentExpression)
+    : O.none()
+)
+
 const primitiveOf: {
   (scope: ScanScope, hop: boolean): (expression: Expression) => O.Option<Primitive>
   (expression: Expression, scope: ScanScope, hop: boolean): O.Option<Primitive>
@@ -247,8 +262,10 @@ const primitiveOf: {
           O.flatMap((name) => HashMap.get(PRIMITIVE_HEADS, name)),
           O.map((head): Primitive => ({ head, via: O.none() }))
         ),
-      CallExpression: (node) =>
-        O.flatMap(calleeMember(node), ([object, name]) =>
+      CallExpression: (node) => {
+        const subject = annotatedSubject(node, scope)
+        if (O.isSome(subject)) return primitiveOf(subject.value, scope, hop)
+        return O.flatMap(calleeMember(node), ([object, name]) =>
           isAlias(object, scope)
             ? HashSet.has(OPTIONAL_WRAPPERS, name) && A.length(node.arguments) === 1
               ? pipe(
@@ -261,6 +278,7 @@ const primitiveOf: {
               ? primitiveOf(object, scope, hop)
               : O.none()
         )
+      }
     }),
     Match.orElse(() => O.none())
   )(unwrap(expression))
@@ -286,7 +304,7 @@ const fieldsOf: {
 })
 
 const isFieldProperty = (property: ObjectExpression["properties"][number]): property is ObjectProperty =>
-  property.type === "Property" && property.kind === "init" && !property.method && !property.computed
+  property.type === syntaxNodeTypes.Property && property.kind === "init" && !property.method && !property.computed
 
 const boundNames = (node: BindingNode | null): ReadonlyArray<string> =>
   P.isNull(node)
@@ -330,6 +348,7 @@ const schemaAliases = (program: Program): ReadonlyArray<string> =>
 type ConstDefinition = readonly [name: string, init: Expression]
 
 /** A declaration's kind that is `const`, the one the hints read. */
+// literal-case: ESTree's VariableDeclaration kind
 const isConstKind = S.is(S.Literal("const"))
 
 const declaredConsts = (statement: Statement): ReadonlyArray<ConstDefinition> => {
@@ -337,7 +356,9 @@ const declaredConsts = (statement: Statement): ReadonlyArray<ConstDefinition> =>
   return A.flatMap(A.fromOption(declaration), (node): ReadonlyArray<ConstDefinition> => {
     if (node.type !== "VariableDeclaration" || !isConstKind(node.kind)) return A.empty()
     return A.flatMap(node.declarations, ({ id, init }): ReadonlyArray<ConstDefinition> =>
-      id.type === "Identifier" ? A.map(A.fromNullishOr(init), (value): ConstDefinition => [id.name, value]) : A.empty()
+      id.type === syntaxNodeTypes.Identifier
+        ? A.map(A.fromNullishOr(init), (value): ConstDefinition => [id.name, value])
+        : A.empty()
     )
   })
 }
@@ -350,7 +371,7 @@ const propertyName = (property: Pick<ObjectProperty, "key">): O.Option<string> =
   )(property.key)
 
 const isComputedProperty = (property: ObjectExpression["properties"][number]): boolean =>
-  property.type === "Property" && property.computed
+  property.type === syntaxNodeTypes.Property && property.computed
 
 const isSpread = (property: ObjectExpression["properties"][number]): boolean => property.type === "SpreadElement"
 
@@ -361,7 +382,7 @@ const effectiveFields = (fields: ObjectExpression): ReadonlyArray<ObjectProperty
   const lastSpread = A.findLastIndex(fields.properties, isSpread)
   const named = occurrences(
     A.flatMap(fields.properties, (property) =>
-      property.type === "Property" ? A.fromOption(propertyName(property)) : A.empty<string>()
+      property.type === syntaxNodeTypes.Property ? A.fromOption(propertyName(property)) : A.empty<string>()
     )
   )
   return A.filter(
@@ -383,7 +404,7 @@ const spanKey = (node: CallExpression): string => `${node.start}:${node.end}`
 const isPipeCall = (call: CallExpression): boolean => {
   const callee = unwrap(call.callee)
   return (
-    (callee.type === "Identifier" && callee.name === "pipe") ||
+    (callee.type === syntaxNodeTypes.Identifier && callee.name === "pipe") ||
     O.exists(calleeMember(call), ([, name]) => name === "pipe")
   )
 }
@@ -392,6 +413,8 @@ const carrierOf =
   (scope: ScanScope) =>
   (call: CallExpression): O.Option<readonly [inner: string, carrier: Carrier]> => {
     const outer = spanKey(call)
+    const subject = O.filter(O.map(annotatedSubject(call, scope), unwrap), isCallExpression)
+    if (O.isSome(subject)) return O.some([spanKey(subject.value), { outer, preserving: true }])
     const asReceiver = O.flatMap(calleeMember(call), ([object, name]) =>
       pipe(
         O.some(unwrap(object)),
@@ -537,7 +560,7 @@ export const schemaIdiomHintsOfParse: {
     TSImportEqualsDeclaration: (node) => bind(node.id),
     TSEnumDeclaration: (node) => bind(node.id),
     TSModuleDeclaration: (node) => {
-      if (node.id.type === "Identifier") {
+      if (node.id.type === syntaxNodeTypes.Identifier) {
         bind(node.id)
       }
     },

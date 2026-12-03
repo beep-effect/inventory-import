@@ -60,8 +60,12 @@ export interface JourneyShape {
 /** What a step threw, kept whole for the journey to word. */
 const threw = (thrown: unknown) => StepThrew.make({ thrown })
 
-/** Wait for this process's ready message while continuing to drain its output for the whole scope. */
-const waitForServer = Effect.fn("Journey.waitForServer")(function* (input: {
+/**
+ * Wait for this process's ready message while continuing to drain its output for the whole scope.
+ *
+ * @category processes
+ */
+export const waitForServer = Effect.fn("Journey.waitForServer")(function* (input: {
   readonly server: Running
   readonly port: number
   readonly originFrom: (said: string) => O.Option<string>
@@ -77,7 +81,8 @@ const waitForServer = Effect.fn("Journey.waitForServer")(function* (input: {
             onNone: () => Effect.void,
             onSome: (origin) => Deferred.succeed(ready, origin).pipe(Effect.asVoid)
           })
-        )
+        ),
+        Effect.when(Effect.map(Deferred.isDone(ready), (done) => !done))
       )
     ),
     Effect.forkScoped

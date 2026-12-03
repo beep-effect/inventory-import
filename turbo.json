@@ -32,6 +32,64 @@
     ]
   },
   "tasks": {
+    // The uncached workspace gate compares cached findings with every ledger shard and Git history.
+    // Config sync keeps the package dependencies in step.
+    "@beep/repo-cli#doc-ledgers:check": {
+      "dependsOn": [
+        "@beep/repo-cli#patches:installed",
+        "@beep/agent-record#doc-findings",
+        "@beep/agent-record-ingest#doc-findings",
+        "@beep/agent-record-model#doc-findings",
+        "@beep/better-auth#doc-findings",
+        "@beep/browser#doc-findings",
+        "@beep/cli-help#doc-findings",
+        "@beep/csv#doc-findings",
+        "@beep/d1#doc-findings",
+        "@beep/duckdb#doc-findings",
+        "@beep/identity#doc-findings",
+        "@beep/identity-next#doc-findings",
+        "@beep/infra#doc-findings",
+        "@beep/locale#doc-findings",
+        "@beep/observability#doc-findings",
+        "@beep/openrouter#doc-findings",
+        "@beep/repo-cli#doc-findings",
+        "@beep/schema#doc-findings",
+        "@beep/test-throw#doc-findings",
+        "@beep/types#doc-findings",
+        "@beep/unsafe-assert#doc-findings",
+        "@beep/utils#doc-findings",
+        "@beep/vocabulary#doc-findings",
+        "@beep/xlsx#doc-findings",
+        "@inventory/access-contract#doc-findings",
+        "@inventory/access-domain#doc-findings",
+        "@inventory/access-host#doc-findings",
+        "@inventory/access-web#doc-findings",
+        "@inventory/app#doc-findings",
+        "@inventory/catalog-contract#doc-findings",
+        "@inventory/catalog-domain#doc-findings",
+        "@inventory/catalog-host#doc-findings",
+        "@inventory/catalog-web#doc-findings",
+        "@inventory/client#doc-findings",
+        "@inventory/form#doc-findings",
+        "@inventory/kernel#doc-findings",
+        "@inventory/model-app#doc-findings",
+        "@inventory/ontology#doc-findings",
+        "@inventory/review#doc-findings",
+        "@inventory/taxonomy#doc-findings",
+        "@inventory/ui#doc-findings",
+        "@inventory/usage-contract#doc-findings",
+        "@inventory/usage-domain#doc-findings"
+      ],
+      "cache": false
+    },
+
+    // Hash the workspace source and config bytes once before the package compilers discover their own inputs.
+    "@beep/repo-cli#doc-workspace-inputs": {
+      "dependsOn": ["@beep/repo-cli#patches:installed"],
+      "inputs": ["package.json"],
+      "cache": false
+    },
+
     // Its tests run that law with the root's own profile and the installed packages, whose deprecation notes they
     // expect word for word: the same installed manifests are inputs here. One of its tests reads the workflows GitHub
     // runs (test/DeployWorkflow.test.ts), so a change to a workflow alone runs the tests again and is never replayed.
@@ -64,6 +122,15 @@
       ],
       "outputs": []
     },
+    "@inventory/app#check": {
+      "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "db:check"],
+      "outputs": []
+    },
+    "@inventory/app#db:check": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/*/host/src/**/*.table.ts"],
+      "outputs": []
+    },
     // The production build and its identity check. Cloudflare's Vite plugin copies a `.dev.vars` (and a `.env`) it
     // finds beside the app into `dist`, for `vite preview`; that file holds the workstation's secrets, so it is
     // never part of the result turbo stores and may share. `test/TurboCache.test.ts` of the CLI holds these lines.
@@ -72,7 +139,7 @@
     // Its `tsc -b` type-checks the tests too, so like `check` it waits for the package's `encoded:write`: the drift
     // test is git-ignored, and one left by another branch would otherwise be checked as it stands.
     "build": {
-      "dependsOn": ["transit", "encoded:write"],
+      "dependsOn": ["transit", "encoded:write", "examples:write"],
       "env": ["CLOUDFLARE_ENV", "BUNDLE_REPORT", "ALCHEMY_CLOUDFLARE_VITE_INJECTED"],
       "outputs": ["dist/**", "!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
     },
@@ -83,42 +150,115 @@
     // It waits for the package's drift test of its written-out Encoded types (`encoded:write`, below), which git
     // ignores: the type-check of that file is the drift's one gate (goals/merge-conflicts, step 3).
     "check": {
-      "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write"],
+      "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "examples:write"],
       "outputs": []
     },
     "dev": { "dependsOn": ["@beep/repo-cli#patches:installed"], "cache": false, "persistent": true },
     "doc-annotation-leads:check": {
-      "dependsOn": ["docs:model", "@beep/repo-cli#doc-ledgers:check"],
-      "env": ["LEDGER_BASE"],
-      "inputs": ["ledgers/doc-annotation-leads.json", "$TURBO_ROOT$/ledgers/doc-annotation-leads.json"],
-      "outputs": []
+      "dependsOn": ["docs:model"],
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/doc-annotation-leads.json"]
+    },
+    "doc-blocks:check": {
+      "dependsOn": ["docs:model"],
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/doc-blocks.json"]
     },
     "doc-categories:check": {
-      "dependsOn": ["docs:model", "@beep/repo-cli#doc-ledgers:check"],
-      "env": ["LEDGER_BASE"],
-      "inputs": ["ledgers/doc-categories*.json", "$TURBO_ROOT$/ledgers/doc-categories*.json"],
-      "outputs": []
+      "dependsOn": ["docs:model"],
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/doc-categories.json"]
     },
-    "doc-ledgers:check": {
-      "dependsOn": ["@beep/repo-cli#patches:installed"],
+    // Each package produces its finding artifacts before the workspace compares them with the ledgers.
+    "doc-findings": {
+      "dependsOn": [
+        "doc-annotation-leads:check",
+        "doc-blocks:check",
+        "doc-categories:check",
+        "doc-layout:check",
+        "doc-links:check",
+        "doc-overloads:check",
+        "doc-tags:check"
+      ]
+    },
+    "doc-inputs": {
+      "dependsOn": ["@beep/repo-cli#doc-workspace-inputs"],
       "cache": false,
-      "env": ["LEDGER_BASE"],
-      "inputs": ["src/commands/Docs/**", "src/commands/Laws/internal/ledger.ts"],
-      "outputs": []
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/model.sha256"]
     },
-    "docs:model": {
-      "dependsOn": ["transit", "@beep/repo-cli#transit"],
-      "inputs": [
-        "src/**",
-        "tsconfig*.json",
-        "package.json",
-        "$TURBO_ROOT$/tsconfig*.json",
-        "$TURBO_ROOT$/packages/foundation/**/vendor.json"
+    "doc-layout:check": {
+      "dependsOn": ["docs:model"],
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/doc-layout.json"]
+    },
+    "doc-links:check": {
+      "dependsOn": [
+        "docs:model",
+        "@beep/agent-record#docs:model",
+        "@beep/agent-record-ingest#docs:model",
+        "@beep/agent-record-model#docs:model",
+        "@beep/better-auth#docs:model",
+        "@beep/browser#docs:model",
+        "@beep/cli-help#docs:model",
+        "@beep/csv#docs:model",
+        "@beep/d1#docs:model",
+        "@beep/duckdb#docs:model",
+        "@beep/identity#docs:model",
+        "@beep/identity-next#docs:model",
+        "@beep/infra#docs:model",
+        "@beep/locale#docs:model",
+        "@beep/observability#docs:model",
+        "@beep/openrouter#docs:model",
+        "@beep/repo-cli#docs:model",
+        "@beep/schema#docs:model",
+        "@beep/test-throw#docs:model",
+        "@beep/types#docs:model",
+        "@beep/unsafe-assert#docs:model",
+        "@beep/utils#docs:model",
+        "@beep/vocabulary#docs:model",
+        "@beep/xlsx#docs:model",
+        "@inventory/access-contract#docs:model",
+        "@inventory/access-domain#docs:model",
+        "@inventory/access-host#docs:model",
+        "@inventory/access-web#docs:model",
+        "@inventory/app#docs:model",
+        "@inventory/catalog-contract#docs:model",
+        "@inventory/catalog-domain#docs:model",
+        "@inventory/catalog-host#docs:model",
+        "@inventory/catalog-web#docs:model",
+        "@inventory/client#docs:model",
+        "@inventory/form#docs:model",
+        "@inventory/kernel#docs:model",
+        "@inventory/model-app#docs:model",
+        "@inventory/ontology#docs:model",
+        "@inventory/review#docs:model",
+        "@inventory/taxonomy#docs:model",
+        "@inventory/ui#docs:model",
+        "@inventory/usage-contract#docs:model",
+        "@inventory/usage-domain#docs:model"
       ],
-      "outputs": [".data/docs/model.json"]
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/doc-links.json"]
+    },
+    "doc-overloads:check": {
+      "dependsOn": ["docs:model"],
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/doc-overloads.json"]
+    },
+    "doc-tags:check": {
+      "dependsOn": ["docs:model"],
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/doc-tags.json"]
+    },
+
+    "docs:model": {
+      "dependsOn": ["doc-inputs", "@beep/repo-cli#patches:installed"],
+      "inputs": ["package.json", { "mode": "jit", "globs": [".data/docs/model.sha256"] }],
+      "outputs": [".data/docs/model.json", ".data/docs/targets.json"]
     },
     // Writes the package's drift test of its written-out Encoded types (`beep laws encoded --write --package .`), or
-    // removes it when the package no longer needs one. Git ignores the file (goals/merge-conflicts, step 3); its
+    // records that the package has no comparisons. Git ignores the file (goals/merge-conflicts, step 3); its
     // `check`, `test` and `build` wait for this task, and its output is the file, so a replay puts it back. The task
     // is the package's own (goals/ci-cache, step 7): it reads the package's files, including the package.json whose
     // exports name the test's imports, the formatter's settings that order them, and the CLI files that write it (the
@@ -139,6 +279,8 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/Specifier.schema.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/Sync.rules.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/Text.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.rules.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.schema.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/EffectImports.schema.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Encoded.check.ts",
@@ -159,6 +301,38 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts"
       ],
       "outputs": ["test/Encoded.types.test.ts"]
+    },
+    // Writes the package's doc-block examples as its tests (`beep docs examples --write --package .`): each `ts` fence of
+    // a doc block in its `src` under `test/doc-examples/`, which git ignores; its `check`, `test` and `build` wait for
+    // this task, and its output is the folder, so a replay puts it back. Like `encoded:write` it is the package's own
+    // and reads the package's files and the CLI files that write them (the ones `Examples.task.ts` imports, and the
+    // workspace packages they import, through their `transit`); `TurboCache.test.ts` holds the list to the imports.
+    "examples:write": {
+      "dependsOn": ["@beep/repo-cli#patches:installed", "@beep/identity#transit", "@beep/schema#transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Cli.errors.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/GitAnswer.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Repo.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Repo.service.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Report.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Sync.rules.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Text.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.rules.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.task.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/FallowProjects.check.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Shapes.check.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/budget.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/lines.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts"
+      ],
+      "outputs": ["test/doc-examples/**"]
     },
     // The nightly's longer search of a whole model (`*.explore.test.ts`, the "explore" project): every short sequence
     // again, then thousands of walks on a seed taken from the day. Never cached: the same files are searched another
@@ -197,7 +371,7 @@
     // (vitest.shared.ts), so it is in the hash: a result made at one count is never replayed at the other.
     // It too waits for the package's `encoded:write`, so Vitest never collects a drift test while it is written.
     "test": {
-      "dependsOn": ["transit", "encoded:write"],
+      "dependsOn": ["transit", "encoded:write", "examples:write"],
       "env": ["PROPERTY_RUNS"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []

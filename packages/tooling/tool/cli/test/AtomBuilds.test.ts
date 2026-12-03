@@ -63,17 +63,17 @@ export const Rows = () => {
 }
 `)
     ).toEqual([
-      "4 Atom.make outside",
-      "5 Atom.make outside",
+      "4 Atom.make Outside",
+      "5 Atom.make Outside",
       // perKey is not read, the Atom.make it is handed is: one place.
-      "6 Atom.make outside",
+      "6 Atom.make Outside",
       // A pipe holding builders is one build.
-      "7 Atom.keepAlive outside",
-      "8 Atom.fn outside",
-      "9 ScopedAtom.make outside",
+      "7 Atom.keepAlive Outside",
+      "8 Atom.fn Outside",
+      "9 ScopedAtom.make Outside",
       // A builder handed on as a value builds when it is called.
-      "10 Atom.make outside",
-      "12 Atom.readable outside"
+      "10 Atom.make Outside",
+      "12 Atom.readable Outside"
     ])
   })
 
@@ -91,13 +91,13 @@ class Kept {
 const named = ({ open }: Props, [first]: Rows) => open
 `)
     ).toEqual([
-      "2 Atom.make outside",
-      "2 Atom.make outside",
-      "3 Atom.make outside",
-      "3 Atom.make outside",
-      "4 Atom.make outside",
-      "5 Atom.make outside",
-      "9 Atom.make outside"
+      "2 Atom.make Outside",
+      "2 Atom.make Outside",
+      "3 Atom.make Outside",
+      "3 Atom.make Outside",
+      "4 Atom.make Outside",
+      "5 Atom.make Outside",
+      "9 Atom.make Outside"
     ])
   })
 
@@ -112,7 +112,7 @@ const named = ({ open }: Props, [first]: Rows) => open
       "packages/review/src/internal/atoms/regionTable.ts",
       "packages/catalog/web/src/Rows.component.tsx"
     ])
-      expect(builtIn(file)(one)).toEqual(["2 Atom.make outside"])
+      expect(builtIn(file)(one)).toEqual(["2 Atom.make Outside"])
   })
 
   it("knows a builder picked by name, AtomRef, the scoped constructor through the package's root, and the api classes", () => {
@@ -129,12 +129,12 @@ const e = scoped(() => a)
 class Api extends AtomHttpApi.Service<Api>()("Api", {}) {}
 `)
     ).toEqual([
-      "5 make outside",
-      "6 readable outside",
-      "7 AtomRef.make outside",
-      "8 AtomRef.collection outside",
-      "9 scoped outside",
-      "10 AtomHttpApi.Service outside"
+      "5 make Outside",
+      "6 readable Outside",
+      "7 AtomRef.make Outside",
+      "8 AtomRef.collection Outside",
+      "9 scoped Outside",
+      "10 AtomHttpApi.Service Outside"
     ])
   })
 
@@ -155,16 +155,16 @@ const made = factory(Layer.empty)
 const f = made.atom(Effect.succeed(1))
 `)
     ).toEqual([
-      "5 catalogRuntime.atom outside",
-      "6 app.fn outside",
-      "7 catalogRuntime.pull outside",
-      "8 Atom.runtime outside",
-      "9 rt.subscriptionRef outside",
-      "10 Atom.runtime outside",
-      "11 piped.atom outside",
-      "12 Atom.context outside",
-      "13 factory outside",
-      "14 made.atom outside"
+      "5 catalogRuntime.atom Outside",
+      "6 app.fn Outside",
+      "7 catalogRuntime.pull Outside",
+      "8 Atom.runtime Outside",
+      "9 rt.subscriptionRef Outside",
+      "10 Atom.runtime Outside",
+      "11 piped.atom Outside",
+      "12 Atom.context Outside",
+      "13 factory Outside",
+      "14 made.atom Outside"
     ])
   })
 
@@ -173,25 +173,25 @@ const f = made.atom(Effect.succeed(1))
 export const deep = Atom.make((get) => Atom.family((id: string) => Atom.make(id)))
 `
     expect(builtIn("packages/catalog/web/src/Rows.atoms.ts")(family)).toEqual([
-      "2 Atom.family family",
-      "3 Atom.family family"
+      "2 Atom.family Family",
+      "3 Atom.family Family"
     ])
     expect(builtIn("packages/catalog/web/src/Rows.runtime.ts")(family)).toEqual([
-      "2 Atom.family family",
-      "3 Atom.family family"
+      "2 Atom.family Family",
+      "3 Atom.family Family"
     ])
     // Outside an atoms file a build that is or holds Atom.family is one place with both faults, naming the Atom.family.
-    expect(inScreen(family)).toEqual(["2 Atom.family family-outside", "3 Atom.family family-outside"])
+    expect(inScreen(family)).toEqual(["2 Atom.family FamilyOutside", "3 Atom.family FamilyOutside"])
     expect(
       builtIn("packages/catalog/web/src/Rows.atoms.ts")(`import { family } from "effect/reactivity/Atom"
 export const rowsOf = family((id: string) => id)
 `)
-    ).toEqual(["2 family family"])
+    ).toEqual(["2 family Family"])
     // In the package that declares perKey Atom.family is no place, but a build outside an atoms file still is.
     expect(builtIn("packages/client/src/Rows.atoms.ts")(family)).toEqual([])
     expect(builtIn("packages/client/src/Rows.rules.ts")(family)).toEqual([
-      "2 Atom.family outside",
-      "3 Atom.make outside"
+      "2 Atom.family Outside",
+      "3 Atom.make Outside"
     ])
   })
 

@@ -127,7 +127,7 @@ const DUPLICATE_LINE = lines(
 
 describe("schema idiom hints", () => {
   it("hints the named byte-size schema of a builder output and not its bare address field", () => {
-    expect(hintsOf(OPUS_O3_REDUCED)).toEqual(["L37 diskFreeBytes (DiskFreeBytes) byte-size number"])
+    expect(hintsOf(OPUS_O3_REDUCED)).toEqual(["L37 diskFreeBytes (DiskFreeBytes) ByteSize number"])
   })
 
   it("reads a network address only from host and ip names or a network-qualified address", () => {
@@ -152,13 +152,13 @@ describe("schema idiom hints", () => {
         )
       )
     ).toEqual([
-      "L3 host network-address string",
-      "L4 ipAddress network-address string",
-      "L5 remoteAddress network-address string",
-      "L6 sourceIp network-address string",
-      "L7 upstreamHostname network-address string",
-      "L8 serverIPAddress network-address string",
-      "L9 primaryBindAddress network-address string"
+      "L3 host NetworkAddress string",
+      "L4 ipAddress NetworkAddress string",
+      "L5 remoteAddress NetworkAddress string",
+      "L6 sourceIp NetworkAddress string",
+      "L7 upstreamHostname NetworkAddress string",
+      "L8 serverIPAddress NetworkAddress string",
+      "L9 primaryBindAddress NetworkAddress string"
     ])
   })
 
@@ -185,16 +185,16 @@ describe("schema idiom hints", () => {
         )
       )
     ).toEqual([
-      "L3 startedAtMs instant number",
-      "L4 createdAt instant string",
-      "L5 deletedAt instant date",
-      "L6 timeoutMs duration number",
-      "L7 pollInterval duration string",
-      "L8 sizeBytes byte-size number",
-      "L9 homepageUrl url string",
-      "L10 host network-address string",
-      "L11 listenPort port number",
-      "L12 agentVersion version string"
+      "L3 startedAtMs Instant number",
+      "L4 createdAt Instant string",
+      "L5 deletedAt Instant date",
+      "L6 timeoutMs Duration number",
+      "L7 pollInterval Duration string",
+      "L8 sizeBytes ByteSize number",
+      "L9 homepageUrl Url string",
+      "L10 host NetworkAddress string",
+      "L11 listenPort Port number",
+      "L12 agentVersion Version string"
     ])
   })
 
@@ -255,7 +255,7 @@ describe("schema idiom hints", () => {
           "export const defaults = { timeoutMs: S.Number.make(5000) };"
         )
       )
-    ).toEqual(["L2 timeoutMs duration number"])
+    ).toEqual(["L2 timeoutMs Duration number"])
     expect(hintsOf(lines("export const Wire = S.Struct({ timeoutMs: S.Number.make(5000) });"))).toEqual([])
     expect(
       hintsOf(
@@ -265,7 +265,7 @@ describe("schema idiom hints", () => {
           "export const Optional = S.Struct?.({ listenPort: S.Int });"
         )
       )
-    ).toEqual(["L2 timeoutMs duration number"])
+    ).toEqual(["L2 timeoutMs Duration number"])
   })
 
   it("reads the fields argument of each recognized container", () => {
@@ -284,13 +284,13 @@ describe("schema idiom hints", () => {
         )
       )
     ).toEqual([
-      "L2 timeoutMs duration number",
-      "L3 listenPort port number",
-      "L4 sizeBytes byte-size number",
-      "L5 retryDelay duration number",
-      "L6 homeUrl url string",
-      "L8 agentVersion version string",
-      "L10 host network-address string"
+      "L2 timeoutMs Duration number",
+      "L3 listenPort Port number",
+      "L4 sizeBytes ByteSize number",
+      "L5 retryDelay Duration number",
+      "L6 homeUrl Url string",
+      "L8 agentVersion Version string",
+      "L10 host NetworkAddress string"
     ])
   })
 
@@ -364,7 +364,7 @@ describe("schema idiom hints", () => {
 
   it("a second binding of the alias in any declaration form untrusts it", () => {
     const wire = "export const Wire = S.Struct({ timeoutMs: S.Number });"
-    expect(hintsOf(lines(wire, 'declare module "effect/Schema" {}'))).toEqual(["L2 timeoutMs duration number"])
+    expect(hintsOf(lines(wire, 'declare module "effect/Schema" {}'))).toEqual(["L2 timeoutMs Duration number"])
     expect(
       A.map(
         [
@@ -385,7 +385,7 @@ describe("schema idiom hints", () => {
         ],
         (rebinding) => hintsOf(lines(wire, rebinding))
       )
-    ).toEqual([[], [], [], [], [], [], [], ["L2 timeoutMs duration number"], [], [], [], [], [], []])
+    ).toEqual([[], [], [], [], [], [], [], ["L2 timeoutMs Duration number"], [], [], [], [], [], []])
   })
 
   it("a field whose value is no schema expression, or whose key is no name, is not hinted", () => {
@@ -396,7 +396,7 @@ describe("schema idiom hints", () => {
           "export const Wire = S.Struct({ timeoutMs: S.Number, retryMs: flag ? S.Number : S.String, 1: S.Number });"
         )
       )
-    ).toEqual(["L3 timeoutMs duration number"])
+    ).toEqual(["L3 timeoutMs Duration number"])
   })
 
   it("hints an alias and const bound exactly once", () => {
@@ -410,7 +410,7 @@ describe("schema idiom hints", () => {
           "}"
         )
       )
-    ).toEqual(["L3 timeoutMs (Timeout) duration number"])
+    ).toEqual(["L3 timeoutMs (Timeout) Duration number"])
   })
 
   it("follows one identifier hop through method calls and optional wrappers", () => {
@@ -433,14 +433,14 @@ describe("schema idiom hints", () => {
         )
       )
     ).toEqual([
-      "L4 timeoutMs (Timeout) duration number",
-      "L5 ttl duration number",
-      "L6 delay duration number",
-      "L7 intervalMs duration number",
-      "L10 remoteAddress network-address string",
-      "L11 homeUrl url string",
-      "L12 listenPort port number",
-      "L13 waitMs (Timeout) duration number"
+      "L4 timeoutMs (Timeout) Duration number",
+      "L5 ttl Duration number",
+      "L6 delay Duration number",
+      "L7 intervalMs Duration number",
+      "L10 remoteAddress NetworkAddress string",
+      "L11 homeUrl Url string",
+      "L12 listenPort Port number",
+      "L13 waitMs (Timeout) Duration number"
     ])
   })
 
@@ -499,10 +499,10 @@ describe("schema idiom hints", () => {
         )
       )
     ).toEqual([
-      "L4 timeoutMs duration number",
-      "L5 delayMs duration number",
-      "L6 ttl duration number",
-      "L7 waitMs duration number"
+      "L4 timeoutMs Duration number",
+      "L5 delayMs Duration number",
+      "L6 ttl Duration number",
+      "L7 waitMs Duration number"
     ])
   })
 
@@ -541,7 +541,30 @@ describe("schema idiom hints", () => {
           'export const Wire = S.Struct({ timeoutMs: S.Number.pipe($I.annoteSchema("T")) });'
         )
       )
-    ).toEqual(["L3 timeoutMs duration number"])
+    ).toEqual(["L3 timeoutMs Duration number"])
+  })
+
+  it("keeps a primitive annotated by the imported package composer", () => {
+    expect(
+      hintsOf(
+        lines(
+          'import { $I } from "./internal/identity.ts";',
+          'export const Wire = S.Struct({ timeoutMs: S.Number.pipe($I.annotate("Timeout", {description: "A timeout"})) });'
+        )
+      )
+    ).toEqual(["L3 timeoutMs Duration number"])
+  })
+
+  it("reads the primitive of a data-first annotation and follows a later rewrite of an annotated struct", () => {
+    expect(
+      hintsOf(
+        lines(
+          'import { $I } from "./internal/identity.ts";',
+          'export const Wire = S.Struct({ timeoutMs: $I.annotate(S.Number, "Timeout", {description: "A timeout"}) });',
+          'export const Other = $I.annotate(S.Struct({ sizeBytes: S.Number }), "Other", {description: "A size"}).mapFields(rewrite);'
+        )
+      )
+    ).toEqual(["L3 timeoutMs Duration number"])
   })
 
   it("a field overridden later in its object literal is not hinted", () => {
@@ -577,7 +600,7 @@ describe("schema idiom hints", () => {
           "const fields = {timeoutMs: S.DurationFromMillis}; export const Wire = S.Struct({...fields, timeoutMs:S.Number});"
         )
       )
-    ).toEqual(["L2 timeoutMs duration number"])
+    ).toEqual(["L2 timeoutMs Duration number"])
   })
 
   it("a container whose fields are rewritten hints none of them", () => {
@@ -634,10 +657,10 @@ describe("schema idiom hints", () => {
         )
       )
     ).toEqual([
-      "L4 timeoutMs duration number",
-      "L6 listenPort port number",
-      "L7 sizeBytes byte-size number",
-      "L8 retryDelay duration number"
+      "L4 timeoutMs Duration number",
+      "L6 listenPort Port number",
+      "L7 sizeBytes ByteSize number",
+      "L8 retryDelay Duration number"
     ])
   })
 
@@ -649,10 +672,10 @@ describe("schema idiom hints", () => {
           "export const Wire = S.Struct({ timeoutMs: S.Number.check(S.isLessThan(maximumDuration)) });"
         )
       )
-    ).toEqual(["L3 timeoutMs duration number"])
+    ).toEqual(["L3 timeoutMs Duration number"])
     expect(
       hintsOf(lines("export const Wire = S.Struct({ sizeBytes: S.Number.annotate({ codec: ByteSizeCodec }) });"))
-    ).toEqual(["L2 sizeBytes byte-size number"])
+    ).toEqual(["L2 sizeBytes ByteSize number"])
   })
 
   it("does not follow an imported identifier or a second hop", () => {
@@ -720,15 +743,15 @@ describe("schema idiom hints", () => {
 
   it("hints only fields inside a written fragment that occurs once", () => {
     const text = lines("export const Wire = S.Struct({", "  timeoutMs: S.Number,", "  listenPort: S.Int,", "});")
-    expect(hintsAt(text, "src/Fixture.ts", O.some(["  listenPort: S.Int,\n"]))).toEqual(["L4 listenPort port number"])
+    expect(hintsAt(text, "src/Fixture.ts", O.some(["  listenPort: S.Int,\n"]))).toEqual(["L4 listenPort Port number"])
     expect(hintsAt(text, "src/Fixture.ts", O.some(["listenPort: S"]))).toEqual([])
     expect(hintsAt(text, "src/Fixture.ts", O.some(["absent", "  timeoutMs: S.Number,"]))).toEqual([
-      "L3 timeoutMs duration number"
+      "L3 timeoutMs Duration number"
     ])
   })
 
   it("a comment-only edit that repeats a field line hints nothing", () => {
-    expect(hintsOf(DUPLICATE_LINE)).toEqual(["L3 timeoutMs duration number"])
+    expect(hintsOf(DUPLICATE_LINE)).toEqual(["L3 timeoutMs Duration number"])
     expect(
       hintsAt(DUPLICATE_LINE, "src/Fixture.ts", O.some(["/* Added documentation:\ntimeoutMs: S.Number,\n*/"]))
     ).toEqual([])
@@ -743,7 +766,7 @@ describe("schema idiom hints", () => {
       "  timeoutMs: S.Number,",
       "});"
     )
-    expect(hintsOf(text)).toEqual(["L3 timeoutMs duration number", "L6 timeoutMs duration number"])
+    expect(hintsOf(text)).toEqual(["L3 timeoutMs Duration number", "L6 timeoutMs Duration number"])
     expect(hintsAt(text, "src/Fixture.ts", O.some(["  timeoutMs: S.Number,"]))).toEqual([])
   })
 
@@ -775,14 +798,14 @@ describe("schema idiom hints", () => {
         "src/W.tsx",
         O.none()
       )
-    ).toEqual(["L2 port port number"])
+    ).toEqual(["L2 port Port number"])
   })
 
   it("skips generated, declaration, test and non-TypeScript paths", () => {
     const text = lines("export const W = S.Struct({ port: S.Int });")
     expect(hintsAt(text, "src/Wire.gen.ts", O.none())).toEqual([])
-    expect(hintsAt(text, "src/Wire.mts", O.none())).toEqual(["L2 port port number"])
-    expect(hintsAt(text, "src/Wire.cts", O.none())).toEqual(["L2 port port number"])
+    expect(hintsAt(text, "src/Wire.mts", O.none())).toEqual(["L2 port Port number"])
+    expect(hintsAt(text, "src/Wire.cts", O.none())).toEqual(["L2 port Port number"])
     expect(A.map(["src/a.ts", "src/a.tsx", "src/a.mts", "src/a.cts"], isSchemaIdiomHintPath)).toEqual([
       true,
       true,

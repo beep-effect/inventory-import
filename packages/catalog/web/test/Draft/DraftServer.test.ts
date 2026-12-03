@@ -45,9 +45,7 @@ import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
-import { step } from "@inventory/catalog-web/Draft/Draft.rules"
-import type { Draft } from "@inventory/catalog-web/Draft/Draft.state"
-import { DraftEffect, DraftEvent, emptyDraft } from "@inventory/catalog-web/Draft/Draft.state"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
 import { keptForm } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
@@ -81,7 +79,7 @@ const as =
 const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "Net cost"] as const
 const table = StagedTable.make({
   fileName: "waited.csv",
-  kind: "csv",
+  kind: "Csv",
   sheet: O.none(),
   headerRowNumber: 1,
   columns: A.map(headings, (label, index) =>
@@ -104,13 +102,13 @@ const acceptedOut = decisionFromFlags({ out: true, accepted: ["unitCost"] })
 const out = decisionFromFlags({ out: true })
 
 /** A view of the import as the screen hands it to the draft. */
-const arrived = (view: ImportView): DraftEvent =>
-  DraftEvent.cases.ViewArrived.make(
+const arrived = (view: ImportView): DraftState.Message =>
+  DraftState.Message.cases.ViewArrived.make(
     {
       waiting: false,
       revision: view.revision,
       decisions: view.decisions,
-      open: view.status === "open",
+      open: view.status === "Open",
       confirms: A.filter(view.history, ImportEvent.guards.Confirmed).length,
       matches: A.map(view.choices, (choice) => choice.at),
       takenBack: A.map(view.takenBack, (taken) => ({ revision: taken.revision, rows: taken.rows }))
@@ -128,7 +126,7 @@ type ReadRefusal = Effect.Error<ReturnType<Imports["get"]>>
 
 interface Opened {
   readonly id: ImportId
-  readonly happen: (event: DraftEvent) => void
+  readonly happen: (event: DraftState.Message) => void
   readonly taken: () => Effect.Effect<
     { readonly answer: SaveAnswer; readonly arrives: (lost: boolean) => void },
     SaveRefusal
@@ -144,7 +142,7 @@ interface Opened {
     (field: Field, heading: (typeof headings)[number]): Effect.Effect<ImportView, MatchRefusal>
   }
   readonly stored: (row: string) => Effect.Effect<O.Option<SavedDecisions[string]>, ReadRefusal>
-  readonly draft: () => Draft
+  readonly draft: () => DraftState.State
   readonly reload: () => void
 }
 
@@ -173,14 +171,14 @@ const opened = Effect.fnUntraced(function* (): Effect.fn.Return<
   const finished = yield* imports.finishUpload({ params: { id } }).pipe(as(marcus))
   yield* Effect.fromResult(finished)
   const params = { id }
-  const read = imports.get({ params }).pipe(as(dana))
-  let draft: Draft = emptyDraft
+  const read = imports.get({ query: { row: [] }, params }).pipe(as(dana))
+  let draft: DraftState.State = DraftState.initial
   // What the draft asked to send and has not been answered, by id.
-  const sends: Array<Extract<DraftEffect, { readonly _tag: "Send" }>> = []
-  const happen = (event: DraftEvent): void => {
-    const stepped = step(draft, event)
-    draft = stepped.draft
-    for (const effect of stepped.effects) if (DraftEffect.guards.Send(effect)) sends.push(effect)
+  const sends: Array<Extract<DraftState.Intent, { readonly _tag: "Send" }>> = []
+  const happen = (event: DraftState.Message): void => {
+    const stepped = DraftState.update(draft, event)
+    draft = stepped.state
+    for (const effect of stepped.intents) if (DraftState.Intent.guards.Send(effect)) sends.push(effect)
   }
   /** The last save the draft asked for reaches the server; its answer reaches the draft when `arrives` is run. */
   const taken = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -205,8 +203,8 @@ const opened = Effect.fnUntraced(function* (): Effect.fn.Return<
       arrives: (lost: boolean) =>
         happen(
           lost
-            ? DraftEvent.cases.SaveFailed.make({ id: send.id })
-            : DraftEvent.cases.SaveAnswered.make({ id: send.id, ...answer })
+            ? DraftState.Message.cases.SaveFailed.make({ id: send.id })
+            : DraftState.Message.cases.SaveAnswered.make({ id: send.id, ...answer })
         )
     }
   })
@@ -248,7 +246,7 @@ const opened = Effect.fnUntraced(function* (): Effect.fn.Return<
       .match({ params, payload: { field, column: A.findFirstIndex(headings, (one) => one === heading) } })
       .pipe(as(marcus))
   )
-  happen(DraftEvent.cases.Opened.make({ kept: O.none() }))
+  happen(DraftState.Message.cases.Opened.make({ kept: O.none() }))
   yield* look
   return {
     id: ImportId.make(id),
@@ -262,17 +260,17 @@ const opened = Effect.fnUntraced(function* (): Effect.fn.Return<
     draft: () => draft,
     reload: () => {
       const kept = keptForm(waiting(draft))
-      draft = emptyDraft
-      happen(DraftEvent.cases.Opened.make({ kept }))
+      draft = DraftState.initial
+      happen(DraftState.Message.cases.Opened.make({ kept }))
     }
   }
 })
 
 const decide: {
-  (decision: SavedDecisions[string]): (rowId: string) => DraftEvent.Decided
-  (rowId: string, decision: SavedDecisions[string]): DraftEvent.Decided
-} = dual(2, (rowId: string, decision: SavedDecisions[string]): DraftEvent.Decided =>
-  DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(decision) } })
+  (decision: SavedDecisions[string]): (rowId: string) => DraftState.Message.Decided
+  (rowId: string, decision: SavedDecisions[string]): DraftState.Message.Decided
+} = dual(2, (rowId: string, decision: SavedDecisions[string]): DraftState.Message.Decided =>
+  DraftState.Message.cases.Decided.make({ changes: { [rowId]: O.some(decision) } })
 )
 
 describe("a save of hers partly written, its answer lost", () => {
@@ -299,7 +297,7 @@ describe("a save of hers partly written, its answer lost", () => {
         const first = yield* t.save(true)
         expect([first.notApplied.length, yield* t.stored("row-2")]).toEqual([1, O.some(out)])
         // Save again names what the server may hold of it from this tab: nothing, and the decision sent.
-        t.happen(DraftEvent.cases.SaveAgain.make({}))
+        t.happen(DraftState.Message.cases.SaveAgain.make({}))
         const again = yield* t.save(false)
         expect(again.decidedSince).toEqual([])
         yield* t.look
@@ -328,7 +326,7 @@ describe("a save of hers partly written, its answer lost", () => {
         yield* t.match("unitCost", "Net cost")
         const taken = yield* t.stored("row-3")
         expect(taken).toEqual(O.some(out))
-        t.happen(DraftEvent.cases.SaveAgain.make({}))
+        t.happen(DraftState.Message.cases.SaveAgain.make({}))
         const again = yield* t.save(false)
         expect(again.decidedSince).toEqual([])
         yield* t.look

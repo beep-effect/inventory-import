@@ -11,8 +11,12 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
+import { Project } from "ts-morph"
+
 import { blockLines, fenceStretches, readBlock } from "../src/commands/Docs/DocBlock.rules.ts"
-import { isUrlTarget, writtenLink, writtenLinks } from "../src/commands/Docs/DocLinks.rules.ts"
+import { isUrlTarget, linkResolver, writtenLink, writtenLinks } from "../src/commands/Docs/DocLinks.rules.ts"
+import { DocLinkResolution } from "../src/commands/Docs/DocModel.schema.ts"
+import { readSource, unresolvedLink } from "../src/commands/Docs/DocSource.rules.ts"
 
 const block = (lines: ReadonlyArray<string>): string =>
   `/**\n${A.join(
@@ -22,7 +26,89 @@ const block = (lines: ReadonlyArray<string>): string =>
 
 const codes = (raw: string): ReadonlyArray<string> => A.map(readBlock(raw).problems, (problem) => problem.code)
 
+const sourceOf = (source: string) => {
+  const project = new Project({ useInMemoryFileSystem: true })
+  const file = "src/Rows.ts"
+  const tree = project.createSourceFile(file, source)
+  return readSource({
+    context: { root: "/", file, moduleName: "Rows", exported: true, checker: project.getTypeChecker().compilerObject },
+    sourceFile: tree.compilerNode
+  })
+}
+
 describe("a doc block", () => {
+  it("counts each TypeScript tag outside code, even when it shares a line", () => {
+    const source = A.join(
+      [
+        "/** Rows. @packageDocumentation */",
+        "const table = []",
+        "/** One row. @since 1 @since 2 @packageDocumentation */",
+        "export const row = 1",
+        block(["More rows.", "", "**Example** (Counting)", "", "```ts", "@author", "```", "", "@internal"]),
+        "export const count = 1"
+      ],
+      "\r\n"
+    )
+    const read = sourceOf(source)
+    expect(read.module.description.lead).toBe("Rows.")
+    const forbidden = A.filter(read.diagnostics, (found) => Str.startsWith("forbidden-tag:")(found.code))
+    expect(A.map(forbidden, (found) => found.code)).toEqual([
+      "forbidden-tag:@since",
+      "forbidden-tag:@since",
+      "forbidden-tag:@packageDocumentation",
+      "forbidden-tag:@internal"
+    ])
+    expect(A.map(forbidden, (found) => Str.slice(...found.range)(source))).toEqual([
+      "@since",
+      "@since",
+      "@packageDocumentation",
+      "@internal"
+    ])
+  })
+
+  it("keeps a declaration block when its example mentions the module tag", () => {
+    const raw = block(["One row.", "", "**Example** (Documenting)", "", "```ts", "@packageDocumentation", "```"])
+    const read = sourceOf(raw + "\nexport const row = 1")
+    expect(read.module.description.lead).toBeNull()
+    expect(O.getOrThrow(A.head(read.apis)).description.lead).toBe("One row.")
+  })
+
+  it("gives each invalid example fence its own diagnostic", () => {
+    const raw = block([
+      "Rows.",
+      "",
+      "**Example** (One)",
+      "",
+      "```js",
+      "1",
+      "```",
+      "",
+      "**Example** (Two)",
+      "",
+      "```js",
+      "2",
+      "```"
+    ])
+    const wrongLanguages = (text: string) =>
+      A.filter(sourceOf(text + "\nexport const row = 1").diagnostics, (found) => found.code === "example-language")
+    const found = wrongLanguages(raw)
+    expect(found).toHaveLength(2)
+    expect(A.map(found, ({ range }) => Str.slice(...range)(raw))).toEqual(["```js", "```js"])
+    expect(A.dedupe(A.map(found, ({ range }) => range[0]))).toHaveLength(2)
+    expect(wrongLanguages(Str.replace("```js", "```ts")(raw))).toHaveLength(1)
+  })
+
+  it("requires a prose lead before a fence and before its titled example", () => {
+    const fence = ["```ts", "1", "```"]
+    const loose = block(fence)
+    expect(readBlock(loose).description.lead).toBeNull()
+    expect(codes(loose)).toEqual(["missing-description", "loose-ts-fence"])
+    const titled = block(["**Example** (One)", "", ...fence])
+    expect(readBlock(titled).description.lead).toBeNull()
+    expect(codes(titled)).toEqual(["missing-description"])
+    expect(readBlock(block(["One row.", ...fence])).description.lead).toBe("One row.")
+  })
+
   it("is read into its lead, sections, examples and tags", () => {
     const reading = readBlock(
       block([
@@ -42,7 +128,7 @@ describe("a doc block", () => {
         "1 + 1 // => 2",
         "```",
         "",
-        "@see {@link add}",
+        "@see {@link add} for addition",
         "@category combinators",
         "@deprecated use plus",
         "  from now on"
@@ -58,7 +144,7 @@ describe("a doc block", () => {
       { title: "Adding", body: null, language: "ts", info: "ts check", code: "1 + 1 // => 2" }
     ])
     expect(reading.tags).toEqual({ category: "combinators", deprecated: "use plus\nfrom now on", default: null })
-    expect(reading.see).toEqual(["{@link add}"])
+    expect(reading.see).toEqual(["{@link add} for addition"])
     expect(reading.problems).toEqual([])
   })
 
@@ -115,6 +201,19 @@ describe("a doc block", () => {
 })
 
 describe("a written link", () => {
+  it("uses only the target to resolve an export and keeps its display text", () => {
+    const read = sourceOf("/** See {@link Gone | item}. */ export const item = 1")
+    const api = O.getOrThrow(A.head(read.apis))
+    const link = O.getOrThrow(A.head(api.links))
+    const resolve = linkResolver(read.apis)(api)
+    expect(link.text).toBe("item")
+    expect(resolve(link)).toEqual(unresolvedLink)
+    expect(resolve({ ...link, symbol: { file: api.source.file, range: [0, 0] } })).toEqual(unresolvedLink)
+    expect(resolve({ ...link, target: "item", text: "Gone" })).toEqual(
+      DocLinkResolution.cases.Resolved.make({ apiId: api.id, apiFqn: api.apiFqn })
+    )
+  })
+
   it("reads its target and its display text, after a bar or a space", () => {
     expect(writtenLink("{@link Box.area}")).toEqual({ raw: "{@link Box.area}", target: "Box.area", text: null })
     expect(writtenLink("{@link Box | the box}")).toEqual({

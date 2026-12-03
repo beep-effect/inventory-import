@@ -2,7 +2,6 @@
 type: Plan
 title: "erp-vocabulary, plan"
 description: The steps of the erp-vocabulary goal, their status, what the design left unchecked, the current blocker and the choices made along the way.
-from: explorations/erp-ontology
 ---
 
 # Plan

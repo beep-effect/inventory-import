@@ -47,6 +47,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo, toolDisplay } from "../../Repo.service.ts"
+import type { Stream } from "../../Report.schema.ts"
 import { Line, err, out } from "../../Report.schema.ts"
 import { syncSpan } from "../../Sync.rules.ts"
 import { fits, lineAt, objectOf, stringsIn } from "../../Sync.rules.ts"
@@ -273,6 +274,7 @@ export const newerThan =
     Order.isGreaterThan(byRelease)(candidate, current)
 
 /** What leads a dependency's version: `^`, `~`, or nothing for an exact one. */
+// literal-case: the range marks of a semver version, as npm writes them
 const Lead = LiteralKit(["^", "~", ""])
 type Lead = typeof Lead.Type
 
@@ -481,7 +483,7 @@ export declare namespace DepsFinding {
   export namespace Synced {
     export interface Encoded {
       readonly _tag: "Synced"
-      readonly line: { readonly to: "out" | "err"; readonly text: string }
+      readonly line: { readonly to: Stream; readonly text: string }
     }
   }
   export type Encoded =
@@ -767,6 +769,7 @@ export const depsSentence: (finding: DepsFinding) => Line = DepsFinding.match({
   Synced: ({ line }) => line
 })
 
+// literal-case: package.json's own field names
 const blocks = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies", "catalog"] as const
 
 /**
@@ -893,8 +896,8 @@ export const depsUpdate: {
       })
     )
     const unread = A.flatMap(patches.sets, (set) => (O.isNone(headerOf(set)) ? [`${patchesFolder}/${set.name}`] : []))
-    const plan = depsPlan({ asks, holds, patched, unread, latest: R.fromEntries(known), written: mode === "write" })
-    if (mode !== "write" || A.isReadonlyArrayEmpty(plan.drifts)) return plan.findings
+    const plan = depsPlan({ asks, holds, patched, unread, latest: R.fromEntries(known), written: mode === "Write" })
+    if (mode !== "Write" || A.isReadonlyArrayEmpty(plan.drifts)) return plan.findings
 
     // Every file is written before the one install, so the lockfile is made from what the files finally say: the
     // moves, then what version-sync brings along (the scratchpad, the documents, the pins in code). What each held
@@ -934,7 +937,7 @@ export const depsUpdate: {
       const synced = yield* settle(following, {
         command: "version-sync",
         repair: "bun run version-sync -- --write",
-        mode: "write"
+        mode: "Write"
       })
       const install = yield* packages.install
       return { synced, install }

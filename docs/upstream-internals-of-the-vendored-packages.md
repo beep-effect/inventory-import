@@ -1,5 +1,5 @@
 ---
-type: Upstream Note
+type: Note
 title: "For beep-effect: where the four vendored packages depart from Effect's internal/ pattern"
 description: The text of a note to send to beep-effect. What an audit of inventory-import against Effect's public-surface pattern found in @beep/identity, @beep/schema, @beep/utils and @beep/types as vendored from 27cb31276e3, what beep-effect would change for each, and what needs no change there.
 tags: [tooling, dependencies, vendored]

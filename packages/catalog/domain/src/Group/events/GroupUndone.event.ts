@@ -35,7 +35,7 @@ export class Event extends Domain.Event(
  *
  * **Example** (Take back a decided group)
  *
- * ```ts
+ * ```ts broken
  * import * as ImportKey from "../../values/ImportKey.id.ts"
  * import * as GroupState from "../Group.state.ts"
  * import * as GroupUndone from "./GroupUndone.event.ts"

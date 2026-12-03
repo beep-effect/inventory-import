@@ -9,8 +9,7 @@ import * as O from "effect/Option"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionSentence, leftOverLines } from "@inventory/catalog-web/Draft/LeftOver.rules"
-
-import { Named } from "../../src/Draft/values/Named.value.ts"
+import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
 
 describe("the rows left over", () => {
   it("are named in the file's order, each with what the person had decided", () => {
@@ -21,9 +20,9 @@ describe("the rows left over", () => {
             "row-12": O.some(decisionFromFlags({ out: true })),
             "row-3": O.some(decisionFromFlags({ accepted: ["unitCost"], edits: { name: "Steel Tube 1in" } })),
             "row-55": O.none(),
-            "row-7": O.some(decisionFromFlags({ stored: "replace", reverted: ["uom"] }))
+            "row-7": O.some(decisionFromFlags({ stored: "Replace", reverted: ["uom"] }))
           },
-          beside: { "row-12": [O.some(decisionFromFlags({ stored: "keep" })), O.none()] },
+          beside: { "row-12": [O.some(decisionFromFlags({ stored: "Keep" })), O.none()] },
           // What the import held of a row instead, where somebody decided it since.
           theirs: { "row-7": O.some(decisionFromFlags({ kept: true })) }
         })

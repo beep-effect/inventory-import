@@ -1,0 +1,187 @@
+/**
+ * Publish the generation pointer with the precondition from the last complete generation.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
+import * as HttpApiError from "effect/http-api/HttpApiError"
+
+import { IngestApi } from "@beep/agent-record-model/IngestApi"
+import { CommitId, Merge } from "@beep/agent-record-model/Outcome"
+import { EvidencePage, WitnessGeneration } from "@beep/agent-record-model/RebuildApi"
+
+import type { IngestBindings } from "../Bucket.service.ts"
+import { authorizeCredential } from "../Bucket.service.ts"
+
+const failed = () => HttpApiError.InternalServerError.make({})
+const pointer = "witness/current"
+
+/** Bind the rebuild group to its own secret; every bucket path starts at a fixed prefix. */
+export const rebuildHandlers = (env: IngestBindings) => {
+  const authorize = Effect.fn("rebuild.authorize")(function* (
+    header: string | undefined
+  ): Effect.fn.Return<void, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
+    const secret = O.fromUndefinedOr(env.AGENT_RECORD_REBUILD).pipe(O.filter(Str.isNonEmpty))
+    const authorization = O.fromUndefinedOr(header)
+    if (O.isNone(secret) || O.isNone(authorization)) return yield* HttpApiError.Unauthorized.make({})
+    yield* authorizeCredential({
+      expected: Redacted.make(`Bearer ${secret.value}`),
+      supplied: Redacted.make(authorization.value)
+    })
+  })
+  const bucket = env.EVIDENCE
+  // Capture the ETag before any dependent write. The returned effect advances only that version.
+  const prepareAdvance = Effect.fn("rebuild.prepareAdvance")(function* (input: {
+    readonly key: string
+    readonly previous: string | undefined
+  }): Effect.fn.Return<
+    (value: string) => Effect.Effect<void, HttpApiError.InternalServerError | HttpApiError.Conflict>,
+    HttpApiError.InternalServerError | HttpApiError.Conflict
+  > {
+    const object = yield* Effect.tryPromise({ try: () => bucket.get(input.key), catch: failed }).pipe(
+      Effect.map(O.fromNullOr)
+    )
+    const previous = O.isNone(object)
+      ? undefined
+      : yield* Effect.tryPromise({ try: () => object.value.text(), catch: failed })
+    if (input.previous !== previous) return yield* HttpApiError.Conflict.make({})
+    return Effect.fnUntraced(function* (
+      value: string
+    ): Effect.fn.Return<void, HttpApiError.InternalServerError | HttpApiError.Conflict> {
+      const onlyIf = O.isNone(object) ? { etagDoesNotMatch: "*" } : { etagMatches: object.value.etag }
+      const stored = yield* Effect.tryPromise({
+        try: () => bucket.put(input.key, value, { onlyIf }),
+        catch: failed
+      })
+      if (O.isNone(O.fromNullOr(stored))) return yield* HttpApiError.Conflict.make({})
+    })
+  })
+  return HttpApiBuilder.group(IngestApi, "rebuild", (handlers) =>
+    handlers
+      .handle("checkpoint", ({ query, request }) =>
+        authorize(request.headers.authorization).pipe(
+          Effect.andThen(
+            Effect.tryPromise({ try: () => bucket.get(`outcomes/${query.repository}/checkpoint`), catch: failed }).pipe(
+              Effect.map(O.fromNullOr)
+            )
+          ),
+          Effect.flatMap((object) =>
+            O.isNone(object)
+              ? Effect.succeed(null)
+              : Effect.tryPromise({ try: () => object.value.text(), catch: failed }).pipe(
+                  Effect.flatMap(S.decodeEffect(CommitId)),
+                  Effect.mapError(failed)
+                )
+          )
+        )
+      )
+      .handle(
+        "record",
+        Effect.fnUntraced(function* ({
+          query,
+          payload,
+          request
+        }): Effect.fn.Return<
+          boolean,
+          HttpApiError.Unauthorized | HttpApiError.InternalServerError | HttpApiError.Conflict
+        > {
+          yield* authorize(request.headers.authorization)
+          const root = `outcomes/${payload.repository}`
+          const key = `${root}/checkpoint`
+          const advance = yield* prepareAdvance({ key, previous: query.previous })
+          const text = yield* S.encodeEffect(S.fromJsonString(Merge))(payload).pipe(Effect.mapError(failed))
+          // A retry after a lost checkpoint write keeps the first observation for this commit.
+          const created = yield* Effect.tryPromise({
+            try: () => bucket.put(`${root}/merges/${payload.merge}.json`, text, { onlyIf: { etagDoesNotMatch: "*" } }),
+            catch: failed
+          })
+          yield* advance(payload.merge)
+          return O.isSome(O.fromNullOr(created))
+        })
+      )
+      .handle("list", ({ query, request }) =>
+        authorize(request.headers.authorization).pipe(
+          Effect.andThen(
+            Effect.tryPromise({ try: () => bucket.list({ prefix: "evidence/", ...query }), catch: failed })
+          ),
+          Effect.map((page) =>
+            EvidencePage.make({
+              keys: A.map(page.objects, (object) => object.key),
+              ...(page.truncated ? { cursor: page.cursor } : {})
+            })
+          )
+        )
+      )
+      .handle("read", ({ query, request }) =>
+        authorize(request.headers.authorization).pipe(
+          Effect.andThen(
+            Effect.tryPromise({
+              try: () => bucket.get(`evidence/${query.person}/${query.machine}/${query.run}/${query.file}`),
+              catch: failed
+            }).pipe(Effect.map(O.fromNullOr))
+          ),
+          Effect.flatMap(
+            Effect.fnUntraced(function* (object): Effect.fn.Return<
+              Uint8Array,
+              HttpApiError.NotFound | HttpApiError.InternalServerError
+            > {
+              if (O.isNone(object)) return yield* HttpApiError.NotFound.make({})
+              const bytes = yield* Effect.tryPromise({ try: () => object.value.arrayBuffer(), catch: failed })
+              return new Uint8Array(bytes)
+            })
+          )
+        )
+      )
+      .handle("current", ({ request }) =>
+        authorize(request.headers.authorization).pipe(
+          Effect.andThen(
+            Effect.tryPromise({ try: () => bucket.get(pointer), catch: failed }).pipe(Effect.map(O.fromNullOr))
+          ),
+          Effect.flatMap((object) =>
+            O.isNone(object)
+              ? Effect.succeed(WitnessGeneration.make({}))
+              : Effect.tryPromise({ try: () => object.value.text(), catch: failed }).pipe(
+                  Effect.map((generation) => WitnessGeneration.make({ generation }))
+                )
+          )
+        )
+      )
+      .handle("partition", ({ query, payload, request }) =>
+        authorize(request.headers.authorization).pipe(
+          Effect.andThen(
+            Effect.tryPromise({
+              try: () =>
+                bucket.put(`witness/${query.generation}/${query.table}/${query.partition}`, payload, {
+                  onlyIf: { etagDoesNotMatch: "*" }
+                }),
+              catch: failed
+            })
+          ),
+          Effect.flatMap((stored) =>
+            O.isNone(O.fromNullOr(stored)) ? Effect.fail(HttpApiError.Conflict.make({})) : Effect.void
+          )
+        )
+      )
+      .handle(
+        "publish",
+        Effect.fnUntraced(function* ({
+          query,
+          request
+        }): Effect.fn.Return<
+          void,
+          HttpApiError.Unauthorized | HttpApiError.InternalServerError | HttpApiError.Conflict
+        > {
+          yield* authorize(request.headers.authorization)
+          const advance = yield* prepareAdvance({ key: pointer, previous: query.previous })
+          yield* advance(query.generation)
+        })
+      )
+  )
+}

@@ -44,11 +44,12 @@ exactly what `bun.lock` says and starts it:
 bun install --frozen-lockfile && bun run dev
 ```
 
-The install also registers this clone's merge driver (`bun run beep conflicts install`, run by the root's `prepare`
-line): `.gitattributes` gives it the goals' plans, whose tables it merges row by row, and the generated pages
-`docs/commands.md` and `docs/map.md`, which it keeps as this side wrote them for their own command to write again
-(`bun run beep docs commands --write`, `bun run beep docs map --write`). A clone installed before the driver existed
-runs `bun run beep conflicts install` once.
+The install registers the plan merge driver and merge commit hooks in this clone. For an existing clone, run
+`bun run beep conflicts install` once. With Git 2.54 or later, a local merge runs `bun run beep docs commands --write`
+and `bun run beep docs map --write` and stages both pages. If either page changes, Git pauses with the pages staged. Run `git merge --continue` to
+include them in the merge commit. If Git stops on a source conflict,
+resolve it, stage the resolution and run `git merge --continue` or `git commit`. That commit runs the same generators.
+On older Git, use `git merge --no-commit` and run `bun run beep conflicts regenerate` before committing.
 
 Open http://localhost:1337 once the log says `[Website] ready at` (about 16 seconds; the next free port when 1337 is
 taken). In development the app opens already signed in, as the first test account, Dana Whitfield, admin of Example
@@ -88,13 +89,13 @@ delete `.alchemy/state` and `.alchemy/local` at the root, and start it again.
 | `bun run check:full` | `check` plus Verify's search of the whole model, the slow tests and the production build |
 | `bun run test` | Every test: fast, the proofs, the search and slow (Vitest, on Node) |
 | `bun run db:reset` | Start plain Vite's database (`bun run --cwd apps/inventory dev`) again empty; `bun run dev`'s is under `.alchemy/`: stop it and delete `.alchemy/state` and `.alchemy/local` |
-| `bun run preview` | The production build on http://localhost:4173, with every security header, compressed as Cloudflare compresses it (`PREVIEW_COMPRESSION=off` sends it as it is) |
+| `bun run start` | The production build on http://localhost:4173, with every security header, compressed as Cloudflare compresses it (`PREVIEW_COMPRESSION=off` sends it as it is) |
 | `bun run --cwd apps/inventory build:report` | The production build, and what each of its chunks is made of (`.scratch/bundle/client.html`, a treemap) |
 | `bun run beep app auth schema` | After a change to Better Auth's options, prints the migration it still needs (Node 22.18 or newer) |
 | `bun run beep deps update` | Moves every dependency of every package to its newest version, except the ones held back with a reason in `.syncpackrc.json`, then installs. `--dry-run` only says what would move |
 | `bun run version-sync` | Checks that every version written in more than one place equals its one source; `-- --write` rewrites the places that differ |
-| `bun run config-sync` | Writes the configuration that follows from the workspaces (syncpack's sources, tsconfig references, each package's scripts); `config-sync:check` only compares ([docs/sync-commands.md](docs/sync-commands.md)) |
-| `bun run beep scratch new <name> --template probe` | Starts an experiment in `scratchpad/experiments/<name>`, from a template whose test already passes (`probe`, `service`, `screen`, `verify`, `served`). `scratch:test`, `scratch:check` and `scratch:list` run, type-check and list the experiments; `scratch:graduate` and `scratch:drop` end one ([docs/scratchpad.md](docs/scratchpad.md)). No check, build or deploy reads the scratchpad |
+| `bun run config-sync` | Writes the configuration that follows from the workspaces (syncpack's sources, tsconfig references, each package's scripts); `bun run config-sync --check` only compares ([docs/sync-commands.md](docs/sync-commands.md)) |
+| `bun run beep scratch new <name> --template probe` | Starts an experiment in `scratchpad/experiments/<name>`, from a template whose test already passes (`probe`, `service`, `screen`, `verify`, `served`). `bun run beep scratch test`, `bun run beep scratch check` and `bun run beep scratch list` run, type-check and list the experiments; `bun run beep scratch graduate` and `bun run beep scratch drop` end one ([docs/scratchpad.md](docs/scratchpad.md)). No check, build or deploy reads the scratchpad |
 | `bun run beep release cut minor` | Cuts `release/<major>.<minor>` from `main`, sets the app's version, writes the notes, runs `check:full`, commits and tags; pushes nothing and prints the one push that sends branch and tag together; production deploys once CI passes on the branch and the deploy is approved. `patch` on a release branch tags a cherry-picked fix ([releasing](docs/releasing.md)) |
 | `bun run beep infra setup --test-stage` | For the repository's owner, at his own terminal: what a first deploy needs (Cloudflare account, Alchemy profile, state store), then a plan he reads and a test stage deployed on his yes. `--staging` sets up what GitHub must hold and `--production` deploys production; `--dry-run` prints the steps and starts nothing ([goals/infra/PLAN.md](goals/infra/PLAN.md)) |
 | `bunx alchemy deploy --stage <name>` | Host it on Cloudflare by hand: the stack in `packages/infra` makes the database and the Worker. A test stage (`test_<user>`) needs a Cloudflare login only. Any other stage reads a secret, which the stack asks 1Password for from the references in `packages/infra/env/op.env`, so its Alchemy profile must reach 1Password too, unless the variable is already set in the shell ([goals/infra/PLAN.md](goals/infra/PLAN.md) has the steps, in order) |
@@ -144,6 +145,18 @@ on 4318) and prints the line to add to `apps/inventory/.dev.vars`: `OTEL_EXPORTE
 `bun run dev` and use the app: Grafana's Explore shows the Worker's and the browser's traces (Tempo), logs (Loki) and
 metrics (Prometheus). `bun run dev` never starts it, and without that line nothing is built or sent.
 `bun run beep app telemetry down` stops it and throws the data away.
+
+## ERP vocabulary browser
+
+Open the searchable class tree and term graph locally from a production build:
+
+```sh
+bun run --cwd apps/taxonomy build
+bun run --cwd apps/taxonomy preview
+```
+
+Open the URL Vite prints. Select **Party**, open **Entity Graph**, and follow **Person**. The address bar holds the
+selected term and view. For development, `bun run --cwd apps/taxonomy dev` builds the vocabulary index and starts Vite.
 
 ## What is in the repository
 
@@ -195,6 +208,12 @@ turbo.json                   check, lint, test, test:slow, build and dev per pac
 The browser calls the API through a client derived from the contract in `src/api/`, so payloads and errors are typed
 end to end. Storage is Cloudflare D1.
 
+A package names its schemas, services and domain blocks from `src/internal/identity.ts`, with
+`export const $I = Identity.make("<npm name>")`. Use `$I.id("Name")` where a constructor takes a string,
+`$I.annotate("Name", { description })` in a plain schema's pipe and `$I.named("Name", { description })`
+for a block's record or the wire side of a schema ([Identity](docs/standards/identity.md)).
+A package not yet swept still uses the old composer.
+
 ### New to Effect
 
 Effect runs the server because it gives a lot for little code. Every request and every function written with
@@ -214,7 +233,7 @@ server and the browser. Start with `src/api/v1/Api.contract.ts`, then `packages/
 - **Security headers** are set for every response in the production build: a content security policy with no inline
   scripts, HSTS, `nosniff`, no framing, a strict referrer policy, same-origin opener and resource policies and
   `Cross-Origin-Embedder-Policy: require-corp` (`public/_headers` for the app, `src/server/Security.rules.ts` for the API).
-  The Vite dev server does not send the app's, because hot reload needs inline scripts; `bun run preview` serves the
+  The Vite dev server does not send the app's, because hot reload needs inline scripts; `bun run start` serves the
   production build with them. A write sent from another site is refused, and no other origin may read the API.
 - **Observability**: every request and every named Effect is a span, and log lines written inside a handler carry
   the actor and organization (the per-request access line does not). Logs are JSON in production for Cloudflare's

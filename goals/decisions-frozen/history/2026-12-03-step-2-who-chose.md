@@ -2,7 +2,6 @@
 type: History
 title: "Step 2: who chose, as five fields on a new decision, and the list of those taken against"
 description: "What step 2 built (the five who-chose fields as schemas, the rule that a decision main does not hold yet carries them, agreement computed in one function, decisions list --against), the choices the recorded decisions left to the build, what it printed on the real tree, and the recorded answer on backfill."
-from: goals/decisions-frozen
 ---
 
 # Step 2, 2026-12-03

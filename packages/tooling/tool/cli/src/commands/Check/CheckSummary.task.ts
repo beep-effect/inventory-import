@@ -55,31 +55,31 @@ const says = (text: string) =>
  * What a log line is: noise, a runner's verdict, a diagnostic, a diagnostic that only names a place (a warning, a
  * passing test), or anything else. A verdict leads, a quiet diagnostic comes last.
  */
-const LineKind = LiteralKit(["noise", "verdict", "diagnostic", "quiet", "other"])
+const LineKind = LiteralKit(["Noise", "Verdict", "Diagnostic", "Quiet", "Other"])
 type LineKind = typeof LineKind.Type
 
 /** The kind of a cleaned log line. */
 const kindOf = (text: string): LineKind =>
-  noise(text) ? "noise" : verdict(text) ? "verdict" : says(text) ? (quiet(text) ? "quiet" : "diagnostic") : "other"
+  noise(text) ? "Noise" : verdict(text) ? "Verdict" : says(text) ? (quiet(text) ? "Quiet" : "Diagnostic") : "Other"
 
 /** Whether a line is one a person fixes from. */
 const diagnostic = (text: string): boolean =>
   LineKind.match(kindOf(text), {
-    noise: () => false,
-    verdict: () => true,
-    diagnostic: () => true,
-    quiet: () => true,
-    other: () => false
+    Noise: () => false,
+    Verdict: () => true,
+    Diagnostic: () => true,
+    Quiet: () => true,
+    Other: () => false
   })
 
 /** A verdict first, a quiet diagnostic last. */
 const rank = Order.mapInput(Num.Order, (text: string): number =>
   LineKind.match(kindOf(text), {
-    noise: () => 1,
-    verdict: () => 0,
-    diagnostic: () => 1,
-    quiet: () => 2,
-    other: () => 1
+    Noise: () => 1,
+    Verdict: () => 0,
+    Diagnostic: () => 1,
+    Quiet: () => 2,
+    Other: () => 1
   })
 )
 

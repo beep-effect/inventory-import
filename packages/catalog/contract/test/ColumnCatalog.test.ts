@@ -22,10 +22,10 @@ const column = (
 
 /** The Items page's kinds of column, each offering every comparison its type allows. */
 const wellFormed: ColumnCatalog.Encoded = [
-  column({ id: "name", label: "Name", type: "text", operators: operatorsFor.text }),
-  column({ id: "unitCost", label: "Unit cost", type: "number", operators: operatorsFor.number }),
-  column({ id: "counted", label: "Counted", type: "boolean", operators: operatorsFor.boolean }),
-  column({ id: "uom", label: "UoM", type: "select", operators: operatorsFor.select, values: ["Each", "Box"] })
+  column({ id: "name", label: "Name", type: "Text", operators: operatorsFor.Text }),
+  column({ id: "unitCost", label: "Unit cost", type: "Number", operators: operatorsFor.Number }),
+  column({ id: "counted", label: "Counted", type: "Boolean", operators: operatorsFor.Boolean }),
+  column({ id: "uom", label: "UoM", type: "Select", operators: operatorsFor.Select, values: ["Each", "Box"] })
 ]
 
 describe("a column catalog", () => {
@@ -40,36 +40,36 @@ describe("a column catalog", () => {
   it.effect.each([
     {
       refused: "a boolean column offering gt",
-      catalog: [column({ id: "counted", label: "Counted", type: "boolean", operators: ["eq", "gt"] })]
+      catalog: [column({ id: "counted", label: "Counted", type: "Boolean", operators: ["eq", "gt"] })]
     },
     {
       refused: "a text column offering inArray",
-      catalog: [column({ id: "name", label: "Name", type: "text", operators: ["inArray"] })]
+      catalog: [column({ id: "name", label: "Name", type: "Text", operators: ["inArray"] })]
     },
     {
       refused: "a select column offering iLike",
-      catalog: [column({ id: "uom", label: "UoM", type: "select", operators: ["iLike"], values: ["Each"] })]
+      catalog: [column({ id: "uom", label: "UoM", type: "Select", operators: ["iLike"], values: ["Each"] })]
     },
     {
       refused: "a text column listing values",
-      catalog: [column({ id: "name", label: "Name", type: "text", values: ["Bolt"] })]
+      catalog: [column({ id: "name", label: "Name", type: "Text", values: ["Bolt"] })]
     },
     {
       refused: "a number column listing values",
-      catalog: [column({ id: "unitCost", label: "Unit cost", type: "number", values: ["1"] })]
+      catalog: [column({ id: "unitCost", label: "Unit cost", type: "Number", values: ["1"] })]
     },
     {
       refused: "one id twice, even with the same entry",
       catalog: [
-        column({ id: "name", label: "Name", type: "text" }),
-        column({ id: "name", label: "Name", type: "text" })
+        column({ id: "name", label: "Name", type: "Text" }),
+        column({ id: "name", label: "Name", type: "Text" })
       ]
     },
     {
       refused: "one id twice, sortable in one entry and not the other",
       catalog: [
-        column({ id: "name", label: "Name", type: "text", sortable: true }),
-        column({ id: "name", label: "Name", type: "text", sortable: false })
+        column({ id: "name", label: "Name", type: "Text", sortable: true }),
+        column({ id: "name", label: "Name", type: "Text", sortable: false })
       ]
     }
   ])("refuses $refused", ({ catalog }) => S.decodeEffect(ColumnCatalog)(catalog).pipe(Effect.flip))

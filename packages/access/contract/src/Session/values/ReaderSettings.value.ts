@@ -1,0 +1,178 @@
+/**
+ * A person's stored preferences and the default of the organization they are reading.
+ *
+ * @packageDocumentation
+ */
+
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaIssue from "effect/SchemaIssue"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
+
+import { Shipped, readerTags } from "@beep/locale/LocaleTag"
+import { Reader } from "@beep/locale/Reader"
+import { canonicalTimeZone } from "@beep/locale/ReaderRequest"
+
+import { $I } from "../../internal/identity.ts"
+
+/** The spelling of a named time zone. Some Intl implementations accept numeric offsets too. */
+export const ZoneName = S.String.check(S.isMaxLength(64))
+  .check(S.isPattern(/^[A-Za-z][A-Za-z0-9_+/-]*$/))
+  .pipe(
+    S.decodeTo(S.TimeZoneNamedFromString, {
+      decode: SchemaGetter.transformEffect((text) =>
+        Effect.try({
+          try: () => canonicalTimeZone(text),
+          catch: () => new SchemaIssue.InvalidValue({ expected: "a named time zone" }, text)
+        })
+      ),
+      encode: SchemaGetter.passthrough()
+    }),
+    $I.annotate("ZoneName", { description: "A named time zone resolved from its bounded IANA spelling" })
+  )
+export type ZoneName = typeof ZoneName.Type
+export declare namespace ZoneName {
+  export type Encoded = string
+}
+
+class ResolvedDefaults extends S.Opaque<ResolvedDefaults, { readonly brand: unique symbol }>()(
+  S.Struct({
+    tag: Shipped.pipe(
+      S.annotateKey({ description: "The resolved language" }),
+      S.withConstructorDefault(Effect.succeed(Shipped.Enum.en))
+    ),
+    zone: S.TimeZoneNamed.pipe(
+      S.annotateKey({ description: "The resolved time zone" }),
+      S.withConstructorDefault(Effect.succeed(DateTime.zoneMakeNamedUnsafe("UTC")))
+    )
+  }).pipe(
+    $I.annotate("ResolvedDefaults", {
+      description: "The language and zone with English and UTC as their final defaults"
+    })
+  )
+) {}
+declare namespace ResolvedDefaults {
+  export interface Encoded {
+    readonly tag: Shipped.Encoded
+    readonly zone: DateTime.TimeZone.Named
+  }
+}
+
+/** The preferences as stored. A null column leaves its choice to the next source. */
+export class ReaderSettings extends S.Opaque<ReaderSettings, { readonly brand: unique symbol }>()(
+  S.Struct({
+    language: Shipped.pipe(S.annotateKey({ description: "The person's saved language" }), S.OptionFromNullOr),
+    defaultLanguage: Shipped.pipe(
+      S.annotateKey({ description: "The organization's default language" }),
+      S.OptionFromNullOr
+    ),
+    timeZone: ZoneName.pipe(S.annotateKey({ description: "The person's saved time zone" }), S.OptionFromNullOr)
+  }).pipe($I.annotate("ReaderSettings", { description: "The stored settings used to resolve a reader" }))
+) {
+  /** The request language and zone in precedence order. */
+  static resolve(input: {
+    readonly stored: O.Option<ReaderSettings>
+    readonly acceptLanguage: string | undefined
+    readonly browserZone: string | undefined
+  }): Reader {
+    const language = O.flatMap(input.stored, (settings) => O.orElse(settings.language, () => settings.defaultLanguage))
+    const zone = O.flatMap(input.stored, (settings) => settings.timeZone).pipe(
+      O.orElse(() => S.decodeUnknownOption(ZoneName)(input.browserZone))
+    )
+    const tag = O.orElse(language, () => negotiated(input.acceptLanguage))
+    return Reader.make(
+      ResolvedDefaults.make({
+        ...R.getSomes({ tag }),
+        ...R.getSomes({ zone })
+      })
+    )
+  }
+}
+export declare namespace ReaderSettings {
+  export interface Encoded {
+    readonly language: Shipped.Encoded | null
+    readonly defaultLanguage: Shipped.Encoded | null
+    readonly timeZone: string | null
+  }
+}
+
+const normalizedRange = S.String.pipe(S.decode(SchemaTransformation.toLowerCase()))
+
+/** A language range and its preference weight. An omitted weight denotes the highest preference. */
+class LanguageRange extends S.Opaque<LanguageRange, { readonly brand: unique symbol }>()(
+  S.Struct({
+    tag: normalizedRange.pipe(S.annotateKey({ description: "A requested language range" })),
+    weight: S.FiniteFromString.pipe(
+      S.annotateKey({ description: "The range preference weight" }),
+      S.withDecodingDefaultKey(Effect.succeed("1"))
+    )
+  }).pipe($I.annotate("LanguageRange", { description: "A normalized Accept-Language range and its preference weight" }))
+) {}
+declare namespace LanguageRange {
+  export interface Encoded {
+    readonly tag: string
+    readonly weight?: string
+  }
+}
+
+const rangePattern =
+  /^[ \t]*([a-z]{1,8}(?:-[a-z0-9]{1,8})*|\*)(?:[ \t]*;[ \t]*q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?[ \t]*$/i
+
+/** Bound the ASCII header before splitting or decoding any ranges. */
+const withinLanguageBudget = S.is(S.String.check(S.isMaxLength(1024)))
+const mexicanRange = S.decodeOption(normalizedRange)(readerTags.mexicanSpanish)
+const negotiated = (header: string | undefined): O.Option<Shipped> => {
+  if (!withinLanguageBudget(header)) return O.none()
+  const parts = Str.split(header, ",")
+  if (parts.length > 32) return O.none()
+  const ranges: Array<LanguageRange> = []
+  for (const part of parts) {
+    const match = Str.match(part, rangePattern)
+    if (O.isNone(match)) return O.none()
+    const range = S.decodeUnknownOption(LanguageRange)({
+      tag: match.value[1],
+      ...R.getSomes({ weight: O.fromUndefinedOr(match.value[2]) })
+    })
+    if (O.isNone(range)) return O.none()
+    ranges.push(range.value)
+  }
+  let best = O.none<Shipped>()
+  let highest = 0
+  let earliest = Infinity
+  for (const shipped of Shipped.literals) {
+    let specificity = -1
+    let weight = 0
+    let index = 0
+    for (const [position, range] of ranges.entries()) {
+      const tag = range.tag
+      const base = Str.split(tag, "-")[0]
+      const target = O.exists(mexicanRange, (range) => tag === range || Str.startsWith(tag, `${range}-`))
+        ? readerTags.mexicanSpanish
+        : base
+      const match =
+        target === shipped
+          ? 2
+          : shipped === readerTags.mexicanSpanish && tag === readerTags.spanish
+            ? 1
+            : tag === "*"
+              ? 0
+              : -1
+      if (match > specificity || (match >= 0 && match === specificity && range.weight > weight)) {
+        specificity = match
+        weight = range.weight
+        index = position
+      }
+    }
+    if (weight > 0 && (weight > highest || (weight === highest && index < earliest))) {
+      best = O.some(shipped)
+      highest = weight
+      earliest = index
+    }
+  }
+  return best
+}

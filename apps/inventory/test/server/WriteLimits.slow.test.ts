@@ -57,6 +57,7 @@ import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -118,14 +119,14 @@ const unitCost = 4
 const listCost = 6
 const head = StagedHead.make({
   fileName: "large.csv",
-  kind: "csv",
+  kind: "Csv",
   sheet: O.none(),
   headerRowNumber: 1,
   columns: A.map(A.zip(labels, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
   notes: []
 })
 const choices: ReadonlyArray<MappingChoice> = [
-  MappingChoice.make({ field: "unitCost", column: O.some(listCost), by: "person", at: 1 })
+  MappingChoice.make({ field: "unitCost", column: O.some(listCost), by: "Person", at: 1 })
 ]
 const moves: ReadonlyArray<ColumnMove> = [
   ColumnMove.make({ field: "unitCost", at: 1, was: O.some(unitCost), column: O.some(listCost), knownFrom: O.none() })
@@ -168,7 +169,7 @@ const seeded: {
     const json = yield* S.encodeEffect(Stored)(Stored.make({ head, choices, moves }))
     yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
       createdAt, revision, choicesJson, movesJson)
-    VALUES (${id}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'large.csv', ${json.head}, ${maxStagedRows}, 'open', ${at},
+    VALUES (${id}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'large.csv', ${json.head}, ${maxStagedRows}, 'Open', ${at},
       1, ${json.choices}, ${json.moves})`
     yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows})
     INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
@@ -181,7 +182,7 @@ const seeded: {
     const from = `${Str.slice(0, 35)(id)}f`
     yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
       createdAt)
-    VALUES (${from}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'stocked.csv', ${json.head}, 0, 'imported', ${at})`
+    VALUES (${from}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'stocked.csv', ${json.head}, 0, 'Imported', ${at})`
     yield* sql`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName, confirmedAt)
     VALUES (${from}, ${org}, ${from}, 'mem_marcus', 'Marcus Oyelaran', ${at})`
     yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 WHERE ${stored} > 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${stored})
@@ -189,7 +190,7 @@ const seeded: {
       sourceRow, createdById, createdBy, createdAt)
     SELECT printf('00000000-0000-4000-8000-%012d', i), ${org}, 'AA' || char(65 + i / 10000) || printf('-%04d', i % 10000),
       'AA' || char(65 + i / 10000) || printf('-%04d', i % 10000),
-      'Oak Crate', 'packaging', 'EA', '1', 10, ${from}, ${from}, i + 2, 'mem_marcus', 'Marcus Oyelaran', ${at} FROM n`
+      'Oak Crate', 'Packaging', 'EA', '1', 10, ${from}, ${from}, i + 2, 'mem_marcus', 'Marcus Oyelaran', ${at} FROM n`
   })
 )
 
@@ -207,11 +208,11 @@ const savedFor = Effect.fn("savedFor")(function* (
   return A.map(found, (row) => [row.n, row.left])
 })
 
-const replace = decisionFromFlags({ stored: "replace" })
+const replace = decisionFromFlags({ stored: "Replace" })
 const out = decisionFromFlags({ out: true })
 
 /** What a judgement of the whole file read: each row's SKU, one stored item, and three created items a row. */
-const everything = ItemsAsRead.cases.performed.make({
+const everything = ItemsAsRead.cases.Performed.make({
   keys: counted(maxStagedRows, sku),
   items: [{ id: itemId(0), revision: 1 }],
   created: A.flatMap(
@@ -229,7 +230,7 @@ const createdBefore = Effect.fn("createdBefore")(function* (
   yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows}),
       p(part) AS (VALUES (1), (2), (3))
     INSERT INTO importOutcome (organizationId, importId, rowNumber, part, sku, name, outcome, reason)
-    SELECT ${org}, ${id}, i + 2, part, 'AAA-0000', 'Oak Crate', 'created', '' FROM n, p`
+    SELECT ${org}, ${id}, i + 2, part, 'AAA-0000', 'Oak Crate', 'Created', '' FROM n, p`
 })
 
 layer(App)("a save of every row of a file of 50,000", (it) => {
@@ -246,6 +247,7 @@ layer(App)("a save of every row of a file of 50,000", (it) => {
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
@@ -292,7 +294,7 @@ layer(App)("the most rows one save may name", (it) => {
       const clear = counted(maxStagedRows, (n) => `row-${n + 2 + maxStagedRows}`)
       const saved = yield* store.decide(draft, marcus, DecisionDelta.make({ set, clear }), noItemsRead, O.none())
       const held = yield* savedFor(id)
-      expect([saved, held]).toEqual([{ kind: "saved", revision: 2, changed: true }, [[maxStagedRows, 0]]])
+      expect([saved, held]).toEqual([{ kind: "Saved", revision: 2, changed: true }, [[maxStagedRows, 0]]])
     })
   )
 })
@@ -324,7 +326,7 @@ layer(App)("a save of long typed values", (it) => {
         O.none()
       )
       const held = yield* savedFor(id)
-      expect([saved.kind, held]).toEqual(["saved", [[2000, 0]]])
+      expect([saved.kind, held]).toEqual(["Saved", [[2000, 0]]])
     })
   )
 })
@@ -393,7 +395,7 @@ layer(App)("a save, a match and a confirm of long typed values whose bytes are m
               organizationId: org,
               actorId: marcus.id,
               actorName: marcus.name,
-              action: "Imported items",
+              action: "ImportedItems",
               detail: "",
               agent: O.none(),
               createdAt: at
@@ -401,7 +403,7 @@ layer(App)("a save, a match and a confirm of long typed values whose bytes are m
           })
         )
         const held = yield* savedFor(id)
-        expect([saved.kind, matched, confirmed.kind, held]).toEqual(["saved", "saved", "confirmed", [[2000, 0]]])
+        expect([saved.kind, matched, confirmed.kind, held]).toEqual(["Saved", "Saved", "Confirmed", [[2000, 0]]])
       })
     )
   }
@@ -421,6 +423,7 @@ layer(App)("a save of 50,000 rows that waited", (it) => {
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
@@ -476,6 +479,7 @@ layer(App)("a save of 50,000 Replaces that waited across a match of their cost",
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
@@ -489,7 +493,7 @@ layer(App)("a save of 50,000 Replaces that waited across a match of their cost",
       const set: Readonly<Record<string, RowDecision>> = R.fromEntries(
         counted(maxStagedRows, (n) => [`row-${n + 2}`, replace] as const)
       )
-      const keep = decisionFromFlags({ stored: "keep" })
+      const keep = decisionFromFlags({ stored: "Keep" })
       const saved = yield* client.imports
         .decide({
           params: { id },
@@ -524,6 +528,7 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
@@ -540,14 +545,14 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       // reads and checks everything its judgement rests on too.
       const description = 'a "quoted" 木 word'
       const typed = decisionFromFlags({ edits: { description } })
-      const replacing = decisionFromFlags({ stored: "replace", edits: { description } })
+      const replacing = decisionFromFlags({ stored: "Replace", edits: { description } })
       const set: Readonly<Record<string, RowDecision>> = R.fromEntries(
         counted(
           maxStagedRows,
           (n) => [`row-${n + 2}`, n < replaced ? replacing : n >= maxStagedRows - leftOut ? out : typed] as const
         )
       )
-      const shown = yield* client.imports.get({ params: { id } }).pipe(as("mem_marcus"))
+      const shown = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(as("mem_marcus"))
       const confirmed = yield* client.imports
         .commit({
           params: { id },
@@ -619,7 +624,7 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
       const afterDraftOption = after
       assertTrue(O.isSome(afterDraftOption), "expected afterDraft to be present")
       const afterDraft = afterDraftOption.value
-      expect([answer, afterDraft.revision, held]).toEqual(["saved", 3, [[1, 0]]])
+      expect([answer, afterDraft.revision, held]).toEqual(["Saved", 3, [[1, 0]]])
     })
   )
 
@@ -655,7 +660,7 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
             organizationId: org,
             actorId: marcus.id,
             actorName: marcus.name,
-            action: "Imported items",
+            action: "ImportedItems",
             detail: "",
             agent: O.none(),
             createdAt: now
@@ -663,14 +668,14 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
         })
       )
       // The last of the 150,000 created rows is not the one there: nothing is written.
-      const other = ItemsAsRead.cases.performed.make({
+      const other = ItemsAsRead.cases.Performed.make({
         ...everything,
         created: A.append(A.dropRight(everything.created, 1), { rowNumber: 1, part: 1 })
       })
       const refused = yield* store.commit(write("00000000-0000-4000-8000-0000000000c0", other))
       const done = yield* store.commit(write("00000000-0000-4000-8000-0000000000c1", everything))
       const held = yield* savedFor(id)
-      expect([refused.kind, done.kind, held]).toEqual(["itemsChanged", "confirmed", [[1, 0]]])
+      expect([refused.kind, done.kind, held]).toEqual(["ItemsChanged", "Confirmed", [[1, 0]]])
     })
   )
 })

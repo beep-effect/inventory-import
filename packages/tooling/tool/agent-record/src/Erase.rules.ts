@@ -1,0 +1,104 @@
+/**
+ * Select evidence within one captured run. Multiple manifest entries can reference the same stored bytes.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import type * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { Harness } from "@beep/agent-record-model/Common"
+import type { Segment } from "@beep/agent-record-model/Evidence"
+import { ErasedSession, EvidenceSender, Manifest, ObjectKey, Tombstone } from "@beep/agent-record-model/Evidence"
+import type { RunName } from "@beep/agent-record-model/Ingest"
+
+/** Partition a Claude Code manifest by the top-level transcript and its companion directory. */
+export const sessionErasePlan = (input: {
+  readonly target: ErasedSession
+  readonly segments: ReadonlyArray<Segment>
+}) => {
+  const { sessionId, harness } = input.target
+  const valid =
+    Harness.is.ClaudeCode(harness) && !Str.includes(sessionId, "/") && sessionId !== "." && sessionId !== ".."
+  const [removed, retained] = A.partition(input.segments, (segment) => {
+    const matches =
+      valid &&
+      segment.source.harness === harness &&
+      (segment.file === `${sessionId}.jsonl` || Str.startsWith(segment.file, `${sessionId}/`))
+    return matches ? Result.succeed(segment) : Result.fail(segment)
+  })
+  const shared = HashSet.fromIterable(A.map(retained, (segment) => segment.sha256))
+  const hashes = A.dedupe(A.map(removed, (segment) => segment.sha256))
+  return { retained, removed, unreferenced: A.filter(hashes, (hash) => !HashSet.has(shared, hash)) }
+}
+
+/** The sender comes from the authenticated storage prefix. The writer in the manifest is untrusted. */
+export interface StoredCapture {
+  readonly sender: EvidenceSender
+  readonly run: RunName
+  readonly manifest: Manifest
+}
+
+/** Produce one change set for a store transaction, after resolving all matching senders. */
+export const selectSession = (input: {
+  readonly target: ErasedSession
+  readonly captures: ReadonlyArray<StoredCapture>
+}) => {
+  const matching = A.flatMap(input.captures, (capture) => {
+    const plan = sessionErasePlan({ target: input.target, segments: capture.manifest.segments })
+    return A.isReadonlyArrayNonEmpty(plan.removed) ? [{ capture, plan }] : []
+  })
+  const sameSender = S.toEquivalence(EvidenceSender)
+  const senders = A.dedupeWith(
+    A.map(matching, ({ capture }) => capture.sender),
+    sameSender
+  )
+  const sender = input.target.sender ?? (senders.length === 1 ? senders[0] : undefined)
+  if (sender === undefined || !A.some(senders, (candidate) => sameSender(candidate, sender)))
+    return Result.fail(senders)
+  const updates = A.map(
+    A.filter(matching, ({ capture }) => sameSender(capture.sender, sender)),
+    ({ capture, plan }) => {
+      const prefix = `evidence/${sender.person}/${sender.machine}/${capture.run}/`
+      const manifestKey = ObjectKey.make(`${prefix}manifest.json`)
+      const blobs = A.map(plan.unreferenced, (hash) => ObjectKey.make(`${prefix}segments/${hash}.seg`))
+      const retained = A.isReadonlyArrayNonEmpty(plan.retained)
+        ? O.some(Manifest.make({ ...capture.manifest, segments: plan.retained }))
+        : O.none()
+      return { manifestKey, retained, blobs }
+    }
+  )
+  return Result.succeed({
+    updates,
+    erased: ErasedSession.make({ ...input.target, sender }),
+    objects: A.reduce(updates, 0, (count, update) => count + update.blobs.length + (O.isNone(update.retained) ? 1 : 0))
+  })
+}
+
+const prepareSessionErase = (
+  input: Parameters<typeof selectSession>[0] & {
+    readonly by: Segment["writer"]
+    readonly reason: string
+    readonly erasedAt: DateTime.Utc
+  }
+) =>
+  Result.map(selectSession(input), ({ updates, erased, objects }) => ({
+    updates,
+    tombstone: Tombstone.make({ erased, objects, by: input.by, reason: input.reason, erasedAt: input.erasedAt })
+  }))
+
+/** The storage transaction receives only keys and replacement manifests belonging to the resolved sender. */
+export type SessionEraseChanges = Result.Result.Success<ReturnType<typeof prepareSessionErase>>
+
+/** Resolve the target before admitting any write to the evidence store. */
+export const eraseSession = <E, R>(
+  input: Parameters<typeof prepareSessionErase>[0] & {
+    readonly commit: (changes: SessionEraseChanges) => Effect.Effect<void, E, R>
+  }
+) => Effect.flatMap(Effect.fromResult(prepareSessionErase(input)), input.commit)

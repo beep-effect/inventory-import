@@ -110,6 +110,7 @@ const isWorkspaceSource = (file: string): boolean => O.isSome(Str.match(/^(?:app
  * What an entry of the enrolment list enrols, as `@beep/ontology`'s pointers name it. `as` is read as any string and
  * asked with this kit: a malformed one is the ontology's own law's finding, not a decode failure of this one.
  */
+// literal-case: mirrors @beep/ontology's EntryKind and the `as` of its enrolment file; renamed with them
 const EntryKind = LiteralKit(["record", "scheme", "collection", "noTerm"])
 
 /** One entry of the enrolment list, as far as this law reads it. */
@@ -145,7 +146,7 @@ class TsConfig extends S.Opaque<TsConfig, { readonly brand: unique symbol }>()(
  *
  * @category schemas
  */
-export const OntologyRule = LiteralKit(["1", "1b", "3", "4", "5", "6", "7"]).pipe(
+export const OntologyRule = LiteralKit(["Rule1", "Rule1B", "Rule3", "Rule4", "Rule5", "Rule6", "Rule7"]).pipe(
   $I.annoteSchema("OntologyRule", { description: "A rule of report 14 section 6.7" })
 )
 
@@ -158,8 +159,19 @@ export type OntologyRule = typeof OntologyRule.Type
 
 /** The encoded value of `OntologyRule`, written out. */
 export declare namespace OntologyRule {
-  export type Encoded = "1" | "1b" | "3" | "4" | "5" | "6" | "7"
+  export type Encoded = "Rule1" | "Rule1B" | "Rule3" | "Rule4" | "Rule5" | "Rule6" | "Rule7"
 }
+
+/** Each rule as report 14 section 6.7 numbers it, the way a finding line names it. */
+const ruleWords: (rule: OntologyRule) => string = OntologyRule.match({
+  Rule1: () => "1",
+  Rule1B: () => "1b",
+  Rule3: () => "3",
+  Rule4: () => "4",
+  Rule5: () => "5",
+  Rule6: () => "6",
+  Rule7: () => "7"
+})
 
 /**
  * What `laws ontology-terms` finds: nothing, or a refusal and each place a rule refuses.
@@ -251,7 +263,7 @@ export const ontologyTermsSentence: (finding: OntologyTermsFinding) => Line = On
     ),
   Refused: () => err("ontology-terms:check FAIL  the vocabulary's marks or its module are used as the design forbids:"),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ file, line, rule, what }) => err(`${file}:${line}  rule ${rule}: ${what}`),
+  At: ({ file, line, rule, what }) => err(`${file}:${line}  rule ${ruleWords(rule)}: ${what}`),
   Unread: ({ file, line, why }) => err(`${file}:${line}  ${why}`)
 })
 
@@ -500,12 +512,12 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
     A.flatMap(
       O.toArray(readModuleSpecifier(written)),
       ModuleSpecifierParts.match({
-        relative: ({ path }) => candidates(fromRoot(folderOf(file), path)),
-        alias: ({ path }) => namedIn(file, path),
-        package: ({ name, subpath }) =>
+        Relative: ({ path }) => candidates(fromRoot(folderOf(file), path)),
+        Alias: ({ path }) => namedIn(file, path),
+        Package: ({ name, subpath }) =>
           namedIn(file, O.match(subpath, { onNone: () => name, onSome: (inside) => `${name}/${inside}` })),
-        builtin: ({ scheme, name }) => namedIn(file, `${scheme}:${name}`),
-        absolute: ({ path }) => namedIn(file, path)
+        Builtin: ({ scheme, name }) => namedIn(file, `${scheme}:${name}`),
+        Absolute: ({ path }) => namedIn(file, path)
       })
     )
   )
@@ -554,7 +566,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
               at(
                 file,
                 lineAt(match.index ?? 0),
-                "4",
+                OntologyRule.Enum.Rule4,
                 `${name} is a construct the vocabulary never states: do not write its name in code`
               )
           )
@@ -570,7 +582,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
                           at(
                             file,
                             O.match(Str.indexOf(match[0])(source), { onNone: () => 1, onSome: lineAt }),
-                            "5",
+                            OntologyRule.Enum.Rule5,
                             `the vocabulary's base is ${written} and this law searches for ${baseIri}: change baseIri in the law to match, or rule 5 lets the new base be written anywhere`
                           )
                         )
@@ -583,7 +595,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
                   at(
                     file,
                     lineAt(match.index ?? 0),
-                    "5",
+                    OntologyRule.Enum.Rule5,
                     `the vocabulary's base IRI is written in ${vocabularyModule} only: read it from the vocabulary`
                   )
               )
@@ -621,7 +633,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
                       at(
                         file,
                         use.line,
-                        "3",
+                        OntologyRule.Enum.Rule3,
                         `${use.helper} makes a helper of its own: the five helpers are made in ${helperModule} and nowhere else`
                       )
                   )
@@ -655,7 +667,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
                         onNone: () => 1,
                         onSome: (declaration) => declaration.line
                       }),
-                      "1",
+                      OntologyRule.Enum.Rule1,
                       `${entry.export} is on the enrolment list and its declaration carries no mark: point it at its term with a helper of @inventory/kernel/TermsPointer`
                     )
                   ]
@@ -668,7 +680,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
                     at(
                       file,
                       use.line,
-                      "1b",
+                      OntologyRule.Enum.Rule1B,
                       `${use.helper} marks nothing a gate checks: it is in no declaration ${enrolmentList} lists, and in no constant one reads`
                     )
                 )
@@ -680,7 +692,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
                     at(
                       file,
                       use.line,
-                      "3",
+                      OntologyRule.Enum.Rule3,
                       `${use.helper} is given something other than the literal its position takes: write the strings out, with no name, spread, call or computed key`
                     )
                 )
@@ -694,7 +706,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
                     at(
                       file,
                       line,
-                      "6",
+                      OntologyRule.Enum.Rule6,
                       `the annotation key ${key} is written by hand: a mark is made by a helper of @inventory/kernel/TermsPointer, which checks the name`
                     )
                   )
@@ -711,7 +723,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
                       at(
                         file,
                         imported.line,
-                        "7",
+                        OntologyRule.Enum.Rule7,
                         `"${imported.specifier}" loads ${vocabularyModule}: only ${ontologyPackage} imports the vocabulary's value; anywhere else write import type`
                       )
                   )
@@ -728,7 +740,13 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
   // An enrolled export whose file git does not list is rule 1's too: a mark cannot be on a file that is not there.
   const missing = A.map(
     A.filter(enrolled, (entry) => !EntryKind.is.collection(entry.as) && !A.contains(files, entry.file)),
-    (entry) => at(entry.file, 1, "1", `${entry.export} is on the enrolment list and its file is not in the repository`)
+    (entry) =>
+      at(
+        entry.file,
+        1,
+        OntologyRule.Enum.Rule1,
+        `${entry.export} is on the enrolment list and its file is not in the repository`
+      )
   )
   const problems = [...missing, ...A.flatten(found)]
   return A.isArrayNonEmpty(problems)

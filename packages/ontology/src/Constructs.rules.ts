@@ -36,14 +36,14 @@ import { $OntologyId } from "./internal/identity.ts"
 const $I = $OntologyId.create("Constructs")
 
 /** Which of the three generated files a text is: each has its own lists. */
-export const FileKind = LiteralKit(["owl", "skos", "graph"]).pipe(
+export const FileKind = LiteralKit(["Owl", "Skos", "Graph"]).pipe(
   $I.annoteSchema("FileKind", { description: "Which generated file a text is" })
 )
 /** Runtime type of {@link FileKind}. */
 export type FileKind = typeof FileKind.Type
 /** `FileKind` on the wire. */
 export declare namespace FileKind {
-  export type Encoded = "owl" | "skos" | "graph"
+  export type Encoded = "Owl" | "Skos" | "Graph"
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -158,14 +158,14 @@ export const reparse: {
 // ---------------------------------------------------------------------------------------------------------------
 
 /** What gate 3 holds a statement to: the predicate list, the type list, the namespace guard, or no blank node. */
-export const ConstructRule = LiteralKit(["predicate", "type", "namespace", "blank"]).pipe(
+export const ConstructRule = LiteralKit(["Predicate", "Type", "Namespace", "Blank"]).pipe(
   $I.annoteSchema("ConstructRule", { description: "The list or guard of gate 3 a statement is outside" })
 )
 /** Runtime type of {@link ConstructRule}. */
 export type ConstructRule = typeof ConstructRule.Type
 /** `ConstructRule` on the wire. */
 export declare namespace ConstructRule {
-  export type Encoded = "predicate" | "type" | "namespace" | "blank"
+  export type Encoded = "Predicate" | "Type" | "Namespace" | "Blank"
 }
 
 /** One statement a file may not hold: which list or guard refuses it, and the IRI or node it refuses. */
@@ -219,7 +219,7 @@ const allowedPredicates: {
   (vocabulary: Vocabulary, kind: FileKind): ReadonlyArray<Iri>
 } = dual(2, (vocabulary: Vocabulary, kind: FileKind): ReadonlyArray<Iri> =>
   FileKind.match(kind, {
-    owl: () => [
+    Owl: () => [
       term("rdf", "type"),
       term("rdfs", "subClassOf"),
       term("rdfs", "subPropertyOf"),
@@ -237,7 +237,7 @@ const allowedPredicates: {
       term("dcterms", "isReplacedBy"),
       term("skos", "historyNote")
     ],
-    skos: () => [
+    Skos: () => [
       term("rdf", "type"),
       term("owl", "versionIRI"),
       term("owl", "versionInfo"),
@@ -252,7 +252,7 @@ const allowedPredicates: {
       term("dcterms", "isReplacedBy"),
       term("skos", "historyNote")
     ],
-    graph: () => [
+    Graph: () => [
       term("rdf", "type"),
       ...A.map(
         [...R.keys(vocabulary.objectProperties), ...R.keys(vocabulary.datatypeProperties)],
@@ -268,7 +268,7 @@ const allowedTypes: {
   (vocabulary: Vocabulary, kind: FileKind): ReadonlyArray<Iri>
 } = dual(2, (vocabulary: Vocabulary, kind: FileKind): ReadonlyArray<Iri> =>
   FileKind.match(kind, {
-    owl: () => [
+    Owl: () => [
       term("owl", "Ontology"),
       term("owl", "Class"),
       term("owl", "ObjectProperty"),
@@ -285,8 +285,8 @@ const allowedTypes: {
         )
       )
     ],
-    skos: () => [term("owl", "Ontology"), term("skos", "ConceptScheme"), term("skos", "Concept")],
-    graph: () => A.map(R.keys(vocabulary.classes), (key) => `${vocabulary.namespace}${key}`)
+    Skos: () => [term("owl", "Ontology"), term("skos", "ConceptScheme"), term("skos", "Concept")],
+    Graph: () => A.map(R.keys(vocabulary.classes), (key) => `${vocabulary.namespace}${key}`)
   })
 )
 
@@ -305,7 +305,7 @@ const termsOf = (vocabulary: Vocabulary): ReadonlyArray<string> => [
  * Gate 3: every statement of one file that is outside its predicate list, its type list or the namespace guard, and
  * every blank node. None when the file holds only what it may.
  *
- * @example constructFindings(ConstructInput.make({ kind: "owl", vocabulary, statements })) // []
+ * @example constructFindings(ConstructInput.make({ kind: "Owl", vocabulary, statements })) // []
  */
 export const constructFindings = (input: ConstructInput): ReadonlyArray<ConstructFinding> => {
   const { kind, vocabulary, statements } = input
@@ -321,15 +321,15 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
     underBase(iri) || under(vocabulary.gist.namespace)(iri) || A.some(registry, (namespace) => under(namespace)(iri))
   const annotationHomes = [w3.skos, w3.dcterms]
   const document = FileKind.match(kind, {
-    owl: () => O.some(ontologyIri(vocabulary)),
-    skos: () => O.some(taxonomyIri(vocabulary)),
-    graph: () => O.none<Iri>()
+    Owl: () => O.some(ontologyIri(vocabulary)),
+    Skos: () => O.some(taxonomyIri(vocabulary)),
+    Graph: () => O.none<Iri>()
   })
   // Only a graph places nodes: the records' data and the fixtures, each under its own folder of the base.
   const nodeHomes = FileKind.match(kind, {
-    owl: (): ReadonlyArray<string> => [],
-    skos: (): ReadonlyArray<string> => [],
-    graph: (): ReadonlyArray<string> => [`${vocabulary.base}/data/`, `${vocabulary.base}/fixture/`]
+    Owl: (): ReadonlyArray<string> => [],
+    Skos: (): ReadonlyArray<string> => [],
+    Graph: (): ReadonlyArray<string> => [`${vocabulary.base}/data/`, `${vocabulary.base}/fixture/`]
   })
   const isType: {
     (object: Iri): (statement: ParsedTriple) => boolean
@@ -337,7 +337,7 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
   } = dual(
     2,
     (statement: ParsedTriple, object: Iri): boolean =>
-      statement.predicate === type && ParsedNode.guards.iri(statement.object) && statement.object.iri === object
+      statement.predicate === type && ParsedNode.guards.Iri(statement.object) && statement.object.iri === object
   )
   const subjectFindings: {
     (subject: Iri): (statement: ParsedTriple) => ReadonlyArray<ConstructFinding>
@@ -346,21 +346,21 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
     if (under(vocabulary.namespace)(subject)) {
       return A.contains(terms, Str.slice(vocabulary.namespace.length)(subject))
         ? []
-        : [found(subject, "namespace", "the subject is under the vocabulary's namespace and is no term it holds")]
+        : [found(subject, "Namespace", "the subject is under the vocabulary's namespace and is no term it holds")]
     }
     if (under(vocabulary.gist.namespace)(subject)) {
       const name = Str.slice(vocabulary.gist.namespace.length)(subject)
       // A gist property is declared as the kind the list gives it, and states nothing else (decision 16).
       const asProperty = R.get(vocabulary.gist.properties, name)
       if (isType(statement, term("owl", "ObjectProperty"))) {
-        return O.exists(asProperty, GistProperty.guards.object)
+        return O.exists(asProperty, GistProperty.guards.Object)
           ? []
-          : [found(subject, "namespace", "the gist subject typed a relation is no relation on the gist list")]
+          : [found(subject, "Namespace", "the gist subject typed a relation is no relation on the gist list")]
       }
       if (isType(statement, term("owl", "DatatypeProperty"))) {
-        return O.exists(asProperty, GistProperty.guards.datatype)
+        return O.exists(asProperty, GistProperty.guards.Datatype)
           ? []
-          : [found(subject, "namespace", "the gist subject typed an attribute is no attribute on the gist list")]
+          : [found(subject, "Namespace", "the gist subject typed an attribute is no attribute on the gist list")]
       }
       const carries =
         isType(statement, term("owl", "Class")) ||
@@ -369,61 +369,61 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
       return [
         ...(R.has(vocabulary.gist.classes, name)
           ? []
-          : [found(subject, "namespace", "the gist subject is not on the vocabulary's projection list")]),
+          : [found(subject, "Namespace", "the gist subject is not on the vocabulary's projection list")]),
         ...(carries
           ? []
-          : [found(subject, "namespace", "a gist subject carries a type of class, a parent or a pair only")])
+          : [found(subject, "Namespace", "a gist subject carries a type of class, a parent or a pair only")])
       ]
     }
     if (A.some(annotationHomes, (namespace) => under(namespace)(subject))) {
       return isType(statement, term("owl", "AnnotationProperty"))
         ? []
-        : [found(subject, "namespace", "a SKOS or Dublin Core subject is declared an annotation property and no more")]
+        : [found(subject, "Namespace", "a SKOS or Dublin Core subject is declared an annotation property and no more")]
     }
     const placed = O.contains(document, subject) || A.some(nodeHomes, (home) => under(home)(subject))
-    return placed ? [] : [found(subject, "namespace", "the subject is no term, no document and no node of the graph")]
+    return placed ? [] : [found(subject, "Namespace", "the subject is no term, no document and no node of the graph")]
   })
   return A.flatMap(statements, (statement) => {
     const subject = statement.subject
     const object = statement.object
-    const blanks = A.map(A.filter([subject, object], ParsedNode.guards.blank), (node) =>
-      found(`_:${node.id}`, "blank", "the file holds a blank node")
+    const blanks = A.map(A.filter([subject, object], ParsedNode.guards.Blank), (node) =>
+      found(`_:${node.id}`, "Blank", "the file holds a blank node")
     )
     const predicate = A.contains(predicates, statement.predicate)
       ? []
-      : [found(statement.predicate, "predicate", "the predicate is not one this file may state")]
+      : [found(statement.predicate, "Predicate", "the predicate is not one this file may state")]
     const typed =
-      statement.predicate === type && !(ParsedNode.guards.iri(object) && A.contains(types, object.iri))
-        ? [found(ParsedNode.guards.iri(object) ? object.iri : "", "type", "the type is not one this file may give")]
+      statement.predicate === type && !(ParsedNode.guards.Iri(object) && A.contains(types, object.iri))
+        ? [found(ParsedNode.guards.Iri(object) ? object.iri : "", "Type", "the type is not one this file may give")]
         : []
-    const subjects = ParsedNode.guards.iri(subject) ? subjectFindings(statement, subject.iri) : []
+    const subjects = ParsedNode.guards.Iri(subject) ? subjectFindings(statement, subject.iri) : []
     // Every IRI is under the base, gist's namespace or a registry namespace, except the one object dcterms:source
     // may take: the version of gist the vocabulary projects from. Any other host there is refused like anywhere else.
     const iris = [
-      ...(ParsedNode.guards.iri(subject) ? [subject.iri] : []),
+      ...(ParsedNode.guards.Iri(subject) ? [subject.iri] : []),
       statement.predicate,
-      ...(ParsedNode.guards.iri(object) &&
+      ...(ParsedNode.guards.Iri(object) &&
       !(statement.predicate === source && object.iri === vocabulary.gist.versionIri)
         ? [object.iri]
         : []),
-      ...(ParsedNode.guards.literal(object) ? [object.datatype] : [])
+      ...(ParsedNode.guards.Literal(object) ? [object.datatype] : [])
     ]
     const hosts = A.map(
       A.filter(iris, (iri) => !known(iri)),
-      (iri) => found(iri, "namespace", "the IRI is under no namespace a generated file may name")
+      (iri) => found(iri, "Namespace", "the IRI is under no namespace a generated file may name")
     )
     // A W3C term is named as an object in two places only: the type of a subject, held to the type list above, and
     // a datatype as a range. Anywhere else it makes a term of ours a kind of a construct the file may not state:
     // a property under sameness, a class under a restriction.
     const borrowed =
-      ParsedNode.guards.iri(object) &&
+      ParsedNode.guards.Iri(object) &&
       statement.predicate !== type &&
       A.some(registry, (namespace) => under(namespace)(object.iri)) &&
       !(statement.predicate === term("rdfs", "range") && under(w3.xsd)(object.iri))
         ? [
             found(
               object.iri,
-              "namespace",
+              "Namespace",
               "a W3C term is an object only as a type, or as a datatype a property ranges over"
             )
           ]

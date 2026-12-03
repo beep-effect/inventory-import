@@ -44,6 +44,7 @@ const repo = Effect.promise(() => import("./Repo.service.ts"))
 const withRepo = <A, E, R>(run: Effect.Effect<A, E, R>) => Effect.flatMap(repo, ({ Repo }) => given(Repo.layer())(run))
 
 /** Hands every word after the group to the CLI it names, with the repository given. */
+// literal-case: the Forwarded group words, typed on the command line
 const forwarded = (cli: "agents" | "app" | "ontology") => (call: Call) =>
   withRepo(
     Effect.flatMap(
@@ -197,11 +198,17 @@ const groups = {
         )
     ),
   laws: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/Laws/Laws.command.ts")),
-        ({ lawsCommand }) => alone(lawsCommand)(call)
-      )
+    Effect.flatMap(
+      Effect.all(
+        {
+          laws: Effect.promise(() => import("./commands/Laws/Laws.command.ts")),
+          host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
+          repo
+        },
+        { concurrency: 1 }
+      ),
+      ({ laws, host, repo: loaded }) =>
+        given(host.HostBudget.layer.pipe(Layer.provideMerge(loaded.Repo.layer())))(alone(laws.lawsCommand)(call))
     ),
   lint: (call: Call) =>
     withRepo(

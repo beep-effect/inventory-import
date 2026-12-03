@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Schema first
-description: Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union, annotates keys as keys, generates only valid values, exports its types under its own name, every struct an S.Opaque class, and builds a value with its checks off only inside a schema's decode.
+description: Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union whose members and tags are PascalCase, annotates keys as keys, generates only valid values, exports its types under its own name, every struct an S.Opaque class, and builds a value with its checks off only inside a schema's decode.
 tags: [schema, effect, engineering]
 status: draft
 reach: offered to beep-effect
@@ -17,25 +17,27 @@ under the repository's full type-check profile. The sources these rules come fro
 `standards/schema-first-development-prompt.md` and its `schema-first-development`, `effect-first-development`,
 `crispen` and `jsdoc-annotation-specialist` skills, and Effect's `SCHEMA.md` and `ARBITRARY.md`.
 
-In the examples, `S` is `effect/Schema` and `$I` is the module's identity composer
-(`$CsvId.create("CsvTable")` and the like, from `@beep/identity`).
+In the examples, `S` is `effect/Schema` and `$I` comes from the package's `src/internal/identity.ts`
+([Identity](identity.md)).
+
+A package not yet swept still uses the old composer.
 
 ## SF-1. A key, an element or a member is annotated as a key
 
 A struct field, a tuple element, the element of an array or record and a union member are described with
-`S.annotateKey` (or `$I.annoteKey`, which calls it), never `.annotate`. `.annotate` is for the schema as a whole: a
-non-class schema ends with `.pipe($I.annoteSchema("Name", { description }))`, a class takes `$I.annote(...)` (or an
-annotations object) as its last argument. Put the key annotation first in a field's pipe: after
+`S.annotateKey`. A plain schema ends with `.pipe($I.annotate("Name", { description }))`. A schema class with an identifier argument takes
+`$I.id("Name")` and a plain record with a literal description. A block or a wire-side annotation takes
+`$I.named("Name", { description })`. Put the key annotation first in a field's pipe: after
 `S.OptionFromOptionalKey` or a decoding default it is dropped from the generated JSON Schema.
 
 ```ts
 export class Supplier extends S.Opaque<Supplier, { readonly brand: unique symbol }>()(
   S.Struct({
-    name: S.NonEmptyString.pipe($I.annoteKey("Supplier.name", { description: "Name on the supplier's invoices" })),
+    name: S.NonEmptyString.pipe(S.annotateKey({ description: "Name on the supplier's invoices" })),
     codes: S.Array(S.NonEmptyString.annotateKey({ description: "One supplier code" })).pipe(
       S.annotateKey({ description: "Codes the supplier uses" })
     )
-  }).pipe($I.annoteSchema("Supplier", { description: "A company items are bought from" }))
+  }).pipe($I.annotate("Supplier", { description: "A company items are bought from" }))
 ) {}
 // S.resolveAnnotationsKey(Supplier.fields.name)?.description === "Name on the supplier's invoices"
 ```
@@ -61,7 +63,7 @@ schema `effect/Schema` ships, never kept as the string or number it arrived as.
 | a size in bytes | `S.ByteSizeFromNumber`, `S.ByteSizeFromBigInt`, `S.ByteSizeFromString` |
 | a decimal amount | `S.BigDecimalFromString` |
 | bytes in text | `S.Uint8ArrayFromBase64`, `S.Uint8ArrayFromBase64Url`, `S.Uint8ArrayFromHex`; text in text: `S.StringFromBase64`, `S.StringFromBase64Url`, `S.StringFromHex`, `S.StringFromUriComponent` |
-| a secret | `S.Redacted`, `S.RedactedFromValue` (settings: `Config.redacted`) |
+| a secret | `S.Redacted`, `S.RedactedFromValue` (settings: `Config.Redacted`) |
 | a URL, query parameters | `S.URLFromString`, `S.URL`, `S.UrlParams`, `S.URLSearchParams` |
 | JSON | `S.fromJsonString(schema)`, `S.Json`, `S.JsonObject`, `S.JsonArray` |
 | a version | `S.SemVerFromString`, `S.SemVerRangeFromString` |
@@ -77,11 +79,16 @@ export const Received = S.Struct({
   at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the delivery arrived" })),
   wait: S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it waited" })),
   size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "File size" }))
-})
+}).pipe($I.annotate("Received", { description: "When a file arrived, its wait and its size" }))
 ```
 
-No field holding a time, duration, byte size, amount or secret is `S.String`, `S.Int` or `S.Finite`
-(`rg -n '(At|[dD]ate|Bytes|Ms|Secret)\??:\s*S\.(String|Int|Finite)' <package>/src` finds none).
+The sensitive-field check in `bun run beep laws schema-types` reads password, token, signing secret, API key,
+private key and email fields, including tagged-error fields. It follows local schema aliases, checks and decoding
+pipelines. A review checks the decoded type of an imported codec. The public local test-account password
+is the recorded exception.
+
+No field holding a time, duration, byte size or amount is `S.String`, `S.Int` or `S.Finite`
+(`rg -n '(At|[dD]ate|Bytes|Ms)\??:\s*S\.(String|Int|Finite)' <package>/src` finds none).
 
 Judged: the reviewer (`.claude/agents/reviewer.md`)
 
@@ -95,7 +102,8 @@ with `S.decodeTo`. `S.Trim` is the ready-made trimming string. Business code nev
 ```ts
 export const Sku = S.String.pipe(
   S.decodeTo(S.Trimmed, SchemaTransformation.trim()),
-  S.decodeTo(S.String, { decode: SchemaGetter.toUpperCase(), encode: SchemaGetter.passthrough() })
+  S.decodeTo(S.String, { decode: SchemaGetter.toUpperCase(), encode: SchemaGetter.passthrough() }),
+  $I.annotate("Sku", { description: "A stock code in uppercase" })
 )
 // "  bolt-m8 " decodes to "BOLT-M8"
 ```
@@ -128,7 +136,7 @@ Check: `bun run beep laws defaults`
 Ask of every field what it starts as and what it is when the input leaves it out. When one value answers both, put it
 on the field: `S.withConstructorDefault(...)` for `make`, `S.withDecodingDefaultTypeKey(...)` (or
 `S.withDecodingDefaultKey`) for decoding. An array starts empty, a flag starts at its usual value, an `Option` starts
-as `Effect.succeedNone`, a tag is `S.tag("value")`. Never a default for an identity, an authority, provenance, money,
+as `Effect.succeedNone`, a tag is `S.tag("Value")`. Never a default for an identity, an authority, provenance, money,
 or a field whose empty value is the widest one. No `*Defaults` object, no `??` fallback in business code.
 
 ```ts
@@ -149,7 +157,7 @@ export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
       S.withConstructorDefault(Effect.succeed(true)),
       S.withDecodingDefaultTypeKey(Effect.succeed(true))
     )
-  }).pipe($I.annoteSchema("Line", { description: "One line" }))
+  }).pipe($I.annotate("Line", { description: "One line" }))
 ) {}
 // Line.make({}) has note None, tags [], active true; decoding {} gives active true
 ```
@@ -168,12 +176,12 @@ type and tests nothing again, as SF-3 to SF-5 ask for clean-ups, absence and def
 
 ```ts
 // a list that must hold one at least: decodes to readonly [string, ...Array<string>]
-export const Recipients = S.NonEmptyArray(S.String)
+export const Recipients = S.NonEmptyArray(S.String).pipe($I.annotate("Recipients", { description: "One or more recipients" }))
 // or, when the type stays ReadonlyArray<string>
-export const Tags = S.Array(S.String).check(S.isNonEmpty())
+export const Tags = S.Array(S.String).check(S.isNonEmpty()).pipe($I.annotate("Tags", { description: "One or more tags" }))
 // a text that must hold something
-export const Label = S.NonEmptyString
-export const Name = S.String.check(S.isNonEmpty())
+export const Label = S.NonEmptyString.pipe($I.annotate("Label", { description: "A non-empty label" }))
+export const Name = S.String.check(S.isNonEmpty()).pipe($I.annotate("Name", { description: "A non-empty name" }))
 ```
 
 A test that branches on a result the code just computed (the rows an insert returned, the problems a review found)
@@ -206,23 +214,23 @@ in memory, read with its `.match` or `.matchOrElse` (Benjamin, 2026-11-30, "A na
 an inline `S.Literals` in one field that nothing branches on may stay.
 
 ```ts
-const DelimiterChoiceKind = LiteralKit(["detect", "fixed"])
+const DelimiterChoiceKind = LiteralKit(["Detect", "Fixed"])
 class Detect extends S.Opaque<Detect, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("detect") }).pipe($I.annoteSchema("Detect", { description: "Find the delimiter" }))
+  S.Struct({ kind: S.tag("Detect") }).pipe($I.annotate("Detect", { description: "Find the delimiter" }))
 ) {}
 class Fixed extends S.Opaque<Fixed, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("fixed"),
+    kind: S.tag("Fixed"),
     delimiter: S.Literals([",", ";"]).pipe(S.annotateKey({ description: "The delimiter" }))
-  }).pipe($I.annoteSchema("Fixed", { description: "Use this delimiter" }))
+  }).pipe($I.annotate("Fixed", { description: "Use this delimiter" }))
 ) {}
 export const DelimiterChoice = DelimiterChoiceKind.mapMembers(() => Tuple.make(Detect, Fixed)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("DelimiterChoice", { description: "How the delimiter is chosen" })
+  $I.annotate("DelimiterChoice", { description: "How the delimiter is chosen" })
 )
 export const describeChoice = DelimiterChoice.match({
-  detect: () => "detected",
-  fixed: ({ delimiter }) => `fixed ${delimiter}`
+  Detect: () => "detected",
+  Fixed: ({ delimiter }) => `fixed ${delimiter}`
 })
 ```
 
@@ -244,7 +252,9 @@ sometimes called a "toArbitrary" annotation), or the test passes `Arbitrary.sche
 schema has the property "generates only valid values".
 
 ```ts
-export const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 1_000_000 }))
+export const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 1_000_000 })).pipe(
+  $I.annotate("Count", { description: "A whole number from 0 to 1,000,000" })
+)
 
 it.prop("Count generates only valid values", [Arbitrary.schema(Count)], ([n]) => {
   expect(S.is(Count)(n)).toBe(true)
@@ -265,7 +275,7 @@ existing "generates only valid values" tests stay as they are until each is touc
 ```ts
 export const Count = S.Int.check(
   S.isBetween({ minimum: 0, maximum: 1_000_000 }, { expected: "a count from 0 to 1,000,000" })
-)
+).pipe($I.annotate("Count", { description: "A whole number from 0 to 1,000,000" }))
 
 const asserts = new TestSchema.Asserts(Count)
 
@@ -307,7 +317,7 @@ Judged: the reviewer (`.claude/agents/reviewer.md`) and the trait `behaviour-sit
 
 ## SF-9. Which schema form, and its types under its own name
 
-Plain data is `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({...}).pipe($I.annoteSchema(...))) {}`,
+Plain data is `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({...}).pipe($I.annotate("X", { description }))) {}`,
 built with `X.make(...)`. A schema with instance members, an `.extend` chain or a stored entity is `S.Class` or
 `S.TaggedClass`; an error is `S.TaggedError`. Every class and Opaque carries the brand.
 
@@ -321,7 +331,7 @@ Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
   written out.
 
   ```ts
-  export const Sku = S.String.pipe(S.brand("Sku"), $I.annoteSchema("Sku", { description: "A stock code" }))
+  export const Sku = S.String.pipe(S.brand("Sku"), $I.annotate("Sku", { description: "A stock code" }))
   export type Sku = typeof Sku.Type
   export declare namespace Sku {
     export type Encoded = string
@@ -364,7 +374,7 @@ Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
 
   ```ts
   export class Supplier extends S.Opaque<Supplier, { readonly brand: unique symbol }>()(
-    S.Struct({ name: S.NonEmptyString }).pipe($I.annoteSchema("Supplier", { description: "A company items are bought from" }))
+    S.Struct({ name: S.NonEmptyString }).pipe($I.annotate("Supplier", { description: "A company items are bought from" }))
   ) {}
   export declare namespace Supplier {
     export interface Encoded {
@@ -381,7 +391,9 @@ Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
   Git ignores it: the package's turbo task `encoded:write` (`beep-cli laws encoded --write --package .`) writes it
   before the package's type-check, tests and build, so it is never edited by hand and never committed
   (goals/merge-conflicts, step 3). The task is each package's own, so a change elsewhere leaves the package's tasks
-  replayable (goals/ci-cache, step 7); `bun run beep laws encoded --write` writes every package's by hand.
+  replayable (goals/ci-cache, step 7). A package configured by `config-sync` or `create-package` with no comparisons
+  gets a skipped test at the same path (an empty module in a package with no test runner), so a cache hit also
+  replaces obsolete comparisons; `bun run beep laws encoded --write` writes every package's by hand.
 
 `rg -n 'S\.Opaque<\w+>\(\)|S\.Class<\w+>\(' <package>/src` finds none without the brand.
 `opaque-structs:check` refuses a named struct schema.
@@ -420,7 +432,8 @@ export const ItemFromRow = S.Struct(Item.fields).pipe(
   S.decodeTo(S.toType(Item), {
     decode: SchemaGetter.transform((row) => Item.make(row, { disableChecks: true })),
     encode: SchemaGetter.forbiddenEncoding
-  })
+  }),
+  $I.annotate("ItemFromRow", { description: "An inventory item decoded from its stored fields" })
 )
 ```
 
@@ -436,3 +449,56 @@ schema's decode or a `make` of `S.toEncoded(X)`, from the syntax tree. A test is
 is in the header of `Laws/internal/uncheckedCode.ts`.
 
 Check: `bun run beep laws unchecked`
+
+## SF-12. A literal member and a tag are PascalCase
+
+My rule, 2026-12-03 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-literal-members-are-pascal-case-stored-values-too.md)).
+Every string member of a literal union or a discriminated union of ours is PascalCase, as Effect names its own tags: a
+`LiteralKit`, `S.Literals` or `S.Literal` member, an `S.tag`, `S.TaggedStruct`, `S.TaggedClass` or `S.TaggedError`
+tag, a `Data.TaggedEnum` member, and a member of a plain TypeScript string-literal union. Never kebab-case, snake_case,
+camelCase or lower case. The member then reads as a property (`ShownForm.Enum.SignIn`, `ShownForm.is.SignIn`,
+`{ SignIn: () => … }`), never as a quoted key (`ShownForm.Enum["sign-in"]`). An acronym is cased as one word: `Csv`,
+`Xlsx`, `Sku`, `HttpError`
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-an-acronym-in-a-member-is-one-word.md)).
+
+The encoded value is the same word: what is stored in D1, inside stored JSON, sent on our API or put in a URL is
+PascalCase too, and a change to a stored word is a migration that rewrites the rows. A word shown to a person comes
+from a words map (`defaultReviewWords`, `importWords`), never from the member.
+
+A value a third party defines or reads as written stays as it is: an HTTP method or header, a MIME type, a Better Auth
+role, endpoint or field, an ISO or UN code (a currency, a unit), a CSS or DOM value, a value a person types on a
+command line, an OpenTelemetry attribute, a provider's API value. So does a member that mirrors a name it must equal (a
+property key or a column, as `Field`'s `sku` and `unitCost`; a file ending, as `KindEnding`'s `command`; an HttpApi
+group or endpoint), a word people write by hand in our Markdown or `package.json` (`state: answered`, `beep.layer`),
+and a word in a page's address (`?step=upload`)
+([names](../../explorations/ideal-architecture/decisions/2026-12-03-a-member-that-mirrors-a-name-keeps-its-spelling.md),
+[documents](../../explorations/ideal-architecture/decisions/2026-12-03-words-people-write-in-our-documents-are-kept.md),
+[addresses](../../explorations/ideal-architecture/decisions/2026-12-03-words-in-an-address-are-kept.md)). The call
+carries the mark `// literal-case: <why>` on the line directly above it, so the exception is said where it is made.
+
+Where no migration reaches a stored word (a Durable Object's storage, the browser's storage), the decode also reads
+the old word and gives the new one, so a value saved before the change still opens.
+
+```ts
+// Refused: the members are quoted wherever they are read.
+export const ShownForm = LiteralKit(["sign-in", "sign-up"])
+ShownForm.match(current, { "sign-in": () => ShownForm.Enum["sign-up"], "sign-up": () => ShownForm.Enum["sign-in"] })
+
+// Kept.
+export const ShownForm = LiteralKit(["SignIn", "SignUp"])
+ShownForm.match(current, { SignIn: () => ShownForm.Enum.SignUp, SignUp: () => ShownForm.Enum.SignIn })
+
+// Kept: the browser defines these words.
+// literal-case: the DOM (HTMLInputElement.autocomplete)
+const Autocomplete = LiteralKit(["email", "current-password", "new-password"])
+```
+
+`literal-case:check`, part of `bun run check`, reads the syntax tree of every code file under `apps/` and `packages/`,
+tests included, and refuses a string member that is not PascalCase in a `LiteralKit`, `S.Literals`, `S.Literal` or
+`S.tag` call, a `Tagged*` tag and a `Data.TaggedEnum` member, unless the call carries the mark
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-pascal-case-literals-is-a-law-and-a-trait.md)).
+A plain TypeScript union, and whether a marked member really is a third party's, are the trait
+[`literals-are-pascal-case`](../../.agents/traits/literals-are-pascal-case.md)'s to judge. What the law does not see is
+in the header of `Laws/internal/literalCaseCode.ts`.
+
+Check: `bun run beep laws literal-case`

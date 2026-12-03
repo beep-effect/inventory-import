@@ -6,6 +6,8 @@
 
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 
 import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 
@@ -25,7 +27,7 @@ export const danaAccount = { userId: "usr_mem_dana", name: dana.name, email: "da
 
 export const danaMembership = MemoryMembership.make({
   member: dana,
-  link: MembershipLink.cases.linked.make({ userId: UserId.make(danaAccount.userId) }),
+  link: MembershipLink.cases.Linked.make({ userId: UserId.make(danaAccount.userId) }),
   joinedAt: O.none()
 })
 
@@ -36,7 +38,7 @@ export const sevenDayExpiry = DateTime.makeUnsafe("1970-01-08T00:00:00.000Z")
 export const danaSession = (expiresAt: DateTime.Utc) =>
   AuthSession.make({
     userId: AuthUserId.make(danaAccount.userId),
-    email: AuthEmail.make(danaAccount.email),
+    email: Result.getOrThrow(S.decodeResult(AuthEmail)(danaAccount.email)),
     activeOrganizationId: O.some(AuthOrganizationId.make(dana.organizationId)),
     expiresAt
   })

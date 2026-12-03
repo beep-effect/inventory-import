@@ -9,15 +9,15 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { fileNameOf, storedFromText, toStored, toWaiting } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
-
-import { Line } from "../../src/Draft/values/Line.value.ts"
-import { Named } from "../../src/Draft/values/Named.value.ts"
-import { Side } from "../../src/Draft/values/Side.value.ts"
-import { StoredWaiting } from "../../src/Draft/values/StoredWaiting.value.ts"
-import { Waiting } from "../../src/Draft/values/Waiting.value.ts"
+import { Line } from "@inventory/catalog-web/Draft/values/Line.value"
+import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+import { StoredWaiting } from "@inventory/catalog-web/Draft/values/StoredWaiting.value"
+import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
 
 const out = decisionFromFlags({ out: true })
 const kept = decisionFromFlags({ kept: true })
@@ -186,7 +186,19 @@ describe("waiting rows as an older page kept them", () => {
         leftOver: O.none()
       })
     )
-    expect(encoded(storedFromText(O.some(text)))).toEqual(O.some(text))
+    expect(encoded(storedFromText(O.some(text)))).toEqual(
+      O.some(
+        Str.replaceAll(
+          '"kind":"othertab"',
+          '"kind":"OtherTab"'
+        )(
+          Str.replaceAll(
+            '"kind":"elsewhere"',
+            '"kind":"Elsewhere"'
+          )(Str.replaceAll('"kind":"refused"', '"kind":"Refused"')(text))
+        )
+      )
+    )
   })
 
   it("a hold of a kind it does not know makes the whole entry read as none", () => {

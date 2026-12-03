@@ -11,11 +11,8 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { nullAsNone } from "@beep/schema/Wire"
 
-import { $AccessContractId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { TestAccountsOffer } from "./TestAccountsOffer.value.ts"
-
-// The identifier keeps the subject it had in SessionState.read.ts: the annotation reads "Session/SessionState".
-const $I = $AccessContractId.create("Session/SessionState")
 
 /**
  * Whether the sign-in page offers making an account: to anyone, to the emails the owner named, or to nobody. Which
@@ -23,8 +20,8 @@ const $I = $AccessContractId.create("Session/SessionState")
  *
  * @category schemas
  */
-export const SignUpOffer = LiteralKit(["open", "invited", "closed"]).pipe(
-  $I.annoteSchema("SignUpOffer", { description: "Whether making an account is offered, and to whom" })
+export const SignUpOffer = LiteralKit(["Open", "Invited", "Closed"]).pipe(
+  $I.annotate("SignUpOffer", { description: "Whether making an account is offered, and to whom" })
 )
 
 /**
@@ -35,10 +32,10 @@ export const SignUpOffer = LiteralKit(["open", "invited", "closed"]).pipe(
 export type SignUpOffer = typeof SignUpOffer.Type
 /** The encoded value of `SignUpOffer`, written out. */
 export declare namespace SignUpOffer {
-  export type Encoded = "open" | "invited" | "closed"
+  export type Encoded = "Open" | "Invited" | "Closed"
 }
 
-const defaultSignUp = Effect.succeed(SignUpOffer.Enum.closed)
+const defaultSignUp = Effect.succeed(SignUpOffer.Enum.Closed)
 
 /**
  * What the settings turned on that the sign-in page must know before anyone signs in. Everything here is public: the
@@ -65,7 +62,7 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
       S.withDecodingDefaultTypeKey(defaultSignUp)
     )
   }).pipe(
-    $I.annoteSchema("SignInFeatures", {
+    $I.annotate("SignInFeatures", {
       description: "Sign-in features the settings turned on or off, as the browser needs to know them."
     })
   )

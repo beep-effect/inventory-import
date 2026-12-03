@@ -28,6 +28,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -303,31 +304,31 @@ const judgeRow = (input: {
 }): { readonly decision: RowDecision; readonly taken: ReadonlyArray<StaleAccept> } => {
   const { rowId, decision, stale } = input
   const skuMoved = stale("sku")
-  const storedBy: O.Option<Field> = StoredChoice.guards.undecided(decision.stored)
+  const storedBy: O.Option<Field> = StoredChoice.guards.Undecided(decision.stored)
     ? O.none()
     : skuMoved
       ? O.some("sku")
       : A.findFirst(otherFields, (field) => stale(field) && input.changed(field))
   const twin = skuMoved && hasKeep(decision)
   const taken: ReadonlyArray<StaleAccept> = [
-    ...A.map(A.filter(decision.accepted, stale), (field) => StaleAccept.make({ rowId, field, kind: "accept" })),
-    ...A.map(A.filter(decision.reverted, stale), (field) => StaleAccept.make({ rowId, field, kind: "undo" })),
+    ...A.map(A.filter(decision.accepted, stale), (field) => StaleAccept.make({ rowId, field, kind: "Accept" })),
+    ...A.map(A.filter(decision.reverted, stale), (field) => StaleAccept.make({ rowId, field, kind: "Undo" })),
     ...O.match(storedBy, {
       onNone: A.empty,
-      onSome: (field) => [StaleAccept.make({ rowId, field, kind: "stored" })]
+      onSome: (field) => [StaleAccept.make({ rowId, field, kind: "Stored" })]
     }),
-    ...(twin ? [StaleAccept.make({ rowId, field: "sku", kind: "twin" })] : [])
+    ...(twin ? [StaleAccept.make({ rowId, field: "sku", kind: "Twin" })] : [])
   ]
   return {
     decision: {
       ...decision,
       accepted: A.filter(decision.accepted, (field) => !stale(field)),
       reverted: A.filter(decision.reverted, (field) => !stale(field)),
-      stored: O.isSome(storedBy) ? StoredChoice.cases.undecided.make({}) : decision.stored,
+      stored: O.isSome(storedBy) ? StoredChoice.cases.Undecided.make({}) : decision.stored,
       place: twin
-        ? RowPlace.guards.leftOut(decision.place)
-          ? RowPlace.cases.leftOut.make({ wasKept: false })
-          : RowPlace.cases.open.make({})
+        ? RowPlace.guards.LeftOut(decision.place)
+          ? RowPlace.cases.LeftOut.make({ wasKept: false })
+          : RowPlace.cases.Open.make({})
         : decision.place
     },
     taken
@@ -351,7 +352,7 @@ export const comparisonQuestions = (input: {
   A.flatMap(R.toEntries(input.set), ([rowId, decision]) => {
     const made = madeOnOf(input.madeOn, rowId)
     const stale = matchedAfter(input)(made)
-    if (StoredChoice.guards.undecided(decision.stored) || stale("sku")) return []
+    if (StoredChoice.guards.Undecided(decision.stored) || stale("sku")) return []
     const moved = A.filter(otherFields, (field) => stale(field))
     if (A.isReadonlyArrayEmpty(moved)) return []
     const now = judgeRow({ rowId, decision, stale, changed: () => false }).decision
@@ -539,6 +540,7 @@ const changedComparisons = (
     (choices: ReadonlyArray<MappingChoice>, decisions: SavedDecisions): Compare
   } = dual(2, (choices: ReadonlyArray<MappingChoice>, decisions: SavedDecisions): Compare => {
     const reviewed = review({
+      formatters: englishReviewFormatters,
       table: input.table,
       choices,
       decisions: carryDecisions({ table: input.table, choices, decisions, mode: ruleFixes, itemsOf: input.itemsOf }),
@@ -563,7 +565,7 @@ const changedComparisons = (
           A.findFirst(pins, (pin) => pin.field === field),
           { onNone: () => now(field), onSome: (pin) => pin.column }
         ),
-        by: "person",
+        by: "Person",
         at: 0
       })
     )
@@ -651,7 +653,7 @@ export const columnsAtOf = Effect.fn("Rematch.columnsAtOf")(function* (
 
 // Every field on the column it reads under these columns, as a person's choice: what the review is asked with.
 const choicesOf = (read: (field: Field) => O.Option<number>): ReadonlyArray<MappingChoice> =>
-  A.map(fields, (field): MappingChoice => MappingChoice.make({ field, column: read(field), by: "person", at: 0 }))
+  A.map(fields, (field): MappingChoice => MappingChoice.make({ field, column: read(field), by: "Person", at: 0 }))
 
 // One part an act on a group laid on one row, and that act.
 type Laid = { readonly group: GroupMade; readonly patch: GroupPatch }
@@ -706,14 +708,14 @@ const partTaken: {
   (patch: GroupPatch, moved: (field: string) => boolean): O.Option<readonly [Field, TakenBackKind]>
 } = dual(2, (patch: GroupPatch, moved: (field: string) => boolean): O.Option<readonly [Field, TakenBackKind]> =>
   GroupPatch.match(patch, {
-    accept: ({ column }) =>
-      moved(column) ? O.map(fieldNamed(column), (field) => [field, "accept"] as const) : O.none(),
-    revert: ({ column }) => (moved(column) ? O.map(fieldNamed(column), (field) => [field, "undo"] as const) : O.none()),
-    stored: () => (moved("sku") ? O.some(["sku", "stored"] as const) : O.none()),
-    keep: () => (moved("sku") ? O.some(["sku", "twin"] as const) : O.none()),
-    edit: () => O.none(),
-    leaveOut: () => O.none(),
-    putBack: () => O.none()
+    Accept: ({ column }) =>
+      moved(column) ? O.map(fieldNamed(column), (field) => [field, "Accept"] as const) : O.none(),
+    Revert: ({ column }) => (moved(column) ? O.map(fieldNamed(column), (field) => [field, "Undo"] as const) : O.none()),
+    Stored: () => (moved("sku") ? O.some(["sku", "Stored"] as const) : O.none()),
+    Keep: () => (moved("sku") ? O.some(["sku", "Twin"] as const) : O.none()),
+    Edit: () => O.none(),
+    LeaveOut: () => O.none(),
+    PutBack: () => O.none()
   })
 )
 
@@ -791,8 +793,8 @@ const atMatch = (
   // Then a Replace or Keep-stored the SKU's move did not take: taken back where the row's comparison with its stored
   // item changed because another field moved (Benjamin, 2026-11-20, "Refuse if it changes the row").
   const storedJudged = (row: RowMade): boolean =>
-    O.exists(O.filter(row.own, ownJudged), (own) => !StoredChoice.guards.undecided(own.decision.stored))
-    || A.some(row.laid, (part) => groupJudged(part.group) && GroupPatch.guards.stored(part.patch))
+    O.exists(O.filter(row.own, ownJudged), (own) => !StoredChoice.guards.Undecided(own.decision.stored))
+    || A.some(row.laid, (part) => groupJudged(part.group) && GroupPatch.guards.Stored(part.patch))
   const questions =
     isMoved("sku") || A.isReadonlyArrayEmpty(others)
       ? []
@@ -839,19 +841,19 @@ const atMatch = (
         row: {
           own: O.map(judged.row.own, (own) =>
             ownJudged(own)
-              ? { ...own, decision: { ...own.decision, stored: StoredChoice.cases.undecided.make({}) } }
+              ? { ...own, decision: { ...own.decision, stored: StoredChoice.cases.Undecided.make({}) } }
               : own
           ),
-          laid: A.filter(judged.row.laid, (part) => !(groupJudged(part.group) && GroupPatch.guards.stored(part.patch)))
+          laid: A.filter(judged.row.laid, (part) => !(groupJudged(part.group) && GroupPatch.guards.Stored(part.patch)))
         },
         taken: [
           ...judged.taken,
           ...A.flatMap(A.fromOption(O.filter(judged.row.own, ownJudged)), (own) =>
-            StoredChoice.guards.undecided(own.decision.stored) ? [] : [taken(rowId, field, "stored", O.none())]
+            StoredChoice.guards.Undecided(own.decision.stored) ? [] : [taken(rowId, field, "Stored", O.none())]
           ),
           ...A.filterMap(judged.row.laid, (part) =>
-            groupJudged(part.group) && GroupPatch.guards.stored(part.patch)
-              ? Result.succeed(taken(rowId, field, "stored", O.some(part.group.change)))
+            groupJudged(part.group) && GroupPatch.guards.Stored(part.patch)
+              ? Result.succeed(taken(rowId, field, "Stored", O.some(part.group.change)))
               : Result.failVoid
           )
         ],
@@ -973,8 +975,8 @@ export const stillAsRead =
     readonly suggestions: ReadonlyArray<string>
   }): boolean =>
     ItemsAsRead.match(read, {
-      skipped: () => true,
-      performed: (performed) => {
+      Skipped: () => true,
+      Performed: (performed) => {
         const keys = HashSet.fromIterable(performed.keys)
         const under = A.filter(now.items, (item) => HashSet.has(keys, skuKey(item)))
         const sameItems =
@@ -1271,10 +1273,10 @@ export const takenBackOfMatch = (input: {
 }
 
 const kindWords: Readonly<Record<TakenBackKind, readonly [string, string]>> = {
-  accept: ["accepted proposal", "accepted proposals"],
-  stored: ["Replace or Keep-stored", "Replaces or Keep-storeds"],
-  twin: ["keep of one of two", "keeps of one of two"],
-  undo: ["undone fix", "undone fixes"]
+  Accept: ["accepted proposal", "accepted proposals"],
+  Stored: ["Replace or Keep-stored", "Replaces or Keep-storeds"],
+  Twin: ["keep of one of two", "keeps of one of two"],
+  Undo: ["undone fix", "undone fixes"]
 }
 
 /**
@@ -1358,7 +1360,7 @@ export const planMatch = Effect.fnUntraced(function* (input: {
   const at = input.revision + 1
   const leaving = (stamp: number): ReadonlyArray<MappingChoice> => [
     ...A.filter(input.choices, (old) => old.field !== field),
-    MappingChoice.make({ field, column, by: "person", at: stamp })
+    MappingChoice.make({ field, column, by: "Person", at: stamp })
   ]
   const added = movesOfMatch({ head: input.head, before: input.choices, after: leaving(at), kept: input.moves, at })
   const stamp = A.some(added, (move) => move.field === field)

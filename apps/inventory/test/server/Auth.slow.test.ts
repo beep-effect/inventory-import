@@ -12,6 +12,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { D1Binding } from "@beep/d1/D1"
+import { readerTags } from "@beep/locale/LocaleTag"
 
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -23,7 +24,7 @@ import { ViewOutcome } from "@inventory/catalog-contract/Assistant/View.read"
 import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 
 import type { TestFetch } from "./support/app.ts"
@@ -39,7 +40,7 @@ const password = testAccountPassword
 // A write any editor may make and a viewer may not: the start of an upload, as the upload screen sends it.
 const head = (fileName: string) => ({
   fileName,
-  kind: "csv",
+  kind: "Csv",
   sheet: null,
   headerRowNumber: 1,
   columns: [{ index: 0, letter: "A", label: "Code" }],
@@ -49,6 +50,63 @@ const begin = (fileName: string) => ({ key: `key-${fileName}`, head: head(fileNa
 
 // Starting workerd through the platform proxy took 8.8 to 10.2 s on a busy machine: past Vitest's 10 s hook default.
 layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Better Auth", (it) => {
+  it.effect(
+    "resolves browser, organization and personal language and keeps the raw session private",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const person = browser("10.0.0.81")
+      const other = browser("10.0.0.82")
+      const read = { method: "GET", body: O.none(), extra: { "accept-language": readerTags.english } } as const
+      const save = { method: "PUT", body: O.some(readerTags.spanish), extra: {} } as const
+      const session = "/api/v1/identity/session"
+      const preference = "/api/v1/identity/language"
+      expect((yield* person.send(preference, save)).status).toBe(401)
+      expect((yield* person.send(session, read)).json).toMatchObject({ status: "SignedOut" })
+      expect(
+        (yield* person.send("/api/auth/sign-up/email", {
+          method: "POST",
+          body: O.some({ name: "Reader", email: "reader@example.test", timeZone: "aSia/toKyo", password }),
+          extra: {}
+        })).status
+      ).toBe(200)
+      const alone = yield* person.send(session, { ...read, extra: { "accept-language": readerTags.spanish } })
+      expect(alone.json).toMatchObject({ status: "NoOrganization" })
+      expect(alone.headers.get("content-language")).toBe(readerTags.spanish)
+      expect((yield* person.send(preference, save)).status).toBe(401)
+      expect(
+        (yield* person.send("/api/auth/organization/create", {
+          method: "POST",
+          body: O.some({ name: "Readers", slug: "readers", defaultLanguage: readerTags.mexicanSpanish }),
+          extra: {}
+        })).status
+      ).toBe(200)
+      expect((yield* person.send("/api/v1/imports/open", read)).headers.get("content-language")).toBe(
+        readerTags.mexicanSpanish
+      )
+      expect((yield* other.signIn("priya@example-works.test")).status).toBe(200)
+      expect((yield* other.send(preference, { ...save, body: O.some(readerTags.english) })).status).toBe(204)
+      expect((yield* person.send(preference, save)).status).toBe(204)
+      const own = yield* person.send(session, read)
+      expect(own.headers.get("content-language")).toBe(readerTags.spanish)
+      const sessionFields = yield* answerAs(own, S.Record(S.String, S.Unknown))
+      expect(A.sort(R.keys(sessionFields), Order.String)).toEqual([
+        "actor",
+        "email",
+        "features",
+        "organizations",
+        "status"
+      ])
+      expect(
+        (yield* other.send(session, { ...read, extra: { "accept-language": readerTags.spanish } })).headers.get(
+          "content-language"
+        )
+      ).toBe(readerTags.english)
+      const raw = yield* person.send("/api/auth/get-session", read)
+      expect(raw.json).toMatchObject({ user: { email: "reader@example.test", emailVerified: 0 } })
+      expect(raw.json).not.toHaveProperty("user.language")
+      expect(raw.json).not.toHaveProperty("user.timeZone")
+    })
+  )
+
   it.effect(
     "signs up a new person, who then creates an organization and is its admin",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
@@ -63,6 +121,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         extra: {}
       })
       expect(signUp.status).toBe(200)
+      expect(signUp.json).toMatchObject({ user: { emailVerified: 0 } })
       const signUpCookieOption = signUp.setCookie
       assertTrue(O.isSome(signUpCookieOption), "expected signUpCookie to be present")
       const signUpCookie = signUpCookieOption.value
@@ -71,13 +130,11 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
 
       const before = yield* ada.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })
       expect(before.status).toBe(401)
-      expect((yield* answerAs(before, NotSignedIn)).reason).toBe(
-        "You are signed in but not part of an organization yet."
-      )
+      expect((yield* answerAs(before, NotSignedIn)).detail).toEqual(AccessReason.cases.NoOrganization.make({}))
       expect(
         (yield* ada.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })).json
       ).toMatchObject({
-        status: "no-organization",
+        status: "NoOrganization",
         email: "ada@example.test",
         organizations: []
       })
@@ -135,7 +192,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       const stranger = browser("10.0.0.20")
       const state = yield* stranger.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })
       expect(state.status).toBe(200)
-      expect(state.json).toMatchObject({ status: "signed-out", features: { pwnedPasswordCheck: false } })
+      expect(state.json).toMatchObject({ status: "SignedOut", features: { pwnedPasswordCheck: false } })
       // Nobody is signed in: the answer has no email, actor or organizations to be null or empty.
       const sent = yield* answerAs(state, S.Record(S.String, S.Unknown))
       expect(A.sort(R.keys(sent), Order.String)).toEqual(["features", "status"])
@@ -203,7 +260,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(
         (yield* priya.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })).json
       ).toMatchObject({
-        status: "ready",
+        status: "Ready",
         email: "priya@example-works.test",
         actor: { id: "mem_priya" },
         organizations: [{ id: "org_prairie", name: "Example Works (test)" }]
@@ -292,7 +349,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       ).toBe(200)
       expect((yield* dana.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json).toContainEqual(
         expect.objectContaining({
-          action: "Uploaded a file",
+          action: "UploadedAFile",
           detail: expect.stringContaining("example-works-only.csv")
         })
       )
@@ -300,7 +357,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       const tom = browser("10.0.0.7")
       yield* tom.signIn("tom@sample-supply.test")
       const recent = yield* tom.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })
-      expect(recent.json).not.toContainEqual(expect.objectContaining({ action: "Uploaded a file" }))
+      expect(recent.json).not.toContainEqual(expect.objectContaining({ action: "UploadedAFile" }))
       expect(
         (yield* tom.send("/api/v1/imports/open", { method: "GET", body: O.none(), extra: {} })).json
       ).toMatchObject({ views: [], older: 0 })
@@ -328,7 +385,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       ).toBe("org_northline")
       expect(
         (yield* tom.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json
-      ).not.toContainEqual(expect.objectContaining({ action: "Uploaded a file" }))
+      ).not.toContainEqual(expect.objectContaining({ action: "UploadedAFile" }))
 
       // A header naming another member changes nothing: only the session decides who acts.
       const spoof = yield* tom.send("/api/v1/identity/me", {
@@ -361,7 +418,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(
         (yield* dana.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })).json
       ).toMatchObject({
-        status: "ready",
+        status: "Ready",
         actor: { role: "viewer", organizationId: "org_northline" },
         organizations: [
           { id: "org_prairie", name: "Example Works (test)" },
@@ -474,7 +531,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       })
       expect(me.status).toBe(401)
       const notSignedIn = yield* S.encodeEffect(S.toCodecJson(NotSignedIn))(
-        NotSignedIn.make({ reason: "Sign in to continue." })
+        NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
       )
       expect(me.json).toEqual(notSignedIn)
       expect(
@@ -505,7 +562,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
           prompt: "sort by name",
           table: "Items",
           columns: [
-            { id: "name", label: "Name", type: "text", sortable: true, hideable: false, operators: [], values: [] }
+            { id: "name", label: "Name", type: "Text", sortable: true, hideable: false, operators: [], values: [] }
           ],
           searchable: false
         }),
@@ -516,7 +573,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         Effect.flatMap(Effect.fromResult)
       )
       expect(AnsweredBy.guards.Rules(answer.answeredBy)).toBe(true)
-      expect(answer.changes).toMatchObject([{ kind: "sort", column: "name", direction: "asc" }])
+      expect(answer.changes).toMatchObject([{ kind: "Sort", column: "name", direction: "Asc" }])
       expect(
         (yield* Effect.flatMap(
           priya.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} }),
@@ -605,6 +662,7 @@ layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" }
       const marcus = browser("10.1.0.1")
       const signIn = yield* marcus.signIn("marcus@example-works.test")
       expect(signIn.status).toBe(200)
+      expect(signIn.json).toMatchObject({ user: { emailVerified: 1 } })
       const signInCookieOption = signIn.setCookie
       assertTrue(O.isSome(signInCookieOption), "expected signInCookie to be present")
       const signInCookie = signInCookieOption.value
@@ -620,7 +678,7 @@ layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" }
       expect((yield* answerAs(state, SessionState)).features).toEqual({
         testAccounts: null,
         pwnedPasswordCheck: false,
-        signUp: "closed"
+        signUp: "Closed"
       })
     })
   )
@@ -660,6 +718,7 @@ layer(signInApp({ ...signInStart, settings: { BETTER_AUTH_URL: "https://app.exam
         extra: there
       })
       expect(signIn.status).toBe(200)
+      expect(signIn.json).toMatchObject({ user: { emailVerified: 1 } })
       const signInCookieOption = signIn.setCookie
       assertTrue(O.isSome(signInCookieOption), "expected signInCookie to be present")
       const signInCookie = signInCookieOption.value

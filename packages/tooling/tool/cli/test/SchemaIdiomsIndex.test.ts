@@ -17,7 +17,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { IdiomIndexDrift } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
-import { IdiomIndexFile } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
+import { IdiomIndexFile, idiomIndexDriftWords } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
 import type { SchemaIndex } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
 import { SchemaIndexEntry } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
 import {
@@ -151,15 +151,15 @@ const writeStub: {
 
 const entryView = (entry: SchemaIndexEntry): string =>
   SchemaIndexEntry.match(entry, {
-    codec: (codec) => `codec ${codec.name} ${codec.decoded} <- ${codec.encoded}`,
-    check: (check) => `check ${check.name} on ${check.input}`,
-    combinator: (combinator) => `combinator ${combinator.name}`
+    Codec: (codec) => `codec ${codec.name} ${codec.decoded} <- ${codec.encoded}`,
+    Check: (check) => `check ${check.name} on ${check.input}`,
+    Combinator: (combinator) => `combinator ${combinator.name}`
   })
 
 const failureMessage = <A, R>(effect: Effect.Effect<A, { readonly message: string }, R>) =>
   Effect.map(Effect.flip(effect), (error) => error.message)
 
-const driftView = (drift: IdiomIndexDrift): string => `${drift.file} ${drift.change}`
+const driftView = (drift: IdiomIndexDrift): string => `${drift.file} ${idiomIndexDriftWords(drift.change)}`
 
 describe("schema index text helpers", () => {
   it("shortens imported qualifiers and whitespace", () => {

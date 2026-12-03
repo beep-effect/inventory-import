@@ -24,11 +24,11 @@ export type ReasonTagProps = {
 export function ReasonTag(props: ReasonTagProps) {
   const blocker = O.contains(
     O.orElse(props.tone, () => O.map(props.kind, (kind) => kind.tone)),
-    "blocker"
+    "Blocker"
   )
   return (
     <StatusPill
-      tone={blocker ? "danger" : "warning"}
+      tone={blocker ? "Danger" : "Warning"}
       icon={blocker ? <CircleAlertIcon aria-hidden /> : <TriangleAlertIcon aria-hidden />}
       className="flex-none"
     >

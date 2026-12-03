@@ -206,6 +206,7 @@ const claudePart = Effect.fn("Session.claudePart")(function* (
  * How a Codex thread was started, as its row says. The row's word is read as any string and asked with this kit, so a
  * word Codex adds later names no entrypoint instead of refusing the row.
  */
+// literal-case: Codex's thread sources
 const CodexSource = LiteralKit(["cli", "exec", "vscode"])
 
 /** The entrypoint each way of starting Codex is named by in a footer. */
@@ -282,10 +283,10 @@ const variables: Effect.Effect<Omit<Variables, "titles">> = Effect.all(
 /** Which harness runs the session: Codex when its thread is set (it wins inside Claude Code), else Claude Code. */
 const harnessOf = (found: Omit<Variables, "titles">): Harness =>
   O.isSome(found.codexThreadId)
-    ? Harness.Enum.codex
+    ? Harness.Enum.Codex
     : O.isSome(found.claudeSessionId)
-      ? Harness.Enum["claude-code"]
-      : Harness.Enum.unknown
+      ? Harness.Enum.ClaudeCode
+      : Harness.Enum.Unknown
 
 /**
  * The session running the command, as the footer names it, with a sentence for each lookup that failed. Never fails.
@@ -310,7 +311,7 @@ const entrypointOf = (found: {
   readonly threadId: O.Option<SessionKey>
   readonly harness: Harness
 }): O.Option<NamedSlug> =>
-  O.isSome(found.threadId) && (O.isNone(found.said) || Harness.is.codex(found.harness)) ? O.some("t3-code") : found.said
+  O.isSome(found.threadId) && (O.isNone(found.said) || Harness.is.Codex(found.harness)) ? O.some("t3-code") : found.said
 
 export const detectSession: Effect.Effect<Detected, never, SessionSources> = Effect.gen(function* () {
   const sources = yield* SessionSources
@@ -323,9 +324,9 @@ export const detectSession: Effect.Effect<Detected, never, SessionSources> = Eff
     [
       t3Part(found),
       Harness.match(harness, {
-        codex: () => codexPart(found),
-        "claude-code": () => claudePart(found),
-        unknown: () => Effect.succeed<Part<HarnessFound>>({ found: nothing, notes: [] })
+        Codex: () => codexPart(found),
+        ClaudeCode: () => claudePart(found),
+        Unknown: () => Effect.succeed<Part<HarnessFound>>({ found: nothing, notes: [] })
       })
     ],
     { concurrency: "unbounded" }

@@ -19,7 +19,7 @@ can follow.
   the change at once (`changes`: each press's change is applied on top of the read's own value, and taken off alone, so
   a later write's stays), the request is retried only for a failure that may pass (`send`), a refusal takes the change
   back at once and says why in a toast (`failed`, then the reason), with the person's words offered again (`retry`:
-  "Edit again"), and what it changed is read again once the last write of its kind has answered. Copy the record editor (`packages/catalog/web/src/ItemEditor.screen.tsx`: a record's values changed at once) or
+  "Edit again"), and what it changed is read again once the last write of its kind has answered. Copy the record editor (`packages/catalog/web/src/Items/ItemEditor.component.tsx`: a record's values changed at once) or
   the People page's role change. Progress instead, on the button pressed: a take-back ("Taking back": only the server
   knows which records are still unchanged), an import's confirm (which rows it writes and which were already there).
   Showing a guess there first would show something false. Check: with the network throttled, saving an edit puts the new
@@ -27,8 +27,8 @@ can follow.
   the row back and says why, with "Edit again".
 - **A large file never freezes the page.** The file chooser closes as soon as a file is picked; the screen then says
   what is happening while the file is read and sent, with a progress bar, the counts ("Reading rows: 12,000 of 50,000")
-  and a way to cancel. Choose the file on the Upload step (`packages/catalog/web/src/UploadStep.screen.tsx`, the upload's atoms from
-  `@inventory/catalog-web/Upload`): the file is read in a worker and sent in pieces, the screen shows its progress and Cancel, and
+  and a way to cancel. Choose the file on the Upload step (`packages/catalog/web/src/Upload/UploadStep.screen.tsx`, the upload's atoms from
+  `@inventory/catalog-web/Upload/Upload.atoms`): the file is read in a worker and sent in pieces, the screen shows its progress and Cancel, and
   nothing calls `readSpreadsheet` on the page's thread. Check: on Import, a 50,000-row file, scrolling and typing go on
   while it reads and saves.
 - **A long step is shown step by step**, never one long wait with no word: reading, checking, saving, each with its
@@ -36,7 +36,7 @@ can follow.
 - **Data already fetched shows at once.** A read is an atom (`makeApiAtoms(tag).query` in `@inventory/client/Api.runtime`): what
   it answered is kept for five minutes after the last screen stops reading it, a return shows it at once and asks
   again behind it, the session is asked once, a write says what it changed (`invalidate(keys)`, the keys in each
-  package's record of keys (`Catalog.data.ts`, `Access.data.ts`)), and its button is disabled while it is pending (the record editor's Save, `packages/catalog/web/src/ItemEditor.screen.tsx`). Check: switch views twice
+  package's record of keys (`Catalog.data.ts`, `Access.data.ts`)), and its button is disabled while it is pending (the record editor's Save, `packages/catalog/web/src/Items/ItemEditor.component.tsx`). Check: switch views twice
   within a second and the network panel shows no second request; after a second, the rows show at once and one
   request goes out behind them.
 - **Pressing twice does nothing twice.** A button is disabled while its request is pending, and the write names

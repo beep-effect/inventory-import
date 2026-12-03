@@ -14,22 +14,19 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { Member } from "@inventory/kernel/Member"
 
-import { $AccessContractId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { AccountEmail } from "../values/AccountEmail.value.ts"
 import { OrganizationChoice } from "./values/OrganizationChoice.value.ts"
 import { SignInFeatures } from "./values/SignInFeatures.value.ts"
-
-const $I = $AccessContractId.create("Session/SessionState")
 
 /**
  * The three states a session can be in, as the browser sees it.
  *
  * @category schemas
  */
-export const SessionStatus = LiteralKit(["signed-out", "no-organization", "ready"]).pipe(
-  $I.annoteSchema("SessionStatus", {
-    description:
-      "signed-out: nobody. no-organization: signed in, in no organization yet (or not the chosen one). ready."
+export const SessionStatus = LiteralKit(["SignedOut", "NoOrganization", "Ready"]).pipe(
+  $I.annotate("SessionStatus", {
+    description: "signed-out: nobody. NoOrganization: signed in, in no organization yet (or not the chosen one). ready."
   })
 )
 
@@ -41,7 +38,7 @@ export const SessionStatus = LiteralKit(["signed-out", "no-organization", "ready
 export type SessionStatus = typeof SessionStatus.Type
 /** The encoded value of `SessionStatus`, written out. */
 export declare namespace SessionStatus {
-  export type Encoded = "signed-out" | "no-organization" | "ready"
+  export type Encoded = "SignedOut" | "NoOrganization" | "Ready"
 }
 
 const organizations = S.Array(
@@ -49,7 +46,12 @@ const organizations = S.Array(
     description: "One organization the signed-in person can switch to"
   })
 ).pipe(S.annotateKey({ description: "The organizations the person can switch between" }))
-const email = AccountEmail.pipe(S.annotateKey({ description: "The email of the signed-in account" }))
+const email = AccountEmail.pipe(
+  S.flip,
+  S.annotateKey({ description: "The email of the signed-in account" }),
+  S.flip,
+  S.annotateKey({ description: "The email of the signed-in account" })
+)
 // The class sits behind a suspend so its key can be described without unwrapping it, as `organizations` does.
 const features = S.suspend(() => SignInFeatures).annotateKey({
   description: "The sign-in features the settings turned on or off, as the browser needs them in every state"
@@ -62,19 +64,19 @@ const features = S.suspend(() => SignInFeatures).annotateKey({
  */
 export class SignedOut extends S.Opaque<SignedOut, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.tag(SessionStatus.Enum["signed-out"]).pipe(
+    status: S.tag(SessionStatus.Enum.SignedOut).pipe(
       S.annotateKey({ description: "This session's state: nobody is signed in" })
     ),
     features
   }).pipe(
     S.annotateKey({ description: "A session with nobody signed in" }),
-    $I.annoteSchema("SignedOut", { description: "Nobody is signed in." })
+    $I.annotate("SignedOut", { description: "Nobody is signed in." })
   )
 ) {}
 /** The encoded value of `SignedOut`, written out. */
 export declare namespace SignedOut {
   export interface Encoded {
-    readonly status: "signed-out"
+    readonly status: "SignedOut"
     readonly features: SignInFeatures.Encoded
   }
 }
@@ -86,7 +88,7 @@ export declare namespace SignedOut {
  */
 export class NoOrganization extends S.Opaque<NoOrganization, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.tag(SessionStatus.Enum["no-organization"]).pipe(
+    status: S.tag(SessionStatus.Enum.NoOrganization).pipe(
       S.annotateKey({ description: "This session's state: signed in, with no organization to act in" })
     ),
     email,
@@ -94,7 +96,7 @@ export class NoOrganization extends S.Opaque<NoOrganization, { readonly brand: u
     features
   }).pipe(
     S.annotateKey({ description: "A signed-in session without an active organization" }),
-    $I.annoteSchema("NoOrganization", {
+    $I.annotate("NoOrganization", {
       description: "Signed in, in no organization yet (or not in the chosen one)."
     })
   )
@@ -102,7 +104,7 @@ export class NoOrganization extends S.Opaque<NoOrganization, { readonly brand: u
 /** The encoded value of `NoOrganization`, written out. */
 export declare namespace NoOrganization {
   export interface Encoded {
-    readonly status: "no-organization"
+    readonly status: "NoOrganization"
     readonly email: AccountEmail.Encoded
     readonly organizations: ReadonlyArray<OrganizationChoice.Encoded>
     readonly features: SignInFeatures.Encoded
@@ -116,7 +118,7 @@ export declare namespace NoOrganization {
  */
 export class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.tag(SessionStatus.Enum.ready).pipe(
+    status: S.tag(SessionStatus.Enum.Ready).pipe(
       S.annotateKey({ description: "This session's state: a member is ready to act" })
     ),
     email,
@@ -127,13 +129,13 @@ export class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
     features
   }).pipe(
     S.annotateKey({ description: "A signed-in session with a member ready to act" }),
-    $I.annoteSchema("Ready", { description: "A member is signed in and ready to act." })
+    $I.annotate("Ready", { description: "A member is signed in and ready to act." })
   )
 ) {}
 /** The encoded value of `Ready`, written out; `actor` is the kernel's `Member` as it is written. */
 export declare namespace Ready {
   export interface Encoded {
-    readonly status: "ready"
+    readonly status: "Ready"
     readonly email: AccountEmail.Encoded
     readonly actor: Member.Encoded
     readonly organizations: ReadonlyArray<OrganizationChoice.Encoded>
@@ -142,9 +144,9 @@ export declare namespace Ready {
 }
 
 const sessionCases = {
-  "signed-out": SignedOut,
-  "no-organization": NoOrganization,
-  ready: Ready
+  SignedOut: SignedOut,
+  NoOrganization: NoOrganization,
+  Ready: Ready
 } satisfies { readonly [Status in SessionStatus]: S.Constraint & { readonly Type: { readonly status: Status } } }
 
 /**
@@ -163,14 +165,14 @@ export const SessionState = SessionStatus.mapMembers(
   ])
 ).pipe(
   S.toTaggedUnion("status"),
-  $I.annoteSchema("SessionState", {
+  $I.annotate("SessionState", {
     description: "Who is signed in and as whom they act, and what the sign-in page offers."
   }),
   withStatics((schema) => ({
     actorOf: schema.match({
-      "signed-out": O.none<Member>,
-      "no-organization": O.none<Member>,
-      ready: ({ actor }) => O.some(actor)
+      SignedOut: O.none<Member>,
+      NoOrganization: O.none<Member>,
+      Ready: ({ actor }) => O.some(actor)
     })
   }))
 )

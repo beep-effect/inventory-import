@@ -6,9 +6,7 @@
  * Every call into Better Auth is a span (`BetterAuth.handle`, `BetterAuth.session`) carrying the endpoint and the
  * answer's status, never an email, a password or a cookie.
  *
- * The full `better-auth`, not `better-auth/minimal`: minimal cannot take a direct database connection ("Direct database
- * connection requires Kysely") and has no migration planner, and a host hands Better Auth its D1 binding itself (Better
- * Auth builds its own Kysely D1 dialect from it). Minimal would mean an ORM adapter and a second schema.
+ * The site supplies a database adapter to the minimal Better Auth runtime.
  *
  * @packageDocumentation
  */
@@ -31,7 +29,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import type { BetterAuthOptions } from "better-auth"
-import { betterAuth } from "better-auth"
+import { betterAuth } from "better-auth/minimal"
 
 import * as Span from "@beep/observability/Span"
 
@@ -47,9 +45,7 @@ import {
   authSessionOf,
   resolveAuthSecret
 } from "./BetterAuth.schema.ts"
-import { $BetterAuthId } from "./internal/identity.ts"
-
-const $I = $BetterAuthId.create("BetterAuth")
+import { $I } from "./internal/identity.ts"
 
 /**
  * What the driver resolved from the settings, handed to the host's options: the secret to sign with, the public
@@ -58,14 +54,14 @@ const $I = $BetterAuthId.create("BetterAuth")
  * @category models
  */
 export interface ResolvedAuth {
-  readonly secret: string
+  readonly secret: Redacted.Redacted<string>
   readonly baseURL: O.Option<string>
   readonly secureCookies: boolean
 }
 
 /** A random secret for a development process: 32 bytes from the platform's crypto, with a warning. */
 const ephemeralSecret = Effect.fn("BetterAuth.ephemeralSecret")(function* (): Effect.fn.Return<
-  string,
+  Redacted.Redacted<string>,
   never,
   SecureRandom.SecureRandom
 > {
@@ -74,7 +70,7 @@ const ephemeralSecret = Effect.fn("BetterAuth.ephemeralSecret")(function* (): Ef
   yield* Effect.logWarning(
     "BETTER_AUTH_SECRET is not set: using a random one, so sessions end when the server restarts."
   )
-  return Base64.encode(bytes)
+  return Redacted.make(Base64.encode(bytes))
 })
 
 const failedAt = (operation: BetterAuthOperation) => (cause: unknown) => BetterAuthError.make({ operation, cause })
@@ -150,7 +146,7 @@ export interface BetterAuthShape {
  *
  * @category services
  */
-export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($I`BetterAuth`) {
+export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($I.id("BetterAuth")) {
   /**
    * Better Auth from the settings and the host's options. In production a missing or short secret fails with
    * `BetterAuthConfigError`; in development a random one is made and a warning logged. A setup Better Auth cannot
@@ -175,8 +171,8 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
         Effect.gen(function* () {
           const choice = yield* Effect.fromResult(resolveAuthSecret(settings))
           const secret = yield* AuthSecret.match(choice, {
-            configured: ({ secret }) => Effect.sync(() => Redacted.value(secret)),
-            ephemeral: ephemeralSecret
+            Configured: ({ secret }) => Effect.succeed(secret),
+            Ephemeral: ephemeralSecret
           })
           const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
           const auth = betterAuth(
@@ -191,7 +187,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           )
           // Better Auth starts its database adapter and plugins when it is made, in a Promise it awaits only on the
           // first request. A setup that cannot start fails here, so the Worker does not report itself ready.
-          yield* Effect.tryPromise({ try: () => auth.$context, catch: failedAt("start") })
+          yield* Effect.tryPromise({ try: () => auth.$context, catch: failedAt("Start") })
           // The options read back are the ones `options(...)` gave it just above.
           const { basePath, skipTrailingSlashes } = yield* S.decodeEffect(AuthDriverOptions)(auth.options).pipe(
             Effect.catchTag("SchemaError", () =>
@@ -230,7 +226,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
               "http.request.method": request.method
             } as const
             yield* Span.note(asked)
-            const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: failedAt("handle") })
+            const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: failedAt("Handle") })
             const answered = { "http.response.status_code": response.status } as const
             yield* Span.note(answered)
             // A sign-in, a sign-up or a sign-out is said once, by the endpoint's template and the status: never an
@@ -243,9 +239,9 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
             const answer = yield* Effect.tryPromise({
               try: () => auth.api.getSession({ headers }),
-              catch: failedAt("session")
+              catch: failedAt("Session")
             })
-            const found = yield* authSessionOf(answer).pipe(Effect.mapError(failedAt("session")))
+            const found = yield* authSessionOf(answer).pipe(Effect.mapError(failedAt("Session")))
             yield* Span.note({ "auth.signed_in": O.isSome(found) })
             return found
           }, Span.outcome())

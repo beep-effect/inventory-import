@@ -2,7 +2,6 @@
 type: Plan
 title: "Identity, plan"
 description: The steps of the identity goal, from the package and the law to a sweep for each workspace and the close, with their status.
-from: explorations/identity
 ---
 
 # Plan
@@ -17,8 +16,8 @@ row. Status is `todo`, `doing`, `done` or `dropped`. Each step is one pull reque
 
 | # | Step | What it does | Status |
 | --- | --- | --- | --- |
-| 1 | The package | See "Step 1" below. | todo |
-| 2 | The law, the fix and the kernel | See "Step 2" below. | todo |
+| 1 | The package | See "Step 1" below. | done |
+| 2 | The law, the fix and the kernel | See "Step 2" below. | done |
 
 ### Step 1
 

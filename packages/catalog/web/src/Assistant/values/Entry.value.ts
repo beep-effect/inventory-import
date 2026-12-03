@@ -20,7 +20,7 @@ export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String,
     prompt: S.String,
-    outcome: S.Literals(["applied", "refused", "failed"]),
+    outcome: S.Literals(["Applied", "Refused", "Failed"]),
     // Who answered, kept as its case: the rules are told from a model by the case, never by a name a model could have.
     answeredBy: S.OptionFromNullOr(AnsweredBy),
     note: S.OptionFromNullOr(S.String),
@@ -50,7 +50,7 @@ export declare namespace Entry {
   export interface Encoded {
     readonly id: string
     readonly prompt: string
-    readonly outcome: "applied" | "refused" | "failed"
+    readonly outcome: "Applied" | "Refused" | "Failed"
     readonly answeredBy: AnsweredBy.Encoded | null
     readonly note: string | null
     readonly reason: string | null

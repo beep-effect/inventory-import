@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
@@ -23,6 +24,7 @@ const $I = $RepoCliId.create("commands/Infra/InfraSetup.rules")
  *
  * @category schemas
  */
+// literal-case: typed on the command line as the flags --test-stage, --staging and --production
 export const SetupSize = LiteralKit(["test-stage", "staging", "production"]).pipe(
   $I.annoteSchema("SetupSize", {
     description:
@@ -39,29 +41,35 @@ export declare namespace SetupSize {
  *
  * @category schemas
  */
-export const Role = LiteralKit(["preview", "production"]).pipe(
+export const Role = LiteralKit(["Preview", "Production"]).pipe(
   $I.annoteSchema("Role", {
     description: "The account that holds previews, test stages and staging, or the one that holds production"
   })
 )
 export type Role = typeof Role.Type
 export declare namespace Role {
-  export type Encoded = "preview" | "production"
+  export type Encoded = "Preview" | "Production"
 }
+
+/** What a line says for an account's role. */
+export const roleWords: (role: Role) => string = Role.match({
+  Preview: () => "preview",
+  Production: () => "production"
+})
 
 /**
  * What one deploy step deploys.
  *
  * @category schemas
  */
-export const Target = LiteralKit(["test-stage", "repository", "production"]).pipe(
+export const Target = LiteralKit(["TestStage", "Repository", "Production"]).pipe(
   $I.annoteSchema("Target", {
     description: "The owner's test stage, the repository's settings on GitHub, or the production stage"
   })
 )
 export type Target = typeof Target.Type
 export declare namespace Target {
-  export type Encoded = "test-stage" | "repository" | "production"
+  export type Encoded = "TestStage" | "Repository" | "Production"
 }
 
 /**
@@ -108,6 +116,7 @@ export declare namespace Step {
  *
  * @category schemas
  */
+// literal-case: Alchemy's names for a profile's providers (1Password begins with a digit)
 export const Provider = LiteralKit(["Cloudflare", "GitHub", "1Password"]).pipe(
   $I.annoteSchema("Provider", { description: "A provider an Alchemy profile connects to" })
 )
@@ -163,7 +172,7 @@ class Call extends S.Opaque<Call, { readonly brand: unique symbol }>()(
  *
  * @category schemas
  */
-export const ReferenceState = LiteralKit(["missing", "reference", "not-a-reference"]).pipe(
+export const ReferenceState = LiteralKit(["Missing", "Reference", "NotAReference"]).pipe(
   $I.annoteSchema("ReferenceState", {
     description:
       "A variable of op.env: no line that is not a comment, a line that is an op:// reference, or a line that is something else"
@@ -171,7 +180,7 @@ export const ReferenceState = LiteralKit(["missing", "reference", "not-a-referen
 )
 export type ReferenceState = typeof ReferenceState.Type
 export declare namespace ReferenceState {
-  export type Encoded = "missing" | "reference" | "not-a-reference"
+  export type Encoded = "Missing" | "Reference" | "NotAReference"
 }
 
 const takenFrom = S.String.pipe(S.annotateKey({ description: "The file the stack takes the line from" }))
@@ -252,6 +261,7 @@ export declare namespace BunEnv {
  *
  * @category schemas
  */
+// literal-case: Node's NODE_ENV value
 export const TestMode = S.Literal("test").pipe($I.annoteSchema("TestMode", { description: "NODE_ENV=test" }))
 
 /** The decoded value of `TestMode`. */
@@ -271,13 +281,13 @@ export declare namespace TestMode {
 export const EnvLine = S.TaggedUnion({
   Assignment: {
     name: S.String.pipe(S.annotateKey({ description: "The variable's name" })),
-    value: S.String.pipe(S.annotateKey({ description: "What it is given, as written" }))
+    value: S.RedactedFromValue(S.String).pipe(S.annotateKey({ description: "What it is given, as written" }))
   },
   Commented: {
     name: S.String.pipe(S.annotateKey({ description: "The variable's name" })),
-    text: S.String.pipe(S.annotateKey({ description: "The line as written" }))
+    text: S.RedactedFromValue(S.String).pipe(S.annotateKey({ description: "The line as written" }))
   },
-  Other: { text: S.String.pipe(S.annotateKey({ description: "The line as written" })) }
+  Other: { text: S.RedactedFromValue(S.String).pipe(S.annotateKey({ description: "The line as written" })) }
 }).pipe($I.annoteSchema("EnvLine", { description: "One line of an env file" }))
 
 /**
@@ -318,17 +328,18 @@ export declare namespace EnvLine {
 /** One line read: a variable given, one commented out (`#`, spaces allowed around), or another line. */
 const envLineOf = (text: string): EnvLine => {
   const given = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s.exec(text)
-  if (given !== null) return EnvLine.cases.Assignment.make({ name: given[1] ?? "", value: given[2] ?? "" })
+  if (given !== null)
+    return EnvLine.cases.Assignment.make({ name: given[1] ?? "", value: Redacted.make(given[2] ?? "") })
   const commented = /^#\s*([A-Za-z_][A-Za-z0-9_]*)=/.exec(Str.trim(text))
-  if (commented !== null) return EnvLine.cases.Commented.make({ name: commented[1] ?? "", text })
-  return EnvLine.cases.Other.make({ text })
+  if (commented !== null) return EnvLine.cases.Commented.make({ name: commented[1] ?? "", text: Redacted.make(text) })
+  return EnvLine.cases.Other.make({ text: Redacted.make(text) })
 }
 
 /**
  * An env file's text as its lines, each read; the inverse of `envTextOf`, so a file read and written back is the same
  * text. `EnvFile` decodes through it.
  *
- * @example envLinesOf("A=1\n") // [Assignment { name: "A", value: "1" }, Other { text: "" }]
+ * @example envLinesOf("A=1\n") // [Assignment { name: "A", value: <redacted> }, Other { text: <redacted> }]
  * @category readers
  */
 export const envLinesOf = (text: string): ReadonlyArray<EnvLine> => A.map(Str.split("\n")(text), envLineOf)
@@ -336,7 +347,7 @@ export const envLinesOf = (text: string): ReadonlyArray<EnvLine> => A.map(Str.sp
 /**
  * Env file lines as the file's text: each as written, one a line. `EnvFile` encodes through it.
  *
- * @example envTextOf([EnvLine.cases.Assignment.make({ name: "A", value: "1" })]) // "A=1"
+ * @example envTextOf([EnvLine.cases.Assignment.make({ name: "A", value: Redacted.make("1") })]) // "A=1"
  * @category readers
  */
 export const envTextOf = (lines: ReadonlyArray<EnvLine>): string =>
@@ -344,9 +355,9 @@ export const envTextOf = (lines: ReadonlyArray<EnvLine>): string =>
     A.map(
       lines,
       EnvLine.match({
-        Assignment: ({ name, value }) => `${name}=${value}`,
-        Commented: ({ text }) => text,
-        Other: ({ text }) => text
+        Assignment: ({ name, value }) => name + "=" + Redacted.value(value),
+        Commented: ({ text }) => Redacted.value(text),
+        Other: ({ text }) => Redacted.value(text)
       })
     ),
     "\n"
@@ -379,9 +390,9 @@ export declare namespace EnvFile {
  * @category models
  */
 export const takenState: (line: TakenLine) => ReferenceState = TakenLine.match({
-  Missing: (): ReferenceState => "missing",
-  Reference: (): ReferenceState => "reference",
-  NotAReference: (): ReferenceState => "not-a-reference"
+  Missing: (): ReferenceState => "Missing",
+  Reference: (): ReferenceState => "Reference",
+  NotAReference: (): ReferenceState => "NotAReference"
 })
 
 /**
@@ -450,7 +461,7 @@ export declare namespace Account {
 
 /** How a failure of op reads: the app never reached, the app reached and not letting the call through, a reference
  * it refused, or words that settle none of them. */
-export const OnePasswordFailure = LiteralKit(["unreachable", "held", "refused", "unclear"]).pipe(
+export const OnePasswordFailure = LiteralKit(["Unreachable", "Held", "Refused", "Unclear"]).pipe(
   $I.annoteSchema("OnePasswordFailure", {
     description:
       "How a failure of op reads: the app never reached, the app not letting the call through, a reference refused, or none of these said"
@@ -458,7 +469,7 @@ export const OnePasswordFailure = LiteralKit(["unreachable", "held", "refused", 
 )
 export type OnePasswordFailure = typeof OnePasswordFailure.Type
 export declare namespace OnePasswordFailure {
-  export type Encoded = "unreachable" | "held" | "refused" | "unclear"
+  export type Encoded = "Unreachable" | "Held" | "Refused" | "Unclear"
 }
 
 /** What the steps before one found, for the steps after it. */

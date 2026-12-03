@@ -2,7 +2,6 @@
 type: Plan
 title: "ci-speed, plan"
 description: The steps of the ci-speed goal in order, what each waits on, what Benjamin does by hand for the cache Worker, and the baseline measured before any change.
-from: explorations/ideal-architecture
 ---
 
 # Plan
@@ -32,15 +31,65 @@ the exploration's [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS
 | 16 | The fold's three long properties in files of their own, so they run side by side: one file, three properties of 265 to 330 s each in series (928 s, run 47050687871) | about 10 minutes of the fold job, on a change to the catalog's model | nothing | done [notes](history/2026-12-03-fold-side-by-side.md) |
 | 17 | The search of the catalog's model (`Catalog.verify.test.ts`, one test, 746 s in run 47050687871): it cannot be split without changing what it searches | up to 10 minutes on a change to the catalog's model | Benjamin: "Needs Benjamin" in the hand-back of 2026-12-03 | done [notes](history/2026-12-03-search-on-pr.md) |
 | 18 | The longest root laws first: turbo starts the 74 laws in an order of its own, so `promises:check` (182 to 192 s) started up to 55 s in and ended the laws' step alone (193 to 246 s, runs 47092943797, 47096197460, 47096877887); `check laws` starts it and `dual:check` in a turbo run of their own beside the rest | up to about 50 s of the laws job; the job is the longest only on documents-only runs, already under 420 s | nothing | done [notes](history/2026-12-03-seen-after-steps-18-to-20.md) |
-| 19 | The slow job's longest files first: Vitest has no record of a file's time on CI and starts the largest first, so `WriteLimits.slow.test.ts` (160 to 297 s) started sixth and ran alone at the end, 606 s for 869 s of files on two workers (run 47096877887) | about 2 to 3 minutes of the slow job | nothing | doing |
+| 19 | The slow job's longest files first: Vitest has no record of a file's time on CI and starts the largest first, so `WriteLimits.slow.test.ts` (160 to 297 s) started sixth and ran alone at the end, 606 s for 869 s of files on two workers (run 47096877887) | about 2 to 3 minutes of the slow job | nothing | done [measurements](history/2026-12-03-seen-after-steps-18-to-20.md) |
 | 20 | The fold and the sample of the models' mutants each on a runner of their own: on one runner a cold fold beside the catalog's sample (590 to 624 s) loaded four cores 12 to 14 deep, and on a slow runner two of its properties passed their 600 s limit (runs 47098286641, 47104794681) | the job's 650 to 860 s on a cold run, and the fold's timeouts; one more job per run | Benjamin: [decision](decisions/2026-12-03-step-20-the-fold-and-the-mutant-sample-each-on-a-runner.md) | done [notes](history/2026-12-03-seen-after-steps-18-to-20.md) |
 | 21 | The app's slow tests in two halves, a runner each: `SLOW_SHARD` (`1/2`, `2/2`) deals the files from the longest-first order, one to each half in turn; the first half runs with the rest of the slow job, the second alone. On one runner the app's slow task took 451 to 606 s of a slow job of 541 to 745 s, the longest job of the run (runs 47096877887, 47104806144, 47108027681, 47113982590) | about 3 to 4 minutes of the longest job; one more job per run, 13 | nothing | done [notes](history/2026-12-03-seen-after-steps-21-22.md) |
 | 22 | `rest` in two halves, a runner each: the CLI and the catalog's domain (`@beep/repo-cli#test` 190 to 330 s, `@inventory/catalog-domain#test` 240 to 260 s cold), and every other package. On one runner a cold run's tasks added up to about 1,000 s two at a time, and turbo took 523 s of a job of 551 to 640 s (runs 47096877887, 47111434282) | about 3 minutes of a cold `rest`; one more job per run | nothing | done [notes](history/2026-12-03-seen-after-steps-21-22.md) |
+| 23 | Run the first slow shard alone and the shorter shard with the grid and companion suites | overlap the grid and companion suites with WriteLimits on the existing runners | [Benjamin’s answer](decisions/2026-12-03-the-gap-gets-its-own-step.md) | done [timings](history/2026-12-03-grid-on-the-shorter-shard.md) |
 
 Steps 1 to 8 and 10 wait on nothing of Benjamin's. Every estimate is capped by the other job: steps 2 and 3 reach their
 figures together, not apart.
 
-## Blocker
+## Closing note
+
+Across the first ten completed pull-request CI runs after #916 merged on December 3, the median longest job took
+**380 s**, down from 503 s after step 22 and 673 s at baseline. This meets the 420 s target by 40 s.
+In creation order after the 17:49:57 UTC merge, five runs failed and five passed. Two cancelled runs
+(47177560089 and 47177607478) ended early and were excluded. Each duration is a job’s finish time minus its
+start time. The middle pair was 377 and 383 s. Three runs exceeded 420 s individually.
+
+The cold proofs finished in 74 s on [run 47079543810](https://github.com/beep-effect/inventory-import/actions/runs/47079543810).
+The engineering standard records the CI workload. The historical requirement for a green full check at every
+commit remains unmet: three November 29 main pushes failed, as recorded under “The acceptance boxes” below.
+The goal closes with that exception recorded.
+
+| CI run | Longest job | Seconds |
+| --- | --- | ---: |
+| [47167330974](https://github.com/beep-effect/inventory-import/actions/runs/47167330974) | The model against the review region | 357 |
+| [47173743885](https://github.com/beep-effect/inventory-import/actions/runs/47173743885) | The root laws | 232 |
+| [47174659045](https://github.com/beep-effect/inventory-import/actions/runs/47174659045) | The root laws | 377 |
+| [47175870321](https://github.com/beep-effect/inventory-import/actions/runs/47175870321) | The model against the review region | 522 |
+| [47176203570](https://github.com/beep-effect/inventory-import/actions/runs/47176203570) | The root laws | 376 |
+| [47176226463](https://github.com/beep-effect/inventory-import/actions/runs/47176226463) | Slow tests and the data grid | 383 |
+| [47177857377](https://github.com/beep-effect/inventory-import/actions/runs/47177857377) | The app's slow tests, the first half | 428 |
+| [47177868479](https://github.com/beep-effect/inventory-import/actions/runs/47177868479) | Slow tests and the data grid | 403 |
+| [47177878522](https://github.com/beep-effect/inventory-import/actions/runs/47177878522) | The root laws | 342 |
+| [47177901500](https://github.com/beep-effect/inventory-import/actions/runs/47177901500) | The app's slow tests, the first half | 439 |
+
+## Step 22 measurement
+
+After step 22, the ten latest completed pull-request CI runs as of 16:12 UTC on 2026-12-03 had a median longest job
+of **503 s**, down 170 s from the 673 s baseline and **83 s above** the 420 s target. Each time below is one job's
+end minus its start, from GitHub Actions. The slow job includes the first half of the app's slow tests.
+
+| Run, newest first | Longest job | Seconds |
+| --- | --- | ---: |
+| 47145610672 | Slow tests and the data grid | 502 |
+| 47145595000 | Slow tests and the data grid | 551 |
+| 47144239586 (failed) | Slow tests and the data grid | 467 |
+| 47143818361 | Slow tests and the data grid | 504 |
+| 47143650021 | Slow tests and the data grid | 510 |
+| 47143023872 | The root laws | 330 |
+| 47142681053 | Slow tests and the data grid | 458 |
+| 47141365863 | Slow tests and the data grid | 569 |
+| 47141342420 | The search of the model | 392 |
+| 47141270818 | Slow tests and the data grid | 524 |
+
+The middle two times are 502 and 504 s. Counting only green runs replaces the failed run with 47141232522
+(the root laws, 367 s) and gives the same median. Step 19's sequencer shipped in #828. Its two measured
+single-runner results fell inside the baseline range, as recorded in the
+[step 19 measurements](history/2026-12-03-seen-after-steps-18-to-20.md). Step 21 split that order across two
+runners. The first slow job still set the time in eight of these ten runs.
 
 None of Benjamin's since 2026-11-29: step 9 moved to [ci-cache](../ci-cache/SPEC.md) by
 [his decision](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-9-moves-to-a-goal-of-its-own.md), and ci-speed closes on the rest. The rest is not met: step 13 brought the

@@ -1,0 +1,44 @@
+/**
+ * One vendor line as typed in the vendors popover.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+export class VendorDraft extends S.Opaque<VendorDraft, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(
+      S.annotateKey({ description: "Vendor name in the form" }),
+      S.withConstructorDefault(Effect.succeed(""))
+    ),
+    sku: S.String.pipe(
+      S.annotateKey({ description: "Vendor's SKU in the form" }),
+      S.withConstructorDefault(Effect.succeed(""))
+    ),
+    cost: S.String.pipe(
+      S.annotateKey({ description: "Vendor's price in the form" }),
+      S.withConstructorDefault(Effect.succeed(""))
+    ),
+    lead: S.String.pipe(
+      S.annotateKey({ description: "Lead time in the form" }),
+      S.withConstructorDefault(Effect.succeed(""))
+    ),
+    preferred: S.Boolean.pipe(
+      S.annotateKey({ description: "The file marks this vendor preferred" }),
+      S.withConstructorDefault(Effect.succeed(false))
+    )
+  }).annotate({ description: "A vendor recovered into its complete form, even when its file cell was cut short" })
+) {}
+export declare namespace VendorDraft {
+  export interface Encoded {
+    readonly name: string
+    readonly sku: string
+    readonly cost: string
+    readonly lead: string
+    readonly preferred: boolean
+  }
+}
+
+export const emptyVendor = VendorDraft.make({})

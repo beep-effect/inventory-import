@@ -24,6 +24,7 @@ const $I = $ObservabilityId.create("Keys")
  *
  * @category schemas
  */
+// literal-case: OpenTelemetry attribute keys (its semantic conventions, and ours in its dotted snake_case), exported as written
 export const SpanKey = LiteralKit([
   // Who: ids and the role, never a name or an email.
   "organization.id",
@@ -32,6 +33,13 @@ export const SpanKey = LiteralKit([
   // An agent acting for the member: its fixed name and the role it is held below.
   "agent.name",
   "agent.max_role",
+  // One local view of the rebuilt agent record.
+  "agent.session.id",
+  "agent.session.harness",
+  "agent.turn.index",
+  "agent.turn.role",
+  "agent.tool.result",
+  "gen_ai.tool.name",
   // An import: its ids, how it ended, and its rows by outcome.
   "import.id",
   "import.revision",
@@ -154,6 +162,7 @@ export type SpanAttributes = { readonly [K in SpanKey]?: SpanValue }
  *
  * @category schemas
  */
+// literal-case: OpenTelemetry attribute keys a metric is labelled by, a subset of SpanKey, exported as written
 export const MetricLabel = LiteralKit([
   "app.outcome",
   "error.type",
@@ -201,6 +210,7 @@ export type MetricLabels = { readonly [K in MetricLabel]?: string }
  *
  * @category schemas
  */
+// literal-case: Effect's Tracer.SpanKind (OpenTelemetry's span kinds), which it must equal
 export const SpanKind = LiteralKit(["internal", "server", "client", "producer", "consumer"]).pipe(
   $I.annoteSchema("SpanKind", { description: "The kind of a span: internal, server, client, producer or consumer" })
 )
@@ -218,19 +228,20 @@ export type SpanKind = typeof SpanKind.Type
  * @category models
  */
 export declare namespace SpanKind {
+  // literal-case: Effect's Tracer.SpanKind, which it must equal
   export type Encoded = "internal" | "server" | "client" | "producer" | "consumer"
 }
 
 /**
- * How a span's work ended, in one word (Benjamin, 2026-11-29, "outcome attribute"): `ok`; `refused`, a typed failure
- * or an answer the caller counts as one; `defect`, a bug on our side; `interrupted`, the caller left.
+ * How a span's work ended, in one word (Benjamin, 2026-11-29, "outcome attribute"): `Ok`; `Refused`, a typed failure
+ * or an answer the caller counts as one; `Defect`, a bug on our side; `Interrupted`, the caller left.
  *
  * @category schemas
  */
-export const Outcome = LiteralKit(["ok", "refused", "defect", "interrupted"]).pipe(
+export const Outcome = LiteralKit(["Ok", "Refused", "Defect", "Interrupted"]).pipe(
   $I.annoteSchema("Outcome", {
-    description: "How a span's work ended: ok, refused, defect or interrupted",
-    examples: ["refused"]
+    description: "How a span's work ended: Ok, Refused, Defect or Interrupted",
+    examples: ["Refused"]
   })
 )
 
@@ -247,5 +258,5 @@ export type Outcome = typeof Outcome.Type
  * @category models
  */
 export declare namespace Outcome {
-  export type Encoded = "ok" | "refused" | "defect" | "interrupted"
+  export type Encoded = "Ok" | "Refused" | "Defect" | "Interrupted"
 }

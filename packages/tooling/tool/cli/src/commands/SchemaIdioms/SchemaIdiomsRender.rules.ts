@@ -51,6 +51,7 @@ const SKIPPED_GETTER_CATEGORIES = HashSet.make("models", "guards")
 const SINGLE_MEMBER = /^\{ readonly ([A-Za-z_$][\w$]*): [^;]+;? \}$/
 
 /** The checker's text of the encoded types that have a slice of their own. */
+// literal-case: the TypeScript checker's text of an encoded type
 const WireType = LiteralKit(["string", "number", "bigint", "Date"])
 
 /** The slice of each encoded type that has one. */
@@ -85,9 +86,9 @@ const SLICE_HOLDS: Readonly<Record<SchemaIndexSlice, string>> = {
 
 /** Where each kind of entry sorts: codecs, then checks, then combinators. */
 const kindRank: (entry: SchemaIndexEntry) => number = SchemaIndexEntry.match({
-  codec: () => 0,
-  check: () => 1,
-  combinator: () => 2
+  Codec: () => 0,
+  Check: () => 1,
+  Combinator: () => 2
 })
 
 const byKindThenName: Order.Order<SchemaIndexEntry> = Order.combine(
@@ -125,9 +126,9 @@ const wireSlice = (encoded: string): O.Option<SchemaIndexSlice> =>
  */
 export const sliceOfEntry = (entry: SchemaIndexEntry): O.Option<SchemaIndexSlice> =>
   SchemaIndexEntry.match(entry, {
-    codec: (codec) => O.orElseSome(wireSlice(codec.encoded), () => SchemaIndexSlice.Enum["wire-other"]),
-    check: (check) => O.orElseSome(wireSlice(check.input), () => SchemaIndexSlice.Enum["checks-collections"]),
-    combinator: (combinator) =>
+    Codec: (codec) => O.orElseSome(wireSlice(codec.encoded), () => SchemaIndexSlice.Enum["wire-other"]),
+    Check: (check) => O.orElseSome(wireSlice(check.input), () => SchemaIndexSlice.Enum["checks-collections"]),
+    Combinator: (combinator) =>
       O.exists(combinator.category, (category) => !HashSet.has(TAKES_A_SCHEMA_CATEGORIES, category))
         ? O.none()
         : O.some(SchemaIndexSlice.Enum["takes-a-schema"])
@@ -141,16 +142,16 @@ const entryLine: {
   (entry: SchemaIndexEntry, slice: SchemaIndexSlice): string
 } = dual(2, (entry: SchemaIndexEntry, slice: SchemaIndexSlice): string =>
   SchemaIndexEntry.match(entry, {
-    codec: (codec) => {
+    Codec: (codec) => {
       const wire = SchemaIndexSlice.is["wire-other"](slice) ? ` (wire ${shortTypeText(codec.encoded)})` : ""
       const arrow = codec.decoded === codec.encoded ? "" : ` → ${shortTypeText(codec.decoded)}`
       return `- S.${codec.name}${wire}${arrow}${summarySuffix(codec.summary)}`
     },
-    check: (check) => {
+    Check: (check) => {
       const input = SchemaIndexSlice.is["checks-collections"](slice) ? ` on ${shortTypeText(check.input)}` : ""
       return `- S.${check.name} (check${input})${summarySuffix(check.summary)}`
     },
-    combinator: (combinator) => `- S.${combinator.name}${summarySuffix(combinator.summary)}`
+    Combinator: (combinator) => `- S.${combinator.name}${summarySuffix(combinator.summary)}`
   })
 )
 
