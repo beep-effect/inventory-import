@@ -43,8 +43,8 @@ copied tests included, with no override.
   explorations/knowledge-format/decisions/2026-12-03-the-bundles-move-to-okf-0-3-with-plain-key-names.md;
   goals/documents-graph, step 2; `docs:check`): every Markdown file git would commit under `docs/`, `goals/`,
   `explorations/` and the root `decisions/` has frontmatter that YAML reads as a mapping whose keys are text, or no
-  frontmatter block at all, and no link of its body outside code (a fence, an indented block, a code span, a comment)
-  names a path where git holds nothing (a file git ignores is nothing, as on CI). Each refusal names the file and the
+  frontmatter block at all (a `---` on the first line that no later `---` line closes is a block, and refused), and
+  no link of its body outside code (a fence, an indented block, a code span, a comment) names a path where git holds nothing (a file git ignores is nothing, as on CI). Each refusal names the file and the
   line; `bun run beep docs graph` prints the same lists and fails nothing. A link's anchor is not checked, nor a link
   written as an HTML tag; a Markdown link inside an HTML block is checked, though GitHub shows it as text.
 - **A typed value is decoded or proved** (Benjamin, 2026-11-30 and 2026-12-01; `docs/standards/schema-first.md`,

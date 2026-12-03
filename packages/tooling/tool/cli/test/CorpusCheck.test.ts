@@ -51,22 +51,23 @@ const checked = (input: {
 const said = (report: Report): ReadonlyArray<string> =>
   A.map(printed(report), (line) =>
     Str.replace(
-      /^(err: docs:check FAIL {2}\S+, the frontmatter is no YAML mapping of text keys: )(?!not a mapping: |the key on)[^\n]+\./,
+      /^(err: docs:check FAIL {2}\S+, frontmatter refused: )(?!not a mapping: |the key on|the block opened)[^\n]+\./,
       "$1<the parser's reason>."
     )(line)
   )
 
 /** The refusal of a frontmatter block, as printed. */
 const noMapping = ({ at, reason }: { readonly at: string; readonly reason: string }): string =>
-  `err: docs:check FAIL  ${at}, the frontmatter is no YAML mapping of text keys: ${reason}.\n` +
-  "    Between its two --- lines a document's frontmatter is a YAML mapping, one `key: value` a line: quote a\n" +
-  '    value that holds ": " or opens with a sign YAML reads, such as [, { or # (goals/documents-graph, step 2).'
+  `err: docs:check FAIL  ${at}, frontmatter refused: ${reason}.\n` +
+  "    A document's frontmatter opens with --- on its first line and closes at the next line that is ---;\n" +
+  "    between them it is one YAML mapping, one `key: value` a line, each key text and once. A value that holds\n" +
+  '    ": " or opens with [, { or # goes in quotes (goals/documents-graph, step 2).'
 
 /** The refusal of a link, as printed. */
 const missing = ({ at, written }: { readonly at: string; readonly written: string }): string =>
   `err: docs:check FAIL  ${at} links to ${written}, where git holds nothing (a file it ignores is nothing, as on CI). Point\n` +
-  "    the link at the file where it is now, from the document's own folder, or take it out\n" +
-  "    (goals/documents-graph, step 2)."
+  "    the link at the file where it is now, from the document's own folder (from the repository's root for a\n" +
+  "    link that starts with /), or take it out (goals/documents-graph, step 2)."
 
 describe("docs check, the corpus", () => {
   it.effect(
@@ -197,6 +198,27 @@ describe("docs check, the corpus", () => {
       expect(said(report)).toEqual([
         noMapping({ at: "docs/key.md:2", reason: "the key on this line is a list, not text" }),
         missing({ at: "docs/html.md:6", written: "gone.md" })
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses a block never closed and one with a key twice, in advice that fits each, and a root-absolute link to nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | PlatformError> {
+      const report = yield* checked({
+        tree: {
+          ...whole,
+          "docs/open.md": "---\ntype: Note\n\nA thematic break, not a block.\n",
+          "docs/twice.md": "---\ntype: Note\ntype: Plan\n---\n",
+          "docs/rooted.md": "---\ntype: Note\n---\n\n[there](/docs/b.md) and [gone](/gone.md)\n"
+        },
+        then: Effect.void
+      })
+      expect(report.failed).toBe(true)
+      expect(said(report)).toEqual([
+        noMapping({ at: "docs/open.md:1", reason: "the block opened on this line is never closed by ---" }),
+        noMapping({ at: "docs/twice.md:3", reason: "<the parser's reason>" }),
+        missing({ at: "docs/rooted.md:5", written: "/gone.md" })
       ])
     })
   )
