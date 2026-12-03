@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertNone, assertSuccess } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
@@ -16,7 +16,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { AccessEmails, PreviewPlan, StageName, StagePlan } from "@beep/infra/Stage"
+import { AccessEmails, PreviewPlan, StageName, StagePlan, strayEntryOf } from "@beep/infra/Stage"
 import {
   MissingModelKey,
   MissingPreviewAccess,
@@ -25,6 +25,7 @@ import {
   MissingSignUpList,
   UnknownStage,
   UnreadableCollector,
+  UnreadableSignUpList,
   accessEmailsFor,
   anyPreviewStage,
   givenPreviewAccess,
@@ -35,6 +36,7 @@ import {
   modelCollectorFor,
   modelKeyFor,
   planFor,
+  signUpListFor,
   telemetryFor,
   testPasswordOf
 } from "@beep/infra/StagePlan"
@@ -236,12 +238,23 @@ describe("the plan of a stage", () => {
   describe("who may open a preview", () => {
     const preview = { stage: "pr-42", source: planOf("pr-42").access }
 
-    it("is the emails it is given, lower case, without the spaces around them", () => {
-      expect(accessEmailsFor({ ...preview, given: O.some("Ben@Example.test, qa@example.test") })).toEqual(
+    it("is the emails it is given, lower case, without the spaces around them, each held Redacted", () => {
+      // Opened to compare: two `Redacted` values look alike to `toEqual` whatever they hold.
+      const opened = (given: string) =>
+        Result.map(accessEmailsFor({ ...preview, given: O.some(given) }), O.map(A.map(Redacted.value)))
+      expect(opened("Ben@Example.test, qa@example.test")).toEqual(
         Result.succeed(O.some(["ben@example.test", "qa@example.test"]))
       )
-      expect(accessEmailsFor({ ...preview, given: O.some("one@example.test") })).toEqual(
-        Result.succeed(O.some(["one@example.test"]))
+      expect(opened("one@example.test")).toEqual(Result.succeed(O.some(["one@example.test"])))
+      expect(
+        Result.map(accessEmailsFor({ ...preview, given: O.some("one@example.test") }), O.map(A.map(String)))
+      ).toEqual(Result.succeed(O.some(["<redacted:Email>"])))
+    })
+
+    it("refuses an email with no dot after its @, as the kit's rule does", () => {
+      assertFailure(
+        accessEmailsFor({ ...preview, given: O.some("ben@example.test, dana@localhost") }),
+        MissingPreviewAccess.make({ stage: "pr-42", variable: "PREVIEW_ACCESS", reason: "unreadable" })
       )
     })
 
@@ -308,6 +321,63 @@ describe("the plan of a stage", () => {
         givenPreviewAccess(O.none()),
         MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "unset" })
       )
+    })
+
+    describe("a sign-up list", () => {
+      const opened = (given: string) =>
+        Result.map(signUpListFor({ stage: "prod", given: Redacted.make(given) }), Redacted.value)
+
+      it("passes on, as it was given, a list of emails or a lone open or closed", () => {
+        for (const given of [
+          "Owner@Example.test, second@example.test",
+          "owner@example.test second@example.test",
+          " owner@example.test,, ",
+          "open",
+          " OPEN ",
+          "closed",
+          "",
+          " , "
+        ]) {
+          assertSuccess(opened(given), given)
+        }
+      })
+
+      it("stops on the first entry that is not an email, counted from 1 over the words, and never names it", () => {
+        for (const [given, position] of [
+          ["owner@example.test, dana@localhost", 2],
+          ["open, owner@example.test", 1],
+          ["owner@example.test closed", 2],
+          ["dana", 1],
+          ["open closed", 1],
+          [`owner@example.test,,${privateAddress}\t${invalidEntry}`, 3],
+          ["owner@example.test ana@example", 2]
+        ] as const) {
+          const stopped = signUpListFor({ stage: "prod", given: Redacted.make(given) })
+          assertFailure(stopped, UnreadableSignUpList.make({ stage: "prod", variable: "SIGN_UP", position }))
+          expectPrivateDiagnostic(stopped.failure.message)
+          expect(stopped.failure.message).not.toContain("@")
+        }
+      })
+
+      it("says which stage's list and which entry", () => {
+        const production = signUpListFor({ stage: "prod", given: Redacted.make("owner@example.test, dana@localhost") })
+        assertFailure(production, UnreadableSignUpList.make({ stage: "prod", variable: "SIGN_UP", position: 2 }))
+        expect(production.failure.message).toContain(
+          "Production's sign-up list has an entry that is not an email: entry 2 of SIGN_UP."
+        )
+        const staging = signUpListFor({ stage: "staging", given: Redacted.make("dana") })
+        assertFailure(staging, UnreadableSignUpList.make({ stage: "staging", variable: "SIGN_UP", position: 1 }))
+        expect(staging.failure.message).toContain(
+          'Stage "staging"\'s sign-up list has an entry that is not an email: entry 1 of SIGN_UP.'
+        )
+      })
+
+      it("finds no stray entry in a list the site's Worker reads, and the first one in a list it refuses", () => {
+        assertNone(strayEntryOf(["owner@example.test", "second@example.test"]))
+        assertNone(strayEntryOf(["closed"]))
+        assertNone(strayEntryOf([]))
+        assertSome(strayEntryOf(["owner@example.test", "x@y"]), 2)
+      })
     })
 
     it("stops without production's sign-up list, so a run again never closes production", () => {

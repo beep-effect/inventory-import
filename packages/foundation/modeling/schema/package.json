@@ -25,7 +25,8 @@
     "./SchemaUtils/withKeyDefaults": "./src/SchemaUtils/withKeyDefaults.ts",
     "./SchemaUtils/withLiteralKitStatics": "./src/SchemaUtils/withLiteralKitStatics.ts",
     "./SchemaUtils/withStatics": "./src/SchemaUtils/withStatics.ts",
-    "./Wire": "./src/Wire.schema.ts"
+    "./Wire": "./src/Wire.schema.ts",
+    "./Words": "./src/Words.schema.ts"
   },
   "scripts": {
     "encoded:write": "beep-cli laws encoded --write --package .",

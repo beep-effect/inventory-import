@@ -92,6 +92,17 @@ describe("vendor check", () => {
   )
 
   it.effect(
+    "passes the drift test a package's encoded:write task generates, which is no stray",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        tree({ "packages/kit/test/Encoded.types.test.ts": "" }),
+        Effect.map(vendorCheck(O.none()), render(vendorCheckSentence))
+      )
+      expect(report.failed).toBe(false)
+    })
+  )
+
+  it.effect(
     "says the exports differ when the package.json has no exports key, never a crash",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(

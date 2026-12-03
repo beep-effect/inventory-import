@@ -14,7 +14,9 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
+import { Email } from "@beep/schema/Email"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import type { Words } from "@beep/schema/Words"
 
 import { $InfraId } from "./internal/identity.ts"
 
@@ -598,14 +600,11 @@ const toTheCollector = ToCollector.pipe(
 )
 
 /**
- * One email of a list a person typed: surrounding spaces dropped, lower case, and shaped like an address. Cloudflare
- * Access compares the address a visitor proves they own with this one.
+ * One email of a list a person typed, by the kit's rule: surrounding spaces dropped, lower case, and an address with a
+ * dot after its `@`. Held as a `Redacted`, opened only where the Access policy is written; Cloudflare Access compares
+ * the address a visitor proves they own with this one.
  */
-const AccessEmail = S.Trim.pipe(
-  S.decodeTo(
-    S.String.check(S.isMaxLength(254), S.isPattern(/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/)),
-    SchemaTransformation.toLowerCase()
-  ),
+const AccessEmail = Email.pipe(
   $I.annoteSchema("AccessEmail", { description: "One email that may open a preview, lower case" })
 )
 
@@ -616,7 +615,7 @@ const AccessEmail = S.Trim.pipe(
  *
  * @example
  * S.decodeOption(AccessEmails)("Ben@Example.test, qa@example.test")
- * // Some(["ben@example.test", "qa@example.test"])
+ * // Some([<redacted:Email>, <redacted:Email>]), holding "ben@example.test" and "qa@example.test"
  *
  * @category schemas
  */
@@ -646,6 +645,28 @@ export type AccessEmails = typeof AccessEmails.Type
 export declare namespace AccessEmails {
   export type Encoded = string
 }
+
+/** A whole sign-up list that is one word: open to anyone, or closed to everyone. */
+const LoneSignUpWord = S.Tuple([S.Literals(["open", "closed"])]).pipe(
+  $I.annoteSchema("LoneSignUpWord", { description: "A sign-up list that is open or closed alone" })
+)
+
+/**
+ * Where a sign-up list (`SIGN_UP`) stops being one: the position, counted from 1, of its first word the kit's `Email`
+ * refuses, unless the whole list is a lone `open` or `closed`. None for a list the site's Worker reads. The words are
+ * the ones the Worker reads (`Words`), so a position names the entry the Worker would refuse.
+ *
+ * @example strayEntryOf(["ana@example.test", "dana@localhost"]) // Some(2)
+ *
+ * @category rules
+ */
+export const strayEntryOf = (words: Words): O.Option<number> =>
+  S.is(LoneSignUpWord)(words)
+    ? O.none()
+    : O.map(
+        A.findFirstIndex(words, (word) => O.isNone(S.decodeOption(Email)(word))),
+        (index) => index + 1
+      )
 
 /** The fields of a stage that is a rehearsal: on workers.dev, the test accounts, no model key, sign-up closed (staging
  * alone replaces the last with the owner's list). */

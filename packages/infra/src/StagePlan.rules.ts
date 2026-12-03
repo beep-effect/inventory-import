@@ -21,6 +21,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { Words } from "@beep/schema/Words"
 
 import {
   AccessEmails,
@@ -29,6 +30,7 @@ import {
   PlanSource,
   PreviewPlan,
   ProductionPlan,
+  ProductionStageName,
   StageKind,
   StageName,
   StagePlan,
@@ -39,7 +41,8 @@ import {
   collectorEndpoints,
   previewAccessSource,
   previewAccessVariable,
-  signUpVariable
+  signUpVariable,
+  strayEntryOf
 } from "./Stage.schema.ts"
 import { $InfraId } from "./internal/identity.ts"
 
@@ -327,6 +330,83 @@ export declare namespace MissingSignUpList {
  */
 export const givenSignUpList = <List>(given: O.Option<List>): Result.Result<List, MissingSignUpList> =>
   Result.fromOption(given, () => MissingSignUpList.make({ variable: signUpVariable }))
+
+/**
+ * A sign-up list with an entry that is not an email. Stopped: the site's Worker would refuse the whole list when it
+ * starts, and sign-in would fail for everyone. The message names the entry by its position, never by what it holds.
+ *
+ * @category errors
+ */
+export class UnreadableSignUpList extends S.TaggedError<UnreadableSignUpList, { readonly brand: unique symbol }>(
+  $I`UnreadableSignUpList`
+)(
+  "UnreadableSignUpList",
+  {
+    stage: StageName.pipe(S.annotateKey({ description: "The stage whose list it is" })),
+    variable: VariableName.pipe(S.annotateKey({ description: "The variable that holds the list" })),
+    position: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
+      S.annotateKey({ description: "Which entry is not an email, counted from 1 over the words of the list" })
+    )
+  },
+  $I.annoteError<UnreadableSignUpList>("UnreadableSignUpList", {
+    description: "A sign-up list with an entry that is not an email"
+  })
+) {
+  /** Which entry is wrong, by its position, and where the list is written. */
+  override get message(): string {
+    const whose = S.is(ProductionStageName)(this.stage) ? "Production's" : `Stage "${this.stage}"'s`
+    return (
+      `${whose} sign-up list has an entry that is not an email: entry ${this.position} of ${this.variable}. ` +
+      `Each entry is an email, separated by commas or spaces, or the whole list is open or closed alone. Correct ` +
+      `the 1Password field that ${this.variable}'s reference names in packages/infra/env/op.env.local, and deploy ` +
+      `the repository's stack again (bun run beep infra setup --staging).`
+    )
+  }
+}
+
+/**
+ * `UnreadableSignUpList` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace UnreadableSignUpList {
+  export interface Encoded {
+    readonly _tag: "UnreadableSignUpList"
+    readonly stage: StageName.Encoded
+    readonly variable: VariableName.Encoded
+    readonly position: number
+  }
+}
+
+/**
+ * A stage's sign-up list as the deploy hands it on: the one it was given, once every entry is an email (or the list is
+ * a lone `open` or `closed`), or the reason the deploy stops. Read by the words the site's Worker reads, so a list
+ * that passes here never stops the Worker.
+ *
+ * @example signUpListFor({ stage: "prod", given: Redacted.make("ana@example.test, dana@localhost") })
+ * // Result.fail(UnreadableSignUpList): "Production's sign-up list has an entry that is not an email: entry 2 of SIGN_UP. ..."
+ *
+ * @category rules
+ */
+export const signUpListFor = (input: {
+  readonly stage: StageName
+  readonly given: Redacted.Redacted<string>
+}): Result.Result<Redacted.Redacted<string>, UnreadableSignUpList> => {
+  const stopped = (position: number) =>
+    UnreadableSignUpList.make({ stage: input.stage, variable: signUpVariable, position })
+  // `Words` reads every text; were it ever to refuse one, the list as a whole is what cannot be read.
+  return input.given.pipe(
+    Redacted.value,
+    S.decodeOption(Words),
+    (words) => Result.fromOption(words, () => stopped(1)),
+    Result.flatMap((words) =>
+      O.match(strayEntryOf(words), {
+        onNone: () => Result.succeed(input.given),
+        onSome: (position) => Result.fail(stopped(position))
+      })
+    )
+  )
+}
 
 /**
  * Why a preview has no list of who may open it: the variable is unset, or what it holds is no list of emails.

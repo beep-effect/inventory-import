@@ -51,6 +51,7 @@ import {
   modelKeyFor,
   planFor,
   previewPasswordVariable,
+  signUpListFor,
   telemetryFor,
   testPasswordOf,
   withoutModelKeyFlag
@@ -157,7 +158,12 @@ export const inventory = Effect.gen(function* () {
   )
   // Decision of 2026-11-30: the invited emails are a secret, so the Worker binds them as secret_text; only an empty
   // value counts as absent, as before.
-  const signUp = yield* redactedTextFrom(plan.signUp)
+  // A list with an entry that is not an email stops the deploy: the Worker would refuse it at start, and sign-in
+  // would fail for everyone.
+  const givenSignUp = yield* redactedTextFrom(plan.signUp)
+  const signUp = yield* Effect.transposeOption(
+    O.map(givenSignUp, (given) => Effect.fromResult(signUpListFor({ stage: plan.stage, given })))
+  )
   // Decision of 2026-11-26: a preview answers only the emails its environment's secret names, behind Cloudflare
   // Access, and stops without them. Read as a secret, so no log shows an email; no other stage reads the variable.
   const namedToOpen = yield* secretFrom(plan.access)
@@ -287,7 +293,12 @@ export const inventory = Effect.gen(function* () {
     ...O.match(mayOpen, {
       onNone: () => ({}),
       onSome: (emails) => ({
-        access: { policies: [{ decision: "allow" as const, include: A.map(emails, (email) => ({ email })) }] }
+        // The one place a preview's emails are opened: Cloudflare Access compares the text.
+        access: {
+          policies: [
+            { decision: "allow" as const, include: A.map(emails, (email) => ({ email: Redacted.value(email) })) }
+          ]
+        }
       })
     }),
     env: {

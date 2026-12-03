@@ -6,7 +6,8 @@
  * - the SHA-256 of the rest of the file equals the recorded one, and, for a file copied without rewrites or patches,
  *   the recorded upstream (source) hash too: a vendored source file is the upstream file, byte for byte, unless
  *   `vendor.json` lists a patch for it, with its reason, which this check then reports;
- * - `src/` and `test/` hold nothing that is neither listed nor one of the package's local files;
+ * - `src/` and `test/` hold nothing that is neither listed nor one of the package's local files, but the drift test
+ *   of written-out `Encoded` types that the package's own `encoded:write` task writes and git ignores;
  * - `package.json`'s exports are the recorded ones.
  *
  * With a source checkout, every recorded source hash is also compared with the file at the recorded commit there,
@@ -229,6 +230,11 @@ export const vendorCheckSentence: (finding: VendorCheckFinding) => Line = Vendor
 })
 
 const decoder = new TextDecoder()
+/**
+ * The drift test a package's `encoded:write` task writes for its written-out `Encoded` types (the laws'
+ * `encodedTestFile`, named again here so this command loads none of the laws): generated, git-ignored, never a stray.
+ */
+const generatedDriftTest = "test/Encoded.types.test.ts"
 const asJson = S.encodeEffect(S.fromJsonString(S.Json))
 
 interface Checked {
@@ -368,7 +374,7 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
             Effect.map((found) =>
               A.flatMap(found, (file) => {
                 const inside = repo.relative(file, dir)
-                return A.contains(listed, inside)
+                return A.contains(listed, inside) || inside === generatedDriftTest
                   ? A.empty<VendorCheckFinding>()
                   : A.of<VendorCheckFinding>(VendorCheckFinding.cases.Stray.make({ file: `${where}/${inside}` }))
               })

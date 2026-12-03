@@ -36,6 +36,7 @@ import {
   MissingPreviewPassword,
   MissingPreviewToken,
   MissingSignUpList,
+  UnreadableSignUpList,
   anyPreviewStage
 } from "@beep/infra/StagePlan"
 import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
@@ -370,6 +371,12 @@ for (const { name, env, defect } of [
     defect: MissingSignUpList.make({ variable: "SIGN_UP" })
   },
   {
+    // Read as production's own deploy reads it: an entry that is not an email stops this stack, by its position.
+    name: "a sign-up list with an entry that is not an email",
+    env: { ...repoSettings, DEPLOY_WITHOUT_MODEL_KEY: "true", SIGN_UP: "invite@example.test, ana@example" },
+    defect: UnreadableSignUpList.make({ stage: "prod", variable: "SIGN_UP", position: 2 })
+  },
+  {
     name: "no list of who may open a preview",
     env: { ...withoutAccess, DEPLOY_WITHOUT_MODEL_KEY: "true" },
     defect: MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "unset" })
@@ -673,7 +680,17 @@ for (const { stage, env, defect } of [
     env: { PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword },
     defect: MissingPreviewAccess.make({ stage: "pr-42", variable: "PREVIEW_ACCESS", reason: "unset" })
   },
-  { stage: "prod", env: {}, defect: MissingModelKey.make({ stage: "prod", variable: "OPENROUTER_API_KEY" }) }
+  { stage: "prod", env: {}, defect: MissingModelKey.make({ stage: "prod", variable: "OPENROUTER_API_KEY" }) },
+  {
+    stage: "prod",
+    env: { OPENROUTER_API_KEY: modelKeyValue, SIGN_UP: "open, invite@example.test" },
+    defect: UnreadableSignUpList.make({ stage: "prod", variable: "SIGN_UP", position: 1 })
+  },
+  {
+    stage: "staging",
+    env: { PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword, SIGN_UP: "invite@example.test dana@localhost" },
+    defect: UnreadableSignUpList.make({ stage: "staging", variable: "SIGN_UP", position: 2 })
+  }
 ]) {
   layer(declarationLayer({ stage, env }))(`${stage} inventory without what its plan names`, (it) => {
     it.effect(

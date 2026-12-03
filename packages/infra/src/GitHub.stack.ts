@@ -42,6 +42,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
@@ -63,6 +64,7 @@ import {
   previewAccountVariable,
   previewPasswordVariable,
   previewTokenVariable,
+  signUpListFor,
   signUpVariable,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
@@ -166,7 +168,13 @@ export const github = Effect.gen(function* () {
   // Production's sign-up list (decision I8), now from 1Password: never a default, so a run again that lost the
   // line stops instead of closing production to everyone.
   const givenSignUp = yield* secretOf(signUpVariable)
-  const signUp = yield* givenSignUp.pipe(givenSignUpList, Effect.fromResult)
+  // Read as production's own deploy reads it, so a list with an entry that is not an email stops here, and not at
+  // production's next deploy.
+  const signUp = yield* givenSignUp.pipe(
+    givenSignUpList,
+    Result.flatMap((given) => signUpListFor({ stage: prod.stage, given })),
+    Effect.fromResult
+  )
   // Production's plan says where its model key comes from. With none given this stack stops, as production's own
   // deploy would, unless the flag says a deploy without a model is meant; the flag is then handed on to it.
   const given = yield* secretOf(prod.modelKey.variable)
