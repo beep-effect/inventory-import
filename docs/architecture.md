@@ -630,7 +630,7 @@ that kind read from outside;
 `packages/access/web` opens seven, screen, component, atoms, runtime, data, value and browser, and since step 11 names
 no file by an exact key and holds no ledger of the law.
 `bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a
-domain's; the exact keys the UI packages keep today (`@inventory/catalog-web/Imports`) are each
+domain's; the exact keys the UI packages keep today (`@inventory/catalog-web/Upload`) are each
 package's `ledgers/pattern-keys.json`, which shrinks package by package (`goals/ui-grammar`, steps 8 to 13). A host, a
 driver and a foundation package keep a key for each file they export, which no law reads.
 

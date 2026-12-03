@@ -16,7 +16,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { askedAgainWhenBack } from "@inventory/client/Connection.atoms"
 import { isTransient } from "@inventory/client/SayError.rules"
 
-import { importTable, importView, importViewShown } from "../Imports.atoms.ts"
+import { importTableOf, importViewOf, importViewShownOf } from "./ImportView.atoms.ts"
 
 /** What the page follows while the address names no import: nothing. */
 export const nothingToFollow = Atom.readable((): void => undefined)
@@ -30,15 +30,15 @@ export const readAgainWhenBackOf = perKey((id: ImportId) =>
     get.mount(
       askedAgainWhenBack({
         mayPass: isTransient,
-        read: importViewShown(id),
-        askAgain: (registry) => importView(id).askAgain(registry, O.none())
+        read: importViewShownOf(id),
+        askAgain: (registry) => importViewOf(id).askAgain(registry, O.none())
       })
     )
     get.mount(
       askedAgainWhenBack({
         mayPass: isTransient,
-        read: importTable(id),
-        askAgain: (registry) => importTable(id).askAgain(registry, O.none())
+        read: importTableOf(id),
+        askAgain: (registry) => importTableOf(id).askAgain(registry, O.none())
       })
     )
   })
@@ -46,8 +46,8 @@ export const readAgainWhenBackOf = perKey((id: ImportId) =>
 
 /** The person asked for an import to be read again: its view and its rows, whichever could not be. */
 export const readAgain = Atom.fnSync((id: ImportId, get) => {
-  if (AsyncResult.isFailure(get.registry.get(importView(id)))) importView(id).askAgain(get.registry, O.none())
-  if (AsyncResult.isFailure(get.registry.get(importTable(id)))) importTable(id).askAgain(get.registry, O.none())
+  if (AsyncResult.isFailure(get.registry.get(importViewOf(id)))) importViewOf(id).askAgain(get.registry, O.none())
+  if (AsyncResult.isFailure(get.registry.get(importTableOf(id)))) importTableOf(id).askAgain(get.registry, O.none())
 })
 
 /** What the steps read while the address names no import: nothing, and never asked for. */

@@ -63,8 +63,10 @@ import type { HeldBack } from "./Draft/values/HeldBack.value.ts"
 import type { LineGroup } from "./Draft/values/LineGroup.value.ts"
 import { LinePick } from "./Draft/values/LinePick.value.ts"
 import { importAddress } from "./Import/ImportAddress.rules.ts"
+import { importViewOf } from "./Import/ImportView.atoms.ts"
 import { reviewStepWords } from "./Import/ImportWords.data.ts"
 import { heldBackSentence, notImportedColumn } from "./Import/ImportWords.rules.ts"
+import { followMatchReviewOf, suggestFixes } from "./Import/Imports.atoms.ts"
 import {
   isStoredAnswer,
   regionColumns,
@@ -73,7 +75,6 @@ import {
   toRegionProblem,
   toRegionRows
 } from "./ImportReview.rules.ts"
-import { followMatchReviewOf, importView, suggestFixes } from "./Imports.atoms.ts"
 import {
   dismissLiveReviewRefusal,
   followLiveReview,
@@ -211,7 +212,7 @@ const liveColumnsOf = perKey((id: ImportId) =>
 )
 const modelBacked = perKey((id: ImportId) =>
   Atom.readable((get) => {
-    const view = AsyncResult.value(get(importView(id)))
+    const view = AsyncResult.value(get(importViewOf(id)))
     return O.exists(get.self<boolean>(), (wasModeled) => wasModeled) || O.exists(view, (read) => O.isSome(read.press))
   })
 )
@@ -341,10 +342,10 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
       if (!registry.get(liveReviewReady(view.id)) || registry.get(liveReviewWaiting(view.id)) > 0) return
       const aligned = O.all({
         read: liveReview(view.id).peek(registry),
-        press: O.flatMap(importView(view.id).peek(registry), (view) => view.press)
+        press: O.flatMap(importViewOf(view.id).peek(registry), (view) => view.press)
       })
       if (!O.exists(aligned, ({ read, press }) => read.place.change === press.seen)) {
-        importView(view.id).askAgain(registry, O.none())
+        importViewOf(view.id).askAgain(registry, O.none())
         return
       }
     }

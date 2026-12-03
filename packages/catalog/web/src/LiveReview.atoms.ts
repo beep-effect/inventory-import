@@ -84,8 +84,9 @@ import {
   ReviewActState
 } from "./Draft/values/ReviewActEntry.value.ts"
 import { Side } from "./Draft/values/Side.value.ts"
+import { importViewOf } from "./Import/ImportView.atoms.ts"
+import { importReviewOf as liveReview } from "./Import/Imports.atoms.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
-import { importView, importReviewOf as liveReview } from "./Imports.atoms.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type ReviewRead = Effect.Success<ReturnType<Client["ImportReview"]>>
@@ -429,7 +430,7 @@ const takeUp = Effect.fnUntraced(function* ({
 const askAgain = ({ registry, id }: { readonly registry: Registry; readonly id: ImportId }): void => {
   registry.refresh(liveReview(id))
   registry.refresh(history(id))
-  importView(id).askAgain(registry, O.none())
+  importViewOf(id).askAgain(registry, O.none())
 }
 
 const isGroupUndo = QueuedCommand.guards.UndoGroup

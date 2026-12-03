@@ -56,8 +56,8 @@ import { resultOf } from "./Catalog/Drawn.rules.ts"
 import { NewerVersion } from "./Catalog/NewerVersion.component.tsx"
 import { importAddress } from "./Import/ImportAddress.rules.ts"
 import { leftToDecide } from "./Import/ImportWords.rules.ts"
+import { giveView, openImports as openImportsRead, pastImports, removeImportOf } from "./Import/Imports.atoms.ts"
 import { ImportStep } from "./Import/values/ImportStep.value.ts"
-import { giveView, openImports as openImportsRead, pastImports, removeImport } from "./Imports.atoms.ts"
 import { UploadEnd, cancelUpload, startUpload, uploadState } from "./Upload.atoms.ts"
 import {
   RowEstimate,
@@ -231,8 +231,8 @@ function OpenImport(props: { readonly view: ImportView; readonly lead: boolean; 
   const { view } = props
   const registry = useAtomValue(registryOf)
   const giveNext = useAtomSet(giveView)
-  const removing = useAtomValue(removeImport(view.id)).waiting
-  const remove = useAtomSet(removeImport(view.id))
+  const removing = useAtomValue(removeImportOf(view.id)).waiting
+  const remove = useAtomSet(removeImportOf(view.id))
   return (
     <Item variant="outline" className="flex-wrap">
       <ItemContent className="min-w-56">
@@ -269,7 +269,7 @@ function OpenImport(props: { readonly view: ImportView; readonly lead: boolean; 
                 <AlertDialogCancel>Keep</AlertDialogCancel>
                 <AlertDialogAction
                   // The card goes at once; a refusal puts it back and says why, and the server's yes is said the
-                  // moment it comes. An address that names it is left first (`removeImport`).
+                  // moment it comes. An address that names it is left first (`removeImportOf`).
                   onClick={() => remove(view)}
                 >
                   Remove

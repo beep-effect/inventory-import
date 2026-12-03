@@ -47,7 +47,7 @@ const removed =
 interface LoadedWorkspace {
   readonly page: ReturnType<typeof openPage>
   readonly registry: AtomRegistry.AtomRegistry
-  readonly imports: typeof import("@inventory/catalog-web/Imports")
+  readonly imports: typeof import("@inventory/catalog-web/Import/Imports.atoms")
   readonly leaving: typeof import("@inventory/catalog-web/Draft/Leaving.atoms")
   readonly member: typeof import("@inventory/client/Member.runtime")
   readonly drawn: Effect.Effect<string>
@@ -75,7 +75,7 @@ const load: {
         Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
         Effect.promise(() => import("@effect/atom-react")),
         Effect.promise(() => import("../../src/web/Workspace.component.tsx")),
-        Effect.promise(() => import("@inventory/catalog-web/Imports")),
+        Effect.promise(() => import("@inventory/catalog-web/Import/Imports.atoms")),
         Effect.promise(() => import("@inventory/catalog-web/Draft/Leaving.atoms")),
         Effect.promise(() => import("@inventory/client/Member.runtime")),
         Effect.promise(() => import("@inventory/access-web/Session/Session.atoms"))

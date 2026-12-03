@@ -23,8 +23,8 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 import { askBeforeLeaving } from "@inventory/catalog-web/Draft/Leaving.atoms"
 import { importInAddress, stepInAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
+import { importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { ImportStep } from "@inventory/catalog-web/Import/values/ImportStep.value"
-import { importViewShown } from "@inventory/catalog-web/Imports"
 import { KeptNotices } from "@inventory/catalog-web/Notices/KeptNotices.component"
 import { ReviewStepSkeleton } from "@inventory/catalog-web/Review/ReviewStepSkeleton.component"
 import { UploadStepSkeleton } from "@inventory/catalog-web/Upload/UploadStepSkeleton.component"
@@ -152,7 +152,7 @@ const noImport = Atom.make(AsyncResult.initial<never, never>())
 function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<ImportId> }) {
   const { actor } = useAtomValue(sessionView)
   // The same read the import page shows: no second request.
-  const opened = useAtomValue(O.match(props.importId, { onNone: () => noImport, onSome: importViewShown }))
+  const opened = useAtomValue(O.match(props.importId, { onNone: () => noImport, onSome: importViewShownOf }))
   const fileName = AsyncResult.isSuccess(opened) ? O.some(opened.value.fileName) : O.none()
   const inImport = AppPath.is["/"](props.page.path) && O.isSome(props.importId)
   // The organization is already named at the top of the sidebar: beside a narrow page the bar keeps its room.

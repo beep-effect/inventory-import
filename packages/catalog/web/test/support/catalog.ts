@@ -13,7 +13,7 @@
  *
  *     it.effect("…", Effect.fnUntraced(function* (): Effect.fn.Return<void> {
  *       const registry = yield* registryOnTestClock({ ...registryStart, retryWrites: true, endpoints })
- *       registry.mount(importView(importId))
+ *       registry.mount(importViewOf(importId))
  *       yield* settle
  *       yield* TestClock.adjust("480 millis") // a write's second try: 400 ms, and a fifth for the jitter
  *       yield* settle

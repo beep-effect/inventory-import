@@ -41,7 +41,8 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import type { RowChanges } from "@inventory/catalog-web/Draft/Draft.state"
 import { DraftEvent, settled } from "@inventory/catalog-web/Draft/Draft.state"
-import { giveView, importTable, importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { importTableOf, importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { giveView } from "@inventory/catalog-web/Import/Imports.atoms"
 import {
   draftEvents,
   draftOf,
@@ -130,7 +131,7 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
         deltas: () => A.map(saves, (save) => save.delta),
         /** The Review step is drawn: the import's read and the follower are mounted, as the step mounts them. */
         open: () => {
-          const stopShown = registry.mount(importViewShown(id))
+          const stopShown = registry.mount(importViewShownOf(id))
           const stopLocal = registry.mount(reviewLocal(id))
           const stopFollow = registry.mount(followDraft(id))
           // Leaving lets the screen's own state go; the import's read stays, as the import page keeps it.
@@ -138,10 +139,10 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
             stopFollow()
             stopLocal()
             stopShown()
-            registry.mount(importView(id))
+            registry.mount(importViewOf(id))
           }
         },
-        give: (view: ImportView) => registry.set(importView(id), view),
+        give: (view: ImportView) => registry.set(importViewOf(id), view),
         answerGet: (n: number, view: ImportView) => {
           const requiredEntry1 = A.get(gets, n)
           assertTrue(O.isSome(requiredEntry1), "expected gets[n]")
@@ -169,8 +170,8 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
         },
         gets: () => gets.length,
         held: () => {
-          const expectedSome1 = registry.get(importView(id)).pipe(AsyncResult.value)
-          assertTrue(O.isSome(expectedSome1), "expected registry.get(importView(id)).pipe(AsyncResult.value)")
+          const expectedSome1 = registry.get(importViewOf(id)).pipe(AsyncResult.value)
+          assertTrue(O.isSome(expectedSome1), "expected registry.get(importViewOf(id)).pipe(AsyncResult.value)")
           return expectedSome1.value
         },
         draft: () => registry.get(draftOf(id)),
@@ -331,7 +332,7 @@ describe("a saved decision", () => {
       yield* settle
       // The import is read again after the save left (the person came back to the tab), and is still out.
       yield* TestClock.adjust("1 millis")
-      t.registry.refresh(importView(id))
+      t.registry.refresh(importViewOf(id))
       yield* settle
       expect(t.gets()).toBe(1)
       // Two revisions on: somebody else saved between. The read left before this answer, so it may not have it.
@@ -368,7 +369,7 @@ describe("a saved decision", () => {
 
       // Coming back to the tab starts a fresh read after the save's answer.
       yield* TestClock.adjust("1 millis")
-      t.registry.refresh(importView(id))
+      t.registry.refresh(importViewOf(id))
       yield* settle
       expect(t.gets()).toBe(2)
       t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
@@ -394,7 +395,7 @@ describe("a saved decision", () => {
       // The first try fails on the server; the client sends it again after a pause.
       yield* t.failSave(0)
       // Meanwhile the import is read again, and the server answers that read before it writes the second try.
-      t.registry.refresh(importView(id))
+      t.registry.refresh(importViewOf(id))
       yield* settle
       expect([t.gets(), t.saves.length]).toEqual([1, 1])
       yield* TestClock.adjust(secondTry)
@@ -422,7 +423,7 @@ describe("a saved decision", () => {
       t.give(t.atRevision({ revision: 10 }))
       t.open()
       yield* settle
-      t.registry.refresh(importView(id))
+      t.registry.refresh(importViewOf(id))
       yield* settle
       expect(t.gets()).toBe(1)
       // The save leaves while that read is out, and its answer says somebody else saved between.
@@ -544,7 +545,7 @@ describe("a view put in place from a card's Continue", () => {
       t.registry.set(giveView, t.atRevision({ revision: 10 }))
       yield* settle
       expect(t.gets()).toBe(0)
-      t.registry.mount(importView(id))
+      t.registry.mount(importViewOf(id))
       yield* settle
       expect(t.held().revision).toBe(10)
       // The import's own screens were told of revision 12 since.
@@ -572,8 +573,8 @@ describe("the review's input", () => {
         rows: [],
         notes: []
       })
-      t.registry.set(importTable(id), table)
-      t.registry.mount(importTable(id))
+      t.registry.set(importTableOf(id), table)
+      t.registry.mount(importTableOf(id))
       t.give(t.atRevision({ revision: 10 }))
       t.open()
       t.registry.mount(reviewInput(id))

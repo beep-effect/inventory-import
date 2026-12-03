@@ -35,7 +35,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { catalogRuntime, fork } from "@inventory/catalog-web/Catalog.runtime"
 import { openedOf } from "@inventory/catalog-web/Catalog/Drawn.rules"
 import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
-import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import {
   draftEvents,
   draftOf,
@@ -225,7 +225,7 @@ const page: {
         readonly leave: O.Option<() => void>
       }>({ leave: O.none() })
       const draw = () => {
-        const view = openedOf({ read: registry.get(importViewShown(id)), isGone: S.is(ImportNotFound) })
+        const view = openedOf({ read: registry.get(importViewShownOf(id)), isGone: S.is(ImportNotFound) })
         const now = view.gone ? "gone" : O.match(view.data, { onNone: () => "skeleton", onSome: () => "review" })
         if (drew[drew.length - 1] !== now) drew.push(now)
         if (now === "review") {
@@ -242,7 +242,7 @@ const page: {
       }
       const stops = [
         registry.mount(reviewLocal(id)),
-        registry.subscribe(importViewShown(id), () => draw()),
+        registry.subscribe(importViewShownOf(id), () => draw()),
         () => O.map(step.current.leave, (leave) => leave())
       ]
       draw()
@@ -459,7 +459,7 @@ describe("an import not found while it is open", () => {
       yield* openReview(t)
       const { reads } = t.server.current
       t.server.current = { ...t.server.current, notFoundIn: O.some("org_prairie") }
-      importView(id).askAgain(t.registry, O.none())
+      importViewOf(id).askAgain(t.registry, O.none())
       yield* importAnswers
       yield* idleSweep
       expect([t.drew, t.session.times(), t.server.current.reads - reads]).toEqual([
@@ -483,7 +483,7 @@ describe("an import not found while it is open", () => {
       yield* libraryTimePasses("1 second")
       const { reads } = t.server.current
       t.server.current = { ...t.server.current, notFoundIn: O.some("org_northline") }
-      importView(id).askAgain(t.registry, O.none())
+      importViewOf(id).askAgain(t.registry, O.none())
       yield* importAnswers
       yield* sessionAsked({ page: t, times: 1 })
       yield* idleSweep
@@ -496,7 +496,7 @@ describe("an import not found while it is open", () => {
       ])
       expect(t.registry.get(t.session.asked)).toBe(false)
       // Asked once more, and still not found: what was read before is not drawn meanwhile.
-      importView(id).askAgain(t.registry, O.none())
+      importViewOf(id).askAgain(t.registry, O.none())
       yield* importAnswers
       yield* idleSweep
       expect(t.session.times()).toBe(1)
@@ -536,7 +536,7 @@ it.effect(
             }
           }
         })
-        registry.mount(importView(id))
+        registry.mount(importViewOf(id))
         fork((api) => api.imports.get({ params: { id: directId } }))
         catalogRuntime().runFork(
           Deferred.succeed(pageStarted, undefined).pipe(

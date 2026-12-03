@@ -65,9 +65,10 @@ import { RecordsTable } from "@inventory/ui/components/data-table/data-table-rec
 import { catalogKeys } from "./Catalog.data.ts"
 import { leftOverLines } from "./Draft/LeftOver.rules.ts"
 import { importAddress } from "./Import/ImportAddress.rules.ts"
+import { importViewOf } from "./Import/ImportView.atoms.ts"
 import { importWords } from "./Import/ImportWords.data.ts"
 import { notImportedColumn } from "./Import/ImportWords.rules.ts"
-import { importView, reopenImport, takeBackImport } from "./Imports.atoms.ts"
+import { reopenImport, takeBackImport } from "./Import/Imports.atoms.ts"
 import { ResultTableOutcome, ResultTableText } from "./Result/ResultTable.component.tsx"
 import { followDraft, namingLeftOver, rowsLeftOver } from "./ReviewDraft.atoms.ts"
 
@@ -215,7 +216,7 @@ const filterOf = (input: {
  * again and another when it has answered (every return to the tab asks again), and the rows would be filtered, and
  * the table worked out, for each. From the answer they are worked out once per answer.
  */
-const viewAnswer = perKey((id: ImportId) => answerOf(importView(id)))
+const viewAnswer = perKey((id: ImportId) => answerOf(importViewOf(id)))
 
 /** The rows the view on screen shows: the same rows while the result and the view are the same, so the table keeps its state. */
 export const shownRows = perKey((id: ImportId) =>

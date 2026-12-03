@@ -43,12 +43,12 @@ import {
 
 import { openedOf } from "../Catalog/Drawn.rules.ts"
 import { LazyScreen } from "../Catalog/LazyScreen.component.tsx"
-import { followRemoval, importTable, importViewShown } from "../Imports.atoms.ts"
 import { ReviewStepSkeleton } from "../Review/ReviewStepSkeleton.component.tsx"
 import { UploadStep } from "../UploadStep.screen.tsx"
 import { SheetButton } from "../internal/SheetButton.tsx"
 import { importAddress, importInAddress, stepInAddress } from "./ImportAddress.rules.ts"
 import { noImport, nothingToFollow, readAgainWhenBackOf } from "./ImportPage.atoms.ts"
+import { followRemovalOf, importTableOf, importViewShownOf } from "./ImportView.atoms.ts"
 import { NotReadAgain } from "./NotReadAgain.component.tsx"
 import { ImportStep } from "./values/ImportStep.value.ts"
 
@@ -80,11 +80,11 @@ export function ImportPage() {
   // The server enforces this. The screen mirrors it so nobody is offered a button that will be refused.
   const canImport = O.exists(actor, (who) => hasRole(who.role, "editor"))
   // Found removed: what the person's tabs kept for it is let go and named, above the page.
-  useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: followRemoval }))
+  useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: followRemovalOf }))
   // Could not be read: read again by itself once the connection is back.
   useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: readAgainWhenBackOf }))
-  const viewRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importViewShown }))
-  const tableRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importTable }))
+  const viewRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importViewShownOf }))
+  const tableRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importTableOf }))
   const view = openedOf({ read: viewRead, isGone })
   const table = openedOf({ read: tableRead, isGone })
   const wanted = stepInAddress(params)

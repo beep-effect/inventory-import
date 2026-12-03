@@ -34,7 +34,7 @@ import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/va
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog.runtime"
 import { modelColumnMapping, modelColumnPick } from "@inventory/catalog-web/ColumnMatch.rules"
-import { followMatchReviewOf, importMatching, sendColumnMatchOf } from "@inventory/catalog-web/Imports"
+import { followMatchReviewOf, importMatching, sendColumnMatchOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { followLiveReview, liveReview } from "@inventory/catalog-web/LiveReview.atoms"
 import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "@inventory/catalog-web/MatchNotices.atoms"
 import { makeApi } from "@inventory/client/Call.runtime"

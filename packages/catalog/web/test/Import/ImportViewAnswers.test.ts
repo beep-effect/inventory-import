@@ -25,19 +25,19 @@ import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/S
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import {
-  importView,
   openImports,
   pastImports,
   reopenImport,
   suggestFixes,
   takeBackImport
-} from "@inventory/catalog-web/Imports"
+} from "@inventory/catalog-web/Import/Imports.atoms"
 import { itemsPage } from "@inventory/catalog-web/Items.atoms"
 import { settle } from "@inventory/client/TestWorld"
 
-import type { SuggestAnswer } from "./support/catalog.ts"
-import { importId, registryOnTestClock, registryStart, viewAt } from "./support/catalog.ts"
+import type { SuggestAnswer } from "../support/catalog.ts"
+import { importId, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
 
 vi.hoisted(() => {
   Object.assign(globalThis, {
@@ -68,7 +68,7 @@ describe("an answer put into the import's view", () => {
         ...registryStart,
         endpoints: { imports: { suggest: () => Deferred.await(answer) } }
       })
-      const read = importView(importId)
+      const read = importViewOf(importId)
       registry.mount(read)
       registry.mount(suggestFixes)
       const pressed = viewAt({ revision: 10 })
@@ -135,7 +135,7 @@ it.effect(
         }
       }
     })
-    const read = importView(importId)
+    const read = importViewOf(importId)
     registry.mount(read)
     registry.mount(itemsPage)
     registry.mount(takeBackImport)
@@ -188,7 +188,7 @@ it.effect(
         }
       }
     })
-    const read = importView(importId)
+    const read = importViewOf(importId)
     registry.mount(read)
     registry.mount(openImports)
     registry.mount(pastImports)

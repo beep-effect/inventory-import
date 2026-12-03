@@ -134,7 +134,7 @@
     "packages/catalog/web/src/Draft/ReviewPressAct.rules.ts": [2, 0, 0, 0],
     "packages/catalog/web/src/Draft/StoredWaiting.rules.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/ImportReview.rules.ts": [2, 0, 0, 0],
-    "packages/catalog/web/src/Imports.atoms.ts": [1, 0, 0, 0],
+    "packages/catalog/web/src/Import/Imports.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/ItemsPage.screen.tsx": [5, 0, 0, 0],
     "packages/catalog/web/src/LiveReview.atoms.ts": [4, 0, 0, 0],
     "packages/catalog/web/src/MatchNotices.atoms.ts": [1, 0, 0, 0],

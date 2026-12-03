@@ -31,7 +31,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
 import { askBeforeLeaving } from "@inventory/catalog-web/Draft/Leaving.atoms"
-import { importView, importViewShown, removeImport } from "@inventory/catalog-web/Imports"
+import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { dismissNotice, notices } from "@inventory/catalog-web/Notices/Notices.atoms"
 import { noticeSentence } from "@inventory/catalog-web/Notices/Notices.rules"
 import {
@@ -313,8 +314,8 @@ const page: {
           asked,
           /** The Review step is drawn over this view. */
           open: (view: ImportView) => {
-            registry.set(importView(id), view)
-            registry.mount(importViewShown(id))
+            registry.set(importViewOf(id), view)
+            registry.mount(importViewShownOf(id))
             registry.mount(reviewLocal(id))
             return registry.mount(followDraft(id))
           },
@@ -398,8 +399,8 @@ describe("the waiting rows this browser keeps", () => {
       yield* settle
       leave()
       expect(R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))).toBe(true)
-      t.registry.mount(removeImport(id))
-      t.registry.set(removeImport(id), view)
+      t.registry.mount(removeImportOf(id))
+      t.registry.set(removeImportOf(id), view)
       yield* settle
       expect(R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))).toBe(false)
     })
@@ -418,7 +419,7 @@ describe("the waiting rows this browser keeps", () => {
       t.decide("row-3")
       yield* settle
       // Somebody else confirmed it: the view this tab reads next says so.
-      t.registry.set(importView(id), viewAt({ id, revision: 6, status: "imported", decisions: { "row-2": out } }))
+      t.registry.set(importViewOf(id), viewAt({ id, revision: 6, status: "imported", decisions: { "row-2": out } }))
       yield* settle
       expect(t.saves.length).toBe(2)
       expect(t.registry.get(rowsLeftOver(id))).toEqual(
@@ -475,7 +476,7 @@ describe("the question before the page is left", () => {
       t.decide("row-2")
       yield* settle
       expect(leaving()).toBe(true)
-      t.registry.set(importView(id), viewAt({ id, revision: 5, status: "imported" }))
+      t.registry.set(importViewOf(id), viewAt({ id, revision: 5, status: "imported" }))
       yield* settle
       expect([O.isSome(t.registry.get(rowsLeftOver(id))), leaving()]).toEqual([true, false])
       expect(A.length(t.saves)).toBe(1)
@@ -858,7 +859,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       expect(R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))).toBe(true)
       // Another tab switched the session's organization: this one's read of the import answers not found there.
       server.current = { ...server.current, removed: true }
-      importView(id).askAgain(t.registry, O.none())
+      importViewOf(id).askAgain(t.registry, O.none())
       yield* settle
       // Everything stays, the row and its place on the screen; only who is signed in is asked.
       expect([
@@ -947,8 +948,8 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       yield* settle
       expect(R.has(browser.kept, key)).toBe(true)
       leave()
-      t.registry.mount(removeImport(id))
-      t.registry.set(removeImport(id), view)
+      t.registry.mount(removeImportOf(id))
+      t.registry.set(removeImportOf(id), view)
       yield* settle
       expect(R.has(browser.kept, key)).toBe(false)
     })
@@ -1289,7 +1290,7 @@ describe("an import removed meanwhile (the rows kept for it, named; Benjamin, 20
       expect([leaving(), says(t)]).toEqual([true, []])
       const asked = t.asked.times
       server.current = { ...server.current, removed: true }
-      importView(id).askAgain(t.registry, O.none())
+      importViewOf(id).askAgain(t.registry, O.none())
       yield* settle
       expect([
         leaving(),
@@ -1334,7 +1335,7 @@ describe("what the runner asks for while nobody looks", () => {
         removed: false
       })
       const t = yield* page(id, dana, server, O.none())
-      t.registry.mount(importViewShown(id))
+      t.registry.mount(importViewShownOf(id))
       const leave = t.registry.mount(followDraft(id))
       yield* settle
       t.decide("row-2")
@@ -1367,17 +1368,17 @@ describe("what the runner asks for while nobody looks", () => {
         readonly view: O.Option<ImportView>
       }>({ ...serverStart, signedOut: false, removed: true, in: "org_switched" })
       const t = yield* page(id, dana, server, O.none())
-      t.registry.mount(importViewShown(id))
+      t.registry.mount(importViewShownOf(id))
       t.registry.mount(followDraft(id))
       yield* settle
       expect(t.asked.times).toBe(1)
       // The same answer again (a refresh, the step drawn again): not asked again.
-      t.registry.refresh(importView(id))
+      t.registry.refresh(importViewOf(id))
       yield* settle
       expect(t.asked.times).toBe(1)
       // Not found where the session now looks, another organization again: asked once more.
       server.current = { ...server.current, in: "org_another" }
-      t.registry.refresh(importView(id))
+      t.registry.refresh(importViewOf(id))
       yield* settle
       expect(t.asked.times).toBe(2)
     })

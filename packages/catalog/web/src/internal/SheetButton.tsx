@@ -17,7 +17,7 @@ import { Button } from "@inventory/ui/components/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 
 import { importAddress } from "../Import/ImportAddress.rules.ts"
-import { openWorkbook } from "../Imports.atoms.ts"
+import { openWorkbookOf } from "../Import/ImportView.atoms.ts"
 import { startUpload } from "../Upload.atoms.ts"
 import { SheetChooser } from "./SheetChooser.tsx"
 
@@ -29,7 +29,7 @@ import { SheetChooser } from "./SheetChooser.tsx"
  */
 export function SheetButton(props: { readonly importId: ImportId }) {
   const start = useAtomSet(startUpload)
-  const opened = useAtomValue(openWorkbook(props.importId))
+  const opened = useAtomValue(openWorkbookOf(props.importId))
   return O.match(
     O.filter(opened, (workbook) => A.filter(workbook.sheets, (sheet) => sheet.rowCount > 0).length >= 2),
     {

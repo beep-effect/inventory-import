@@ -69,7 +69,7 @@ export const preload = () => {
     O.flatMap(opened, () => stepInAddress(search))
   ))
     prefetchChunk(load)
-  // The import page's and the breadcrumb's atoms (`importViewShown`, `importTable`) take these answers on their first
+  // The import page's and the breadcrumb's atoms (`importViewShownOf`, `importTableOf`) take these answers on their first
   // request (`takeEarly`): asked for now, they are on their way before the page's code has loaded. Nothing else asks.
   // Only an id the page itself would ask for: anything else there names no import (`importInAddress`).
   const asked = importInAddress(search).id
