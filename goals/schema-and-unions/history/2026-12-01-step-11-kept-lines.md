@@ -21,15 +21,26 @@ keeps it out ([decision](../decisions/2026-12-03-family-b-kept-out.md)). E, F an
 the goal closes without them ([decision](../decisions/2026-12-03-close-with-e-g-kept.md)). H stays as it is
 ([decision](../decisions/2026-12-02-step-9-lock-families-a-c-d.md)).
 
+**The final word.** 96 lines were kept while a lane, a shared-schema order or a step was still to come, and their
+reasons named that wait. Each was read again against the code at the close and given its reason as the code stands
+now. Two had been moved by other work and are `moved` now: catalog-domain 163 (quality-shortlist part 26's
+`SpreadsheetKindMatchesFormat`) and catalog-host 3 (catalog-domain's `DraftHead`). The other 94 are in the groups
+below with the rest.
+
 **For Benjamin.** The kept lines are his to see before the goal closes (SPEC, "Each kept line has its reason").
-Two groups ask more than a look:
+Three groups ask more than a look:
 
-- **96 lines name a lane, a shared-schema order or a step as their reason**, all finished since. They were kept
-  while those waited, and their reasons were not rewritten after. Each still points at why it was not moved, but it
-  wants a final word before the close.
-- **10 lines are "Not a finding"**: they say a census premise was wrong.
+- **18 lines: no lane moved them.** The change was in reach and nobody made it: catalog-contract's hand makers
+  still called beside `X.cases` (5, 7, 8, 10, 12), the client's `""` member key that no reader turned into an
+  Option (client 2, app-inventory 41 and 42, access-host 2), and catalog-domain's `Problem`, `Proposal` and
+  `redoes` shapes that catalog-web reads flat (1, 2, 106, 120, 124, 128, 132, 137, 144). None is a product
+  question; each could be a later lane.
+- **15 lines are left to another goal's open work** on the same code: ui-grammar step 12 (the draft machine's
+  rename and `ImportPage`'s split, still todo), step 13 (`AppPath`), and alchemy-domain-uptake's web-19 (the draft's
+  saves as a queue, doing).
+- **12 lines are "Not a finding"**: they say a census premise was wrong.
 
-422 lines are kept in 21 census files. By reason:
+420 lines are kept in 21 census files. By reason:
 
 | Reason | Lines |
 | --- | --- |
@@ -38,20 +49,22 @@ Two groups ask more than a look:
 | The lock: families E to G, kept for Benjamin's later round (2026-12-03) | 4 |
 | The lock: family H, as it is (Benjamin, 2026-12-02) | 6 |
 | The lock: step 9 moved part of the line, and no family names the rest | 8 |
-| Its reason names a lane, a shared-schema order or a step, all finished since: the reason wants a final word | 96 |
+| No lane moved it: the change was in reach, and its callers were left as they are | 18 |
+| Left to another goal's open work on the same code (ui-grammar steps 12 and 13, alchemy-domain-uptake's web-19) | 15 |
+| A decision keeps the shape (schemas admitting impossible states; the `Field` registry) | 6 |
 | The model prover reads it only as written | 7 |
-| A synchronous place where a sync codec is refused (`schemaSync`, Vite's config) | 27 |
+| A synchronous place where a sync codec is refused (`schemaSync`, Vite's config) | 36 |
 | `unchecked:check` refuses the move | 1 |
 | A reader the defaults law exempts (decision 3) | 84 |
 | A codec would only wrap the function (the orchestrator's choice, the CLI) | 19 |
 | A printed, compared or read shape, or a sentence the person reads, kept as the script had it (the orchestrator's choice, the CLI) | 11 |
-| A stored shape or a storage port, kept as stored | 42 |
-| A shape kept in the browser | 3 |
-| An outside library's or tool's shape | 6 |
-| Nothing to refuse: a total derivation or a check already made | 6 |
-| Not a finding: the premise was wrong | 10 |
-| Written once, with no second reader | 3 |
-| Each its own reason | 82 |
+| A stored shape or a storage port, kept as stored | 52 |
+| A shape kept in the browser | 9 |
+| An outside library's or tool's shape | 12 |
+| Nothing to refuse: a total derivation or a check already made | 10 |
+| Not a finding: the premise was wrong | 12 |
+| Written once, with no second reader | 5 |
+| Each its own reason | 98 |
 
 ## The lock: family C kept out, because the prover does not read the seal's pattern check (3)
 
@@ -73,29 +86,37 @@ Two groups ask more than a look:
 
 - [catalog-domain](../census/catalog-domain.md): 17, 21, 38, 39, 41, 43, 61, 115
 
-## Its reason names a lane, a shared-schema order or a step, all finished since: the reason wants a final word (96)
+## No lane moved it: the change was in reach, and its callers were left as they are (18)
 
 - [access-host](../census/access-host.md): 2
-- [app-inventory](../census/app-inventory.md): 32, 36, 41, 42
-- [catalog-contract](../census/catalog-contract.md): 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 20, 21
-- [catalog-domain](../census/catalog-domain.md): 1, 2, 5, 6, 13, 14, 25, 34, 51, 76, 78, 106, 120, 124, 128, 132, 137, 140, 144, 163
-- [catalog-host](../census/catalog-host.md): 3, 4, 9, 10, 14, 19, 25, 26, 28, 35
-- [catalog-web](../census/catalog-web.md): 3, 6, 8, 9, 20, 21, 22, 23, 30, 33, 34, 38, 39, 40, 48, 50, 51, 56, 69, 71, 72, 75, 76, 77, 79, 82, 89, 90, 92, 93, 94, 96, 98, 99, 104, 105, 107, 108, 113, 123
+- [app-inventory](../census/app-inventory.md): 41, 42
+- [catalog-contract](../census/catalog-contract.md): 5, 7, 8, 10, 12
+- [catalog-domain](../census/catalog-domain.md): 1, 2, 106, 120, 124, 128, 132, 137, 144
 - [client](../census/client.md): 2
-- [drivers-better-auth](../census/drivers-better-auth.md): 4
-- [foundation-ui-system-ui](../census/foundation-ui-system-ui.md): 3, 9, 10
-- [tooling-tool-cli](../census/tooling-tool-cli.md): 401
+
+## Left to another goal's open work on the same code (ui-grammar steps 12 and 13, alchemy-domain-uptake's web-19) (15)
+
+- [app-inventory](../census/app-inventory.md): 32
+- [catalog-web](../census/catalog-web.md): 6, 8, 9, 69, 71, 72, 76, 77, 79, 82, 94, 104, 105
+- [foundation-ui-system-ui](../census/foundation-ui-system-ui.md): 3
+
+## A decision keeps the shape (schemas admitting impossible states; the `Field` registry) (6)
+
+- [catalog-contract](../census/catalog-contract.md): 1, 13
+- [catalog-domain](../census/catalog-domain.md): 5, 6
+- [catalog-host](../census/catalog-host.md): 14, 19
 
 ## The model prover reads it only as written (7)
 
 - [catalog-domain](../census/catalog-domain.md): 52, 53, 54, 55, 56, 57, 58
 
-## A synchronous place where a sync codec is refused (`schemaSync`, Vite's config) (27)
+## A synchronous place where a sync codec is refused (`schemaSync`, Vite's config) (36)
 
 - [app-inventory](../census/app-inventory.md): 53, 54
 - [app-model](../census/app-model.md): 1
-- [catalog-domain](../census/catalog-domain.md): 31, 71, 107, 139, 141
-- [catalog-web](../census/catalog-web.md): 2, 16, 91, 109, 114, 116
+- [catalog-contract](../census/catalog-contract.md): 2, 9, 16
+- [catalog-domain](../census/catalog-domain.md): 31, 51, 71, 107, 139, 141
+- [catalog-web](../census/catalog-web.md): 2, 16, 33, 38, 48, 50, 90, 91, 109, 114, 116
 - [client](../census/client.md): 13
 - [review](../census/review.md): 1, 21, 22, 33, 44
 - [tooling-tool-cli](../census/tooling-tool-cli.md): 60, 75, 120, 122, 125, 126, 393
@@ -120,56 +141,63 @@ Two groups ask more than a look:
 
 - [tooling-tool-cli](../census/tooling-tool-cli.md): 9, 11, 15, 16, 20, 70, 82, 107, 146, 307, 380
 
-## A stored shape or a storage port, kept as stored (42)
+## A stored shape or a storage port, kept as stored (52)
 
 - [app-inventory](../census/app-inventory.md): 4, 11
-- [catalog-domain](../census/catalog-domain.md): 42, 62, 74, 81, 148, 150, 155
-- [catalog-host](../census/catalog-host.md): 13
-- [catalog-web](../census/catalog-web.md): 1, 4, 28, 36, 41, 47, 52, 53, 70, 73, 74, 78, 80, 100, 101, 118, 119, 120
+- [catalog-contract](../census/catalog-contract.md): 4, 20, 21
+- [catalog-domain](../census/catalog-domain.md): 25, 34, 42, 62, 74, 81, 148, 150, 155
+- [catalog-host](../census/catalog-host.md): 4, 13, 25, 26, 28
+- [catalog-web](../census/catalog-web.md): 1, 4, 28, 36, 41, 47, 52, 53, 70, 73, 74, 78, 80, 89, 100, 101, 118, 119, 120
 - [review](../census/review.md): 23
 - [tooling-tool-cli](../census/tooling-tool-cli.md): 17, 24, 79, 88, 117, 182, 340, 394, 404, 405, 417, 422, 424
 
-## A shape kept in the browser (3)
+## A shape kept in the browser (9)
 
 - [access-domain](../census/access-domain.md): 1
 - [app-inventory](../census/app-inventory.md): 8
+- [catalog-web](../census/catalog-web.md): 3, 30, 34, 40, 96, 108
 - [foundation-ui-system-ui](../census/foundation-ui-system-ui.md): 7
 
-## An outside library's or tool's shape (6)
+## An outside library's or tool's shape (12)
 
 - [access-host](../census/access-host.md): 3
 - [access-web](../census/access-web.md): 8
-- [catalog-web](../census/catalog-web.md): 24, 54
+- [catalog-web](../census/catalog-web.md): 20, 21, 22, 23, 24, 54
 - [client](../census/client.md): 4
+- [foundation-ui-system-ui](../census/foundation-ui-system-ui.md): 9, 10
 - [tooling-tool-cli](../census/tooling-tool-cli.md): 268
 
-## Nothing to refuse: a total derivation or a check already made (6)
+## Nothing to refuse: a total derivation or a check already made (10)
 
 - [app-inventory](../census/app-inventory.md): 1, 15, 19, 29, 30, 43
+- [catalog-host](../census/catalog-host.md): 9, 10, 35
+- [catalog-web](../census/catalog-web.md): 75
 
-## Not a finding: the premise was wrong (10)
+## Not a finding: the premise was wrong (12)
 
 - [access-host](../census/access-host.md): 1
 - [app-inventory](../census/app-inventory.md): 14
 - [app-model](../census/app-model.md): 3
+- [catalog-contract](../census/catalog-contract.md): 6
 - [catalog-domain](../census/catalog-domain.md): 36, 63
-- [catalog-web](../census/catalog-web.md): 88, 111, 122
+- [catalog-web](../census/catalog-web.md): 56, 88, 111, 122
 - [ontology](../census/ontology.md): 14, 18
 
-## Written once, with no second reader (3)
+## Written once, with no second reader (5)
 
-- [catalog-domain](../census/catalog-domain.md): 143
+- [catalog-domain](../census/catalog-domain.md): 76, 78, 143
 - [catalog-web](../census/catalog-web.md): 18
 - [ontology](../census/ontology.md): 12
 
-## Each its own reason (82)
+## Each its own reason (98)
 
-- [app-inventory](../census/app-inventory.md): 39, 44, 46, 49
-- [catalog-domain](../census/catalog-domain.md): 12, 110, 142, 145, 146, 164
+- [app-inventory](../census/app-inventory.md): 36, 39, 44, 46, 49
+- [catalog-contract](../census/catalog-contract.md): 11
+- [catalog-domain](../census/catalog-domain.md): 12, 13, 14, 110, 140, 142, 145, 146, 164
 - [catalog-host](../census/catalog-host.md): 1, 2, 31
-- [catalog-web](../census/catalog-web.md): 17, 25, 46, 57, 87, 95, 102, 106
+- [catalog-web](../census/catalog-web.md): 17, 25, 39, 46, 51, 57, 87, 92, 93, 95, 98, 99, 102, 106, 107, 113, 123
 - [client](../census/client.md): 5
-- [drivers-better-auth](../census/drivers-better-auth.md): 3
+- [drivers-better-auth](../census/drivers-better-auth.md): 3, 4
 - [drivers-openrouter](../census/drivers-openrouter.md): 2
 - [foundation-modeling-vocabulary](../census/foundation-modeling-vocabulary.md): 1, 2, 3, 5, 7, 8
 - [foundation-primitive-observability](../census/foundation-primitive-observability.md): 2, 5
@@ -177,4 +205,4 @@ Two groups ask more than a look:
 - [infra](../census/infra.md): 4, 5, 11, 12
 - [ontology](../census/ontology.md): 11, 15, 16
 - [review](../census/review.md): 39
-- [tooling-tool-cli](../census/tooling-tool-cli.md): 4, 77, 108, 150, 173, 179, 186, 192, 198, 217, 224, 232, 243, 246, 251, 253, 254, 263, 265, 269, 271, 272, 274, 286, 289, 290, 297, 302, 303, 305, 306, 313, 318, 329, 338, 339, 363, 381, 388, 409, 414
+- [tooling-tool-cli](../census/tooling-tool-cli.md): 4, 77, 108, 150, 173, 179, 186, 192, 198, 217, 224, 232, 243, 246, 251, 253, 254, 263, 265, 269, 271, 272, 274, 286, 289, 290, 297, 302, 303, 305, 306, 313, 318, 329, 338, 339, 363, 381, 388, 401, 409, 414
