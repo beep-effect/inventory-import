@@ -395,8 +395,7 @@ packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
                         the typed helpers a record is marked with (`Terms.rules.ts`, `@inventory/kernel/TermsPointer`).
 packages/ontology/       @inventory/ontology: what is made from the vocabulary and what checks it. The projector and the
-                        writer (generated/ holds the OWL and SKOS Turtle, never edited by hand: `bun run
-                        ontology:write`), the lift of a record to triples, the competency questions and their fixtures,
+                        writer (generated/ holds the OWL and SKOS Turtle, never edited by hand: `bun run beep ontology write`), the lift of a record to triples, the competency questions and their fixtures,
                         and seven of the vocabulary's nine gates as tests, the last a reasoner (`src/bin.main.ts reason`,
                         pinned in `robot.lock.json`); the other two are the type-check and the `ontology-terms` law. Nothing imports it. Its goals are goals/erp-vocabulary and goals/party-slice.
 packages/infra/          @beep/infra: what is deployed, per stage. The stage plan as a schema and a pure function
