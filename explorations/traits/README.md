@@ -19,7 +19,7 @@ file each in `decisions/`.
 
 ## Open questions
 
-None. The brief is signed (`decisions/2026-12-03-the-brief-matches.md`) and the packet graduated to the goal
+None. The brief is signed (`decisions/2026-12-03-the-traits-brief-matches.md`) and the packet graduated to the goal
 [`traits`](../../goals/traits/SPEC.md), which came from the brief. Deferred, each with its reason in the brief's last
 section: a larger corpus with Benjamin reading a sample, and `derive_trait`
 as an overlap test.

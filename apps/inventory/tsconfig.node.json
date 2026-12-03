@@ -6,5 +6,5 @@
     "types": ["node"],
     "module": "nodenext"
   },
-  "include": ["vite.config.ts", "vitest.config.ts", "vitest.slow.config.ts", "src/build"]
+  "include": ["drizzle.config.ts", "vite.config.ts", "vitest.config.ts", "vitest.slow.config.ts", "src/build"]
 }

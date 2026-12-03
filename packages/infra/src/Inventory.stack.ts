@@ -55,7 +55,7 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { exactTrueOf, inWorkflow, redactedTextOf, refusalsAsConfig, secretOf, textOf } from "./internal/deployment.ts"
+import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 
 /**
  * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
@@ -72,7 +72,7 @@ const settingFrom =
       environment: ({ variable }) => read(variable)
     })
 
-const redactedTextFrom = settingFrom(redactedTextOf)
+const signUpFrom = settingFrom(signUpListOf)
 const secretFrom = settingFrom(secretOf)
 
 /**
@@ -157,7 +157,7 @@ export const inventory = Effect.gen(function* () {
   )
   // Decision of 2026-11-30: the invited emails are a secret, so the Worker binds them as secret_text; only an empty
   // value counts as absent, as before.
-  const signUp = yield* redactedTextFrom(plan.signUp)
+  const signUp = yield* signUpFrom(plan.signUp)
   // Decision of 2026-11-26: a preview answers only the emails its environment's secret names, behind Cloudflare
   // Access, and stops without them. Read as a secret, so no log shows an email; no other stage reads the variable.
   const namedToOpen = yield* secretFrom(plan.access)
@@ -287,7 +287,11 @@ export const inventory = Effect.gen(function* () {
     ...O.match(mayOpen, {
       onNone: () => ({}),
       onSome: (emails) => ({
-        access: { policies: [{ decision: "allow" as const, include: A.map(emails, (email) => ({ email })) }] }
+        access: {
+          policies: [
+            { decision: "allow" as const, include: A.map(emails, (email) => ({ email: Redacted.value(email) })) }
+          ]
+        }
       })
     }),
     env: {

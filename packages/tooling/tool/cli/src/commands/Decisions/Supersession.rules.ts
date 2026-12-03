@@ -315,6 +315,7 @@ export const wantedMarks = (input: {
       NewLog: () => [],
       IrregularPath: () => [],
       Misnamed: () => [],
+      SharedName: () => [],
       Unreadable: () => [],
       Unmarked: () => [],
       Unclaimed: () => [],

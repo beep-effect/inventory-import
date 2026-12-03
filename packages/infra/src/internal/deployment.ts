@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { SignUpSettingText } from "../Stage.schema.ts"
 import { $InfraId } from "./identity.ts"
 import { NonBlankSecret } from "./secret.ts"
 
@@ -51,6 +52,13 @@ export const textOf = (variable: string): Config.Config<O.Option<string>> =>
  */
 export const redactedTextOf = (variable: string): Config.Config<O.Option<Redacted.Redacted<string>>> =>
   Config.Redacted(variable).pipe(
+    Config.option,
+    Config.map(O.filter((value) => value.pipe(Redacted.value, S.is(S.NonEmptyString))))
+  )
+
+/** Preserve the setting sent to the Worker, refusing malformed invitations before deployment. */
+export const signUpListOf = (variable: string): Config.Config<O.Option<Redacted.Redacted<string>>> =>
+  Config.schema(S.RedactedFromValue(SignUpSettingText), variable).pipe(
     Config.option,
     Config.map(O.filter((value) => value.pipe(Redacted.value, S.is(S.NonEmptyString))))
   )

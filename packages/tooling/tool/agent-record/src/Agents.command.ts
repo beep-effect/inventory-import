@@ -31,6 +31,7 @@ import { door, example, examples } from "./Door.data.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
 import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
+import { scheduleCommand } from "./Schedule.command.ts"
 import { enrollCommand, sendCommand } from "./Transfer.command.ts"
 
 /** The folders the record uses on this machine, each from its flag or from the home folder. */
@@ -122,13 +123,14 @@ export const agentsCaptureCommand = Command.make(
 
 /** The agent record's CLI, `bun run beep agents`. */
 export const agentsCommand = Command.make("agents").pipe(
-  Command.withDescription("Capture, enroll and send the coding-agent record"),
+  Command.withDescription("Enroll a machine, capture and send its coding-agent record, and schedule daily runs"),
   example({ words: "--help", does: "Lists the agents commands" }),
   Command.withSubcommands(
     A.make(
       agentsCaptureCommand,
       enrollCommand,
       sendCommand,
+      scheduleCommand,
       helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })
     )
   )
