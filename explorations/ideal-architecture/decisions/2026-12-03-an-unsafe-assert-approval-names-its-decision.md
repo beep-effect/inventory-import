@@ -28,7 +28,3 @@ could reach `main` with the check green. He was asked by dialog, with the recomm
   identity decision).
 - Reverse: take the decision reference out of the law, and let a package's first ledger in whole.
 - Lands with: the pull request that fixes the assertion law.
-
-Superseded in part, the same day:
-[the decision names the file and the reason](2026-12-03-an-approvals-decision-names-the-file-and-the-reason.md): an
-answered decision lets an entry in only when its text holds the entry's path and its exact reason.

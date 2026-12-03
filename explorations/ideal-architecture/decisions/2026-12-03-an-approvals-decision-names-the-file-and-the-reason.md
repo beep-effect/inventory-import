@@ -3,6 +3,8 @@ type: Decision
 title: "the decision an unsafeAssert approval names must contain the file's path and the exact reason"
 date: 2026-12-03
 state: answered
+supersedes:
+  - "explorations/ideal-architecture/decisions/2026-12-03-an-unsafe-assert-approval-names-its-decision#an answered decision of any subject lets an entry in"
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/Assertions.check.ts
 ---
