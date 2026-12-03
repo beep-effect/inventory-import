@@ -81,6 +81,8 @@
       "apps/inventory/tsconfig.worker.json",
       "apps/model/tsconfig.json",
       "apps/model/tsconfig.test.json",
+      "apps/taxonomy/tsconfig.json",
+      "apps/taxonomy/tsconfig.test.json",
       "packages/access/contract/tsconfig.json",
       "packages/access/contract/tsconfig.test.json",
       "packages/access/host/tsconfig.json",

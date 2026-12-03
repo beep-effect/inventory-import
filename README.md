@@ -146,6 +146,18 @@ on 4318) and prints the line to add to `apps/inventory/.dev.vars`: `OTEL_EXPORTE
 metrics (Prometheus). `bun run dev` never starts it, and without that line nothing is built or sent.
 `bun run beep app telemetry down` stops it and throws the data away.
 
+## ERP vocabulary browser
+
+Open the searchable class tree and term graph locally from a production build:
+
+```sh
+bun run --cwd apps/taxonomy build
+bun run --cwd apps/taxonomy preview
+```
+
+Open the URL Vite prints. Select **Party**, open **Entity Graph**, and follow **Person**. The address bar holds the
+selected term and view. For development, `bun run --cwd apps/taxonomy dev` builds the vocabulary index and starts Vite.
+
 ## What is in the repository
 
 What the starter held, now turned to the brief's inventory item:

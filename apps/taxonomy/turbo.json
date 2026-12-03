@@ -1,0 +1,9 @@
+{
+  "$schema": "../../node_modules/turbo/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["transit", "@inventory/ontology#transit", "encoded:write", "examples:write"]
+    }
+  }
+}

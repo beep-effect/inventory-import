@@ -607,6 +607,7 @@ The ontology's own commands: write its generated files, run the reasoner and pri
 | `bun run beep ontology write` | Write the generated Turtle files into the package from the kernel's vocabulary |
 | `bun run beep ontology reason` | Gate 9: run the reasoner on the generated ontology and each fixture, with the pinned ROBOT |
 | `bun run beep ontology definitions` | Print the vocabulary's named entries and their definitions as JSON |
+| `bun run beep ontology browser-index` | Generate the public ERP taxonomy index as JSON for the standalone reference app |
 
 ## `apps/inventory`'s scripts
 
