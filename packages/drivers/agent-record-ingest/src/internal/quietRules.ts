@@ -9,8 +9,8 @@ import * as DateTime from "effect/DateTime"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 
-import type { Arrival, QuietInput } from "./Quiet.schema.ts"
-import { QuietNotice } from "./Quiet.schema.ts"
+import type { Arrival, QuietInput } from "./quietSchema.ts"
+import { QuietNotice } from "./quietSchema.ts"
 
 const identity = (one: Pick<Arrival, "person" | "machine" | "harness">) => `${one.person}/${one.machine}/${one.harness}`
 
