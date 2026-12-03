@@ -414,6 +414,7 @@ The repository's rules over its own source
 | `bun run beep laws internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report |
 | `bun run beep laws keys` | No key-shaped string is in any file git would commit |
 | `bun run beep laws literal-aliases` | Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
+| `bun run beep laws literal-case` | Every string member of a LiteralKit, S.Literals or S.Literal, every S.tag, S.tagDefaultOmit, S.TaggedStruct, S.TaggedClass, S.TaggedError, Data.TaggedError or Data.TaggedClass tag and every S.TaggedUnion or Data.TaggedEnum key in code under apps/ and packages/, tests included, is PascalCase (an acronym as one word), or its call carries `// literal-case: <why>` on the line above it (`docs/standards/schema-first.md`, SF-12) |
 | `bun run beep laws loggers` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span |
 | `bun run beep laws lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none |
 | `bun run beep laws metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset |
