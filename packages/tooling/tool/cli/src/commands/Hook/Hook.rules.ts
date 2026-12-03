@@ -13,12 +13,14 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 /**
- * Whether a Bash payload names `gh` and then `pr`, or `git` and then `push`, anywhere in its text: only such a
- * payload can hold a command the guard refuses, so any other is let through before the guard is loaded.
+ * Whether a Bash payload names `gh` and then `pr`, `git` and then `push`, or `bun run` and then a script name that
+ * is not `beep` nor a flag, anywhere in its text: only such a payload can hold a command the guard refuses, so any
+ * other is let through before the guard is loaded.
  *
  * @category rules
  */
-export const bashMayRefuse = (payload: string): boolean => O.isSome(Str.match(/gh[\s\S]*pr|git[\s\S]*push/)(payload))
+export const bashMayRefuse = (payload: string): boolean =>
+  O.isSome(Str.match(/gh[\s\S]*pr|git[\s\S]*push|bun\s+run\s+(?!beep\b|-)[a-z]/)(payload))
 
 /**
  * The files `hook defaults` and `hook shapes` read: `.ts` and `.tsx`.
