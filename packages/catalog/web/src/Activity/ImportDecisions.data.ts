@@ -1,6 +1,6 @@
 /**
- * The decisions list's words: who proposed a value, and what the list is called. The columns are
- * `ImportDecisionsTable.data.ts`', since they read `ImportDecisions.rules.ts`, which reads these words.
+ * The decisions list's words: who proposed a value, and what the list is called. The columns are in
+ * `ImportDecisionsTable.data.ts`, since they read `ImportDecisions.rules.ts`, which reads these words.
  *
  * @packageDocumentation
  */

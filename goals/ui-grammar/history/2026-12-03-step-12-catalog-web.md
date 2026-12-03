@@ -935,9 +935,10 @@ on `main` was not compared; the search is an atom's, and the page was a differen
 ## Pull request C: `Activity/` and `Assistant/`
 
 On `ui-grammar/step-12-c-activity-assistant`, cut at `db565eec` (pull request A's head, with `main` merged in, while
-A waited on its checks). Built in parts by several sessions. This first part is C1: the Activity page's two lists into
-the `Activity/` module. C2 (the table view's values and rules, `AnsweredBy.rules`), C3 (`Conversation.state`) and C4
-(`TableAssistant`, `askAssistant`, `useTableView`) are the next sessions'.
+A waited on its checks). Built by several sessions in four commits, each described below: C1 (`3f1bac988`, the
+Activity page's two lists into the `Activity/` module), C2 (`3a1cf898c`, the table view's values and rules and
+`AnsweredBy.rules`), C3 (`9dd5bb2d0`, `Conversation.state`) and C4 (`9ed5a46ce`, `TableAssistant`, `askAssistant` and
+`useTableView`). A last commit holds the fixes the two reviews asked for ("Review fixes", at the end).
 
 ### The build before anything moved
 
@@ -1076,7 +1077,7 @@ One commit: the table view's shapes and rules, and the line that says who answer
 | | `src/Assistant/values/FilterRestore.value.ts` (`FilterRestore`, private before, with its type and `Encoded`) | added |
 | | `src/Assistant/values/Patch.value.ts` (`Patch`; `StoredPatch` and `PatchModel` stay private) | added |
 | | `src/Assistant/ViewPatch.data.ts` (`operatorWords`, private before) | added |
-| `src/internal/answeredBy.ts` | `src/Assistant/AnsweredBy.rules.ts` (`answeredByLine`); the hand-on of the contract's `modelSentences` and `ModelTrouble` is dropped | `git mv`; the commit shows a delete and an add, since the hand-on was most of the file |
+| `src/internal/answeredBy.ts` | `src/Assistant/AnsweredBy.rules.ts` (`answeredByLine`); the hand-on of the contract's `modelSentences` and `ModelTrouble` is dropped | `git mv`; git sees a rename (`git show --stat -M 3a1cf898c`: `src/{internal/answeredBy.ts => Assistant/AnsweredBy.rules.ts}`, 14 lines changed) |
 | `test/tableView.test.ts` | `test/Assistant/tableView.test.ts` | rename |
 
 Every schema was moved as it was written: no identifier, annotation or encoded field changed. The stored `Patch` text
@@ -1378,3 +1379,31 @@ a chunk of its own, since the Items page imports it statically.
   component's `bringNewest` takes it.
 - `assistantPendingOf`, `assistantScreenOf`, `assistantPresentOf` and `lastLineOf` are the names the plan gave; the
   old names were the screen's.
+
+### Review fixes
+
+Two reviewers read C1 to C4. What each finding came to:
+
+- The C2 table said the `answeredBy.ts` move showed as a delete and an add. It shows as a rename (above, corrected).
+  Only `ImportDecisions.screen.tsx` (C1, 214 lines deleted) and `Conversation.state.ts` (C3, 225 lines deleted) show
+  as a delete and an add.
+- `Conversation.state.ts` is not a rename git can follow: `git log --follow` and blame on `Conversation.browser.ts`
+  start at `9dd5bb2d0`. No ledger number is touched by it (its lines fell, and the defaults line was carried with
+  `from`), and the moved bodies of `readConversation` and `writeConversation` are the old text. Left as it is; a later
+  split like this one keeps enough of the old text in the renamed file for git's 50% similarity to hold.
+- The pins of `AssistantScreen` and `AskedFrom` were written after the move: both classes were private to the screen,
+  so no test could reach them before. Their text was compared with `db565eec:TableAssistant.screen.tsx` by diff: the
+  fields, the identifiers, the descriptions and the encoded namespaces are the same; only `export` was added.
+- The two tests written after the move, "a filter on a column the table does not describe" (`tableView.test.ts`)
+  and "undoing a request" (`Conversation.test.ts`), were run against `db565eec` in a scratch worktree (removed after),
+  with the old paths (`@inventory/catalog-web/TableViewState`, `@inventory/catalog-web/Conversation`) and their own
+  fixtures: both passed, and both failed once when an expected value was changed.
+- `answeredByLine` has no reader in any source file, before this pull request or after; only
+  `test/Assistant/Conversation.test.ts` reads it, and `docs/kit.md` lists it. The "Answered by the rules" words on the
+  review come from `internal/WhyFlagged.tsx`. Left as it is: this pull request did not make it so, and whether the
+  line comes back on a screen or goes is the kit list's question, not this step's.
+- `Activity/ImportDecisions.data.ts`: the docblock's stray apostrophe is gone, and it reads "The columns are in
+  `ImportDecisionsTable.data.ts`".
+- `test/Activity/PastImports.test.ts` imports the component as `PastImports`; the contract's answer of the same name is
+  now `PastImportsRead` in that test, so the old name `PastImportsList` is gone.
+- No screen was seen by either reviewer or by this commit; the orchestrator's walk is still to do.

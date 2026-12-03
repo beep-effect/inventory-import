@@ -20,11 +20,11 @@ import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
-import { PastImports } from "@inventory/catalog-contract/Import/Import.read"
+import { PastImports as PastImportsRead } from "@inventory/catalog-contract/Import/Import.read"
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { pastImportRows, pastImportShortColumnList } from "@inventory/catalog-web/Activity/PastImports.atoms"
-import { PastImports as PastImportsList } from "@inventory/catalog-web/Activity/PastImports.component"
+import { PastImports } from "@inventory/catalog-web/Activity/PastImports.component"
 import {
   pastImportColumns,
   pastImportColumnsShort,
@@ -145,11 +145,11 @@ it("keeps the first screen's few columns: the file, its status, its items and wh
 })
 
 it("hands the list its caption, search words and empty words, and counts the older imports it leaves out", () => {
-  expect(ReactDOMServer.renderToStaticMarkup(React.createElement(PastImportsList, { older: 0 }))).toBe("")
-  expect(ReactDOMServer.renderToStaticMarkup(React.createElement(PastImportsList, { older: 1 }))).toBe(
+  expect(ReactDOMServer.renderToStaticMarkup(React.createElement(PastImports, { older: 0 }))).toBe("")
+  expect(ReactDOMServer.renderToStaticMarkup(React.createElement(PastImports, { older: 1 }))).toBe(
     `<p class="px-4 py-2 text-sm text-muted-foreground sm:px-9">1 older import is not listed.</p>`
   )
-  expect(ReactDOMServer.renderToStaticMarkup(React.createElement(PastImportsList, { older: 3 }))).toBe(
+  expect(ReactDOMServer.renderToStaticMarkup(React.createElement(PastImports, { older: 3 }))).toBe(
     `<p class="px-4 py-2 text-sm text-muted-foreground sm:px-9">3 older imports are not listed.</p>`
   )
   const call = table.mock.lastCall
@@ -167,11 +167,11 @@ it("hands the list its caption, search words and empty words, and counts the old
 it.effect(
   "lists the confirmed imports the server sends, none until they are read, and the first screen's columns",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    ReactDOMServer.renderToStaticMarkup(React.createElement(PastImportsList, { older: 0 }))
+    ReactDOMServer.renderToStaticMarkup(React.createElement(PastImports, { older: 0 }))
     const call = table.mock.lastCall
     assertDefined(call)
     const [props] = call
-    const answer = yield* Deferred.make<PastImports>()
+    const answer = yield* Deferred.make<PastImportsRead>()
     const registry = yield* registryOnTestClock({
       ...registryStart,
       endpoints: { imports: { past: () => Deferred.await(answer) } }
@@ -181,7 +181,7 @@ it.effect(
     registry.mount(pastImportRows)
     yield* settle
     expect(registry.get(pastImportRows)).toEqual([])
-    yield* Deferred.succeed(answer, PastImports.make({ imports: [imported, takenBack], older: 4 }))
+    yield* Deferred.succeed(answer, PastImportsRead.make({ imports: [imported, takenBack], older: 4 }))
     yield* settle
     expect(registry.get(pastImportRows)).toEqual([imported, takenBack])
   })
