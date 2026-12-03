@@ -1,7 +1,8 @@
 /**
- * What `db migrate` decides from what wrangler said and from what `.dev.vars` holds: the local ledger's rows for the
- * re-housed migrations' folders, added beside their flat ones, how many migrations were applied, whether the database was made by an earlier set
- * of migrations, and the text `.dev.vars` gets when it has no development secret yet.
+ * What `db migrate` decides from what wrangler said and from what `.dev.vars` holds: the local ledger's twin rows, which
+ * name each re-housed migration both by its folder and by its old flat file, how many migrations were applied, whether
+ * the database was made by an earlier set of migrations, and the text `.dev.vars` gets when it has no development
+ * secret yet.
  *
  * @packageDocumentation
  */
@@ -15,7 +16,7 @@ import * as Str from "effect/String"
  * The fourteen migrations re-housed on 2026-12-03 into drizzle-kit's folders, each by its folder's name: the time
  * its file was first committed (UTC, fourteen digits), then the file's old name. Fixed: a later migration is never
  * added here
- * (explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones.md).
+ * (explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row.md).
  *
  * @category constants
  */
@@ -59,26 +60,28 @@ export const folderName = (folder: string): string => `${folder}/migration.sql`
 const quoted = (text: string) => `'${Str.replaceAll("'", "''")(text)}'`
 
 /**
- * The statement that adds to the local ledger, beside each re-housed migration's row under its flat name, a row under
- * its folder's path with the same applied time, and gives back each row it added. Run before wrangler applies
- * anything, it keeps a database made before the re-housing from running 0001 again, and leaves its flat rows in place,
- * so for a ledger migrated through all fourteen flat files a checkout from before the re-housing still finds each
- * applied (wrangler passes over a row that names no file). A migration applied later under its folder only gets no
- * flat row, and that checkout would run it again: open, in goals/drizzle's step 2 history.
- * One statement, so all of it or none is written. It adds a row only where the flat one is there and the folder's is
- * not, so a half-done ledger is completed and a second run adds nothing.
+ * The statement that makes the local ledger name each re-housed migration both ways: beside a row under its flat name
+ * it adds one under its folder's path, and beside a row under its folder's path one under its flat name, each with the
+ * applied time of the row it twins, and gives back each row it added. wrangler passes over a row that names no file, so
+ * the configuration from before the re-housing (flat files) and the one after (folders) then both find each migration
+ * applied, whichever name it was applied under. `db migrate` runs it before wrangler applies anything (a ledger made
+ * before the re-housing gets its folder rows, so 0001 is not run again) and after (a migration just applied under its
+ * folder gets its flat row). One statement, so all of it or none is written. It adds a row only where its twin is
+ * there and it is not, so a half-done ledger is completed and a second run adds nothing; it renames and deletes
+ * nothing.
  *
  * @category constants
  */
-export const ledgerFolderRows = A.join(
+export const ledgerTwinRows = A.join(
   [
     `WITH pair(flat, folder) AS (VALUES ${A.join(
       A.map(rehousedFolders, (folder) => `(${quoted(flatName(folder))}, ${quoted(folderName(folder))})`),
       ", "
-    )})`,
-    "INSERT INTO d1_migrations (name, applied_at) SELECT pair.folder, ledger.applied_at FROM pair",
-    "JOIN d1_migrations AS ledger ON ledger.name = pair.flat",
-    "WHERE pair.folder NOT IN (SELECT name FROM d1_migrations) ORDER BY ledger.id RETURNING name"
+    )}),`,
+    "twin(name, applied_at, source_id) AS (SELECT CASE ledger.name WHEN pair.flat THEN pair.folder ELSE pair.flat END,",
+    "ledger.applied_at, ledger.id FROM pair JOIN d1_migrations AS ledger ON ledger.name IN (pair.flat, pair.folder))",
+    "INSERT INTO d1_migrations (name, applied_at) SELECT twin.name, twin.applied_at FROM twin",
+    "WHERE twin.name NOT IN (SELECT name FROM d1_migrations) ORDER BY twin.source_id RETURNING name"
   ],
   " "
 )
@@ -105,7 +108,7 @@ const ExecuteAnswer = S.fromJsonString(
 const noLedger = /no such table: d1_migrations/
 
 /**
- * How many ledger rows were added for the folders, from what wrangler printed: none on a database with no ledger yet, and
+ * How many ledger rows the twin statement added, from what wrangler printed: none on a database with no ledger yet, and
  * nothing when wrangler refused for another reason or printed what is not its answer.
  *
  * @example
@@ -130,7 +133,8 @@ export const addedRows = (stdout: string): O.Option<number> =>
  * @category rules
  */
 export const addedSentence = (added: number): string =>
-  `Local database: ${added} migration(s) recorded under their folders as well as their old names; none runs again.`
+  `Local database: ${added} migration(s) recorded under their other name as well (folder or old flat file), so ` +
+  "a checkout from before or after the re-housing runs none again."
 
 /**
  * The seeds, applied after the migrations: the two test organizations and their people, then sign-in accounts for

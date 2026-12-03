@@ -2,8 +2,13 @@
 type: Decision
 title: "db migrate adds the folder rows beside the flat ones"
 date: 2026-12-03
-state: answered
+state: superseded
 ---
+
+Superseded the same day by
+[2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row.md](2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row.md):
+the statement is now symmetric, adding a flat row beside each folder row that has none as well, and `db migrate` runs
+it after applying too, so both ways work for every local ledger it has run on. The case left open below is closed.
 
 Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md), step 2. As first built,
 [`db migrate` renamed the local ledger's rows](2026-12-03-db-migrate-renames-the-local-ledgers-rows.md), and a

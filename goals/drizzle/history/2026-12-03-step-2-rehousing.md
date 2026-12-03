@@ -1,7 +1,7 @@
 ---
 type: History
 title: "Step 2: the fourteen migrations re-housed into folders"
-description: What step 2 of goals/drizzle built on 2026-12-03 (the fourteen migrations moved byte for byte into drizzle-kit's folders, every reader of the flat folder moved with them, db migrate's folder rows in the local ledger, added beside the flat ones, the slow tests on Alchemy's ledger and on wrangler's, the dump's ledger filter), what was checked and what was not.
+description: What step 2 of goals/drizzle built on 2026-12-03 (the fourteen migrations moved byte for byte into drizzle-kit's folders, every reader of the flat folder moved with them, db migrate's twin rows in the local ledger, which name each of the fourteen both by its folder and by its flat file, the slow tests on Alchemy's ledger and on wrangler's, the dump's ledger filter), what was checked and what was not.
 from: goals/drizzle
 ---
 
@@ -23,14 +23,16 @@ from: goals/drizzle
     `.sql` file or another folder is not a migration, as for Alchemy. Its "save as the next" line names the folder.
   - `wrangler.jsonc` sets `migrations_pattern: "migrations/*/migration.sql"`; wrangler's ledger names each by its
     path under `migrations/`.
-  - `db migrate` first runs one statement through wrangler (`ledgerFolderRows`, from a fixed list in
-    `Migrate.rules.ts`) that adds a `d1_migrations` row under each re-housed migration's folder path beside its row
-    under the flat name, with that row's `applied_at`, where the folder's row is not there yet (`INSERT … SELECT`
-    over a `VALUES` pair list, `RETURNING name`). It renames nothing, so for a ledger migrated through all fourteen
-    flat files the configuration from before the re-housing still finds each applied. A database with no ledger yet answers "no such table: d1_migrations", read
-    as nothing to add; any other refusal stops the command before anything is applied. A half-done ledger is
-    completed, and a second run adds nothing. Written in the existing `effect/cli` command. As first built it
-    renamed the rows instead; see "Revised" below.
+  - `db migrate` runs one statement through wrangler (`ledgerTwinRows`, from a fixed list in `Migrate.rules.ts`)
+    before it applies anything and again after. Over the fourteen pairs (flat name, folder path) it adds the missing
+    twin of each `d1_migrations` row it finds, either way, with that row's `applied_at` (`INSERT … SELECT` over a
+    `VALUES` pair list, `RETURNING name`). Before applying, a ledger from before the re-housing gets its folder rows, so
+    0001 is not run again; after, a migration just applied under its folder gets its flat row. It renames nothing, so
+    the configuration from before the re-housing and the one after both find each applied on every ledger
+    `db migrate` has run on. A database with no ledger yet answers "no such table: d1_migrations", read as nothing to
+    add; any other refusal stops the command (before anything is applied, or before the seeds). A half-done ledger is
+    completed, and a second run adds nothing. Written in the existing `effect/cli` command. As first built it renamed
+    the rows, then it added folder rows only; see "Revised" below.
   - `appliedCount` counted every ✅ wrangler printed, and wrangler prints its table again after each migration, so a
     fresh database read "applied 105 migration(s)" (it did before this step too). It counts each name once now.
   - The stack (`packages/infra/src/Inventory.stack.ts`) still names the folder; Alchemy reads the layout. Unchanged.
@@ -51,16 +53,16 @@ from: goals/drizzle
     `@alchemy.run/sql` is a new dev dependency of the app (the vendored `449ba5c` build `@alchemy.run/cloudflare`
     already installs; `bun.lock` gains one line).
   - `apps/inventory/cli/test/MigrateLedger.slow.test.ts` runs `db migrate` with the real wrangler on a database
-    folder of its own: on a fresh database (14 applied, the ledger names the folders); on a database wrangler made
-    from the flat files with the configuration as it was (the 14 flat rows unchanged, 14 folder rows added with their
-    applied times, nothing applied, a row of `verification` kept, and then `wrangler d1 migrations list` with the old
-    configuration and with the new one both saying "No migrations to apply"); on that database with five folder rows
-    already (nine added, both configurations see nothing to apply); on one the earlier build's rename left (nothing
-    added or applied); on a flat ledger behind the fourteen, made with only 0001 to 0012 (twelve folder rows added,
-    0013 and 0014 applied under their folders only, and the old configuration with all fourteen flat files then
-    lists those two as not applied: the open case below, pinned); and a second run of each (nothing added or applied). The app's vitest `slow` project
-    now includes `cli/test/**/*.slow.test.ts`.
-  - Fast tests: the folder rows' statement, its reading of wrangler's answer, the order of runs, a refused statement, the
+    folder of its own: on a fresh database (14 applied under their folders, then 14 flat rows added); on a database
+    wrangler made from all fourteen flat files with the configuration as it was (the 14 flat rows unchanged, 14 folder
+    rows added with their applied times, nothing applied, a row of `verification` kept); on one made from the flat
+    files through 0012 (twelve folder rows added, 0013 and 0014 applied under their folders, then their two flat rows
+    added: 28 rows); on that flat database with five folder rows already (nine added); on one the earlier build's rename
+    left (fourteen flat rows added, nothing applied); and a second run of each (nothing added or applied, the ledger
+    unchanged). After every run, `wrangler d1 migrations list` with the old configuration (all fourteen flat files)
+    and with the new one both say "No migrations to apply", and where the times are the case's own each pair's two
+    rows carry one applied time. The app's vitest `slow` project includes `cli/test/**/*.slow.test.ts`.
+  - Fast tests: the twin rows' statement, run before and after applying (a refusal after applying stops before the seeds), its reading of wrangler's answer, the order of runs, a refused statement, the
     fixed list against the folders on disk; `auth schema` on folders, a loose file ignored; `D1Test` on a folder
     of folders with a stray `.sql` file; the dump's filter on `__alchemy_migrations`.
 
@@ -80,14 +82,10 @@ from: goals/drizzle
 - **`bun run dev`'s own database** (Alchemy local) was not started against the folders by hand. The stack slow test
   (`test/stack/Stack.slow.test.ts`), which deploys the app's stack on Alchemy's local providers from the folders and
   imports through it, passed (7 of 7, 179 s).
-- **Going back works only for a ledger migrated through all fourteen flat files before the re-housing.** A
-  migration applied under its folder only has no flat row, so a checkout from before the re-housing runs it again:
-  every migration of a database made fresh after the re-housing or renamed by the earlier build, and the ones a
-  ledger from before the re-housing had not reached. A review probed the last with the real wrangler: a flat ledger
-  through 0012, then `db migrate`, then the flat configuration with all fourteen files listed 0013 and 0014 as not
-  applied, and its `migrations apply` failed on `duplicate column name: generation`. The slow test now pins that
-  case. The statement adds folder rows beside flat ones, as decided, and never flat rows beside folder ones; adding
-  a flat row beside each of the fourteen folder rows that has none would close all three cases. That is Benjamin's.
+- **Going back**, now true for every ledger `db migrate` has run on (see "Revised" below). What stays untrue: a
+  ledger written by wrangler alone after the re-housing (`wrangler d1 migrations apply` by hand) has folder rows only
+  until the next `db migrate`; and a migration drizzle-kit writes later is paired with no flat name, so a checkout from
+  before the re-housing passes over its row (it has no file for it) while its change stays in the database.
 - **The old configuration seeing nothing after `db migrate`** was read with `wrangler d1 migrations list`, not by
   checking out a commit from before the re-housing and running its `db migrate`.
 - `packages/catalog/host/src/HeldItems.adapter.ts` names `0011_item_rows.sql` in a comment; left, as a host file
@@ -113,3 +111,18 @@ Benjamin answered two questions by dialog after the first build.
   slow test gained the half-done and renamed cases and the check that both configurations see nothing to apply.
   The plan's step 2 row still says "renames the 14 local ledger rows first": the plan changes only in its status
   cells, so this note is where the change is said.
+
+## Revised again, 2026-12-03
+
+A review found the folder rows went one way too: a migration applied under its folder only had no flat row, so a
+checkout from before the re-housing ran it again. The real wrangler showed it on a flat ledger through 0012: after
+`db migrate`, the flat configuration with all fourteen files listed 0013 and 0014 as not applied, and its
+`migrations apply` failed on `duplicate column name: generation`. Benjamin was asked by dialog "Should db migrate also
+add a flat row beside each of the 14 folder rows that has none?", with "Yes, both directions (Recommended)", "Keep as
+built, print a line" and "Keep as built", and chose "Yes, both directions"
+([decision](../../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row.md),
+superseding [the folder rows](../../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones.md)).
+`ledgerFolderRows` became `ledgerTwinRows`, symmetric over the fourteen pairs, and `db migrate` runs it after applying
+as well as before, so a ledger at 0012 ends the run with 28 rows. The slow test that pinned the hole now proves it
+closed, the fresh and renamed cases check the old configuration too, and every case checks a second run. TB-13, the
+SPEC's constraint, `wrangler.jsonc`'s comment and the command's description say both ways for every local ledger.

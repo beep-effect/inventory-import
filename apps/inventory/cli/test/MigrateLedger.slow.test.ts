@@ -1,16 +1,14 @@
 /**
- * `db migrate` with the real wrangler on a real local database (goals/drizzle, step 2): on a fresh database it applies
- * the fourteen migrations from their folders; on a database made by wrangler from the flat files before the
- * re-housing it adds a row under each folder's path beside each flat row, with its applied time, applies nothing and
- * keeps the rows the database held, and after it the configuration from before the re-housing and the one after both
- * find nothing to apply; on a ledger with some folder rows already it adds the rest; on a ledger the earlier build of
- * this step renamed it adds nothing; and a second run adds and applies nothing. On a flat ledger behind the fourteen
- * (twelve applied) it adds folder rows for the twelve and applies the last two under their folders only, so the
- * configuration from before the re-housing still sees those two as not applied: a hole left open for Benjamin. Each case runs on a copy of the app's wrangler
- * configuration, migrations and seeds in a folder of its own, with a database folder of its own
- * (`INVENTORY_LOCAL_STATE`), so the app's own `.wrangler` and `.dev.vars` are never touched. The flat database is
- * made as the commit before the re-housing made it: the same configuration without `migrations_pattern`, and each
- * folder's `migration.sql` as the flat file it was.
+ * `db migrate` with the real wrangler on a real local database (goals/drizzle, step 2). After it, the local ledger names
+ * each of the fourteen re-housed migrations both by its folder's path and by its old flat file, with one applied time,
+ * so the configuration from before the re-housing (flat files, all fourteen) and the one after (folders) both find
+ * nothing to apply: on a fresh database; on one wrangler made from all fourteen flat files; on one made from the flat
+ * files through 0012, where the last two are applied under their folders and then get their flat rows in the same run;
+ * on a half-done ledger; on one the earlier build of this step renamed to folder rows only; and on a second run of each,
+ * which adds and applies nothing. Each case runs on a copy of the app's wrangler configuration, migrations and seeds
+ * in a folder of its own, with a database folder of its own (`INVENTORY_LOCAL_STATE`), so the app's own `.wrangler`
+ * and `.dev.vars` are never touched. The flat database is made as the commit before the re-housing made it: the same
+ * configuration without `migrations_pattern`, and each folder's `migration.sql` as the flat file it was.
  *
  * @packageDocumentation
  */
@@ -269,23 +267,56 @@ const bothSeeNothing = Effect.fnUntraced(function* (input: {
   expect(A.map(listed, (stdout) => Str.includes("No migrations to apply")(stdout))).toEqual([true, true])
 })
 
+const flatPaths = A.map(rehousedFolders, flatName)
+
+/** A second `db migrate`: it adds and applies nothing, the ledger is unchanged, and both configurations see nothing. */
+const secondRunChangesNothing = Effect.fnUntraced(function* (input: {
+  readonly wrangler: string
+  readonly state: string
+  readonly now: AppShape
+  readonly flat: AppShape
+  readonly rows: ReadonlyArray<LedgerRow>
+}): Effect.fn.Return<void, never, Scope.Scope | NodeServices.NodeServices> {
+  const second = yield* migrated({ app: input.now, state: input.state })
+  expect(second.out).toEqual([appliedSentence(0), seededSentence])
+  expect(second.result).toEqual(Result.succeed(undefined))
+  const again = yield* ledger(wranglerOn({ app: input.now, wrangler: input.wrangler, state: input.state }))
+  expect(again).toEqual(input.rows)
+  yield* bothSeeNothing(input)
+})
+
+/** Each of the fourteen named both ways in `rows`, and each pair's two rows with one applied time. */
+const eachNamedBothWays = (rows: ReadonlyArray<LedgerRow>) => {
+  expect(A.length(rows)).toBe(28)
+  const appliedAt = (name: string) =>
+    A.map(
+      A.filter(rows, (row) => row.name === name),
+      (row) => row.applied_at
+    )
+  A.forEach(rehousedFolders, (folder) => {
+    expect(appliedAt(flatName(folder))).toHaveLength(1)
+    expect(appliedAt(folderName(folder))).toEqual(appliedAt(flatName(folder)))
+  })
+}
+
 describe("db migrate on a real local database", () => {
   it.live(
-    "applies the fourteen migrations from their folders on a fresh database, and nothing on a second run",
+    "applies the fourteen migrations from their folders on a fresh database and adds each one's flat row, so both " +
+      "configurations find nothing to apply; a second run changes nothing",
     Effect.fnUntraced(
       function* (): Effect.fn.Return<void, never, Scope.Scope | NodeServices.NodeServices> {
-        const { wrangler, state, now } = yield* started()
+        const { files, wrangler, state, now } = yield* started()
+        const flat = yield* appIn({ tree: flatTree({ files }), wrangler })
         const onNow = wranglerOn({ app: now, wrangler, state })
         const first = yield* migrated({ app: now, state })
-        expect(first.out).toEqual([appliedSentence(14), seededSentence, secretSentence])
+        expect(first.out).toEqual([appliedSentence(14), addedSentence(14), seededSentence, secretSentence])
         expect(first.result).toEqual(Result.succeed(undefined))
         const rows = yield* ledger(onNow)
-        expect(A.map(rows, (row) => row.name)).toEqual(folderPaths)
+        expect(A.map(rows, (row) => row.name)).toEqual([...folderPaths, ...flatPaths])
+        eachNamedBothWays(rows)
+        yield* bothSeeNothing({ wrangler, state, now, flat })
 
-        const second = yield* migrated({ app: now, state })
-        expect(second.out).toEqual([appliedSentence(0), seededSentence])
-        const again = yield* ledger(onNow)
-        expect(again).toEqual(rows)
+        yield* secondRunChangesNothing({ wrangler, state, now, flat, rows })
       },
       Effect.scoped,
       built(NodeServices.layer)
@@ -312,16 +343,12 @@ describe("db migrate on a real local database", () => {
         const after = yield* ledger(onNow)
         expect(A.take(after, 14)).toEqual(before)
         expect(A.map(A.drop(after, 14), (row) => row.name)).toEqual(folderPaths)
-        expect(A.map(A.drop(after, 14), (row) => row.applied_at)).toEqual(A.map(before, (row) => row.applied_at))
+        eachNamedBothWays(after)
         const kept = yield* queried(onNow)("SELECT identifier FROM verification WHERE id = 'kept'")
         expect(kept).toEqual([{ identifier: "made before" }])
         yield* bothSeeNothing({ wrangler, state, now, flat })
 
-        const second = yield* migrated({ app: now, state })
-        expect(second.out).toEqual([appliedSentence(0), seededSentence])
-        const again = yield* ledger(onNow)
-        expect(again).toEqual(after)
-        yield* bothSeeNothing({ wrangler, state, now, flat })
+        yield* secondRunChangesNothing({ wrangler, state, now, flat, rows: after })
       },
       Effect.scoped,
       built(NodeServices.layer)
@@ -330,7 +357,43 @@ describe("db migrate on a real local database", () => {
   )
 
   it.live(
-    "adds only the folder rows a half-done ledger lacks",
+    "on a flat ledger behind the fourteen, adds folder rows for the twelve applied, applies the last two under their " +
+      "folders and then adds their flat rows, so the ledger ends with 28 rows and both configurations find nothing",
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<void, never, Scope.Scope | NodeServices.NodeServices> {
+        const { files, wrangler, state, now } = yield* started()
+        const behind = yield* appIn({ tree: flatTree({ files, through: 12 }), wrangler })
+        const flat = yield* appIn({ tree: flatTree({ files }), wrangler })
+        yield* wranglerOn({ app: behind, wrangler, state })(["migrations", "apply"])
+
+        const first = yield* migrated({ app: now, state })
+        expect(first.out).toEqual([
+          addedSentence(12),
+          appliedSentence(2),
+          addedSentence(2),
+          seededSentence,
+          secretSentence
+        ])
+        expect(first.result).toEqual(Result.succeed(undefined))
+        const after = yield* ledger(wranglerOn({ app: now, wrangler, state }))
+        expect(A.map(after, (row) => row.name)).toEqual([
+          ...A.take(flatPaths, 12),
+          ...folderPaths,
+          ...A.drop(flatPaths, 12)
+        ])
+        eachNamedBothWays(after)
+        yield* bothSeeNothing({ wrangler, state, now, flat })
+
+        yield* secondRunChangesNothing({ wrangler, state, now, flat, rows: after })
+      },
+      Effect.scoped,
+      built(NodeServices.layer)
+    ),
+    240_000
+  )
+
+  it.live(
+    "adds only the twin rows a half-done ledger lacks",
     Effect.fnUntraced(
       function* (): Effect.fn.Return<void, never, Scope.Scope | NodeServices.NodeServices> {
         const { wrangler, state, now, flat, onFlat, onNow, before } = yield* flatDatabase()
@@ -352,10 +415,7 @@ describe("db migrate on a real local database", () => {
         expect(A.map(A.drop(after, 14), (row) => row.name)).toEqual(folderPaths)
         yield* bothSeeNothing({ wrangler, state, now, flat })
 
-        const second = yield* migrated({ app: now, state })
-        expect(second.out).toEqual([appliedSentence(0), seededSentence])
-        const again = yield* ledger(onNow)
-        expect(again).toEqual(after)
+        yield* secondRunChangesNothing({ wrangler, state, now, flat, rows: after })
       },
       Effect.scoped,
       built(NodeServices.layer)
@@ -364,51 +424,26 @@ describe("db migrate on a real local database", () => {
   )
 
   it.live(
-    "on a flat ledger behind the fourteen, adds folder rows for the applied ones only and applies the rest under " +
-      "their folders alone, so the configuration from before the re-housing would run those again (open: Benjamin's)",
+    "on a ledger the earlier build of this step renamed to folder rows only, adds each one's flat row with its " +
+      "applied time and applies nothing, so both configurations find nothing to apply",
     Effect.fnUntraced(
       function* (): Effect.fn.Return<void, never, Scope.Scope | NodeServices.NodeServices> {
-        const { files, wrangler, state, now } = yield* started()
-        const behind = yield* appIn({ tree: flatTree({ files, through: 12 }), wrangler })
-        const flat = yield* appIn({ tree: flatTree({ files }), wrangler })
-        yield* wranglerOn({ app: behind, wrangler, state })(["migrations", "apply"])
-
-        const first = yield* migrated({ app: now, state })
-        expect(first.out).toEqual([addedSentence(12), appliedSentence(2), seededSentence, secretSentence])
-        expect(first.result).toEqual(Result.succeed(undefined))
-        const after = yield* ledger(wranglerOn({ app: now, wrangler, state }))
-        expect(A.map(after, (row) => row.name)).toEqual([
-          ...A.map(A.take(rehousedFolders, 12), flatName),
-          ...folderPaths
-        ])
-
-        const listed = yield* wranglerOn({ app: flat, wrangler, state })(["migrations", "list"])
-        expect(Str.includes("No migrations to apply")(listed)).toBe(false)
-        expect(A.filter(rehousedFolders, (folder) => Str.includes(flatName(folder))(listed))).toEqual(
-          A.drop(rehousedFolders, 12)
-        )
-      },
-      Effect.scoped,
-      built(NodeServices.layer)
-    ),
-    240_000
-  )
-
-  it.live(
-    "adds nothing to a ledger the earlier build of this step renamed, and applies nothing",
-    Effect.fnUntraced(
-      function* (): Effect.fn.Return<void, never, Scope.Scope | NodeServices.NodeServices> {
-        const { state, now, onFlat, onNow, before } = yield* flatDatabase()
+        const { wrangler, state, now, flat, onFlat, onNow, before } = yield* flatDatabase()
         yield* onFlat(["execute", "--command", earlierRename])
         const renamed = yield* ledger(onNow)
         expect(A.map(renamed, (row) => row.id)).toEqual(A.map(before, (row) => row.id))
         expect(A.map(renamed, (row) => row.name)).toEqual(folderPaths)
 
         const first = yield* migrated({ app: now, state })
-        expect(first.out).toEqual([appliedSentence(0), seededSentence, secretSentence])
+        expect(first.out).toEqual([addedSentence(14), appliedSentence(0), seededSentence, secretSentence])
         expect(first.result).toEqual(Result.succeed(undefined))
         const after = yield* ledger(onNow)
-        expect(after).toEqual(renamed)
+        expect(A.take(after, 14)).toEqual(renamed)
+        expect(A.map(A.drop(after, 14), (row) => row.name)).toEqual(flatPaths)
+        eachNamedBothWays(after)
+        yield* bothSeeNothing({ wrangler, state, now, flat })
+
+        yield* secondRunChangesNothing({ wrangler, state, now, flat, rows: after })
       },
       Effect.scoped,
       built(NodeServices.layer)

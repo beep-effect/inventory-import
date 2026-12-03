@@ -17,8 +17,8 @@
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations",
       // One folder a migration, drizzle-kit's layout: <14 digits>_<name>/migration.sql. wrangler's ledger names each by
-      // its path under migrations/; `db migrate` adds a folder row beside each row of a ledger made before the folders
-      // (cli/src/commands/Db).
+      // its path under migrations/; `db migrate` records each of the fourteen re-housed ones under both its folder and
+      // its old flat name, so a checkout from before the folders finds each applied too (cli/src/commands/Db).
       "migrations_pattern": "migrations/*/migration.sql"
     }
   ],

@@ -12,7 +12,7 @@ My rules, 2026-12-03. The work is [goals/drizzle](../../goals/drizzle/PLAN.md); 
 [the scout](../../goals/drizzle/history/2026-12-03-scout.md).
 
 **Most of this is not built yet.** Today the pins exist (TB-1, held in part), the fourteen migrations are re-housed
-into drizzle-kit's folders and `db migrate` adds a local ledger's rows for them beside the flat ones (TB-13, step 2),
+into drizzle-kit's folders and `db migrate` makes a local ledger name each both by its folder and by its flat file (TB-13, step 2),
 and nothing else: no package depends on Drizzle, no `*.table.ts` exists, and Better Auth still runs on its Kysely
 dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
@@ -166,24 +166,24 @@ The fourteen migrations move byte for byte into `<timestamp>_<old name>/migratio
 one commit, so Alchemy's hash of each is unchanged and nothing runs again; the baseline `snapshot.json` sits in the
 fourteenth folder
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-fourteen-migrations-are-rehoused-byte-for-byte.md)).
-Before it applies anything, `db migrate` adds to a local `d1_migrations` ledger a row under each new path beside the
-flat row it finds, with that row's applied time, and renames nothing, so local data is kept. For a ledger migrated
-through all fourteen flat files before the re-housing, a checkout from before it still finds each applied under its
-flat name: wrangler passes over a row that names no file. A migration applied under its folder only (on a fresh
-ledger, on one the earlier build renamed, or one a ledger behind the fourteen had not reached) has no flat row, and
-that checkout runs it again; that case is open. One statement adds them all or none; a half-done ledger is
-completed, and a second run adds nothing
-([decision](../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones.md)).
+Before it applies anything and again after, `db migrate` makes a local `d1_migrations` ledger name each of the
+fourteen both ways: a row under either the flat name or the folder path gets its missing twin, with that row's applied
+time, and nothing is renamed, so local data is kept. wrangler passes over a row that names no file, so a checkout from
+before the re-housing (flat files) and one after (folders) both find each applied, on every ledger `db migrate` has run
+on: fresh, flat through the fourteen or behind them, half-done, or renamed to folder rows by the earlier build. Each
+run is one statement, all of it or none; a half-done ledger is completed, and a second run adds nothing
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row.md)).
+A ledger written by wrangler alone after the re-housing lacks the flat rows until the next `db migrate`.
 
 Check: built in step 2. `apps/inventory/test/stack/MigrationsRehoused.slow.test.ts` reads each folder's hash with
 the installed `@alchemy.run/sql` and finds the flat file's, then migrates a database from the flat folder as
 `v0.7.0` held it (0001 to 0008) and as the commit before the re-housing did (0001 to 0014), then from the folders:
 each applied row keeps its id, hash and time under its folder's name, nothing runs twice, and a second run changes
 nothing. `apps/inventory/cli/test/MigrateLedger.slow.test.ts` runs `db migrate` with the real wrangler on a fresh
-database, on one wrangler made from the flat files (after it, the configuration from before the re-housing and the one
-after both find nothing to apply), on a half-done ledger, on one the earlier build of step 2 renamed, on a flat
-ledger behind the fourteen (the open case: the last two are applied under their folders only, and the configuration
-from before still lists them), and a second time.
+database, on one wrangler made from all fourteen flat files, on one made from the flat files through 0012 (it ends
+with 28 rows), on a half-done ledger and on one the earlier build of step 2 renamed, and a second time on each: after
+every run the configuration from before the re-housing, with all fourteen flat files, and the one after both find
+nothing to apply.
 
 ### TB-14. A rebuild is written by hand, on migration 0008's pattern
 
