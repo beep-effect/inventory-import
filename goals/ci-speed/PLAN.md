@@ -26,8 +26,11 @@ the exploration's [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS
 | 10 | One variable for property run counts in `vitest.shared.ts`, in each task's `env`; 500 for `WaitedRows.property` on a pull request, today's counts in the nightly | about 30 s | step 6 | done [notes](history/2026-11-29-status-notes.md) |
 | 11 | Drop `tsc -b` from the app's build if `check` covers it; the CLI's at-scale tests to its slow project; `docs/standards/engineering.md` and CLAUDE.md say what CI now carries; ten runs after, beside the baseline | under a minute together | the rest | done [notes](history/2026-11-29-status-notes.md) |
 | 12 | Run the root laws faster: `check laws` starts about 50 commands one after another, 109 s on a documents-only pull request (#204, run 46305908929), the longest about 9 s | about a minute of `rest` on every pull request, if they run side by side | nothing | done ["Step 12"](#step-12-the-laws-on-a-runner-of-their-own) |
-| 13 | The proofs back under 7.5 minutes with nothing replayed: the slowest model part takes 520 to 779 s on the runs of 2026-11-29, and `@inventory/catalog-domain#prove` alone 485 to 751 s, against 207 to 344 s for `catalog-model#prove` in "Ten runs after" | the 4 to 5 minutes the proofs now add over the check | nothing: Benjamin chose a whole-number `belowSize` ([decision](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-13-how-the-proofs-get-back-under-the-limit.md)) | doing [implemented, hosted timing pending](#the-fix-belowsize) |
+| 13 | The proofs back under 7.5 minutes with nothing replayed: the slowest model part takes 520 to 779 s on the runs of 2026-11-29, and `@inventory/catalog-domain#prove` alone 485 to 751 s, against 207 to 344 s for `catalog-model#prove` in "Ten runs after" | the 4 to 5 minutes the proofs now add over the check | nothing: Benjamin chose a whole-number `belowSize` ([decision](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-13-how-the-proofs-get-back-under-the-limit.md)) | done [seen on CI](#seen-on-ci-2026-12-03) |
 | 14 | Two boxes from the experiments, written as they ask: the build artifact's file list with a `.dev.vars` present (step 7 gives counts), and each seed's failing output (step 4 gives a line a seed) | nothing; two acceptance lines | nothing | done ["Step 14"](#step-14-the-two-boxes) |
+| 15 | Two test workers in the slow job: the app's slow tests ran their 44 files one after another (602 s of tests in a 676 s task, run 47050687871) on one core of four | about 5 of the slow job's 13 to 17 minutes | nothing | doing ["Step 15"](#step-15-the-slow-tests-on-two-workers) |
+| 16 | The fold's three long properties in files of their own, so they run side by side: one file, three properties of 265 to 330 s each in series (928 s, run 47050687871) | about 10 minutes of the fold job, on a change to the catalog's model | nothing | todo |
+| 17 | The search of the catalog's model (`Catalog.verify.test.ts`, one test, 746 s in run 47050687871): it cannot be split without changing what it searches | up to 10 minutes on a change to the catalog's model | Benjamin: "Needs Benjamin" in the hand-back of 2026-12-03 | todo |
 
 Steps 1 to 8 and 10 wait on nothing of Benjamin's. Every estimate is capped by the other job: steps 2 and 3 reach their
 figures together, not apart.
@@ -35,14 +38,60 @@ figures together, not apart.
 ## Blocker
 
 None of Benjamin's since 2026-11-29: step 9 moved to [ci-cache](../ci-cache/SPEC.md) by
-[his decision](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-9-moves-to-a-goal-of-its-own.md), and ci-speed closes on the rest. The rest is not met yet: the median pull-request run is
-617 s against the 420 s of the acceptance, and the proofs set it ("Seen on CI, 2026-11-29"). Steps 12 to 14 are the
-agent's.
+[his decision](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-9-moves-to-a-goal-of-its-own.md), and ci-speed closes on the rest. The rest is not met: step 13 brought the
+proofs' own task down to 35 s, but on 2026-12-03 the median pull-request run is 937 s against the 420 s of the
+acceptance, set by the slow job, the fold and the search ("Seen on CI, 2026-12-03"). Steps 15 and 16 are the
+agent's; step 17 is Benjamin's to decide.
 
 What follows is how step 9 stood when it moved. Step 9 is built and cannot be seen working until its tokens are in 1Password and the GitHub stack is deployed: "By
 hand" 2 and 3 below, each Benjamin's. As of 2026-11-27, 03:34 UTC: the team exists on the Worker (step 1 done), and
 the repository has no `TURBO_CACHE_API` variable, no read-token secret and no `turbo-cache-write` environment, so
 every run still uses turbo's local cache only.
+
+## Seen on CI, 2026-12-03
+
+Read from GitHub Actions on 2026-12-03 (`gh run list`, `gh run view --json jobs` and the `turbo-runs-*` artifacts),
+over the 40 latest green pull-request runs, 46801051814 to 47050687871 (2026-12-02 03:14 to 2026-12-03 06:31 UTC),
+all after step 13 merged (#308, f84b120f, 2026-11-30 05:06 UTC). Nothing was replayed in any of them: the repository
+still has no shared cache ([ci-cache](../ci-cache/PLAN.md), steps 2 and 3). A job of 20 to 40 s is a job whose work
+the change did not reach ("What the change is" said `run=false`).
+
+### Step 13: the proofs' own task
+
+Done. "The model's proofs" ran its work in 12 of the 40 runs and took 60 to 83 s each time, against 485 to 751 s for
+`@inventory/catalog-domain#prove` alone before the fix. In run 47050687871 turbo timed `@inventory/catalog-domain#prove`
+at 35 s and `@inventory/usage-domain#prove` at 4 s. Sampled further back, the job took 46 to 86 s in every pull
+request's run since 2026-11-30 09:32 that ran it (46391552218 on).
+
+### The acceptance boxes
+
+Not ticked, either of them:
+
+- The proofs in at most 7.5 minutes with nothing replayed. The box counts the three model parts, which start at once,
+  and the slowest now is not the proofs. "The model against the review region, and a sample of its mutants" ran its
+  work in 23 of the 40 runs and took 454 to 1,007 s (median 717); "The search of the model" ran in 13 and took 314 to
+  827 s (median 637).
+  In run 47050687871: 1,006 s and 779 s, against 60 s for the proofs.
+- Median pull-request run at most 420 s. The ten latest green runs took 1,012, 862, 226, 327, 238, 1,012, 1,070,
+  327, 1,032 and 1,081 s from the first job's start to the last job's end (47050687871, 47049271477, 47047600245,
+  47038113667, 46848416353, 46844888785, 46843916863, 46842488671, 46838260130, 46837748109): a median of 937 s, and
+  1,022 s without the four documents-only runs. Over all 40 the median is 972 s. It was 617 s on 2026-11-29.
+
+### What sets the run now
+
+Three jobs, each its own cause. The proofs set none of it.
+
+| Job | 40 runs | Its long task (run 47050687871) | Why |
+| --- | --- | --- | --- |
+| Slow tests and the data grid | 729 to 1,197 s in the 35 that ran it (median 964) | `@inventory/app#test:slow`, 676 s (854 s in 46837748109) | 44 files on one worker: their times add up to 602 s, 89% of the task. `VITEST_MAX_WORKERS: 1` in the job, and turbo's second slot is idle once `@beep/repo-cli#test:slow` ends (101 s). The two longest files are `Stack.slow.test.ts` (165 s) and `WriteLimits.slow.test.ts` (152 s). On 2026-11-27 (run 45919308058) the same task held 23 files, 206 s of tests, 245 s in all |
+| The model against the review region, and a sample of its mutants | 454 to 1,007 s in 23 (median 717) | `@inventory/catalog-web#fold`, 928 s; `@inventory/catalog-domain#mutants:sample` 266 s beside it | one file, `ReviewModelFold.fold.test.ts`, whose three seeded properties take 330, 266 and 265 s one after another (Vitest runs a file's tests in order); its fourth, 63 s. The job's other runner cores wait |
+| The search of the model | 314 to 827 s in 13 (median 637) | `@inventory/catalog-domain#verify`, 749 s; `@inventory/usage-domain#verify` 148 s beside it | one test, `Catalog.verify.test.ts`: every proof again, then every sequence of up to three commands and 200 longer walks. It took 172 to 322 s up to 2026-11-29, 380 to 543 s from #226 (46329288507 on), and 469 to 827 s since 2026-12-01; step 13's fix did not bring it back, so the time is in the search, which grows with the model's commands |
+
+`rest` took 326 to 545 s in the 35 that ran it (median 397) and is next once these three are shorter. The laws took 203 to 729 s, and set
+the length of the four documents-only runs.
+
+What each gets: step 15 gives the slow job two workers; step 16 splits the fold's file. The search cannot be split
+without changing what it searches, so step 17 is Benjamin's.
 
 ## Seen on CI, 2026-11-29
 
