@@ -116,8 +116,9 @@ export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalSta
  *   its stack. Set, it opens the seeded test accounts, the password written in the repository is refused for every
  *   account, and the sign-in page offers no test account in one click. The repository's own password is refused
  *   here. Unset on a developer's machine and in production.
- * - `SIGN_UP`: who may make an account. `open`, `closed`, or the emails that may, separated by commas. Default:
- *   closed in a production build, open in development. A value that is not `open` never opens it.
+ * - `SIGN_UP`: who may make an account. `open` or `closed` alone, or the emails that may, separated by commas or
+ *   spaces. Default: closed in a production build, open in development. Any other word makes the Worker refuse its
+ *   settings, and every sign-in fails.
  *
  * @category settings
  */

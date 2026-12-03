@@ -84,7 +84,7 @@ are in `.dev.vars.example`.
 | `PWNED_PASSWORD_CHECK` | on in production, off in development | Refuses a new password found in known breaches (Have I Been Pwned). Fails closed: a sign-up is refused while the service cannot be reached |
 | `TEST_ACCOUNTS` | on in development, off in production | Offers the seeded test accounts in one click; only accounts the database holds are offered |
 | `TEST_ACCOUNT_PASSWORD` | unset | Secret. A deployed test or preview stage's own password for its test accounts, minted by its stack. Set, it opens them, the password written in the repository is refused for every account, and no test account is offered in one click (`packages/access/domain/src/Session/StagePassword.rules.ts`) |
-| `SIGN_UP` | closed in production, open in development | Who may make an account: `open`, `closed`, or the emails that may, separated by commas. Closed, the sign-in page offers no sign-up and `POST /api/auth/sign-up/email` answers 403 for anyone not named. The person named signs up and is the admin of the organization they create (decision "infra I8"; `packages/access/domain/src/Session/SignUp.rules.ts`) |
+| `SIGN_UP` | closed in production, open in development | Who may make an account: `open` or `closed` alone, or the emails that may, separated by commas or spaces. Any other word, an entry that is not an email included, is refused: a deploy stops, naming the entry by its position, and a Worker given one refuses its settings, so every sign-in fails. Closed, the sign-in page offers no sign-up and `POST /api/auth/sign-up/email` answers 403 for anyone not named. The person named signs up and is the admin of the organization they create (decision "infra I8"; `packages/access/domain/src/Session/SignUp.rules.ts`) |
 
 ## Security settings
 

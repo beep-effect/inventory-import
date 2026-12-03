@@ -61,9 +61,10 @@ OPENROUTER_API_KEY=
 # (packages/infra/src/Inventory.stack.ts). Set, it opens the test accounts, local-test-password is refused for every
 # account, and the page offers no test account in one click. Leave it unset here.
 # TEST_ACCOUNT_PASSWORD=
-# Who may make an account: open, closed, or the emails that may, separated by commas. Default: closed in a production
-# build, open in development. A value that is not exactly `open` never opens it. The person whose email is named signs
-# up and is the admin of the organization they create; nobody else can make an account.
+# Who may make an account: open or closed alone, or the emails that may, separated by commas or spaces. Default: closed
+# in a production build, open in development. Any other word makes the Worker refuse its settings, and every sign-in
+# fails. The person whose email is named signs up and is the admin of the organization they create; nobody else can
+# make an account.
 # SIGN_UP=you@example.com
 # --- Developer tools ----------------------------------------------------------------------------------------------
 

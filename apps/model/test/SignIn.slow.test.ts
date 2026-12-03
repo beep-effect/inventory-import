@@ -54,6 +54,10 @@ layer(modelAuth({ BETTER_AUTH_SECURE_COOKIES: "false" }), { buildPerTest: true }
           const session = yield* read
           const again = yield* read
           expect(again).toEqual(session)
+          // toEqual passes on any two Redacted values; the email is compared opened.
+          expect(O.map(again, (read) => Redacted.value(read.email))).toEqual(
+            O.map(session, (read) => Redacted.value(read.email))
+          )
           const acquired = yield* Ref.get(store.acquired)
           expect(acquired).toBe(1)
           const released = yield* Ref.get(store.released)
@@ -78,6 +82,9 @@ layer(modelAuth({ BETTER_AUTH_SECURE_COOKIES: "false" }), { buildPerTest: true }
         )
         const second = yield* read.pipe(Effect.scoped)
         expect(second).toEqual(first)
+        expect(O.map(second, (read) => Redacted.value(read.email))).toEqual(
+          O.map(first, (read) => Redacted.value(read.email))
+        )
         const acquiredAfterSecond = yield* Ref.get(store.acquired)
         expect(acquiredAfterSecond).toBe(2)
         const releasedAfterSecond = yield* Ref.get(store.released)

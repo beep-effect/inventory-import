@@ -236,7 +236,7 @@ describe("signed in last time, kept under signed-in in the storage every tab sha
         Effect.scoped
       )
       expect(noOrganization.status).toBe("no-organization")
-      assertSome(noOrganization.email, email)
+      assertEquals(noOrganization.email, O.some(email))
       assertNone(noOrganization.actor)
       expect(shared).toEqual({ "signed-in": "yes" })
       const signedOut = yield* askedOnce({ answer: nobody, heard: false }).pipe(

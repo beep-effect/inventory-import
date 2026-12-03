@@ -7,6 +7,16 @@ from: goals/redacted-audit
 
 # Step 3, 2026-12-03
 
+## Asked and answered
+
+Benjamin answered four questions by dialog before the step was built, each the recommendation:
+
+- [Sign-up refuses an email the kit refuses, even when open](../../../explorations/ideal-architecture/decisions/2026-12-03-sign-up-refuses-an-email-the-kit-refuses-even-when-open.md).
+- [The accepted stored-email risk reaches the People list](../../../explorations/ideal-architecture/decisions/2026-12-03-the-accepted-email-risk-reaches-the-people-list.md),
+  and stays accepted.
+- [The add-person sentence names the email, as a listed opening](../../../explorations/ideal-architecture/decisions/2026-12-03-the-add-person-sentence-names-the-email-as-a-listed-opening.md).
+- [A sign-up list holds only emails, or a lone open or closed](../../../explorations/ideal-architecture/decisions/2026-12-03-a-sign-up-list-holds-only-emails-or-one-open-or-closed.md).
+
 ## What was built
 
 `AccountEmail`, `SignUpEmail` and `EmailToFind` are now names over the kit's `Email` (`@beep/schema/Email`:
@@ -21,8 +31,8 @@ app's `AuthSession`. The in-memory twin lost its separate `emailKey`: the email 
 `Equal.equals`.
 
 The wire, the D1 columns and the OpenAPI document are unchanged. `AccessOpenApi.test.ts` pins the two email
-components and every field named `email`; it was written from the document before the change (commit f0cf7be25,
-15 tests) and passes unchanged after it.
+components and every field named `email`; it was written from the document before the change (its own commit, "test(access): pin
+the API document's email components and fields", 15 tests) and passes unchanged after it.
 
 ## The openings
 
@@ -65,7 +75,8 @@ Worker's `SignUpSetting` (`packages/access/domain/src/Session/values/SignUpSetti
 and refuses the same lists: every word but a lone `open` or `closed` decodes as a `SignUpEmail`. Before, a mistyped
 setting (`opne`, `true`, `open,open`) closed sign-up; now the Worker refuses it, as the deploy does, so it never
 ships. The sign-up hook decodes Better Auth's email by the kit's rule whatever SIGN_UP says, and refuses one it
-does not read with "Email was not accepted. Check it and try again." (commit 4e173706f for the deploy side.)
+does not read with "Email was not accepted. Check it and try again." (The deploy side is its own commit, "feat(infra): stop a deploy whose SIGN_UP has an entry that is not an
+email".)
 
 ## What was checked
 
@@ -86,7 +97,7 @@ does not read with "Email was not accepted. Check it and try again." (commit 4e1
   tests stop on.
 - Each package's `check` (type-check) and its tests, run alone: access contract 82, domain 86, host 86 (slow
   included), web 230, driver 95 (slow included), model app's sign-in slow test 5, inventory app's People slow test 1.
-- `bun run check:changed` before each commit. Before the email commit (2601ddaf2): 173 of 174 tasks passed; the
+- `bun run check:changed` before each commit. Before the email commit ("feat(access): hold every email Redacted"): 173 of 174 tasks passed; the
   one that failed was `@beep/repo-cli`'s tests, on `Startup`, `DeployWorkflow` and `SchemaIdiomsCommand`, which are
   sensitive to load on this guest and passed when run alone (3 files, 16 tests). The first run had also caught six
   law breaks in the new tests (an `Equal` alias, a named struct, an `Effect.gen` test body, an added
@@ -114,3 +125,17 @@ does not read with "Email was not accepted. Check it and try again." (commit 4e1
 - Not in the ledger: the vendor check called the drift test that `encoded:write` generates in `@beep/schema`
   (`test/Encoded.types.test.ts`) a stray file once `Words` gave the package a written-out `Encoded`. The check now
   names that one generated file as no stray, with a test.
+
+## The review
+
+A reviewer who wrote none of it read the branch against the task, the decisions and the traps. It found no email
+opened outside the listed places, no `===`, `String()` or template use of an email, no `reportInput`, and no kept
+browser value holding an email. It found four defects, each fixed on the branch:
+
+- A staging list with a stray entry sent the person to production's 1Password field; the stack never writes staging's
+  `SIGN_UP`. The sentence now sends any stage but production to its own GitHub environment's secret, with a test.
+- `.dev.vars.example`, `Auth.config.ts` and `docs/auth.md` still said a value other than `open` keeps sign-up closed.
+  They now say any other word makes the Worker refuse its settings, so every sign-in fails.
+- Two assertions still compared emails vacuously: `assertSome` in `Session.storedKeys.test.ts` (now `assertEquals`)
+  and the model Worker's two `toEqual` on whole sessions (the email is now also compared opened).
+- This file named commits by hashes a rebase had changed; it names them by subject now.

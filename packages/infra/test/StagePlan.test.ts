@@ -372,6 +372,16 @@ describe("the plan of a stage", () => {
         )
       })
 
+      it("sends production to its 1Password field, and any other stage to its own GitHub environment's secret", () => {
+        const production = signUpListFor({ stage: "prod", given: Redacted.make("dana") })
+        assertFailure(production, UnreadableSignUpList.make({ stage: "prod", variable: "SIGN_UP", position: 1 }))
+        expect(production.failure.message).toContain("1Password")
+        const staging = signUpListFor({ stage: "staging", given: Redacted.make("dana") })
+        assertFailure(staging, UnreadableSignUpList.make({ stage: "staging", variable: "SIGN_UP", position: 1 }))
+        expect(staging.failure.message).toContain('Correct the SIGN_UP secret of the "staging" environment in GitHub')
+        expect(staging.failure.message).not.toContain("1Password")
+      })
+
       it("finds no stray entry in a list the site's Worker reads, and the first one in a list it refuses", () => {
         assertNone(strayEntryOf(["owner@example.test", "second@example.test"]))
         assertNone(strayEntryOf(["closed"]))

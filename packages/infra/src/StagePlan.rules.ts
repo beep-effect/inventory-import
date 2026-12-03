@@ -352,14 +352,19 @@ export class UnreadableSignUpList extends S.TaggedError<UnreadableSignUpList, { 
     description: "A sign-up list with an entry that is not an email"
   })
 ) {
-  /** Which entry is wrong, by its position, and where the list is written. */
+  /** Which entry is wrong, by its position, and where that stage's list is written. */
   override get message(): string {
-    const whose = S.is(ProductionStageName)(this.stage) ? "Production's" : `Stage "${this.stage}"'s`
+    const production = S.is(ProductionStageName)(this.stage)
+    const whose = production ? "Production's" : `Stage "${this.stage}"'s`
+    // Production's list comes from 1Password through the repository's stack; any other stage's is its GitHub
+    // environment's own secret, which the stack never writes.
+    const correct = production
+      ? `Correct the 1Password field that ${this.variable}'s reference names in packages/infra/env/op.env.local, and ` +
+        `deploy the repository's stack again (bun run beep infra setup --staging).`
+      : `Correct the ${this.variable} secret of the "${this.stage}" environment in GitHub, and deploy again.`
     return (
       `${whose} sign-up list has an entry that is not an email: entry ${this.position} of ${this.variable}. ` +
-      `Each entry is an email, separated by commas or spaces, or the whole list is open or closed alone. Correct ` +
-      `the 1Password field that ${this.variable}'s reference names in packages/infra/env/op.env.local, and deploy ` +
-      `the repository's stack again (bun run beep infra setup --staging).`
+      `Each entry is an email, separated by commas or spaces, or the whole list is open or closed alone. ${correct}`
     )
   }
 }
