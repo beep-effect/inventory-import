@@ -48,6 +48,7 @@ import {
   agreementOf,
   isOffered
 } from "./Decisions.schema.ts"
+import { freeze, freezeSentence } from "./Freeze.check.ts"
 import { linkedOf, stateOf } from "./Supersession.rules.ts"
 
 /**
@@ -70,9 +71,9 @@ export const listDecisions = Effect.fn("Decisions.list")(function* (
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
   const repo = yield* Repo
   const wanted = A.map(packets, (packet) => `${packet}/decisions`)
-  const { files: found, irregular } = yield* inventory(
-    A.isReadonlyArrayEmpty(packets) ? undefined : A.map(packets, decisionsFolderOf)
-  )
+  const { files: found, irregular } = yield* inventory({
+    wanted: A.isReadonlyArrayEmpty(packets) ? undefined : A.map(packets, decisionsFolderOf)
+  })
   const skipped = A.map(irregular, (path) => `Skipped ${irregularSentence(path)}`)
   const files = A.filter(
     found,
@@ -142,7 +143,9 @@ const choiceFiles = Effect.fn("Decisions.choiceFiles")(function* (packets: Reado
   Repo | FileSystem.FileSystem
 > {
   const repo = yield* Repo
-  const { files, irregular } = yield* inventory(A.isReadonlyArrayEmpty(packets) ? undefined : wantedFolders(packets))
+  const { files, irregular } = yield* inventory({
+    wanted: A.isReadonlyArrayEmpty(packets) ? undefined : wantedFolders(packets)
+  })
   const read = yield* Effect.forEach(
     A.filter(files, isDecisionFile),
     (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => ({ file, text })),
@@ -157,6 +160,12 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
   const { files, irregular } = yield* choiceFiles([])
   const linked = linkedOf(files)
+  const witnesses = A.map(
+    A.filter(linked, (one) => R.has(one.fields, "confirms")),
+    (one) => one.file
+  )
+  const findings = A.isReadonlyArrayEmpty(witnesses) ? [] : yield* freeze(witnesses)
+  const refused = A.filter(findings, (finding) => "file" in finding)
   const { byTarget } = confirmations(linked)
   const wanted = wantedFolders(packets)
   const unconfirmed = A.empty<string>()
@@ -170,7 +179,10 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
       (A.isReadonlyArrayNonEmpty(packets) && !A.contains(wanted, folderOf(one.file)))
     )
       continue
-    const edges = O.getOrElse(R.get(byTarget, one.file), () => [])
+    const edges = A.filter(
+      O.getOrElse(R.get(byTarget, one.file), () => []),
+      (edge) => !A.some(refused, (finding) => finding.file === edge.by)
+    )
     const active = A.filter(edges, (edge) => !edge.superseded)
     const superseded = A.filter(edges, (edge) => edge.superseded)
     const by = A.map(active, (edge) => edge.by)
@@ -204,6 +216,7 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
   }
   return A.flatten([
     A.map(irregular, (path) => `Skipped ${irregularSentence(path)}`),
+    A.map(refused, (finding) => `Skipped confirmation: ${freezeSentence(finding).text}`),
     [`Unconfirmed delegated choices (${unconfirmed.length}):`],
     unconfirmed,
     [`Confirmed delegated choices (${confirmed.length}):`],

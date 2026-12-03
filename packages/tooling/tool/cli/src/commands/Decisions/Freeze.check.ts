@@ -58,7 +58,7 @@ const instead = (input: { readonly file: string; readonly base: string }): strin
     `        - "${idOf(file)}"\n` +
     `        - "${idOf(file)}#<the part, in your words>"\n` +
     "    then run `bun run beep decisions supersede <new file>`, which marks this one. In a frozen decision a link's target\n" +
-    "    may be repaired, a new key outside the who-chose fields may be added and governs: may follow the code; nothing else changes."
+    "    may be repaired, a new key declared by the Decision schema outside the five who-chose fields and confirms: may be added and governs: may follow the code; nothing else changes."
   )
 }
 
@@ -303,16 +303,17 @@ export const decisionAgainstMain = (input: {
  *
  * @category rules
  */
-export const freeze = Effect.fn("Decisions.freeze")(function* (): Effect.fn.Return<
-  ReadonlyArray<FreezeFinding>,
-  RepoError,
-  Repo
-> {
+export const freeze = Effect.fn("Decisions.freeze")(function* (
+  selected?: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<FreezeFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const found = yield* againstMain()
   if (MainBase.guards.Uncompared(found)) return [FreezeFinding.cases.Uncompared.make({ problem: found.problem })]
   if (MainBase.guards.NotCompared(found)) return [FreezeFinding.cases.NotCompared.make({ why: found.why })]
-  const files = A.sort(A.filter(found.changed, isDecisionFile), Order.String)
+  const files = A.sort(
+    A.filter(found.changed, (file) => isDecisionFile(file) && (selected === undefined || A.contains(selected, file))),
+    Order.String
+  )
   const read = yield* Effect.forEach(
     files,
     Effect.fnUntraced(function* (file: string): Effect.fn.Return<O.Option<ReadonlyArray<FreezeFinding>>, RepoError> {

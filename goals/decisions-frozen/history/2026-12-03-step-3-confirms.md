@@ -143,3 +143,19 @@ and the union, and the generation test covers the optional field.
 Both command outputs still match the listings above. Independent multiline `rg` searches returned
 45, 2, 2, 1 and 5 files for the five spellings in table order (55 total), and 19, 1, 0, 1 and 0 in
 ideal architecture (21 total). Neither scope contained a structured delegated choice or confirmation.
+
+## Round 2 review fixes
+
+The merged tree held 689 dated Decision documents and zero Decision documents elsewhere in the corpus.
+The decisions check now refuses a misplaced Decision at its type line and shows a dated destination.
+The check and list use the corpus's Git inventory. It includes tracked files and untracked files that
+Git does not ignore, and drops tracked files deleted from disk. A local ignored file can neither
+resolve a confirmation nor serve as its witness. The standalone report also prints and skips a witness
+that the freeze refuses.
+
+The regression fixtures cover misplaced confirmations naming missing and existing targets, ignored
+targets and witnesses, two active witnesses for one choice, and an unresolved target on a superseded
+witness. The SPEC, help and freeze repair specify that a newly added key must be declared by Decision,
+with the five who-chose keys and confirms excluded. The two command listings above still match in full.
+Independent multiline searches across 689 dated files and 219 ideal-architecture files returned the
+five counts in the table above.

@@ -784,6 +784,7 @@ export const DecisionsFinding = S.TaggedUnion({
   FrozenMissing: { file: fileKey },
   NewLog: { file: fileKey },
   IrregularPath: { file: fileKey },
+  Misplaced: { file: fileKey, line: lineKey },
   Misnamed: { file: fileKey },
   Unreadable: {
     file: fileKey,
@@ -848,6 +849,14 @@ export type DecisionsFinding = typeof DecisionsFinding.Type
  * @category models
  */
 export declare namespace DecisionsFinding {
+  export type Misplaced = Extract<DecisionsFinding, { readonly _tag: "Misplaced" }>
+  export namespace Misplaced {
+    export interface Encoded {
+      readonly _tag: "Misplaced"
+      readonly file: string
+      readonly line: number
+    }
+  }
   export type IrregularPath = Extract<DecisionsFinding, { readonly _tag: "IrregularPath" }>
   export namespace IrregularPath {
     export interface Encoded {
@@ -868,6 +877,7 @@ export declare namespace DecisionsFinding {
     | { readonly _tag: "FrozenChanged"; readonly file: string }
     | { readonly _tag: "FrozenMissing"; readonly file: string }
     | { readonly _tag: "NewLog"; readonly file: string }
+    | Misplaced.Encoded
     | IrregularPath.Encoded
     | { readonly _tag: "Misnamed"; readonly file: string }
     | { readonly _tag: "Unreadable"; readonly file: string; readonly field: string }
@@ -1340,7 +1350,7 @@ export declare namespace Frozen {
  * @category schemas
  */
 export const DecisionFile = S.String.check(
-  S.isPattern(/(^|\/)decisions\/(?!index\.md$)[^/]+\.md$/, {
+  S.isPattern(/^(?:(?:explorations|goals)\/[^/]+\/)?decisions\/(?!index\.md$)[^/]+\.md$/, {
     expected: "a file of a decisions/ folder, not its index.md"
   })
 ).pipe($I.annoteSchema("DecisionFile", { description: "A decision's file of a `decisions/` folder, from the root" }))

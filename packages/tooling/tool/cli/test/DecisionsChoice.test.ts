@@ -31,7 +31,7 @@ import { supersedeDecisions } from "../src/commands/Decisions/Supersede.task.ts"
 import { frontmatterOf } from "../src/commands/Docs/Corpus.rules.ts"
 import { Frontmatter } from "../src/commands/Docs/Corpus.schema.ts"
 import { consoleMark, printedSince } from "./support/console.ts"
-import { inTree, onMain, printed } from "./support/tree.ts"
+import { inGitTree, inTree, onMain, printed } from "./support/tree.ts"
 
 /** A decision file: its frontmatter's lines after `date:`, then its body. */
 const decision = (input: { readonly front: ReadonlyArray<string>; readonly title?: string }): string =>
@@ -338,7 +338,7 @@ describe("the who-chose fields in a repository, against main", () => {
   )
 
   it.effect(
-    "fails where main cannot be compared, as the freeze does, and holds nothing new outside a git checkout",
+    "fails where main cannot be compared, as the freeze does, and names the missing Git inventory outside a checkout",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const noMain = yield* inTree(
         { [file]: decision({ front: ["state: answered"] }) },
@@ -351,14 +351,12 @@ describe("the who-chose fields in a repository, against main", () => {
       )
       const outside = yield* inTree(
         { [file]: decision({ front: ["state: answered"] }) },
-        Effect.map(choices(), render(choiceSentence))
+        Effect.match(choices(), { onFailure: (error) => error.path, onSuccess: () => "unexpected success" })
       )
       expect(printed(noMain)).toEqual([
         "err: docs:check FAIL  the who-chose fields could not be held against main, which says which decisions are new: neither origin/main nor main is here. Fetch it (git fetch origin main)."
       ])
-      expect(printed(outside)).toEqual([
-        "out: docs:check OK  no decision is new against main (this folder is not a git checkout); the who-chose fields present are each in shape"
-      ])
+      expect(outside).toBe("git ls-files")
     })
   )
 })
@@ -388,7 +386,7 @@ describe("decisions list --against", () => {
   it.effect(
     "prints those taken against, then those it cannot tell, then those that agree",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const lines = yield* inTree(tree, listAgainst(["explorations/a"]))
+      const lines = yield* inGitTree(tree, listAgainst(["explorations/a"]))
       expect(lines).toEqual([
         "explorations/a/decisions/: 5 answered decisions, 2 taken against the recommendation, 2 it cannot tell, 1 agree; 1 open, not answered yet, left out",
         "Taken against the recommendation (2):",
@@ -408,9 +406,9 @@ describe("decisions list --against", () => {
   it.effect(
     "reads the root's decisions as the packet decisions, and every folder when none is named",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const root = yield* inTree(tree, listAgainst(["decisions"]))
-      const every = yield* inTree(tree, listAgainst([]))
-      const plain = yield* inTree(tree, listDecisions(["decisions"]))
+      const root = yield* inGitTree(tree, listAgainst(["decisions"]))
+      const every = yield* inGitTree(tree, listAgainst([]))
+      const plain = yield* inGitTree(tree, listDecisions(["decisions"]))
       expect(root[0]).toBe(
         "decisions/: 1 answered decisions, 0 taken against the recommendation, 1 it cannot tell, 0 agree; 0 open, not answered yet, left out"
       )
@@ -549,7 +547,7 @@ describe("decision review cases", () => {
   }
 
   it.effect("reads only the requested packet, including a packet named decisions", () =>
-    inTree(
+    inGitTree(
       { "goals/decisions/decisions/2026-12-04-one.md": oldText, [old]: oldText },
       Effect.gen(function* () {
         const repo = yield* Repo
@@ -563,7 +561,7 @@ describe("decision review cases", () => {
   )
 
   it.effect("prints decoded titles and separates unreadable states and unknown attribution", () =>
-    inTree(
+    inGitTree(
       {
         [old]: Str.replace(
           '"One thing"',
@@ -591,7 +589,7 @@ describe("decision review cases", () => {
   )
 
   it.effect("routes the actual list flag independently of plain packet arguments", () =>
-    inTree(
+    inGitTree(
       { "decisions/2026-11-29-product.md": oldText },
       Effect.gen(function* () {
         const list = Command.runWith(decisionsListCommand, { version: "0.0.0" })
@@ -684,6 +682,42 @@ describe("confirming a delegated choice", () => {
     )
   }
 
+  for (const ignored of [file, witness]) {
+    it.effect(`excludes the ignored confirmation endpoint ${ignored}`, () =>
+      inGitTree(
+        { ".gitignore": ignored },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* repo.write(repo.join(repo.root, file), decision({ front: delegated }))
+          yield* repo.write(repo.join(repo.root, witness), decision({ front: [...byOwner, `confirms: ["${named}"]`] }))
+          const report = yield* Effect.map(decisions(), render(decisionsSentence))
+          expect(report.failed).toBe(ignored === file)
+          if (ignored === file)
+            expect(printed(report)).toEqual([
+              `err: docs:check FAIL  ${witness}:${byOwner.length + 5}: confirms: ${named} names no decision. Write the path of an existing delegated choice.${example}`
+            ])
+          const lines = yield* listUnconfirmed([])
+          expect(lines).toContain(`Unconfirmed delegated choices (${ignored === witness ? 1 : 0}):`)
+          expect(lines).toContain("Confirmed delegated choices (0):")
+        })
+      )
+    )
+  }
+
+  it.effect("prints both active witnesses and counts the confirmed choice once", () =>
+    inGitTree(
+      { [file]: decision({ front: delegated }) },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const other = "decisions/2026-12-04-second.md"
+        for (const path of [witness, other])
+          yield* repo.write(repo.join(repo.root, path), decision({ front: [...byOwner, `confirms: ["${named}"]`] }))
+        const lines = yield* listUnconfirmed([])
+        expect(lines).toContain("Confirmed delegated choices (1):")
+        expect(lines).toContain(`  ${file}  One thing  2026-12-04  answer: Fields  confirmed by ${other}, ${witness}`)
+      })
+    )
+  )
   for (const part of ["", "#first clause"]) {
     it.effect(`tracks a confirmation after supersession of ${part || "the whole decision"}`, () =>
       inTree(
@@ -707,6 +741,13 @@ describe("confirming a delegated choice", () => {
           expect(lines).toContain(
             `  ${file}  One thing  2026-12-04  answer: Fields  ${Str.isNonEmpty(part) ? "confirmed by" : "formerly confirmed by superseded decision"} ${witness}`
           )
+          if (Str.isEmpty(part)) {
+            yield* repo.write(repo.join(repo.root, file), "")
+            const report = yield* Effect.map(decisions(), render(decisionsSentence))
+            expect(printed(report)).toContain(
+              `err: docs:check FAIL  ${witness}:${byOwner.length + 5}: confirms: ${named} names no decision. Write the path of an existing delegated choice.${example}`
+            )
+          }
         })
       )
     )
@@ -720,6 +761,10 @@ describe("confirming a delegated choice", () => {
           const repo = yield* Repo
           yield* onMain()
           yield* repo.write(repo.join(repo.root, witness), decision({ front: [...byOwner, `confirms: ["${named}"]`] }))
+          const lines = yield* listUnconfirmed([])
+          expect(lines).toContain("Unconfirmed delegated choices (1):")
+          expect(lines).toContain("Confirmed delegated choices (0):")
+          expect(A.join(lines, "\n")).toContain(`Skipped confirmation: docs:check FAIL  ${witness}:`)
           const frozen = yield* Effect.map(freeze(), render(freezeSentence))
           expect(printed(frozen)).toContain(
             `err: docs:check FAIL  ${witness}:${byOwner.length + 5}: write confirms: in a new answered decision, for example confirms: ["decisions/2026-12-01-a-choice"]. Restore this frozen file.`
@@ -730,7 +775,7 @@ describe("confirming a delegated choice", () => {
   }
 
   it.effect("routes the packet report and recognizes each historical spelling", () =>
-    inTree(
+    inGitTree(
       {
         [file]: decision({ front: ["state: answered", "chose: orchestrator", "answer: [broken]"] }),
         [witness]: oldText + "Benjamin delegated this decision to the orchestrator.",

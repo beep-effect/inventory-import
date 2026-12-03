@@ -196,6 +196,29 @@ describe("docs check, whole", () => {
     })
   )
 
+  for (const target of ["decisions/2026-12-03-choice", "decisions/absent"]) {
+    it.effect(`refuses a misplaced Decision confirming ${target}`, () => {
+      const choice =
+        "---\ntype: Decision\ntitle: Choice\ndate: 2026-12-03\nstate: answered\nchose: orchestrator\nasked: delegated\noptions: [A]\nrecommended: A\nanswer: A\n---\n"
+      const file = "docs/2026-12-03-confirm.md"
+      return Effect.map(
+        run({
+          "decisions/2026-12-03-choice.md": choice,
+          [file]: Str.replace(
+            "chose: orchestrator\nasked: delegated",
+            `confirms: ["${target}"]\nchose: benjamin\nasked: chat`
+          )(choice)
+        }),
+        ({ passed, err }) => {
+          expect(passed).toBe(false)
+          expect(err).toEqual([
+            `docs:check FAIL  ${file}:2: move this Decision to a decisions folder under a dated name, for example decisions/2026-12-03-a-choice.md.`
+          ])
+        }
+      )
+    })
+  }
+
   it.effect("prints one decision diagnostic for each malformed or unresolved confirmation", () => {
     const witness = (value: string) =>
       `---\ntype: Decision\ntitle: B\ndate: 2026-12-03\nstate: answered\nchose: benjamin\nasked: chat\noptions: [A]\nrecommended: A\nanswer: A\nconfirms: ${value}\n---\n`

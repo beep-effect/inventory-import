@@ -149,14 +149,12 @@ export const choiceSentence: (finding: ChoiceFinding) => Line = ChoiceFinding.ma
  *
  * @category rules
  */
-export const choices = Effect.fn("Decisions.choices")(function* (): Effect.fn.Return<
-  ReadonlyArray<ChoiceFinding>,
-  RepoError,
-  Repo | FileSystem.FileSystem
-> {
+export const choices = Effect.fn("Decisions.choices")(function* (
+  members?: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<ChoiceFinding>, RepoError, Repo | FileSystem.FileSystem> {
   const repo = yield* Repo
   const found = yield* againstMain()
-  const everyFile = (yield* inventory()).files
+  const everyFile = (yield* inventory({ members })).files
   const files = A.filter(everyFile, isDecisionFile)
   const main = MainBase.guards.Found(found)
     ? yield* Effect.asSome(repo.run("git", ["ls-tree", "-r", "--name-only", "-z", found.base]))
