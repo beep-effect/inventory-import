@@ -107,7 +107,7 @@ layer(Database, { buildPerTest: true })("D1 migrations and seeds", (it) => {
       )
       const error = yield* Layer.build(seed).pipe(Effect.scoped, Effect.flip)
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "execute", statement: 0 })
+      expect(error).toMatchObject({ stage: "Execute", statement: 0 })
       expect(error.cause).toHaveProperty(
         "message",
         expect.stringContaining("CHECK constraint failed: length(body) > 0")
@@ -180,7 +180,7 @@ layer(Database)("D1 run and batch", (it) => {
       const make = yield* insert
       const error = yield* Effect.flip(d1.run(make({ id: NoteId.make("over-limit"), body: Str.repeat(201)("x") })))
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "encode", statement: 0 })
+      expect(error).toMatchObject({ stage: "Encode", statement: 0 })
       const rows = yield* (yield* all)(undefined)
       expect(A.some(rows, (row) => row.id === "over-limit")).toBe(false)
     })
@@ -197,7 +197,7 @@ layer(Database)("D1 run and batch", (it) => {
       const make = yield* insert
       const error = yield* Effect.flip(d1.run(make({ id: NoteId.make("empty-body"), body: "" })))
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "execute", statement: 0 })
+      expect(error).toMatchObject({ stage: "Execute", statement: 0 })
       const rows = yield* (yield* all)(undefined)
       expect(A.some(rows, (row) => row.id === "empty-body")).toBe(false)
     })
@@ -280,7 +280,7 @@ layer(Database)("D1 run and batch", (it) => {
         ])
       )
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "decode", statement: 1 })
+      expect(error).toMatchObject({ stage: "Decode", statement: 1 })
       const rows = yield* (yield* all)(undefined)
       expect(rows).toContainEqual({ id: "batch-valid-result", body: "First", tag: "none" })
       expect(rows).toContainEqual({ id: "batch-invalid-result", body: "Second", tag: "none" })
@@ -298,7 +298,7 @@ layer(Database)("D1 run and batch", (it) => {
       const make = yield* insertReturning
       const error = yield* Effect.flip(d1.run(make({ id: NoteId.make("two"), body: "Second" })))
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "decode", statement: 0 })
+      expect(error).toMatchObject({ stage: "Decode", statement: 0 })
       const rows = yield* (yield* all)(undefined)
       expect(rows).toContainEqual({ id: "two", body: "Second", tag: "none" })
     })
@@ -319,7 +319,7 @@ layer(Database)("D1 run and batch", (it) => {
         d1.batch([make({ id: NoteId.make("three"), body: "Third" }), make({ id: NoteId.make("four"), body: "" })])
       )
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "execute", statement: 0 })
+      expect(error).toMatchObject({ stage: "Execute", statement: 0 })
       expect(SqlError.isSqlError(error.cause)).toBe(true)
       expect(error.cause).toHaveProperty(
         "reason.cause.message",
@@ -419,7 +419,7 @@ layer(Database)("D1 run and batch", (it) => {
         ])
       )
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "encode", statement: 1 })
+      expect(error).toMatchObject({ stage: "Encode", statement: 1 })
       const after = yield* (yield* all)(undefined)
       expect(A.some(after, (row) => row.id === "five")).toBe(false)
     })
