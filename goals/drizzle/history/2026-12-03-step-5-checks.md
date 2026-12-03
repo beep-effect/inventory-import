@@ -86,3 +86,31 @@ configuration changed.
   written by the fixture after drizzle-kit's convertor and its `sqlToQuery(value, 'indexes')`, read from
   `~/YeeBois/references/drizzle-orm` at `v1.0.0-rc.6`, not run.
 - The messy sample through Confirm: no code the app runs changed (nothing imports the new entries yet).
+
+## After review, 2026-12-03
+
+Four findings from the reviewers, each checked before it was fixed.
+
+- **A list of several types took a text the schema refuses.** `S.Literals(["a", 1])` wrote
+  `typeof(col) IN ('text', 'integer') AND col IN ('a', 1)`, and on a TEXT column SQLite compares in the column's
+  affinity, so the text `'1'` matched. A list is now one branch per stored type, each its guard and its own literals;
+  a list of one type is written as before. Fast test: the SQL of a mixed list; slow test: a list of `"a"` and `1` on
+  a TEXT and on a BLOB column, the text `'1'` refused on both, by property and by one write.
+- **An integer on a REAL column refused every value.** D1 binds every number as a real; an INTEGER or NUMERIC column
+  stores a whole real as an integer, a REAL column keeps it a real, so `typeof(col) = 'integer'` refused all of them.
+  The guard now reads the column's affinity (`affinityOf`, SQLite's rules on `getSQLType()`, the affinities a
+  `LiteralKit` in `@beep/d1/CheckRule`): on a REAL column an integer is `typeof(col) = 'real' AND col = CAST(col AS
+  INTEGER)`, on a BLOB column `IN ('integer', 'real')` and whole; a list of integers keeps its `IN` and drops the
+  `CAST`, since the list holds it whole. Fast test for each pair; slow property: an integer range on a REAL column
+  takes exactly its whole numbers.
+- **Not changed: the other pairs a reviewer named** (a number schema on a TEXT column, a list of digit texts on an
+  INTEGER one). There the affinity turns the value into another type, so the stored value reads back as a value its
+  schema refuses; a guard refusing the write is truer than one that takes it, and Better Auth's `date` column
+  (NUMERIC, `D1Instant` texts) depends on the text guard holding there. The guard's comment and TB-9 say so.
+- **A check could be built with a name the driver cannot read.** `derivedCheck`'s `name` was `CheckName.Encoded`
+  (any `${string}_${string}_${string}`). It is now `N & WrittenCheckName<N>`: three parts, each a `CheckSegment`, all
+  written out. Fast test: a hyphen, four parts, empty parts, a leading digit and a name held in a `string` each fail
+  to compile (`@ts-expect-error`).
+
+The new slow tests were seen to fail with each fix taken out (the REAL-column property, both mixed-list properties
+and the single write), and pass with it.

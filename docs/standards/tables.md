@@ -182,9 +182,17 @@ named check. Each guard is subject to TB-11
 
 Check: built in part (step 5). Every check `ruleOf` derives starts with the guard: `typeof(col) = 'text'` for a
 string, `'integer'` for `isInt` or a list of integers and booleans, `IN ('integer', 'real')` for any other number
-(`typeGuard` writes it alone). On a TEXT column SQLite stores a bound number as text before the check reads it, so
-there the guard holds NULL out; on a column of another type it holds the other types out too.
-`DrizzleCheck.slow.test.ts` shows an integer column refusing reals and words, a real column refusing words, and
+(`typeGuard` writes it alone). A list of literals of several types is one branch for each type, its guard and its own
+literals (`(typeof(col) = 'text' AND col IN ('a')) OR (typeof(col) = 'integer' AND col IN (1))`), because SQLite
+compares in the column's affinity and a TEXT column's `'1'` equals `1`. The guard is written for the column's
+affinity (`affinityOf`, SQLite's rules on the declared type): D1 binds every number as a real, which an INTEGER or
+NUMERIC column stores whole as an integer but a REAL column keeps a real, so on a REAL column an integer is
+`typeof(col) = 'real' AND col = CAST(col AS INTEGER)` (on a BLOB column `IN ('integer', 'real')` and whole). Where an
+affinity turns a value into another type (a number on a TEXT column, a text of digits on an INTEGER one) the stored
+value would not read back as its schema's, and the guard refuses it. On a TEXT column the guard holds NULL out; on a
+column of another type it holds the other types out too.
+`DrizzleCheck.slow.test.ts` shows an integer column refusing reals and words, a real column refusing words, an
+integer on a REAL column taking exactly its whole numbers, a list of `"a"` and `1` refusing the text `'1'`, and
 Better Auth's `date` column (`@beep/d1/DrizzleColumn`, NUMERIC) taking every instant `D1Instant` writes and refusing
 every number. Not built: step 15's law (TB-7).
 
@@ -195,7 +203,9 @@ In our camelCase, as the indexes are named: `item_uom_known`, `item_quantityOnHa
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-check-is-named-table-column-rule.md)).
 
 Check: built in part (step 5). `checkName({ table, column, rule })` (`@beep/d1/DrizzleCheck`) writes the name, each
-part a literal the type checks: a part of another form, or one held in a `string`, does not compile. It writes what
+part a literal the type checks: a part of another form, or one held in a `string`, does not compile. `derivedCheck`
+checks the whole name the same way (`WrittenCheckName`): a hyphen, four parts, an empty part or a name held in a
+`string` does not compile where a check is built either. It writes what
 `CheckName` (`@beep/d1/D1Check`, step 4) encodes, so the driver reads a refused helper-built check back into the same
 parts (`DrizzleCheck.test.ts`, a property over every `CheckName`; the slow test's refusals die with the helper's
 name). `misnamedChecks(table)` lists a table's checks whose name is not a `CheckName`, names another table, or names

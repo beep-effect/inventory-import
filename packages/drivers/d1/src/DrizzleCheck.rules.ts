@@ -34,7 +34,7 @@ import { check, getTableConfig } from "drizzle-orm/sqlite-core"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { CheckLiteral, StoredType } from "./CheckRule.schema.ts"
+import type { Affinity, CheckLiteral, StoredType } from "./CheckRule.schema.ts"
 import { Bound, ColumnRule, ValueRule } from "./CheckRule.schema.ts"
 import type { CheckName } from "./D1Check.schema.ts"
 import { checkNameOf } from "./D1Check.schema.ts"
@@ -98,6 +98,25 @@ export type CheckSegment<T extends string> = string extends T
     : never
 
 /**
+ * `N` when it is a check's whole name as `CheckName` reads it, three parts joined by `_`, each a `CheckSegment`,
+ * written out; otherwise `never`. So a name of another form (a hyphen, four parts, an empty part) or one held in a
+ * `string` does not compile where a check is built, as it does not in `checkName`.
+ *
+ * @category models
+ */
+export type WrittenCheckName<N extends string> = string extends N
+  ? never
+  : N extends `${infer T}_${infer C}_${infer R}`
+    ? [T] extends [CheckSegment<T>]
+      ? [C] extends [CheckSegment<C>]
+        ? [R] extends [CheckSegment<R>]
+          ? N
+          : never
+        : never
+      : never
+    : never
+
+/**
  * The name of a check, `<table>_<column>_<rule>` (TB-10), in the form `CheckName` reads back from D1's message, so a
  * write the check refuses dies as `D1CheckRefused` with these three parts. Each part is written out and checked by
  * the type: `item-x` or a part held in a `string` does not compile.
@@ -157,9 +176,27 @@ const typed = (types: A.NonEmptyReadonlyArray<StoredType>): ValueRule =>
 const typeOfLiteral = (literal: CheckLiteral): StoredType =>
   P.isString(literal) ? "text" : P.isNumber(literal) && !Number.isInteger(literal) ? "real" : "integer"
 
-/** A rule that holds exactly these literals. */
-const literals = (values: A.NonEmptyReadonlyArray<CheckLiteral>): ValueRule =>
-  ValueRule.make({ ...typed(A.dedupe(A.map(values, typeOfLiteral))), oneOf: O.some(A.dedupe(values)) })
+/**
+ * The rules that hold exactly these literals: one for each stored type, its guard and the literals of that type. Kept
+ * apart because SQLite compares a column with a literal in the column's affinity: on a TEXT column the text `'1'`
+ * equals the literal `1`, so one guard over both types and one list would take a `'1'` the schema refuses.
+ */
+const literals = (values: A.NonEmptyReadonlyArray<CheckLiteral>): ReadonlyArray<ValueRule> => {
+  const list = A.dedupe(values)
+  return A.flatMap(A.dedupe(A.map(list, typeOfLiteral)), (type) =>
+    A.match(
+      A.filter(list, (literal) => typeOfLiteral(literal) === type),
+      {
+        onEmpty: (): ReadonlyArray<ValueRule> => [],
+        onNonEmpty: (group) => [ValueRule.make({ ...typed([type]), oneOf: O.some(group) })]
+      }
+    )
+  )
+}
+
+/** A rule that holds exactly these literals, and never NULL. */
+const listed = (values: A.NonEmptyReadonlyArray<CheckLiteral>): O.Option<ColumnRule> =>
+  O.some(ColumnRule.make({ nullable: false, values: literals(values) }))
 
 /** The tighter of two lower ends: the higher, and at the same value the one that leaves the value out. */
 const higher = (bounds: { readonly kept: O.Option<Bound>; readonly next: Bound }): O.Option<Bound> =>
@@ -344,7 +381,7 @@ const joined = (members: ReadonlyArray<ColumnRule>): ColumnRule => {
   return ColumnRule.make({
     nullable: A.some(members, (member) => member.nullable),
     values: A.appendAll(
-      A.isReadonlyArrayNonEmpty(lists) ? [literals(lists)] : [],
+      A.isReadonlyArrayNonEmpty(lists) ? literals(lists) : [],
       A.filter(values, (rule) => !onlyLiterals(rule))
     )
   })
@@ -368,17 +405,17 @@ const read = (node: { readonly ast: SchemaAST.AST; readonly depth: number }): O.
         : SchemaAST.isNumber(ast)
           ? one(withFilters({ start: typed(["integer", "real"]), ast }))
           : SchemaAST.isBoolean(ast)
-            ? one(literals([false, true]))
+            ? listed([false, true])
             : SchemaAST.isLiteral(ast)
               ? P.isBigInt(ast.literal)
                 ? O.none()
-                : one(literals([ast.literal]))
+                : listed([ast.literal])
               : SchemaAST.isEnum(ast)
                 ? A.match(
                     A.map(ast.enums, ([, value]) => value),
                     {
                       onEmpty: () => O.none(),
-                      onNonEmpty: (values) => one(literals(values))
+                      onNonEmpty: listed
                     }
                   )
                 : SchemaAST.isUnion(ast)
@@ -470,22 +507,98 @@ const lengthParts = (ends: {
     O.toArray(O.map(ends.maxLength, (most) => sql`length(${ends.column}) <= ${sql.raw(`${most}`)}`))
   )
 
+/** SQLite's rules for a column's affinity, in their order: the first whose words the declared type holds wins. */
+const affinityRules: ReadonlyArray<readonly [RegExp, Affinity]> = [
+  [/INT/i, "integer"],
+  [/CHAR|CLOB|TEXT/i, "text"],
+  [/^\s*$|BLOB/i, "blob"],
+  [/REAL|FLOA|DOUB/i, "real"]
+]
+
 /**
- * The type guard: `typeof(column)` is one of `types`. SQLite does not type a column, so this is what holds a text out
- * of a number column, or a real out of an integer one (TB-9). A TEXT column stores a bound number as text before its
- * check reads it; there the guard holds NULL out, and on a column of another type (`date`) a number too.
+ * A column's affinity, read from its declared SQL type by SQLite's own rules, in their order: `INT` is INTEGER;
+ * `CHAR`, `CLOB` or `TEXT` is TEXT; `BLOB` or no type is BLOB; `REAL`, `FLOA` or `DOUB` is REAL; any other (`date`,
+ * `numeric`) is NUMERIC.
+ *
+ * @category rules
+ */
+export const affinityOf = (column: AnySQLiteColumn): Affinity => {
+  const declared = column.getSQLType()
+  return O.match(
+    A.findFirst(affinityRules, ([words]) => words.test(declared)),
+    { onNone: (): Affinity => "numeric", onSome: ([, affinity]) => affinity }
+  )
+}
+
+/**
+ * The types an integer is stored as, on a column that does not store a whole real as an integer: a REAL column makes
+ * it a real, and a BLOB column keeps it as bound, which D1 does as a real.
+ */
+const integerStoredAs = HashMap.fromIterable<Affinity, A.NonEmptyReadonlyArray<StoredType>>([
+  ["real", ["real"]],
+  ["blob", ["integer", "real"]]
+])
+
+/** What a guard is on a column: the types `typeof()` answers once the column has stored the value, and whether a real must be whole. */
+interface Stored {
+  readonly types: A.NonEmptyReadonlyArray<StoredType>
+  readonly whole: boolean
+}
+
+/**
+ * The types a schema's types are stored as on a column. D1 binds every JavaScript number as a real; an INTEGER or
+ * NUMERIC column stores a whole real as an integer, but a REAL column keeps it a real, and a BLOB column keeps it as
+ * bound. So there an integer is a real (or either) that is whole. Every other pair is left as the schema says: where
+ * the column's affinity turns a value into another type (a number on a TEXT column, a text of digits on an INTEGER
+ * one), the stored value does not read back as its schema's value, and the guard refusing it is right.
+ */
+const storedOn = (guard: {
+  readonly column: AnySQLiteColumn
+  readonly types: A.NonEmptyReadonlyArray<StoredType>
+}): Stored => {
+  const types = A.dedupe(guard.types)
+  return O.match(
+    O.filter(HashMap.get(integerStoredAs, affinityOf(guard.column)), () => A.contains(types, "integer")),
+    {
+      onNone: (): Stored => ({ types, whole: false }),
+      onSome: (asReal): Stored => ({
+        types: A.dedupe(
+          A.flatMap(types, (type): A.NonEmptyReadonlyArray<StoredType> => (type === "integer" ? asReal : [type]))
+        ),
+        whole: !A.contains(types, "real")
+      })
+    }
+  )
+}
+
+/** The guard's parts: `typeof()`, and that a real is whole where an integer is stored as one, unless a list holds it. */
+const guardParts = (guard: {
+  readonly column: AnySQLiteColumn
+  readonly types: A.NonEmptyReadonlyArray<StoredType>
+  readonly listed: boolean
+}): ReadonlyArray<SQL> => {
+  const { types, whole } = storedOn(guard)
+  return [
+    types.length === 1
+      ? sql`typeof(${guard.column}) = ${sql.raw(quoted(types[0]))}`
+      : sql`typeof(${guard.column}) IN (${sql.raw(A.join(A.map(types, quoted), ", "))})`,
+    ...(whole && !guard.listed ? [sql`${guard.column} = CAST(${guard.column} AS INTEGER)`] : [])
+  ]
+}
+
+/**
+ * The type guard: `typeof(column)` is one of `types`, as the column stores them. SQLite does not type a column, so
+ * this is what holds a text out of a number column, or a real out of an integer one (TB-9). On a REAL column an
+ * integer is stored as a real, so there it is `typeof(column) = 'real' AND column = CAST(column AS INTEGER)` (on a
+ * BLOB column, `IN ('integer', 'real')` and whole). A TEXT column stores a bound number as text before its check reads
+ * it; there the guard holds NULL out, and on a column of another type (`date`) a number too.
  *
  * @category rules
  */
 export const typeGuard = (guard: {
   readonly column: AnySQLiteColumn
   readonly types: A.NonEmptyReadonlyArray<StoredType>
-}): SQL => {
-  const types = A.dedupe(guard.types)
-  return types.length === 1
-    ? sql`typeof(${guard.column}) = ${sql.raw(quoted(types[0]))}`
-    : sql`typeof(${guard.column}) IN (${sql.raw(A.join(A.map(types, quoted), ", "))})`
-}
+}): SQL => joinedBy({ each: guardParts({ ...guard, listed: false }), word: "AND", wrapped: false })
 
 /**
  * The column holds one of `literals` (a `LiteralKit`'s `.literals`): `column IN (…)`, each literal written as SQL text,
@@ -530,7 +643,7 @@ export const lengthWithin = (ends: {
 const valueHolds = (value: { readonly column: AnySQLiteColumn; readonly rule: ValueRule }): ReadonlyArray<SQL> => {
   const { column, rule } = value
   return [
-    typeGuard({ column, types: rule.types }),
+    ...guardParts({ column, types: rule.types, listed: O.isSome(rule.oneOf) }),
     ...O.toArray(O.map(rule.oneOf, (list) => literalsIn({ column, literals: list }))),
     ...rangeParts({ column, minimum: rule.minimum, maximum: rule.maximum }),
     ...lengthParts({ column, minLength: rule.minLength, maxLength: rule.maxLength })
@@ -587,7 +700,9 @@ export const allOf = (rules: A.NonEmptyReadonlyArray<SQL>): SQL => joinedBy({ ea
 
 /**
  * The named check a column's schema derives, ready for a table's list: one check, or none when the schema's encoded
- * side is not one the reader knows (so the table's test, and later the checks law, finds the column unchecked).
+ * side is not one the reader knows (so the table's test, and later the checks law, finds the column unchecked). The
+ * name is checked by the type as `checkName` checks it (`WrittenCheckName`): a name D1 would give back in a form the
+ * driver cannot read does not compile.
  *
  * **Example** (The unit of an item, from its `LiteralKit`)
  *
@@ -601,8 +716,8 @@ export const allOf = (rules: A.NonEmptyReadonlyArray<SQL>): SQL => joinedBy({ ea
  *
  * @category rules
  */
-export const derivedCheck = (named: {
-  readonly name: CheckName.Encoded
+export const derivedCheck = <const N extends string>(named: {
+  readonly name: N & WrittenCheckName<N>
   readonly column: AnySQLiteColumn
   readonly schema: S.Top
 }): ReadonlyArray<CheckBuilder> =>

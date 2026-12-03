@@ -15,12 +15,13 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { sql } from "drizzle-orm"
-import { SQLiteDialect, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { SQLiteDialect, blob, integer, numeric, real, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { Bound, ColumnRule, ValueRule } from "@beep/d1/CheckRule"
 import { CheckName, CheckParts, checkNameOf, refusedCheck } from "@beep/d1/D1Check"
 import { D1Instant } from "@beep/d1/D1Instant"
 import {
+  affinityOf,
   allOf,
   checkName,
   derived,
@@ -33,6 +34,8 @@ import {
   ruleOf,
   typeGuard
 } from "@beep/d1/DrizzleCheck"
+import { date } from "@beep/d1/DrizzleColumn"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import {
   Count,
@@ -56,11 +59,15 @@ const t = sqliteTable("sample", {
   uom: text("uom").notNull(),
   count: integer("count"),
   order: text("order"),
-  odd: text('we"ird')
+  odd: text('we"ird'),
+  ratio: real("ratio"),
+  raw: blob("raw"),
+  amount: numeric("amount"),
+  at: date("at")
 })
 
-/** The SQL a schema derives on the `count` column, if any. */
-const on = (column: typeof t.count | typeof t.uom | typeof t.order | typeof t.odd) => (schema: S.Top) =>
+/** The SQL a schema derives on a column, if any. */
+const on = (column: (typeof t)["_"]["columns"][keyof (typeof t)["_"]["columns"]]) => (schema: S.Top) =>
   O.map(derived({ column, schema }), text_)
 
 describe("checkName", () => {
@@ -84,6 +91,21 @@ describe("checkName", () => {
     checkName({ table: "item", column: "", rule: "known" })
     // @ts-expect-error not written out
     checkName({ table: held, column: "uom", rule: "known" })
+  })
+
+  it("does not compile a check built with a name of another form, or one held in a string", () => {
+    const held: string = "sample_uom_known"
+    // @ts-expect-error a hyphen
+    derivedCheck({ name: "item-x_uom_known", column: t.uom, schema: Unit })
+    // @ts-expect-error four parts
+    derivedCheck({ name: "sample_uom_is_known", column: t.uom, schema: Unit })
+    // @ts-expect-error empty parts
+    derivedCheck({ name: "__", column: t.uom, schema: Unit })
+    // @ts-expect-error a leading digit
+    derivedCheck({ name: "sample_1uom_known", column: t.uom, schema: Unit })
+    // @ts-expect-error not written out
+    derivedCheck({ name: held, column: t.uom, schema: Unit })
+    expect(derivedCheck({ name: "sample_uom_known", column: t.uom, schema: Unit })).toHaveLength(1)
   })
 
   it.effect.prop(
@@ -195,8 +217,35 @@ describe("ruleOf and the SQL it writes", () => {
       "a union of literals and a length, with NULL",
       t.order,
       S.NullOr(S.Union([S.Literal("a"), S.String.check(S.isMinLength(3)), S.Literal(2)])),
-      `"order" IS NULL OR (typeof("order") IN ('text', 'integer') AND "order" IN ('a', 2)) OR (typeof("order") = 'text' AND length(CAST("order" AS BLOB)) >= 3)`
-    ]
+      `"order" IS NULL OR (typeof("order") = 'text' AND "order" IN ('a')) OR (typeof("order") = 'integer' AND "order" IN (2)) OR (typeof("order") = 'text' AND length(CAST("order" AS BLOB)) >= 3)`
+    ],
+    [
+      "a list of text and numbers: each type with its own literals, so a text '1' is not the number 1",
+      t.order,
+      S.Literals(["a", 1, 2.5, "b"]),
+      `(typeof("order") = 'text' AND "order" IN ('a', 'b')) OR (typeof("order") = 'integer' AND "order" IN (1)) OR (typeof("order") = 'real' AND "order" IN (2.5))`
+    ],
+    [
+      "an integer on a REAL column: stored as a real, so a whole real",
+      t.ratio,
+      S.Int.check(S.isGreaterThanOrEqualTo(0)),
+      `typeof("ratio") = 'real' AND "ratio" = CAST("ratio" AS INTEGER) AND "ratio" >= 0`
+    ],
+    [
+      "a list of integers on a REAL column: the list holds it whole",
+      t.ratio,
+      LiteralKit([1, 2]),
+      `typeof("ratio") = 'real' AND "ratio" IN (1, 2)`
+    ],
+    ["a bit on a REAL column", t.ratio, S.BooleanFromBit, `typeof("ratio") = 'real' AND "ratio" IN (0, 1)`],
+    ["any number on a REAL column", t.ratio, S.Finite, `typeof("ratio") = 'real'`],
+    [
+      "an integer on a BLOB column: as bound, an integer or a whole real",
+      t.raw,
+      S.Int,
+      `typeof("raw") IN ('integer', 'real') AND "raw" = CAST("raw" AS INTEGER)`
+    ],
+    ["an integer on a NUMERIC column, which stores it whole", t.amount, S.Int, `typeof("amount") = 'integer'`]
   ] as const)("%s", (_name, column, schema, expected) => {
     expect(on(column)(schema)).toEqual(O.some(expected))
   })
@@ -262,6 +311,20 @@ describe("the helpers one by one", () => {
       `"count" IS NULL`
     )
     expect(text_(holds({ column: t.count, rule: ColumnRule.make({ nullable: false, values: [] }) }))).toBe("0")
+  })
+
+  it("reads a column's affinity from its declared type, by SQLite's rules", () => {
+    expect(A.map([t.count, t.uom, t.ratio, t.raw, t.amount, t.at], affinityOf)).toEqual([
+      "integer",
+      "text",
+      "real",
+      "blob",
+      "numeric",
+      "numeric"
+    ])
+    expect(text_(typeGuard({ column: t.ratio, types: ["integer"] }))).toBe(
+      `typeof("ratio") = 'real' AND "ratio" = CAST("ratio" AS INTEGER)`
+    )
   })
 
   it("names the check it derives, and binds no value: every literal is in the text", () => {

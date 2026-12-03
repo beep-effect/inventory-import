@@ -45,6 +45,33 @@ export declare namespace StoredType {
 }
 
 /**
+ * A column's affinity, which SQLite reads from its declared type: what it does to a value before a check reads it. An
+ * INTEGER or NUMERIC column stores a whole real as an integer, a REAL column stores an integer as a real, a TEXT column
+ * stores a number as text, a BLOB column keeps a value as it was bound.
+ *
+ * @category schemas
+ */
+export const Affinity = LiteralKit(["integer", "text", "blob", "real", "numeric"]).pipe(
+  $I.annoteSchema("Affinity", { description: "What SQLite does to a value of a column before storing it" })
+)
+
+/**
+ * The decoded value of `Affinity`.
+ *
+ * @category models
+ */
+export type Affinity = typeof Affinity.Type
+
+/**
+ * `Affinity` as it is written.
+ *
+ * @category models
+ */
+export declare namespace Affinity {
+  export type Encoded = "integer" | "text" | "blob" | "real" | "numeric"
+}
+
+/**
  * One value a list of literals may hold: text, a finite number, or a boolean, which SQLite stores as 1 or 0.
  *
  * @category schemas

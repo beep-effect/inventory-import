@@ -34,10 +34,12 @@ import {
   Count,
   Flag,
   Label,
+  Mixed,
   Position,
   Quoted,
   Ratio,
   Unit,
+  Whole,
   createTable,
   helpedCount,
   helpedTables
@@ -154,6 +156,39 @@ const label = { table: "helpedLabel", column: "label", beside: [] } as const
 const flag = { table: "helpedFlag", column: "flag", beside: [] } as const
 const at = { table: "helpedFlag", column: "at", beside: [["flag", 1]] } as const
 const quoted = { table: "helpedQuoted", column: 'we"ird', beside: [] } as const
+const whole = {
+  table: "helpedReal",
+  column: "whole",
+  beside: [
+    ["mixed", "a"],
+    ["raw", "a"]
+  ]
+} as const
+const mixed = {
+  table: "helpedReal",
+  column: "mixed",
+  beside: [
+    ["whole", 1],
+    ["raw", "a"]
+  ]
+} as const
+const raw = {
+  table: "helpedReal",
+  column: "raw",
+  beside: [
+    ["whole", 1],
+    ["mixed", "a"]
+  ]
+} as const
+
+/** Texts and numbers near a list of `"a"` and `1`: the text "1" among them, which a TEXT column compares equal to 1. */
+const NearMixed = S.Union([
+  Mixed,
+  S.Literals(["1", "2", "b"]),
+  S.Int.check(S.isBetween({ minimum: -2, maximum: 3 })),
+  S.Finite,
+  Word
+])
 
 layer(Database, { timeout: "120 seconds" })("the check helper on D1", (it) => {
   it.effect.prop(
@@ -308,6 +343,65 @@ layer(Database, { timeout: "120 seconds" })("the check helper on D1", (it) => {
       )
     }),
     runs
+  )
+
+  it.effect.prop(
+    "an integer on a REAL column takes exactly the whole numbers in its range, stored as reals",
+    [Arbitrary.schema(S.Union([Whole, S.Int.check(S.isBetween({ minimum: -5000, maximum: 5000 })), S.Finite, Word]))],
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<
+      void,
+      D1Error | SqlError.SqlError,
+      D1 | SqlClient.SqlClient
+    > {
+      const outcome = yield* written({ target: whole, value })
+      expect(outcome).toEqual(
+        expected({ accepts: S.is(Whole)(value), check: { table: "helpedReal", column: "whole", rule: "count" } })
+      )
+    }),
+    runs
+  )
+
+  it.effect.prop(
+    "a list of a text and a number on a BLOB column takes exactly its literals, never the text '1'",
+    [Arbitrary.schema(NearMixed)],
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<
+      void,
+      D1Error | SqlError.SqlError,
+      D1 | SqlClient.SqlClient
+    > {
+      const outcome = yield* written({ target: raw, value })
+      expect(outcome).toEqual(
+        expected({ accepts: S.is(Mixed)(value), check: { table: "helpedReal", column: "raw", rule: "known" } })
+      )
+    }),
+    runs
+  )
+
+  it.effect.prop(
+    "a list of a text and a number on a TEXT column takes its text and refuses the text '1'",
+    [Arbitrary.schema(NearMixed)],
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<
+      void,
+      D1Error | SqlError.SqlError,
+      D1 | SqlClient.SqlClient
+    > {
+      const outcome = yield* written({ target: mixed, value })
+      // A TEXT column stores the number 1 as the text "1", which reads back as a text the schema refuses: refused too.
+      expect(outcome).toEqual(
+        expected({ accepts: value === "a", check: { table: "helpedReal", column: "mixed", rule: "known" } })
+      )
+    }),
+    runs
+  )
+
+  it.effect(
+    "refuses the text '1' on a TEXT column whose list holds the number 1",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error | SqlError.SqlError, D1 | SqlClient.SqlClient> {
+      const textOne = yield* written({ target: mixed, value: "1" })
+      const five = yield* written({ target: whole, value: 5 })
+      expect(textOne).toEqual(refusedBy({ table: "helpedReal", column: "mixed", rule: "known" }))
+      expect(five).toEqual(O.none())
+    })
   )
 
   it.effect(

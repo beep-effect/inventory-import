@@ -12,7 +12,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { SQLiteTable } from "drizzle-orm/sqlite-core"
-import { SQLiteDialect, getTableConfig, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { SQLiteDialect, blob, getTableConfig, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { D1Instant } from "@beep/d1/D1Instant"
 import { checkName, derivedCheck } from "@beep/d1/DrizzleCheck"
@@ -112,6 +112,32 @@ export declare namespace Flag {
   export type Encoded = 0 | 1
 }
 
+/** A whole number from -1000 to 1000, for a REAL column: stored as a real, still whole. */
+export const Whole = S.Int.check(S.isBetween({ minimum: -1000, maximum: 1000 })).pipe(
+  $I.annoteSchema("HelpedWhole", { description: "A whole number from -1000 to 1000" })
+)
+
+/** The decoded value of `Whole`. */
+export type Whole = typeof Whole.Type
+
+/** `Whole` as it is stored. */
+export declare namespace Whole {
+  export type Encoded = number
+}
+
+/** A list of a text and a number: the number 1 is in it, the text "1" is not. */
+export const Mixed = LiteralKit(["a", 1]).pipe(
+  $I.annoteSchema("HelpedMixed", { description: "The text a or the number 1" })
+)
+
+/** The decoded value of `Mixed`. */
+export type Mixed = typeof Mixed.Type
+
+/** `Mixed` as it is stored. */
+export declare namespace Mixed {
+  export type Encoded = "a" | 1
+}
+
 /** A list of literals: `uom IN (…)` with its type guard. */
 export const helpedUnit = sqliteTable("helpedUnit", { uom: text("uom").notNull() }, (t) => [
   ...derivedCheck({
@@ -180,6 +206,32 @@ export const helpedQuoted = sqliteTable("helpedQuoted", { odd: text('we"ird').no
   })
 ])
 
+/**
+ * An integer on a REAL column, and a list of a text and a number on a TEXT column and on a BLOB one (which keeps a
+ * value as bound, so the number 1 can be stored there).
+ */
+export const helpedReal = sqliteTable(
+  "helpedReal",
+  { whole: real("whole").notNull(), mixed: text("mixed").notNull(), raw: blob("raw").notNull() },
+  (t) => [
+    ...derivedCheck({
+      name: checkName({ table: "helpedReal", column: "whole", rule: "count" }),
+      column: t.whole,
+      schema: Whole
+    }),
+    ...derivedCheck({
+      name: checkName({ table: "helpedReal", column: "mixed", rule: "known" }),
+      column: t.mixed,
+      schema: Mixed
+    }),
+    ...derivedCheck({
+      name: checkName({ table: "helpedReal", column: "raw", rule: "known" }),
+      column: t.raw,
+      schema: Mixed
+    })
+  ]
+)
+
 /** Every table of the fixture. */
 export const helpedTables: ReadonlyArray<SQLiteTable> = [
   helpedUnit,
@@ -187,7 +239,8 @@ export const helpedTables: ReadonlyArray<SQLiteTable> = [
   helpedRatio,
   helpedLabel,
   helpedFlag,
-  helpedQuoted
+  helpedQuoted,
+  helpedReal
 ]
 
 const dialect = new SQLiteDialect()
