@@ -630,7 +630,7 @@ describe("a Replace or Keep-stored across a re-match of the SKU column", () => {
           { rowId: "row-2", field: "sku", kind: "Stored" },
           { rowId: "row-3", field: "sku", kind: "Stored" }
         ]
-        expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "open"])
+        expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "Open"])
         const undecided = [O.some(decisionFromFlags({})), O.some(decisionFromFlags({}))]
         expect(decided(done.saved, ["row-2", "row-3"])).toEqual(undecided)
         expect(decided(done.matched, ["row-2", "row-3"])).toEqual(undecided)
@@ -668,7 +668,7 @@ describe("a keep-one-of-two across a re-match of the SKU column", () => {
           { rowId: "row-4", field: "sku", kind: "Twin" },
           { rowId: "row-5", field: "sku", kind: "Twin" }
         ]
-        expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "open"])
+        expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "Open"])
         const after = [O.some(decisionFromFlags({})), O.some(decisionFromFlags({ out: true }))]
         expect(decided(done.saved, ["row-4", "row-5"])).toEqual(after)
         expect(decided(done.matched, ["row-4", "row-5"])).toEqual(after)
@@ -703,7 +703,7 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
           set: { "row-2": { stored: "Replace" }, "row-3": { stored: "Replace" } }
         })
         const named = [{ rowId: "row-3", field: "unitCost", kind: "Stored" }]
-        expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "open"])
+        expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "Open"])
         const after = [O.some(decisionFromFlags({ stored: "Replace" })), O.some(decisionFromFlags({}))]
         expect(decided(done.saved, ["row-2", "row-3"])).toEqual(after)
         expect(decided(done.matched, ["row-2", "row-3"])).toEqual(after)
@@ -947,7 +947,7 @@ describe("an undone fix across a re-match of its field's column", () => {
           set: { "row-6": { reverted: ["uom"], edits: { name: "Hemp Rope 10m" } } }
         })
         const named = [{ rowId: "row-6", field: "uom", kind: "Undo" }]
-        expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "open"])
+        expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "Open"])
         const after = [O.some(decisionFromFlags({ edits: { name: "Hemp Rope 10m" } }))]
         expect(decided(done.saved, ["row-6"])).toEqual(after)
         expect(decided(done.matched, ["row-6"])).toEqual(after)
@@ -988,7 +988,7 @@ describe("a field moved off its column when a person gives that column to anothe
           { rowId: "row-6", field: "uom", kind: "Undo" },
           { rowId: "row-2", field: "uom", kind: "Accept" }
         ]
-        expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "open"])
+        expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "Open"])
         const after = [O.some(decisionFromFlags({})), O.some(decisionFromFlags({}))]
         expect(decided(done.saved, ["row-6", "row-2"])).toEqual(after)
         expect(decided(done.matched, ["row-6", "row-2"])).toEqual(after)
@@ -1071,15 +1071,15 @@ describe("a field matched by hand to the column it already reads", () => {
             (match) => [match.field, match.how]
           )
         ).toEqual([
-          ["sku", "person"],
-          ["uom", "person"],
-          ["unitCost", "person"]
+          ["sku", "Person"],
+          ["uom", "Person"],
+          ["unitCost", "Person"]
         ])
         const ref = yield* CatalogMemoryRef
         const state = yield* Ref.get(ref)
         expect(
           A.map(
-            A.filter(state.activity, (line) => line.action === "Matched a column"),
+            A.filter(state.activity, (line) => line.action === "MatchedAColumn"),
             (line) => line.detail
           )
         ).toEqual([
@@ -1127,7 +1127,7 @@ describe("a field matched by hand to the column it already reads", () => {
             )
           })
           .pipe(as(marcus))
-        expect(confirmed.status).toBe("imported")
+        expect(confirmed.status).toBe("Imported")
       })
     )
 
@@ -1244,7 +1244,7 @@ describe("a field matched to another column and back to the one it read", () => 
           { rowId: "row-3", field: "sku", kind: "Stored" },
           { rowId: "row-4", field: "sku", kind: "Twin" }
         ]
-        expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "open"])
+        expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "Open"])
         expect(decided(done.matched, ["row-2", "row-3", "row-4"])).toEqual(
           A.replicate(O.some(decisionFromFlags({})), 3)
         )
@@ -1281,7 +1281,7 @@ describe("a field matched to another column and back to the one it read", () => 
           { rowId: "row-2", field: "uom", kind: "Accept" },
           { rowId: "row-6", field: "uom", kind: "Undo" }
         ]
-        expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "open"])
+        expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "Open"])
         expect(decided(done.matched, ["row-2", "row-6"])).toEqual(A.replicate(O.some(decisionFromFlags({})), 2))
       })
     )
@@ -1311,7 +1311,7 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
                 ...entry.draft,
                 revision: entry.draft.revision + 1,
                 moves: [],
-                choicesJson: `[{"field":"unitCost","column":${column("List cost")},"by":"person","at":${entry.draft.revision + 1}}]`
+                choicesJson: `[{"field":"unitCost","column":${column("List cost")},"by":"Person","at":${entry.draft.revision + 1}}]`
               }
             }
           : entry
@@ -1409,7 +1409,7 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
           .pipe(as(dana))
         expect(decided(further.decisions, ["row-2", "row-3"])).toEqual(A.replicate(O.some(decisionFromFlags({})), 2))
         expect(A.map(further.takenBack, (entry) => [entry.field, entry.kind, entry.rows])).toEqual([
-          ["unitCost", "stored", ["row-2", "row-3"]]
+          ["unitCost", "Stored", ["row-2", "row-3"]]
         ])
         // Made before the match that kept no move: named, though the further match's own move is kept.
         const before = yield* imports
@@ -1744,7 +1744,7 @@ describe("a match worked out again because something changed between two tries",
             O.some(decisionFromFlags({ stored: "Replace" }))
           ])
           expect(A.map(matched.takenBack, (entry) => [entry.field, entry.kind, entry.rows])).toEqual([
-            ["unitCost", "stored", ["row-2"]]
+            ["unitCost", "Stored", ["row-2"]]
           ])
         })
       )
@@ -1813,8 +1813,8 @@ describe("a match worked out again because something changed between two tries",
         expect(MutableRef.get(asked)).toBe(3)
         expect(R.get(matched.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
         expect(A.map(matched.takenBack, (entry) => [entry.by, entry.field, entry.kind, entry.rows])).toEqual([
-          ["Marcus Oyelaran", "unitCost", "stored", ["row-2"]],
-          ["Dana Whitfield", "unitCost", "stored", ["row-2"]]
+          ["Marcus Oyelaran", "unitCost", "Stored", ["row-2"]],
+          ["Dana Whitfield", "unitCost", "Stored", ["row-2"]]
         ])
       })
     )

@@ -128,9 +128,9 @@ describe("an import, over the twins", () => {
       > {
         yield* refusedAs(stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(priya)), Forbidden)
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-        expect([view.status, view.rowCount, view.progress.ready, view.progress.needs]).toEqual(["open", 5, 3, 2])
+        expect([view.status, view.rowCount, view.progress.ready, view.progress.needs]).toEqual(["Open", 5, 3, 2])
         const got6 = yield* lines
-        expect(got6).toEqual(["Marcus Oyelaran: Uploaded a file: five.csv: 5 rows staged, nothing imported yet"])
+        expect(got6).toEqual(["Marcus Oyelaran: UploadedAFile: five.csv: 5 rows staged, nothing imported yet"])
       })
     )
 
@@ -167,7 +167,7 @@ describe("an import, over the twins", () => {
           .pipe(as(marcus))
         const result = O.getOrThrow(confirmed.result)
         expect([confirmed.status, result.created, result.updated, result.already, result.notImported]).toEqual([
-          "imported",
+          "Imported",
           3,
           0,
           0,
@@ -205,8 +205,8 @@ describe("an import, over the twins", () => {
         )
         const got13 = yield* items.list().pipe(as(marcus))
         expect(got13.length).toBe(3)
-        const got1 = yield* said("Imported items")
-        expect(got1).toEqual(["Marcus Oyelaran: Imported items: Created 3 items from five.csv"])
+        const got1 = yield* said("ImportedItems")
+        expect(got1).toEqual(["Marcus Oyelaran: ImportedItems: Created 3 items from five.csv"])
       })
     )
 
@@ -244,8 +244,8 @@ describe("an import, over the twins", () => {
             .pipe(as(dana)),
           ItemChanged
         )
-        const got2 = yield* said("Edited an item")
-        expect(got2).toEqual(["Dana Whitfield: Edited an item: AAA-0001 Oak Crate, large"])
+        const got2 = yield* said("EditedAnItem")
+        expect(got2).toEqual(["Dana Whitfield: EditedAnItem: AAA-0001 Oak Crate, large"])
       })
     )
 
@@ -272,16 +272,16 @@ describe("an import, over the twins", () => {
         const payload = takeBackPress()
         const back = yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
         expect([back.status, O.map(back.result, (result) => result.takenBack), back.takeBack.keptCount]).toEqual([
-          "takenBack",
+          "TakenBack",
           O.some(2),
           1
         ])
         const got14 = yield* items.list().pipe(as(marcus))
         expect(A.map(got14, (item) => item.sku)).toEqual(["AAA-0001"])
         yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
-        const got3 = yield* said("Took back an import")
+        const got3 = yield* said("TookBackAnImport")
         expect(got3).toEqual([
-          "Marcus Oyelaran: Took back an import: five.csv: removed 2 items, kept 1 that had changed since"
+          "Marcus Oyelaran: TookBackAnImport: five.csv: removed 2 items, kept 1 that had changed since"
         ])
       })
     )
@@ -434,8 +434,8 @@ describe("an import, over the twins", () => {
         // Nothing of it is in the system, so it may be removed, once.
         yield* imports.remove({ params, payload: removePress() }).pipe(as(marcus))
         yield* refusedAs(imports.get({ params }).pipe(as(marcus)), ImportNotFound)
-        const got4 = yield* said("Removed an import")
-        expect(got4).toEqual(["Marcus Oyelaran: Removed an import: five.csv: 5 rows, nothing had been imported"])
+        const got4 = yield* said("RemovedAnImport")
+        expect(got4).toEqual(["Marcus Oyelaran: RemovedAnImport: five.csv: 5 rows, nothing had been imported"])
       })
     )
 
@@ -505,8 +505,8 @@ describe("an import, over the twins", () => {
         const got1 = yield* items.list().pipe(as(marcus))
         expect(got1.length).toBe(0)
         const still = yield* imports.get({ params }).pipe(as(marcus))
-        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", theirs.revision, ["row-2"]])
-        const got2 = yield* said("Imported items")
+        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", theirs.revision, ["row-2"]])
+        const got2 = yield* said("ImportedItems")
         expect(got2).toEqual([])
         // On the picture he has now, the confirm writes: one ready row is left, hers and his are left out, and each
         // is said under the name of who left it out.
@@ -527,7 +527,7 @@ describe("an import, over the twins", () => {
           .pipe(as(marcus))
         const result = O.getOrThrow(confirmed.result)
         expect([confirmed.status, confirmed.revision, result.created, result.notImported]).toEqual([
-          "imported",
+          "Imported",
           still.revision + 1,
           1,
           4
@@ -563,14 +563,14 @@ layer(App, { buildPerTest: true })("matching a column", (it) => {
       const imports = yield* importsEndpoints
       const before = yield* stage(tableOf({ fileName: "match.csv", lines: fiveLines })).pipe(as(marcus))
       const params = { id: before.id }
-      const matches = yield* said("Matched a column")
+      const matches = yield* said("MatchedAColumn")
       const refused = yield* imports
         .match({ params, payload: { field: "unitCost", column: O.some(99) } })
         .pipe(as(marcus), Effect.flip)
       expect(refused).toEqual(ColumnNotFound.make({ reason: "match.csv has no column at that position." }))
       const after = yield* imports.get({ params }).pipe(as(marcus))
       expect([after.revision, after.mapping, after.choices]).toEqual([before.revision, before.mapping, before.choices])
-      const afterMatches = yield* said("Matched a column")
+      const afterMatches = yield* said("MatchedAColumn")
       expect(afterMatches).toEqual(matches)
     })
   )
@@ -618,9 +618,9 @@ describe("suggestions, over the twins", () => {
         expect(first.made).toMatchObject([
           {
             rowId: "row-5",
-            kind: "name",
+            kind: "Name",
             to: "Copper Sheet",
-            by: { kind: "model", model: "twin/model" }
+            by: { kind: "Model", model: "twin/model" }
           }
         ])
         const second = yield* ask
@@ -629,9 +629,9 @@ describe("suggestions, over the twins", () => {
         const after = yield* imports.get({ params }).pipe(as(marcus))
         expect(after.suggestions).toEqual(first.made)
         expect(after.progress.ready).toBe(view.progress.ready)
-        const activity = yield* said("Asked for suggestions")
+        const activity = yield* said("AskedForSuggestions")
         expect(activity).toEqual([
-          "Marcus Oyelaran: Asked for suggestions: model.csv: 1 suggestion for the review, answered by twin/model; nothing was changed"
+          "Marcus Oyelaran: AskedForSuggestions: model.csv: 1 suggestion for the review, answered by twin/model; nothing was changed"
         ])
       })
     )
@@ -660,12 +660,12 @@ describe("suggestions, over the twins", () => {
         expect(AnsweredBy.guards.Rules(first.answeredBy)).toBe(true)
         expect(
           A.map(first.made, (s) => (Suggestion.guards.Column(s) ? [] : [s.rowId, s.kind, s.to, s.by.kind]))
-        ).toEqual([["row-5", "name", "Copper Plate", "rule"]])
+        ).toEqual([["row-5", "Name", "Copper Plate", "Rule"]])
         const second = yield* imports.suggest({ params }).pipe(as(marcus))
         expect([second.made.length, second.suggestions.length]).toEqual([0, 1])
         const after = yield* imports.get({ params }).pipe(as(marcus))
         expect([after.progress.ready, after.suggestions.length]).toEqual([3, 1])
-        const got5 = yield* said("Asked for suggestions")
+        const got5 = yield* said("AskedForSuggestions")
         expect(got5.length).toBe(1)
       })
     )
@@ -716,7 +716,7 @@ const wideRequest = (prompt: string) => ({
 })
 
 // A model that counts how often it is asked, and answers one sort.
-const sortChanges = [{ kind: "sort", column: "name", direction: "desc" }]
+const sortChanges = [{ kind: "Sort", column: "name", direction: "Desc" }]
 const sortByName: unknown = { changes: sortChanges, cannot: "" }
 const asked = Ref.makeUnsafe(0)
 const Counting = Layer.sync(Answerer, () => {
@@ -729,7 +729,7 @@ const Counting = Layer.sync(Answerer, () => {
     ): Effect.fn.Return<ModelAnswered<Sc["Type"]>> {
       yield* Ref.update(asked, (n) => n + 1)
       expect(self.prompt).toBe(
-        'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
+        'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"Text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"Select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
       )
       yield* Effect.annotateCurrentSpan("ai.question", self.name)
       const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(sortByName).pipe(Effect.orDie)
@@ -918,8 +918,8 @@ layer(Layer.fresh(App))("item facets", (it) => {
       const facets = yield* items.facets().pipe(as(marcus))
       expect(facets.total).toBe(3)
       expect(facets.category).toEqual([
-        { value: "components", count: 1 },
-        { value: "packaging", count: 2 }
+        { value: "Components", count: 1 },
+        { value: "Packaging", count: 2 }
       ])
       expect(facets.quantityOnHand).toEqual({ min: O.some(10), max: O.some(200) })
       expect(facets.unitCost).toEqual({ min: O.some(3), max: O.some(12.5) })
@@ -1028,7 +1028,7 @@ describe("the table assistant, over the twins", () => {
             reason: usedUpSentence(memoryUsedUpWords)
           })
         )
-        const activity = yield* said("Asked for a view")
+        const activity = yield* said("AskedForAView")
         expect(activity).toEqual([])
       })
     )
@@ -1126,7 +1126,7 @@ describe("the table assistant, over the twins", () => {
         const got10 = yield* Ref.get(asked)
         expect(got10).toBe(1)
         const got11 = yield* lines
-        expect(got11).toEqual(["Priya Raman: Asked for a view: Items: 1 change to the view, answered by twin/model"])
+        expect(got11).toEqual(["Priya Raman: AskedForAView: Items: 1 change to the view, answered by twin/model"])
       })
     )
   })
@@ -1225,10 +1225,10 @@ describe("a confirm another save overtakes after the handler checked its revisio
         // Nothing of the confirm: no item, the import still open with Dana's decision, no line for an import.
         const stored = yield* items.list().pipe(as(marcus))
         const still = yield* imports.get({ params }).pipe(as(marcus))
-        const imported = yield* said("Imported items")
+        const imported = yield* said("ImportedItems")
         expect([stored.length, still.status, still.revision, R.keys(still.decisions), imported]).toEqual([
           0,
-          "open",
+          "Open",
           view.revision + 1,
           ["row-2"],
           []
@@ -1287,7 +1287,7 @@ describe("a revision the draft has not reached", () => {
         )
         expect([S.is(RevisionAhead)(save), S.is(RevisionAhead)(confirm)]).toEqual([true, true])
         const still = yield* imports.get({ params }).pipe(as(marcus))
-        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", view.revision, []])
+        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", view.revision, []])
       })
     )
   })
@@ -1332,7 +1332,7 @@ describe("an accept made before its column was matched again, over the twins", (
             )
           })
           .pipe(as(marcus))
-        expect(saved.notApplied).toEqual([{ rowId: "row-2", field: "unitCost", kind: "accept" }])
+        expect(saved.notApplied).toEqual([{ rowId: "row-2", field: "unitCost", kind: "Accept" }])
         const after = yield* imports.get({ params }).pipe(as(marcus))
         expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
         const refused = yield* Effect.flip(
@@ -1354,7 +1354,7 @@ describe("an accept made before its column was matched again, over the twins", (
         )
         expect([S.is(AcceptsTakenBack)(refused), S.is(AcceptsTakenBack)(refused) ? refused.accepts : []]).toEqual([
           true,
-          [{ rowId: "row-2", field: "unitCost", kind: "accept" }]
+          [{ rowId: "row-2", field: "unitCost", kind: "Accept" }]
         ])
         expect((yield* items.list().pipe(as(marcus))).length).toBe(0)
       })

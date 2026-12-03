@@ -16,7 +16,8 @@ import { IdText } from "../../values/IdText.value.ts"
 import * as AllowanceState from "../Allowance.state.ts"
 
 // literal-case: historical usage events still carry these case spellings
-const priorPurpose = S.Literals(["view", "check", "suggest"])
+const PriorPurpose = S.Literals(["view", "check", "suggest"])
+type PriorPurpose = typeof PriorPurpose.Type
 const purposeOf = {
   View: "View",
   Check: "Check",
@@ -25,12 +26,12 @@ const purposeOf = {
   check: "Check",
   suggest: "Suggest"
 } as const
-const recordedPurpose = S.Union([ModelCallPurpose, priorPurpose]).pipe(
+const recordedPurpose = S.Union([ModelCallPurpose, PriorPurpose]).pipe(
   S.decodeTo(
     ModelCallPurpose,
     SchemaTransformation.transform({
       decode: (purpose) => purposeOf[purpose],
-      encode: (purpose): ModelCallPurpose | typeof priorPurpose.Type => purpose
+      encode: (purpose): ModelCallPurpose | PriorPurpose => purpose
     })
   )
 )

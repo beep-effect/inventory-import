@@ -179,10 +179,10 @@ layer(stores)("D1 confirm", (it) => {
           field: "category",
           fromValue: "parts",
           toValue: "components",
-          source: "model",
-          decidedBy: "person",
+          source: "Model",
+          decidedBy: "Person",
           decidedByName: editor.name,
-          how: "accepted a proposal",
+          how: "AcceptedProposal",
           basis: "Matches the description",
           confidence: "High"
         },
@@ -190,10 +190,10 @@ layer(stores)("D1 confirm", (it) => {
           field: "name",
           fromValue: "Old mount",
           toValue: "Mount",
-          source: "person",
-          decidedBy: "person",
+          source: "Person",
+          decidedBy: "Person",
           decidedByName: editor.name,
-          how: "typed or chose a value",
+          how: "Typed",
           basis: null,
           confidence: null
         },
@@ -201,16 +201,16 @@ layer(stores)("D1 confirm", (it) => {
           field: "uom",
           fromValue: "ea",
           toValue: "EA",
-          source: "rule",
-          decidedBy: "rule",
+          source: "Rule",
+          decidedBy: "Rule",
           decidedByName: null,
-          how: "applied by a rule",
+          how: "AppliedByRule",
           basis: "Standard spelling",
           confidence: null
         }
       ])
 
-      yield* sql`UPDATE importChange SET source = 'person', basis = NULL, confidence = NULL
+      yield* sql`UPDATE importChange SET source = 'Person', basis = NULL, confidence = NULL
         WHERE organizationId = ${organizationId} AND batchId = ${batch} AND field = 'category'`
       const legacy = Change.cases.AcceptedProposal.make({
         field: "category",
