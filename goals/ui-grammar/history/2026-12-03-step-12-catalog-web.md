@@ -2526,7 +2526,7 @@ The following files are all under `packages/catalog/web/src/Review/`. The code i
 | `ReaderWarnings.component.tsx` | The reader's warnings in file order |
 | `ReviewStep.atoms.ts` | The local and live review, rows, columns, read-only state, recheck, draft epoch and line count. The keyed atoms use perKey and names ending in Of. |
 
-Only ReviewBody and ReviewLines import the new atoms file. The Refusals component added since the earlier research moved with its own props. The waiting-line count now uses the required perKey in place of Atom.family. Its string key and initial count are the same. The focus callback travels through both line components because the group assigns the ref. F1 already moved ItemImport and the other Review tests. The fold tests and their support from #735 are still in place. F4 owns the ReviewDraft test.
+Only ReviewBody and ReviewLines import the new atoms file. The Refusals component added since the earlier research moved with its own props. The waiting-line count now uses the required perKey in place of Atom.family. Its string key and initial count are the same. `linesShownOf` keeps each group key it encounters for the life of the page. The focus callback travels through both line components because the group assigns the ref. F1 already moved ItemImport and the other Review tests. The fold tests and their support from #735 are still in place. F4 owns the ReviewDraft test.
 
 | Ledger for the old screen | Before | After |
 | --- | ---: | ---: |
@@ -2683,8 +2683,8 @@ from `Draft/Draft.atoms.ts`. The screen and the draft share the same `ReviewLoca
 `Of` names, including the write atoms. The model's state is exported directly as `liveReviewStateOf`.
 The seven source and test readers now get the review read from `Import/Imports.atoms.ts` as `importReviewOf`
 where they used the old hand-on. The queue request schemas stay private. `test/ReviewDraft.test.ts`
-moved to `test/Review/ReviewDraft.test.ts`. The earlier F parts had already placed the item import test,
-closed all four exact keys and removed the LiveReview block-files entry that the plan called for.
+moved to `test/Review/ReviewDraft.test.ts`. The earlier F parts placed the item import test and closed all four exact keys.
+G4 removed the LiveReview block-files entry in `887b09061`.
 
 | Ledger | Change in F4 |
 | --- | --- |
@@ -2706,3 +2706,15 @@ kept every name and reported size from the F3 list, apart from content hashes. T
 still import the 48.53 kB shared draft code in `SaveFile.browser`. The 10.13 kB Result chunk still loads
 `NotImported.rules` (0.46 kB) on demand. The 259.13 kB Review chunk and the draft code remain outside
 the initial entry's static imports. Fallow found no import cycles. F4 had no browser walk or hosted run.
+
+### Independent reviews of F
+
+The move review compared F1 through F4 with E, inspected import chunks, compared the screen words and ran 142 focused tests.
+Two changes to the loaders escaped the existing tests. Removing the Saving guard fetched Review while the file was still being read.
+Adding Review to the Result preload fetched both screens on a direct visit to Result. The upload test now checks before the first
+header arrives. The workspace test gives Review a fresh module factory for the Result visit. Each deliberate change failed its
+new assertion. With both loaders restored, all 23 upload-owner tests and all four workspace tests passed.
+
+The laws review traced the defaults and ledger entries to their sources and checked that the moved tests still run in their
+original projects. Its two documentation corrections point to the atom that calls the domain review and credit G4 for the
+earlier LiveReview allowance removal.

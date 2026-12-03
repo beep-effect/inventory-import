@@ -176,9 +176,13 @@ it.live(
 
     openPage({ ...pageStart(), at: "/?import=00000000-0000-4000-8000-000000000198&step=result" })
     vi.resetModules()
+    const reviewOnResult = vi.fn(() => ({ ReviewStep: () => "THE REVIEW" }))
+    vi.doMock("@inventory/catalog-web/Review/ReviewStep.screen", reviewOnResult)
     const resultPage = yield* Effect.promise(() => import("../../src/web/Preload.browser.ts"))
     resultPage.preload()
     yield* Effect.promise(() => vi.dynamicImportSettled())
     expect(loadedResult).toHaveBeenCalledOnce()
+    expect(reviewOnResult).not.toHaveBeenCalled()
+    vi.doUnmock("@inventory/catalog-web/Review/ReviewStep.screen")
   })
 )

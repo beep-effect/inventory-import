@@ -235,7 +235,7 @@ force. Reopening puts it back in Review, where rows an earlier confirm created c
 ## 4. How the parts depend on each other
 
 From the imports in `src/`, `src/server/Models.service.ts`, `packages/catalog/domain/src/Assistant/Assistant.handler.ts` and the two callers of `review`
-(`packages/catalog/web/src/Review/ReviewStep.screen.tsx`, `packages/catalog/domain/src/Import/Imports.handler.ts`).
+(`packages/catalog/web/src/Review/ReviewStep.atoms.ts`, `packages/catalog/domain/src/Import/Imports.handler.ts`).
 
 ```mermaid
 flowchart LR

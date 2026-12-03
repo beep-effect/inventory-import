@@ -274,6 +274,8 @@ describe("an upload", () => {
     "sends each request with the page's registry, so the API's client names the member its page is for",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
+      yield* Effect.promise(() => vi.dynamicImportSettled())
+      expect(loadedReview).not.toHaveBeenCalled()
       t.begin()
       yield* settle
       t.chunk(0)
