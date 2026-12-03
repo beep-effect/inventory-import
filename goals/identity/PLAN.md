@@ -18,7 +18,7 @@ row. Status is `todo`, `doing`, `done` or `dropped`. Each step is one pull reque
 | # | Step | What it does | Status |
 | --- | --- | --- | --- |
 | 1 | The package | See "Step 1" below. | done |
-| 2 | The law, the fix and the kernel | See "Step 2" below. | todo |
+| 2 | The law, the fix and the kernel | See "Step 2" below. | done |
 
 ### Step 1
 

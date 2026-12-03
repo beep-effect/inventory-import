@@ -298,7 +298,7 @@ export const opaqueStructsSpec: ListedSpec = {
   check: "opaque-structs:check",
   rule: "every named struct schema is an S.Opaque class",
   instead:
-    'a named S.Struct or S.TaggedStruct: write class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({ … }).pipe($I.annoteSchema("X", { description }))) {} with export declare namespace X { export interface Encoded { … } }, and build it with X.make({ … })',
+    'a named S.Struct or S.TaggedStruct: write class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({ … }).pipe($I.annotate("X", { description }))) {} with export declare namespace X { export interface Encoded { … } }, and build it with X.make({ … })',
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,

@@ -2,7 +2,7 @@
 type: Goal
 title: "decisions-frozen"
 description: "A decision cannot change once main holds it as answered: a change of mind is a new file with supersedes, a command marks the old one, and who chose and who confirmed are said in fields."
-status: active
+status: done
 from: explorations/knowledge-format
 ---
 
@@ -79,3 +79,9 @@ All in [the packet's decisions](../../explorations/knowledge-format/decisions/),
 [a decision is frozen once answered](../../explorations/knowledge-format/decisions/2026-12-03-a-decision-is-frozen-once-answered.md)
 and [a link is written once](../../explorations/knowledge-format/decisions/2026-12-03-a-link-is-written-once-at-the-end-that-asserts-it.md).
 A step that meets a new question writes it there.
+
+## Closing note
+
+An answered decision keeps its original answer. A later decision records a change of mind with `supersedes`,
+or confirms a delegated choice with `confirms`. The [closing history](history/2026-12-03-close.md) links the
+three steps and records how to check those relationships.

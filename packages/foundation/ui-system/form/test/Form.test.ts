@@ -51,7 +51,14 @@ import { Problems, hasProblems, noProblems, saidOfForm } from "@inventory/form/v
 
 import { $FormId } from "../src/internal/identity.ts"
 import type { SupplierValues } from "./fixtures/Supplier.form.ts"
-import { Supplier, SupplierForm, maxNameLength, supplierAcross } from "./fixtures/Supplier.form.ts"
+import {
+  Supplier,
+  SupplierForm,
+  emptySupplierName,
+  longSupplierName,
+  maxNameLength,
+  supplierAcross
+} from "./fixtures/Supplier.form.ts"
 
 const $I = $FormId.create("test/Form")
 
@@ -227,6 +234,85 @@ describe("the definition as a Standard Schema", () => {
         { path: ["leadDays"], message: badSaid.leadDays },
         { path: ["closedOn"], message: badSaid.closedOn },
         { path: ["active"], message: badSaid.active }
+      ]
+    })
+  })
+
+  it("keeps the schema identifier out of a field's wrong-type message", () => {
+    const SupplierCode = S.String.pipe($I.annoteSchema("SupplierCode", { description: "The supplier code" }))
+    type Coded = { readonly code: string }
+    const validateCode = forms.make({
+      schema: S.Struct({ code: SupplierCode }),
+      submit: dual(2, (_payload: Coded, _context: { readonly values: Coded }) => Effect.void)
+    }).validator["~standard"].validate
+    expect(validateCode({ code: 42 })).toEqual({ issues: [{ path: ["code"], message: "Expected string" }] })
+  })
+
+  it("uses underlying types at the paths of wrong fields and unmatched choices", () => {
+    const name = S.String.annotate({ identifier: "@inventory/form/Name" })
+    const standing = S.Literals(["open", "closed"]).annotate({ identifier: "@inventory/form/Standing" })
+    const readStanding = S.decodeUnknownResult(standing.annotate(emptySupplierName))
+    const tag = S.Literal("open").annotate({ identifier: "@inventory/form/Tag" })
+    const validateFields = forms.make({
+      schema: S.Struct({
+        name,
+        count: S.Finite.annotate({ identifier: "@inventory/form/Count" }),
+        tag,
+        standing,
+        choice: S.Union([name, S.Finite]),
+        nested: S.Struct({ standing }),
+        list: S.Array(standing),
+        record: S.Union([S.Struct({ tag }), S.Finite]),
+        tuple: S.Union([S.Tuple([tag]), S.Finite]),
+        lazy: S.Union([S.suspend(() => name), S.Finite]),
+        plain: S.String,
+        explained: name.annotate(emptySupplierName),
+        explainedChoice: standing.annotate(emptySupplierName),
+        override: name.check(
+          S.makeFilter((value) => {
+            const result = readStanding(value)
+            return Result.match(result, { onFailure: (error) => error.issue, onSuccess: () => undefined })
+          }, longSupplierName)
+        ),
+        checked: name.check(S.isMinLength(1, emptySupplierName))
+      }),
+      submit: dual(2, (_payload: unknown, _context: { readonly values: unknown }) => Effect.void)
+    }).validator["~standard"].validate
+    expect(
+      validateFields({
+        name: 42,
+        count: "x",
+        tag: "x",
+        standing: "x",
+        choice: true,
+        nested: { standing: "x" },
+        list: ["open", "x"],
+        record: true,
+        tuple: true,
+        lazy: true,
+        plain: 42,
+        explained: 42,
+        explainedChoice: "x",
+        override: "x",
+        checked: ""
+      })
+    ).toEqual({
+      issues: [
+        { path: ["name"], message: "Expected string" },
+        { path: ["count"], message: "Expected number" },
+        { path: ["tag"], message: 'Expected "open"' },
+        { path: ["standing"], message: 'Expected "open" | "closed"' },
+        { path: ["choice"], message: "Expected string | number" },
+        { path: ["nested", "standing"], message: 'Expected "open" | "closed"' },
+        { path: ["list", 1], message: 'Expected "open" | "closed"' },
+        { path: ["record"], message: 'Expected { readonly "tag": "open", ... } | number' },
+        { path: ["tuple"], message: 'Expected readonly [ "open", ... ] | number' },
+        { path: ["lazy"], message: "Expected string" },
+        { path: ["plain"], message: "Expected string" },
+        { path: ["explained"], message: emptySupplierName.message },
+        { path: ["explainedChoice"], message: emptySupplierName.message },
+        { path: ["override"], message: longSupplierName.message },
+        { path: ["checked"], message: emptySupplierName.message }
       ]
     })
   })

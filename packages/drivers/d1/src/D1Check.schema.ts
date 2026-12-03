@@ -65,7 +65,7 @@ type WrittenName = typeof WrittenName.Type
  *
  * **Example** (The name D1 gives a refused check)
  *
- * ```ts
+ * ```ts broken
  * import { CheckName } from "@beep/d1/D1Check"
  *
  * S.decodeUnknownSync(CheckName)("item_uom_known") // { table: "item", column: "uom", rule: "known" }

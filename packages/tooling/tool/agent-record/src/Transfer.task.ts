@@ -25,7 +25,8 @@ import { LocalEnrollment, LocalEnrollmentFromJson, toEnrollment } from "./LocalE
 
 const stop = (reason: string) => TransferStopped.make({ reason })
 
-const remote = (input: { readonly url: string; readonly credential: Redacted.Redacted<string> }) =>
+/** A typed Worker client authenticated for the supplied operation. */
+export const remote = (input: { readonly url: string; readonly credential: Redacted.Redacted<string> }) =>
   Effect.flatMap(HttpClient.HttpClient, (httpClient) =>
     HttpApiClient.makeWith(IngestApi, {
       baseUrl: input.url,

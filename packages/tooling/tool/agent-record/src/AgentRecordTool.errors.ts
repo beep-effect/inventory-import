@@ -199,3 +199,34 @@ export declare namespace TransferStopped {
     readonly reason: string
   }
 }
+
+/**
+ * The local engine could not write the replacement Witness tables.
+ *
+ * @category errors
+ */
+export class RebuildStopped extends S.TaggedError<RebuildStopped, { readonly brand: unique symbol }>(
+  $I`RebuildStopped`
+)(
+  "RebuildStopped",
+  { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why, in words" })) },
+  $I.annoteError<RebuildStopped>("RebuildStopped", { description: "The rebuild stopped" })
+) {
+  /** The reason, in one sentence. */
+  override get message(): string {
+    return this.reason
+  }
+
+  /** The same sentence, which the command line prints once, with no stack. */
+  override get [CliError.userMessage](): string {
+    return this.message
+  }
+}
+
+/** `RebuildStopped` on the wire. */
+export declare namespace RebuildStopped {
+  export interface Encoded {
+    readonly _tag: "RebuildStopped"
+    readonly reason: string
+  }
+}

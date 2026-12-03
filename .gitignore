@@ -56,3 +56,6 @@ __pycache__/
 
 # Generated models (bun run beep docs model)
 .data/
+# Each package's doc-block examples as tests: written by its `examples:write` task (`bun run beep docs examples --write`)
+# before its type-check and tests, never committed
+**/test/doc-examples/

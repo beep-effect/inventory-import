@@ -1,5 +1,7 @@
 # Always / Never — Resilience + Recovery (Examples 18-23)
 
+A package not yet swept still uses the old composer.
+
 Loaded on demand from `effect-first-development/SKILL.md`. Repository laws win on conflict.
 
 ## Table of Contents
@@ -59,10 +61,13 @@ const loadSettings = Effect.fn("Settings.load")(function* () {
 ### 21) Precise recovery by tag
 
 ```ts
+import { $I } from "./internal/identity.ts"
 import * as S from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as O from "effect/Option"
-class UserNotFoundError extends S.TaggedError<UserNotFoundError, { readonly brand: unique symbol }>()("UserNotFoundError", { id: S.String }) {}
+class UserNotFoundError extends S.TaggedError<UserNotFoundError, { readonly brand: unique symbol }>($I.id("UserNotFoundError"))(
+  "UserNotFoundError", { id: S.String }, { description: "The requested user could not be found" }
+) {}
 declare const findUser: (id: string) => Effect.Effect<{ readonly id: string }, UserNotFoundError>;
 
 const findUserOptional = (id: string) =>
@@ -75,10 +80,13 @@ const findUserOptional = (id: string) =>
 ### 22) Expected failures vs defects
 
 ```ts
+import { $I } from "./internal/identity.ts"
 import * as S from "effect/Schema";
 import * as Effect from "effect/Effect";
 type Input = { readonly value: string };
-class ValidationError extends S.TaggedError<ValidationError, { readonly brand: unique symbol }>()("ValidationError", { message: S.String }) {}
+class ValidationError extends S.TaggedError<ValidationError, { readonly brand: unique symbol }>($I.id("ValidationError"))(
+  "ValidationError", { message: S.String }, { description: "The input failed validation" }
+) {}
 const process = Effect.fn("Process.run")(function* (input: Input) {
   if (input.value.length === 0) {
     return yield* Effect.fail(new ValidationError({ message: "value must be non-empty" }))
@@ -95,10 +103,11 @@ const process = Effect.fn("Process.run")(function* (input: Input) {
 ### 23) Layer isolation when sharing is unsafe
 
 ```ts
+import { $I } from "./internal/identity.ts"
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Context from "effect/Context";
-class AppService extends Context.Service<AppService, { readonly value: string }>()("example/AppService") {}
+class AppService extends Context.Service<AppService, { readonly value: string }>()($I.id("AppService")) {}
 const program = AppService.use((service) => Effect.succeed(service.value));
 const AppLayer = Layer.effect(AppService, Effect.sync(() => ({ value: "isolated instance" })));
 const isolatedProgram = program.pipe(

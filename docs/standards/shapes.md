@@ -15,10 +15,12 @@ can pipe every function that acts on a value.
 In the examples, `Effect` is `effect/Effect`, `Layer` is `effect/Layer`, `Context` is `effect/Context`, and `dual`
 comes from `effect/Function`.
 
+A package not yet swept still uses the old composer.
+
 ## SH-1. A service's shape is a named interface, and its layers name each member
 
 The shape is `export interface XShape { … }`, declared beside the service with a doc comment on each member. The
-service is `class X extends Context.Service<X, XShape>()("…")`, never with an object type written in its type
+service is `class X extends Context.Service<X, XShape>()($I.id("X"))`, never with an object type written in its type
 arguments. Every layer that builds `X` (`Layer.effect`, `Layer.succeed`, `Layer.sync`, a static twin such as
 `Answerer.off`, a memory layer, a test's layer) writes each member as its own `const member: XShape["member"] = …`
 and ends `return X.of({ member, … })`, with shorthand properties only and no logic inside `X.of(…)`. A layer of plain
@@ -42,7 +44,7 @@ export interface AnswererShape {
   }
 }
 
-export class Answerer extends Context.Service<Answerer, AnswererShape>()("@inventory/catalog-domain/Answer/Answerer") {}
+export class Answerer extends Context.Service<Answerer, AnswererShape>()($I.id("Answerer")) {}
 
 export const AnswererOpenRouter = Layer.effect(
   Answerer,

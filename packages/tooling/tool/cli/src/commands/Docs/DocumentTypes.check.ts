@@ -3,7 +3,7 @@
  * corpus the `Corpus` service reads. For every document that names a `type` and is not a reserved `index.md` or
  * `log.md`:
  *
- * - **Its `type` is one of the fifteen** `DocumentTypeName` declares; any other is refused with the fifteen listed.
+ * - **Its `type` is one of the sixteen** `DocumentTypeName` declares; any other is refused with the sixteen listed.
  * - **Every key of its frontmatter is one its type declares**; any other is refused with what the type carries and
  *   what it may carry.
  * - **Each key the type requires is there, and each key given decodes** with the type's own field schema; a refusal
@@ -44,7 +44,7 @@ import { err, out } from "../../Report.schema.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
 import { CorpusFolder, FileLine, Frontmatter, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
-import { DocumentFrontmatter, DocumentTypeName } from "./DocumentType.schema.ts"
+import { DocumentFrontmatter, DocumentTypeName, isTermFile } from "./DocumentType.schema.ts"
 import { ExplorationStage, ExplorationStatus, GoalStatus, choicesSaid } from "./FrontmatterValue.schema.ts"
 import { ReservedName } from "./Okf.check.ts"
 
@@ -124,6 +124,7 @@ export const TypeFinding = S.TaggedUnion({
     line: lineKey,
     written: S.NonEmptyString.pipe(S.annotateKey({ description: "The `type` the document gives" }))
   },
+  MisplacedTerm: { file: fileKey, line: lineKey },
   UndeclaredKey: {
     file: fileKey,
     line: lineKey,
@@ -157,7 +158,7 @@ export const TypeFinding = S.TaggedUnion({
     )
   },
   Held: {
-    types: S.Array(TypeHeld).pipe(S.annotateKey({ description: "Each of the fifteen types, with its documents" }))
+    types: S.Array(TypeHeld).pipe(S.annotateKey({ description: "Each of the sixteen types, with its documents" }))
   }
 }).pipe(
   $I.annoteSchema("TypeFinding", {
@@ -177,6 +178,14 @@ export declare namespace TypeFinding {
       readonly file: string
       readonly line: number
       readonly written: string
+    }
+  }
+  export type MisplacedTerm = Extract<TypeFinding, { readonly _tag: "MisplacedTerm" }>
+  export namespace MisplacedTerm {
+    export interface Encoded {
+      readonly _tag: "MisplacedTerm"
+      readonly file: string
+      readonly line: number
     }
   }
   export type UndeclaredKey = Extract<TypeFinding, { readonly _tag: "UndeclaredKey" }>
@@ -233,6 +242,7 @@ export declare namespace TypeFinding {
     }
   }
   export type Encoded =
+    | MisplacedTerm.Encoded
     | UnknownType.Encoded
     | UndeclaredKey.Encoded
     | MissingKey.Encoded
@@ -260,6 +270,8 @@ const ticked = (keys: A.NonEmptyReadonlyArray<string>): A.NonEmptyReadonlyArray<
  * @category rendering
  */
 export const typeSentence: (finding: TypeFinding) => Line = TypeFinding.match({
+  MisplacedTerm: ({ file, line }) =>
+    fail(`${file}:${line} declares a Term. Give it an address of the form docs/terms/<slug>.md.`),
   UnknownType: ({ file, line, written }) =>
     fail(
       `${file}:${line} gives \`type\` "${written}", which no schema declares. A document's type is one of\n` +
@@ -360,6 +372,8 @@ const documentFindings = (input: {
   return O.match(S.decodeUnknownOption(DocumentTypeName)(written), {
     onNone: () => [TypeFinding.cases.UnknownType.make({ file, line: lineOf("type"), written })],
     onSome: (type) => {
+      if (type === "Term" && !isTermFile(file))
+        return [TypeFinding.cases.MisplacedTerm.make({ file, line: lineOf("type") })]
       if (O.isSome(S.decodeUnknownOption(DocumentFrontmatter.cases[type])(fields))) return []
       const declared = keysOf(type)
       const carries = A.prepend(
@@ -465,7 +479,7 @@ export const wordsNamed = (input: { readonly readme: string; readonly key: Readm
 /**
  * The corpus held to the schemas of its types: each refusal in the order of the documents' paths, each key in the order
  * of its line, then each README whose words disagree with a schema's; when nothing is refused, how many documents of
- * each of the fifteen types were held. `readmes` gives the text of each folder's README the graph holds.
+ * each of the sixteen types were held. `readmes` gives the text of each folder's README the graph holds.
  *
  * @category rules
  */

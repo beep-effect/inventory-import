@@ -16,7 +16,7 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
+import { Repo, readRepoTexts } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { bodyOf, frontmatterOf } from "../Docs/Corpus.rules.ts"
@@ -142,17 +142,22 @@ const choiceFiles = Effect.fn("Decisions.choiceFiles")(function* (packets: Reado
   RepoError,
   Repo | FileSystem.FileSystem
 > {
-  const repo = yield* Repo
   const { files, irregular } = yield* inventory({
     wanted: A.isReadonlyArrayEmpty(packets) ? undefined : wantedFolders(packets)
   })
-  const read = yield* Effect.forEach(
-    A.filter(files, isDecisionFile),
-    (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => ({ file, text })),
-    { concurrency: 1 }
-  )
+  const read = yield* readRepoTexts(A.filter(files, isDecisionFile))
   return { files: read, irregular }
 })
+
+/** The historical prose spellings that record delegation without choice fields. */
+const reportsDelegation = (text: string): boolean => {
+  const body = Str.replace(/\s+/g, " ")(bodyOf(text).text)
+  return (
+    /\b(?:Benjamin delegated (?:this decision|these decisions|the night's decisions)|he had delegated that night's decisions) to the orchestrator\b/i.test(
+      body
+    ) || /\borchestrator session reported that Benjamin had delegated decisions to it\b/i.test(body)
+  )
+}
 
 /** Print delegated answers with the decisions that confirm them, including confirmations outside the requested packets. */
 export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* (
@@ -165,7 +170,10 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
     (one) => one.file
   )
   const findings = A.isReadonlyArrayEmpty(witnesses) ? [] : yield* freeze()
-  const refused = A.filter(findings, (finding) => "file" in finding)
+  const refused = A.filter(
+    A.filter(findings, (finding) => "file" in finding),
+    (finding) => A.contains(witnesses, finding.file)
+  )
   const { byTarget } = confirmations(linked)
   const wanted = wantedFolders(packets)
   const unconfirmed = A.empty<string>()
@@ -201,16 +209,7 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
         confirmedLegacy.push(`  ${one.file}${witness}${previously}`)
         continue
       }
-      const source = R.get(bodies, one.file)
-      if (O.isNone(source)) continue
-      const body = Str.replace(/\s+/g, " ")(bodyOf(source.value).text)
-      if (
-        A.isReadonlyArrayNonEmpty(former) ||
-        /\b(?:Benjamin delegated (?:this decision|these decisions|the night's decisions)|he had delegated that night's decisions) to the orchestrator\b/i.test(
-          body
-        ) ||
-        /\borchestrator session reported that Benjamin had delegated decisions to it\b/i.test(body)
-      )
+      if (A.isReadonlyArrayNonEmpty(former) || O.exists(R.get(bodies, one.file), reportsDelegation))
         legacy.push(`  ${one.file}${previously}`)
     }
   }

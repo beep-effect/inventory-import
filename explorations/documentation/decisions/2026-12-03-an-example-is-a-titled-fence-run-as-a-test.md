@@ -3,6 +3,8 @@ type: Decision
 title: "an example is a titled fence under Example (Title), run as a test; the @example tag is refused"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/UnrunExamples.check.ts
 ---
 
 Raised by research [02](../research/02-effect-jsdoc-conventions.md), [04](../research/04-this-repository-census.md)

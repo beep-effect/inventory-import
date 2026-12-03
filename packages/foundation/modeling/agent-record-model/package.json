@@ -20,16 +20,19 @@
     "./TableReader": "./src/TableReader.ts",
     "./Witness": "./src/Witness.schema.ts",
     "./Ingest": "./src/Ingest.schema.ts",
+    "./RebuildApi": "./src/RebuildApi.ts",
     "./IngestApi": "./src/IngestApi.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
     "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
     "lint": "oxlint --quiet src test",
     "test": "vitest run"
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/identity-next": "workspace:*",
     "@beep/schema": "workspace:*",
     "effect": "catalog:"
   },

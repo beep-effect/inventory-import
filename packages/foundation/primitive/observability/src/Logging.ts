@@ -153,7 +153,7 @@ export const refusedLine: {
 )
 
 /**
- * An error's name as a line says it: the last part of a class identifier ("@beep/inventory/kernel/AccessError/Forbidden"
+ * An error's name as a line says it: the last part of a class identifier ("@inventory/kernel/Forbidden"
  * reads "Forbidden"), a plain name as it is.
  */
 const shortName = (name: string): string =>
@@ -237,7 +237,7 @@ export const logReporter: ErrorReporter.ErrorReporter = (() => {
  *
  * **Example** (A Worker's composition)
  *
- * ```ts
+ * ```ts broken
  * app.pipe(Layer.provideMerge(Logging.layer({ production: true })))
  * ```
  *

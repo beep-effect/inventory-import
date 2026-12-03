@@ -1,5 +1,7 @@
 # Always / Never — Core Modeling (Examples 1-9)
 
+A package not yet swept still uses the old composer.
+
 Loaded on demand from `effect-first-development/SKILL.md`. Repository laws win on conflict.
 
 ## Table of Contents
@@ -45,14 +47,13 @@ const name = pipe(
 ```ts
 import * as Effect from "effect/Effect";
 import * as S from "effect/Schema"
-import { $SchemaId } from "@beep/identity/packages"
+import { $I } from "./internal/identity.ts"
 
-const $I = $SchemaId.create("relative/path/to/file/from/package/src")
 
-class JsonParseError extends S.TaggedError<JsonParseError, { readonly brand: unique symbol }>($I`JsonParseError`)(
+class JsonParseError extends S.TaggedError<JsonParseError, { readonly brand: unique symbol }>($I.id("JsonParseError"))(
   "JsonParseError",
   { message: S.String, input: S.String },
-  $I.annote("JsonParseError", { description: "Invalid JSON payload" })
+  { description: "Invalid JSON payload" }
 ) {}
 
 const parseJson = (raw: string) =>
@@ -64,10 +65,9 @@ const parseJson = (raw: string) =>
 ### 3) Schema naming + annotation
 
 ```ts
-import { $SchemaId } from "@beep/identity/packages"
+import { $I } from "./internal/identity.ts"
 import * as S from "effect/Schema"
 
-const $I = $SchemaId.create("relative/path/to/file/from/package/src")
 
 // NEVER: export const UserSchema = S.Struct(...)
 // NEVER: export interface User { readonly id: string; readonly name: string }
@@ -78,7 +78,7 @@ export class User extends S.Opaque<User, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String,
     name: S.String
-  }).pipe($I.annoteSchema("User", {
+  }).pipe($I.annotate("User", {
     description: "Application user payload."
   }))
 ) {}
@@ -103,7 +103,7 @@ const isStringValue = P.isString(value)
 
 ```ts
 import { LiteralKit } from "@beep/schema"
-import { $SchemaId } from "@beep/identity/packages"
+import { $I } from "./internal/identity.ts"
 import * as Match from "effect/Match";
 import { pipe } from "effect/Function";
 import * as F from "effect/Function"
@@ -112,19 +112,18 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-const $I = $SchemaId.create("relative/path/to/file/from/package/src")
 
 const TopicKind = LiteralKit(["plain", "scoped"])
 
 const ContainsScopeSeparator = S.String.check(
-  S.isIncluding(":", $I.annote("ContainsScopeSeparatorCheck", {
+  S.isIncluding(":", {
     title: "Contains Scope Separator",
     description: "A string that contains `:`.",
     message: "Topic text must contain :",
-  }))
+  })
 ).pipe(
   S.brand("ContainsScopeSeparator"),
-  $I.annoteSchema("ContainsScopeSeparator", {
+  $I.annotate("ContainsScopeSeparator", {
     description: "A string containing the topic scope separator `:`."
   })
 )
@@ -132,14 +131,14 @@ const ContainsScopeSeparator = S.String.check(
 const isContainsScopeSeparator = S.is(ContainsScopeSeparator)
 
 const TopicSegment = S.NonEmptyString.check(
-  S.makeFilter(P.not(isContainsScopeSeparator), $I.annote("TopicSegmentNoSeparatorCheck", {
+  S.makeFilter(P.not(isContainsScopeSeparator), {
     title: "Topic Segment No Separator",
     description: "A topic segment that does not contain `:`.",
     message: "Topic segments must not contain :",
-  }))
+  })
 ).pipe(
   S.brand("TopicSegment"),
-  $I.annoteSchema("TopicSegment", {
+  $I.annotate("TopicSegment", {
     description: "A non-empty topic segment without the scope separator."
   })
 )
@@ -154,11 +153,11 @@ const classifyTopicKind = Match.type<string>().pipe(
 export const TopicName = S.NonEmptyString.check(
   S.makeFilterGroup(
     [
-      S.makeFilter(P.not(Str.endsWith(":")), $I.annote("TopicNameNoTrailingSeparatorCheck", {
+      S.makeFilter(P.not(Str.endsWith(":")), {
         title: "Topic Name No Trailing Separator",
         description: "A topic name that does not end with `:`.",
         message: "Topic names must not end with :",
-      })),
+      }),
       S.makeFilter((value: string) =>
         pipe(
           value,
@@ -167,19 +166,19 @@ export const TopicName = S.NonEmptyString.check(
             plain: isTopicSegment,
             scoped: () => pipe(value, Str.split(":"), A.every(isTopicSegment))
           })
-        ), $I.annote("TopicNameSegmentsCheck", {
+        ), {
         title: "Topic Name Segments",
         description: "A topic name whose segments are valid topic segments.",
         message: "Topic names must contain only valid segments",
-      }))
+      })
     ],
-    $I.annote("TopicNameChecks", {
+    {
       title: "Topic Name",
       description: "Checks for a plain or scoped topic name.",
-    }))
+    })
 ).pipe(
   S.brand("TopicName"),
-  $I.annoteSchema("TopicName", {
+  $I.annotate("TopicName", {
     description: "A topic name composed from valid plain or scoped segments."
   })
 )
@@ -221,29 +220,28 @@ const summarize = (items: ReadonlyArray<string>) =>
 
 ```ts
 import { LiteralKit } from "@beep/schema"
-import { $SchemaId } from "@beep/identity/packages"
+import { $I } from "./internal/identity.ts"
 import * as Tuple from "effect/Tuple";
 import * as S from "effect/Schema"
 
-const $I = $SchemaId.create("relative/path/to/file/from/package/src")
 
 const JobStateTag = LiteralKit(["queued", "running", "failed"])
 
 export class JobQueued extends S.Opaque<JobQueued, { readonly brand: unique symbol }>()(
   S.Struct({ state: S.tag("queued") }).pipe(
-    $I.annoteSchema("JobQueued", { description: "Queued job state." })
+    $I.annotate("JobQueued", { description: "Queued job state." })
   )
 ) {}
 
 export class JobRunning extends S.Opaque<JobRunning, { readonly brand: unique symbol }>()(
   S.Struct({ state: S.tag("running"), workerId: S.String }).pipe(
-    $I.annoteSchema("JobRunning", { description: "Running job state." })
+    $I.annotate("JobRunning", { description: "Running job state." })
   )
 ) {}
 
 export class JobFailed extends S.Opaque<JobFailed, { readonly brand: unique symbol }>()(
   S.Struct({ state: S.tag("failed"), reason: S.String }).pipe(
-    $I.annoteSchema("JobFailed", { description: "Failed job state." })
+    $I.annotate("JobFailed", { description: "Failed job state." })
   )
 ) {}
 
@@ -253,7 +251,7 @@ export const JobState = JobStateTag
     () => JobRunning,
     () => JobFailed
   ]))
-  .pipe(S.toTaggedUnion("state"), $I.annoteSchema("JobState", { description: "Job lifecycle state union." }))
+  .pipe(S.toTaggedUnion("state"), $I.annotate("JobState", { description: "Job lifecycle state union." }))
 
 export type JobState = typeof JobState.Type
 
@@ -268,30 +266,28 @@ export const render = (state: JobState) =>
 ### 7) Service identity via package composer
 
 ```ts
-import { $SchemaId } from "@beep/identity/packages"
+import { $I } from "./internal/identity.ts"
 import * as Context from "effect/Context";
-const $I = $SchemaId.create("relative/path/to/file/from/package/src")
 
 export class MyService extends Context.Service<MyService, {
   readonly ping: () => string
-}>()($I`MyService`) {}
+}>()($I.id("MyService")) {}
 ```
 
 ### 8) Discriminated union schemas
 
 ```ts
 import { LiteralKit } from "@beep/schema"
-import { $SchemaId } from "@beep/identity/packages"
+import { $I } from "./internal/identity.ts"
 import * as Tuple from "effect/Tuple";
 import * as S from "effect/Schema"
 
-const $I = $SchemaId.create("relative/path/to/file/from/package/src")
 
 // Preferred when the discriminant is `_tag`.
 export const TaskEvent = S.TaggedUnion({
   Created: { id: S.String },
   Completed: { id: S.String, at: S.String }
-}).pipe($I.annoteSchema("TaskEvent", {
+}).pipe($I.annotate("TaskEvent", {
   description: "Canonical internal event union discriminated by `_tag`."
 }))
 
@@ -300,7 +296,7 @@ export class ExternalTaskCreated extends S.Opaque<ExternalTaskCreated, { readonl
   S.Struct({
     kind: S.tag("created"),
     id: S.String
-  }).pipe($I.annoteSchema("ExternalTaskCreated", {
+  }).pipe($I.annotate("ExternalTaskCreated", {
     description: "Created event from an external task source."
   }))
 ) {}
@@ -310,7 +306,7 @@ export class ExternalTaskCompleted extends S.Opaque<ExternalTaskCompleted, { rea
     kind: S.tag("completed"),
     id: S.String,
     at: S.String
-  }).pipe($I.annoteSchema("ExternalTaskCompleted", {
+  }).pipe($I.annotate("ExternalTaskCompleted", {
     description: "Completed event from an external task source."
   }))
 ) {}
@@ -324,7 +320,7 @@ export const ExternalTaskEvent = ExternalTaskKind
   ]))
   .pipe(
     S.toTaggedUnion("kind"),
-    $I.annoteSchema("ExternalTaskEvent", {
+    $I.annotate("ExternalTaskEvent", {
       description: "External task events discriminated by `kind`."
     })
   )
