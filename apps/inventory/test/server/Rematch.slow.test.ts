@@ -337,8 +337,8 @@ const brokenSuggestion = Effect.fn("brokenSuggestion")(function* (
   const sql = yield* SqlClient.SqlClient
   yield* sql`INSERT INTO importSuggestion (id, organizationId, importId, kind, rowId, rowNumber, field,
               fromValue, toValue, columnIndex, madeBy, model, confidence, basis, askedById, createdAt)
-              VALUES ('00000000-0000-4000-8000-0000000000b1', 'org_prairie', ${id}, 'name', '', NULL, 'name', '', 'Crate', NULL, 'rule', NULL,
-                'low', 'A row that was never whole.', 'mem_marcus', '2026-11-20T00:00:00.000Z')`
+              VALUES ('00000000-0000-4000-8000-0000000000b1', 'org_prairie', ${id}, 'Name', '', NULL, 'name', '', 'Crate', NULL, 'Rule', NULL,
+                'Low', 'A row that was never whole.', 'mem_marcus', '2026-11-20T00:00:00.000Z')`
 }, Effect.orDie)
 
 layer(TypedApp)("a stored suggestion that never reads as one", (it) => {
@@ -660,7 +660,7 @@ layer(TypedApp)("what a match took back from the stored decisions", (it) => {
       const read = yield* client.imports.get({ params }).pipe(marcus)
       expect(read.takenBack).toEqual(named)
       const trail = yield* client.activity.recent().pipe(marcus)
-      const lineOption = A.findFirst(trail, (entry) => entry.action === "Matched a column")
+      const lineOption = A.findFirst(trail, (entry) => entry.action === "MatchedAColumn")
       assertTrue(O.isSome(lineOption), "expected line to be present")
       const line = lineOption.value
       expect(line.detail).toBe(
@@ -680,7 +680,7 @@ layer(TypedApp)("what a match took back from the stored decisions", (it) => {
         .pipe(marcus)
       expect(confirmed.takenBack).toEqual([])
       const reopened = yield* client.imports.reopen({ params }).pipe(marcus)
-      expect([reopened.status, reopened.takenBack]).toEqual(["open", []])
+      expect([reopened.status, reopened.takenBack]).toEqual(["Open", []])
     })
   )
 })
@@ -821,7 +821,7 @@ layer(TypedApp)("a take-back stored before what was matched and whether it reads
       const sql = yield* SqlClient.SqlClient
       const params = { id: matching.id }
       yield* sql`UPDATE importDraft SET takenBackJson = json_array(json_object('revision', 1, 'by', 'Dana Whitfield',
-        'field', 'uom', 'kind', 'accept', 'count', 1, 'rows', json_array('row-4'))) WHERE id = ${matching.id}`
+        'field', 'uom', 'kind', 'Accept', 'count', 1, 'rows', json_array('row-4'))) WHERE id = ${matching.id}`
       yield* client.imports
         .decide({
           params,
@@ -903,7 +903,7 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
       expect(
         A.sort(
           A.map(
-            A.filter(trail, (entry) => entry.action === "Matched a column"),
+            A.filter(trail, (entry) => entry.action === "MatchedAColumn"),
             (entry) => entry.detail
           ),
           Order.String
@@ -929,7 +929,7 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
           payload: ConfirmRequest.make({ ...pressed(after), revision: after.revision, madeOn, set, clear: [] })
         })
         .pipe(marcus)
-      expect(confirmed.status).toBe("imported")
+      expect(confirmed.status).toBe("Imported")
     })
   )
 })

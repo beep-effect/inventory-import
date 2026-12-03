@@ -196,14 +196,14 @@ type Case = {
 /** Everything the saga writes, nothing skipped: the counts are the plan's. */
 const allWritten = (plan: StagedConfirmPlan) =>
   ItemWriteTotals.make({
-    created: A.filter(plan.plan.rows, PlannedRow.guards.ready).length,
-    updated: A.filter(plan.plan.rows, PlannedRow.guards.update).length,
+    created: A.filter(plan.plan.rows, PlannedRow.guards.Ready).length,
+    updated: A.filter(plan.plan.rows, PlannedRow.guards.Update).length,
     skipped: []
   })
 
 /** The plan's `n`th row that writes an item, from 0. */
 const readyAt = (at: { readonly plan: StagedConfirmPlan; readonly n: number }) =>
-  O.getOrThrow(A.get(A.filter(at.plan.plan.rows, PlannedRow.guards.ready), at.n))
+  O.getOrThrow(A.get(A.filter(at.plan.plan.rows, PlannedRow.guards.Ready), at.n))
 
 const cases: ReadonlyArray<Case> = [
   {
@@ -272,7 +272,7 @@ const cases: ReadonlyArray<Case> = [
           A.map(held.prairie.lines, (line) => line.action),
           Order.String
         )
-      ).toEqual(["Imported items", "Took back an import"])
+      ).toEqual(["ImportedItems", "TookBackAnImport"])
       expect(held.prairie.marks.length).toBe(5)
     }
   },

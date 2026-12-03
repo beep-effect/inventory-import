@@ -144,7 +144,7 @@ describe("session-ended, in the tab's own storage", () => {
   )
 
   it.live.each([
-    ["AnotherMember", "mem_marcus/org_prairie\n/items"],
+    ["another member", "mem_marcus/org_prairie\n/items"],
     ["another organization", "mem_dana/org_northline\n/items"],
     ["no member", "\n/items"],
     ["an address of another site", "mem_dana/org_prairie\n//elsewhere.example/items"],

@@ -1,7 +1,7 @@
 {
   "table": {
     "fileName": "ragged.csv",
-    "kind": "csv",
+    "kind": "Csv",
     "format": { "_tag": "csv", "delimiter": ",", "encoding": "utf-8" },
     "headerRowNumber": 1,
     "columns": [
@@ -64,39 +64,39 @@
     ],
     "notes": [
       {
-        "kind": "duplicateHeader",
-        "level": "warning",
+        "kind": "DuplicateHeader",
+        "level": "Warning",
         "message": "More than one column has the same name: \"Quantity\" (columns C and E). They are kept apart by column letter.",
         "rows": [1]
       },
       {
-        "kind": "emptyHeader",
-        "level": "warning",
+        "kind": "EmptyHeader",
+        "level": "Warning",
         "message": "Column D has no name in row 1; its cells are kept under \"Column D\".",
         "rows": [1]
       },
       {
-        "kind": "headerSpaces",
-        "level": "info",
+        "kind": "HeaderSpaces",
+        "level": "Info",
         "message": "1 column name has spaces at the start or end (\" SKU \"); kept as found.",
         "rows": [1]
       },
-      { "kind": "blankRows", "level": "info", "message": "Skipped 1 blank row: row 4.", "rows": [4] },
+      { "kind": "BlankRows", "level": "Info", "message": "Skipped 1 blank row: row 4.", "rows": [4] },
       {
-        "kind": "shortRows",
-        "level": "warning",
+        "kind": "ShortRows",
+        "level": "Warning",
         "message": "Row 3 has fewer cells than there are column names (6); the missing cells are read as empty.",
         "rows": [3]
       },
       {
-        "kind": "extraCells",
-        "level": "warning",
+        "kind": "ExtraCells",
+        "level": "Warning",
         "message": "Row 5 has values beyond the named columns; they are kept apart, not under any column.",
         "rows": [5]
       },
       {
-        "kind": "cellSpaces",
-        "level": "info",
+        "kind": "CellSpaces",
+        "level": "Info",
         "message": "Row 2 has values with spaces at the start or end; kept as found.",
         "rows": [2]
       }

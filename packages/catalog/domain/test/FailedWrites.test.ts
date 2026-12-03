@@ -1,6 +1,6 @@
 /**
- * A confirm or take-back that dies on our side leaves its audit line, "Import failed, nothing was written" or
- * "Take-back failed, nothing was changed", with the file's name, who tried and the reference (decisions
+ * A confirm or take-back that dies on our side leaves its audit line, "ImportFailed" or
+ * "TakeBackFailed", with the file's name, who tried and the reference (decisions
  * "failed-confirm-in-activity" and "failed-activity-words" of the observability packet). The one thing not to break:
  * the line is there only when nothing was written, a refusal leaves none, and the person still gets the failure as it
  * was. Over the in-memory twins, with a store whose writes die when a test says; the same on D1 is in the app's
@@ -161,7 +161,7 @@ const App = Layer.mergeAll(Layer.provideMerge(BreakingStore, catalogMemory), Sec
 const trail = Effect.map(Effect.flatMap(CatalogMemoryRef, Ref.get), (state) => state.activity)
 const failedLines = Effect.map(
   trail,
-  A.filter((line) => Str.includes("failed")(line.action))
+  A.filter((line) => line.action === "ImportFailed" || line.action === "TakeBackFailed")
 )
 const none = { set: {}, clear: [] }
 /** The defect a failed exit carries, if it is one of ours. */
@@ -175,7 +175,7 @@ const brokenOf = <A, E>(exit: Exit.Exit<A, E>) =>
 describe("a confirm or take-back that dies on our side", () => {
   layer(App, { buildPerTest: true })("over the twins", (it) => {
     it.effect(
-      "a confirm that dies leaves 'Import failed, nothing was written', stores nothing, and still dies as it did",
+      "a confirm that dies leaves 'ImportFailed', stores nothing, and still dies as it did",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         FileProblem | Forbidden | UploadNotFound | ImportNotFound | Cause.NoSuchElementError | StorageUnavailable,
@@ -206,7 +206,7 @@ describe("a confirm or take-back that dies on our side", () => {
         const lines = yield* failedLines
         expect(
           A.map(lines, (line) => [line.action, line.detail, line.actorName, line.actorId, line.organizationId])
-        ).toEqual([["Import failed, nothing was written", "five.csv", "Marcus Oyelaran", "mem_marcus", "org_prairie"]])
+        ).toEqual([["ImportFailed", "five.csv", "Marcus Oyelaran", "mem_marcus", "org_prairie"]])
         // The reference is the request's trace id: 32 hex digits.
         expect(A.map(lines, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
         // And it leads somewhere: one log line says the same words and carries the same reference.
@@ -214,7 +214,7 @@ describe("a confirm or take-back that dies on our side", () => {
           A.map(A.appendAll(out, err), (line) => Formatter.format(line))
         )
         // The pretty logger prints the words and the annotations as lines of one entry.
-        expect(A.filter(logged, Str.includes("Import failed, nothing was written")).length).toBe(1)
+        expect(A.filter(logged, Str.includes("ImportFailed")).length).toBe(1)
         expect(
           A.map(
             lines,
@@ -226,9 +226,9 @@ describe("a confirm or take-back that dies on our side", () => {
         const still = yield* imports.get({ params }).pipe(as(marcus))
         const imported = yield* Effect.map(
           trail,
-          A.filter((line) => line.action === "Imported items")
+          A.filter((line) => line.action === "ImportedItems")
         )
-        expect([stored.length, still.status, still.revision, imported.length]).toEqual([0, "open", view.revision, 0])
+        expect([stored.length, still.status, still.revision, imported.length]).toEqual([0, "Open", view.revision, 0])
       })
     )
 
@@ -263,7 +263,7 @@ describe("a confirm or take-back that dies on our side", () => {
         expect((yield* failedLines).length).toBe(before.length)
         const imported = yield* Effect.map(
           trail,
-          A.filter((line) => line.action === "Imported items" && Str.includes("after.csv")(line.detail))
+          A.filter((line) => line.action === "ImportedItems" && Str.includes("after.csv")(line.detail))
         )
         expect(imported.length).toBe(1)
         expect((yield* items.list().pipe(as(marcus))).length).toBeGreaterThan(0)
@@ -271,7 +271,7 @@ describe("a confirm or take-back that dies on our side", () => {
     )
 
     it.effect(
-      "a take-back that dies leaves 'Take-back failed, nothing was changed' and changes nothing",
+      "a take-back that dies leaves 'TakeBackFailed' and changes nothing",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | FileProblem
@@ -321,13 +321,13 @@ describe("a confirm or take-back that dies on our side", () => {
         const after = yield* failedLines
         const added = A.drop(after, before.length)
         expect(A.map(added, (line) => [line.action, line.detail, line.actorName])).toEqual([
-          ["Take-back failed, nothing was changed", "back.csv", "Marcus Oyelaran"]
+          ["TakeBackFailed", "back.csv", "Marcus Oyelaran"]
         ])
         expect(A.map(added, (line) => O.isSome(line.reference))).toEqual([true])
         const allAfter = yield* items.list().pipe(as(marcus))
         const storedAfter = A.filter(allAfter, (item) => A.contains(itemIds, item.id))
         const still = yield* imports.get({ params }).pipe(as(marcus))
-        expect([storedAfter, still.status]).toEqual([storedBefore, "imported"])
+        expect([storedAfter, still.status]).toEqual([storedBefore, "Imported"])
       })
     )
 

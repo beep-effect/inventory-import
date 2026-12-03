@@ -1,7 +1,7 @@
 {
   "table": {
     "fileName": "items_messy.csv",
-    "kind": "csv",
+    "kind": "Csv",
     "format": { "_tag": "csv", "delimiter": ",", "encoding": "utf-8" },
     "headerRowNumber": 1,
     "columns": [
@@ -4703,15 +4703,15 @@
     ],
     "notes": [
       {
-        "kind": "headerSpaces",
-        "level": "info",
+        "kind": "HeaderSpaces",
+        "level": "Info",
         "message": "1 column name has spaces at the start or end (\"SKU \"); kept as found.",
         "rows": [1]
       },
-      { "kind": "blankRows", "level": "info", "message": "Skipped 1 blank row: row 123.", "rows": [123] },
+      { "kind": "BlankRows", "level": "Info", "message": "Skipped 1 blank row: row 123.", "rows": [123] },
       {
-        "kind": "cellSpaces",
-        "level": "info",
+        "kind": "CellSpaces",
+        "level": "Info",
         "message": "Rows 48, 183 and 190 have values with spaces at the start or end; kept as found.",
         "rows": [48, 183, 190]
       }

@@ -161,7 +161,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         expect(result.fixed).toEqual({ rows: 16, cells: 19 })
         const row18 = A.findFirst(result.rows, (row) => row.rowNumber === 18)
         expect(O.map(row18, (row) => (row.outcome === "NotImported" ? [row.decidedBy, row.reason] : row))).toEqual(
-          O.some([{ kind: "nobody" }, 'Unit of measure "bx" is not one of EA, BX, KG, M, L.'])
+          O.some([{ kind: "Nobody" }, 'Unit of measure "bx" is not one of EA, BX, KG, M, L.'])
         )
         const stored = yield* client.items.list()
         expect(stored.length).toBe(155)
@@ -172,11 +172,11 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         assertTrue(O.isSome(vendor), "expected the second vendor")
         expect([crate.name, crate.stocking, digits(vendor.value.unitCost)]).toEqual([
           "Fiberglass Crate",
-          { kind: "discontinued", on: "2025-02-26" },
+          { kind: "Discontinued", on: "2025-02-26" },
           "3.87"
         ])
         const past = yield* client.imports.past()
-        expect(A.map(past.imports, (row) => [row.status, row.items, row.notImported])).toEqual([["imported", 155, 45]])
+        expect(A.map(past.imports, (row) => [row.status, row.items, row.notImported])).toEqual([["Imported", 155, 45]])
         const facets = yield* client.items.facets()
         expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
         const page = yield* client.items.page({
@@ -192,7 +192,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
           })
         })
         expect(page.total).toBeGreaterThan(0)
-        expect(A.every(page.data, (item) => item.category === "finished-goods" && Str.includes("Oak")(item.name))).toBe(
+        expect(A.every(page.data, (item) => item.category === "FinishedGoods" && Str.includes("Oak")(item.name))).toBe(
           true
         )
 
@@ -214,7 +214,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         const taken = A.filter(back.history, ImportEvent.guards.TakenBack)
         expect(A.map(taken, (event) => [event.removed, event.kept])).toEqual([[155, 0]])
         const left = yield* client.items.list()
-        expect([back.status, left.length]).toEqual(["takenBack", 1])
+        expect([back.status, left.length]).toEqual(["TakenBack", 1])
       })
     )
   }

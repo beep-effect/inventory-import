@@ -66,7 +66,7 @@ const largePlan = ({
     plan: ConfirmPlan.make({
       draft,
       rows: A.makeBy(1_000, (index) =>
-        PlannedRow.cases.already.make({
+        PlannedRow.cases.Already.make({
           rowNumber: index + 2,
           part: 0,
           sku: `SKU-${index}`,

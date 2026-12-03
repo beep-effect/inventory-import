@@ -168,7 +168,7 @@ const seeded: {
     const json = yield* S.encodeEffect(Stored)(Stored.make({ head, choices, moves }))
     yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
       createdAt, revision, choicesJson, movesJson)
-    VALUES (${id}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'large.csv', ${json.head}, ${maxStagedRows}, 'open', ${at},
+    VALUES (${id}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'large.csv', ${json.head}, ${maxStagedRows}, 'Open', ${at},
       1, ${json.choices}, ${json.moves})`
     yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows})
     INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
@@ -181,7 +181,7 @@ const seeded: {
     const from = `${Str.slice(0, 35)(id)}f`
     yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
       createdAt)
-    VALUES (${from}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'stocked.csv', ${json.head}, 0, 'imported', ${at})`
+    VALUES (${from}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'stocked.csv', ${json.head}, 0, 'Imported', ${at})`
     yield* sql`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName, confirmedAt)
     VALUES (${from}, ${org}, ${from}, 'mem_marcus', 'Marcus Oyelaran', ${at})`
     yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 WHERE ${stored} > 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${stored})
@@ -229,7 +229,7 @@ const createdBefore = Effect.fn("createdBefore")(function* (
   yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows}),
       p(part) AS (VALUES (1), (2), (3))
     INSERT INTO importOutcome (organizationId, importId, rowNumber, part, sku, name, outcome, reason)
-    SELECT ${org}, ${id}, i + 2, part, 'AAA-0000', 'Oak Crate', 'created', '' FROM n, p`
+    SELECT ${org}, ${id}, i + 2, part, 'AAA-0000', 'Oak Crate', 'Created', '' FROM n, p`
 })
 
 layer(App)("a save of every row of a file of 50,000", (it) => {
@@ -393,7 +393,7 @@ layer(App)("a save, a match and a confirm of long typed values whose bytes are m
               organizationId: org,
               actorId: marcus.id,
               actorName: marcus.name,
-              action: "Imported items",
+              action: "ImportedItems",
               detail: "",
               agent: O.none(),
               createdAt: at
@@ -655,7 +655,7 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
             organizationId: org,
             actorId: marcus.id,
             actorName: marcus.name,
-            action: "Imported items",
+            action: "ImportedItems",
             detail: "",
             agent: O.none(),
             createdAt: now

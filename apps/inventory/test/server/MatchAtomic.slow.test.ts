@@ -435,7 +435,7 @@ const suggestionStored: {
           organizationId: prairie,
           actorId: MemberId.make("mem_marcus"),
           actorName: "Marcus Oyelaran",
-          action: "Asked for suggestions",
+          action: "AskedForSuggestions",
           detail: "",
           agent: O.none(),
           createdAt: at
@@ -1141,7 +1141,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         })
         .pipe(as("mem_marcus"))
       // The first batch wrote nothing (the import still open right after it); the confirm worked out again did.
-      expect([MutableRef.get(seen), confirmed.status, confirmed.takenBack]).toEqual(["open", "imported", []])
+      expect([MutableRef.get(seen), confirmed.status, confirmed.takenBack]).toEqual(["Open", "Imported", []])
     })
   )
 
@@ -1244,7 +1244,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       const confirmedResultOption = confirmed.result
       assertTrue(O.isSome(confirmedResultOption), "expected confirmedResult to be present")
       const confirmedResult = confirmedResultOption.value
-      expect([MutableRef.get(seen), confirmed.status, confirmedResult.updated]).toEqual(["open", "imported", 1])
+      expect([MutableRef.get(seen), confirmed.status, confirmedResult.updated]).toEqual(["Open", "Imported", 1])
       const now = yield* client.items.list().pipe(as("mem_marcus"))
       const afterOption = A.findFirst(now, (found) => found.sku === "XXX-0001")
       assertTrue(O.isSome(afterOption), "expected after to be present")
@@ -1347,7 +1347,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         })
         .pipe(as("mem_marcus"))
       // The first batch found a suggestion it had not read and wrote nothing; the confirm worked out again wrote.
-      expect([MutableRef.get(seen), confirmed.status]).toEqual(["open", "imported"])
+      expect([MutableRef.get(seen), confirmed.status]).toEqual(["Open", "Imported"])
     })
   )
 
@@ -1909,7 +1909,7 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
       const sentBySave = MutableRef.get(sent)
       const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
       // Two batches: the first found the draft moved on by the take-back and wrote nothing.
-      expect([sentBySave, saved.decidedSince, after.createdRows, after.status]).toEqual([2, [], [], "open"])
+      expect([sentBySave, saved.decidedSince, after.createdRows, after.status]).toEqual([2, [], [], "Open"])
       expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({ out: true })))
     })
   )

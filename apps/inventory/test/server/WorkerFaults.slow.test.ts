@@ -2,7 +2,7 @@
  * The models' Workers failing under the person's work, through the real handlers and SQL (decisions of 2026-12-01,
  * "the model Worker's faults are the records not reached" and "when the AI calls cannot be counted, the rules
  * answer"): a Confirm or a Take back whose send to the catalog model's Worker fails is refused as nothing saved, and
- * leaves its "Import failed, nothing was written" or "Take-back failed, nothing was changed" line; the check that the
+ * leaves its "ImportFailed" or "TakeBackFailed" line; the check that the
  * key works, when the usage model's Worker cannot count the call, is refused with the sentence that says so. Each
  * Worker fails as an RPC client does when the Worker cannot be reached: the models are the in-memory ones, with the one
  * call the test arms failing before it is sent.
@@ -112,7 +112,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
   "a model's Worker failing under the person's work",
   (it) => {
     it.effect(
-      "a Confirm whose send fails is refused as nothing saved and leaves 'Import failed, nothing was written'",
+      "a Confirm whose send fails is refused as nothing saved and leaves 'ImportFailed'",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | S.SchemaError
@@ -148,19 +148,19 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         const refused = yield* client.imports.commit({ params, payload }).pipe(marcus, Effect.exit)
         expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
         const trail = yield* client.activity.recent().pipe(marcus)
-        const failed = A.filter(trail, (line) => line.action === "Import failed, nothing was written")
+        const failed = A.filter(trail, (line) => line.action === "ImportFailed")
         expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["unreached.csv", "Marcus Oyelaran"]])
         const items = yield* client.items.list().pipe(marcus)
         const still = yield* client.imports.get({ params }).pipe(marcus)
-        expect([items.length, still.status]).toEqual([0, "open"])
+        expect([items.length, still.status]).toEqual([0, "Open"])
         // Pressed again with the Worker back, it imports: the failed press held nothing back.
         const confirmed = yield* client.imports.commit({ params, payload }).pipe(marcus)
-        expect(confirmed.status).toBe("imported")
+        expect(confirmed.status).toBe("Imported")
       })
     )
 
     it.effect(
-      "a Take back whose send fails is refused as nothing saved and leaves 'Take-back failed, nothing was changed'",
+      "a Take back whose send fails is refused as nothing saved and leaves 'TakeBackFailed'",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | S.SchemaError
@@ -200,12 +200,12 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
           .pipe(marcus, Effect.exit)
         expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
         const trail = yield* client.activity.recent().pipe(marcus)
-        const failed = A.filter(trail, (line) => line.action === "Take-back failed, nothing was changed")
+        const failed = A.filter(trail, (line) => line.action === "TakeBackFailed")
         expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["kept.csv", "Marcus Oyelaran"]])
-        expect(A.filter(trail, (line) => line.action === "Took back an import").length).toBe(0)
+        expect(A.filter(trail, (line) => line.action === "TookBackAnImport").length).toBe(0)
         const itemsAfter = yield* client.items.list().pipe(marcus)
         const still = yield* client.imports.get({ params }).pipe(marcus)
-        expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "imported"])
+        expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "Imported"])
       })
     )
 

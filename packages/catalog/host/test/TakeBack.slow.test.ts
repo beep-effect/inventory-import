@@ -138,7 +138,7 @@ layer(stores)("D1 take-back", (it) => {
       expect(removalLines).toEqual([])
 
       const takeBack = yield* random.uuidV4()
-      const line = yield* audit("Took back an import")
+      const line = yield* audit("TookBackAnImport")
       const outcome = yield* store.takeBack(
         TakeBackWrite.make({
           draft: replacement,
@@ -240,7 +240,7 @@ layer(stores)("D1 take-back", (it) => {
       }))
       const before = yield* imports.takeBackState(draft, organizationId)
       expect([before.changedCount, before.changed, before.removable]).toEqual([21, expected, 1])
-      const line = yield* audit("Took back an import")
+      const line = yield* audit("TookBackAnImport")
       const outcome = yield* imports.takeBack(
         TakeBackWrite.make({
           draft,
