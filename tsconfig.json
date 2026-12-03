@@ -39,6 +39,7 @@
     { "path": "./packages/foundation/browser/browser/tsconfig.test.json" },
     { "path": "./packages/foundation/primitive/cli-help/tsconfig.test.json" },
     { "path": "./packages/foundation/modeling/agent-record-model/tsconfig.test.json" },
+    { "path": "./packages/tooling/tool/agent-record/tsconfig.test.json" },
     { "path": "./packages/foundation/primitive/locale/tsconfig.test.json" }
   ]
 }

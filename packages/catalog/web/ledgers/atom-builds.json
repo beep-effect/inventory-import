@@ -1,6 +1,4 @@
 {
-  "packages/catalog/web/src/ImportPage.screen.tsx": 4,
-  "packages/catalog/web/src/Imports.atoms.ts": 1,
   "packages/catalog/web/src/ItemEditor.atoms.ts": 6,
   "packages/catalog/web/src/ItemsPage.screen.tsx": 5,
   "packages/catalog/web/src/ResultStep.screen.tsx": 3,

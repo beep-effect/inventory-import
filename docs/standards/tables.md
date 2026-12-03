@@ -191,14 +191,23 @@ object, a `bigint`, a union with such a member) derives no check (`derivedCheck`
 `holds` writes the rule as SQL: the column through Drizzle, quoted as SQLite quotes a name, and every literal as SQL
 text with `'` doubled, never a bound value. A length counts what the schema counts (UTF-16 code units), which SQLite
 cannot count: the fewest is held by the text's bytes and the most by its characters, exact for ASCII text and weaker
-beyond it, never stricter. `allOf` folds a hand-written rule into the same check. `packages/drivers/d1/test/DrizzleCheck.test.ts`
-holds the SQL text for each kind of schema and what it leaves out;
+beyond it, never stricter. An integer is SQLite's integer, which takes more than `isInt`: `isInt` takes only
+JavaScript's safe integers (to 2^53 − 1), while an INTEGER column stores any whole number below 2^63 as an integer, so
+a check with no end of range on that side takes the whole numbers from 2^53 to below 2^63 that its schema refuses;
+2^63 and beyond stay reals and are refused. A number literal or end is typed and written as SQLite stores it: a
+whole number above -2^63 and below 2^63 as an integer with every digit (JavaScript writes 2^62 as
+4611686018427388000, which SQLite would read as another integer), any other as a real, so a list holding 1e21 takes
+1e21 on an INTEGER or NUMERIC column. `allOf` folds a hand-written rule into the same check.
+`packages/drivers/d1/test/DrizzleCheck.test.ts` holds the SQL text for each kind of schema and what it leaves out;
 `packages/drivers/d1/test/DrizzleCheck.slow.test.ts`, on local workerd, makes tables with the `CREATE TABLE`
 drizzle-kit would write for the helper's checks and runs a property for each helper: a list, an integer range, a
 nullable one, a range of reals, a length and a bit each take exactly the values their schema takes and refuse the
 rest (a length over ASCII text; over text of any code points, every text its schema takes), each refusal dying as
-`D1CheckRefused` with the helper's name. Not built: step 15's law (TB-7); the property twin of a hand-written rule is
-each table's own (step 12).
+`D1CheckRefused` with the helper's name. The property on the nullable integer with no upper end (`order`) draws no
+whole number beyond the safe integers; a test of its own writes 2^53, 2^53 + 2 and 2^62 there and sees each taken, and
+2^63 and 10^300 refused. Another writes a list of 1e21, -2^63, 2^62 and 2 on an INTEGER and a NUMERIC column, and a
+range from 2^62, and sees each take exactly what its schema takes. Not built: step 15's law (TB-7); the property twin
+of a hand-written rule is each table's own (step 12).
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
