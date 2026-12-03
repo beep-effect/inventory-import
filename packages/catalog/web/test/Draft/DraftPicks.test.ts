@@ -26,14 +26,13 @@ import type { LineShown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { linesShown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { lineGroups, lineSentence, linesDrawn, takeBackLine } from "@inventory/catalog-web/Draft/LeftOver.rules"
 import { waitingFromText } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
+import { Keep } from "@inventory/catalog-web/Draft/values/Keep.value"
+import { Line } from "@inventory/catalog-web/Draft/values/Line.value"
+import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
+import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
 import { noticeSentence } from "@inventory/catalog-web/Notices/Notices.rules"
-
-import { Keep } from "../../src/Draft/values/Keep.value.ts"
-import { Line } from "../../src/Draft/values/Line.value.ts"
-import { LinePick } from "../../src/Draft/values/LinePick.value.ts"
-import { Side } from "../../src/Draft/values/Side.value.ts"
-import { Waiting } from "../../src/Draft/values/Waiting.value.ts"
-import { Notice } from "../../src/Notices/values/Notice.value.ts"
+import { Notice } from "@inventory/catalog-web/Notices/values/Notice.value"
 
 type Decision = SavedDecisions[string]
 

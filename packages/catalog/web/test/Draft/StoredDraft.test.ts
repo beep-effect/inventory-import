@@ -24,14 +24,14 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import { dismissalsKey } from "@inventory/catalog-web/Draft/Dismissals.rules"
 import { takeBackDismissalsOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { claimDraft, keepWaiting, keptWaiting, takeUpGoneTabs } from "@inventory/catalog-web/Draft/Draft.runtime"
+import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
+import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
 import { reviewUntickedAt } from "@inventory/catalog-web/ReviewDraft.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import { MemberRef } from "../../src/Draft/values/MemberRef.value.ts"
-import { Side } from "../../src/Draft/values/Side.value.ts"
-import { Waiting } from "../../src/Draft/values/Waiting.value.ts"
 import { importId, registryFor, registryStart } from "../support/catalog.ts"
 import { memberOf, memberStart } from "../support/session.ts"
 

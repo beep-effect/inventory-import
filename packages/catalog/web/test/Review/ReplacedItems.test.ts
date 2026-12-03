@@ -8,7 +8,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 
-import { heldBackSentence } from "@inventory/catalog-web/ImportWords"
+import { heldBackSentence } from "@inventory/catalog-web/Import/ImportWords.rules"
 import { replacingSentence } from "@inventory/catalog-web/Review/ReplacedItems.rules"
 
 describe("what a refused confirm would replace", () => {

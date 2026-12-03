@@ -33,17 +33,17 @@ import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMa
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog.runtime"
-import { modelColumnMapping, modelColumnPick } from "@inventory/catalog-web/ColumnMatch.rules"
-import { followMatchReviewOf, importMatching, sendColumnMatchOf } from "@inventory/catalog-web/Imports"
+import { followMatchReviewOf, importMatching, sendColumnMatchOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { followLiveReview, liveReview } from "@inventory/catalog-web/LiveReview.atoms"
+import { modelColumnMapping, modelColumnPick } from "@inventory/catalog-web/Match/ColumnMatch.rules"
 import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "@inventory/catalog-web/MatchNotices.atoms"
 import { makeApi } from "@inventory/client/Call.runtime"
 import { settle } from "@inventory/client/TestWorld"
 
-import { catalogClientWith } from "./support/catalog.ts"
-import { stage, textFile } from "./support/files.ts"
-import { modelWorld } from "./support/modelWorld.ts"
-import { memberOf, memberStart } from "./support/session.ts"
+import { catalogClientWith } from "../support/catalog.ts"
+import { stage, textFile } from "../support/files.ts"
+import { modelWorld } from "../support/modelWorld.ts"
+import { memberOf, memberStart } from "../support/session.ts"
 
 const importId = ImportId.make("00000000-0000-4000-8000-000000000024")
 
