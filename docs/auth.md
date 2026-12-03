@@ -162,7 +162,7 @@ credential) is not covered.
 Better Auth's command line cannot reach D1, so its tables are migrations like any other:
 
 1. Change `packages/access/host/src/AuthOptions.config.ts` (add the plugin, or a field under `additionalFields`).
-2. `bun run auth:schema` applies `migrations/` to an in-memory SQLite database and prints what Better Auth still
+2. `bun run beep app auth schema` applies `migrations/` to an in-memory SQLite database and prints what Better Auth still
    needs, as SQL. It needs Node 22.18 or newer.
 3. Before any data has to be kept, put the output into `migrations/20261118191225_0001_init/migration.sql` (part 1 holds Better Auth's
    tables, part 2 the shared `organization` and `member`), then `bun run db:reset`. Once a database holds rows that
@@ -170,8 +170,8 @@ Better Auth's command line cannot reach D1, so its tables are migrations like an
    table that already has rows, so add it nullable and fill existing rows in the same file.
 4. `bun run check:full`: `test/server/AuthSchema.slow.test.ts` (on D1, with the migrations applied) fails while
    anything is missing. It also fails when a new Better Auth wants a table or a column the migrations do not make,
-   which is why `better-auth` is held and moved by hand (`bun run deps:update` says how).
-   `bun run auth:schema -- --check` says the same in a second, without D1.
+   which is why `better-auth` is held and moved by hand (`bun run beep deps update` says how).
+   `bun run beep app auth schema --check` says the same in a second, without D1.
 
 Better Auth's tables come first in `20261118191225_0001_init/migration.sql`, because `member.userId` references `user`.
 

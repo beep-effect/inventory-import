@@ -185,7 +185,7 @@ the collector one test request and refuses a destination that does not answer it
 both destinations at the next deploy.
 
 These are Cloudflare's records of each request (its time, its status, the Worker's log lines). The app's own
-spans, the ones `bun run telemetry` shows locally, are not joined to them.
+spans, the ones `bun run beep app telemetry up` shows locally, are not joined to them.
 
 ## Drift
 

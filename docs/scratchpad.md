@@ -18,23 +18,23 @@ package, where every rule applies, or it is dropped, and one line of what it tau
 ## From an idea to its end
 
 ```sh
-bun run scratch:new stock-count --template service --question "Can a count be kept once per shelf?"
-bun run scratch:test stock-count      # its test passes as written; change it and run again
-bun run scratch:check                 # the type-checker and the Effect diagnostics, over every experiment
-bun run scratch:list                  # what is open, how old, how large
-bun run scratch:graduate stock-count --to packages/catalog/domain/src/StockCount.rules.ts --learned "One count per shelf needs the shelf in the key."
-bun run scratch:drop stock-count --learned "The table library already does this."
+bun run beep scratch new stock-count --template service --question "Can a count be kept once per shelf?"
+bun run beep scratch test stock-count      # its test passes as written; change it and run again
+bun run beep scratch check                 # the type-checker and the Effect diagnostics, over every experiment
+bun run beep scratch list                  # what is open, how old, how large
+bun run beep scratch graduate stock-count --to packages/catalog/domain/src/StockCount.rules.ts --learned "One count per shelf needs the shelf in the key."
+bun run beep scratch drop stock-count --learned "The table library already does this."
 ```
 
 | Command | What it does |
 | --- | --- |
-| `bun run scratch:new <name> --template <template>` | Writes `scratchpad/experiments/<name>/` from a template, with a `NOTE.md`. The name is small letters, digits and hyphens. `--question` puts the question in the note |
-| `bun run scratch:test [name]` | The experiments' tests, on Node as the repository's tests run (Vitest with `@effect/vitest`); with a name, only that experiment's folder (`xlsx-dates` never runs `xlsx-dates-2`), and a named experiment with no test fails |
-| `bun run scratch:check` | No install inside an experiment, a note for each, every dependency accounted for; then the type-checker with the Effect diagnostics over all of them |
-| `bun run scratch:list` | The open experiments with their age and size, the ones past a limit, and the log of the ended ones |
-| `bun run scratch:serve experiments/<name>` | A screen experiment's page, on the first free port from 5273 (so two can be served at once), with its cache in that experiment's `.state` |
-| `bun run scratch:graduate <name> --to <path> --learned "<one line>"` | The code has moved into a package: deletes the folder, removes the libraries only it named, appends the line to `scratchpad/LOG.md` |
-| `bun run scratch:drop <name> --learned "<one line>"` | The idea is not pursued: the same, without a place |
+| `bun run beep scratch new <name> --template <template>` | Writes `scratchpad/experiments/<name>/` from a template, with a `NOTE.md`. The name is small letters, digits and hyphens. `--question` puts the question in the note |
+| `bun run beep scratch test [name]` | The experiments' tests, on Node as the repository's tests run (Vitest with `@effect/vitest`); with a name, only that experiment's folder (`xlsx-dates` never runs `xlsx-dates-2`), and a named experiment with no test fails |
+| `bun run beep scratch check` | No install inside an experiment, a note for each, every dependency accounted for; then the type-checker with the Effect diagnostics over all of them |
+| `bun run beep scratch list` | The open experiments with their age and size, the ones past a limit, and the log of the ended ones |
+| `bun run beep scratch serve experiments/<name>` | A screen experiment's page, on the first free port from 5273 (so two can be served at once), with its cache in that experiment's `.state` |
+| `bun run beep scratch graduate <name> --to <path> --learned "<one line>"` | The code has moved into a package: deletes the folder, removes the libraries only it named, appends the line to `scratchpad/LOG.md` |
+| `bun run beep scratch drop <name> --learned "<one line>"` | The idea is not pursued: the same, without a place |
 
 ## The five starting points
 
@@ -109,7 +109,7 @@ it); until then the test's name says they were not run, and they were checked by
   (`bun add --cwd scratchpad <name>`), installed in `scratchpad/node_modules` with the scratchpad's own lockfile,
   `scratchpad/bun.lock`, which is committed (bun writes it with the first library), and in the experiment's note
   (`libraries: <name>`). It never goes in the app or a package, and the root's install, CI and a deploy never install
-  it. `bun run deps:update` leaves both files alone, and ending the experiment removes the library unless another
+  it. `bun run beep deps update` leaves both files alone, and ending the experiment removes the library unless another
   experiment names it too.
 - **Never a library the root already has.** `effect`, `@effect/*`, React and every package of the repository come
   from the root's install, as they are: `scratch:check` refuses one in the scratchpad's `package.json`, since a second

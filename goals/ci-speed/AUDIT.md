@@ -37,7 +37,7 @@ A run lasts as long as its longer job: `max(check, proofs)`. Every saving in one
 | Part | Measured | Source |
 | --- | --- | --- |
 | Check job, start to end | 478 to 766 s | runs 45894974766, 45892954369, 45884807702, 45894896558 |
-| `bun run check:ci` step | 426 to 682 s, "0 cached, 107/109 total" in all 9 logs read | the same and five more |
+| `bun run beep check run --tier ci` step | 426 to 682 s, "0 cached, 107/109 total" in all 9 logs read | the same and five more |
 | Checkout, node, bun, install | 10 to 17 s (`bun install` 5 to 7 s) | step times |
 | `@inventory/catalog-web:test` | 190 to 449 s | vitest Duration lines |
 | of which `Draft.machine.test.ts` alone | 216 to 388 s (80 to 84 tests) | the file's line in each log |
