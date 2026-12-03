@@ -112,11 +112,11 @@ describe("laws unions", () => {
   it("reads each form from the syntax tree, with the word compared and the words the file declares", () => {
     const read = readUnions({ file: "packages/x/src/a.ts", source: byHand })
     expect(A.map(read.found, ({ line, form }) => [line, form])).toEqual([
-      [2, "compare"],
-      [3, "compare"],
-      [4, "switch"],
-      [8, "union"],
-      [9, "compare"]
+      [2, "Compare"],
+      [3, "Compare"],
+      [4, "Switch"],
+      [8, "Union"],
+      [9, "Compare"]
     ])
     expect(A.map(read.found, ({ words }) => words)).toEqual([["open"], ["done"], ["open"], [], ["Identifier"]])
     expect(read.declared).toEqual(["a"])

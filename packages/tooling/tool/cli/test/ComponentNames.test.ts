@@ -121,11 +121,11 @@ export function ItemsPage() { return <table><Header /><Row /></table> }
 const columns = [{ cell: NameCell }]
 `
       expect(inScreen(source)).toEqual([
-        "1 Row second",
-        "2 Header second",
-        "3 EventDate second",
-        "4 NameCell second",
-        "5 Kept second"
+        "1 Row Second",
+        "2 Header Second",
+        "3 EventDate Second",
+        "4 NameCell Second",
+        "5 Kept Second"
       ])
     })
 
@@ -137,19 +137,19 @@ const Title = CardTitle
 export function ItemsPage() { return <><MatchStep /><Menu /><Title /></> }
 export const later = Handed
 `
-      expect(inScreen(source)).toEqual(["1 MatchStep constant", "2 Menu constant", "4 Title constant"])
+      expect(inScreen(source)).toEqual(["1 MatchStep Constant", "2 Menu Constant", "4 Title Constant"])
     })
 
     it("refuses a screen whose one component is not named for its stem, or leaves under another name, and one with none", () => {
       expect(inScreen("function Helper() { return <b /> }\nexport function ItemsList() { return <ul /> }\n")).toEqual([
-        "1 Helper second",
-        "2 ItemsList unnamed"
+        "1 Helper Second",
+        "2 ItemsList Unnamed"
       ])
       expect(inScreen("function ItemsPage() { return <main /> }\nexport { ItemsPage as Items }\n")).toEqual([
-        "1 Items unnamed"
+        "1 Items Unnamed"
       ])
       expect(inScreen("export const items = 3\n")).toEqual(["1  missing"])
-      expect(inScreen("export default function () { return <main /> }\n")).toEqual(["1  unnamed"])
+      expect(inScreen("export default function () { return <main /> }\n")).toEqual(["1  Unnamed"])
     })
 
     it("passes its one component named for the stem: exported, default-exported, memo, or not exported at all", () => {
@@ -190,12 +190,12 @@ export function ItemsPage() {
 }
 `
       expect(inScreen(source)).toEqual([
-        "2 Inner nested",
-        "3 Cell nested",
-        "4 Kept nested",
-        "5 Field nested",
-        "6 Deeper nested",
-        "7 Deepest nested"
+        "2 Inner Nested",
+        "3 Cell Nested",
+        "4 Kept Nested",
+        "5 Field Nested",
+        "6 Deeper Nested",
+        "7 Deepest Nested"
       ])
     })
 
@@ -206,7 +206,7 @@ export function ItemsPage() {
   return <table><Kept /><Field /></table>
 }
 `
-      expect(inScreen(source)).toEqual(["2 Kept nested", "3 Field nested"])
+      expect(inScreen(source)).toEqual(["2 Kept Nested", "3 Field Nested"])
     })
 
     it("refuses a component declared inside any function of the screen, a lower-case helper at its top among them", () => {
@@ -216,7 +216,7 @@ export function ItemsPage() {
 }
 export function ItemsPage() { return <table /> }
 `
-      expect(inScreen(source)).toEqual(["2 Cell nested"])
+      expect(inScreen(source)).toEqual(["2 Cell Nested"])
     })
 
     it("passes what is no component inside the screen's component: a constant of another value drawn as JSX, a lower-case helper, a capitalised value never drawn", () => {
@@ -238,12 +238,12 @@ export function ItemsPage() { return <table /> }
         inScreen(
           "export function ItemsPage() { return <main /> }\nexport function ItemsPageSkeleton() { return <div /> }\n"
         )
-      ).toEqual(["2 ItemsPageSkeleton second"])
+      ).toEqual(["2 ItemsPageSkeleton Second"])
       expect(
         inScreen(
           "export function ItemsPage() {\n  const ItemsPageSkeleton = () => <div />\n  return <ItemsPageSkeleton />\n}\n"
         )
-      ).toEqual(["2 ItemsPageSkeleton nested"])
+      ).toEqual(["2 ItemsPageSkeleton Nested"])
     })
   })
 
@@ -256,7 +256,7 @@ const Later = () => <tfoot />
 export { ItemsTableCell as Cell, Later as ItemsTableFoot }
 export const Field = forwardRef<HTMLInputElement, FieldProps>((props, ref) => <input ref={ref} />)
 `
-      expect(inComponent(source)).toEqual(["2 TableRow prefix", "3 Cell prefix", "4 Later prefix", "6 Field prefix"])
+      expect(inComponent(source)).toEqual(["2 TableRow Prefix", "3 Cell Prefix", "4 Later Prefix", "6 Field Prefix"])
     })
 
     it("passes a component declared inside one of its functions: its rule binds the exports, which are at the top", () => {
@@ -283,8 +283,8 @@ export default ItemsTable
     })
 
     it("refuses a skeleton that does not start with the stem, and a default export with no name", () => {
-      expect(inComponent("export function TableSkeleton() { return <div /> }\n")).toEqual(["1 TableSkeleton prefix"])
-      expect(inComponent("export default () => <table />\n")).toEqual(["1  prefix"])
+      expect(inComponent("export function TableSkeleton() { return <div /> }\n")).toEqual(["1 TableSkeleton Prefix"])
+      expect(inComponent("export default () => <table />\n")).toEqual(["1  Prefix"])
     })
 
     it("takes the stem from the file's name, not its folder", () => {
@@ -298,7 +298,7 @@ export default ItemsTable
         placesOf("packages/stock/web/src/Notices/KeptNotices.component.tsx")(
           "export function Notices() { return <p /> }\n"
         )
-      ).toEqual(["1 Notices prefix"])
+      ).toEqual(["1 Notices Prefix"])
     })
   })
 
@@ -369,37 +369,37 @@ export default ItemsTable
         ])
       )
     )
-    expect(sentence("MatchStep", "constant", "ImportPage")).toEqual([
+    expect(sentence("MatchStep", "Constant", "ImportPage")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  MatchStep is a constant the screen draws as JSX, so it is a second component: a .screen.tsx declares ImportPage alone, so draw a component by the name it is imported under, and one loaded lazily through a component that takes it as a prop (LazyScreen, goals/ui-grammar step 12), never through a constant of the screen's; ${see}`
     ])
-    expect(sentence("PeoplePage", "unnamed", "People")).toEqual([
+    expect(sentence("PeoplePage", "Unnamed", "People")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  PeoplePage is the screen's one component, but a screen's component is named for its file: name it People, and export it under that name alone, or name the file PeoplePage.screen.tsx; ${see}`
     ])
-    expect(sentence("", "unnamed", "People")).toEqual([
+    expect(sentence("", "Unnamed", "People")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  the screen's component is a default export with no name: name it People, for its file; ${see}`
     ])
-    expect(sentence("", "missing", "People")).toEqual([
+    expect(sentence("", "Missing", "People")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  the screen declares no component: a .screen.tsx declares one, named for its file, People; ${see}`
     ])
-    expect(sentence("TableSkeleton", "prefix", "Skeletons")).toEqual([
+    expect(sentence("TableSkeleton", "Prefix", "Skeletons")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  TableSkeleton is a skeleton exported from Skeletons.component.tsx, whose exported components each start with Skeletons: ${bothHomes("TableSkeleton")}; ${see}`
     ])
-    expect(sentence("Row", "second", "ItemsPage")).toEqual([
+    expect(sentence("Row", "Second", "ItemsPage")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  ${secondWords({ name: "Row", stem: "ItemsPage" })}`
     ])
-    expect(sentence("ItemsPageSkeleton", "second", "ItemsPage")).toEqual([
+    expect(sentence("ItemsPageSkeleton", "Second", "ItemsPage")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  ItemsPageSkeleton is a skeleton, a second component in the screen: a .screen.tsx declares one component, ItemsPage. ${screenHome("ItemsPageSkeleton")}; ${see}`
     ])
-    expect(sentence("TableSkeleton", "second", "ItemsPage")).toEqual([
+    expect(sentence("TableSkeleton", "Second", "ItemsPage")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  TableSkeleton is a skeleton, a second component in the screen: a .screen.tsx declares one component, ItemsPage. ${bothHomes("TableSkeleton")}; ${see}`
     ])
-    expect(sentence("Cell", "nested", "ItemsPage")).toEqual([
+    expect(sentence("Cell", "Nested", "ItemsPage")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  Cell is a component declared inside a function of the screen, so it is a second component, made anew on every draw, which loses its state: a .screen.tsx declares one component, ItemsPage, so move Cell to the top of Cell.component.tsx in the screen's module and import it from there (a helper that is no component is named in lower case); ${see}`
     ])
-    expect(sentence("ItemsPageSkeleton", "nested", "ItemsPage")).toEqual([
+    expect(sentence("ItemsPageSkeleton", "Nested", "ItemsPage")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  ItemsPageSkeleton is a skeleton declared inside a function of the screen, so it is a second component, made anew on every draw: a .screen.tsx declares one component, ItemsPage. ${screenHome("ItemsPageSkeleton")}; ${see}`
     ])
-    expect(sentence("", "prefix", "Panel")).toEqual([
+    expect(sentence("", "Prefix", "Panel")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  the default export is a component with no name: name it Panel, or a name that starts with Panel; ${see}`
     ])
   })

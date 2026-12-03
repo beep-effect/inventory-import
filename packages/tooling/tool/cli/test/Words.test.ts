@@ -100,10 +100,10 @@ const expressionWords = function (n: number) { return \`\${n}\` }
 export const valueWords: { (a: string): string } = dual(1, (a: string) => a)
 `
     const kinds = [
-      "2 rowWords function-words",
-      "3 fieldWords function-words",
-      "4 expressionWords function-words",
-      "5 valueWords function-words"
+      "2 rowWords FunctionWords",
+      "3 fieldWords FunctionWords",
+      "4 expressionWords FunctionWords",
+      "5 valueWords FunctionWords"
     ]
     expect(at("packages/x/web/src/Rows.rules.ts")(source)).toEqual(kinds)
     // In a .data.ts too: reviewWords is a function beside the table, in ReviewWords.data.ts.
@@ -124,25 +124,25 @@ export const actionWords = { run: () => "Run" }
 let laterWords
 `
     expect(at("packages/x/web/src/Words.data.ts")(source)).toEqual([
-      "3 ownWords value-words",
-      "4 lineWords value-words",
-      "5 FieldWords value-words",
-      "6 readFieldWords value-words",
-      "7 heldWords value-words",
-      "8 aliasWords value-words",
-      "9 pageWords value-words",
-      "10 actionWords value-words",
-      "11 laterWords value-words"
+      "3 ownWords ValueWords",
+      "4 lineWords ValueWords",
+      "5 FieldWords ValueWords",
+      "6 readFieldWords ValueWords",
+      "7 heldWords ValueWords",
+      "8 aliasWords ValueWords",
+      "9 pageWords ValueWords",
+      "10 actionWords ValueWords",
+      "11 laterWords ValueWords"
     ])
   })
 
   it("refuses a table of words outside a .data.ts", () => {
     expect(at("packages/x/web/src/Status.screen.tsx")(wordyScreen)).toEqual([
-      "2 statusWords table-outside-data",
-      "3 rowWords function-words"
+      "2 statusWords TableOutsideData",
+      "3 rowWords FunctionWords"
     ])
     expect(at("packages/x/web/src/Status.rules.ts")('export const statusWords = { ready: "Ready" }\n')).toEqual([
-      "1 statusWords table-outside-data"
+      "1 statusWords TableOutsideData"
     ])
   })
 
@@ -155,10 +155,10 @@ const boxSentence = dual(2, (a: string, b: string) => a + b)
 const loadSentence = Effect.fn("load")(function* () { return "Loaded" })
 `
     const kinds = [
-      "3 crashedSentence sentence-outside-rules",
-      "4 heldSentence sentence-outside-rules",
-      "5 boxSentence sentence-outside-rules",
-      "6 loadSentence sentence-outside-rules"
+      "3 crashedSentence SentenceOutsideRules",
+      "4 heldSentence SentenceOutsideRules",
+      "5 boxSentence SentenceOutsideRules",
+      "6 loadSentence SentenceOutsideRules"
     ]
     expect(at("packages/x/web/src/Upload.atoms.ts")(source)).toEqual(kinds)
     expect(at("packages/x/web/src/internal/format.tsx")(source)).toEqual(kinds)
@@ -202,7 +202,7 @@ export const table = { headWords: () => "Head" }
 export function rowsWords(rows: ReadonlyArray<string>): string
 export function rowsWords(rows: unknown): string { return String(rows) }
 `
-    expect(at("packages/x/web/src/internal/leftOver.ts")(source)).toEqual(["3 rowsWords function-words"])
+    expect(at("packages/x/web/src/internal/leftOver.ts")(source)).toEqual(["3 rowsWords FunctionWords"])
   })
 
   it("names a file it cannot parse, never passing it as clean", () => {
@@ -266,17 +266,17 @@ export const FieldWords = S.String
 
   it("keeps each sentence of a layer that holds .data.ts as it was", () => {
     const said: {
-      (tables: boolean): (kind: "table-outside-data" | "value-words") => string
-      (kind: "table-outside-data" | "value-words", tables: boolean): string
+      (tables: boolean): (kind: "TableOutsideData" | "ValueWords") => string
+      (kind: "TableOutsideData" | "ValueWords", tables: boolean): string
     } = dual(
       2,
-      (kind: "table-outside-data" | "value-words", tables: boolean) =>
+      (kind: "TableOutsideData" | "ValueWords", tables: boolean) =>
         wordsSentence(WordsFinding.cases.At.make({ place: "a.ts:1", name: "statusWords", kind, tables })).text
     )
-    expect(said("table-outside-data", true)).toContain("move it to the .data.ts of its module")
-    expect(said("value-words", true)).toContain("or write the table as an object literal in a .data.ts")
-    expect(said("table-outside-data", false)).not.toContain("of its module, so every screen's words")
-    expect(said("value-words", false)).not.toContain(".data.ts")
+    expect(said("TableOutsideData", true)).toContain("move it to the .data.ts of its module")
+    expect(said("ValueWords", true)).toContain("or write the table as an object literal in a .data.ts")
+    expect(said("TableOutsideData", false)).not.toContain("of its module, so every screen's words")
+    expect(said("ValueWords", false)).not.toContain(".data.ts")
   })
 
   it.effect(

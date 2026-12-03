@@ -63,6 +63,7 @@ const isCode = S.is(CodeFile)
 const leftOut: ReadonlyArray<string> = [".agents/", `${scratchpadFolder}/`]
 
 /** The profile as it must be: the one rule, an error, and nothing that turns it off or leaves a file out. */
+// literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
 class Profile extends S.Opaque<Profile, { readonly brand: unique symbol }>()(
   S.Struct({
     $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),

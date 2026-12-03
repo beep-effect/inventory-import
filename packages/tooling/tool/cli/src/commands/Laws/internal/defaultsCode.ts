@@ -36,7 +36,7 @@ import { child, children, isNode } from "./tryCode.ts"
 const $I = $RepoCliId.create("commands/Laws/internal/defaultsCode")
 
 /** The four ways code answers a question its schema should have answered. */
-const DefaultsKind = LiteralKit(["fallback", "absence", "unwrap", "normalise"]).pipe(
+const DefaultsKind = LiteralKit(["Fallback", "Absence", "Unwrap", "Normalise"]).pipe(
   $I.annoteSchema("DefaultsKind", { description: "How code answers a question its schema should have answered" })
 )
 
@@ -418,7 +418,7 @@ const kindOf: {
             memberOf(one, "Effect", "runSync")
         )
       )
-        return O.some("fallback")
+        return O.some(DefaultsKind.Enum.Fallback)
     }
     if (
       src &&
@@ -440,12 +440,12 @@ const kindOf: {
             )
         )
       )
-        return O.some("fallback")
+        return O.some(DefaultsKind.Enum.Fallback)
     }
-    if (test && testGuard(node, ancestors)) return O.some("absence")
+    if (test && testGuard(node, ancestors)) return O.some(DefaultsKind.Enum.Absence)
     // `O.match(x, { onNone: () => 0, onSome: identity })` is `O.getOrElse(x, () => 0)` written so the getOrElse is
     // not seen: the same fallback, counted once, at the call.
-    if (isIdentityMatch(node)) return O.some("fallback")
+    if (isIdentityMatch(node)) return O.some(DefaultsKind.Enum.Fallback)
     if (
       business &&
       node.type === "Property" &&
@@ -463,20 +463,21 @@ const kindOf: {
           O.exists(child(value, "body"), literalFallback)
       )
     )
-      return O.some("fallback")
-    if (business && memberOf(node, "S", "optionalKey") && !optionalIsWrapped(node, ancestors)) return O.some("absence")
+      return O.some(DefaultsKind.Enum.Fallback)
+    if (business && memberOf(node, "S", "optionalKey") && !optionalIsWrapped(node, ancestors))
+      return O.some(DefaultsKind.Enum.Absence)
 
     const operator = text(node, "operator")
     const is = (written: string): boolean => O.exists(operator, (own) => own === written)
-    if (node.type === "LogicalExpression" && is("??")) return O.some("fallback")
-    if (node.type === "AssignmentExpression" && is("??=")) return O.some("fallback")
+    if (node.type === "LogicalExpression" && is("??")) return O.some(DefaultsKind.Enum.Fallback)
+    if (node.type === "AssignmentExpression" && is("??=")) return O.some(DefaultsKind.Enum.Fallback)
     // `(n = 0) =>` and `const { n = 0 } = x`: the same fallback, written where the name is bound.
-    if (node.type === "AssignmentPattern" && !screen) return O.some("fallback")
+    if (node.type === "AssignmentPattern" && !screen) return O.some(DefaultsKind.Enum.Fallback)
     if (
       ((node.type === "LogicalExpression" && is("||")) || (node.type === "AssignmentExpression" && is("||="))) &&
       O.exists(child(node, "right"), (right) => A.contains(writtenOut, bare(right).type))
     ) {
-      return O.some("fallback")
+      return O.some(DefaultsKind.Enum.Fallback)
     }
     if (node.type === "BinaryExpression" && O.exists(operator, (own) => A.contains(comparisons, own))) {
       return O.flatMap(child(node, "left"), (left) =>
@@ -491,7 +492,7 @@ const kindOf: {
           )
             return O.none()
           return isMissing(one) || isMissing(other) || isTypeofMissing(one, other) || isTypeofMissing(other, one)
-            ? O.some<DefaultsKind>("absence")
+            ? O.some(DefaultsKind.Enum.Absence)
             : O.none()
         })
       )
@@ -499,12 +500,12 @@ const kindOf: {
     if (node.type === "MemberExpression" && node["computed"] !== true) {
       return O.flatMap(child(node, "property"), (property) =>
         O.flatMap(text(property, "name"), (name) => {
-          if (A.contains(fallbacks, name)) return O.some<DefaultsKind>("fallback")
-          if (A.contains(unwraps, name)) return O.some<DefaultsKind>("unwrap")
+          if (A.contains(fallbacks, name)) return O.some(DefaultsKind.Enum.Fallback)
+          if (A.contains(unwraps, name)) return O.some(DefaultsKind.Enum.Unwrap)
           const onSchema = O.exists(child(node, "object"), (object) =>
             A.some(schemaModules, (module) => named(object, module))
           )
-          return A.contains(cleanUps, name) && !onSchema ? O.some<DefaultsKind>("normalise") : O.none()
+          return A.contains(cleanUps, name) && !onSchema ? O.some(DefaultsKind.Enum.Normalise) : O.none()
         })
       )
     }
@@ -537,7 +538,7 @@ const BusinessFile = S.String.check(
  *
  * @example
  * readDefaults({ file: "a.ts", source: "export const n = (x?: number) => x ?? 0" })
- * // Read { found: [{ kind: "fallback", line: 1, code: "x ?? 0" }] }
+ * // Read { found: [{ kind: "Fallback", line: 1, code: "x ?? 0" }] }
  */
 export const readDefaults = (input: { readonly file: string; readonly source: string }): DefaultsRead => {
   const parsed = parseSync(input.file, input.source)

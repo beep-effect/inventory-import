@@ -51,7 +51,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/propsTypesCode")
  *
  * @category schemas
  */
-export const PropsFault = LiteralKit(["inline", "written", "misnamed", "elsewhere", "anonymous"]).pipe(
+export const PropsFault = LiteralKit(["Inline", "Written", "Misnamed", "Elsewhere", "Anonymous"]).pipe(
   $I.annoteSchema("PropsFault", { description: "What is wrong with an exported component's props type" })
 )
 
@@ -68,7 +68,7 @@ export type PropsFault = typeof PropsFault.Type
  * @category models
  */
 export declare namespace PropsFault {
-  export type Encoded = "inline" | "written" | "misnamed" | "elsewhere" | "anonymous"
+  export type Encoded = "Inline" | "Written" | "Misnamed" | "Elsewhere" | "Anonymous"
 }
 
 /** One exported component whose props type breaks the rule: its line, from 1, its name, the fault, the type as written. */
@@ -135,27 +135,27 @@ export const faultOf = ({
   if (Str.isEmpty(component.name))
     return PropsType.match(component.props, {
       None: () => O.none(),
-      Inline: ({ written }) => broken("anonymous", written),
-      Other: ({ written }) => broken("anonymous", written),
-      Named: ({ written }) => broken("anonymous", written)
+      Inline: ({ written }) => broken(PropsFault.Enum.Anonymous, written),
+      Other: ({ written }) => broken(PropsFault.Enum.Anonymous, written),
+      Named: ({ written }) => broken(PropsFault.Enum.Anonymous, written)
     })
   return PropsType.match(component.props, {
     None: () => O.none(),
-    Inline: ({ written }) => broken("inline", written),
-    Other: ({ written }) => broken("written", written),
+    Inline: ({ written }) => broken(PropsFault.Enum.Inline, written),
+    Other: ({ written }) => broken(PropsFault.Enum.Written, written),
     Named: ({ name, written }) =>
       name !== wanted
-        ? broken("misnamed", written)
+        ? broken(PropsFault.Enum.Misnamed, written)
         : A.contains(declared, wanted)
           ? O.none()
-          : broken("elsewhere", written)
+          : broken(PropsFault.Enum.Elsewhere, written)
   })
 }
 
 /**
  * Every exported component in `source` whose props type breaks the rule, or where and why the file was not read.
  *
- * @example readPropsTypes({ file: "a.tsx", source: "export const A = (p: { a: number }) => <b />" }).found // [{ line: 1, component: "A", fault: "inline", … }]
+ * @example readPropsTypes({ file: "a.tsx", source: "export const A = (p: { a: number }) => <b />" }).found // [{ line: 1, component: "A", fault: "Inline", … }]
  */
 export const readPropsTypes = (input: { readonly file: string; readonly source: string }): PropsTypesRead => {
   const { file, source } = input

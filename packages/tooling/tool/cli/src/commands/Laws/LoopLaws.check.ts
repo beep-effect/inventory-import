@@ -68,7 +68,7 @@ export const literalAliasesSpec: ListedSpec = {
   check: "literal-aliases:check",
   rule: "every named set of words is a LiteralKit, never a type alias that is a union of string literals",
   instead:
-    'a type alias that is a union of string literals: make it a LiteralKit and take the type from it, const Outcome = LiteralKit(["ready", "left-out"]); type Outcome = typeof Outcome.Type (import { LiteralKit } from "@beep/schema/LiteralKit")',
+    'a type alias that is a union of string literals: make it a LiteralKit and take the type from it, const Outcome = LiteralKit(["Ready", "LeftOut"]); type Outcome = typeof Outcome.Type (import { LiteralKit } from "@beep/schema/LiteralKit")',
   ledger: O.some(ledgerShard("literal-aliases")),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,

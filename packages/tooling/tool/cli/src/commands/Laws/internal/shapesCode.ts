@@ -893,6 +893,7 @@ export const generatorsWrapped = (program: Node): ReadonlyArray<number> =>
 
 /** The service a layer builds and the values it is built from: `Layer.effect(X, …)`, `Layer.succeed`, `Layer.sync`. */
 /** How a layer is made, by the `Layer` constructor it calls. */
+// literal-case: the names of Effect's Layer constructors (`Layer.effect`, `.succeed`, `.sync`), matched in source
 const LayerKind = LiteralKit(["effect", "succeed", "sync"])
 type LayerKind = typeof LayerKind.Type
 

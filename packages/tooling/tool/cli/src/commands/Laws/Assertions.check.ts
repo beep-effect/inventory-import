@@ -282,6 +282,7 @@ const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSom
 const leftOut = [".agents/", ".codex/", `${scratchpadFolder}/`, "vendor/"]
 
 /** An override that turns the rule off for the files it lists, and nothing else. */
+// literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
 class Override extends S.Opaque<Override, { readonly brand: unique symbol }>()(
   S.Struct({
     files: S.Array(S.String).pipe(S.annotateKey({ description: "The files the rule is off for, from the root" })),
@@ -295,6 +296,7 @@ class Override extends S.Opaque<Override, { readonly brand: unique symbol }>()(
  * The vendored kit's list: both rules off, since its files are beep-effect's as published (`bun run vendor:check`) and
  * one of them writes `x!`.
  */
+// literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
 class KitOverride extends S.Opaque<KitOverride, { readonly brand: unique symbol }>()(
   S.Struct({
     files: S.Array(S.String).pipe(
@@ -312,6 +314,7 @@ class KitOverride extends S.Opaque<KitOverride, { readonly brand: unique symbol 
  * folders not read as written here, and three lists. A path added to `ignorePatterns`, a rule changed or a fourth list
  * would let a file go unread, so any of them refuses the whole.
  */
+// literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
 const Profile = jsoncOf(
   S.Struct({
     $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),

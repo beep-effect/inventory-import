@@ -407,17 +407,17 @@ interface Edit {
 
 /**
  * What one identifier is to the React repair: a module's name bound by something other than its own imports
- * (`clash`), a picked name declared again (`shadowed`), a use to write through the module (`reference`), or none.
+ * (`Clash`), a picked name declared again (`Shadowed`), a use to write through the module (`Reference`), or none.
  */
-type Seen = "clash" | "shadowed" | "reference" | "none"
+type Seen = "Clash" | "Shadowed" | "Reference" | "None"
 
 /** A picked name met under a parent: its own name in a property is none, a declaration of it is shadowed. */
 const renamedAs: {
   (above: Node): (node: Node) => Seen
   (node: Node, above: Node): Seen
 } = dual(2, (node: Node, above: Node): Seen => {
-  if (isName(node, above)) return "none"
-  return declares(node, above) || above.type === "ExportSpecifier" ? "shadowed" : "reference"
+  if (isName(node, above)) return "None"
+  return declares(node, above) || above.type === "ExportSpecifier" ? "Shadowed" : "Reference"
 })
 
 /** A name an import binds: a clash when it is a module's name and the import is not one the repair rewrites. */
@@ -440,8 +440,8 @@ const importedAs: {
   ): Seen =>
     A.contains(scope.used, name) &&
     !A.some(scope.declarations, (one) => A.contains(nodes(one["specifiers"]), specifier))
-      ? "clash"
-      : "none"
+      ? "Clash"
+      : "None"
 )
 
 const seenAs: {
@@ -474,12 +474,12 @@ const seenAs: {
     above: Node | undefined
   ): Seen => {
     const name = nameOf(node)
-    if (above === undefined) return R.has(scope.renames, name) ? "reference" : "none"
+    if (above === undefined) return R.has(scope.renames, name) ? "Reference" : "None"
     if (typeIs(above, ["ImportSpecifier", "ImportDefaultSpecifier", "ImportNamespaceSpecifier"])) {
       return importedAs(scope, name, above)
     }
-    if (A.contains(scope.used, name) && declares(node, above)) return "clash"
-    return R.has(scope.renames, name) ? renamedAs(node, above) : "none"
+    if (A.contains(scope.used, name) && declares(node, above)) return "Clash"
+    return R.has(scope.renames, name) ? renamedAs(node, above) : "None"
   }
 )
 
@@ -535,12 +535,12 @@ const reactEdits: {
         as: seenAs(node, { declarations, used, renames }, O.getOrUndefined(parent))
       })
     })
-    const clash = A.some(seen, (one) => one.as === "clash")
+    const clash = A.some(seen, (one) => one.as === "Clash")
     const shadowed = A.map(
-      A.filter(seen, (one) => one.as === "shadowed"),
+      A.filter(seen, (one) => one.as === "Shadowed"),
       (one) => nameOf(one.node)
     )
-    const references = A.filter(seen, (one) => one.as === "reference")
+    const references = A.filter(seen, (one) => one.as === "Reference")
     if (clash) return { edits: [], left: [RepairLeft.cases.SharedName.make({})] }
     if (A.isReadonlyArrayNonEmpty(shadowed)) {
       return {

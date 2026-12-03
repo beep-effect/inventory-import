@@ -145,7 +145,7 @@ export const judgeCode =
           inComment: false
         }))
       }
-      return !ModuleShape.is.leaf(shape(from.value))
+      return !ModuleShape.is.Leaf(shape(from.value))
         ? [{ offset: node.start, fault: ImportFault.cases.ReExport.make({ source: from.value }), inComment: false }]
         : []
     })
@@ -157,7 +157,7 @@ export const judgeCode =
       if (
         O.isSome(from) &&
         isEffect(from.value) &&
-        !ModuleShape.is.leaf(shape(from.value)) &&
+        !ModuleShape.is.Leaf(shape(from.value)) &&
         !A.contains(namedRoots, from.value)
       ) {
         dynamic = A.append(dynamic, {
@@ -286,18 +286,18 @@ export const repairCode =
       const from = O.getOrElse(sourceOf(declaration), () => "")
       const specifiers = specifiersOf(declaration)
       return ModuleShape.match(shape(from), {
-        leaf: (): ReadonlyArray<Plan> => {
+        Leaf: (): ReadonlyArray<Plan> => {
           const only = specifiers[0]
           return specifiers.length === 1 && only !== undefined && BoundName.guards.Namespace(only)
             ? [{ declaration, uses: [Use.Module({ path: from, local: only.local, type: only.type })] }]
             : []
         },
-        barrel: (): ReadonlyArray<Plan> => {
+        Barrel: (): ReadonlyArray<Plan> => {
           if (A.contains(namedRoots, from) || !A.isReadonlyArrayNonEmpty(specifiers)) return []
           const uses = A.map(specifiers, (specifier): O.Option<Use> => {
             if (!BoundName.guards.Named(specifier)) return O.none()
             const leaf = `${from}/${specifier.imported}`
-            if (ModuleShape.is.leaf(shape(leaf)))
+            if (ModuleShape.is.Leaf(shape(leaf)))
               return O.some(Use.Module({ path: leaf, local: specifier.local, type: specifier.type }))
             if (from === "effect" && isFunctionExport(installed)(specifier.imported)) {
               return O.some(Use.Function({ imported: specifier.imported, local: specifier.local }))
@@ -306,7 +306,7 @@ export const repairCode =
           })
           return A.every(uses, O.isSome) ? [{ declaration, uses: A.getSomes(uses) }] : []
         },
-        missing: (): ReadonlyArray<Plan> => []
+        Missing: (): ReadonlyArray<Plan> => []
       })
     })
     // Every namespace this file ends up with, in the order first met.

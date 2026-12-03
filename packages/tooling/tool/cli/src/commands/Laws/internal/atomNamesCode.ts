@@ -11,15 +11,15 @@
  *
  * Each exported name gives one place at most, its fault the first that holds:
  *
- * - `keyed`: its value is made by `perKey(…)` or `Atom.family(…)` and its name does not end in `Of`. `perKey` is the
+ * - `Keyed`: its value is made by `perKey(…)` or `Atom.family(…)` and its name does not end in `Of`. `perKey` is the
  *   local name a named import of `perKey` binds, whatever module it comes from (today `@beep/browser/PerKey.runtime`),
  *   a namespace import's `.perKey`, or the file's own top-level `perKey`, where it
  *   is declared. `Atom.family` is `.family` of a namespace import of `effect/reactivity/Atom`, or a named import of
  *   `family` from it.
- * - `scoped`: its value is made by `ScopedAtom.make(…)` and its name does not end in `Scope`. The scoped constructor is
+ * - `Scoped`: its value is made by `ScopedAtom.make(…)` and its name does not end in `Scope`. The scoped constructor is
  *   `make` of `@effect/atom-react/ScopedAtom` (the package's root re-exports it by the same name), read through a
  *   namespace import of either module or a named import of `make` from either.
- * - `suffix`: its name ends in `Atom` (`regionAtom`; `makeApiAtoms` ends in `Atoms` and passes, and so does the bare
+ * - `Suffix`: its name ends in `Atom` (`regionAtom`; `makeApiAtoms` ends in `Atoms` and passes, and so does the bare
  *   name `Atom`, a namespace handed on).
  *
  * A value is read through `as`, `satisfies`, `!` and brackets, and a `.pipe(…)` through the value it is called on, so
@@ -68,7 +68,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/atomNamesCode")
  *
  * @category schemas
  */
-export const AtomNameFault = LiteralKit(["keyed", "scoped", "suffix"]).pipe(
+export const AtomNameFault = LiteralKit(["Keyed", "Scoped", "Suffix"]).pipe(
   $I.annoteSchema("AtomNameFault", { description: "What is wrong with an exported name of an atoms file" })
 )
 
@@ -81,7 +81,7 @@ export type AtomNameFault = typeof AtomNameFault.Type
 
 /** The encoded value of `AtomNameFault`, written out. */
 export declare namespace AtomNameFault {
-  export type Encoded = "keyed" | "scoped" | "suffix"
+  export type Encoded = "Keyed" | "Scoped" | "Suffix"
 }
 
 /**
@@ -133,7 +133,7 @@ const scopedModules: ReadonlyArray<string> = [scopedModule, "@effect/atom-react"
  *
  * @category schemas
  */
-export const Maker = LiteralKit(["keyed", "scoped", "other"]).pipe(
+export const Maker = LiteralKit(["Keyed", "Scoped", "Other"]).pipe(
   $I.annoteSchema("Maker", { description: "How an exported value of an atoms file is made, as the law reads it" })
 )
 
@@ -146,7 +146,7 @@ export type Maker = typeof Maker.Type
 
 /** The encoded value of `Maker`, written out. */
 export declare namespace Maker {
-  export type Encoded = "keyed" | "scoped" | "other"
+  export type Encoded = "Keyed" | "Scoped" | "Other"
 }
 
 /** The local names a file's imports and own declarations give the three makers. */
@@ -278,22 +278,23 @@ const makerOf =
   (makers: Makers) =>
   (value: unknown): Maker => {
     const node = bare(value)
-    if (!isNode(node) || node.type !== "CallExpression") return "other"
+    if (!isNode(node) || node.type !== "CallExpression") return Maker.Enum.Other
     const callee = bare(node["callee"])
-    if (isPipe(callee)) return O.match(child(callee, "object"), { onNone: () => "other", onSome: makerOf(makers) })
+    if (isPipe(callee))
+      return O.match(child(callee, "object"), { onNone: () => Maker.Enum.Other, onSome: makerOf(makers) })
     if (
       calledAs(makers.perKey)(callee) ||
       calledAs(makers.family)(callee) ||
       isMemberOf({ node: callee, objects: makers.namespaces, property: "perKey" }) ||
       isMemberOf({ node: callee, objects: makers.atom, property: "family" })
     )
-      return "keyed"
+      return Maker.Enum.Keyed
     if (
       calledAs(makers.scopedMake)(callee) ||
       isMemberOf({ node: callee, objects: makers.scopedAtom, property: "make" })
     )
-      return "scoped"
-    return "other"
+      return Maker.Enum.Scoped
+    return Maker.Enum.Other
   }
 
 /** One name a module's own statements export: the name, where it is exported, and how its value is made. */
@@ -313,7 +314,7 @@ const typeDeclarations: ReadonlyArray<string> = [
 /**
  * The fault of one exported name made by `maker`, if it has one, with the name to write instead.
  *
- * @example faultOf({ name: "rowsAtom", maker: "keyed" }) // O.some({ fault: "keyed", instead: "rowsOf" })
+ * @example faultOf({ name: "rowsAtom", maker: "Keyed" }) // O.some({ fault: "Keyed", instead: "rowsOf" })
  */
 export const faultOf = (input: {
   readonly name: string
@@ -324,18 +325,18 @@ export const faultOf = (input: {
   const suffixed = Str.endsWith("Atom")(name) && name !== "Atom"
   const stem = suffixed ? Str.slice(0, name.length - "Atom".length)(name) : name
   const bySuffix: O.Option<{ readonly fault: AtomNameFault; readonly instead: string }> = suffixed
-    ? O.some({ fault: "suffix", instead: stem })
+    ? O.some({ fault: AtomNameFault.Enum.Suffix, instead: stem })
     : O.none()
   return Maker.match(maker, {
-    keyed: (): O.Option<{ readonly fault: AtomNameFault; readonly instead: string }> =>
+    Keyed: (): O.Option<{ readonly fault: AtomNameFault; readonly instead: string }> =>
       Str.endsWith("Of")(name)
         ? bySuffix
-        : O.some({ fault: "keyed", instead: Str.endsWith("Of")(stem) ? stem : `${stem}Of` }),
-    scoped: (): O.Option<{ readonly fault: AtomNameFault; readonly instead: string }> =>
+        : O.some({ fault: AtomNameFault.Enum.Keyed, instead: Str.endsWith("Of")(stem) ? stem : `${stem}Of` }),
+    Scoped: (): O.Option<{ readonly fault: AtomNameFault; readonly instead: string }> =>
       Str.endsWith("Scope")(name)
         ? bySuffix
-        : O.some({ fault: "scoped", instead: Str.endsWith("Scope")(stem) ? stem : `${stem}Scope` }),
-    other: () => bySuffix
+        : O.some({ fault: AtomNameFault.Enum.Scoped, instead: Str.endsWith("Scope")(stem) ? stem : `${stem}Scope` }),
+    Other: () => bySuffix
   })
 }
 
@@ -395,13 +396,13 @@ export const atomNamesOf = ({
               name: nameOf(bound),
               start: bound.start,
               // A destructuring's names are parts of the value, not the value its maker made.
-              maker: id.type === "Identifier" ? maker : "other"
+              maker: id.type === "Identifier" ? maker : Maker.Enum.Other
             }))
         })
       })
     return O.match(child(declaration, "id"), {
       onNone: () => [],
-      onSome: (id) => [{ name: nameOf(id), start: id.start, maker: "other" }]
+      onSome: (id) => [{ name: nameOf(id), start: id.start, maker: Maker.Enum.Other }]
     })
   }
 
@@ -425,7 +426,7 @@ export const atomNamesOf = ({
       if (statement["exportKind"] === "type") return []
       return O.match(child(statement, "exported"), {
         onNone: () => [],
-        onSome: (name) => [{ name: specifierName(O.some(name)), start: name.start, maker: "other" }]
+        onSome: (name) => [{ name: specifierName(O.some(name)), start: name.start, maker: Maker.Enum.Other }]
       })
     }
     if (statement.type !== "ExportNamedDeclaration" || statement["exportKind"] === "type") return []
@@ -436,11 +437,11 @@ export const atomNamesOf = ({
       const local = specifierName(child(specifier, "local"))
       const as = specifierName(child(specifier, "exported"))
       if (as === "default") return []
-      if (fromElsewhere) return [{ name: as, start: specifier.start, maker: "other" }]
+      if (fromElsewhere) return [{ name: as, start: specifier.start, maker: Maker.Enum.Other }]
       if (typesOnly(local)) return []
       const maker = O.match(
         A.findFirst(locals, (found) => found.name === local),
-        { onNone: (): Maker => "other", onSome: (found) => found.maker }
+        { onNone: (): Maker => Maker.Enum.Other, onSome: (found) => found.maker }
       )
       return [{ name: as, start: specifier.start, maker }]
     })

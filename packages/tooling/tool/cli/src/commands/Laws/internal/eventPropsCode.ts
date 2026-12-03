@@ -70,7 +70,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/eventPropsCode")
  *
  * @category schemas
  */
-export const EventPropKind = LiteralKit(["atom", "not-function"]).pipe(
+export const EventPropKind = LiteralKit(["Atom", "NotFunction"]).pipe(
   $I.annoteSchema("EventPropKind", { description: "What a prop named on<X> is, when it is not a function" })
 )
 
@@ -83,7 +83,7 @@ export type EventPropKind = typeof EventPropKind.Type
 
 /** The encoded value of `EventPropKind`, written out. */
 export declare namespace EventPropKind {
-  export type Encoded = "atom" | "not-function"
+  export type Encoded = "Atom" | "NotFunction"
 }
 
 /**
@@ -133,7 +133,7 @@ export const isEventName = S.is(EventPropName)
 const isPropsName = (name: string): boolean => Str.endsWith("Props")(name)
 
 /** What a type is, for the rule: a function, an atom, something else, or a type the law cannot read. */
-const Verdict = LiteralKit(["function", "atom", "not-function", "unread"]).pipe(
+const Verdict = LiteralKit(["Function", "Atom", "NotFunction", "Unread"]).pipe(
   $I.annoteSchema("Verdict", { description: "What a prop's type is: a function, an atom, another type, or unread" })
 )
 
@@ -333,9 +333,9 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
   } = dual(2, (node: Node, steps: number): Verdict =>
     node.type === "TSInterfaceDeclaration"
       ? isCallable(node)
-        ? "function"
-        : "not-function"
-      : O.match(child(node, "typeAnnotation"), { onNone: () => "unread", onSome: (type) => judge(type, steps) })
+        ? "Function"
+        : "NotFunction"
+      : O.match(child(node, "typeAnnotation"), { onNone: () => "Unread", onSome: (type) => judge(type, steps) })
   )
 
   /** The member a declared type holds under a name: in its own literal, or in the literals it is made of. */
@@ -359,35 +359,35 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
     (steps: number): (type: Node) => Verdict
     (type: Node, steps: number): Verdict
   } = dual(2, (type: Node, steps: number): Verdict => {
-    if (steps <= 0) return "unread"
-    if (type.type === "TSFunctionType") return "function"
+    if (steps <= 0) return "Unread"
+    if (type.type === "TSFunctionType") return "Function"
     if (type.type === "TSParenthesizedType")
-      return O.match(child(type, "typeAnnotation"), { onNone: () => "unread", onSome: (inner) => judge(inner, steps) })
-    if (type.type === "TSTypeLiteral") return isCallable(type) ? "function" : "not-function"
+      return O.match(child(type, "typeAnnotation"), { onNone: () => "Unread", onSome: (inner) => judge(inner, steps) })
+    if (type.type === "TSTypeLiteral") return isCallable(type) ? "Function" : "NotFunction"
     if (type.type === "TSUnionType") {
       const parts = A.map(
         A.filter(nodes(type["types"]), (part) => !A.contains(absent, part.type)),
         (part) => judge(part, steps)
       )
-      if (A.contains(parts, "atom")) return "atom"
-      if (A.contains(parts, "not-function")) return "not-function"
-      if (A.contains(parts, "unread")) return "unread"
-      return A.isReadonlyArrayNonEmpty(parts) ? "function" : "not-function"
+      if (A.contains(parts, "Atom")) return "Atom"
+      if (A.contains(parts, "NotFunction")) return "NotFunction"
+      if (A.contains(parts, "Unread")) return "Unread"
+      return A.isReadonlyArrayNonEmpty(parts) ? "Function" : "NotFunction"
     }
     if (type.type === "TSIntersectionType") {
       const parts = A.map(nodes(type["types"]), (part) => judge(part, steps))
-      if (A.contains(parts, "atom")) return "atom"
-      if (A.contains(parts, "function")) return "function"
-      return A.contains(parts, "unread") ? "unread" : "not-function"
+      if (A.contains(parts, "Atom")) return "Atom"
+      if (A.contains(parts, "Function")) return "Function"
+      return A.contains(parts, "Unread") ? "Unread" : "NotFunction"
     }
     if (type.type === "TSTypeReference") {
-      if (O.exists(child(type, "typeName"), isAtom)) return "atom"
+      if (O.exists(child(type, "typeName"), isAtom)) return "Atom"
       const own = declaredBy(type)
       if (O.isSome(own)) return ofDeclared(own.value, steps - 1)
       const name = bareName(type)
       if (A.contains(typeWrappers, name))
-        return O.match(firstArgument(type), { onNone: () => "unread", onSome: (inner) => judge(inner, steps - 1) })
-      return A.contains(neverCallable, name) ? "not-function" : "unread"
+        return O.match(firstArgument(type), { onNone: () => "Unread", onSome: (inner) => judge(inner, steps - 1) })
+      return A.contains(neverCallable, name) ? "NotFunction" : "Unread"
     }
     if (type.type === "TSIndexedAccessType") {
       const object = O.flatMap(child(type, "objectType"), (objectType) =>
@@ -400,12 +400,12 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
       )
       const member = O.flatMap(object, (node) => O.flatMap(key, (name) => memberIn(node, name, steps - 1)))
       return O.match(O.flatMap(member, memberType), {
-        onNone: () => "unread",
+        onNone: () => "Unread",
         onSome: (memberTypeNode) => judge(memberTypeNode, steps - 1)
       })
     }
-    if (type.type === "TSTypeOperator") return "not-function"
-    return A.contains(plainly, type.type) ? "not-function" : "unread"
+    if (type.type === "TSTypeOperator") return "NotFunction"
+    return A.contains(plainly, type.type) ? "NotFunction" : "Unread"
   })
 
   /**
@@ -454,7 +454,7 @@ const byLine: Order.Order<EventPropAt> = Order.mapInput(Order.Number, (found: Ev
 /**
  * Every prop named `on<X>` in `source` whose declared type is not a function, or where and why it was not read.
  *
- * @example readEventProps({ file: "a.ts", source: "type AProps = { onX: boolean }" }).found // [{ line: 1, prop: "onX", kind: "not-function", written: "boolean" }]
+ * @example readEventProps({ file: "a.ts", source: "type AProps = { onX: boolean }" }).found // [{ line: 1, prop: "onX", kind: "NotFunction", written: "boolean" }]
  */
 export const readEventProps = (input: { readonly file: string; readonly source: string }): EventPropsRead => {
   const { file, source } = input
@@ -473,7 +473,7 @@ export const readEventProps = (input: { readonly file: string; readonly source: 
   const { judge, propsMembers } = judgeIn({ declared, atoms: atomNamesOf(body) })
   const propsTypes: ReadonlyArray<Declared> = A.filter(declared, (one: Declared) => isPropsName(one.name))
   const named: ReadonlyArray<Node> = A.flatMap(propsTypes, (one: Declared) => propsMembers(one.node, followSteps))
-  const taken: ReadonlyArray<Node> = A.flatMap(uiComponentsWithPropsOf({ program, source, depth: "any" }), (found) =>
+  const taken: ReadonlyArray<Node> = A.flatMap(uiComponentsWithPropsOf({ program, source, depth: "Any" }), (found) =>
     O.match(found.propsNode, { onNone: () => [], onSome: (node) => propsMembers(node, followSteps) })
   )
   const members = A.dedupeWith(
@@ -485,8 +485,8 @@ export const readEventProps = (input: { readonly file: string; readonly source: 
   )
   const found = A.flatMap(members, (member): ReadonlyArray<EventPropAt> => {
     const type = memberType(member)
-    const verdict: Verdict = O.match(type, { onNone: () => "not-function", onSome: (node) => judge(node, followSteps) })
-    return verdict === "atom" || verdict === "not-function"
+    const verdict: Verdict = O.match(type, { onNone: () => "NotFunction", onSome: (node) => judge(node, followSteps) })
+    return verdict === "Atom" || verdict === "NotFunction"
       ? [
           EventPropAt.make({
             line: lineAt(member.start),

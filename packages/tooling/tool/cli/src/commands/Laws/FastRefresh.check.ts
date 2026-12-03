@@ -55,6 +55,7 @@ const isRead = (file: string): boolean =>
   !A.some(fastRefreshLeftOut, (folder) => Str.startsWith(folder)(file))
 
 /** The profile as it must be: the one rule, an error, every category of other rules off, no exception. */
+// literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
 const Profile = S.fromJsonString(
   S.Struct({
     $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),

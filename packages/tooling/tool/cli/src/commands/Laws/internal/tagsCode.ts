@@ -62,6 +62,10 @@ const tick = (options: { readonly count?: number; readonly at?: number }): boole
 const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
 const isFunction = (node: Node): boolean => typeIs(node, [...functions])
 
+/** The comparisons that tell one case from another, each by its operator. */
+// literal-case: JavaScript's equality operators, as the syntax tree's BinaryExpression gives them
+const Comparison = LiteralKit(["===", "!==", "==", "!="])
+
 /**
  * How a `_tag` is told apart or built by hand: a comparison by its operator, a switch, a tag handed to a call, a method
  * of a tag, a record read by a tag, an object built with a `_tag` key, or `P.isTagged` with a tag as a string.
@@ -69,16 +73,13 @@ const isFunction = (node: Node): boolean => typeIs(node, [...functions])
  * @category schemas
  */
 export const HowKind = LiteralKit([
-  "===",
-  "!==",
-  "==",
-  "!=",
-  "switch",
-  "argument",
-  "method",
-  "key",
-  "literal",
-  "isTagged"
+  ...Comparison.literals,
+  "Switch",
+  "Argument",
+  "Method",
+  "Key",
+  "ObjectLiteral",
+  "IsTagged"
 ]).pipe(
   $RepoCliId
     .create("commands/Laws/internal/tagsCode")
@@ -94,11 +95,18 @@ export type HowKind = typeof HowKind.Type
 
 /** The encoded value of `HowKind`, written out. */
 export declare namespace HowKind {
-  export type Encoded = "===" | "!==" | "==" | "!=" | "switch" | "argument" | "method" | "key" | "literal" | "isTagged"
+  export type Encoded =
+    | "==="
+    | "!=="
+    | "=="
+    | "!="
+    | "Switch"
+    | "Argument"
+    | "Method"
+    | "Key"
+    | "ObjectLiteral"
+    | "IsTagged"
 }
-
-/** The comparisons that tell one case from another. */
-const Comparison = HowKind.pick(["===", "!==", "==", "!="])
 
 /** The string a literal holds, if it holds one. */
 const stringOf = (node: Node): O.Option<string> =>
@@ -402,6 +410,7 @@ const nextLink = (node: Node): Node | undefined => {
  * The links under one, deepest first, whose answer is not known yet: judged in that order, each finds the answer of
  * the one under it, so a chain of thousands is followed by a loop and never by a call inside a call.
  */
+// literal-case: `carries` and `names` are the keys of Judged that the walk reads an answer under
 const linksUnder: {
   (env: Env, asked: "carries" | "names"): (node: Node) => ReadonlyArray<Node>
   (node: Node, env: Env, asked: "carries" | "names"): ReadonlyArray<Node>
@@ -998,7 +1007,7 @@ const placesIn: {
       }
     }
     if (node.type === "SwitchStatement" && O.exists(child(node, "discriminant"), tells)) {
-      found.push(ByHand.make({ line: lineAt(node.start), how: "switch" }))
+      found.push(ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.Switch }))
     }
     if (typeIs(node, ["CallExpression", "NewExpression"])) {
       // A tag handed over: alone, joined (`A.contains(["Idle"], A.join([x._tag], ""))`, and the join itself), in a
@@ -1013,12 +1022,12 @@ const placesIn: {
         })
       const handed = A.flatMap(nodes(node["arguments"]), spread)
       for (const argument of handed) {
-        if (carries(argument)) found.push(ByHand.make({ line: lineAt(argument.start), how: "argument" }))
+        if (carries(argument)) found.push(ByHand.make({ line: lineAt(argument.start), how: HowKind.Enum.Argument }))
       }
       // `P.isTagged(x, "Text")` is handed `unknown`, so a misspelled tag compiles: the type's own guards, match or
       // `Match.valueTags` check the name against its cases.
       if (O.exists(child(node, "callee"), (called) => Held.$is("IsTagged")(heldOf(called, here)))) {
-        found.push(ByHand.make({ line: lineAt(node.start), how: "isTagged" }))
+        found.push(ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.IsTagged }))
       }
       // What an expectation compares: the value `expect` is handed (its second argument is the message said when it
       // fails), and every value a matcher of it is handed.
@@ -1032,22 +1041,23 @@ const placesIn: {
               : []
       })
       for (const argument of compared) {
-        if (namesTag(argument, here)) found.push(ByHand.make({ line: lineAt(argument.start), how: "argument" }))
+        if (namesTag(argument, here))
+          found.push(ByHand.make({ line: lineAt(argument.start), how: HowKind.Enum.Argument }))
       }
       // A method of the tag itself: `x._tag.startsWith("Sav")`.
       const method = O.filter(O.map(child(node, "callee"), unwrapped), (callee) => callee.type === "MemberExpression")
       if (O.exists(method, (callee) => O.exists(child(callee, "object"), carries))) {
-        found.push(ByHand.make({ line: lineAt(node.start), how: "method" }))
+        found.push(ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.Method }))
       }
     }
     // A record read by the tag: `({ Idle: stop, Saving: wait })[x._tag]`.
     if (node.type === "MemberExpression" && node["computed"] === true && O.exists(child(node, "property"), carries)) {
-      found.push(ByHand.make({ line: lineAt(node.start), how: "key" }))
+      found.push(ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.Key }))
     }
     if (node.type === "ObjectExpression") {
       for (const property of nodes(node["properties"])) {
         if (property.type === "Property" && isTagKey(property, "key")) {
-          found.push(ByHand.make({ line: lineAt(property.start), how: "literal" }))
+          found.push(ByHand.make({ line: lineAt(property.start), how: HowKind.Enum.ObjectLiteral }))
         }
       }
     }

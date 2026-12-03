@@ -332,9 +332,9 @@ const isHookCall: {
 
 /** What a value handed to a ref (or to a subscription) is: steady, a prop the caller decides, or refused with why. */
 export const Verdict = S.Union([
-  S.Struct({ kind: S.tag("steady") }),
-  S.Struct({ kind: S.tag("prop"), name: S.String }),
-  S.Struct({ kind: S.tag("refused"), why: S.String })
+  S.Struct({ kind: S.tag("Steady") }),
+  S.Struct({ kind: S.tag("Prop"), name: S.String }),
+  S.Struct({ kind: S.tag("Refused"), why: S.String })
 ]).pipe(
   S.toTaggedUnion("kind"),
   $I.annoteSchema("Verdict", { description: "Whether a handed value is steady, a prop, or refused" })
@@ -344,13 +344,13 @@ export type Verdict = typeof Verdict.Type
 /** The encoded value of `Verdict`, written out. */
 export declare namespace Verdict {
   export type Encoded =
-    | { readonly kind: "steady" }
-    | { readonly kind: "prop"; readonly name: string }
-    | { readonly kind: "refused"; readonly why: string }
+    | { readonly kind: "Steady" }
+    | { readonly kind: "Prop"; readonly name: string }
+    | { readonly kind: "Refused"; readonly why: string }
 }
 
-const steady: Verdict = Verdict.cases.steady.make({})
-const refused = (why: string): Verdict => Verdict.cases.refused.make({ why })
+const steady: Verdict = Verdict.cases.Steady.make({})
+const refused = (why: string): Verdict => Verdict.cases.Refused.make({ why })
 
 /** How many names deep a value is followed; past it, nothing is shown steady, so it is refused. */
 const maxDepth = 8
@@ -438,14 +438,14 @@ const judgeNow: {
           // What a caller hands down is the caller's to keep steady, at any depth: every place that hands it is judged.
           const prop = O.getOrElse(binding.prop, () => path[0] ?? "")
           return O.isSome(binding.prop) || A.isReadonlyArrayNonEmpty(path)
-            ? Verdict.cases.prop.make({ name: prop })
+            ? Verdict.cases.Prop.make({ name: prop })
             : steady
         }
         if (depth > maxDepth) return tooDeep
         if (Binding.$is("Element")(binding)) {
           // One element of a list is as steady as the list: a list made in the draw makes what it holds in the draw.
           const from = judge(binding.list, binding.listScopes, { depth: depth + 1 })
-          return Verdict.guards.refused(from) ? refused(`${name} is an element of a list: ${from.why}`) : from
+          return Verdict.guards.Refused(from) ? refused(`${name} is an element of a list: ${from.why}`) : from
         }
         if (O.isNone(binding.init)) return refused(`${name} is declared inside the component with no value`)
         const init = unwrapped(binding.init.value)
@@ -463,8 +463,8 @@ const judgeNow: {
         if (typeIs(init, ["Identifier", "MemberExpression"])) {
           const from = judge(init, where, { depth: depth + 1 })
           // Taken out of the props: the prop's own name is the one a caller writes.
-          return Verdict.guards.prop(from) && O.isSome(binding.prop) && init.type === "Identifier"
-            ? Verdict.cases.prop.make({ name: binding.prop.value })
+          return Verdict.guards.Prop(from) && O.isSome(binding.prop) && init.type === "Identifier"
+            ? Verdict.cases.Prop.make({ name: binding.prop.value })
             : from
         }
         if (typeIs(init, ["ArrowFunctionExpression", "FunctionExpression"])) {
@@ -475,7 +475,7 @@ const judgeNow: {
         }
         if (init.type === "CallExpression" && isLocalHelperCall(init, where)) {
           const from = judgeCall(init, where, depth + 1)
-          return Verdict.guards.refused(from) ? refused(`${name} is given ${from.why}`) : from
+          return Verdict.guards.Refused(from) ? refused(`${name} is given ${from.why}`) : from
         }
         return refused(`${name} is made inside the component from a call or an expression, again on every draw`)
       }
@@ -545,7 +545,7 @@ const judgeCallNow: {
       ),
     onSome: (fn) => {
       const from = depth > maxDepth ? tooDeep : judgeReturns(fn, scopes, depth + 1)
-      return Verdict.guards.refused(from) ? refused(`${name} is not a hook, and what it returns: ${from.why}`) : from
+      return Verdict.guards.Refused(from) ? refused(`${name} is not a hook, and what it returns: ${from.why}`) : from
     }
   })
 })
@@ -574,10 +574,10 @@ const judgeReturnsNow: {
   })
   const verdicts = A.map(answers, (answer) => judge(answer, own, { depth: depth }))
   const first = O.getOrElse(
-    A.findFirst(verdicts, (verdict) => !Verdict.guards.steady(verdict)),
+    A.findFirst(verdicts, (verdict) => !Verdict.guards.Steady(verdict)),
     () => steady
   )
-  return Verdict.guards.prop(first) ? refused("it hands back what it is given") : first
+  return Verdict.guards.Prop(first) ? refused("it hands back what it is given") : first
 })
 
 /**
@@ -1012,7 +1012,7 @@ export type { Handed }
  * `hookModules` names, each by its exact specifier, the modules of the repository whose `use…` exports are hooks
  * besides React's and the atoms' (`@inventory/ui/hooks/use-data-table`).
  *
- * @example readScreen({ file: "List.tsx", source: "const List = () => <p ref={(node) => node?.focus()} />" }) // Read { refs: [{ as: "ref", verdict: { kind: "refused", ... } }], ... }
+ * @example readScreen({ file: "List.tsx", source: "const List = () => <p ref={(node) => node?.focus()} />" }) // Read { refs: [{ as: "ref", verdict: { kind: "Refused", ... } }], ... }
  */
 export const readScreen = (input: {
   readonly file: string

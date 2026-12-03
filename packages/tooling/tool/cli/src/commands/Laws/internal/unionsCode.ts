@@ -2,19 +2,19 @@
  * What the law for unions (`Unions.check.ts`) reads in one file, from its syntax tree (SF-6; goals/schema-and-unions,
  * step 3). Three forms, each a place at its line:
  *
- * - `switch`: a `switch` statement, but one on a `_tag`, which `tags:check` refuses already. A union's `.match`,
+ * - `Switch`: a `switch` statement, but one on a `_tag`, which `tags:check` refuses already. A union's `.match`,
  *   or a `LiteralKit`'s, says each case and is checked for all of them. Where every case but `default` tests a word, the
  *   file hands back those words and the law keeps the switch only when a schema of some file it reads declares one of
  *   them, as it keeps a compare: a switch over the parser's own node types (`case "Identifier":`) is none, since no
  *   schema declares them (explorations/ideal-architecture/decisions/2026-12-02-a-switch-counts-only-declared-words.md;
  *   the census's C03). A switch with any other case (a number, a name) is a place whatever its words.
- * - `compare`: a discriminator compared by hand with a word: `x.kind === "a"` or `!==` (`==` and `!=` too, and `x?.kind`),
+ * - `Compare`: a discriminator compared by hand with a word: `x.kind === "a"` or `!==` (`==` and `!=` too, and `x?.kind`),
  *   for a property named `kind`, `type`, `status`, `state`, `mode`, `variant`, `step` or `outcome`, against a string
  *   or a template with no `${}`, on either side. The file hands back each with its word, and the words its own schemas
  *   declare as members (`LiteralKit([...])`, `S.Literal`, `S.Literals`, `S.tag`, `S.TaggedStruct`'s tag); the law keeps
  *   a compare only when a schema of some file it reads declares the word. Any word at all refused the parser's own
  *   node types (`node.type === "Identifier"`), which no schema declares (PLAN.md, step 3).
- * - `union`: an `S.Union([...])` with a struct or class member that no `S.toTaggedUnion` closes. A member is a struct
+ * - `Union`: an `S.Union([...])` with a struct or class member that no `S.toTaggedUnion` closes. A member is a struct
  *   or a class when it is written as one there (`S.Struct`, `S.TaggedStruct`, `S.Class`, `S.TaggedClass`,
  *   `S.ErrorClass`, `S.TaggedErrorClass`, each with its `.pipe(…)`), or a name the file declares as one (a class, or a
  *   constant built by one of those). A union is closed when it is the value a `.pipe(…)` holding `S.toTaggedUnion(…)`
@@ -60,7 +60,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/unionsCode")
  *
  * @category schemas
  */
-export const UnionsForm = LiteralKit(["switch", "compare", "union"]).pipe(
+export const UnionsForm = LiteralKit(["Switch", "Compare", "Union"]).pipe(
   $I.annoteSchema("UnionsForm", {
     description: "A switch statement, a discriminator compared by hand, or an S.Union of structs with no toTaggedUnion"
   })
@@ -79,7 +79,7 @@ export type UnionsForm = typeof UnionsForm.Type
  * @category models
  */
 export declare namespace UnionsForm {
-  export type Encoded = "switch" | "compare" | "union"
+  export type Encoded = "Switch" | "Compare" | "Union"
 }
 
 /** One place: its line, from 1, and its form. */
@@ -87,7 +87,7 @@ export interface UnionsPlace {
   readonly line: number
   readonly form: UnionsForm
   /**
-   * The words the place rests on: a `compare`'s word, or the words a `switch`'s cases test when every case tests one.
+   * The words the place rests on: a `Compare`'s word, or the words a `Switch`'s cases test when every case tests one.
    * Such a place is one only where a schema the law reads declares one of them; none, and it is a place as it stands.
    */
   readonly words: ReadonlyArray<string>
@@ -227,7 +227,7 @@ const byLine: Order.Order<UnionsPlace> = Order.mapInput(Order.Number, (place: Un
  * Every place in `source` that tells a union's cases by hand or leaves a union of structs open, or where and why it was
  * not read.
  *
- * @example readUnions({ file: "src/a.ts", source: "if (x.kind === \"a\") {}" }).found // [{ line: 1, form: "compare" }]
+ * @example readUnions({ file: "src/a.ts", source: "if (x.kind === \"a\") {}" }).found // [{ line: 1, form: "Compare" }]
  */
 export const readUnions = (input: { readonly file: string; readonly source: string }): UnionsRead => {
   const { file, source } = input
@@ -297,7 +297,7 @@ export const readUnions = (input: { readonly file: string; readonly source: stri
 
   const found = A.filterMap(all, (node): Result.Result<UnionsPlace, void> => {
     if (node.type === "SwitchStatement" && !onTag(node))
-      return Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.switch, words: caseWords(node) })
+      return Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.Switch, words: caseWords(node) })
     if (
       node.type === "BinaryExpression" &&
       A.contains(comparisons, node["operator"]) &&
@@ -306,7 +306,7 @@ export const readUnions = (input: { readonly file: string; readonly source: stri
     )
       return Result.succeed({
         line: lineAt(node.start),
-        form: UnionsForm.Enum.compare,
+        form: UnionsForm.Enum.Compare,
         words: A.fromOption(O.orElse(wordOf(node["right"]), () => wordOf(node["left"])))
       })
     if (
@@ -319,7 +319,7 @@ export const readUnions = (input: { readonly file: string; readonly source: stri
         onSome: (first) => (first.type === "ArrayExpression" ? nodes(first["elements"]) : A.empty<Node>())
       })
       return A.some(members, isStructMember)
-        ? Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.union, words: A.empty<string>() })
+        ? Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.Union, words: A.empty<string>() })
         : Result.failVoid
     }
     return Result.failVoid

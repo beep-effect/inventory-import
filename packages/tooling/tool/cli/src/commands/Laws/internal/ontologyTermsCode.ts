@@ -302,11 +302,11 @@ const isMarkShape: {
  * How an object literal is taken for marks: as the argument of an `annotate…` call, as an argument of a class factory's
  * second call, or neither.
  */
-const AnnotationMode = LiteralKit(["annotateCall", "factorySecond", "none"])
+const AnnotationMode = LiteralKit(["AnnotateCall", "FactorySecond", "None"])
 type AnnotationMode = typeof AnnotationMode.Type
 
 /** The two modes in which an argument is annotations. */
-const Annotating = AnnotationMode.pick(["annotateCall", "factorySecond"])
+const Annotating = AnnotationMode.pick(["AnnotateCall", "FactorySecond"])
 type Annotating = typeof Annotating.Type
 
 /** Whether a member's value is the kind a mark has under that key: a string, a list, an object. A schema is none. */
@@ -343,8 +343,8 @@ const handKeysOf: {
           O.all({ key: keyOf(property, { lookup: lookup }), value: nodeAt(property, "value") }),
           ({ key, value }) =>
             A.contains(markKeys, key) &&
-            (AnnotationMode.is.annotateCall(annotation) ||
-              (AnnotationMode.is.factorySecond(annotation) && isMarkLike(key, value)) ||
+            (AnnotationMode.is.AnnotateCall(annotation) ||
+              (AnnotationMode.is.FactorySecond(annotation) && isMarkLike(key, value)) ||
               isMarkShape(key, value))
               ? O.some(key)
               : O.none()
@@ -361,7 +361,7 @@ const takesAnnotations = (callee: Node): AnnotationMode => {
       : callee.type === "MemberExpression" && callee["computed"] !== true
         ? O.flatMap(nodeAt(callee, "property"), (property) => textAt(property, "name"))
         : O.none()
-  return O.exists(name, Str.startsWith("annot")) ? AnnotationMode.Enum.annotateCall : AnnotationMode.Enum.none
+  return O.exists(name, Str.startsWith("annot")) ? AnnotationMode.Enum.AnnotateCall : AnnotationMode.Enum.None
 }
 
 /** The names one statement at the top of the module declares, each with the node that is its text. */
@@ -616,8 +616,8 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
       // fields and then the annotations (`class X extends Model.Class<X>("X")(fields, annotations)`).
       const annotated: ReadonlyArray<readonly [Annotating, Node]> =
         node.type === "CallExpression"
-          ? O.exists(nodeAt(node, "callee"), (callee) => AnnotationMode.is.annotateCall(takesAnnotations(callee)))
-            ? A.map(nodesAt(node, "arguments"), (given) => ["annotateCall", given] as const)
+          ? O.exists(nodeAt(node, "callee"), (callee) => AnnotationMode.is.AnnotateCall(takesAnnotations(callee)))
+            ? A.map(nodesAt(node, "arguments"), (given) => [AnnotationMode.Enum.AnnotateCall, given] as const)
             : []
           : node.type === "ClassDeclaration" || node.type === "ClassExpression"
             ? O.match(O.map(nodeAt(node, "superClass"), bare), {
@@ -625,33 +625,36 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
                 onSome: (parent) =>
                   parent.type === "CallExpression" &&
                   O.exists(nodeAt(parent, "callee"), (callee) => bare(callee).type === "CallExpression")
-                    ? A.map(nodesAt(parent, "arguments"), (given) => ["factorySecond", given] as const)
+                    ? A.map(
+                        nodesAt(parent, "arguments"),
+                        (given) => [AnnotationMode.Enum.FactorySecond, given] as const
+                      )
                     : []
               })
             : []
       for (const [how, written] of annotated) {
         const given = bare(written)
-        if (AnnotationMode.is.annotateCall(how)) named.push(given.start)
+        if (AnnotationMode.is.AnnotateCall(how)) named.push(given.start)
         else second.push(given.start)
         // An annotation given a constant by its name is given that constant's object.
         for (const key of keysBehind(given, how, [])) handKeys.push({ line: lineOf(given.start), key })
       }
       if (node.type === "ObjectExpression") {
         const how: AnnotationMode = A.contains(named, node.start)
-          ? "annotateCall"
+          ? AnnotationMode.Enum.AnnotateCall
           : A.contains(second, node.start)
-            ? "factorySecond"
-            : "none"
+            ? AnnotationMode.Enum.FactorySecond
+            : AnnotationMode.Enum.None
         for (const key of handKeysOf(node, how, { lookup: lookup })) {
           handKeys.push({ line: lineOf(node.start), key })
         }
         // What an annotation object spreads is part of it: an object written in place, or a constant by its name.
-        if (!AnnotationMode.is.none(how)) {
+        if (!AnnotationMode.is.None(how)) {
           for (const spread of nodesAt(node, "properties")) {
             const spreading = spread.type === "SpreadElement" ? O.map(nodeAt(spread, "argument"), bare) : O.none()
             if (O.isNone(spreading)) continue
             if (spreading.value.type === "ObjectExpression") {
-              if (AnnotationMode.is.annotateCall(how)) named.push(spreading.value.start)
+              if (AnnotationMode.is.AnnotateCall(how)) named.push(spreading.value.start)
               else second.push(spreading.value.start)
             }
             for (const key of keysBehind(spreading.value, how, [])) {
