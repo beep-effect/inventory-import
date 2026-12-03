@@ -10,12 +10,10 @@ import type { ReaderLocale } from "@beep/locale/ReaderLocale"
 
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { $AccessContractId } from "../internal/identity.ts"
-
-const $I = $AccessContractId.create("Session/Reader")
+import { $I } from "../internal/identity.ts"
 
 /** Resolves the request's language and time zone before its handler runs. */
 export class ReaderMiddleware extends HttpApiMiddleware.Service<
   ReaderMiddleware,
   { readonly provides: ReaderLocale; readonly requires: never }
->()($I`ReaderMiddleware`, { error: StorageUnavailable }) {}
+>()($I.id("ReaderMiddleware"), { error: StorageUnavailable }) {}
