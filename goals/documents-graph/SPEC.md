@@ -2,7 +2,7 @@
 type: Goal
 title: "documents-graph"
 description: "The documents of docs/, goals/, explorations/ and decisions/ read as one checked graph: a schema for every document type, links typed and written once, identifiers resolved, and questions asked of the whole."
-status: active
+status: done
 from: explorations/knowledge-format
 ---
 
@@ -55,7 +55,7 @@ The 582 citations in code and an address for a ruling inside a frozen log are la
 - [x] A link field that names a document that does not exist, or one of a kind the field does not take (a goal's
       `from:` naming a decision), fails `bun run beep docs check` with the kinds it takes.
 - [x] `from:` is on goals only; `rg -l '^from:' goals explorations docs` lists SPEC files and nothing else.
-- [ ] `bun run beep docs links explorations/ideal-architecture` prints every goal whose `from:` names the packet,
+- [x] `bun run beep docs links explorations/ideal-architecture` prints every goal whose `from:` names the packet,
       with its status; no exploration's frontmatter has `goals:`, and a hand-written one fails the check.
 - [x] `bun run beep docs packet goals/forms` prints the goal's own files and every decision that decides it,
       wherever it is filed.
@@ -99,3 +99,10 @@ and [no RDF until something needs it](../../explorations/knowledge-format/decisi
 A step that meets a new question writes it there.
 
 Opened from [the packet brief](../../explorations/knowledge-format/BRIEF.md). The four folders read as one checked graph: a schema per type, typed links, identifiers, questions. Waits on: nothing.
+
+## Closing note
+
+The four document folders are checked together. A goal names the exploration that opened it. Authors can list
+the goals opened by an exploration with `bun run beep docs links` and assemble a goal’s files and decisions with
+`bun run beep docs packet`. The [closing history](history/2026-12-03-close.md) records the eight steps and
+how their results were verified.
