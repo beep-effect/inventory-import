@@ -4,7 +4,7 @@ title: Knowledge format
 description: Which standard the repository's documents follow (Open Knowledge Format today), whether goals and explorations join docs as connected data, and how the repository gets a structured glossary and taxonomy.
 status: graduated
 stage: graduated
-next: A session starts documents-graph at its step 1, the corpus reader, which changes no document; decisions-frozen and terms wait on its steps 1 and 5.
+next: The three goals are being built in order, a pull request a step; the questions each step deferred are asked as it is reached and filed in decisions/.
 goals: [documents-graph, decisions-frozen, terms]
 ---
 
@@ -86,11 +86,24 @@ Seventeen answers, 2026-12-03, each a file in `decisions/`:
 
 ## Open questions
 
-None blocks the first goal. Deferred, each Benjamin's when its step is reached, and listed with its step in
-[the brief matches](decisions/2026-12-03-the-brief-matches.md): which of the 27 types stay; the frozen log whose
-frontmatter does not parse; the exploration each carried goal names; what a root decision may decide; our statuses
-under OKF 0.3; whether the root `decisions/` are frozen; who-chose fields and confirmations; the fields of a
-`Term` and the wording of each working word.
+Seven of the deferred questions were answered on 2026-12-03 as the goals began, each a file in `decisions/`:
+
+- [The frozen log is quoted and re-pinned](decisions/2026-12-03-the-frozen-log-is-quoted-and-re-pinned.md)
+  (`documents-graph` 2).
+- [Our statuses stay as they are](decisions/2026-12-03-our-statuses-stay-as-they-are.md) (`documents-graph` 3).
+- [A carried goal names ideal-architecture](decisions/2026-12-03-a-carried-goal-names-ideal-architecture.md)
+  (`documents-graph` 6).
+- [What a decision may decide](decisions/2026-12-03-what-a-decision-may-decide.md) (`documents-graph` 8).
+- [The freeze covers every decision](decisions/2026-12-03-the-freeze-covers-every-decision.md) and
+  [a superseded decision's state](decisions/2026-12-03-a-superseded-decisions-state.md) (`decisions-frozen` 1).
+- [Who chose is fields on a new decision](decisions/2026-12-03-who-chose-is-fields-on-a-new-decision.md)
+  (`decisions-frozen` 2).
+
+Still deferred, each Benjamin's when its step is reached: which of the 27 types stay and what each carries
+(`documents-graph` 4); whether the product decisions that link a goal are given `decides:` by a command
+(`documents-graph` 8); the names and shapes of the who-chose fields (`decisions-frozen` 2); how a confirmation is
+recorded (`decisions-frozen` 3); the fields of a `Term`, the wording of each working word, how a term names an ERP
+entry and whether a taxonomy is more than `broader` (`terms` 1 and 3).
 
 ## Trail
 
