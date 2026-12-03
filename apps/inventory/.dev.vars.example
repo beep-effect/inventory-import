@@ -73,7 +73,7 @@ OPENROUTER_API_KEY=
 
 # --- Telemetry ----------------------------------------------------------------------------------------------------
 
-# The collector's OTLP over HTTP address. Default: unset, off: nothing is built or sent. `bun run telemetry` starts a
+# The collector's OTLP over HTTP address. Default: unset, off: nothing is built or sent. `bun run beep app telemetry up` starts a
 # local one (Grafana's LGTM stack, in Docker) and prints this line; `bun run dev` never starts it. Set, the Worker's
 # and the browser's traces, metrics and logs go there (the browser's through the app's own /api/otlp).
 # OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318

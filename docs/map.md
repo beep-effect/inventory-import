@@ -6,7 +6,7 @@ description: "Generated from the structure: every module kind with what it holds
 
 # The map
 
-Written by `bun run beep docs map --write` from the module kinds' registry (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`), each kind's guide beside it (`KindGuides.data.ts`), the laws of `bun run beep laws` with the reach each carries, the standards' frontmatter and numbered rules (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit this page by hand: change the registry, a guide or a document, then run the command. `bun run docs:check` refuses a page that is behind them, a file to copy that is not there or is of another kind, a law that `bun run beep laws` does not have, and a law or a standard that names no reach. [The reference point](reference.md) says which commit to read it at.
+Written by `bun run beep docs map --write` from the module kinds' registry (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`), each kind's guide beside it (`KindGuides.data.ts`), the laws of `bun run beep laws` with the reach each carries, the standards' frontmatter and numbered rules (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit this page by hand: change the registry, a guide or a document, then run the command. `bun run beep docs check` refuses a page that is behind them, a file to copy that is not there or is of another kind, a law that `bun run beep laws` does not have, and a law or a standard that names no reach. [The reference point](reference.md) says which commit to read it at.
 
 ## Module kinds
 
@@ -166,7 +166,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 
 ## Standards
 
-The rules in `docs/standards/`, one file a subject, each with what it covers. A numbered rule (`## XX-N.`) ends with one line: `Check:` and the command that holds it, or `Judged:` and who judges it; `bun run docs:check` refuses a rule with neither (explorations/ideal-architecture/decisions/2026-12-03-every-numbered-rule-ends-with-its-check-or-who-judges-it.md). A standard with none numbered yet waits for its ids. Its reach is the `reach:` of its frontmatter, in the words of the laws above.
+The rules in `docs/standards/`, one file a subject, each with what it covers. A numbered rule (`## XX-N.`) ends with one line: `Check:` and the command that holds it, or `Judged:` and who judges it; `bun run beep docs check` refuses a rule with neither (explorations/ideal-architecture/decisions/2026-12-03-every-numbered-rule-ends-with-its-check-or-who-judges-it.md). A standard with none numbered yet waits for its ids. Its reach is the `reach:` of its frontmatter, in the words of the laws above.
 
 | Standard | What it covers | Numbered rules | Reach |
 | --- | --- | --- | --- |

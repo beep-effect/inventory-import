@@ -556,6 +556,22 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/primitive/locale": {
+      "name": "@beep/locale",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@noble/hashes": "2.4.0",
+        "effect": "catalog:",
+        "messageformat": "4.1.0",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/primitive/observability": {
       "name": "@beep/observability",
       "version": "0.0.0",
@@ -986,6 +1002,8 @@
     "@beep/identity-next": ["@beep/identity-next@workspace:packages/foundation/modeling/identity-next"],
 
     "@beep/infra": ["@beep/infra@workspace:packages/infra"],
+
+    "@beep/locale": ["@beep/locale@workspace:packages/foundation/primitive/locale"],
 
     "@beep/observability": ["@beep/observability@workspace:packages/foundation/primitive/observability"],
 
@@ -2160,6 +2178,8 @@
     "magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
 
     "math-intrinsics": ["math-intrinsics@1.1.0", "", {}, "sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g=="],
+
+    "messageformat": ["messageformat@4.1.0", "", {}, "sha512-ZLId0BYfsNhC6/MRwVFw1yTLgG9cbJwfTsjYSS2C59PdfJWVRsX7hthADvsXefBtTg2FKso0VAJmMJJOtnJ75w=="],
 
     "mime": ["mime@4.1.2", "", { "bin": { "mime": "bin/cli.js" } }, "sha512-ikRzZ2RwbUVDyL9SsU0f2Phcmav4yq5r8faH5ZZKHtOZrMBLnrQOrj0uvqZ5R1uQnj+RO7Wcklw/lAf81mP9LQ=="],
 

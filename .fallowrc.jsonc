@@ -95,6 +95,8 @@
       "packages/foundation/modeling/xlsx/tsconfig.test.json",
       "packages/foundation/primitive/cli-help/tsconfig.json",
       "packages/foundation/primitive/cli-help/tsconfig.test.json",
+      "packages/foundation/primitive/locale/tsconfig.json",
+      "packages/foundation/primitive/locale/tsconfig.test.json",
       "packages/foundation/primitive/observability/tsconfig.json",
       "packages/foundation/primitive/observability/tsconfig.test.json",
       "packages/foundation/primitive/types/tsconfig.json",

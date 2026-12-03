@@ -33,12 +33,12 @@
       "isIgnored": true
     },
     {
-      "label": "A beta pinned as one set to one commit of its library and kept as files (vendor/alchemy). Re-pinned together, never one package at a time from the registry. To move: `bun run alchemy:repin -- main` moves the pin to the head of the library's main (a commit's first seven characters in place of main for that commit): it replaces the files, the overrides and the version each package.json asks for, installs, checks the pin and runs the full check, and commits nothing. `bun run alchemy:check` checks the pin as it is",
+      "label": "A beta pinned as one set to one commit of its library and kept as files (vendor/alchemy). Re-pinned together, never one package at a time from the registry. To move: `bun run beep vendor alchemy repin main` moves the pin to the head of the library's main (a commit's first seven characters in place of main for that commit): it replaces the files, the overrides and the version each package.json asks for, installs, checks the pin and runs the full check, and commits nothing. `bun run beep vendor alchemy check` checks the pin as it is",
       "dependencies": ["alchemy", "@alchemy.run/**", "@distilled.cloud/**"],
       "isIgnored": true
     },
     {
-      "label": "Its tables are a migration written by hand (docs/auth.md), and a new version can want a table or a column they do not make: `bun run check:full` fails then (test/server/AuthSchema.slow.test.ts). To move: write the new version in the package.json files that name it, `bun install`, `bun run auth:schema`, save what it prints as the next migration (nothing printed, nothing to save), then `bun run check:full`",
+      "label": "Its tables are a migration written by hand (docs/auth.md), and a new version can want a table or a column they do not make: `bun run check:full` fails then (test/server/AuthSchema.slow.test.ts). To move: write the new version in the package.json files that name it, `bun install`, `bun run beep app auth schema`, save what it prints as the next migration (nothing printed, nothing to save), then `bun run check:full`",
       "dependencies": ["better-auth"],
       "isIgnored": true
     },
