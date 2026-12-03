@@ -440,7 +440,7 @@ class Override extends S.Opaque<Override, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
- * The vendored kit's list: both rules off, since its files are beep-effect's as published (`bun run vendor:check`) and
+ * The vendored kit's list: both rules off, since its files are beep-effect's as published (`bun run beep vendor check`) and
  * one of them writes `x!`.
  */
 class KitOverride extends S.Opaque<KitOverride, { readonly brand: unique symbol }>()(

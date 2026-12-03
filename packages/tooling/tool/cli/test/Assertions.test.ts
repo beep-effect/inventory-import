@@ -1160,19 +1160,10 @@ describe("laws assertions", () => {
     "refuses a decision git holds unmerged, and reads one whose name holds a tab by its whole name",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const binding = `- Answer: approved for \`${bound}\`, the reason "${boundReason}".`
-      const commit = (message: string): Step => [
-        "git",
-        "-c",
-        "user.name=Test",
-        "-c",
-        "user.email=test@example.test",
-        "-c",
-        "commit.gpgsign=false",
-        "commit",
-        "-q",
-        "-m",
-        message
-      ]
+      // git asks who commits before it starts a merge, a conflicting one too, and a CI runner has no identity of its
+      // own: without one the merge dies before it touches the index, and nothing is unmerged.
+      const asTest = ["-c", "user.name=Test", "-c", "user.email=test@example.test", "-c", "commit.gpgsign=false"]
+      const commit = (message: string): Step => ["git", ...asTest, "commit", "-q", "-m", message]
       const conflicted = "decisions/2026-12-03-conflicted.md"
       // Main holds it answered and binding; the branch opens it again, another branch deletes it, and merging the two
       // stops on it, so the index holds it at stages 1 and 3 and at no stage 0.
@@ -1189,7 +1180,7 @@ describe("laws assertions", () => {
             ["git", "checkout", "-q", "-b", "gone", "main"],
             ["git", "rm", "-q", conflicted],
             commit("gone"),
-            ["git", "merge", "-q", "work"]
+            ["git", ...asTest, "merge", "-q", "work"]
           ]
         })
       )

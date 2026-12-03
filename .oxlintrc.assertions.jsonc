@@ -4,7 +4,7 @@
   // Decode it through a Schema, narrow it with a guard, or annotate it (`const x: T = value`, `value satisfies T`).
   // `as const` says nothing new about a value and stays allowed (measured on oxlint 1.93.0).
   //
-  // Run over every package at once from the root (`bun run assertions:check`), so each path below is from the root:
+  // Run over every package at once from the root (`bun run beep laws assertions`), so each path below is from the root:
   // a package's own `bun run lint` reads its nearest .oxlintrc.json, whose overrides are read from that package's
   // folder, so no one list could serve them all. `bun run beep laws assertions` holds the lists: a listed file with no
   // assertion left is refused until its line is taken off, and no list may grow.
@@ -32,7 +32,7 @@
   ],
   "overrides": [
     {
-      // beep-effect's kit, vendored with its file hashes (`bun run vendor:check`): the fix goes to beep-effect first,
+      // beep-effect's kit, vendored with its file hashes (`bun run beep vendor check`): the fix goes to beep-effect first,
       // and is then vendored again.
       "files": [
         "packages/foundation/modeling/identity/src/Fibered.ts",
