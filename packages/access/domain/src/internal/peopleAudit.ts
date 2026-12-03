@@ -12,13 +12,11 @@ import { Activity } from "@inventory/kernel/Activity"
 import { Role } from "@inventory/kernel/Role"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { $AccessDomainId } from "./identity.ts"
-
-const $I = $AccessDomainId.create("People/People")
+import { $I } from "./identity.ts"
 
 /** The action recorded for a People audit line. */
 export const PeopleAction = LiteralKit(["AddedPerson", "ChangedRole", "RemovedPerson"]).pipe(
-  $I.annoteSchema("PeopleAction", { description: "The action recorded for a change to an organization's people" })
+  $I.annotate("PeopleAction", { description: "The action recorded for a change to an organization's people" })
 )
 
 /** A People audit action. */
@@ -31,7 +29,7 @@ export declare namespace PeopleAction {
 /** The action and detail displayed for a People audit line. */
 export class Said extends S.Opaque<Said, { readonly brand: unique symbol }>()(
   S.Struct({ action: PeopleAction, detail: Activity.fields.detail }).pipe(
-    $I.annoteSchema("Said", { description: "What a People audit line says happened" })
+    $I.annotate("Said", { description: "What a People audit line says happened" })
   )
 ) {}
 
@@ -63,7 +61,7 @@ export const PeopleChange = LiteralKit(["Added", "RoleChanged", "Removed"])
       role: Role.pipe(S.annotateKey({ description: "The role they had" }))
     }
   })
-  .pipe($I.annoteSchema("PeopleChange", { description: "A change to an organization's people" }))
+  .pipe($I.annotate("PeopleChange", { description: "A change to an organization's people" }))
 
 /** A change to an organization's people. */
 export type PeopleChange = typeof PeopleChange.Type

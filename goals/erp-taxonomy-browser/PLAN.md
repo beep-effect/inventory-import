@@ -6,7 +6,7 @@ description: Build order and proof for the reference app.
 
 # Plan
 
-The [specification](SPEC.md) sets the acceptance checks. Implementation has not started.
+The [specification](SPEC.md) sets the acceptance checks. The standalone app lives in `apps/taxonomy`.
 
 | # | Step | Status |
 | --- | --- | --- |

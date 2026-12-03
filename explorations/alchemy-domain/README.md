@@ -5,7 +5,6 @@ description: Everything @alchemy.run/domain and what plugs into it offers, read 
 status: graduated
 stage: graduated
 next: the goal alchemy-domain-uptake builds the brief, with moves 1 and 2 done and move 3 doing (its PLAN.md); 21a, 42 to 55 and 60 to 62 stay open in DECISIONS.md, each asked when its move opens; 56 was answered on 2026-11-29; edge cases among several people on one import are settled by his standing rule and listed for him to overrule
-goals: [alchemy-domain-uptake, quality]
 ---
 
 # Alchemy domain
@@ -282,3 +281,7 @@ pages whose "Where this was read" names a file that changed.
   2026-11-26. quality came from a request: a review of the repository on 2026-11-25, a goal he asked for by name, three
   of whose steps rest on this packet. The signed brief is not rewritten: a dated status note at its top lists the
   passages that no longer hold.
+
+## Goals
+
+List this packet’s goals and their status with `bun run beep docs links explorations/alchemy-domain`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/alchemy-domain[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.

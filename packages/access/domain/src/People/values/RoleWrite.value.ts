@@ -8,10 +8,7 @@ import * as S from "effect/Schema"
 
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 
-import { $AccessDomainId } from "../../internal/identity.ts"
-
-// The identifier keeps the subject it had in PeopleStore.port.ts: the annotation reads "People/PeopleStore".
-const $I = $AccessDomainId.create("People/PeopleStore")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * What a change of role wrote: the person with the new role, nothing because it would leave no admin, or nothing
@@ -20,7 +17,7 @@ const $I = $AccessDomainId.create("People/PeopleStore")
  * @category schemas
  */
 export const RoleWrite = S.TaggedUnion({ Changed: { person: Person }, LastAdmin: {}, Missing: {} }).pipe(
-  $I.annoteSchema("RoleWrite", { description: "What a change of role wrote" })
+  $I.annotate("RoleWrite", { description: "What a change of role wrote" })
 )
 
 /**
