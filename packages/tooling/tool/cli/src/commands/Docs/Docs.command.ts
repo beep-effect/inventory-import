@@ -1,7 +1,8 @@
 /**
  * `docs`: the repository's documents as Open Knowledge Format bundles, their decisions each a file, a plan's status
  * cells each one word, the three CLIs' help whole, and `docs/commands.md` what that help and the `package.json`
- * lines make of it (`docs commands --write` writes it); `docs graph` reads the four folders of documents as one
+ * lines make of it (`docs commands --write` writes it), and `docs/map.md` what the module kinds, the standards and the
+ * goals make of it (`docs map --write` writes it); `docs graph` reads the four folders of documents as one
  * corpus and reports on it, failing nothing.
  *
  * The group is made from the root command it hangs under, read when a command runs, since the page is written from
@@ -13,6 +14,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
@@ -24,6 +26,7 @@ import { CorpusLive } from "./Corpus.service.ts"
 import { docsGraph, graphSentence } from "./Graph.task.ts"
 import { helpFindings, helpSentence, helpTargets } from "./Help.check.ts"
 import { lawsPageOrder, lawsPageSentence } from "./LawsPage.check.ts"
+import { docsMap, mapSentence } from "./Map.check.ts"
 import { okf, okfSentence } from "./Okf.check.ts"
 import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
 import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
@@ -39,6 +42,29 @@ const write = Flag.Boolean("write").pipe(
   ),
   Flag.withDefault(false)
 )
+
+const writeMap = Flag.Boolean("write").pipe(
+  Flag.withDescription("Write docs/map.md when it differs from what the kinds, the standards and the goals make"),
+  Flag.withDefault(false)
+)
+
+/**
+ * The names of the laws of `bun run beep laws`: the commands of the root's `laws` group.
+ *
+ * @param root - `beep`'s root command.
+ * @returns The names, none when the root has no `laws` group.
+ */
+const lawNamesOf = (root: Command.Command.Any): ReadonlyArray<string> =>
+  O.match(
+    A.findFirst(
+      A.flatMap(root.subcommands, (group) => group.commands),
+      (command) => command.name === "laws"
+    ),
+    {
+      onNone: A.empty<string>,
+      onSome: (laws) => A.flatMap(laws.subcommands, (group) => A.map(group.commands, (command) => command.name))
+    }
+  )
 
 /**
  * The page against the three CLIs' help, then whether that help is whole; each CLI is read once.
@@ -57,7 +83,7 @@ const pageAndHelp = (root: Command.Command.Any) =>
  * `docs check`: the frozen logs are unchanged and each decision file is whole, a plan's status cells are one word
  * and a plan main holds changes only in them and new rows, `docs/commands.md` is current, every command, flag and
  * argument of the three CLIs has a description and every command an example, `docs/laws.md`'s lists are in name
- * order, then `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle.
+ * order, `docs/map.md` is current, then `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle.
  *
  * @param root - The root command, read when the check runs.
  * @returns The command.
@@ -68,15 +94,16 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
       Effect.andThen(Effect.flatMap(planStatus(), emit(planStatusSentence))),
       Effect.andThen(Effect.flatMap(planChanges(), emit(planChangesSentence))),
       Effect.andThen(pageAndHelp(root())),
+      Effect.andThen(Effect.flatMap(docsMap({ laws: lawNamesOf(root()), write: false }), emit(mapSentence))),
       Effect.andThen(Effect.flatMap(lawsPageOrder(), emit(lawsPageSentence))),
       Effect.andThen(Effect.flatMap(okf(flags.verbose), emit(okfSentence)))
     )
   ).pipe(
     Command.withShortDescription(
-      "docs/, explorations/ and goals/ are each a conformant OKF v0.2 bundle, the CLIs' help is whole, and docs/commands.md is current"
+      "docs/, explorations/ and goals/ are each a conformant OKF v0.2 bundle, the CLIs' help is whole, and docs/commands.md and docs/map.md are current"
     ),
     Command.withDescription(
-      "Check that `docs/`, `explorations/` and `goals/` are each a conformant Open Knowledge Format v0.2 bundle (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, and that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI. Needs bash."
+      "Check that `docs/`, `explorations/` and `goals/` are each a conformant Open Knowledge Format v0.2 bundle (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, and that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI, and that `docs/map.md` is what `bun run beep docs map --write` writes from the module kinds, the standards and the goals, with each kind's file to copy there and of its kind and each of its laws a command of `bun run beep laws`. Needs bash."
     ),
     examples([
       { does: "Checks the three document bundles, and that docs/commands.md is current" },
@@ -105,6 +132,29 @@ const docsCommandsCommand = (root: () => Command.Command.Any) =>
     examples([
       { does: "Checks that docs/commands.md is what the CLIs' help makes of it" },
       { words: "--write", does: "Writes docs/commands.md when it differs" }
+    ])
+  )
+
+/**
+ * `docs map [--write]`: `docs/map.md` against what the module kinds, the standards and the goals make of it, written
+ * with `--write` (goals/reference-grade, step 10).
+ *
+ * @param root - The root command, read when the command runs, for the names of the laws.
+ * @returns The command.
+ */
+const docsMapCommand = (root: () => Command.Command.Any) =>
+  Command.make("map", { write: writeMap }, (flags) =>
+    Effect.flatMap(docsMap({ laws: lawNamesOf(root()), write: flags.write }), emit(mapSentence))
+  ).pipe(
+    Command.withShortDescription(
+      "docs/map.md is what the module kinds, the standards and the goals make of it; --write writes it"
+    ),
+    Command.withDescription(
+      "docs/map.md is what the module kinds' registry, each kind's guide, the standards' frontmatter and the goals' and explorations' make of it; --write writes it. The page has a row for each module kind (its ending, what a file of it declares, the layers that hold it, the one file to copy and the laws that hold it), a row for each standard of `docs/standards/`, and each goal and exploration folder, active or archive (done, dropped or graduated). A kind's file to copy must be there and of its kind, and each of its laws a command of `bun run beep laws` (`Laws/KindGuides.data.ts`). Without `--write` it says whether the page is current, and `bun run docs:check` refuses a page that is not (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit the page by hand."
+    ),
+    examples([
+      { does: "Checks that docs/map.md is what the kinds, the standards and the goals make of it" },
+      { words: "--write", does: "Writes docs/map.md when it differs" }
     ])
   )
 
@@ -139,5 +189,5 @@ export const docsCommand = (root: () => Command.Command.Any) =>
   Command.make("docs").pipe(
     Command.withDescription("The repository's documents"),
     example({ words: "--help", does: "Lists the documents' commands" }),
-    Command.withSubcommands([docsCheckCommand(root), docsCommandsCommand(root), docsGraphCommand])
+    Command.withSubcommands([docsCheckCommand(root), docsCommandsCommand(root), docsGraphCommand, docsMapCommand(root)])
   )
