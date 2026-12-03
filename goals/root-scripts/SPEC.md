@@ -33,7 +33,7 @@ with its own turbo cache entry, and refuses a 17th root script.
 
 - `bun run check`, `check:changed` and `check:full` pass at every commit; the laws run are the same set before and
   after each step, shown by the law names each tier prints.
-- A law's turbo cache still replays when nothing it reads changed.
+- A cacheable law replays when its inputs are unchanged. A law with caching explicitly disabled runs each time.
 - `beep laws --help` stays inside its start-up budget (`test/Startup.test.ts`).
 - The names leave the root in one step, the last but one, after nothing live names them.
 - Design order holds for new code: schema, then the service, then the implementation.
@@ -41,8 +41,8 @@ with its own turbo cache entry, and refuses a 17th root script.
 ## Acceptance
 
 - [ ] `jq '.scripts | keys' package.json` prints the 16 names and no other.
-- [ ] `bun run check` twice with nothing changed: the second run replays every law from turbo's cache; changing one
-      file a law reads re-runs that law.
+- [ ] `bun run check` twice with nothing changed: the second run replays every cacheable law from turbo's cache and executes
+      every explicitly uncached law. Changing a tracked file a cacheable law reads re-runs that law.
 - [ ] `turbo.json` at the root declares no `//#` law task; `bun run config-sync --check` and `bun run beep docs check`
       pass.
 - [ ] A 17th script in the root `package.json` fails `bun run check` with a sentence naming it and the decision file
@@ -70,3 +70,4 @@ In `explorations/ideal-architecture/decisions/`, all of 2026-12-03:
 - [--help is the source, and no skill](../../explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md)
 - [The list is closed by a law](../../explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md)
 - [One cut, and the hook redirects](../../explorations/ideal-architecture/decisions/2026-12-03-the-root-names-go-in-one-cut-and-the-hook-redirects.md)
+- [Preserve the existing cache exceptions](../../explorations/ideal-architecture/decisions/2026-12-03-preserve-the-existing-cache-exceptions.md)

@@ -160,6 +160,9 @@ const runCommand =
       })
     )
 
+const runCommandOn =
+  (initial: Tree) => (command: string) => (then: Readonly<Record<string, string | ((page: string) => string)>>) =>
+    runCommand(command)(then, initial)
 const run = runCommand("check")
 
 /** What a run can fail with: a schema's, the repository's or the command line's. */
@@ -191,10 +194,12 @@ describe("docs check, whole", () => {
       expect(
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
-      expect(A.takeRight(out, 12)).toEqual([
+      expect(A.takeRight(out, 14)).toEqual([
         "docs:check OK  the frontmatter of 16 documents is a YAML mapping or absent, and their 63 links into the repository each name a path that is there",
         "docs:check OK  16 documents held to OKF 0.3: 8 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
+        "field links  about: 0 values, 0 resolved",
+        "field links  carriedFrom: 0 values, 0 resolved",
         "field links  goals: 0 values, 0 resolved",
         "field links  supersedes: 0 values, 0 resolved",
         "field links  superseded_by: 0 values, 0 resolved",
@@ -444,6 +449,62 @@ describe("docs check, whole", () => {
     })
   )
 
+  it.effect(
+    "admits only the inherited origin while another change to its document is checked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const path = "docs/old-note.md"
+      const old = "---\ntype: Note\ntitle: Old\ndescription: A note.\nfrom: explorations/e\n---\n"
+      const history = "---\ntype: History\ntitle: Origin migration\ndescription: Origin migration.\n---\n"
+      const pending = "goals/documents-graph/history/2026-12-03-step-6-origin-command.md"
+      const closed = "goals/documents-graph/history/2026-12-03-step-6-origin-sweep.md"
+      const initial = { [path]: old, [pending]: history }
+      for (const committed of [{ [path]: old }, { ...initial, [closed]: history }]) {
+        const strict = yield* runCommandOn(committed)("check")({})
+        expect(strict.passed).toBe(false)
+        expect(A.some(strict.err, Str.includes(path + ":5 gives a Note the key `from`"))).toBe(true)
+      }
+      const same = yield* runCommandOn(initial)("check")({ [path]: Str.replace("A note.", "An amended note.") })
+      expect(same.passed).toBe(true)
+      expect(same.out).toContain("docs check  1 inherited origin fields await docs migrate-origins --write")
+      const changed = yield* runCommandOn(initial)("check")({
+        [path]: Str.replace("explorations/e", "goals/g"),
+        "docs/new.md": old
+      })
+      expect(changed.passed).toBe(false)
+      for (const file of [path, "docs/new.md"])
+        expect(A.some(changed.err, (line) => Str.includes(file + ":5 gives a Note the key `from`")(line))).toBe(true)
+      const extra = yield* runCommandOn(initial)("check")({
+        [path]: Str.replace("title: Old", "unexpected: true\ntitle: Old")
+      })
+      expect(extra.passed).toBe(false)
+      expect(A.some(extra.err, Str.includes("gives a Note the key `unexpected`"))).toBe(true)
+    })
+  )
+  it.effect(
+    "refuses a subject or predecessor of the wrong kind",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const report = yield* run({
+        "goals/g/SPEC.md": Str.replace("from: explorations/e", "from: explorations/e\ncarriedFrom: explorations/e"),
+        "docs/n.md": "---\ntype: Note\ntitle: N\ndescription: A note.\nabout: decisions/2026-12-03-a\n---\n"
+      })
+      expect(report.passed).toBe(false)
+      expect(report.err).toContain("goals/g/SPEC.md:7  carriedFrom: explorations/e — names an Exploration; takes Goal")
+      expect(report.err).toContain(
+        "docs/n.md:5  about: decisions/2026-12-03-a — names a Decision; takes Goal or Exploration"
+      )
+    })
+  )
+
+  it.effect("refuses a project origin in the otherwise extensible bundle index", () =>
+    Effect.map(
+      run({ "goals/index.md": Str.replace('okf_version: "0.3"', 'okf_version: "0.3"\nfrom: explorations/e') }),
+      ({ passed, err }) => {
+        expect(passed).toBe(false)
+        expect(A.some(err, Str.includes("goals/index.md:3  from:"))).toBe(true)
+      }
+    )
+  )
+
   it.effect("checks term definitions and resolves each broader term through the public command", () => {
     const term = (fields: string) =>
       `---\ntype: Term\ntitle: Word\ndescription: A word.\nsection: Words\n${fields}---\n`
@@ -485,7 +546,7 @@ describe("docs check, whole", () => {
     Effect.map(run({ "goals/g/SPEC.md": Str.replace("explorations/e", "explorations/gone") }), ({ passed, err }) => {
       expect(passed).toBe(false)
       expect(err).toEqual([
-        "goals/g/SPEC.md:6  from: explorations/gone — no such exploration at explorations/gone/README.md; takes Goal or Exploration"
+        "goals/g/SPEC.md:6  from: explorations/gone — no such exploration at explorations/gone/README.md; takes Exploration"
       ])
     })
   )
@@ -495,9 +556,7 @@ describe("docs check, whole", () => {
       run({ "goals/g/SPEC.md": Str.replace("explorations/e", "decisions/2026-12-03-a") }),
       ({ passed, err }) => {
         expect(passed).toBe(false)
-        expect(err).toEqual([
-          "goals/g/SPEC.md:6  from: decisions/2026-12-03-a — names a Decision; takes Goal or Exploration"
-        ])
+        expect(err).toEqual(["goals/g/SPEC.md:6  from: decisions/2026-12-03-a — names a Decision; takes Exploration"])
       }
     )
   )

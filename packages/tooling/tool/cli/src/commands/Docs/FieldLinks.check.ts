@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -41,9 +42,11 @@ const nonGoalDestinations = (input: {
 /** Render the same edge findings in the graph and in the documents check. */
 export const fieldReport = Effect.fn("Docs.fieldReport")(function* ({
   check,
+  inherited = HashSet.empty<string>(),
   confirmationsReported = []
 }: {
   readonly check: boolean
+  readonly inherited?: HashSet.HashSet<string>
   readonly confirmationsReported?: ReadonlyArray<string>
 }): Effect.fn.Return<number, CheckFailed | RepoError, Corpus> {
   const corpus = yield* Corpus
@@ -60,7 +63,12 @@ export const fieldReport = Effect.fn("Docs.fieldReport")(function* ({
       ...A.flatMap(findings, (edge) => {
         if (field.name === "decides" || (field.name === "confirms" && A.contains(confirmationsReported, edge.from)))
           return []
-        return A.map(A.fromOption(fieldIssue(edge)), check && !FieldTarget.guards.Legacy(edge.target) ? err : out)
+        const awaiting =
+          field.name === "from" && HashSet.has(inherited, edge.from) && FieldTarget.guards.WrongKind(edge.target)
+        return A.map(
+          A.fromOption(fieldIssue(edge)),
+          check && !awaiting && !FieldTarget.guards.Legacy(edge.target) ? err : out
+        )
       })
     ]
   })

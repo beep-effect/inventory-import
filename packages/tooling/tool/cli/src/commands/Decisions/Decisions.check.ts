@@ -34,6 +34,7 @@ import { err, out } from "../../Report.schema.ts"
 import type { DocumentGraph } from "../Docs/Corpus.schema.ts"
 import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { corpusFiles } from "../Docs/Corpus.service.ts"
+import { commandHistory, sweepHistory, verdictsOrigin } from "../Docs/Origins.rules.ts"
 import { confirmations } from "./Confirmation.rules.ts"
 import { baseName, field, isDecisionFile, isLog, isNamed, slugOfFile } from "./Decisions.rules.ts"
 import { DecisionState, DecisionsFinding, Frozen } from "./Decisions.schema.ts"
@@ -233,7 +234,14 @@ export const decisions = Effect.fn("Decisions.check")(function* (corpus?: {
       if (!(yield* repo.exists(path)))
         return A.of<DecisionsFinding>(DecisionsFinding.cases.FrozenMissing.make({ file }))
       const hash = yield* Effect.flatMap(repo.bytes(path), repo.sha256)
-      return pipe(R.get(pins, file), O.contains(hash))
+      const pinned = R.get(pins, file)
+      const originalVerdicts =
+        file === verdictsOrigin.path &&
+        hash === verdictsOrigin.before &&
+        O.contains(pinned, verdictsOrigin.after) &&
+        (yield* repo.exists(repo.join(repo.root, commandHistory))) &&
+        !(yield* repo.exists(repo.join(repo.root, sweepHistory)))
+      return O.contains(pinned, hash) || originalVerdicts
         ? A.empty<DecisionsFinding>()
         : A.of<DecisionsFinding>(DecisionsFinding.cases.FrozenChanged.make({ file }))
     }),
