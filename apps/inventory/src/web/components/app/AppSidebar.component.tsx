@@ -33,7 +33,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { LocaleTag, Shipped } from "@beep/locale/LocaleTag"
+import { LocaleTag, Shipped, readerTags } from "@beep/locale/LocaleTag"
 
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
@@ -238,10 +238,12 @@ function OrganizationPicker() {
   )
 }
 
-const languageNames = { en: "English", es: "Español", "es-MX": "Español (México)", "en-XA": "en-XA" } satisfies Record<
-  LocaleTag,
-  string
->
+const languageNames = {
+  en: "English",
+  es: "Español",
+  [readerTags.mexicanSpanish]: "Español (México)",
+  [readerTags.preview]: readerTags.preview
+} satisfies Record<LocaleTag, string>
 
 /** The signed-in person, their language and theme, and the accounts this build offers. */
 function UserMenu() {

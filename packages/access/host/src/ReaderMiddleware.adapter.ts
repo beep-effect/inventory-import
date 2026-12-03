@@ -13,6 +13,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import * as Formatters from "@beep/locale/Formatters"
+import { readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
 import { ReaderLocale } from "@beep/locale/ReaderLocale"
 import { previewHeader, timeZoneHeader } from "@beep/locale/ReaderRequest"
@@ -47,8 +48,8 @@ export const readerMiddleware = (build: { readonly development: boolean }) =>
             browserZone: headers[timeZoneHeader]
           })
           const reader =
-            build.development && headers[previewHeader] === "en-XA"
-              ? Reader.make({ tag: "en-XA", zone: resolved.zone })
+            build.development && headers[previewHeader] === readerTags.preview
+              ? Reader.make({ tag: readerTags.preview, zone: resolved.zone })
               : resolved
           return yield* handler.pipe(
             Effect.provideService(RequestSession, RequestSession.of({ session })),
