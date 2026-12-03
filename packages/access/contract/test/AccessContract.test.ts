@@ -21,6 +21,8 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { vi } from "vitest"
 
+import { readerTags } from "@beep/locale/LocaleTag"
+
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
@@ -46,26 +48,32 @@ import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
-it.each(["es" + Str.repeat(1024)(" "), A.join(A.replicate("es", 33), ","), "es, en;q=wrong"])(
-  "uses the default for language lists outside the parsing budget or grammar %#",
-  (header) =>
-    expect(ReaderSettings.resolve({ stored: O.none(), acceptLanguage: header, browserZone: "UTC" }).tag).toBe("en")
+it.each([
+  readerTags.spanish + Str.repeat(1024)(" "),
+  A.join(A.replicate(readerTags.spanish, 33), ","),
+  "es, en;q=wrong"
+])("uses the default for language lists outside the parsing budget or grammar %#", (header) =>
+  expect(ReaderSettings.resolve({ stored: O.none(), acceptLanguage: header, browserZone: "UTC" }).tag).toBe(
+    readerTags.english
+  )
 )
 
 it("rejects an oversized language list before splitting it", () => {
-  const header = Str.repeat(400)("es,") + "en"
+  const header = Str.repeat(400)("es,") + readerTags.english
   const split = vi.spyOn(String.prototype, "split")
   const reader = ReaderSettings.resolve({ stored: O.none(), acceptLanguage: header, browserZone: "UTC" })
   const scanned = A.some(split.mock.contexts, (source) => String(source) === header)
   split.mockRestore()
-  expect([reader.tag, scanned]).toEqual(["en", false])
+  expect([reader.tag, scanned]).toEqual([readerTags.english, false])
 })
 
 it("rejects long and malformed zone names before Intl sees them", () => {
   const formatter = vi.spyOn(Intl, "DateTimeFormat")
   const zones = ["Area/" + Str.repeat(65)("A"), "Not a zone"]
   for (const zone of zones)
-    expect(ReaderSettings.resolve({ stored: O.none(), acceptLanguage: "en", browserZone: zone }).zone.id).toBe("UTC")
+    expect(
+      ReaderSettings.resolve({ stored: O.none(), acceptLanguage: readerTags.english, browserZone: zone }).zone.id
+    ).toBe("UTC")
   const calls = formatter.mock.calls
   formatter.mockRestore()
   expect(calls).toEqual([])
