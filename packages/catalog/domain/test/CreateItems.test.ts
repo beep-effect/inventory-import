@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -55,6 +56,7 @@ import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
+import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Activity } from "@inventory/kernel/Activity"
@@ -346,10 +348,16 @@ it.effect(
       Effect.map(Effect.service(ItemRowStore), (inner) =>
         ItemRowStore.of({
           ...inner,
-          write: Effect.fn("ItemRowStore.write")(function* (writes): Effect.fn.Return<void, StorageUnavailable> {
-            yield* Ref.update(commitsAtWrite, A.append(memory.control.commits.length))
-            yield* inner.write(writes)
-          })
+          write: dual(
+            2,
+            Effect.fn("ItemRowStore.write")(function* (
+              writes: ReadonlyArray<ItemRowWrite>,
+              organizationId: string
+            ): Effect.fn.Return<void, StorageUnavailable> {
+              yield* Ref.update(commitsAtWrite, A.append(memory.control.commits.length))
+              yield* inner.write(writes, organizationId)
+            })
+          )
         })
       )
     ).pipe(Layer.provideMerge(itemRowsMemory))

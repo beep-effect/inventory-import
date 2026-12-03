@@ -115,21 +115,32 @@ layer(database)("HeldItems on D1, against its twin", (it) => {
       const bolt = itemOf({ organizationId: prairie, sku: `BOLT-${run}` })
       const nut = itemOf({ organizationId: prairie, sku: `NUT-${run}` })
       const theirs = itemOf({ organizationId: northline, sku: `KEPT-${run}` })
-      const calls: ReadonlyArray<ReadonlyArray<ItemRowWrite>> = [
-        // Created by the import and still stored: held.
-        [kept.created(1, taken, 2)],
-        // Created by the import and removed since: not held.
-        [gone.created(1, taken, 3), gone.removed(2)],
-        // Created by another import, replaced twice by this one: both copies held, oldest first.
-        [bolt.created(1, other, 4), bolt.replaced(2, taken), bolt.replaced(3, taken)],
-        // Replaced by this import and put back: the copy is not held.
-        [nut.created(1, other, 5), nut.replaced(2, taken), nut.restored(3, taken)],
+      // One call an organization, as `ItemRows`, keyed by the organization, hands a batch of several items.
+      const calls: ReadonlyArray<readonly [string, ReadonlyArray<ItemRowWrite>]> = [
+        [
+          prairie,
+          [
+            // Created by the import and still stored: held.
+            kept.created(1, taken, 2),
+            // Created by the import and removed since: not held.
+            gone.created(1, taken, 3),
+            gone.removed(2),
+            // Created by another import, replaced twice by this one: both copies held, oldest first.
+            bolt.created(1, other, 4),
+            bolt.replaced(2, taken),
+            bolt.replaced(3, taken),
+            // Replaced by this import and put back: the copy is not held.
+            nut.created(1, other, 5),
+            nut.replaced(2, taken),
+            nut.restored(3, taken)
+          ]
+        ],
         // Another organization's item under the same import: never held.
-        [theirs.created(1, taken, 2)]
+        [northline, [theirs.created(1, taken, 2)]]
       ]
-      for (const call of calls) {
-        yield* twin.rows.write(call)
-        yield* d1.rows.write(call)
+      for (const [organizationId, writes] of calls) {
+        yield* twin.rows.write(writes, organizationId)
+        yield* d1.rows.write(writes, organizationId)
       }
       const onD1 = yield* d1.held.ofImport({ organizationId: prairie, importId: taken }).pipe(Effect.map(sorted))
       const inMemory = yield* twin.held.ofImport({ organizationId: prairie, importId: taken }).pipe(Effect.map(sorted))

@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { OrganizationKey, SkuKey } from "../ItemText.schema.ts"
@@ -66,3 +67,15 @@ export type ItemInstanceId = typeof ItemInstanceId.Type
 export declare namespace ItemInstanceId {
   export type Encoded = `${string}/${string}`
 }
+
+const readInstance = S.decodeUnknownOption(ItemInstanceId)
+
+/**
+ * The organization an item's instance names: the text before its first `/`, read by `ItemInstanceId`. An instance
+ * that does not read as an organization's id and a SKU's key names none; `itemKeyOf` never makes one.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const organizationOfItem = (item: ItemInstance): O.Option<ItemInstanceId[0]> =>
+  O.map(readInstance(item), ([organizationId]) => organizationId)
