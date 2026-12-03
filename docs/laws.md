@@ -86,7 +86,8 @@ copied tests included, with no override.
   `bun run beep schema-idioms hint <file>` says the same for a whole file, and `lookup <topic>` lists what
   `effect/Schema` ships for a wire type. It refuses nothing: a hint you decline is not repeated.
 - **Comments carry the why, never who, when or where** (the documentation exploration's decisions "a comment
-  carries no provenance", "no path in a comment", "a decision lists what it governs" and "the hazard form";
+  carries no provenance", "no path in a comment", "a path into other people's code is a path", "a decision lists what
+  it governs" and "the hazard form";
   `Laws/Comments.check.ts`, what each reads in the header of `Laws/internal/commentsCode.ts`). Four laws read every
   comment, line, block and doc block, in every code file git would commit, tests included, leaving out what the
   shapes laws leave out and the kit's hashed files; code inside a comment (a fenced block, an `@example`, a `///`
@@ -101,7 +102,9 @@ copied tests included, with no override.
     file's extension, starts with `./` or `../`, or starts at a top folder (`apps/`, `packages/`, `docs/`, `goals/`,
     `src/`, `test/` and their kin). Code is named in backticks or linked with `@see {@link X}`. A web address, a
     package's name (`@beep/schema`), a module's path (`effect/Array`) and a package's key pattern (`./internal/*`)
-    pass. One place a path.
+    pass. A path into code that is not ours counts as one of ours does (`node_modules/alchemy/src/TelemetryRelay.ts`,
+    `effect/reactivity/Atom.ts:2532`): an upstream file moves between versions too, so it becomes the module and the
+    identifier in backticks, or a link with a pinned version. One place a path.
   - A pointer to a decision is a line of its own, `decision: <slug>` (`decision-pointers:check`, `bun run beep laws
     decision-pointers`). It names one file `<date>-<slug>.md` of a `decisions/` folder, never an entry of a frozen
     `DECISIONS.md`, and that decision's frontmatter lists what it governs, one line a file from the root or a
@@ -113,11 +116,12 @@ copied tests included, with no override.
     in a block comment, outside a body, or spelt `Hazard:`, `Warning:`, `Gotcha:`, `Caution:`, `Danger:`, `Beware:`
     or `Careful:` is refused.
 
-  Each has a ledger (`ledgers/<law>.json`, in each package), written once by `bun run beep laws comment-ledgers`, which
-  leaves alone one that has a part in the tree or on main; it is compared with main's as the bans' ledgers are, and
-  only falls. A ledger with no place is its root part alone, `{}`, so main holds it at nothing and a later change's
+  Each has a ledger (`ledgers/<law>.json`, in each package), written by `bun run beep laws comment-ledgers` from the
+  tree, again on each run while main holds no part of it (a branch that merges main takes main's new places into its
+  first ledger), and left alone once main holds one; it is compared with main's as the bans' ledgers are, and only
+  falls. A ledger with no place is its root part alone, `{}`, so main holds it at nothing and a later change's
   new ledger part is refused, not taken in whole; a ledger worked down to nothing keeps that root part too. When it
-  was written, provenance held 1,133 places in 561 files and paths 1,271 in 562; the pointer and hazard ledgers were
+  was written, provenance held 1,174 places in 573 files and paths 1,311 in 573; the pointer and hazard ledgers were
   empty, each the root's `{}`. A reading of 30 hits of each found one false positive among the provenance
   hits (a test's fixed instant written as a date) and none among the paths. What they do not see: a person named
   other than Benjamin, a goal's one-word name without the word goal, a date written another way than `YYYY-MM-DD`, and

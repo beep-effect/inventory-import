@@ -16,8 +16,10 @@
  *   the **Gotchas** section of its doc block. Another spelling of the mark, or the mark outside a body, is refused.
  *
  * A prose `//` comment stays legal: no law judges prose. What each reads, and what it passes, is in the header of
- * `commentsCode.ts`. `laws comment-ledgers` writes a ledger the first time, and leaves one that is written: after
- * that, a number only falls: an empty ledger is written as its root part, `{}`, so main holds it at nothing.
+ * `commentsCode.ts`. `laws comment-ledgers` writes a ledger from the tree, and again on each run while main holds
+ * none of it, so a branch that merges main takes main's new places into its first ledger; once main holds a part, the
+ * ledger is left as it is and a number only falls: an empty ledger is written as its root part, `{}`, so main holds it
+ * at nothing.
  *
  * decision: a-comment-carries-no-provenance-but-one-checked-pointer
  * decision: no-path-in-a-comment-code-is-named-or-linked
@@ -360,7 +362,7 @@ export const hazardsSentence = listedSentence(hazardsSpec)
 export const decisionPointersSentence = listedSentence(decisionPointersSpec([]))
 
 /**
- * What `laws comment-ledgers` did with one law's ledger: wrote it, found it already written, or could not list the
+ * What `laws comment-ledgers` did with one law's ledger: wrote it, found main holding it, or could not list the
  * files.
  *
  * @category schemas
@@ -415,14 +417,16 @@ export const ledgerWrittenSentence: (found: LedgerWritten) => Line = LedgerWritt
   Wrote: ({ check, ledger, files, places }) =>
     out(`${check}  wrote ${ledger} in each package: ${places} places in ${files} files, which may only fall now`),
   Written: ({ check, ledger }) =>
-    out(`${check}  ${ledger} is written already, and only falls: lower a number by hand to what its file holds`),
+    out(`${check}  ${ledger} is on main already, and only falls: lower a number by hand to what its file holds`),
   Unlisted: ({ why }) => err(`nothing was written: ${why}`)
 })
 
 /**
- * One law's ledger written the first time, from the places its law finds in every file it reads. A ledger is written
- * once any part of it is in the tree or on main, an empty one too: a law with no place today keeps its root part as
- * `{}`, so main holds it at nothing and a later change cannot write a place into it.
+ * One law's ledger written from the places its law finds in every file it reads, over what the tree holds of it. Until
+ * main holds a part of it the ledger is the branch's own, so it is written again on each run: a branch that merges
+ * main takes main's new places in, and drops a file that moved. Once main holds any part, an empty one too, it is
+ * written and only falls: a law with no place today keeps its root part as `{}`, so main holds it at nothing and a
+ * later change cannot write a place into it.
  */
 const firstLedger = Effect.fn("Comments.firstLedger")(function* (
   spec: ListedSpec
@@ -432,7 +436,7 @@ const firstLedger = Effect.fn("Comments.firstLedger")(function* (
   const here = yield* ledgerPartsIn({ root: repo.root, shard })
   if (Result.isFailure(here)) return LedgerWritten.cases.Unlisted.make({ why: here.failure })
   const onMain = yield* ledgerOnMain(shard)
-  if (A.isReadonlyArrayNonEmpty(here.success.parts) || onMain) {
+  if (onMain) {
     return LedgerWritten.cases.Written.make({ check: spec.check, ledger: shard })
   }
   const listed = yield* listedFiles(spec)
@@ -461,8 +465,8 @@ const firstLedger = Effect.fn("Comments.firstLedger")(function* (
 })
 
 /**
- * `laws comment-ledgers`: each comment law's ledger written the first time, from what its law finds; a ledger that is
- * written already is left as it is, since it only falls.
+ * `laws comment-ledgers`: each comment law's ledger written from what its law finds, while main holds none of it; a
+ * ledger main holds is left as it is, since it only falls.
  *
  * @category rules
  */

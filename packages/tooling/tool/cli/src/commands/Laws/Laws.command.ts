@@ -742,6 +742,7 @@ export const provenanceCommand = Command.make("provenance", {}, () =>
   Command.withDescription(
     "No comment carries a date, a person's name, a goal's path or name, a plan step or a pull request number"
   ),
+  example({ does: "Checks that no comment carries a date, a name, a goal, a plan step or a pull request number" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "check",
@@ -756,6 +757,7 @@ export const commentPathsCommand = Command.make("comment-paths", {}, () =>
   Effect.flatMap(commentPaths, emit(commentPathsSentence))
 ).pipe(
   Command.withDescription("No comment names a repository path: code is named in backticks or linked with {@link}"),
+  example({ does: "Checks that no comment names a repository path, ours or upstream" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "check",
@@ -772,6 +774,7 @@ export const decisionPointersCommand = Command.make("decision-pointers", {}, () 
   Command.withDescription(
     "Each decision: <slug> line names one decision file, whose governs list names the file or declaration, and every governs entry resolves"
   ),
+  example({ does: "Checks that each decision pointer names a decision whose governs list names it back" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "check",
@@ -786,6 +789,7 @@ export const hazardsCommand = Command.make("hazards", {}, () => Effect.flatMap(h
   Command.withDescription(
     "A hazard is a line // hazard: in a function's body and the Gotchas section of a declaration's doc block"
   ),
+  example({ does: "Checks that every hazard is a // hazard: line in a body or a Gotchas section" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "check",
@@ -795,13 +799,14 @@ export const hazardsCommand = Command.make("hazards", {}, () => Effect.flatMap(h
   ])
 )
 
-/** `laws comment-ledgers`: the comment laws' ledgers written the first time; a written one is left to fall. */
+/** `laws comment-ledgers`: the comment laws' ledgers written from the tree until main holds them; then they only fall. */
 export const commentLedgersCommand = Command.make("comment-ledgers", {}, () =>
   Effect.flatMap(commentLedgers(), emit(ledgerWrittenSentence))
 ).pipe(
   Command.withDescription(
-    "Writes each comment law's ledger the first time, from what it finds; a ledger written already only falls"
-  )
+    "Writes each comment law's ledger from what it finds, again on each run until main holds it; one on main only falls"
+  ),
+  example({ does: "Writes each comment law's ledger from the tree, or leaves one main holds as it is" })
 )
 
 /** `laws or-die`: no failure is made a defect unnamed (`Effect.orDie`), but in the files its ledger names. */

@@ -29,6 +29,7 @@
   "apps/inventory/test/server/ConfirmResult.slow.test.ts": 1,
   "apps/inventory/test/server/ConfirmRevision.slow.test.ts": 1,
   "apps/inventory/test/server/MatchAtomic.slow.test.ts": 1,
+  "apps/inventory/test/server/MigrationsRehoused.slow.test.ts": 1,
   "apps/inventory/test/server/ModelCallCopies.test.ts": 1,
   "apps/inventory/test/server/ModelFallback.slow.test.ts": 1,
   "apps/inventory/test/server/RefusalLines.test.ts": 1,
@@ -39,7 +40,6 @@
   "apps/inventory/test/server/WorkerFaults.slow.test.ts": 1,
   "apps/inventory/test/server/WriteLimits.slow.test.ts": 1,
   "apps/inventory/test/server/support/app.ts": 1,
-  "apps/inventory/test/stack/MigrationsRehoused.slow.test.ts": 1,
   "apps/inventory/test/stack/Stack.slow.test.ts": 4,
   "apps/inventory/test/web/refusals.test.ts": 2,
   "apps/inventory/vite.config.ts": 2

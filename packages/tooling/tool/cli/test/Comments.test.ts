@@ -162,6 +162,12 @@ describe("laws comment-paths", () => {
     expect(lines(commentPathsSpec)(pathsSource)).toEqual([1, 2, 3, 4, 5, 5])
   })
 
+  it("refuses a path into upstream code as one of ours, a module's file and a line in it", () => {
+    const upstream =
+      "// Read in node_modules/alchemy/src/TelemetryRelay.ts.\n// As effect/reactivity/Atom.ts:2532 does.\n"
+    expect(lines(commentPathsSpec)(upstream)).toEqual([1, 2])
+  })
+
   it("passes a module's path, a package's name, a web address, a key pattern, a directive, code and a string", () => {
     expect(lines(commentPathsSpec)(pathsClean)).toEqual([])
   })
@@ -408,7 +414,7 @@ describe("laws comment-ledgers", () => {
         })
       )
       expect(said.again).toContain(
-        "out: hazards:check  ledgers/hazards.json is written already, and only falls: lower a number by hand to what its file holds"
+        "out: hazards:check  ledgers/hazards.json is on main already, and only falls: lower a number by hand to what its file holds"
       )
       expect(said.refused).toEqual([
         expect.stringContaining("err: hazards:check FAIL"),
@@ -417,6 +423,41 @@ describe("laws comment-ledgers", () => {
       expect(said.byHand).toContain(
         'err: packages/x/src/a.ts  is in packages/x/ledgers/hazards.json but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }'
       )
+    })
+  )
+
+  it.effect(
+    "writes a ledger main does not hold again from the tree, so a branch that merges main takes its new places in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const said = yield* inTree(
+        {
+          "packages/x/package.json": json({ name: "x" }),
+          "packages/x/src/a.ts": hazard,
+          "packages/x/src/moved.ts": hazard
+        },
+        Effect.gen(function* () {
+          yield* onMain()
+          const repo = yield* Repo
+          const text = (file: string) => repo.text(repo.join(repo.root, file))
+          yield* written
+          const first = yield* text("packages/x/ledgers/hazards.json")
+          // What a merge of main brings: a new place in a listed file, a new file, and a file moved to another folder.
+          yield* repo.write(repo.join(repo.root, "packages/x/src/a.ts"), `${hazard}${hazard}`)
+          yield* repo.write(repo.join(repo.root, "packages/x/src/b.ts"), hazard)
+          yield* repo.remove(repo.join(repo.root, "packages/x/src/moved.ts"))
+          yield* repo.write(repo.join(repo.root, "packages/x/test/moved.ts"), hazard)
+          const again = yield* written
+          return { first, again, second: yield* text("packages/x/ledgers/hazards.json"), law: yield* hazardsLaw }
+        })
+      )
+      expect(said.first).toBe('{\n  "packages/x/src/a.ts": 1,\n  "packages/x/src/moved.ts": 1\n}\n')
+      expect(said.again).toContain(
+        "out: hazards:check  wrote ledgers/hazards.json in each package: 4 places in 3 files, which may only fall now"
+      )
+      expect(said.second).toBe(
+        '{\n  "packages/x/src/a.ts": 2,\n  "packages/x/src/b.ts": 1,\n  "packages/x/test/moved.ts": 1\n}\n'
+      )
+      expect(said.law).toEqual([expect.stringContaining("hazards:check OK")])
     })
   )
 
