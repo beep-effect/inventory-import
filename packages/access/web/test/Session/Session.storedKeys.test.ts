@@ -22,6 +22,7 @@ import * as References from "effect/References"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -518,6 +519,65 @@ it.live(
     const replacement = yield* settled(registry)
     expect(replacement).toEqual(dana)
     expect(stream.locked).toBe(false)
+  })
+)
+
+it.live(
+  "ends an interrupted read whose body's cancel never settles, and the refreshed session answers",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+    const logged: Array<string> = []
+    const previous = pageRuntime()
+    const runtime = ManagedRuntime.make(
+      Layer.mergeAll(
+        Logger.layer([Logger.make(({ message }) => logged.push(String(message)))]),
+        Layer.succeed(References.MinimumLogLevel, "Debug")
+      )
+    )
+    installPageRuntime(runtime)
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => installPageRuntime(previous)).pipe(Effect.andThen(runtime.disposeEffect))
+    )
+    openPage({ shared: {}, tab: {} })
+    const { pending, registry } = yield* pendingSession()
+    const reading = yield* Deferred.make<void>()
+    const cancels: Array<"cancel"> = []
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        pull: () => {
+          Deferred.doneUnsafe(reading, Effect.void)
+        },
+        // The end of a stream nobody closes: it never comes, so this cancel never finishes.
+        cancel: () => {
+          cancels.push("cancel")
+          return new TransformStream<Uint8Array, Uint8Array>().readable.getReader().closed
+        }
+      },
+      { highWaterMark: 0 }
+    )
+    yield* Deferred.succeed(pending, new Response(stream))
+    yield* Deferred.await(reading)
+    server.pending.length = 0
+    server.answer = yield* encodeSession(dana)
+    registry.set(refreshSession, undefined)
+    const replacement = yield* settled(registry)
+    expect(replacement).toEqual(dana)
+    expect(cancels).toEqual(["cancel"])
+    expect(stream.locked).toBe(false)
+    // The old read ends once the bound has passed: its cancellation is said at Debug, and it waits no longer.
+    const ended = () => A.some(logged, Str.includes("could not be cancelled in time"))
+    yield* Effect.repeat(Effect.yieldNow, { until: ended }).pipe(Effect.timeout("3 seconds"), Effect.orDie)
+  })
+)
+
+it.live(
+  "says an unreadable session within the bound when the HTTP error body's cancel never settles",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const { pending, registry } = yield* pendingSession()
+    // The end of a stream nobody closes: it never comes, so this cancel never finishes.
+    const stream = new ReadableStream({ cancel: () => new TransformStream().readable.getReader().closed })
+    yield* Deferred.succeed(pending, new Response(stream, { status: 403 }))
+    const result = yield* Effect.result(settled(registry)).pipe(Effect.timeout("3 seconds"), Effect.orDie)
+    assertFailure(result, SessionUnreadable.make({}))
   })
 )
 
