@@ -637,3 +637,25 @@ Two reviewers read G1 to G3; five notes, none a fault. Each was checked against 
   change any later pull request may make.
 
 After the fix: `bun run check:changed` passed (84 tasks; catalog-web 614 tests in 70 files).
+
+### The screen check of pull request G
+
+Done by the orchestrating session after the review, with `main` merged in. Seen in the headless browser at 1440 px
+on a dev server of this branch (port 5177, plain Vite, a fresh local database).
+
+- "Use items_messy.csv" reached the review: Needs a decision 24, Cannot import 21, Ready 155, All 200, "Import 155,
+  skip 45".
+- "Leave out 2" on the SKU fix: 20, 21, 157, Left out 2, "Import 157, skip 43". A refresh kept those counts, and
+  Undo read "Undo: 2 rows left out".
+- Undo: 24, 21, 155. Redo: 20, 21, 157, Left out 2.
+- A second tab on the same import showed the same counts. Undo there: that tab read 24, 21, 155. The first tab still
+  read 20, 21, 157 after 20 seconds, and read 24, 21, 155 after a refresh.
+- No page error and no console error but the failed WebSocket of the live read.
+
+Seen, and the same on `main` (b7368a59, same port, its own database, the same presses): the first tab does not
+follow the second tab's undo until a refresh, on plain Vite, which has no Worker for the live read. The toast
+"Updated with what changed on another screen" after a press is main's too (step 10's history).
+
+Not seen on screen: the question before leaving with work not saved, the "Show more of the N rows left" line (no
+import here had more than ten lines waiting), an accepted fix (the button was not found by the name tried, so
+nothing was pressed), phone width.
