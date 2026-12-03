@@ -877,17 +877,9 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     const call = (written: string) =>
       at.verb === "id" ? `$I.id(${quoted(written)})` : `$I.${at.verb}(${quoted(written)}, { description: "…" })`
     if (slot.naming === "composer") {
-      if (O.isNone(slot.given))
-        findings.push(
-          finding({
-            node: O.getOrElse(slot.nameNode, () => at.node),
-            rule: "R1",
-            message: "a name is a string literal in its place, never a value or a template with a hole",
-            replace: O.map(slot.nameNode, (node) => ({ node, with: quoted(name) })),
-            mechanical: false
-          })
-        )
-      else if (O.isSome(expected) && !O.contains(slot.given, name))
+      // A name that is not a literal is R1's, said once where the verb is called (generalSeen).
+      if (O.isNone(slot.given)) return findings
+      if (O.isSome(expected) && !O.contains(slot.given, name))
         findings.push(
           finding({
             node: O.getOrElse(slot.nameNode, () => at.node),
@@ -1223,7 +1215,8 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           _tag: "Declared",
           declaration,
           findings: judged({ declaration, slot, node: init, verb: "named", tag: O.none() }),
-          records: O.match(record, { onNone: () => [], onSome: (node) => (slot.naming === "literal" ? [node.start] : []) })
+          // A check is not covered: its hand-written identifier is refused where it is written.
+          records: []
         }
       ]
     }
@@ -1259,7 +1252,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           judged({ declaration, slot: read.slot, node: init, verb: "annotate", tag: O.none() }),
           lastFindings({ chain: O.some(chain), after: read.after, slot: read.slot })
         ),
-        records: recordsIn(O.some(chain))
+        records: declaration.covered ? recordsIn(O.some(chain)) : []
       }
     ]
   }
@@ -1335,7 +1328,12 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         onSome: (name) => found.push({ _tag: "Name", given: { name, line: placed(node.start).line }, old: true })
       })
     // A factory handed the composer gives a name too.
-    if (node.type === "CallExpression" && O.exists(argumentAt(node, 0), (first) => O.exists(identifierOf(first), isComposer(context)))) {
+    const isPipe = O.exists(O.flatMap(bareAt(node, "callee"), identifierOf), (name) => name === "pipe")
+    if (
+      node.type === "CallExpression" &&
+      !isPipe &&
+      O.exists(argumentAt(node, 0), (first) => O.exists(identifierOf(first), isComposer(context)))
+    ) {
       const second = argumentAt(node, 1)
       O.match(O.flatMap(second, textOf), {
         onNone: () =>
@@ -1372,7 +1370,13 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       })
     }
     // A verb whose name is not a literal: the declaration reads it when the call names one; a call nested elsewhere is read here.
-    if (O.isSome(verb) && O.isNone(O.flatMap(nameArgumentOf({ call: node, verb: verb.value }), textOf)) && A.length(argumentsOf(node)) >= 1)
+    const pipeableNamed = O.contains(verb, "named") && A.length(argumentsOf(node)) === 1
+    if (
+      O.isSome(verb) &&
+      !pipeableNamed &&
+      O.isNone(O.flatMap(nameArgumentOf({ call: node, verb: verb.value }), textOf)) &&
+      A.length(argumentsOf(node)) >= 1
+    )
       found.push({
         _tag: "Finding",
         finding: finding({
@@ -1488,13 +1492,13 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     const { node, scope } = at
     const own: Array<Seen> = [...generalSeen({ node, parent: at.parent })]
     const inner: Scope = { binding: O.none(), exported: false, inFunction: scope.inFunction || A.contains(functionTypes, node.type), top: false }
-    const visit = (child: Node, childScope: Scope) => walk({ node: child, scope: childScope, parent: O.some(node) })
+    const visitIn = (childScope: Scope) => (child: Node) => walk({ node: child, scope: childScope, parent: O.some(node) })
     if (node.type === "Program")
-      return A.flatMap(children(node), (child) => visit(child, { ...scope, top: true }))
+      return A.flatMap(children(node), visitIn({ ...scope, top: true }))
     if (node.type === "ExportNamedDeclaration" || node.type === "ExportDefaultDeclaration")
-      return A.appendAll(own, A.flatMap(children(node), (child) => visit(child, scope)))
+      return A.appendAll(own, A.flatMap(children(node), visitIn(scope)))
     if (node.type === "VariableDeclaration")
-      return A.appendAll(own, A.flatMap(children(node), (child) => visit(child, scope)))
+      return A.appendAll(own, A.flatMap(children(node), visitIn(scope)))
     if (node.type === "VariableDeclarator") {
       const name = O.flatMap(field(node, "id"), identifierOf)
       const init = bareAt(node, "init")
@@ -1508,7 +1512,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       const bound: Scope = { ...inner, binding: name, top: scope.top, inFunction: scope.inFunction }
       return A.appendAll(
         A.appendAll(own, declared),
-        A.flatMap(children(node), (child) => visit(child, O.exists(init, (i) => i.start === bare(child).start) ? bound : inner))
+        A.flatMap(children(node), (child) => visitIn(O.exists(init, (i) => i.start === bare(child).start) ? bound : inner)(child))
       )
     }
     if (node.type === "ClassDeclaration" || node.type === "ClassExpression") {
@@ -1517,16 +1521,20 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       return A.appendAll(
         A.appendAll(own, classSeen({ node, scope: classScope })),
         A.flatMap(children(node), (child) =>
-          visit(child, O.exists(bareAt(node, "superClass"), (s) => s.start === bare(child).start) ? { ...inner, binding: named, inFunction: scope.inFunction } : inner)
+          visitIn(
+            O.exists(bareAt(node, "superClass"), (s) => s.start === bare(child).start)
+              ? { ...inner, binding: named, inFunction: scope.inFunction }
+              : inner
+          )(child)
         )
       )
     }
     if (node.type === "CallExpression" && isBlockCall(node))
-      return A.appendAll(A.appendAll(own, blockSeen({ call: node, scope })), A.flatMap(children(node), (child) => visit(child, inner)))
+      return A.appendAll(A.appendAll(own, blockSeen({ call: node, scope })), A.flatMap(children(node), visitIn(inner)))
     // What only wraps an expression keeps its binding.
     if (A.contains(wrappers, node.type))
-      return A.appendAll(own, A.flatMap(children(node), (child) => visit(child, scope)))
-    return A.appendAll(own, A.flatMap(children(node), (child) => visit(child, inner)))
+      return A.appendAll(own, A.flatMap(children(node), visitIn(scope)))
+    return A.appendAll(own, A.flatMap(children(node), visitIn(inner)))
   }
 
   const seen = walk({ node: program, scope: { binding: O.none(), exported: false, inFunction: false, top: true }, parent: O.none() })
