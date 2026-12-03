@@ -1,11 +1,10 @@
 /**
- * The package's identity composer. The vendored `@beep/identity/packages` has no `better-auth` entry, so it is composed
- * here from the same root and yields the same `@beep/better-auth/...` identifiers it would.
+ * The names of declarations in the Better Auth driver.
  *
  * @packageDocumentation
  */
 
-import { $I } from "@beep/identity/packages"
+import * as Identity from "@beep/identity-next/Identity"
 
 /** Identity composer for `@beep/better-auth`. */
-export const $BetterAuthId = $I.compose("better-auth").$BetterAuthId
+export const $I = Identity.make("@beep/better-auth")

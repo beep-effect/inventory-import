@@ -9,10 +9,8 @@ import * as Effect from "effect/Effect"
 import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
-import { $BetterAuthId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { minimumSecretLength } from "./internal/signingSecret.ts"
-
-const $I = $BetterAuthId.create("BetterAuthConfig")
 
 /**
  * Whether a URL is nothing but an origin on the web: http or https, no account, path, query or fragment. The whole
@@ -35,12 +33,11 @@ const isWebOrigin = (url: URL): boolean =>
  */
 export const PublicUrl = S.URL.check(
   S.makeFilter(isWebOrigin, {
-    identifier: "PublicUrlOrigin",
     title: "An http or https origin",
     description: "An http or https address with no account, path, query or fragment, such as https://app.example.com",
     expected: "an http or https origin, such as https://app.example.com"
   })
-).pipe($I.annoteSchema("PublicUrl", { description: "The address people open the app at, as an http(s) origin" }))
+).pipe($I.annotate("PublicUrl", { description: "The address people open the app at, as an http(s) origin" }))
 
 /**
  * The decoded value of `PublicUrl`.
@@ -82,7 +79,7 @@ export class BetterAuthSettings extends S.Opaque<BetterAuthSettings, { readonly 
     production: S.Boolean.pipe(
       S.annotateKey({ description: "A production build: a missing or short secret stops the service" })
     )
-  }).pipe($I.annoteSchema("BetterAuthSettings", { description: "The settings Better Auth is built from" }))
+  }).pipe($I.annotate("BetterAuthSettings", { description: "The settings Better Auth is built from" }))
 ) {}
 
 /**
