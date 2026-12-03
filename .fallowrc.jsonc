@@ -114,6 +114,8 @@
       "packages/patches/tsconfig.test.json",
       "packages/review/tsconfig.json",
       "packages/review/tsconfig.test.json",
+      "packages/tooling/tool/agent-record/tsconfig.json",
+      "packages/tooling/tool/agent-record/tsconfig.test.json",
       "packages/tooling/tool/cli/tsconfig.json",
       "packages/tooling/tool/cli/tsconfig.test.json",
       "packages/foundation/ui-system/ui/tsconfig.json",

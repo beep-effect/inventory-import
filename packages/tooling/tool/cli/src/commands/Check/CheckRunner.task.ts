@@ -21,7 +21,7 @@ import type { Entry } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import { CheckFinding, CheckRunFailed, TurboRun } from "./CheckSummary.schema.ts"
 import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.task.ts"
-import { checkWidths, turboWidthArgs, vitestWidthEnv, widthsSentence } from "./HostBudget.schema.ts"
+import { checkWidths, sharedWidths, turboWidthArgs, vitestWidthEnv, widthsSentence } from "./HostBudget.schema.ts"
 import { HostBudget } from "./HostBudget.service.ts"
 
 /**
@@ -90,7 +90,7 @@ const ownRecord = Effect.fnUntraced(function* (input: {
 /**
  * Runs turbo, retaining exactly its exit code even when the summary cannot be read. A turbo run is given the host's
  * widths (`HostBudget.schema.ts`): `--concurrency` unless the caller gave its own, and `VITEST_MAX_WORKERS` for every
- * task unless the environment already sets it.
+ * task unless the environment already sets it. Check runs at the same time on one host share those widths.
  */
 export const checkRun = Effect.fn("Check.run")(function* (
   args: ReadonlyArray<string>
@@ -106,7 +106,11 @@ export const checkRun = Effect.fn("Check.run")(function* (
   // Only turbo is given widths: any other command (`check run -- <command>`) runs as it is written.
   const budget = yield* HostBudget
   const host = command.value === "turbo" ? yield* Effect.asSome(budget.readings) : O.none()
-  const widths = O.map(host, (readings) => checkWidths({ args: A.drop(args, 1), host: readings }))
+  // This run is counted among the host's until it ends, and takes its part of the widths when it is not alone.
+  const runs = O.isSome(host) ? yield* budget.joined : 1
+  const widths = O.map(host, (readings) =>
+    sharedWidths({ widths: checkWidths({ args: A.drop(args, 1), host: readings }), runs })
+  )
   if (O.isSome(widths)) yield* Console.log(widthsSentence(widths.value))
   // A log of this run's own: two checks at once in one worktree never write, nor remove, each other's.
   const own = (yield* Random.nextIntBetween(0, 2_147_483_647)).toString(36)
