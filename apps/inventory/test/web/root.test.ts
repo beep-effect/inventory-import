@@ -60,7 +60,7 @@ describe("the page's registry", () => {
       yield* Effect.all(
         [
           Effect.promise(() => import("../../src/web/Workspace.component.tsx")),
-          Effect.promise(() => import("@inventory/catalog-web/ImportPage"))
+          Effect.promise(() => import("@inventory/catalog-web/Import/ImportPage.screen"))
         ],
         { concurrency: "unbounded" }
       )

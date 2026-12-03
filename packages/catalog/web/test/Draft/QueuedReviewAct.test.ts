@@ -12,9 +12,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
 import { RequestId } from "@inventory/kernel/Ids"
-
-import { QueuedReviewAct } from "../../src/Draft/values/QueuedReviewAct.value.ts"
 
 const StoredActs = QueuedReviewAct.pipe(S.Array, S.fromJsonString)
 

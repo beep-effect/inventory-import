@@ -95,17 +95,12 @@ import { MemberRef } from "./Draft/values/MemberRef.value.ts"
 import { Named } from "./Draft/values/Named.value.ts"
 import { Said } from "./Draft/values/Said.value.ts"
 import { TakenBackAt } from "./Draft/values/TakenBackAt.value.ts"
+import { importAddress } from "./Import/ImportAddress.rules.ts"
+import { importTableOf, importViewOf, importViewShownOf } from "./Import/ImportView.atoms.ts"
+import { viewWith } from "./Import/ImportView.rules.ts"
+import { importReviewOf } from "./Import/Imports.atoms.ts"
+import { changeView, putConfirmed } from "./Import/Imports.runtime.ts"
 import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
-import {
-  changeView,
-  importReviewOf,
-  importTable,
-  importView,
-  importViewShown,
-  putConfirmed,
-  viewWith
-} from "./Imports.atoms.ts"
-import { importAddress } from "./internal/route.ts"
 
 // The region and its atom share the exact state object. Keep its wire codec but preserve decoded identity in make.
 const HeldReviewState = ReviewState.pipe(
@@ -143,7 +138,7 @@ export const reviewLocal = perKey((_id: ImportId) => Atom.make(ReviewLocal.make(
 const viewOf: {
   (id: ImportId): (get: Atom.AtomContext) => O.Option<ImportView>
   (get: Atom.AtomContext, id: ImportId): O.Option<ImportView>
-} = dual(2, (get: Atom.AtomContext, id: ImportId): O.Option<ImportView> => AsyncResult.value(get(importView(id))))
+} = dual(2, (get: Atom.AtomContext, id: ImportId): O.Option<ImportView> => AsyncResult.value(get(importViewOf(id))))
 
 /** True when the two are the same object or hold the same values. */
 const sameValues: {
@@ -160,7 +155,7 @@ const sameValues: {
 export const reviewInput = perKey((id: ImportId) =>
   Atom.readable((get): O.Option<ReviewInput> => {
     const view = viewOf(get, id)
-    const table = AsyncResult.value(get(importTable(id)))
+    const table = AsyncResult.value(get(importTableOf(id)))
     if (O.isNone(view) || O.isNone(table)) return O.none()
     const held = O.flatten(get.self<O.Option<ReviewInput>>())
     const next: ReviewInput = {
@@ -415,7 +410,7 @@ const perform = (input: {
     // Off the review with no picture held (Save again pressed on another page, before the step had read the import),
     // nothing hands a view to the draft: it is read here, and handed over, so what waits is judged and sent on it.
     Ask: () => {
-      importView(id).askAgain(registry, registry.get(lastAnswered(id)))
+      importViewOf(id).askAgain(registry, registry.get(lastAnswered(id)))
       const now = registry.get(draftOf(id))
       if (now.onScreen || O.isSome(now.held)) return
       catalogRuntime().runFork(
@@ -470,7 +465,7 @@ const perform = (input: {
           // screen holds names of the import (its last change, and what a confirm would do): the server sends both to
           // the catalog's model, which refuses a confirm of anything else than the screen was shown.
           const commandId = ConfirmId.make(SecureRandom.uuidV4Unsafe())
-          const named = pressOf(O.flatMap(importView(id).peek(registry), (view) => view.press))
+          const named = pressOf(O.flatMap(importViewOf(id).peek(registry), (view) => view.press))
           // Its bounds are checked as the confirm is encoded, as before.
           const payload = ConfirmRequest.make(
             { commandId, seen: named.seen, shown: named.shown, revision, madeOn, ...delta },
@@ -513,7 +508,7 @@ const perform = (input: {
                         // whatever reads this screen holds. A stored item edited on Items changes no answer this screen
                         // waited on, so a read bounded by the last write it was answered would ask nothing, and the
                         // review would keep the item as it was.
-                        importView(id).askAgain(registry, O.none())
+                        importViewOf(id).askAgain(registry, O.none())
                         if (registry.getNodes().has(importReviewOf(id))) registry.refresh(importReviewOf(id))
                         return happened(
                           DraftEvent.cases.ConfirmMoved.make({
@@ -567,7 +562,7 @@ const keeping = ({ id, registry }: { readonly registry: AtomRegistry.AtomRegistr
     registry,
     id,
     waits: waiting(registry.get(draftOf(id))),
-    fileName: O.map(importView(id).peek(registry), (view) => view.fileName)
+    fileName: O.map(importViewOf(id).peek(registry), (view) => view.fileName)
   })
 
 /**
@@ -596,7 +591,7 @@ export const draftEvents = perKey((id: ImportId) =>
       registry.update(reviewLocal(id), (now) => ReviewLocal.make({ ...now, state: O.none() }))
       if (onScreen && !DraftEvent.guards.Opened(event)) {
         registry.set(draftEvents(id), DraftEvent.cases.Opened.make({ kept: keptWaiting({ registry, id }) }))
-        O.map(importView(id).peek(registry), (view) => registry.set(draftEvents(id), arrivedFrom(view, true)))
+        O.map(importViewOf(id).peek(registry), (view) => registry.set(draftEvents(id), arrivedFrom(view, true)))
       }
       // A confirm pressed on a screen that showed another member's decisions confirms nothing: the button said what
       // that screen showed, not what the import holds for the member signed in now. The screen is drawn again for them.
@@ -836,10 +831,10 @@ const followDraftIn = ({ id, modeled }: { readonly id: ImportId; readonly modele
         // The view held, given again while it is asked anew, is no answer: the machine is told so.
         registry.set(draftEvents(id), arrivedFrom(result.value, result.waiting))
       }
-      get.subscribe(importViewShown(id), hand, { immediate: true })
+      get.subscribe(importViewShownOf(id), hand, { immediate: true })
       // What the first view asked for may have answered while it was being handed over, before anything listened:
       // the view as it is now is handed over too.
-      const now = registry.get(importViewShown(id))
+      const now = registry.get(importViewShownOf(id))
       if (!O.exists(handed, (last) => last === now)) hand(now)
     }),
     0

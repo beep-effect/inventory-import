@@ -11,7 +11,7 @@ import * as O from "effect/Option"
 import { Change, changeConfidence, changeSource } from "@inventory/catalog-contract/Import/values/Change.value"
 import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 
-import { importWords } from "../internal/format.tsx"
+import { importWords } from "../Import/ImportWords.data.ts"
 import { importDecisionSourceWords } from "./ImportDecisions.data.ts"
 
 /** Who proposed the value: a rule, the model or a person. */

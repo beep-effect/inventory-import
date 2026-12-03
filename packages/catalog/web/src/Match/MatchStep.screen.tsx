@@ -31,30 +31,28 @@ import type { RecordColumn } from "@inventory/ui/components/data-table/data-tabl
 import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 
+import { importAddress } from "../Import/ImportAddress.rules.ts"
+import { notImportedColumn } from "../Import/ImportWords.rules.ts"
+import { followMatchReviewOf, importReviewOf } from "../Import/Imports.atoms.ts"
 import { useColumnMatch } from "./ColumnMatch.hook.ts"
 import { modelColumnMapping } from "./ColumnMatch.rules.ts"
-import { followMatchReviewOf, importReviewOf } from "./Imports.atoms.ts"
-import { notImportedColumn } from "./internal/format.tsx"
-import { importAddress } from "./internal/route.ts"
-
-const howWords = ColumnMatch.match({
-  heading: () => "By its heading",
-  person: () => "By a person",
-  none: () => "Not matched"
-})
+import { howWords } from "./MatchStep.data.ts"
 
 type Row = { readonly match: ColumnMatch }
+
+/** The file and import to draw, and whether the person may change their matches. */
+export type MatchStepProps = {
+  readonly view: ImportView
+  readonly table: StagedTable
+  readonly canImport: boolean
+}
 
 /**
  * Which file column fills which field, with three examples of each. The person changes a match with the select. The
  * review waits until every required field has a column: the button is off and the line under the title names the
  * fields left. A file none of whose columns matches a field is said to be likely the wrong file, with the way back.
  */
-export function MatchStep(props: {
-  readonly view: ImportView
-  readonly table: StagedTable
-  readonly canImport: boolean
-}) {
+export function MatchStep(props: MatchStepProps) {
   const { view, table } = props
   const { head, open, matching, match } = useColumnMatch({ id: view.id, table })
   const review = importReviewOf(view.id)
@@ -112,7 +110,17 @@ export function MatchStep(props: {
         </NativeSelect>
       )
     },
-    { id: "how", label: "Matched", width: 190, cell: ({ match: entry }) => howWords(entry) },
+    {
+      id: "how",
+      label: "Matched",
+      width: 190,
+      cell: ({ match: entry }) =>
+        ColumnMatch.match(entry, {
+          heading: () => howWords.heading,
+          person: () => howWords.person,
+          none: () => howWords.none
+        })
+    },
     {
       id: "examples",
       label: "Examples",
