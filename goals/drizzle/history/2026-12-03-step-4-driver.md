@@ -1,7 +1,7 @@
 ---
 type: History
 title: "Step 4: the driver, designed and probed"
-description: The design of step 4 of goals/drizzle (the Drizzle service in @beep/d1, the bridge into D1.batch, the date and bigint column types, the refused check as a named defect, the D1Test Drizzle layer, the tests), what four throwaway probes outside the tree showed on 2026-12-03 before any code was written, and what was then built, with the one part held for Benjamin.
+description: The design of step 4 of goals/drizzle (the Drizzle service in @beep/d1, the bridge into D1.batch, the date and bigint column types, the refused check as a named defect, the D1Test Drizzle layer, the tests), what four throwaway probes outside the tree showed on 2026-12-03 before any code was written, and what was then built, and the die built after Benjamin's answer.
 from: goals/drizzle
 ---
 
@@ -330,3 +330,40 @@ lives; the die law allows "an `Invariant` or another tagged error".
 2. Move `Invariant` to a foundation package both may import. A wider change outside this goal.
 3. Let `@beep/d1` fail with a typed error and have each host turn it into `Invariant`. Every store then repeats the
    same mapping.
+
+## The die, built after Benjamin's answer, 2026-12-03
+
+Benjamin answered by dialog: "D1CheckRefused in the driver (Recommended)"
+([decision](../../../explorations/ideal-architecture/decisions/2026-12-03-a-refused-check-dies-as-the-drivers-d1checkrefused.md),
+linked from [a refused check is a named defect](../../../explorations/ideal-architecture/decisions/2026-12-03-a-refused-check-is-a-named-defect.md)).
+Before it was built, `origin/main` (steps 2 and 3, #807 and #808) was merged into this branch: `bun.lock` taken from
+main and `bun install` run, the three documents keeping main's words for steps 2 and 3 and this branch's for step 4.
+
+- **`D1CheckRefused`** (`src/D1.errors.ts`, beside `D1BatchMismatch`): `{ table, check }`, `check` a `CheckName`, its
+  message "D1 refused a write by the check <check> on <table>", its `Encoded` namespace and its drift line. Its static
+  `orExecution` is what an SQL failure becomes: a die when `refusedCheck` reads one of our names, otherwise the
+  `D1Error` at `execute` it always was.
+- **`D1.run` and `D1.batch`** catch the SQL failure with it instead of mapping it to `D1Error.atExecution`. A batch
+  refused by a named check wrote nothing before and writes nothing now; only what reaches the caller changed.
+  `Drizzle.query` is unchanged: a read refuses no check.
+- **Tests.** Fast (`test/Drizzle.test.ts`): a named check dies with the defect and fails with nothing, its message
+  and encoded form; an unnamed check, a name of another form, `UNIQUE`, `NOT NULL`, `FOREIGN KEY` and an outage each
+  stay a `D1Error` at `execute`. Slow on local workerd (`test/Drizzle.slow.test.ts`): a Drizzle-built and a
+  hand-written statement each refused in a batch by `checked_body_nonempty`, and each refused alone through `D1.run`
+  by the type guard `checked_count_count`, die with `D1CheckRefused` (the Exit's Cause holds that defect and no
+  failure), none of their rows lands, and neither bound value is in `Cause.pretty`; an unnamed check, a primary key
+  and a `NOT NULL` column stay a `D1Error`. `apps/model/test/Database.slow.test.ts` keeps its rollback proof with a
+  primary key (a `D1Error`) and sees a batch refused by `note_body_nonempty` die with the defect, writing neither row.
+- **Who relied on the old failure.** Only tests: the two named checks in the repository are the fixtures
+  `checked_*` (`packages/drivers/d1`) and `note_body_nonempty` (`apps/model`), and both tests now expect the die. No
+  product migration names a check: every check of 0001 to 0014 (0008's item checks among them) is unnamed, and none
+  begins with a text of the `<table>_<column>_<rule>` form, so D1's message for each still reads as no name and each
+  stays a `D1Error`. `apps/inventory/test/server/ItemChecks.slow.test.ts` writes through the raw `SqlClient`, not
+  `D1.run`, and is unchanged. No product code catches a refused check.
+- **Not checked:** the message's text on a deployed D1; the messy sample through Confirm (no code the app runs
+  reaches a named check).
+- **Checks run:** the full `bun run check` (`bun.lock` changed), 214 of 214 tasks; a first run under load timed out
+  five hook tests of `@beep/repo-cli` at 30 s, which passed alone (2142 of 2142) and in the second full run, and
+  flagged three test lines that narrowed an `Exit` by hand, rewritten with `Effect.sandbox`. `@beep/d1` fast (75) and
+  slow (22), `apps/model` fast (108) and slow (18), the app's `ItemChecks`, `ItemRowStore` and `HeldItems` slow tests
+  (13), and `bun run docs:check`: all pass.

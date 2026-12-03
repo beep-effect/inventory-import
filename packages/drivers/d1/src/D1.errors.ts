@@ -1,15 +1,19 @@
 /**
  * The one error a D1 statement fails with: its request could not be encoded, the SQL failed, or its rows did not
- * decode.
+ * decode. And the defects a statement dies with: a batch answered for the wrong number of statements, a write refused
+ * by one of our named checks.
  *
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { CheckName, refusedCheck } from "./D1Check.schema.ts"
 import { $D1Id } from "./internal/identity.ts"
 
 const $I = $D1Id.create("D1Error")
@@ -138,6 +142,55 @@ export declare namespace D1BatchMismatch {
     readonly _tag: "D1BatchMismatch"
     readonly statements: number
     readonly answers: number
+  }
+}
+
+/**
+ * A write D1 refused by one of our named checks (`<table>_<column>_<rule>`, TB-10). Every write is encoded by its
+ * schema first, and a check is never stricter than its schema, so a refusal means the two disagree: right code rules
+ * it out, and the statement dies with this defect, never a failure a caller handles. Its batch wrote nothing. It keeps
+ * the table and the check's name, never a bound value and never the rest of D1's message. An unnamed check, a
+ * `UNIQUE`, `NOT NULL` or `FOREIGN KEY` failure stays a `D1Error` at `execute`.
+ *
+ * @category errors
+ */
+export class D1CheckRefused extends S.TaggedError<D1CheckRefused, { readonly brand: unique symbol }>(
+  $I`D1CheckRefused`
+)(
+  "D1CheckRefused",
+  {
+    table: S.String.pipe(S.annotateKey({ description: "The table whose check refused the write, as stored" })),
+    check: CheckName.pipe(S.annotateKey({ description: "The refused check's name, <table>_<column>_<rule>" }))
+  },
+  $I.annoteError<D1CheckRefused>("D1CheckRefused", {
+    description: "D1 refused a write by one of our named checks"
+  })
+) {
+  /**
+   * What an SQL failure becomes: a death by `D1CheckRefused` when D1's message names one of our checks, otherwise the
+   * `D1Error` at `execute` it always was.
+   */
+  static readonly orExecution = (failure: unknown): Effect.Effect<never, D1Error> =>
+    O.match(refusedCheck(failure), {
+      onNone: () => Effect.fail(D1Error.atExecution(failure)),
+      onSome: (check) => Effect.die(D1CheckRefused.make({ table: check.table, check }))
+    })
+
+  override get message(): string {
+    return `D1 refused a write by the check ${this.check.table}_${this.check.column}_${this.check.rule} on ${this.table}`
+  }
+}
+
+/**
+ * `D1CheckRefused` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace D1CheckRefused {
+  export interface Encoded {
+    readonly _tag: "D1CheckRefused"
+    readonly table: string
+    readonly check: CheckName.Encoded
   }
 }
 

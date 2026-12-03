@@ -1,7 +1,8 @@
 /**
  * What holds without a database: building the Drizzle layer reads nothing of its client (the model Worker's client
  * is opened once per execution), the reader of a refused check names only a check of our form and keeps nothing else
- * of D1's message, and a `Date` given to a `date` column is written as the ISO text the column stores.
+ * of D1's message, a check of our form makes the driver die with `D1CheckRefused` while every other SQL failure stays
+ * a `D1Error`, and a `Date` given to a `date` column is written as the ISO text the column stores.
  *
  * @packageDocumentation
  */
@@ -16,13 +17,14 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as Statement from "effect/sql/Statement"
 
 import { inArray, sql } from "drizzle-orm"
 
 import { CheckParts, refusedCheck } from "@beep/d1/D1Check"
-import { D1Error, D1TooManyValues, DrizzleAnswerRefused } from "@beep/d1/D1Error"
+import { D1CheckRefused, D1Error, D1TooManyValues, DrizzleAnswerRefused } from "@beep/d1/D1Error"
 import type { DrizzleBuilders, DrizzleBuilt, DrizzleReads, DrizzleShape } from "@beep/d1/Drizzle"
 import { Drizzle } from "@beep/d1/Drizzle"
 
@@ -32,13 +34,21 @@ import { checked } from "./fixtures/Checked.ts"
 const refusedBy = (name: string): string =>
   `D1_ERROR: CHECK constraint failed: ${name}: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_CHECK)`
 
+/** A failure as effect-d1 hands one to the driver: a `SqlError`, its `reason`, and the error D1 threw. */
+const asSqlError = (message: string) => ({
+  message: "Failed to execute batch",
+  reason: { operation: "execute", cause: { message } }
+})
+
 /** A failure as the driver holds one: `D1Error`, then `SqlError`, its `reason`, and the error D1 threw. */
 const asD1Error = (message: string): D1Error =>
-  D1Error.make({
-    stage: "execute",
-    statement: 0,
-    cause: { message: "Failed to execute batch", reason: { operation: "execute", cause: { message } } }
-  })
+  D1Error.make({ stage: "execute", statement: 0, cause: asSqlError(message) })
+
+/** The defects and the failures a Cause holds, in order. */
+const reasonsOf = <E>(cause: Cause.Cause<E>) => ({
+  defects: A.map(A.filter(cause.reasons, Cause.isDieReason), (reason) => reason.defect),
+  failures: A.map(A.filter(cause.reasons, Cause.isFailReason), (reason) => reason.error)
+})
 
 /** A D1Client that counts every read of it and answers none: `Object.create(null)` has no members of its own. */
 const countingClient = (reads: MutableHashSet.MutableHashSet<string | symbol>) =>
@@ -155,6 +165,41 @@ describe("Drizzle without a database", () => {
   ])("names no check for %s", (_case, message) => {
     expect(refusedCheck(asD1Error(message))).toEqual(O.none())
   })
+
+  it.effect(
+    "dies with D1CheckRefused naming the table and the check when D1 names one of ours, and keeps nothing else",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const cause = yield* D1CheckRefused.orExecution(asSqlError(refusedBy("item_quantityOnHand_count"))).pipe(
+        Effect.sandbox,
+        Effect.flip
+      )
+      const refused = D1CheckRefused.make({
+        table: "item",
+        check: CheckParts.make({ table: "item", column: "quantityOnHand", rule: "count" })
+      })
+      expect(reasonsOf(cause)).toEqual({ defects: [refused], failures: [] })
+      expect(refused.message).toBe("D1 refused a write by the check item_quantityOnHand_count on item")
+      const encoded = yield* S.encodeEffect(D1CheckRefused)(refused)
+      expect(encoded.check).toBe("item_quantityOnHand_count")
+      expect(encoded.table).toBe("item")
+    })
+  )
+
+  it.effect.each<readonly [string, string]>([
+    ["an unnamed check", refusedBy('length("id") < 40')],
+    ["a name of another form", refusedBy("item_uom_known_check")],
+    ["a primary key", "D1_ERROR: UNIQUE constraint failed: note.id: SQLITE_CONSTRAINT"],
+    ["a NOT NULL column", "D1_ERROR: NOT NULL constraint failed: note.body: SQLITE_CONSTRAINT"],
+    ["a foreign key", "D1_ERROR: FOREIGN KEY constraint failed: SQLITE_CONSTRAINT"],
+    ["an outage", "D1_ERROR: Network connection lost."]
+  ])(
+    "stays a D1Error at execute for %s",
+    Effect.fnUntraced(function* ([, message]): Effect.fn.Return<void> {
+      const failure = asSqlError(message)
+      const cause = yield* D1CheckRefused.orExecution(failure).pipe(Effect.sandbox, Effect.flip)
+      expect(reasonsOf(cause)).toEqual({ defects: [], failures: [D1Error.atExecution(failure)] })
+    })
+  )
 
   it("reads a check from a Cause, as effect-d1's EffectDrizzleQueryError holds one", () => {
     const failure = {

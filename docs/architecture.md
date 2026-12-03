@@ -151,7 +151,8 @@ two drivers, the hosts, the app's `src/server/`, `cli/` and `drizzle.config.ts`,
 `apps/model/`), importing no host and only `@beep/better-auth/Client` and `/ClientSchema` of the two drivers
 (`bun run beep laws boundaries`). The driver is there too (step 4): `@beep/d1/Drizzle` over the `D1Client` both Workers
 provide, its bridge that runs a write Drizzle built as a statement of `D1.batch`, `@beep/d1/D1Check`'s reader of a
-refused check's name, and `@beep/d1/DrizzleColumn`'s `date` and `bigint` column types. No table file exists yet, and
+refused check's name with `D1.run` and `D1.batch` dying by it as `D1CheckRefused`, and `@beep/d1/DrizzleColumn`'s
+`date` and `bigint` column types. No table file exists yet, and
 no store uses the driver's Drizzle half.
 
 ## 2. One row through the import

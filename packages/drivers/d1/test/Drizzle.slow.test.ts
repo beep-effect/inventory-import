@@ -1,7 +1,9 @@
 /**
  * The Drizzle service on a real D1 (local workerd): a write built with Drizzle runs as a statement of our own batch,
  * beside a hand-written one, and the two land together or not at all; a read built with Drizzle decodes through the
- * row schema; a refused check names itself in D1's message, which `refusedCheck` reads without any bound value; a
+ * row schema; a write refused by a named check dies with `D1CheckRefused` naming the table and the check, from
+ * `D1.run` and `D1.batch` alike, and nothing of its batch lands and no bound value is kept, while an unnamed check, a
+ * primary key and a NOT NULL column stay a `D1Error`; a
  * builder that throws sends nothing; a RETURNING answers columns under their stored names and an alias is refused
  * before anything is sent; more than 100 bound values are refused before sending, as workerd refuses them; and Better Auth's `date` and `bigint` columns store what its row schema encodes.
  *
@@ -26,7 +28,7 @@ import { drizzle } from "drizzle-orm/d1"
 
 import { D1, D1Binding, NoRows } from "@beep/d1/D1"
 import { CheckParts, refusedCheck } from "@beep/d1/D1Check"
-import { D1Error, D1TooManyValues, DrizzleAnswerRefused } from "@beep/d1/D1Error"
+import { D1CheckRefused, D1Error, D1TooManyValues, DrizzleAnswerRefused } from "@beep/d1/D1Error"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import { Drizzle } from "@beep/d1/Drizzle"
 
@@ -75,8 +77,19 @@ const statements = Effect.gen(function* () {
 /** A row whose text and count the table accepts. */
 const accepted = (id: string): CheckedInput => CheckedInput.make({ id, body: "a note", count: 0 })
 
-/** The parts of a check's name, as `refusedCheck` answers them. */
-const named = (parts: CheckParts.Encoded): O.Option<CheckParts> => O.some(CheckParts.make(parts))
+/** The defect a write refused by the check `name` of `checked` dies with. */
+const refusedBy = (parts: Omit<CheckParts.Encoded, "table">): D1CheckRefused =>
+  D1CheckRefused.make({ table: "checked", check: CheckParts.make({ table: "checked", ...parts }) })
+
+/** What an Effect that must not succeed ended with: its Cause. A success fails the test with what it answered. */
+const causeOf = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<Cause.Cause<E>, A, R> =>
+  effect.pipe(Effect.sandbox, Effect.flip)
+
+/** The defects and the failures a Cause holds, in order. */
+const reasonsOf = <E>(cause: Cause.Cause<E>) => ({
+  defects: A.map(A.filter(cause.reasons, Cause.isDieReason), (reason) => reason.defect),
+  failures: A.map(A.filter(cause.reasons, Cause.isFailReason), (reason) => reason.error)
+})
 
 /** A value no message may carry: what a test binds to the column a check refuses. */
 const secret = "secret-value-7731"
@@ -129,19 +142,18 @@ layer(Database)("Drizzle on D1", (it) => {
       const second = yield* d1.batch([built(accepted("apart-one")), byHand(accepted("apart-taken"))]).pipe(Effect.flip)
       assertTrue(S.is(D1Error)(second))
       expect(second).toMatchObject({ stage: "execute" })
-      // The Drizzle-built statement fails on a check, after the hand-written one.
-      const first = yield* d1
-        .batch([byHand(accepted("apart-two")), built(CheckedInput.make({ id: "apart-three", body: "", count: 0 }))])
-        .pipe(Effect.flip)
-      assertTrue(S.is(D1Error)(first))
-      expect(first).toMatchObject({ stage: "execute" })
+      // The Drizzle-built statement is refused by a named check, after the hand-written one: the batch dies.
+      const first = yield* causeOf(
+        d1.batch([byHand(accepted("apart-two")), built(CheckedInput.make({ id: "apart-three", body: "", count: 0 }))])
+      )
+      expect(reasonsOf(first)).toEqual({ defects: [refusedBy({ column: "body", rule: "nonempty" })], failures: [] })
       const rows = yield* read("apart-")
       expect(A.map(rows, (row) => row.id)).toEqual(["apart-taken"])
     })
   )
 
   it.effect(
-    "reads the name of a refused check from D1's message, in a batch and alone, and no bound value",
+    "dies with D1CheckRefused naming the table and the check, from D1.run and D1.batch, Drizzle-built and hand-written, with no bound value",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       D1Error | S.SchemaError | SqlError.SqlError | NoRows | readonly [NoRows, NoRows],
@@ -149,33 +161,44 @@ layer(Database)("Drizzle on D1", (it) => {
     > {
       const d1 = yield* D1
       const { built, byHand, read } = yield* statements
-      const inBatch = yield* d1
-        .batch([byHand(accepted("named-one")), built(CheckedInput.make({ id: secret, body: "", count: 0 }))])
-        .pipe(Effect.flip)
-      expect(inBatch).toMatchObject({ stage: "execute" })
-      expect(refusedCheck(inBatch)).toEqual(named({ table: "checked", column: "body", rule: "nonempty" }))
-      expect(Cause.pretty(Cause.fail(inBatch))).not.toContain(secret)
-      const alone = yield* d1
-        .run(built(CheckedInput.make({ id: "named-two", body: secret, count: 2.5 })))
-        .pipe(Effect.flip)
-      expect(alone).toMatchObject({ stage: "execute" })
+      const empty = (id: string): CheckedInput => CheckedInput.make({ id, body: "", count: 0 })
       // The type guard: 2.5 is a number, and not an integer.
-      expect(refusedCheck(alone)).toEqual(named({ table: "checked", column: "count", rule: "count" }))
-      expect(Cause.pretty(Cause.fail(alone))).not.toContain(secret)
-      expect(Cause.pretty(Cause.fail(alone))).not.toContain("2.5")
+      const fraction = (id: string): CheckedInput => CheckedInput.make({ id, body: secret, count: 2.5 })
+      // A Drizzle-built and a hand-written statement refused in a batch, then each alone.
+      const causes = yield* Effect.all(
+        [
+          causeOf(d1.batch([byHand(accepted("named-one")), built(empty(secret))])),
+          causeOf(d1.batch([built(accepted("named-two")), byHand(empty(secret))])),
+          causeOf(d1.run(built(fraction("named-three")))),
+          causeOf(d1.run(byHand(fraction("named-four"))))
+        ],
+        { concurrency: 1 }
+      )
+      const checks = [
+        refusedBy({ column: "body", rule: "nonempty" }),
+        refusedBy({ column: "body", rule: "nonempty" }),
+        refusedBy({ column: "count", rule: "count" }),
+        refusedBy({ column: "count", rule: "count" })
+      ]
+      expect(A.map(causes, reasonsOf)).toEqual(A.map(checks, (check) => ({ defects: [check], failures: [] })))
+      A.forEach(causes, (cause) => {
+        expect(Cause.pretty(cause)).not.toContain(secret)
+        expect(Cause.pretty(cause)).not.toContain("2.5")
+      })
       const left = yield* read("named-")
       expect(left).toEqual([])
     })
   )
 
   it.effect(
-    "names no check for an unnamed one or a primary key: those stay a D1Error at execute",
+    "names no check for an unnamed one, a primary key or a NOT NULL column: those stay a D1Error at execute",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      D1Error | S.SchemaError | SqlError.SqlError | NoRows,
+      D1Error | S.SchemaError | SqlError.SqlError | NoRows | readonly [NoRows, NoRows],
       D1 | Drizzle | SqlClient.SqlClient
     > {
       const d1 = yield* D1
+      const sql = yield* SqlClient.SqlClient
       const { built, read } = yield* statements
       const unnamed = yield* d1.run(built(accepted(`unnamed-${Str.repeat(40)("x")}`))).pipe(Effect.flip)
       expect(unnamed).toMatchObject({ stage: "execute" })
@@ -185,6 +208,14 @@ layer(Database)("Drizzle on D1", (it) => {
       const key = yield* d1.run(built(accepted("unnamed-key"))).pipe(Effect.flip)
       expect(Cause.pretty(Cause.fail(key))).toContain("UNIQUE constraint failed")
       expect(refusedCheck(key)).toEqual(O.none())
+      const noBody = D1.statement({
+        Request: S.String,
+        Result: NoRows,
+        execute: (id) => sql`INSERT INTO checked (id, body) VALUES (${id}, NULL)`
+      })
+      const missing = yield* d1.batch([built(accepted("unnamed-first")), noBody("unnamed-null")]).pipe(Effect.flip)
+      expect(missing).toMatchObject({ stage: "execute" })
+      expect(Cause.pretty(Cause.fail(missing))).toContain("NOT NULL constraint failed")
       const kept = yield* read("unnamed-")
       expect(A.map(kept, (row) => row.id)).toEqual(["unnamed-key"])
     })

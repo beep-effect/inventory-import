@@ -3,27 +3,27 @@
  * `SQL.D1Layer`, given a bare Effect of the test's binding as a Worker would give it the bound database. What it holds:
  * a statement passes its Schemas both ways, and a batch whose second statement fails writes neither row, so a port
  * written against `D1` keeps its batch all or none on this Worker too. `Drizzle` (`@beep/d1/Drizzle`) sits on the same
- * deferred client unchanged: it builds inside an execution beside a hand-written write, and the check
- * a refused batch broke is named in what reaches us. Each run is in a scope of its own, as each event of a Worker is:
- * the client opens once per execution and is never reached outside one.
+ * deferred client unchanged: it builds inside an execution beside a hand-written write. A batch refused by a named
+ * check dies with `D1CheckRefused` naming the table and the check, writing nothing. Each run is in a scope of its own,
+ * as each event of a Worker is: the client opens once per execution and is never reached outside one.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { D1, D1Binding, NoRows } from "@beep/d1/D1"
-import { CheckParts, refusedCheck } from "@beep/d1/D1Check"
-import { D1Error } from "@beep/d1/D1Error"
+import { CheckParts } from "@beep/d1/D1Check"
+import { D1CheckRefused, D1Error } from "@beep/d1/D1Error"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import { Drizzle } from "@beep/d1/Drizzle"
 
@@ -85,7 +85,7 @@ describe("the model Worker's D1 client", () => {
     )
 
     it.effect(
-      "writes neither row of a batch whose second statement fails",
+      "writes neither row of a batch whose second statement fails, and dies naming a check that refused it",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         D1Error | S.SchemaError | SqlError.SqlError | readonly [readonly [], readonly []],
@@ -94,20 +94,27 @@ describe("the model Worker's D1 client", () => {
         const d1 = yield* D1
         const { insert, all } = yield* statements
         const before = yield* all(undefined)
+        const second = Note.make({ id: NoteId.make("two"), body: "Second", writtenAt })
+        // The second statement breaks the primary key: a D1Error at execute.
         const failed = yield* d1
-          .batch([
-            insert(Note.make({ id: NoteId.make("two"), body: "Second", writtenAt })),
-            insert(Note.make({ id: NoteId.make("three"), body: "", writtenAt }))
-          ])
+          .batch([insert(second), insert(Note.make({ id: NoteId.make("one"), body: "Again", writtenAt }))])
           .pipe(Effect.flip)
         expect(failed.stage).toBe("execute")
-        expect(Cause.pretty(Cause.fail(failed.cause))).toContain("note_body_nonempty")
-        expect(refusedCheck(failed)).toEqual(
-          O.some(CheckParts.make({ table: "note", column: "body", rule: "nonempty" }))
-        )
-        const after = yield* all(undefined)
-        expect(after).toEqual(before)
-        const second = Note.make({ id: NoteId.make("two"), body: "Second", writtenAt })
+        const afterKey = yield* all(undefined)
+        expect(afterKey).toEqual(before)
+        // The second statement is refused by the named check note_body_nonempty: the batch dies naming it.
+        const refused = yield* d1
+          .batch([insert(second), insert(Note.make({ id: NoteId.make("three"), body: "", writtenAt }))])
+          .pipe(Effect.sandbox, Effect.flip)
+        expect(A.map(A.filter(refused.reasons, Cause.isDieReason), (reason) => reason.defect)).toEqual([
+          D1CheckRefused.make({
+            table: "note",
+            check: CheckParts.make({ table: "note", column: "body", rule: "nonempty" })
+          })
+        ])
+        expect(A.filter(refused.reasons, Cause.isFailReason)).toEqual([])
+        const afterCheck = yield* all(undefined)
+        expect(afterCheck).toEqual(before)
         const third = Note.make({ id: NoteId.make("three"), body: "Third", writtenAt })
         yield* d1.batch([insert(second), insert(third)])
         const written = yield* all(undefined)

@@ -15,7 +15,7 @@ My rules, 2026-12-03. The work is [goals/drizzle](../../goals/drizzle/PLAN.md); 
 Drizzle in its place are built (TB-2 to TB-4), the fourteen migrations are re-housed into drizzle-kit's folders and
 `db migrate` makes a local ledger name each both by its folder and by its flat file (TB-13, step 2), and the driver is
 built (step 4): `@beep/d1` depends on Drizzle and holds the `Drizzle` service with its bridge into `D1.batch`
-(TB-15), the reader of a refused check's name (TB-16, the reader only), and the `date` and `bigint` column types
+(TB-15), the reader of a refused check's name and the driver's death by it (TB-16), and the `date` and `bigint` column types
 (TB-17). Nothing else is: no `*.table.ts` exists, no store queries through Drizzle, and Better Auth still runs on its
 Kysely dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
@@ -274,21 +274,28 @@ before Drizzle.
 ### TB-16. A refused check is a named defect
 
 Every write is decoded by its schema first, and a check is never stricter than its schema, so a refusal means the
-two layers disagree. The driver reads the check's name from D1's message and dies with an `Invariant` naming the
-table and the check; the person sees the "on our side" sentence with a reference ([Errors](errors.md)). No row
-content is shown or logged, and drizzle's `paramsInErrors` stays off
-([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-refused-check-is-a-named-defect.md)).
+two layers disagree. The driver reads the check's name from D1's message and dies with its own defect,
+`D1CheckRefused { table, check }`, naming the table and the check; the person sees the "on our side" sentence with a
+reference ([Errors](errors.md)). An unnamed check, a `UNIQUE`, `NOT NULL` or `FOREIGN KEY` failure stays a `D1Error`
+at `execute`. No row content is shown or logged, and drizzle's `paramsInErrors` stays off
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-refused-check-is-a-named-defect.md); the
+defect is the driver's, not an `Invariant`, which `@beep/d1` may not import:
+[decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-refused-check-dies-as-the-drivers-d1checkrefused.md)).
 
-Check: built in part, in step 4. `refusedCheck` (`@beep/d1/D1Check`) reads the name from D1's message
+Check: built in step 4. `refusedCheck` (`@beep/d1/D1Check`) reads the name from D1's message
 (`CHECK constraint failed: <name>: SQLITE_CONSTRAINT …`), following a `D1Error`, a `SqlError`'s `reason` or a `Cause`
 down to it, and keeps only a name that decodes as a `CheckName` (TB-10's form); an unnamed check, a `UNIQUE` or a
-`FOREIGN KEY` failure names none. `packages/drivers/d1/test/Drizzle.slow.test.ts` reads `checked_body_nonempty` from a
-refused batch and the type guard `checked_count_count` from a refused `D1.run`, with neither bound value in
-`Cause.pretty`; `test/Drizzle.test.ts` reads each message form; `apps/model/test/Database.slow.test.ts` reads
-`note_body_nonempty` on the model Worker. Not built: the driver does not die yet. The decision names an `Invariant`,
-which lives in `@inventory/kernel`, a package `@beep/d1` may not import; which defect it dies with is Benjamin's
-question (goals/drizzle, step 4's history), so a refused check is still a `D1Error` at `execute` today. Not checked:
-the message's text on a deployed D1.
+`FOREIGN KEY` failure names none. `D1.run` and `D1.batch` read every SQL failure through it
+(`D1CheckRefused.orExecution`): a named check dies with `D1CheckRefused`, anything else is the `D1Error` it was.
+`packages/drivers/d1/test/Drizzle.slow.test.ts`, on local workerd: a Drizzle-built and a hand-written statement each
+refused by `checked_body_nonempty` in a batch, and each refused by the type guard `checked_count_count` through
+`D1.run`, die with `D1CheckRefused` and fail with nothing; no row of the four lands, and no bound value is in
+`Cause.pretty`; an unnamed check, a primary key and a `NOT NULL` column stay a `D1Error` at `execute`.
+`test/Drizzle.test.ts` reads each message form and holds the die and the `D1Error` for each (a `FOREIGN KEY` among
+them), the defect's message and its encoded form; `apps/model/test/Database.slow.test.ts` sees the model Worker's
+batch refused by `note_body_nonempty` die with it, writing neither row. No product migration names a check yet (all
+are unnamed until step 12), so no product write changes its failure. Not checked: the message's text on a deployed
+D1.
 
 ### TB-17. Better Auth's tables are ours, and it reaches them through its Drizzle adapter
 
