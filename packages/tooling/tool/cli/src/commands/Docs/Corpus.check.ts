@@ -120,14 +120,15 @@ const fail = (text: string): Line => err(`docs:check FAIL  ${text}`)
 export const corpusSentence: (finding: CorpusFinding) => Line = CorpusFinding.match({
   NoMapping: ({ file, line, reason }) =>
     fail(
-      `${file}:${line}, the frontmatter is no YAML mapping: ${reason}.\n` +
+      `${file}:${line}, the frontmatter is no YAML mapping of text keys: ${reason}.\n` +
         "    Between its two --- lines a document's frontmatter is a YAML mapping, one `key: value` a line: quote a\n" +
         '    value that holds ": " or opens with a sign YAML reads, such as [, { or # (goals/documents-graph, step 2).'
     ),
   Missing: ({ file, line, written }) =>
     fail(
-      `${file}:${line} links to ${written}, where nothing is. Point the link at the file where it is now, from the\n` +
-        "    document's own folder, or take it out (goals/documents-graph, step 2)."
+      `${file}:${line} links to ${written}, where git holds nothing (a file it ignores is nothing, as on CI). Point\n` +
+        "    the link at the file where it is now, from the document's own folder, or take it out\n" +
+        "    (goals/documents-graph, step 2)."
     ),
   Unread: ({ file, reason }) =>
     out(`docs:check  ${file} could not be read, so its frontmatter and links were not checked: ${reason}`),

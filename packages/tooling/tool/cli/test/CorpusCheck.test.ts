@@ -3,7 +3,7 @@
  * cannot read, one that is one value, a list or empty, and a body link to a path where nothing is), each built so the
  * check would pass it if the refusal were missing, and one for what must still pass (no frontmatter block, a link in a
  * code span and in a fence, a link to a folder, an anchor, an external link). The corpus is what git would commit: a
- * new document is held before it is added, and an ignored one is not read.
+ * new document is held before it is added, an ignored one is not read, and a link to an ignored file is refused.
  *
  * @packageDocumentation
  */
@@ -51,21 +51,22 @@ const checked = (input: {
 const said = (report: Report): ReadonlyArray<string> =>
   A.map(printed(report), (line) =>
     Str.replace(
-      /^(err: docs:check FAIL {2}\S+, the frontmatter is no YAML mapping: )(?!not a mapping: )[^\n]+\./,
+      /^(err: docs:check FAIL {2}\S+, the frontmatter is no YAML mapping of text keys: )(?!not a mapping: |the key on)[^\n]+\./,
       "$1<the parser's reason>."
     )(line)
   )
 
 /** The refusal of a frontmatter block, as printed. */
 const noMapping = ({ at, reason }: { readonly at: string; readonly reason: string }): string =>
-  `err: docs:check FAIL  ${at}, the frontmatter is no YAML mapping: ${reason}.\n` +
+  `err: docs:check FAIL  ${at}, the frontmatter is no YAML mapping of text keys: ${reason}.\n` +
   "    Between its two --- lines a document's frontmatter is a YAML mapping, one `key: value` a line: quote a\n" +
   '    value that holds ": " or opens with a sign YAML reads, such as [, { or # (goals/documents-graph, step 2).'
 
 /** The refusal of a link, as printed. */
 const missing = ({ at, written }: { readonly at: string; readonly written: string }): string =>
-  `err: docs:check FAIL  ${at} links to ${written}, where nothing is. Point the link at the file where it is now, from the\n` +
-  "    document's own folder, or take it out (goals/documents-graph, step 2)."
+  `err: docs:check FAIL  ${at} links to ${written}, where git holds nothing (a file it ignores is nothing, as on CI). Point\n` +
+  "    the link at the file where it is now, from the document's own folder, or take it out\n" +
+  "    (goals/documents-graph, step 2)."
 
 describe("docs check, the corpus", () => {
   it.effect(
@@ -159,6 +160,44 @@ describe("docs check, the corpus", () => {
       })
       expect(report.failed).toBe(true)
       expect(said(report)).toEqual([missing({ at: "docs/new.md:5", written: "gone.md" })])
+    })
+  )
+
+  it.effect(
+    "refuses a link to a file git ignores though it is on disk, as CI would, in words true on both machines",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | PlatformError> {
+      const report = yield* checked({
+        tree: {
+          ...whole,
+          ".gitignore": "ignored.md\n",
+          "docs/link.md": "---\ntype: Note\n---\n\n[ign](../ignored.md)\n"
+        },
+        then: Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* repo.write(repo.join(repo.root, "ignored.md"), "Here on this machine only.\n")
+        })
+      })
+      expect(report.failed).toBe(true)
+      expect(said(report)).toEqual([missing({ at: "docs/link.md:5", written: "../ignored.md" })])
+    })
+  )
+
+  it.effect(
+    "refuses a mapping with a key that is not text, saying so, and a Markdown link inside an HTML block, as the law says",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | PlatformError> {
+      const report = yield* checked({
+        tree: {
+          ...whole,
+          "docs/key.md": "---\n? [a, b]\n: c\n---\n",
+          "docs/html.md": '---\ntype: Note\n---\n\n<div>\n[inside](gone.md)\n</div>\n\n<a href="gone.md">tag</a>\n'
+        },
+        then: Effect.void
+      })
+      expect(report.failed).toBe(true)
+      expect(said(report)).toEqual([
+        noMapping({ at: "docs/key.md:2", reason: "the key on this line is a list, not text" }),
+        missing({ at: "docs/html.md:6", written: "gone.md" })
+      ])
     })
   )
 
