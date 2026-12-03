@@ -15,6 +15,7 @@ import { clipped } from "../src/internal/importRows.ts"
 import { cutByHand } from "./support/clipping.ts"
 
 // Text of one-unit and two-unit characters, so a cut often falls inside a pair of surrogates.
+// literal-case: exact Unicode characters exercise clipping at UTF-16 boundaries
 const Text = S.Array(S.Literals(["a", "é", " ", "😀", "𝟘"])).check(S.isMaxLength(30))
 const Max = S.Int.check(S.isBetween({ minimum: 2, maximum: 40 }))
 

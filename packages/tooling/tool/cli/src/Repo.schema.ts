@@ -30,6 +30,7 @@ export const scratchpadFolder = "scratchpad"
  *
  * @category schemas
  */
+// literal-case: the beep.family words people write in each package.json
 export const Family = LiteralKit(["context", "drivers", "foundation", "tooling", "ui-system"]).pipe(
   $I.annoteSchema("Family", {
     description: "A family the command makes packages of: a context's layer, a driver, a foundation library, a tool"
@@ -48,6 +49,7 @@ export declare namespace Family {
  *
  * @category schemas
  */
+// literal-case: the beep.family words people write in each package.json
 export const Singleton = LiteralKit(["kernel", "infra", "ontology", "web-kit"]).pipe(
   $I.annoteSchema("Singleton", { description: "A family with one package, which the command makes none of" })
 )
@@ -64,6 +66,7 @@ export declare namespace Singleton {
  *
  * @category schemas
  */
+// literal-case: typed on the command line (`create-package --family`) and written to package.json beep.family
 export const FamilyName = LiteralKit([
   "context",
   "drivers",
@@ -88,6 +91,7 @@ export declare namespace FamilyName {
  *
  * @category schemas
  */
+// literal-case: the beep.layer words people write in each package.json, the context folder names too
 export const ContextLayer = LiteralKit(["contract", "domain", "host", "web"]).pipe(
   $I.annoteSchema("ContextLayer", { description: "A layer of a context: contract, domain, host or web" })
 )
@@ -104,6 +108,7 @@ export declare namespace ContextLayer {
  *
  * @category schemas
  */
+// literal-case: the beep.layer words people write in each package.json
 export const UiSystemLayer = LiteralKit(["review", "library"]).pipe(
   $I.annoteSchema("UiSystemLayer", { description: "A layer of a ui-system package: review or library" })
 )

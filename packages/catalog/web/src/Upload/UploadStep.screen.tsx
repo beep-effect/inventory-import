@@ -110,7 +110,7 @@ export function UploadStep(props: UploadStepProps) {
           Cancelled: () => clear(),
           Refused: () => clear(),
           Failed: ({ step }) => {
-            if (UploadState.UploadFailureStep.is.read(step)) clear()
+            if (UploadState.UploadFailureStep.is.Read(step)) clear()
           },
           // Kept: after the reload, Continue reads it again from this browser.
           Outdated: () => {}
@@ -371,7 +371,7 @@ export function UploadStep(props: UploadStepProps) {
               onSome: (message) => (
                 <Alert variant="destructive">
                   <AlertTitle>
-                    {O.exists(failed, (failure) => UploadState.UploadFailureStep.is.save(failure.step))
+                    {O.exists(failed, (failure) => UploadState.UploadFailureStep.is.Save(failure.step))
                       ? "The file was not saved"
                       : "The file was not read"}
                   </AlertTitle>

@@ -80,7 +80,7 @@ export const stagedTableOf = <H extends string>(input: {
   const blank = R.fromEntries(A.map(input.headings, (heading) => [heading, emptyText] as const))
   return StagedTable.make({
     fileName: input.fileName,
-    kind: "csv",
+    kind: "Csv",
     sheet: O.none(),
     headerRowNumber: 1,
     columns: A.map(input.headings, (label, index) => StagedColumn.make({ index, letter: columnLetter(index), label })),

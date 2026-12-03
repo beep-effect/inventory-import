@@ -46,15 +46,15 @@ const label = (field: string): string =>
  */
 const decided = (decision: RowDecision): string => {
   const parts = [
-    ...(RowPlace.guards.leftOut(decision.place)
+    ...(RowPlace.guards.LeftOut(decision.place)
       ? ["left out"]
       : hasKeep(decision)
         ? ["kept over the other row with its SKU"]
         : []),
     ...StoredChoice.match(decision.stored, {
-      undecided: (): ReadonlyArray<string> => [],
-      keep: () => ["kept the stored item"],
-      replace: () => ["replaced the stored item"]
+      Undecided: (): ReadonlyArray<string> => [],
+      Keep: () => ["kept the stored item"],
+      Replace: () => ["replaced the stored item"]
     }),
     ...(A.isReadonlyArrayNonEmpty(decision.accepted)
       ? [`accepted the proposal for ${A.join(A.map(decision.accepted, label), ", ")}`]
@@ -203,12 +203,12 @@ export const lineSentence = (input: {
 
 const askedBy = (line: LineShown): Asked =>
   !A.some(line.sides, Side.isGood)
-    ? Asked.Enum.refused
+    ? Asked.Enum.Refused
     : O.isSome(line.theirs)
       ? line.since
-        ? Asked.Enum.since
-        : Asked.Enum.saved
-      : Asked.Enum.tabs
+        ? Asked.Enum.Since
+        : Asked.Enum.Saved
+      : Asked.Enum.Tabs
 
 /** A press on every line that offers it, where more than one does. */
 const onAll: {
@@ -245,10 +245,10 @@ export const lineGroups = (input: {
       )
     )
     const alls: Record<Asked, ReadonlyArray<LinesAction>> = {
-      since: [...onAll(own, "Use mine"), ...onAll(theirs, "Keep theirs")],
-      saved: [...onAll(own, "Use mine"), ...onAll(theirs, "Keep what is saved")],
-      tabs: canDecide ? onAll(own, "Keep this tab's") : onAll(theirs, "Keep what is saved"),
-      refused: onAll(theirs, "Dismiss")
+      Since: [...onAll(own, "Use mine"), ...onAll(theirs, "Keep theirs")],
+      Saved: [...onAll(own, "Use mine"), ...onAll(theirs, "Keep what is saved")],
+      Tabs: canDecide ? onAll(own, "Keep this tab's") : onAll(theirs, "Keep what is saved"),
+      Refused: onAll(theirs, "Dismiss")
     }
     const lines = A.map(of, ([rowId, line]) => ({ rowId, ...lineSentence({ rowId, line, canDecide }) }))
     return [LineGroup.make({ asked, lines, all: alls[asked] })]
@@ -296,10 +296,10 @@ export const linesAsk = (groups: ReadonlyArray<LineGroup>): string =>
     A.map(groups, ({ asked, lines }) => {
       const one = lines.length === 1
       const said: Record<Asked, string> = {
-        since: `${one ? "was" : "were"} decided since by someone else or another tab: pick whose decision stands.`,
-        saved: `${one ? "is" : "are"} saved otherwise than you decided: pick which decision stands.`,
-        tabs: `${one ? "was" : "were"} decided otherwise in a tab of yours that is closed: pick which decision stands.`,
-        refused: `could not be saved: decide ${one ? "it" : "each"} again in the review, or dismiss the line.`
+        Since: `${one ? "was" : "were"} decided since by someone else or another tab: pick whose decision stands.`,
+        Saved: `${one ? "is" : "are"} saved otherwise than you decided: pick which decision stands.`,
+        Tabs: `${one ? "was" : "were"} decided otherwise in a tab of yours that is closed: pick which decision stands.`,
+        Refused: `could not be saved: decide ${one ? "it" : "each"} again in the review, or dismiss the line.`
       }
       return `${rowsCounted(lines.length)} ${said[asked]}`
     }),
@@ -356,7 +356,7 @@ export const matchSentence = ({
  * What one match took back, in a sentence: who did what to which field's column, how many decisions of which kind, and
  * on which rows (the first ten by number, the rest counted).
  *
- * @example takeBackSentence({ by: "Marcus", field: "sku", kind: "stored", count: 2, rows: ["row-4", "row-9"] })
+ * @example takeBackSentence({ by: "Marcus", field: "sku", kind: "Stored", count: 2, rows: ["row-4", "row-9"] })
  * // "Marcus matched SKU again: 2 keep-or-replace answers were taken back, on rows 4 and 9."
  */
 export const takeBackSentence = (taken: MatchTakeBack): string =>
@@ -368,10 +368,10 @@ export const decidedAgain: {
   (decision: RowDecision, taken: Pick<MatchTakeBack, "field" | "kind">): boolean
 } = dual(2, (decision: RowDecision, taken: Pick<MatchTakeBack, "field" | "kind">): boolean => {
   const again: Record<TakenBackKind, boolean> = {
-    accept: A.contains(decision.accepted, taken.field),
-    undo: A.contains(decision.reverted, taken.field),
-    stored: !StoredChoice.guards.undecided(decision.stored),
-    twin: hasKeep(decision)
+    Accept: A.contains(decision.accepted, taken.field),
+    Undo: A.contains(decision.reverted, taken.field),
+    Stored: !StoredChoice.guards.Undecided(decision.stored),
+    Twin: hasKeep(decision)
   }
   return again[taken.kind]
 })

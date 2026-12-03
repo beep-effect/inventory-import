@@ -131,12 +131,12 @@ const recorded = Effect.fnUntraced(
       )
       const asEditor = { headers: { cookie: editor.cookie } }
       const taken = yield* server.TakeCall(
-        TakeCall.make({ organizationId: dana.organizationId, purpose: "view" }),
+        TakeCall.make({ organizationId: dana.organizationId, purpose: "View" }),
         asEditor
       )
       yield* member.AllowanceToday.get(dana.organizationId, { ...asEditor, atLeast: [taken] })
       const refused = yield* server
-        .TakeCall(TakeCall.make({ organizationId: vic.organizationId, purpose: "check" }), {
+        .TakeCall(TakeCall.make({ organizationId: vic.organizationId, purpose: "Check" }), {
           headers: { cookie: viewer.cookie }
         })
         .pipe(Effect.flip)

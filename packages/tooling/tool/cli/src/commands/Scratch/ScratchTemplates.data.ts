@@ -15,6 +15,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 const $I = $RepoCliId.create("commands/Scratch/Scratch.templates")
 
+// literal-case: typed on the command line (`beep scratch new --template`) and written to an experiment note
 const TemplateKit = LiteralKit(["probe", "service", "screen", "verify", "served"])
 
 /**

@@ -640,7 +640,7 @@ it.live(
     expect(registry.get(whoIsSignedInAsked)).toBe(true)
     const { flight } = registry.get(draftOf(saveId))
     assertTrue(O.isSome(flight))
-    expect(registry.get(draftOf(confirmId)).confirm).toBe("out")
+    expect(registry.get(draftOf(confirmId)).confirm).toBe("Out")
     expect(requests).toEqual([])
     expect(session.listeners.size).toBe(listeners + 2)
     yield* catalogRuntime().disposeEffect

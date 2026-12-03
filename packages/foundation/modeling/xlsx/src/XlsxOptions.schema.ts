@@ -203,7 +203,7 @@ export declare namespace XlsxReadOptions {
  *
  * @category schemas
  */
-export const XlsxCompression = LiteralKit(["deflate", "store"]).pipe(
+export const XlsxCompression = LiteralKit(["Deflate", "Store"]).pipe(
   $I.annoteSchema("XlsxCompression", { description: "Whether the written parts are deflated or stored" })
 )
 
@@ -216,7 +216,7 @@ export type XlsxCompression = typeof XlsxCompression.Type
 
 /** `XlsxCompression` on the wire. */
 export declare namespace XlsxCompression {
-  export type Encoded = "deflate" | "store"
+  export type Encoded = "Deflate" | "Store"
 }
 
 /**
@@ -228,8 +228,8 @@ export class XlsxWriteOptions extends S.Opaque<XlsxWriteOptions, { readonly bran
   S.Struct({
     compression: XlsxCompression.pipe(
       S.annotateKey({ description: "Whether the parts are deflated or stored" }),
-      S.withConstructorDefault(Effect.succeed("deflate" as const)),
-      S.withDecodingDefaultTypeKey(Effect.succeed("deflate" as const))
+      S.withConstructorDefault(Effect.succeed("Deflate" as const)),
+      S.withDecodingDefaultTypeKey(Effect.succeed("Deflate" as const))
     )
   }).pipe($I.annoteSchema("XlsxWriteOptions", { description: "How a workbook is written" }))
 ) {

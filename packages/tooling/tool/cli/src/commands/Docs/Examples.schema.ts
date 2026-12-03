@@ -21,14 +21,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 const $I = $RepoCliId.create("commands/Docs/Examples.schema")
 
 /**
- * How a fence runs: `run` is type-checked and run, `check` (```` ```ts check ````) type-checked only, `broken`
+ * How a fence runs: `Run` is type-checked and run, `Check` (```` ```ts check ````) type-checked only, `Broken`
  * (```` ```ts broken ````) neither, since it fails today.
  *
  * @category models
  */
-export const FenceMode = LiteralKit(["run", "check", "broken"]).pipe(
+export const FenceMode = LiteralKit(["Run", "Check", "Broken"]).pipe(
   $I.annoteSchema("FenceMode", {
-    description: "How a fence runs: run (type-checked and run), check (type-checked only) or broken (neither)"
+    description: "How a fence runs: Run (type-checked and run), Check (type-checked only) or Broken (neither)"
   })
 )
 
@@ -45,7 +45,7 @@ export type FenceMode = typeof FenceMode.Type
  * @category models
  */
 export declare namespace FenceMode {
-  export type Encoded = "run" | "check" | "broken"
+  export type Encoded = "Run" | "Check" | "Broken"
 }
 
 /**

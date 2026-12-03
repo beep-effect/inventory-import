@@ -21,12 +21,12 @@ import { RowKey } from "../../values/RowKey.id.ts"
  * @category models
  * @since 0.0.0
  */
-export const ItemKeptReason = LiteralKit(["createdChangedSince", "replacedChangedSince"]).annotate({
+export const ItemKeptReason = LiteralKit(["CreatedChangedSince", "ReplacedChangedSince"]).annotate({
   description: "An item the import created, or one it replaced, that someone changed since: the take-back kept it"
 })
 export type ItemKeptReason = typeof ItemKeptReason.Type
 export declare namespace ItemKeptReason {
-  export type Encoded = "createdChangedSince" | "replacedChangedSince"
+  export type Encoded = "CreatedChangedSince" | "ReplacedChangedSince"
 }
 
 /**

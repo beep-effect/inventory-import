@@ -190,78 +190,79 @@ export const linkFields = [
   {
     name: "from",
     schema: DocumentPath,
-    kind: "opened-from",
+    kind: "OpenedFrom",
     targets: ["Exploration"],
-    inverse: "goals",
+    inverse: "Goals",
     property: O.some("prov:wasDerivedFrom")
   },
   {
     name: "about",
     schema: DocumentPath,
-    kind: "about",
+    kind: "About",
     targets: ["Goal", "Exploration"],
-    inverse: "subject of",
+    inverse: "SubjectOf",
     property: O.none<string>()
   },
   {
     name: "carriedFrom",
     schema: DocumentPath,
-    kind: "carried-from",
+    kind: "CarriedFrom",
     targets: ["Goal"],
-    inverse: "continued by",
+    inverse: "ContinuedBy",
     property: O.some("prov:wasDerivedFrom")
   },
   {
     name: "supersedes",
     schema: TextOrList,
-    kind: "supersedes",
+    kind: "Supersedes",
     targets: ["Decision"],
-    inverse: "superseded_by",
+    inverse: "SupersededBy",
     property: O.some("dcterms:replaces")
   },
   {
     name: "superseded_by",
     schema: TextOrList,
-    kind: "superseded_by",
+    kind: "SupersededBy",
     targets: ["Decision"],
-    inverse: "supersedes",
+    inverse: "Supersedes",
     property: O.none<string>()
   },
   {
     name: "confirms",
     schema: ConfirmedDecisions,
-    kind: "confirms",
+    kind: "Confirms",
     targets: ["Decision"],
-    inverse: "confirmed_by",
+    inverse: "ConfirmedBy",
     property: O.none<string>()
   },
   {
     name: "broader",
     schema: DocumentPath,
-    kind: "broader",
+    kind: "Broader",
     targets: ["Term"],
-    inverse: "narrower",
+    inverse: "Narrower",
     property: O.some("skos:broader")
   },
   {
     name: "decides",
     schema: DocumentPath,
-    kind: "decides",
+    kind: "Decides",
     targets: ["Goal", "Step", "Exploration"],
-    inverse: "decided_by",
+    inverse: "DecidedBy",
     property: O.none<string>()
   },
   {
     name: "terms",
     schema: WordList,
-    kind: "uses-term",
+    kind: "UsesTerm",
     targets: ["Term"],
-    inverse: "used-by",
+    inverse: "UsedBy",
     property: O.none<string>()
   }
 ] as const
 
 /** The frontmatter fields the graph reads. */
+// literal-case: the Markdown frontmatter field names.
 export const LinkField = LiteralKit(A.map(linkFields, (field) => field.name)).pipe(
   $I.annoteSchema("LinkField", { description: "A declared document link field" })
 )

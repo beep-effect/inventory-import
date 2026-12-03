@@ -25,33 +25,33 @@ describe("authSentence", () => {
   it.each([
     {
       code: "INVALID_EMAIL_OR_PASSWORD",
-      step: "sign-in",
+      step: "SignIn",
       said: "The email or password is wrong. Check both, then sign in again."
     },
     {
       code: "USER_ALREADY_EXISTS",
-      step: "sign-up",
+      step: "SignUp",
       said: "An account with this email already exists. Sign in instead, or use another email."
     },
     {
       code: "PASSWORD_COMPROMISED",
-      step: "sign-up",
+      step: "SignUp",
       said: "This password has appeared in a data breach. Choose another one."
     },
-    { code: "INVALID_EMAIL", step: "sign-up", said: "Email was not accepted. Check it and try again." },
+    { code: "INVALID_EMAIL", step: "SignUp", said: "Email was not accepted. Check it and try again." },
     {
       code: "ORGANIZATION_SLUG_ALREADY_TAKEN",
-      step: "create-organization",
+      step: "CreateOrganization",
       said: "An organization with this name already exists. Choose another name."
     },
     {
       code: "USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION",
-      step: "switch",
+      step: "Switch",
       said: "You are no longer a member of that organization. Reload to see the organizations you belong to."
     },
     {
       code: "ORGANIZATION_NOT_FOUND",
-      step: "switch",
+      step: "Switch",
       said: "That organization no longer exists. Reload to see the organizations you belong to."
     }
   ] as const)("says $code at $step in the app's sentence", ({ code, step, said }) => {
@@ -60,30 +60,30 @@ describe("authSentence", () => {
 
   it("says too many attempts before any code", () => {
     expect(
-      authSentence({ refused: refusal({ status: O.some(429), code: O.some("USER_ALREADY_EXISTS") }), step: "sign-up" })
+      authSentence({ refused: refusal({ status: O.some(429), code: O.some("USER_ALREADY_EXISTS") }), step: "SignUp" })
     ).toBe(tooManyAttempts)
   })
 
   it("says a sign-up refused 403 with no code as closed, and the same refusal elsewhere by what did not happen", () => {
-    expect(authSentence({ refused: refusal({ status: O.some(403), code: O.none() }), step: "sign-up" })).toBe(
+    expect(authSentence({ refused: refusal({ status: O.some(403), code: O.none() }), step: "SignUp" })).toBe(
       signUpClosed
     )
-    expect(authSentence({ refused: refusal({ status: O.some(403), code: O.none() }), step: "switch" })).toBe(
+    expect(authSentence({ refused: refusal({ status: O.some(403), code: O.none() }), step: "Switch" })).toBe(
       "The organization was not opened. Try again."
     )
   })
 
   it("says an ended session outside the sign-in page, and not on it", () => {
-    expect(authSentence({ refused: refusal({ status: O.some(401), code: O.none() }), step: "switch" })).toBe(
+    expect(authSentence({ refused: refusal({ status: O.some(401), code: O.none() }), step: "Switch" })).toBe(
       "You are no longer signed in. Reload the page and sign in again."
     )
-    expect(authSentence({ refused: refusal({ status: O.some(401), code: O.none() }), step: "sign-in" })).toBe(
+    expect(authSentence({ refused: refusal({ status: O.some(401), code: O.none() }), step: "SignIn" })).toBe(
       "You were not signed in. Try again."
     )
   })
 
   it("says a refusal that brought no answer as the server not reached", () => {
-    expect(authSentence({ refused: refusal({ status: O.none(), code: O.none() }), step: "sign-out" })).toBe(
+    expect(authSentence({ refused: refusal({ status: O.none(), code: O.none() }), step: "SignOut" })).toBe(
       "The server could not be reached. Check the connection and try again."
     )
   })
@@ -97,17 +97,17 @@ describe("authSentence", () => {
       { status: O.some(400), code: O.some("FUTURE_REFUSAL") },
       { status: O.some(500), code: O.none() }
     ]) {
-      expect(authSentence({ refused: refusal(answer), step: "sign-in-as" })).toBe(signInAsRefused)
+      expect(authSentence({ refused: refusal(answer), step: "SignInAs" })).toBe(signInAsRefused)
     }
-    expect(authSentence({ refused: refusal({ status: O.some(429), code: O.none() }), step: "sign-in-as" })).toBe(
+    expect(authSentence({ refused: refusal({ status: O.some(429), code: O.none() }), step: "SignInAs" })).toBe(
       tooManyAttempts
     )
-    expect(authSentence({ refused: refusal({ status: O.none(), code: O.none() }), step: "sign-in-as" })).toBe(
+    expect(authSentence({ refused: refusal({ status: O.none(), code: O.none() }), step: "SignInAs" })).toBe(
       "The server could not be reached. Check the connection and try again."
     )
   })
 
-  it.each(A.filter(AuthStep.literals, (step) => !AuthStep.is["sign-in-as"](step)))(
+  it.each(A.filter(AuthStep.literals, (step) => !AuthStep.is.SignInAs(step)))(
     "says an unknown code at %s by what did not happen, never in Better Auth's text",
     (step) => {
       const said = authSentence({ refused: refusal({ status: O.some(400), code: O.some("FUTURE_REFUSAL") }), step })

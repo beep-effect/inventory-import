@@ -231,6 +231,7 @@ const SafeNumber = S.Finite.check(
 /** Texts and numbers near a list of `"a"` and `1`: the text "1" among them, which a TEXT column compares equal to 1. */
 const NearMixed = S.Union([
   Mixed,
+  // literal-case: SQLite TEXT affinity specimens, including numeric-looking strings.
   S.Literals(["1", "2", "b"]),
   S.Int.check(S.isBetween({ minimum: -2, maximum: 3 })),
   S.Finite,

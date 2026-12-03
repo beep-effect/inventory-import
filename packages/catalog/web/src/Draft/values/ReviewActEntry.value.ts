@@ -14,12 +14,12 @@ import { QueuedActRefused } from "../SendQueuedReviewAct.rules.ts"
 import { QueuedReviewAct } from "./QueuedReviewAct.value.ts"
 
 /** A queued act's progress through sending and settlement. */
-export const ReviewActState = LiteralKit(["waiting", "sent", "held", "notSaved"]).annotate({
+export const ReviewActState = LiteralKit(["Waiting", "Sent", "Held", "NotSaved"]).annotate({
   description: "The progress of a review act through its tab's queue"
 })
 export type ReviewActState = typeof ReviewActState.Type
 export declare namespace ReviewActState {
-  export type Encoded = "waiting" | "sent" | "held" | "notSaved"
+  export type Encoded = "Waiting" | "Sent" | "Held" | "NotSaved"
 }
 
 const refusalKey = QueuedActRefused.pipe(
@@ -30,33 +30,33 @@ const refusalKey = QueuedActRefused.pipe(
 
 /** An act waiting its turn to be sent. */
 export class ActWaiting extends S.Opaque<ActWaiting, { readonly brand: unique symbol }>()(
-  S.Struct({ act: QueuedReviewAct, state: S.tag(ReviewActState.Enum.waiting) }).annotate({
+  S.Struct({ act: QueuedReviewAct, state: S.tag(ReviewActState.Enum.Waiting) }).annotate({
     description: "A review act waiting its turn to be sent"
   })
 ) {}
 export declare namespace ActWaiting {
   export interface Encoded {
     readonly act: QueuedReviewAct.Encoded
-    readonly state: "waiting"
+    readonly state: "Waiting"
   }
 }
 
 /** An act sent, its answer not yet back. */
 export class ActSent extends S.Opaque<ActSent, { readonly brand: unique symbol }>()(
-  S.Struct({ act: QueuedReviewAct, state: S.tag(ReviewActState.Enum.sent) }).annotate({
+  S.Struct({ act: QueuedReviewAct, state: S.tag(ReviewActState.Enum.Sent) }).annotate({
     description: "A review act sent to the model, its answer not yet back"
   })
 ) {}
 export declare namespace ActSent {
   export interface Encoded {
     readonly act: QueuedReviewAct.Encoded
-    readonly state: "sent"
+    readonly state: "Sent"
   }
 }
 
 /** An act the model holds for the person's choice. An entry kept before refusals were kept may lack its refusal. */
 export class ActHeld extends S.Opaque<ActHeld, { readonly brand: unique symbol }>()(
-  S.Struct({ act: QueuedReviewAct, refusal: refusalKey, state: S.tag(ReviewActState.Enum.held) }).annotate({
+  S.Struct({ act: QueuedReviewAct, refusal: refusalKey, state: S.tag(ReviewActState.Enum.Held) }).annotate({
     description: "A review act the model holds for a choice"
   })
 ) {}
@@ -64,13 +64,13 @@ export declare namespace ActHeld {
   export interface Encoded {
     readonly act: QueuedReviewAct.Encoded
     readonly refusal?: QueuedActRefused.Encoded
-    readonly state: "held"
+    readonly state: "Held"
   }
 }
 
 /** An act the model could not save. An entry kept before refusals were kept may lack its refusal. */
 export class ActNotSaved extends S.Opaque<ActNotSaved, { readonly brand: unique symbol }>()(
-  S.Struct({ act: QueuedReviewAct, refusal: refusalKey, state: S.tag(ReviewActState.Enum.notSaved) }).annotate({
+  S.Struct({ act: QueuedReviewAct, refusal: refusalKey, state: S.tag(ReviewActState.Enum.NotSaved) }).annotate({
     description: "A review act the model could not save"
   })
 ) {}
@@ -78,7 +78,7 @@ export declare namespace ActNotSaved {
   export interface Encoded {
     readonly act: QueuedReviewAct.Encoded
     readonly refusal?: QueuedActRefused.Encoded
-    readonly state: "notSaved"
+    readonly state: "NotSaved"
   }
 }
 

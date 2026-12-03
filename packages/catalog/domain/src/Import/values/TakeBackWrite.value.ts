@@ -25,7 +25,7 @@ export class TakeBackWrite extends S.Opaque<TakeBackWrite, { readonly brand: uni
       S.annotateKey({ description: "The confirms the person was shown; only those still in force are reversed" })
     ),
     audit: Activity.pipe(
-      S.annotateKey({ description: '"Took back an import": its detail is filled in by the batch from what it counted' })
+      S.annotateKey({ description: '"TookBackAnImport": its detail is filled in by the batch from what it counted' })
     )
   }).annotate({ identifier: "TakeBackWrite", description: "One take-back of an import, as it is written" })
 ) {}

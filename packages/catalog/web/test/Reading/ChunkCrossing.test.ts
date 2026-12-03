@@ -108,7 +108,7 @@ describe("the reader wire's schemas", () => {
     name: "Stock",
     position: 1,
     sheetCount: 1,
-    reason: "onlySheetWithData",
+    reason: "OnlySheetWithData",
     explanation: "The only sheet with data."
   } as const
 

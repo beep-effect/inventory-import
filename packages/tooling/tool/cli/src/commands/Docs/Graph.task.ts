@@ -140,9 +140,9 @@ export declare namespace GraphFinding {
 
 /** What a frontmatter block that is no mapping holds, said. */
 const holdsSentence: (holds: FrontmatterHolds) => string = FrontmatterHolds.match({
-  empty: () => "it is empty",
-  scalar: () => "YAML reads it as one value",
-  list: () => "YAML reads it as a list"
+  Empty: () => "it is empty",
+  Scalar: () => "YAML reads it as one value",
+  List: () => "YAML reads it as a list"
 })
 
 /** Why a document's frontmatter is no YAML mapping; none when it has none or it is one. */

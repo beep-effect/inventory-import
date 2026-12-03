@@ -20,6 +20,7 @@ const $I = $LocaleId.create("LocaleTag")
  *
  * @category models
  */
+// literal-case: BCP 47 language tags
 export const LocaleTag = LiteralKit(["en", "es", "es-MX", "en-XA"]).pipe(
   $I.annoteSchema("LocaleTag", {
     description:

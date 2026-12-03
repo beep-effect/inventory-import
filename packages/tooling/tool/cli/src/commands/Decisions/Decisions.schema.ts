@@ -40,6 +40,7 @@ const lineKey = S.Int.pipe(S.annotateKey({ description: "The line, counted from 
  *
  * @category schemas
  */
+// literal-case: the file names of the frozen logs
 export const LogName = LiteralKit(["DECISIONS.md", "VERDICTS.md"]).pipe(
   $I.annoteSchema("LogName", { description: "The file name of a frozen log: decisions or field verdicts" })
 )
@@ -79,6 +80,7 @@ export declare namespace PacketFolder {
  *
  * @category schemas
  */
+// literal-case: the state words people write in a decision file
 export const DecisionState = LiteralKit(["open", "answered", "superseded"]).pipe(
   $I.annoteSchema("DecisionState", { description: "Open, answered, or superseded by a later decision" })
 )
@@ -265,6 +267,7 @@ export declare namespace DecisionReferences {
  *
  * @category schemas
  */
+// literal-case: field names and values people write in decision frontmatter
 export const LinkKey = LiteralKit(["supersedes", "superseded_by"]).pipe(
   $I.annoteSchema("LinkKey", { description: "A decision's link field: supersedes or superseded_by" })
 )
@@ -284,6 +287,7 @@ export declare namespace LinkKey {
  *
  * @category schemas
  */
+// literal-case: field names and values people write in decision frontmatter
 export const UnfrozenKey = LiteralKit(["governs"]).pipe(
   $I.annoteSchema("UnfrozenKey", { description: "A key of a frozen decision whose value may change: governs" })
 )
@@ -302,6 +306,7 @@ export declare namespace UnfrozenKey {
  * @example S.is(WhoChose)("benjamin") // true
  * @category schemas
  */
+// literal-case: field names and values people write in decision frontmatter
 export const WhoChose = LiteralKit(["benjamin", "orchestrator"]).pipe(
   $I.annoteSchema("WhoChose", {
     description: "Who chose the answer: benjamin, or the orchestrator under delegation",
@@ -324,6 +329,7 @@ export declare namespace WhoChose {
  * @example S.is(HowAsked)("dialog") // true
  * @category schemas
  */
+// literal-case: field names and values people write in decision frontmatter
 export const HowAsked = LiteralKit(["dialog", "chat", "delegated"]).pipe(
   $I.annoteSchema("HowAsked", {
     description: "How the question was put: dialog, chat or delegated",
@@ -345,6 +351,7 @@ export declare namespace HowAsked {
  *
  * @category schemas
  */
+// literal-case: field names and values people write in decision frontmatter
 export const ChoiceKey = LiteralKit(["chose", "asked", "options", "recommended", "answer"]).pipe(
   $I.annoteSchema("ChoiceKey", {
     description: "A key saying who chose: chose, asked, options, recommended or answer"
@@ -425,7 +432,7 @@ export declare namespace OfferedOptions {
  *
  * @category schemas
  */
-export const Agreement = LiteralKit(["agree", "against", "unknown"]).pipe(
+export const Agreement = LiteralKit(["Agree", "Against", "Unknown"]).pipe(
   $I.annoteSchema("Agreement", { description: "Whether the answer is the recommendation: agree, against or unknown" })
 )
 
@@ -434,7 +441,7 @@ export type Agreement = typeof Agreement.Type
 
 /** The encoded value of `Agreement`, written out. */
 export declare namespace Agreement {
-  export type Encoded = "agree" | "against" | "unknown"
+  export type Encoded = "Agree" | "Against" | "Unknown"
 }
 
 /**
@@ -470,15 +477,15 @@ export declare namespace Choice {
  * Whether a decision's answer is its recommendation: the one place agreement is computed. `agree` when both are
  * given and equal, `against` when both are given and differ, `unknown` when either is missing.
  *
- * @example agreementOf({ recommended: O.some("Fields"), answer: O.some("Fields") }) // "agree"
- * @example agreementOf({ recommended: O.some("Fields"), answer: O.some("Neither, a sentence") }) // "against"
- * @example agreementOf({ recommended: O.none(), answer: O.none() }) // "unknown"
+ * @example agreementOf({ recommended: O.some("Fields"), answer: O.some("Fields") }) // "Agree"
+ * @example agreementOf({ recommended: O.some("Fields"), answer: O.some("Neither, a sentence") }) // "Against"
+ * @example agreementOf({ recommended: O.none(), answer: O.none() }) // "Unknown"
  * @category rules
  */
 export const agreementOf = (choice: Pick<Choice, "recommended" | "answer">): Agreement =>
   O.match(O.all({ recommended: choice.recommended, answer: choice.answer }), {
-    onNone: () => Agreement.Enum.unknown,
-    onSome: ({ recommended, answer }) => (recommended === answer ? Agreement.Enum.agree : Agreement.Enum.against)
+    onNone: () => Agreement.Enum.Unknown,
+    onSome: ({ recommended, answer }) => (recommended === answer ? Agreement.Enum.Agree : Agreement.Enum.Against)
   })
 
 /**
@@ -759,6 +766,7 @@ export declare namespace MaskedBody {
  *
  * @category schemas
  */
+// literal-case: field names and values people write in decision frontmatter
 export const LegacyKey = LiteralKit(["supersedes"]).pipe(
   $I.annoteSchema("LegacyKey", { description: "A key whose value written before the freeze is kept" })
 )

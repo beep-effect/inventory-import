@@ -129,7 +129,7 @@ export declare namespace CsvTextSpan {
  *
  * @category schemas
  */
-export const CsvRecordEnd = LiteralKit(["LF", "CRLF", "CR", "EndOfInput"]).pipe(
+export const CsvRecordEnd = LiteralKit(["Lf", "Crlf", "Cr", "EndOfInput"]).pipe(
   $I.annoteSchema("CsvRecordEnd", { description: "How a record ended in the source" })
 )
 
@@ -142,7 +142,7 @@ export type CsvRecordEnd = typeof CsvRecordEnd.Type
 
 /** `CsvRecordEnd` on the wire. */
 export declare namespace CsvRecordEnd {
-  export type Encoded = "LF" | "CRLF" | "CR" | "EndOfInput"
+  export type Encoded = "Lf" | "Crlf" | "Cr" | "EndOfInput"
 }
 
 /**
@@ -151,8 +151,20 @@ export declare namespace CsvRecordEnd {
  * @category utilities
  */
 export const recordEndText = CsvRecordEnd.match({
-  LF: () => "\n",
-  CRLF: () => "\r\n",
-  CR: () => "\r",
+  Lf: () => "\n",
+  Crlf: () => "\r\n",
+  Cr: () => "\r",
   EndOfInput: () => ""
+})
+
+/**
+ * The name a person reads for each record end, as editors print it ("LF", "CRLF").
+ *
+ * @category utilities
+ */
+export const recordEndName = CsvRecordEnd.match({
+  Lf: () => "LF",
+  Crlf: () => "CRLF",
+  Cr: () => "CR",
+  EndOfInput: () => "the end of the input"
 })

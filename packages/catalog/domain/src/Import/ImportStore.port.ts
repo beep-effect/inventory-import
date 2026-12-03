@@ -335,7 +335,7 @@ export interface ImportStoreShape {
    */
   readonly failed: (write: FailedWrite) => Effect.Effect<boolean, StorageUnavailable>
   /**
-   * Whether the confirm `confirm` is known to have failed on our side: its "Import failed, nothing was written" line,
+   * Whether the confirm `confirm` is known to have failed on our side: its "ImportFailed" line,
    * which carries the press's id as its own, is stored in the organization. A confirm still being written has none.
    */
   readonly confirmFailed: (input: {

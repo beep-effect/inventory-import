@@ -36,7 +36,7 @@ import { ConfigFile, TestFile, TypeScriptFile } from "../../../Text.schema.ts"
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, stringValueOf } from "./tryCode.ts"
+import { isNode, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
 import { isVendoredUi } from "./uiPackages.ts"
 
 /** What `.length` is compared with to test for emptiness: every comparison. */
@@ -74,7 +74,10 @@ export const isNamed: {
 } = dual(
   2,
   (node: unknown, names: ReadonlyArray<string>): boolean =>
-    isNode(node) && node.type === "Identifier" && P.isString(node["name"]) && A.contains(names, node["name"])
+    isNode(node) &&
+    node.type === syntaxNodeTypes.Identifier &&
+    P.isString(node["name"]) &&
+    A.contains(names, node["name"])
 )
 
 /** Whether a value reads a length: `xs.length`, `xs?.length`, `A.length(xs)` or `Str.length(s)`. */
@@ -97,12 +100,12 @@ const isNumber: {
   (value: unknown, number: number): boolean
 } = dual(2, (value: unknown, number: number): boolean => {
   const node = bare(value)
-  return isNode(node) && node.type === "Literal" && node["value"] === number
+  return isNode(node) && node.type === syntaxNodeTypes.Literal && node["value"] === number
 })
 
 const isEmptyText = (value: unknown): boolean => {
   const node = bare(value)
-  return isNode(node) && node.type === "Literal" && O.exists(stringValueOf(node), Str.isEmpty)
+  return isNode(node) && node.type === syntaxNodeTypes.Literal && O.exists(stringValueOf(node), Str.isEmpty)
 }
 
 const operatorOf = (node: Node): string => (P.isString(node["operator"]) ? node["operator"] : "")
@@ -259,7 +262,8 @@ const isToolDirective = (comment: Comment): boolean =>
   (comment.type === "Line" && /^\/\s*<(?:reference|amd-module)\b/.test(comment.value))
 
 /** A JSDoc block: `/** … *\/`. */
-const isJsDoc = (comment: Comment): boolean => comment.type === "Block" && Str.startsWith("*")(comment.value)
+const isJsDoc = (comment: Comment): boolean =>
+  comment.type === syntaxNodeTypes.Block && Str.startsWith("*")(comment.value)
 
 /** A JSDoc block in I3's form, closed by `@packageDocumentation`. */
 const isHeader = (comment: Comment): boolean => isJsDoc(comment) && /@packageDocumentation\b/.test(comment.value)

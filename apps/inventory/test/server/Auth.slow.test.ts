@@ -40,7 +40,7 @@ const password = testAccountPassword
 // A write any editor may make and a viewer may not: the start of an upload, as the upload screen sends it.
 const head = (fileName: string) => ({
   fileName,
-  kind: "csv",
+  kind: "Csv",
   sheet: null,
   headerRowNumber: 1,
   columns: [{ index: 0, letter: "A", label: "Code" }],
@@ -60,7 +60,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       const session = "/api/v1/identity/session"
       const preference = "/api/v1/identity/language"
       expect((yield* person.send(preference, save)).status).toBe(401)
-      expect((yield* person.send(session, read)).json).toMatchObject({ status: "signed-out" })
+      expect((yield* person.send(session, read)).json).toMatchObject({ status: "SignedOut" })
       expect(
         (yield* person.send("/api/auth/sign-up/email", {
           method: "POST",
@@ -69,7 +69,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         })).status
       ).toBe(200)
       const alone = yield* person.send(session, { ...read, extra: { "accept-language": readerTags.spanish } })
-      expect(alone.json).toMatchObject({ status: "no-organization" })
+      expect(alone.json).toMatchObject({ status: "NoOrganization" })
       expect(alone.headers.get("content-language")).toBe(readerTags.spanish)
       expect((yield* person.send(preference, save)).status).toBe(401)
       expect(
@@ -134,7 +134,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(
         (yield* ada.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })).json
       ).toMatchObject({
-        status: "no-organization",
+        status: "NoOrganization",
         email: "ada@example.test",
         organizations: []
       })
@@ -192,7 +192,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       const stranger = browser("10.0.0.20")
       const state = yield* stranger.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })
       expect(state.status).toBe(200)
-      expect(state.json).toMatchObject({ status: "signed-out", features: { pwnedPasswordCheck: false } })
+      expect(state.json).toMatchObject({ status: "SignedOut", features: { pwnedPasswordCheck: false } })
       // Nobody is signed in: the answer has no email, actor or organizations to be null or empty.
       const sent = yield* answerAs(state, S.Record(S.String, S.Unknown))
       expect(A.sort(R.keys(sent), Order.String)).toEqual(["features", "status"])
@@ -260,7 +260,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(
         (yield* priya.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })).json
       ).toMatchObject({
-        status: "ready",
+        status: "Ready",
         email: "priya@example-works.test",
         actor: { id: "mem_priya" },
         organizations: [{ id: "org_prairie", name: "Example Works (test)" }]
@@ -349,7 +349,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       ).toBe(200)
       expect((yield* dana.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json).toContainEqual(
         expect.objectContaining({
-          action: "Uploaded a file",
+          action: "UploadedAFile",
           detail: expect.stringContaining("example-works-only.csv")
         })
       )
@@ -357,7 +357,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       const tom = browser("10.0.0.7")
       yield* tom.signIn("tom@sample-supply.test")
       const recent = yield* tom.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })
-      expect(recent.json).not.toContainEqual(expect.objectContaining({ action: "Uploaded a file" }))
+      expect(recent.json).not.toContainEqual(expect.objectContaining({ action: "UploadedAFile" }))
       expect(
         (yield* tom.send("/api/v1/imports/open", { method: "GET", body: O.none(), extra: {} })).json
       ).toMatchObject({ views: [], older: 0 })
@@ -385,7 +385,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       ).toBe("org_northline")
       expect(
         (yield* tom.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json
-      ).not.toContainEqual(expect.objectContaining({ action: "Uploaded a file" }))
+      ).not.toContainEqual(expect.objectContaining({ action: "UploadedAFile" }))
 
       // A header naming another member changes nothing: only the session decides who acts.
       const spoof = yield* tom.send("/api/v1/identity/me", {
@@ -418,7 +418,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(
         (yield* dana.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })).json
       ).toMatchObject({
-        status: "ready",
+        status: "Ready",
         actor: { role: "viewer", organizationId: "org_northline" },
         organizations: [
           { id: "org_prairie", name: "Example Works (test)" },
@@ -562,7 +562,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
           prompt: "sort by name",
           table: "Items",
           columns: [
-            { id: "name", label: "Name", type: "text", sortable: true, hideable: false, operators: [], values: [] }
+            { id: "name", label: "Name", type: "Text", sortable: true, hideable: false, operators: [], values: [] }
           ],
           searchable: false
         }),
@@ -573,7 +573,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         Effect.flatMap(Effect.fromResult)
       )
       expect(AnsweredBy.guards.Rules(answer.answeredBy)).toBe(true)
-      expect(answer.changes).toMatchObject([{ kind: "sort", column: "name", direction: "asc" }])
+      expect(answer.changes).toMatchObject([{ kind: "Sort", column: "name", direction: "Asc" }])
       expect(
         (yield* Effect.flatMap(
           priya.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} }),
@@ -678,7 +678,7 @@ layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" }
       expect((yield* answerAs(state, SessionState)).features).toEqual({
         testAccounts: null,
         pwnedPasswordCheck: false,
-        signUp: "closed"
+        signUp: "Closed"
       })
     })
   )

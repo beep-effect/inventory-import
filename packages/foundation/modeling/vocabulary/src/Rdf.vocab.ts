@@ -11,6 +11,7 @@
 import type { Curie, VocabShape } from "@beep/identity/Vocab"
 
 /** The W3C terms a projection may name, by prefix: each namespace IRI and its local names. */
+// literal-case: W3C local names (rdf, rdfs, skos, owl), written into the projected Turtle as written
 const W3cVocab = {
   rdf: {
     iri: "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
@@ -132,6 +133,7 @@ const W3cVocab = {
  *
  * @example RdfVocab.xsd.terms // ["string", "dateTime", "boolean"]
  */
+// literal-case: W3C and Dublin Core local names, written into the projected Turtle as written
 export const RdfVocab = {
   ...W3cVocab,
   owl: { iri: W3cVocab.owl.iri, terms: [...W3cVocab.owl.terms, "disjointWith", "versionIRI"] },

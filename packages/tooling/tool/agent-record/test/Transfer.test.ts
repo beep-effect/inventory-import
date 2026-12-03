@@ -190,7 +190,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       const bytes = new TextEncoder().encode(sample)
       const hash = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", bytes))
       const sha256 = Hex.encode(new Uint8Array(hash))
-      const writer = { person: "impostor", machine: "impostor", account: { kind: "unknown" } }
+      const writer = { person: "impostor", machine: "impostor", account: { kind: "Unknown" } }
       const capturedAt = "2031-01-02T00:00:00Z"
       const manifest = {
         writer,
@@ -203,12 +203,12 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
             sha256,
             file: "sample.jsonl",
             size: bytes.length,
-            cursor: { kind: "bytes", from: 0, to: bytes.length },
+            cursor: { kind: "Bytes", from: 0, to: bytes.length },
             source: {
-              harness: "claude-code",
+              harness: "ClaudeCode",
               repository: "example/project",
               root: "/invented",
-              capture: { kind: "appendOnly" }
+              capture: { kind: "AppendOnly" }
             }
           }
         ]

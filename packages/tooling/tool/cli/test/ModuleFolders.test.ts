@@ -87,38 +87,36 @@ describe("laws module-folders, one path", () => {
 
   it("refuses a root file, a stray folder, a file too deep, a loose value and a values/ file that is none", () => {
     const at = (file: string) => placed(catalogWeb)(`packages/catalog/web/src/${file}`)
-    expect(at("LazyScreen.atoms.ts")).toBe(`root ${choose}`)
+    expect(at("LazyScreen.atoms.ts")).toBe(`Root ${choose}`)
     // A stem that starts with a listed module says where it goes.
     expect(at("NoticesBanner.component.tsx")).toBe(
-      "root to packages/catalog/web/src/Notices/NoticesBanner.component.tsx"
+      "Root to packages/catalog/web/src/Notices/NoticesBanner.component.tsx"
     )
-    expect(at("Money.value.ts")).toBe(`root ${chooseValues}`)
-    expect(at("NoticesKind.value.ts")).toBe("root to packages/catalog/web/src/Notices/values/NoticesKind.value.ts")
+    expect(at("Money.value.ts")).toBe(`Root ${chooseValues}`)
+    expect(at("NoticesKind.value.ts")).toBe("Root to packages/catalog/web/src/Notices/values/NoticesKind.value.ts")
     // Everything but the context's own files goes into a module: the package keeps no values/ of its own.
-    expect(at("values/Money.value.ts")).toBe(`stray ${chooseValues}`)
+    expect(at("values/Money.value.ts")).toBe(`Stray ${chooseValues}`)
     // A stem that is the context's but longer is no context file.
-    expect(at("CatalogExtra.runtime.ts")).toBe(`root ${choose}`)
-    expect(at("Upload/UploadStep.screen.tsx")).toBe(`stray ${choose}`)
-    expect(at("lib/Notices.rules.ts")).toBe("stray to packages/catalog/web/src/Notices/Notices.rules.ts")
-    expect(at("Notices/parts/Part.component.tsx")).toBe("deep to packages/catalog/web/src/Notices/Part.component.tsx")
+    expect(at("CatalogExtra.runtime.ts")).toBe(`Root ${choose}`)
+    expect(at("Upload/UploadStep.screen.tsx")).toBe(`Stray ${choose}`)
+    expect(at("lib/Notices.rules.ts")).toBe("Stray to packages/catalog/web/src/Notices/Notices.rules.ts")
+    expect(at("Notices/parts/Part.component.tsx")).toBe("Deep to packages/catalog/web/src/Notices/Part.component.tsx")
     expect(at("Notices/values/more/Deep.value.ts")).toBe(
-      "deep to packages/catalog/web/src/Notices/values/Deep.value.ts"
+      "Deep to packages/catalog/web/src/Notices/values/Deep.value.ts"
     )
-    expect(at("values/more/Deep.value.ts")).toBe(`stray ${chooseValues}`)
-    expect(at("Notices/Notice.value.ts")).toBe("loose-value to packages/catalog/web/src/Notices/values/Notice.value.ts")
-    expect(at("Notices/values/Notices.rules.ts")).toBe(
-      "not-a-value to packages/catalog/web/src/Notices/Notices.rules.ts"
-    )
-    expect(at("values/Words.rules.ts")).toBe(`stray ${choose}`)
+    expect(at("values/more/Deep.value.ts")).toBe(`Stray ${chooseValues}`)
+    expect(at("Notices/Notice.value.ts")).toBe("LooseValue to packages/catalog/web/src/Notices/values/Notice.value.ts")
+    expect(at("Notices/values/Notices.rules.ts")).toBe("NotAValue to packages/catalog/web/src/Notices/Notices.rules.ts")
+    expect(at("values/Words.rules.ts")).toBe(`Stray ${choose}`)
   })
 
   it("names the longest listed module a stem starts with", () => {
     const pkg = ModulePackage.make({ ...catalogWeb, modules: ["Item", "Items"] })
     expect(placed(pkg)("packages/catalog/web/src/ItemsPage.screen.tsx")).toBe(
-      "root to packages/catalog/web/src/Items/ItemsPage.screen.tsx"
+      "Root to packages/catalog/web/src/Items/ItemsPage.screen.tsx"
     )
     expect(tested(pkg)("packages/catalog/web/test/ItemsPage.test.ts")).toBe(
-      "test to packages/catalog/web/test/Items/ItemsPage.test.ts"
+      "Test to packages/catalog/web/test/Items/ItemsPage.test.ts"
     )
   })
 
@@ -129,10 +127,10 @@ describe("laws module-folders, one path", () => {
       "placed",
       "placed"
     ])
-    expect(at("App.component.tsx")).toBe(`root ${choose}`)
+    expect(at("App.component.tsx")).toBe(`Root ${choose}`)
     // The review region has no context, so nothing sits at its root.
     const review = ModulePackage.make({ ...catalogWeb, dir: "packages/review/", rootStems: [] })
-    expect(placed(review)("packages/catalog/web/src/Catalog.runtime.ts")).toBe(`root ${choose}`)
+    expect(placed(review)("packages/catalog/web/src/Catalog.runtime.ts")).toBe(`Root ${choose}`)
   })
 
   it("places a test in test/<Module>/ of a listed module, at any depth, and refuses one anywhere else", () => {
@@ -141,13 +139,13 @@ describe("laws module-folders, one path", () => {
       "placed",
       "placed"
     ])
-    expect(at("LazyScreen.test.ts")).toBe(`test ${chooseTest("packages/catalog/web/test/")}`)
-    expect(at("NoticesKept.test.ts")).toBe("test to packages/catalog/web/test/Notices/NoticesKept.test.ts")
-    expect(at("Upload/Upload.test.ts")).toBe(`test ${chooseTest("packages/catalog/web/test/")}`)
-    expect(at("support/Notices.test.ts")).toBe("test to packages/catalog/web/test/Notices/Notices.test.ts")
+    expect(at("LazyScreen.test.ts")).toBe(`Test ${chooseTest("packages/catalog/web/test/")}`)
+    expect(at("NoticesKept.test.ts")).toBe("Test to packages/catalog/web/test/Notices/NoticesKept.test.ts")
+    expect(at("Upload/Upload.test.ts")).toBe(`Test ${chooseTest("packages/catalog/web/test/")}`)
+    expect(at("support/Notices.test.ts")).toBe("Test to packages/catalog/web/test/Notices/Notices.test.ts")
     expect(tested(appWeb)("apps/shop/test/web/Shell/Frame.test.tsx")).toBe("placed")
     // The app's tests go under its test/web/, the root the law reads, never a bare test/<Module>/.
-    expect(tested(appWeb)("apps/shop/test/web/form.test.ts")).toBe(`test ${chooseTest("apps/shop/test/web/")}`)
+    expect(tested(appWeb)("apps/shop/test/web/form.test.ts")).toBe(`Test ${chooseTest("apps/shop/test/web/")}`)
   })
 
   it("reads no internal/ folder, no test support, fixture or helper, and only its own package's roots", () => {

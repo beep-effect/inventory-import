@@ -110,7 +110,7 @@ const Places = S.Int.check(S.isGreaterThanOrEqualTo(1))
 const FromPaths = S.NonEmptyArray(S.NonEmptyString.pipe(S.annotateKey({ description: "One path main's ledger lists" })))
 
 /** What a ledger line is: a file's number alone, or its places carried from files main lists. */
-const LedgerLineKind = LiteralKit(["plain", "carried"])
+const LedgerLineKind = LiteralKit(["Plain", "Carried"])
 
 /**
  * The line of a file listed as its number of places alone.
@@ -119,13 +119,13 @@ const LedgerLineKind = LiteralKit(["plain", "carried"])
  */
 export class Plain extends S.Opaque<Plain, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("plain").pipe(S.annotateKey({ description: "A line that is the file's number alone" })),
+    kind: S.tag("Plain").pipe(S.annotateKey({ description: "A line that is the file's number alone" })),
     places: Places.pipe(S.annotateKey({ description: "The places the file holds" }))
   }).pipe($I.annoteSchema("PlainLine", { description: "A ledger line that is the file's number of places" }))
 ) {}
 export declare namespace Plain {
   export interface Encoded {
-    readonly kind: "plain"
+    readonly kind: "Plain"
     readonly places: number
   }
 }
@@ -138,7 +138,7 @@ export declare namespace Plain {
  */
 export class Carried extends S.Opaque<Carried, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("carried").pipe(S.annotateKey({ description: "A line carried from files main lists" })),
+    kind: S.tag("Carried").pipe(S.annotateKey({ description: "A line carried from files main lists" })),
     places: Places.pipe(S.annotateKey({ description: "The places the file holds now, as a plain line's number" })),
     from: FromPaths.pipe(S.annotateKey({ description: "The files on main whose places this file holds now" }))
   }).pipe(
@@ -149,7 +149,7 @@ export class Carried extends S.Opaque<Carried, { readonly brand: unique symbol }
 ) {}
 export declare namespace Carried {
   export interface Encoded {
-    readonly kind: "carried"
+    readonly kind: "Carried"
     readonly places: number
     readonly from: A.NonEmptyReadonlyArray<string>
   }
@@ -185,7 +185,7 @@ export const LedgerLine = LedgerLineKind.mapMembers(() =>
       S.decodeTo(
         Plain,
         SchemaTransformation.transform({
-          decode: (places): Plain.Encoded => ({ kind: "plain", places }),
+          decode: (places): Plain.Encoded => ({ kind: "Plain", places }),
           encode: (line) => line.places
         })
       ),
@@ -195,7 +195,7 @@ export const LedgerLine = LedgerLineKind.mapMembers(() =>
       S.decodeTo(
         Carried,
         SchemaTransformation.transform({
-          decode: (line): Carried.Encoded => ({ kind: "carried", places: line.places, from: line.from }),
+          decode: (line): Carried.Encoded => ({ kind: "Carried", places: line.places, from: line.from }),
           encode: (line) => CarriedWritten.make({ places: line.places, from: line.from })
         })
       ),
@@ -812,8 +812,8 @@ const carriedOf = (lines: LedgerLines): Readonly<Record<string, Carried["from"]>
   R.filterMap(
     lines,
     LedgerLine.match({
-      plain: () => Result.failVoid,
-      carried: (line) => Result.succeed(line.from)
+      Plain: () => Result.failVoid,
+      Carried: (line) => Result.succeed(line.from)
     })
   )
 
@@ -838,8 +838,8 @@ const lineText = Effect.fnUntraced(function* (at: {
     )
   const key = yield* quote(file)
   return yield* LedgerLine.match(line, {
-    plain: ({ places }) => Effect.succeed(`  ${key}: ${places}`),
-    carried: ({ places, from }) =>
+    Plain: ({ places }) => Effect.succeed(`  ${key}: ${places}`),
+    Carried: ({ places, from }) =>
       Effect.map(Effect.forEach(from, quote, { concurrency: 1 }), (paths) => {
         const flat = `    "from": [${A.join(paths, ", ")}]`
         const listed =
@@ -1418,7 +1418,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
           const now = O.getOrElse(R.get(input.now, file), () => 0)
           const from = O.getOrElse(R.get(carried, file), A.empty<string>)
           const same =
-            LedgerLine.guards.carried(there) &&
+            LedgerLine.guards.Carried(there) &&
             there.places === now &&
             A.length(there.from) === A.length(from) &&
             A.every(from, (source) => A.contains(there.from, source))

@@ -20,18 +20,18 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  * password. `incomplete`: part of it did not reach the server whole.
  */
 export const FileProblemKind = LiteralKit([
-  "wrongType",
-  "empty",
-  "noHeaderRow",
-  "tooLarge",
-  "unreadable",
-  "incomplete"
+  "WrongType",
+  "Empty",
+  "NoHeaderRow",
+  "TooLarge",
+  "Unreadable",
+  "Incomplete"
 ]).annotate({ description: "Which way the file is wrong as a whole" })
 /** The decoded value of `FileProblemKind`: which way the file is wrong as a whole. */
 export type FileProblemKind = typeof FileProblemKind.Type
 /** The encoded value of `FileProblemKind`, written out. */
 export declare namespace FileProblemKind {
-  export type Encoded = "wrongType" | "empty" | "noHeaderRow" | "tooLarge" | "unreadable" | "incomplete"
+  export type Encoded = "WrongType" | "Empty" | "NoHeaderRow" | "TooLarge" | "Unreadable" | "Incomplete"
 }
 
 /**
@@ -67,49 +67,49 @@ export declare namespace FileProblem {
  * "items", "invoices"); the sentences under it are the problem's own. The word belongs to the screen that asks for
  * the file, never to this file.
  *
- * @example fileProblemTitle("empty", "invoices") // "This file has no invoices"
- * @example pipe("empty", fileProblemTitle("items")) // "This file has no items"
+ * @example fileProblemTitle("Empty", "invoices") // "This file has no invoices"
+ * @example pipe("Empty", fileProblemTitle("items")) // "This file has no items"
  */
 export const fileProblemTitle: {
   (noun: string): (kind: FileProblemKind) => string
   (kind: FileProblemKind, noun: string): string
 } = dual(2, (kind: FileProblemKind, noun: string): string =>
-  kind === "empty" ? `This file has no ${noun}` : fileProblemTitles[kind]
+  kind === "Empty" ? `This file has no ${noun}` : fileProblemTitles[kind]
 )
 
 /** The headings with no screen's noun: "rows" stands for what a row is. */
 export const fileProblemTitles: Readonly<Record<FileProblemKind, string>> = {
-  wrongType: "This file is not a spreadsheet",
-  empty: "This file has no rows",
-  noHeaderRow: "No column names found",
-  tooLarge: "This file is too large",
-  unreadable: "This file could not be read",
-  incomplete: "The file did not arrive whole"
+  WrongType: "This file is not a spreadsheet",
+  Empty: "This file has no rows",
+  NoHeaderRow: "No column names found",
+  TooLarge: "This file is too large",
+  Unreadable: "This file could not be read",
+  Incomplete: "The file did not arrive whole"
 }
 
 /** Which part of a file is too long for one stored value: a piece of its rows, or its column names and notes. */
-export const LongPart = LiteralKit(["cells", "headings"]).annotate({
+export const LongPart = LiteralKit(["Cells", "Headings"]).annotate({
   identifier: "LongPart",
-  description: "cells: a piece of the file's rows. headings: its column names and notes"
+  description: "cells: a piece of the file's rows. Headings: its column names and notes"
 })
 /** The decoded value of `LongPart`. */
 export type LongPart = typeof LongPart.Type
 /** The encoded value of `LongPart`, written out. */
 export declare namespace LongPart {
-  export type Encoded = "cells" | "headings"
+  export type Encoded = "Cells" | "Headings"
 }
 
 /** How an upload fails to make the whole file: a piece did not arrive, the pieces came out of order, or it was not sent. */
-export const Incompleteness = LiteralKit(["missing", "order", "unsent"]).annotate({
+export const Incompleteness = LiteralKit(["Missing", "Order", "Unsent"]).annotate({
   identifier: "Incompleteness",
   description:
-    "missing: a piece did not reach the server. order: the pieces arrived out of order. unsent: it could not be sent"
+    "missing: a piece did not reach the server. Order: the pieces arrived out of order. Unsent: it could not be sent"
 })
 /** The decoded value of `Incompleteness`. */
 export type Incompleteness = typeof Incompleteness.Type
 /** The encoded value of `Incompleteness`, written out. */
 export declare namespace Incompleteness {
-  export type Encoded = "missing" | "order" | "unsent"
+  export type Encoded = "Missing" | "Order" | "Unsent"
 }
 
 const quoted = (fileName: string): string => `"${fileName}"`
@@ -153,7 +153,7 @@ export const fileProblem = {
   notASpreadsheet: (made: (typeof NotASpreadsheetInput)["~type.make.in"]) => {
     const input = NotASpreadsheetInput.make(made)
     return FileProblem.make({
-      kind: "wrongType",
+      kind: "WrongType",
       fileName: input.fileName,
       problem: `${quoted(input.fileName)} is not a spreadsheet: it is ${input.is}.`,
       todo: input.todo
@@ -162,7 +162,7 @@ export const fileProblem = {
   /** An Excel 97-2003 workbook: no reader here handles it, and Excel converts it in two clicks. */
   oldExcel: (input: { readonly fileName: string }) =>
     FileProblem.make({
-      kind: "wrongType",
+      kind: "WrongType",
       fileName: input.fileName,
       problem: `${quoted(input.fileName)} is an Excel 97-2003 workbook (.xls), which cannot be read here.`,
       todo: 'Open it in Excel, choose File > Save As, save it as "Excel Workbook (.xlsx)" or "CSV UTF-8", and choose the new file.'
@@ -170,7 +170,7 @@ export const fileProblem = {
   /** Locked with a password. Only the person can remove it; the reader never asks for it. */
   protectedWorkbook: (input: { readonly fileName: string }) =>
     FileProblem.make({
-      kind: "unreadable",
+      kind: "Unreadable",
       fileName: input.fileName,
       problem: `${quoted(input.fileName)} is protected with a password, so it cannot be read.`,
       todo: "Open it in Excel, remove the password (File > Info > Protect Workbook > Encrypt with Password, then clear it), save, and choose it again."
@@ -179,10 +179,10 @@ export const fileProblem = {
    * Damaged, cut short or broken mid-way. `why` follows "could not be read" and says how, when the reader can tell
    * (`": it looks damaged or incomplete"`, `" past row 12: a quote (\") there is never closed, ..."`).
    */
-  unreadable: (made: (typeof UnreadableInput)["~type.make.in"]) => {
+  Unreadable: (made: (typeof UnreadableInput)["~type.make.in"]) => {
     const input = UnreadableInput.make(made)
     return FileProblem.make({
-      kind: "unreadable",
+      kind: "Unreadable",
       fileName: input.fileName,
       problem: `${quoted(input.fileName)} could not be read${input.why}.`,
       todo: input.todo
@@ -191,7 +191,7 @@ export const fileProblem = {
   /** A file of no bytes. */
   emptyFile: (input: { readonly fileName: string }) =>
     FileProblem.make({
-      kind: "empty",
+      kind: "Empty",
       fileName: input.fileName,
       problem: `${quoted(input.fileName)} is empty.`,
       todo: "Choose the file that holds the rows to import."
@@ -199,7 +199,7 @@ export const fileProblem = {
   /** Nothing in the place read (`where`: "in the file", `in the sheet "Empty"`, "on any sheet"). */
   noValues: (input: { readonly fileName: string; readonly where: string }) =>
     FileProblem.make({
-      kind: "empty",
+      kind: "Empty",
       fileName: input.fileName,
       problem: `${quoted(input.fileName)} has no values ${input.where}.`,
       todo: "Choose the file that holds the rows to import."
@@ -207,15 +207,15 @@ export const fileProblem = {
   /** Column names and nothing under them. */
   noRows: (input: { readonly fileName: string }) =>
     FileProblem.make({
-      kind: "empty",
+      kind: "Empty",
       fileName: input.fileName,
       problem: `${quoted(input.fileName)} has column names but no rows under them.`,
       todo: "Choose the file that holds the rows to import."
     }),
   /** No row of the first `rows` reads as column names (words in two or more cells), in the file or one `sheet` of it. */
-  noHeaderRow: (input: { readonly fileName: string; readonly rows: number; readonly sheet: O.Option<string> }) =>
+  NoHeaderRow: (input: { readonly fileName: string; readonly rows: number; readonly sheet: O.Option<string> }) =>
     FileProblem.make({
-      kind: "noHeaderRow",
+      kind: "NoHeaderRow",
       fileName: input.fileName,
       problem: `No row of column names was found in the first ${input.rows} rows of ${O.match(input.sheet, { onNone: () => quoted(input.fileName), onSome: (sheet) => `the sheet "${sheet}" of ${quoted(input.fileName)}` })}.`,
       todo: "Put the column names in one row above the data and choose the file again."
@@ -228,7 +228,7 @@ export const fileProblem = {
     readonly what: string
   }) =>
     FileProblem.make({
-      kind: "tooLarge",
+      kind: "TooLarge",
       fileName: input.fileName,
       problem: `${quoted(input.fileName)} is ${megabytes(input.bytes)}, and ${input.what} over ${megabytes(input.limitBytes)} cannot be read here.`,
       todo: "Split it into smaller files, or delete sheets and columns that are not needed, and choose it again."
@@ -236,7 +236,7 @@ export const fileProblem = {
   /** More rows than one import takes. */
   tooManyRows: (input: { readonly fileName: string; readonly rows: number; readonly limit: number }) =>
     FileProblem.make({
-      kind: "tooLarge",
+      kind: "TooLarge",
       fileName: input.fileName,
       problem: `${quoted(input.fileName)} has ${input.rows} rows. Up to ${input.limit} can be imported at a time.`,
       todo: "Split the file and import the parts."
@@ -244,7 +244,7 @@ export const fileProblem = {
   /** More columns than an item list has any use for. */
   tooManyColumns: (input: { readonly fileName: string; readonly columns: number }) =>
     FileProblem.make({
-      kind: "tooLarge",
+      kind: "TooLarge",
       fileName: input.fileName,
       problem: `${quoted(input.fileName)} has ${input.columns} columns.`,
       todo: "Delete the ones that are not about items and choose it again."
@@ -252,28 +252,28 @@ export const fileProblem = {
   /** A piece of rows, or the column names and notes, too long for one stored value. */
   tooLong: (input: { readonly fileName: string; readonly part: LongPart }) =>
     FileProblem.make({
-      kind: "tooLarge",
+      kind: "TooLarge",
       fileName: input.fileName,
       ...LongPart.match(input.part, {
-        cells: () => ({
+        Cells: () => ({
           problem: `${quoted(input.fileName)} has cells too long to store.`,
           todo: "Shorten the longest descriptions and choose it again."
         }),
-        headings: () => ({
+        Headings: () => ({
           problem: `${quoted(input.fileName)} has notes or headings too long to store.`,
           todo: "Shorten the column names and choose it again."
         })
       })
     }),
   /** The pieces that reached the server do not make the whole file. */
-  incomplete: (input: { readonly fileName: string; readonly how: Incompleteness }) =>
+  Incomplete: (input: { readonly fileName: string; readonly how: Incompleteness }) =>
     FileProblem.make({
-      kind: "incomplete",
+      kind: "Incomplete",
       fileName: input.fileName,
       problem: Incompleteness.match(input.how, {
-        order: () => `The rows of ${quoted(input.fileName)} arrived out of order.`,
-        missing: () => `Part of ${quoted(input.fileName)} did not reach the server.`,
-        unsent: () => `${quoted(input.fileName)} could not be sent.`
+        Order: () => `The rows of ${quoted(input.fileName)} arrived out of order.`,
+        Missing: () => `Part of ${quoted(input.fileName)} did not reach the server.`,
+        Unsent: () => `${quoted(input.fileName)} could not be sent.`
       }),
       todo: again
     })

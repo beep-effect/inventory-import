@@ -63,7 +63,7 @@ export const fault: {
   const required = A.contains(requiredFields, field)
   if (!hasColumn && required && empty) {
     return O.some({
-      kind: "column",
+      kind: "Column",
       reason: RowReason.cases.NoColumn.make({ field }),
       ask: O.some(`Type the ${asked}`),
       choices: []
@@ -71,7 +71,7 @@ export const fault: {
   }
   if (empty && required)
     return O.some({
-      kind: "missing",
+      kind: "Missing",
       reason: RowReason.cases.Missing.make({ field }),
       ask: O.some(`Type the ${asked}`),
       choices: []
@@ -79,7 +79,7 @@ export const fault: {
   // One problem for the row, filed on Active: the two cells contradict each other, and that is one question.
   if (Field.is.isActive(field) && (empty || text === "true") && discontinuedYetActive(values)) {
     return O.some({
-      kind: "discontinued",
+      kind: "Discontinued",
       reason: empty
         ? RowReason.cases.DiscontinuedImplicit.make({ date: cellValue(values.discontinuedOn) })
         : RowReason.cases.DiscontinuedActive.make({ date: cellValue(values.discontinuedOn) }),
@@ -92,13 +92,13 @@ export const fault: {
     if (isSku(text)) return O.none()
     return hasSpacesRound(text) && isSku(cellValue(text))
       ? O.some({
-          kind: "spaces",
+          kind: "Spaces",
           reason: RowReason.cases.Spaces.make({ field, cell: text }),
           ask: O.none(),
           choices: []
         })
       : O.some({
-          kind: "sku",
+          kind: "Sku",
           reason: RowReason.cases.InvalidSku.make({ cell: cellValue(text) }),
           ask: O.some("Type the SKU"),
           choices: []
@@ -107,14 +107,14 @@ export const fault: {
   const nameFault = (): O.Option<Wrong> => {
     if (hasSpacesRound(text))
       return O.some({
-        kind: "spaces",
+        kind: "Spaces",
         reason: RowReason.cases.Spaces.make({ field, cell: text }),
         ask: O.none(),
         choices: []
       })
     return !isName(text)
       ? O.some({
-          kind: "name",
+          kind: "Name",
           reason: RowReason.cases.LongName.make({ length: text.length, maximum: maxNameLength }),
           ask: O.some("Shorten the name"),
           choices: []
@@ -125,7 +125,7 @@ export const fault: {
     isCategory(text)
       ? O.none()
       : O.some({
-          kind: "category",
+          kind: "Category",
           reason: RowReason.cases.InvalidCategory.make({ cell: text, count: categories.length }),
           ask: O.some("Pick a category"),
           choices: categories
@@ -134,7 +134,7 @@ export const fault: {
     isUom(text)
       ? O.none()
       : O.some({
-          kind: "uom",
+          kind: "Uom",
           reason: RowReason.cases.InvalidUnit.make({ cell: text, units: uoms }),
           ask: O.some("Pick a unit"),
           choices: uoms
@@ -143,7 +143,7 @@ export const fault: {
     if (O.isSome(readDecimal(text))) return O.none()
     const shown = cellValue(text)
     return O.some({
-      kind: "cost",
+      kind: "Cost",
       reason: /^-\s*\$?[\d.,]+$/.test(shown)
         ? RowReason.cases.NegativeCost.make({ cell: shown })
         : /^\$?\d+\.\d{5,}$/.test(shown)
@@ -157,7 +157,7 @@ export const fault: {
     if (O.isSome(readCount(text))) return O.none()
     const shown = cellValue(text)
     return O.some({
-      kind: "number",
+      kind: "Number",
       reason: /^\d+\.\d+$/.test(shown)
         ? RowReason.cases.FractionalCount.make({ field, cell: shown })
         : /^-\d/.test(shown)
@@ -171,7 +171,7 @@ export const fault: {
     text === "true" || text === "false"
       ? O.none()
       : O.some({
-          kind: "boolean",
+          kind: "Boolean",
           reason: RowReason.cases.InvalidBoolean.make({ field, cell: cellValue(text) }),
           ask: O.some("Choose true or false"),
           choices: ["true", "false"]
@@ -181,7 +181,7 @@ export const fault: {
     canonicalTags(text) === text || Str.isEmpty(canonicalTags(text))
       ? O.none()
       : O.some({
-          kind: "tags",
+          kind: "Tags",
           reason: RowReason.cases.InvalidTags.make({ cell: text }),
           ask: O.some("Type the tags"),
           choices: []
@@ -190,7 +190,7 @@ export const fault: {
     O.isSome(readDate(text))
       ? O.none()
       : O.some({
-          kind: "date",
+          kind: "Date",
           reason: /^\d{4}-\d{2}-\d{2}$/.test(cellValue(text))
             ? RowReason.cases.ImpossibleDay.make({ field, cell: cellValue(text) })
             : twoDigitYear(text)
@@ -204,7 +204,7 @@ export const fault: {
     return wasRead(read)
       ? O.none()
       : O.some({
-          kind: "dimensions",
+          kind: "Dimensions",
           reason: read.reason,
           ask: O.some("Correct the dimensions, or clear them"),
           choices: []
@@ -214,7 +214,7 @@ export const fault: {
     const read = readVendors(text)
     if (!wasRead(read)) {
       return O.some({
-        kind: "vendors",
+        kind: "Vendors",
         reason: read.reason,
         ask: O.some("Correct the vendors, or clear them"),
         choices: []
@@ -223,7 +223,7 @@ export const fault: {
     const preferred = preferredOf(read.value)
     return A.isReadonlyArrayNonEmpty(preferred) && preferred.length > 1
       ? O.some({
-          kind: "vendors",
+          kind: "Vendors",
           reason: RowReason.cases.PreferredVendors.make({
             names: A.map(preferred, (vendor) => vendor.vendorName)
           }),

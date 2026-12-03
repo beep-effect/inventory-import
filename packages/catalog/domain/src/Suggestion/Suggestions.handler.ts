@@ -121,16 +121,16 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
     })
   }
   // One call from the day's allowance, taken before the call is made, and only when there is a model to ask.
-  const call = ModelAvailability.is.on(answerer.status) ? yield* input.take : taken
+  const call = ModelAvailability.is.On(answerer.status) ? yield* input.take : taken
   const byRules = (cause: SuggestionFallback): Proposed => {
     const checked = guard({ source: input.source, answer: answerByRules(asked), by: suggestedByRule })
     return Proposed.make({
       suggestions: checked.suggestions,
       answeredBy: SuggestionAnswer.cases.Rules.make({ cause }),
-      lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "rule" })
+      lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "Rule" })
     })
   }
-  if (AllowanceAnswer.guards.usedUp(call)) {
+  if (AllowanceAnswer.guards.UsedUp(call)) {
     return byRules(
       O.match(call.dailyCalls, {
         onNone: () => fallback.AllowanceUsed.make({}),
@@ -138,7 +138,7 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
       })
     )
   }
-  if (AllowanceAnswer.guards.uncounted(call)) return byRules(fallback.AllowanceUnavailable.make({}))
+  if (AllowanceAnswer.guards.Uncounted(call)) return byRules(fallback.AllowanceUnavailable.make({}))
   const sent = yield* toJson(asked).pipe(ownValue("Suggestions.propose: the question to the model did not encode"))
   const answer = yield* answerer
     .ask(
@@ -157,7 +157,7 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
   return Proposed.make({
     suggestions: checked.suggestions,
     answeredBy,
-    lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "model" })
+    lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "Model" })
   })
 })
 
@@ -170,7 +170,7 @@ class Suggested extends S.Opaque<Suggested, { readonly brand: unique symbol }>()
     audited: S.Option(ActivityId).pipe(
       S.annotateKey({
         description:
-          'The id of the "Asked for suggestions" line written with the suggestions; none when nothing was proposed'
+          'The id of the "AskedForSuggestions" line written with the suggestions; none when nothing was proposed'
       })
     )
   }).annotate({ identifier: "Suggested", description: "Suggestions stored after answering a request." })
@@ -205,7 +205,7 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
   const store = yield* SuggestionStore
   const allowance = yield* ModelAllowance
   const random = yield* SecureRandom.SecureRandom
-  const proposed = yield* propose({ source: input.source, fileName: input.fileName, take: allowance.take("suggest") })
+  const proposed = yield* propose({ source: input.source, fileName: input.fileName, take: allowance.take("Suggest") })
   if (A.isReadonlyArrayEmpty(proposed.suggestions)) {
     const none: ReadonlyArray<Suggestion> = []
     return Suggested.make({ made: none, answeredBy: proposed.answeredBy, lines: proposed.lines, audited: O.none() })
@@ -231,7 +231,7 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
         organizationId: actor.organizationId,
         actorId: actor.id,
         actorName: actor.name,
-        action: "Asked for suggestions",
+        action: "AskedForSuggestions",
         detail: `${input.fileName}: ${n} ${n === 1 ? "suggestion" : "suggestions"} for the review, answered by ${who}; nothing was changed`,
         agent: O.some(suggester.agent),
         createdAt

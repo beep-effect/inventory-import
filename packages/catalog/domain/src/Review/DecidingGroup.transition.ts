@@ -125,7 +125,7 @@ export const OnItsMatching: Rule = ({ after, command }) =>
  * @since 0.0.0
  */
 export const InForce: Rule = ({ after }) =>
-  !GroupState.guards.Decided(after.group) || ActStanding.guards.inForce(after.group.standing)
+  !GroupState.guards.Decided(after.group) || ActStanding.guards.InForce(after.group.standing)
 
 /**
  * The group recorded is its sender's: it is by the member who acts.

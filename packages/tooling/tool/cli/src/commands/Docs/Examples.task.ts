@@ -195,7 +195,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
             const fences: ReadonlyArray<FenceAt> = fencesAmong(parsed.comments, linesOf(source))
             if (!A.isReadonlyArrayNonEmpty(fences)) return noneWanted
             const stem = Str.replace(/\.tsx?$/, "")(Str.slice(folder.length + "/src/".length)(file))
-            const written = A.filter(fences, (found) => !FenceMode.is.broken(found.fence.mode))
+            const written = A.filter(fences, (found) => !FenceMode.is.Broken(found.fence.mode))
             const modules = A.map(written, (found, index) => {
               const module = repo.join(target, `${stem}.${index + 1}.ts`)
               const from = repo.dirname(module)
@@ -213,7 +213,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
                 ? [ExamplesFinding.cases.Unreadable.make({ place: `${file}:${found.fence.line}`, why: text.failure })]
                 : []
             )
-            const runs = A.filter(modules, ({ found }) => FenceMode.is.run(found.fence.mode))
+            const runs = A.filter(modules, ({ found }) => FenceMode.is.Run(found.fence.mode))
             const collector = repo.join(target, `${stem}.test.ts`)
             const tests = A.isReadonlyArrayNonEmpty(runs)
               ? [
@@ -237,7 +237,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
             return {
               files: R.fromEntries(A.appendAll(moduleFiles, tests)),
               run: A.length(runs),
-              checked: A.length(A.filter(written, (found) => FenceMode.is.check(found.fence.mode))),
+              checked: A.length(A.filter(written, (found) => FenceMode.is.Check(found.fence.mode))),
               broken: A.length(fences) - A.length(written),
               refused
             }

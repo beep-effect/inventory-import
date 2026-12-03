@@ -56,6 +56,7 @@ const ciWorkflow = Effect.fn("ciWorkflow")(function* (): Effect.fn.Return<Workfl
 })
 
 /** The jobs that run cached turbo tasks: each takes the shared cache. */
+// literal-case: job names of the CI workflow
 const shared = ["rest", "laws", "web", "slow", "model"] as const
 
 /**

@@ -404,7 +404,7 @@ export const referenceStep = Effect.fn("Ci.reference")(function* (
   const facts = yield* referenceFacts(checked)
   const move = referenceMove(facts)
   const said = referenceSaid(move)
-  if (said.to === "err") {
+  if (said.to === "Err") {
     yield* Console.error(said.text)
     return yield* CheckFailed.make({})
   }

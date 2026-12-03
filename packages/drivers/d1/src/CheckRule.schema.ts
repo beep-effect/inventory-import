@@ -24,6 +24,7 @@ const $I = $D1Id.create("CheckRule")
  *
  * @category schemas
  */
+// literal-case: SQLite storage classes.
 export const StoredType = LiteralKit(["text", "integer", "real"]).pipe(
   $I.annoteSchema("StoredType", { description: "What typeof() answers for a stored value: text, integer or real" })
 )
@@ -51,6 +52,7 @@ export declare namespace StoredType {
  *
  * @category schemas
  */
+// literal-case: SQLite column affinities.
 export const Affinity = LiteralKit(["integer", "text", "blob", "real", "numeric"]).pipe(
   $I.annoteSchema("Affinity", { description: "What SQLite does to a value of a column before storing it" })
 )

@@ -91,7 +91,7 @@ type Ran = {
  * How the created item stands at the press: as written; changed in the model (an edit the model saw); or kept by D1
  * alone, so the endpoint sends D1's count of one kept while the model holds it unchanged.
  */
-type Edit = "none" | "inModel" | "inD1Only"
+type Edit = "None" | "InModel" | "InD1Only"
 
 /**
  * Confirms the plan on the hosted `Catalog` (the bolt stored first, as the replace expects), lets the items be written,
@@ -126,8 +126,8 @@ const takenBackThenReopened = Effect.fnUntraced(function* (
   const imports = Context.get(model, Import)
   const items = Context.get(model, Item)
   const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
-  const update = yield* A.findFirst(plan.rows, PlannedRow.guards.update).pipe(Effect.fromOption, Effect.orDie)
-  const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.ready).pipe(Effect.fromOption, Effect.orDie)
+  const update = yield* A.findFirst(plan.rows, PlannedRow.guards.Update).pipe(Effect.fromOption, Effect.orDie)
+  const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.Ready).pipe(Effect.fromOption, Effect.orDie)
   const bolt = yield* A.findFirst(confirmStock, (item) => item.sku === update.sku).pipe(Effect.fromOption, Effect.orDie)
   const original = yield* S.encodeEffect(itemText)(fieldsOf(bolt)).pipe(Effect.orDie)
   yield* items
@@ -197,7 +197,7 @@ const takenBackThenReopened = Effect.fnUntraced(function* (
     .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
   yield* Effect.repeat(tick, { times: 5 })
   // Dana edits the item the import created: it is on a version the import did not make.
-  if (edit === "inModel") {
+  if (edit === "InModel") {
     const stored = yield* items.get(Item.ref(`${organizationId}/${ready.sku}`))
     const fields = yield* S.encodeEffect(itemText)(ItemFields.make({ ...ready.item, name: "Edited by Dana" })).pipe(
       Effect.orDie
@@ -217,7 +217,7 @@ const takenBackThenReopened = Effect.fnUntraced(function* (
       .pipe(Effect.provideService(CurrentActor, editor), Effect.orDie)
   }
   yield* imports
-    .send(TakeBackImport.Command.make({ importId, seen: 1, kept: edit === "none" ? 0 : 1, keptReplaced: 0 }))
+    .send(TakeBackImport.Command.make({ importId, seen: 1, kept: edit === "None" ? 0 : 1, keptReplaced: 0 }))
     .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
   yield* Effect.repeat(tick, { times: 8 })
   const walk = yield* Context.get(model, TakeBackItems).get(`takeback:${importId}:2`).status
@@ -233,7 +233,7 @@ describe("a take-back on the hosted Catalog", () => {
   it.effect(
     "walks the items, records ItemsTakenBack, and the import is then reopened",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
-      const run = yield* takenBackThenReopened("none")
+      const run = yield* takenBackThenReopened("None")
       expect(Exit.isSuccess(run.reopened), String(run.reopened)).toBe(true)
       expect(run.walk).toMatchObject({
         result: { removed: 1, restored: 1, kept: 0, keptReplaced: 0, keptRows: [] }
@@ -248,7 +248,7 @@ describe("a take-back on the hosted Catalog", () => {
   it.effect(
     "an item edited since the confirm is counted kept and named by its row, and the reopen still goes through",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
-      const run = yield* takenBackThenReopened("inModel")
+      const run = yield* takenBackThenReopened("InModel")
       expect(Exit.isSuccess(run.reopened), String(run.reopened)).toBe(true)
       expect(run.walk).toMatchObject({
         result: {
@@ -256,7 +256,7 @@ describe("a take-back on the hosted Catalog", () => {
           restored: 1,
           kept: 1,
           keptReplaced: 0,
-          keptRows: [{ row: "row-2", why: "createdChangedSince" }]
+          keptRows: [{ row: "row-2", why: "CreatedChangedSince" }]
         }
       })
       expect(run.walked).toMatchObject({ status: "TakenBack", walkedAt: 2, removed: 0, kept: 1, inForce: 1 })
@@ -268,7 +268,7 @@ describe("a take-back on the hosted Catalog", () => {
   it.effect(
     "an item D1 kept and the model never saw changed is removed by the walk, and the disagreement is logged once",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
-      const run = yield* takenBackThenReopened("inD1Only")
+      const run = yield* takenBackThenReopened("InD1Only")
       expect(Exit.isSuccess(run.reopened), String(run.reopened)).toBe(true)
       expect(run.walk).toMatchObject({ result: { removed: 1, restored: 1, kept: 0, keptRows: [] } })
       expect(run.warned).toEqual([

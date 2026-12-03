@@ -8,7 +8,7 @@ import type * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { Harness } from "./Common.schema.ts"
+import { Harness, StoredHarness } from "./Common.schema.ts"
 import { Enrollment, ObjectKey } from "./Evidence.schema.ts"
 import { $AgentRecordModelId } from "./internal/identity.ts"
 
@@ -46,9 +46,9 @@ export declare namespace EvidenceFile {
 export class WriterGrant extends S.Opaque<WriterGrant, { readonly brand: unique symbol }>()(
   S.Struct({
     enrollment: Enrollment.pipe(S.annotateKey({ description: "The identity and repositories authorized to send" })),
-    harnesses: S.NonEmptyArray(Harness).pipe(
+    harnesses: S.NonEmptyArray(StoredHarness).pipe(
       S.annotateKey({ description: "The harnesses this machine enrolled" }),
-      S.withDecodingDefaultTypeKey(Effect.succeed([Harness.Enum["claude-code"]] as const))
+      S.withDecodingDefaultTypeKey(Effect.succeed([Harness.Enum.ClaudeCode] as const))
     ),
     issuedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the Worker issued this credential" }))
   }).pipe($I.annoteSchema("WriterGrant", { description: "A writer credential's active grant" }))
@@ -56,7 +56,7 @@ export class WriterGrant extends S.Opaque<WriterGrant, { readonly brand: unique 
 export declare namespace WriterGrant {
   export interface Encoded {
     readonly enrollment: Enrollment.Encoded
-    readonly harnesses?: A.NonEmptyReadonlyArray<Harness>
+    readonly harnesses?: A.NonEmptyReadonlyArray<StoredHarness.Encoded>
     readonly issuedAt: string
   }
 }

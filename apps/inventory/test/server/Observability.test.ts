@@ -125,19 +125,15 @@ layer(production, { buildPerTest: true })("logging in production", (it) => {
   it.effect(
     "says which case a refusal for want of a member is, on its line: another member, or no session",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const reason = "This page was opened for somebody else than is signed in now. Load the page again."
-      yield* ErrorReporter.report(
-        NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "another member" }).pipe(
-          Cause.fail
-        )
-      )
+      const refused = NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" })
+      yield* ErrorReporter.report(refused.pipe(Cause.fail))
       yield* ErrorReporter.report(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }).pipe(Cause.fail))
       const lines = yield* written
       expect(lines.length).toBe(2)
       expect(lines[0]).toContain('"level":"INFO"')
       expect(lines[0]).toContain('"message":"Refused: NotSignedIn"')
       expect(lines[0]).toContain('"app.not_signed_in.cause":"another member"')
-      expect(lines[0]).not.toContain(reason)
+      expect(lines[0]).not.toContain(refused.reason)
       expect(lines[1]).toContain('"app.not_signed_in.cause":"no session"')
     })
   )
@@ -216,7 +212,7 @@ const DyingApp = TestFetch.layer(
     http: noNetwork,
     settings: testSettings,
     member: dana,
-    ai: OpenRouterTest.off("noKey", ModelId.make("test/model")),
+    ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")),
     limit: DyingCounter
   })
 )

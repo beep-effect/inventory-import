@@ -45,7 +45,7 @@ import { Waiting } from "./values/Waiting.value.ts"
 export const letGo = (draft: Draft): Draft =>
   !draft.onScreen &&
   holdsNothing(draft) &&
-  draft.confirm === ConfirmPhase.Enum.idle &&
+  draft.confirm === ConfirmPhase.Enum.Idle &&
   O.isSome(draft.held) &&
   O.isNone(draft.leftOver)
     ? startAgain(draft)
@@ -155,7 +155,7 @@ const following: {
           // A confirm held back already: this is the newer picture, read, with the rows it decides otherwise.
           O.isSome(draft.heldBack)
             ? reached(after)
-            : draft.confirm === ConfirmPhase.Enum.waiting
+            : draft.confirm === ConfirmPhase.Enum.Waiting
               ? A.isReadonlyArrayNonEmpty(apart)
                 ? // A newer picture from elsewhere holds the confirm back: it is the newer picture, read.
                   holdingBack(after, { until: picture.revision, accepts: [], said: O.none() })
@@ -183,7 +183,7 @@ export const arriving: {
   if (!event.open && revision < knownAt) return only(draft)
   // The confirm that is out is this screen's own: its answer says whether it is the one that closed the import.
   if (!event.open) {
-    return draft.confirm === ConfirmPhase.Enum.out
+    return draft.confirm === ConfirmPhase.Enum.Out
       ? only(Draft.make({ ...draft, closedSeen: O.some(picture), confirms: O.some(confirms) }, { disableChecks: true }))
       : closing(draft, picture)
   }

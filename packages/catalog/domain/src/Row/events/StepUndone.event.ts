@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { SealedHistoryText } from "../../values/Below.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import { Level } from "../../values/Level.value.ts"
 import { Step } from "../../values/Step.value.ts"
@@ -26,7 +27,7 @@ import { Undone } from "../values/Undone.value.ts"
  */
 export class Event extends Domain.Event(
   "StepUndone",
-  { next: Level, below: S.String, undo: Change, step: Step, by: S.String },
+  { next: Level, below: SealedHistoryText, undo: Change, step: Step, by: S.String },
   { description: "A row's decision was taken back, and the one under it put back" }
 ) {}
 

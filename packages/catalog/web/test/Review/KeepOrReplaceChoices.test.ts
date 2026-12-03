@@ -17,8 +17,8 @@ import { toRegionProblem } from "@inventory/catalog-web/Review/ImportReview.rule
 import { Choice } from "@inventory/review/Region/values/Choice.value"
 
 const changed = Problem.make({
-  kind: "changed",
-  tone: "decision",
+  kind: "Changed",
+  tone: "Decision",
   field: O.some("sku"),
   reason: RowReason.cases.StoredDiffers.make({
     sku: "SHH-9574",
@@ -31,12 +31,12 @@ const changed = Problem.make({
     ]
   }),
   ask: O.none(),
-  choices: ["keep", "replace"]
+  choices: ["Keep", "Replace"]
 })
 
 const buttonsOf = (stored: ReadonlyArray<StoredDifference>): ReadonlyArray<string> => {
   const { answer } = toRegionProblem(changed, { withoutRivals: false, stored })
-  return answer.kind === "pick" ? A.map(answer.choices, Choice.buttonText) : []
+  return answer.kind === "Pick" ? A.map(answer.choices, Choice.buttonText) : []
 }
 
 describe("the Keep or replace buttons", () => {

@@ -51,7 +51,7 @@ const answeredByV1: {
 } = dual(2, (name: string, note: O.Option<string>): AnsweredBy =>
   name === "Rules"
     ? O.match(note, { onNone: () => LegacyRules.make({}), onSome: (reason) => AnsweredBy.cases.Rules.make({ reason }) })
-    : AnsweredBy.cases.Model.make({ provider: AiProvider.Enum.openrouter, model: name, fallback: false })
+    : AnsweredBy.cases.Model.make({ provider: AiProvider.Enum.OpenRouter, model: name, fallback: false })
 )
 
 /** A version 1 conversation as version 2: each entry's answerer turned into its case, the rest kept as it was. */

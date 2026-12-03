@@ -33,21 +33,21 @@ export const lineKinds: ReadonlyArray<ProblemKind> = [
   ProblemKind.make({
     id: "unit",
     label: "Unit to pick",
-    tone: "decision",
+    tone: "Decision",
     help: O.some("The file says “length”. Pick the unit the job counts it in."),
     fixable: true
   }),
   ProblemKind.make({
     id: "comma",
     label: "Decimal comma",
-    tone: "decision",
+    tone: "Decision",
     help: O.some("The quantity is written with a comma."),
     fixable: true
   }),
   ProblemKind.make({
     id: "stock",
     label: "Not in stock",
-    tone: "blocker",
+    tone: "Blocker",
     help: O.some("The SKU is not on your item list. Type one, or leave it out."),
     fixable: true
   })
@@ -58,7 +58,7 @@ export const lineColumns: ReadonlyArray<ReviewColumn> = [
     display: identity,
     id: "material",
     label: "Material",
-    size: "fill",
+    size: "Fill",
     width: O.some(200),
     core: true
   }),
@@ -239,7 +239,7 @@ export function makeJobs(): ReadonlyArray<Job> {
           unit: "length",
           problem: Problem.makeOption({
             kind: "unit",
-            answer: { kind: "type", column: "unit" },
+            answer: { kind: "Type", column: "unit" },
             ask: O.some("Pick a unit")
           })
         })
@@ -257,14 +257,14 @@ export function makeJobs(): ReadonlyArray<Job> {
           problem: Problem.makeOption({
             kind: "comma",
             answer: {
-              kind: "fix",
+              kind: "Fix",
               column: O.some("qty"),
               fix: Fix.make({
                 column: "qty",
                 to,
                 label: O.some("a decimal point"),
-                by: O.some("rule"),
-                confidence: O.some("high"),
+                by: O.some("Rule"),
+                confidence: O.some("High"),
                 kind: "comma",
                 group: O.some("qty:comma"),
                 why: {
@@ -286,7 +286,7 @@ export function makeJobs(): ReadonlyArray<Job> {
           unit: material.unit,
           problem: Problem.makeOption({
             kind: "stock",
-            answer: { kind: "type", column: "sku" },
+            answer: { kind: "Type", column: "sku" },
             ask: O.some("Type a SKU")
           })
         })
@@ -303,7 +303,7 @@ export function makeJobs(): ReadonlyArray<Job> {
           ...entry,
           problem: O.map(entry.problem, (problem) =>
             problem.kind === "unit"
-              ? Problem.make({ ...problem, answer: { kind: "pick", column: "unit", choices: unitChoices(entry, all) } })
+              ? Problem.make({ ...problem, answer: { kind: "Pick", column: "unit", choices: unitChoices(entry, all) } })
               : problem
           )
         })
@@ -366,30 +366,30 @@ export const questionRows = dual<
 export function recheckLine(input: { readonly cells: Readonly<Record<string, string>> }): O.Option<Problem> {
   const { cells } = input
   if (!O.exists(R.get(cells, "sku"), (sku) => A.contains(knownSkus, sku)))
-    return Problem.makeOption({ kind: "stock", answer: { kind: "type", column: "sku" }, ask: O.some("Type a SKU") })
+    return Problem.makeOption({ kind: "stock", answer: { kind: "Type", column: "sku" }, ask: O.some("Type a SKU") })
   if (!O.exists(R.get(cells, "qty"), (qty) => /^\d+(\.\d+)?$/.test(qty)))
-    return Problem.makeOption({ kind: "comma", answer: { kind: "type", column: "qty" } })
+    return Problem.makeOption({ kind: "comma", answer: { kind: "Type", column: "qty" } })
   if (!O.exists(R.get(cells, "unit"), (unit) => A.contains(["m", "pcs", "kg", "L"], unit)))
-    return Problem.makeOption({ kind: "unit", answer: { kind: "type", column: "unit" } })
+    return Problem.makeOption({ kind: "unit", answer: { kind: "Type", column: "unit" } })
   return O.none()
 }
 
 /** Whether the person's decision settles a line's question, and how: the page counts from this, not the region. */
 const answerOf: {
-  (decision: O.Option<ReviewDecision>): (entry: Line) => "open" | "answered" | "out"
-  (entry: Line, decision: O.Option<ReviewDecision>): "open" | "answered" | "out"
-} = dual(2, (entry: Line, decision: O.Option<ReviewDecision>): "open" | "answered" | "out" =>
+  (decision: O.Option<ReviewDecision>): (entry: Line) => "Open" | "Answered" | "Out"
+  (entry: Line, decision: O.Option<ReviewDecision>): "Open" | "Answered" | "Out"
+} = dual(2, (entry: Line, decision: O.Option<ReviewDecision>): "Open" | "Answered" | "Out" =>
   O.match(entry.problem, {
-    onNone: () => "answered",
+    onNone: () => "Answered",
     onSome: (problem) =>
       O.match(decision, {
-        onNone: () => "open",
+        onNone: () => "Open",
         onSome: (decision) => {
-          if (decision.place.kind === "leftOut") return "out"
+          if (decision.place.kind === "LeftOut") return "Out"
           const column = O.match(Problem.columnOf(problem), { onNone: () => "", onSome: identity })
-          if (A.contains(decision.accepted, column)) return "answered"
+          if (A.contains(decision.accepted, column)) return "Answered"
           return O.match(R.get(decision.edits, column), {
-            onNone: () => "open",
+            onNone: () => "Open",
             onSome: (typed) => {
               const cells = {
                 material: entry.material,
@@ -399,7 +399,7 @@ const answerOf: {
                 unit: entry.unit,
                 [column]: typed
               }
-              return O.match(recheckLine({ cells }), { onNone: () => "answered", onSome: () => "open" })
+              return O.match(recheckLine({ cells }), { onNone: () => "Answered", onSome: () => "Open" })
             }
           })
         }
@@ -407,7 +407,7 @@ const answerOf: {
   })
 )
 
-const JobStatus = LiteralKit(["ready", "waiting", "out"]).pipe(
+const JobStatus = LiteralKit(["Ready", "Waiting", "Out"]).pipe(
   $I.annoteSchema("JobStatus", { description: "Where a job stands after reviewing its lines" })
 )
 
@@ -424,7 +424,7 @@ export class JobReview extends S.Opaque<JobReview, { readonly brand: unique symb
 export declare namespace JobReview {
   export interface Encoded {
     readonly job: Job.Encoded
-    readonly status: "ready" | "waiting" | "out"
+    readonly status: "Ready" | "Waiting" | "Out"
     readonly reason: string
     readonly importing: number
     readonly waiting: number
@@ -443,7 +443,7 @@ export function reviewJobs(input: {
     if (A.contains(input.leftOut, job.code)) {
       return JobReview.make({
         job,
-        status: "out",
+        status: "Out",
         reason: "You left this job out: none of its lines will be imported.",
         importing: 0,
         waiting: 0
@@ -453,8 +453,8 @@ export function reviewJobs(input: {
       entry,
       answer: answerOf(entry, R.get(input.decisions, `line-${entry.line}`))
     }))
-    const open = A.filter(answers, (item) => item.answer === "open")
-    const out = A.filter(answers, (item) => item.answer === "out").length
+    const open = A.filter(answers, (item) => item.answer === "Open")
+    const out = A.filter(answers, (item) => item.answer === "Out").length
     const importing = answers.length - out - open.length
     if (A.isReadonlyArrayNonEmpty(open)) {
       const what = A.map(open, ({ entry }, index) =>
@@ -488,17 +488,17 @@ export function reviewJobs(input: {
       const reason = `${A.join(what, "; ")}.`
       return JobReview.make({
         job,
-        status: "waiting",
+        status: "Waiting",
         reason,
         importing,
         waiting: open.length
       })
     }
-    const answered = A.filter(answers, (item) => O.isSome(item.entry.problem) && item.answer === "answered").length
+    const answered = A.filter(answers, (item) => O.isSome(item.entry.problem) && item.answer === "Answered").length
     const reason =
       answered === 0 && out === 0
         ? `All ${lines(job.lines.length)} match an item on your list, in the unit it is stocked in.`
         : `${lines(importing)} will be imported${answered > 0 ? `, ${answered} answered by you` : ""}${out > 0 ? `; ${lines(out)} left out by you` : ""}.`
-    return JobReview.make({ job, status: "ready", reason, importing, waiting: 0 })
+    return JobReview.make({ job, status: "Ready", reason, importing, waiting: 0 })
   })
 }

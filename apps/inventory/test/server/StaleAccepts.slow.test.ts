@@ -64,6 +64,7 @@ layer(TypedApp)("an accept made before its field's column was matched again", (i
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -94,7 +95,7 @@ layer(TypedApp)("an accept made before its field's column was matched again", (i
         .pipe(marcus)
       expect([saved.changed, saved.notApplied]).toEqual([
         true,
-        [{ rowId: "row-55", field: "unitCost", kind: "accept" }]
+        [{ rowId: "row-55", field: "unitCost", kind: "Accept" }]
       ])
       const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect([R.get(after.decisions, "row-55"), R.get(after.decisions, "row-18")]).toEqual([
@@ -118,10 +119,10 @@ layer(TypedApp)("an accept made before its field's column was matched again", (i
           .pipe(marcus)
       )
       expect(S.is(AcceptsTakenBack)(refused) ? refused.accepts : refused).toEqual([
-        { rowId: "row-55", field: "unitCost", kind: "accept" }
+        { rowId: "row-55", field: "unitCost", kind: "Accept" }
       ])
       const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect([still.status, still.revision]).toEqual(["open", after.revision])
+      expect([still.status, still.revision]).toEqual(["Open", after.revision])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
 
       // Made on the draft as it is now, the accept is applied.

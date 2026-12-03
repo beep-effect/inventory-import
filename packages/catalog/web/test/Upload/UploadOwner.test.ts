@@ -137,7 +137,7 @@ vi.mock("@inventory/client/Http.browser", () => ({
 const uploadId = importId
 const head = {
   fileName: "items.csv",
-  kind: "csv",
+  kind: "Csv",
   headerRowNumber: 1,
   sheet: null,
   columns: [{ index: 0, letter: "A", label: "SKU" }],
@@ -470,7 +470,7 @@ describe("an upload, when the person presses another organization", () => {
       yield* settle
       expect(ended(switching)).toBe(false)
       const refused = FileProblem.make({
-        kind: "tooLarge",
+        kind: "TooLarge",
         fileName: "items.csv",
         problem: "items.csv has more rows than one import takes.",
         todo: "Split it into files of 5,000 rows or fewer."
@@ -539,7 +539,7 @@ describe("an upload whose reader failed", () => {
       expect(t.state()).toEqual(
         UploadState.cases.Failed.make({
           fileName: "items.csv",
-          step: "read",
+          step: "Read",
           message: '"items.csv" could not be read.'
         })
       )
@@ -564,7 +564,7 @@ describe("an upload whose reader failed", () => {
       expect(t.state()).toEqual(
         UploadState.cases.Failed.make({
           fileName: "items.csv",
-          step: "read",
+          step: "Read",
           message: '"items.csv" could not be read. Reload the page and choose it again.'
         })
       )
@@ -611,11 +611,11 @@ describe("an upload whose reader failed", () => {
       expect(t.state()).toEqual(
         UploadState.cases.Failed.make({
           fileName: "items.csv",
-          step: "read",
+          step: "Read",
           message: "The file was moved or changed, choose it again."
         })
       )
-      expect(t.ended).toEqual([UploadEnd.cases.Failed.make({ step: "read" })])
+      expect(t.ended).toEqual([UploadEnd.cases.Failed.make({ step: "Read" })])
     })
   )
 })
@@ -658,7 +658,7 @@ describe("Cancel upload", () => {
       yield* Deferred.fail(
         t.deleted,
         FileProblem.make({
-          kind: "unreadable",
+          kind: "Unreadable",
           fileName: "items.csv",
           problem: "The upload is unavailable.",
           todo: "Try again."
@@ -741,12 +741,12 @@ it.effect(
         name: "Items",
         position: 1,
         sheetCount: 1,
-        reason: "chosenByPerson",
+        reason: "ChosenByPerson",
         explanation: "Chosen sheet"
       })
     })
     const wire = yield* S.encodeEffect(WorkbookDetails)(workbook)
-    t.says(ReadMessage.Head({ head: { ...head, kind: "xlsx", sheet: "Items" }, chunkSizes: [1], workbook: wire }))
+    t.says(ReadMessage.Head({ head: { ...head, kind: "Xlsx", sheet: "Items" }, chunkSizes: [1], workbook: wire }))
     t.chunk(0)
     t.says(ReadMessage.Done())
     yield* settle

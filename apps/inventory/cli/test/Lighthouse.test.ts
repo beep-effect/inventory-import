@@ -104,6 +104,7 @@ const answering = (addresses: MutableRef.MutableRef<ReadonlyArray<string>>) =>
   )
 
 /** The words Lighthouse is given for a preset of the page at `url`. */
+// literal-case: Lighthouse command-line presets.
 const lighthouseWords = (input: { readonly url: string; readonly preset: "mobile" | "desktop" }) => [
   "lighthouse@13.6.0",
   input.url,

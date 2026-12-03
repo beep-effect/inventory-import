@@ -20,9 +20,9 @@ describe("the rows left over", () => {
             "row-12": O.some(decisionFromFlags({ out: true })),
             "row-3": O.some(decisionFromFlags({ accepted: ["unitCost"], edits: { name: "Steel Tube 1in" } })),
             "row-55": O.none(),
-            "row-7": O.some(decisionFromFlags({ stored: "replace", reverted: ["uom"] }))
+            "row-7": O.some(decisionFromFlags({ stored: "Replace", reverted: ["uom"] }))
           },
-          beside: { "row-12": [O.some(decisionFromFlags({ stored: "keep" })), O.none()] },
+          beside: { "row-12": [O.some(decisionFromFlags({ stored: "Keep" })), O.none()] },
           // What the import held of a row instead, where somebody decided it since.
           theirs: { "row-7": O.some(decisionFromFlags({ kept: true })) }
         })

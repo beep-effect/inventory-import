@@ -86,24 +86,24 @@ export const runIn: {
             if (!world.current.server.open) return
             // Made on another revision than the draft is at: the server writes nothing.
             if (confirm.revision !== world.current.server.revision) {
-              updateWorld(world, { confirm: O.some({ ...confirm, answer: O.some("moved") }) })
+              updateWorld(world, { confirm: O.some({ ...confirm, answer: O.some("Moved") }) })
               return
             }
             const rows = rowsOf(confirm.delta)
             if (R.some(rows, (value, row) => hasAccept(value) && staleOn(world, R.get(confirm.madeOn, row)))) {
-              updateWorld(world, { confirm: O.some({ ...confirm, answer: O.some("stale") }) })
+              updateWorld(world, { confirm: O.some({ ...confirm, answer: O.some("Stale") }) })
               return
             }
             for (const [row, value] of R.toEntries(rows)) {
               replaces(world, { row, value, named: O.none(), isLive: A.contains(confirm.live, row) })
               keeps(world, row, value)
-              if (!Eq.equals(R.get(world.current.server.decisions, row), value)) stores(world, row, value, "this tab")
+              if (!Eq.equals(R.get(world.current.server.decisions, row), value)) stores(world, row, value, "ThisTab")
             }
             const written = over(world.current.server.decisions, rows)
             // The rule: what a confirm writes is what its screen showed. No decision it had not shown, none missing.
             expect(written, "a confirm wrote another thing than its screen showed").toEqual(confirm.shown)
             moves(world, { decisions: written, open: false, confirms: world.current.server.confirms + 1 })
-            updateWorld(world, { confirm: O.some({ ...confirm, answer: O.some("made") }) })
+            updateWorld(world, { confirm: O.some({ ...confirm, answer: O.some("Made") }) })
           }
         })
       }),
@@ -112,7 +112,7 @@ export const runIn: {
         O.map(confirm.answer, (received) => {
           updateWorld(world, { confirm: O.none() })
           const { id } = confirm
-          if (received === "made") {
+          if (received === "Made") {
             // The answer is the closed import, put into the tab's view first, as the runner does (`putConfirmed`).
             updateWorld(world, { confirmed: {} })
             updateWorld(world, { region: O.none() })
@@ -137,13 +137,13 @@ export const runIn: {
               R.toEntries(rowsOf(confirm.delta)),
               ([row, value]) => hasAccept(value) && staleOn(world, R.get(confirm.madeOn, row))
             ),
-            ([row]) => StaleAccept.make({ rowId: row, field: "unitCost", kind: "accept" }, { disableChecks: true })
+            ([row]) => StaleAccept.make({ rowId: row, field: "unitCost", kind: "Accept" }, { disableChecks: true })
           )
           // Nothing was written: the rows wait.
           allWaited(world)
           dispatchIn(
             world,
-            received === "moved"
+            received === "Moved"
               ? DraftEvent.cases.ConfirmMoved.make({
                   id,
                   revision: world.current.server.revision,
@@ -233,7 +233,7 @@ export const runIn: {
       if (!world.current.server.open) return
       const decisions = over(world.current.server.decisions, change(row, to))
       if (Eq.equals(decisions, world.current.server.decisions)) return
-      stores(world, row, valueOf(to), "somebody else")
+      stores(world, row, valueOf(to), "SomebodyElse")
       moves(world, { decisions })
     },
     Match: () => {
@@ -475,7 +475,7 @@ export const runIn: {
         })
       )
       const refused = O.some("Your role was changed.")
-      const other = valueOf(to === "out" ? "kept" : "out")
+      const other = valueOf(to === "Out" ? "Kept" : "Out")
       const add = (one: Value): void => {
         updateWorld(world, { facts: [...world.current.facts, { row, value: one, here: false }] })
         updateWorld(world, {
@@ -490,10 +490,10 @@ export const runIn: {
       // A decision of the row newer than any save of this tab's whose answer was lost: that one is not what goes now.
       forget(world, row)
       const landed =
-        as === "landed" && world.current.server.open && Eq.equals(R.get(world.current.server.decisions, row), base)
+        as === "Landed" && world.current.server.open && Eq.equals(R.get(world.current.server.decisions, row), base)
       if (landed) {
         // Its last save reached the server, and its answer was lost with the tab.
-        stores(world, row, value, "another tab")
+        stores(world, row, value, "AnotherTab")
         updateWorld(world, {
           sentByHer: R.set(world.current.sentByHer, row, [
             ...O.match(R.get(world.current.sentByHer, row), { onNone: A.empty, onSome: identity }),
@@ -506,12 +506,12 @@ export const runIn: {
       add(value)
       const own = side(value, {
         ...(landed ? { seen: [base, value] } : {}),
-        ...(as === "refused" ? { refused } : {})
+        ...(as === "Refused" ? { refused } : {})
       })
       const sides =
-        beside === "no" || sameDecision(other, value)
+        beside === "No" || sameDecision(other, value)
           ? []
-          : [side(other, { here: false, ...(beside === "refused" ? { refused } : {}) })]
+          : [side(other, { here: false, ...(beside === "Refused" ? { refused } : {}) })]
       for (const one of sides) add(one.decision)
       for (const one of [own, ...sides]) {
         // Made again in that tab and not refused there, it is no refused decision any more.
@@ -523,7 +523,7 @@ export const runIn: {
           })
         })
       }
-      const onLine = as === "refused" ? [own, ...sides] : beside === "another" ? [own, ...sides] : sides
+      const onLine = as === "Refused" ? [own, ...sides] : beside === "Another" ? [own, ...sides] : sides
       const entry = Waiting.make({
         rows: A.contains(onLine, own) ? {} : { [row]: own },
         lines: A.isReadonlyArrayEmpty(onLine) ? {} : { [row]: Line.make({ sides: onLine, theirs: O.none() }) },

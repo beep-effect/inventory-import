@@ -141,7 +141,7 @@ layer(Database)("Drizzle on D1", (it) => {
       // The hand-written statement fails on the primary key, after the Drizzle-built one.
       const second = yield* d1.batch([built(accepted("apart-one")), byHand(accepted("apart-taken"))]).pipe(Effect.flip)
       assertTrue(S.is(D1Error)(second))
-      expect(second).toMatchObject({ stage: "execute" })
+      expect(second).toMatchObject({ stage: "Execute" })
       // The Drizzle-built statement is refused by a named check, after the hand-written one: the batch dies.
       const first = yield* causeOf(
         d1.batch([byHand(accepted("apart-two")), built(CheckedInput.make({ id: "apart-three", body: "", count: 0 }))])
@@ -201,7 +201,7 @@ layer(Database)("Drizzle on D1", (it) => {
       const sql = yield* SqlClient.SqlClient
       const { built, read } = yield* statements
       const unnamed = yield* d1.run(built(accepted(`unnamed-${Str.repeat(40)("x")}`))).pipe(Effect.flip)
-      expect(unnamed).toMatchObject({ stage: "execute" })
+      expect(unnamed).toMatchObject({ stage: "Execute" })
       expect(Cause.pretty(Cause.fail(unnamed))).toContain("CHECK constraint failed")
       expect(refusedCheck(unnamed)).toEqual(O.none())
       yield* d1.run(built(accepted("unnamed-key")))
@@ -214,7 +214,7 @@ layer(Database)("Drizzle on D1", (it) => {
         execute: (id) => sql`INSERT INTO checked (id, body) VALUES (${id}, NULL)`
       })
       const missing = yield* d1.batch([built(accepted("unnamed-first")), noBody("unnamed-null")]).pipe(Effect.flip)
-      expect(missing).toMatchObject({ stage: "execute" })
+      expect(missing).toMatchObject({ stage: "Execute" })
       expect(Cause.pretty(Cause.fail(missing))).toContain("NOT NULL constraint failed")
       const kept = yield* read("unnamed-")
       expect(A.map(kept, (row) => row.id)).toEqual(["unnamed-key"])
@@ -232,10 +232,10 @@ layer(Database)("Drizzle on D1", (it) => {
       const { built, setNothing, read } = yield* statements
       const alone = yield* d1.run(setNothing(undefined)).pipe(Effect.flip)
       assertTrue(S.is(D1Error)(alone))
-      expect(alone).toMatchObject({ stage: "encode", statement: 0 })
+      expect(alone).toMatchObject({ stage: "Encode", statement: 0 })
       const inBatch = yield* d1.batch([built(accepted("throws-one")), setNothing(undefined)]).pipe(Effect.flip)
       assertTrue(S.is(D1Error)(inBatch))
-      expect(inBatch).toMatchObject({ stage: "encode", statement: 1 })
+      expect(inBatch).toMatchObject({ stage: "Encode", statement: 1 })
       const left = yield* read("throws-")
       expect(left).toEqual([])
     })
@@ -283,11 +283,11 @@ layer(Database)("Drizzle on D1", (it) => {
       ])
       const alone = yield* d1.run(aliased(accepted("returning-three"))).pipe(Effect.flip)
       assertTrue(S.is(D1Error)(alone))
-      expect(alone).toMatchObject({ stage: "encode", cause: DrizzleAnswerRefused.make({ field: "itemId" }) })
+      expect(alone).toMatchObject({ stage: "Encode", cause: DrizzleAnswerRefused.make({ field: "itemId" }) })
       const inBatch = yield* d1
         .batch([built(accepted("returning-four")), aliased(accepted("returning-five"))])
         .pipe(Effect.flip)
-      expect(inBatch).toMatchObject({ stage: "encode", statement: 1 })
+      expect(inBatch).toMatchObject({ stage: "Encode", statement: 1 })
       const rows = yield* read("returning-")
       expect(A.map(rows, (row) => row.id)).toEqual(["returning-one", "returning-two"])
     })
@@ -328,12 +328,12 @@ layer(Database)("Drizzle on D1", (it) => {
       expect(removed).toEqual([])
       // Workerd refuses a 101st value itself, as an unnamed failure at execute.
       const workerd = yield* d1.run(byHand(ids(101))).pipe(Effect.flip)
-      expect(workerd).toMatchObject({ stage: "execute" })
+      expect(workerd).toMatchObject({ stage: "Execute" })
       expect(Cause.pretty(Cause.fail(workerd))).toContain("too many SQL variables")
       // The bridge refuses it first, by name, and nothing of the batch is sent.
       const bridged = yield* d1.batch([built(accepted("many-kept")), remove(ids(101))]).pipe(Effect.flip)
       expect(bridged).toMatchObject({
-        stage: "encode",
+        stage: "Encode",
         statement: 1,
         cause: D1TooManyValues.make({ values: 101, limit: 100 })
       })
@@ -343,7 +343,7 @@ layer(Database)("Drizzle on D1", (it) => {
           .from(checked)
           .where(inArray(checked.id, [...ids(101)]))
       ).pipe(Effect.flip)
-      expect(read101).toMatchObject({ stage: "encode", cause: D1TooManyValues.make({ values: 101, limit: 100 }) })
+      expect(read101).toMatchObject({ stage: "Encode", cause: D1TooManyValues.make({ values: 101, limit: 100 }) })
       const left = yield* read("many-")
       expect(left).toEqual([])
     })

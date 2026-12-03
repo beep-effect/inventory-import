@@ -139,14 +139,14 @@ export declare namespace RuleId {
 
 /** Which table of the vocabulary the finding's key is a key of. */
 export const TermKind = LiteralKit([
-  "class",
-  "objectProperty",
-  "datatypeProperty",
-  "scheme",
-  "concept",
-  "gist",
-  "exception",
-  "vocabulary"
+  "Class",
+  "ObjectProperty",
+  "DatatypeProperty",
+  "Scheme",
+  "Concept",
+  "Gist",
+  "Exception",
+  "Vocabulary"
 ]).pipe($I.annoteSchema("TermKind", { description: "The table of the vocabulary a finding's key belongs to" }))
 /** Runtime type of {@link TermKind}. */
 export type TermKind = typeof TermKind.Type
@@ -154,14 +154,14 @@ export type TermKind = typeof TermKind.Type
 /** `TermKind` on the wire. */
 export declare namespace TermKind {
   export type Encoded =
-    | "class"
-    | "objectProperty"
-    | "datatypeProperty"
-    | "scheme"
-    | "concept"
-    | "gist"
-    | "exception"
-    | "vocabulary"
+    | "Class"
+    | "ObjectProperty"
+    | "DatatypeProperty"
+    | "Scheme"
+    | "Concept"
+    | "Gist"
+    | "Exception"
+    | "Vocabulary"
 }
 
 /**
@@ -234,16 +234,16 @@ const finding: {
   Finding.make({ rule, kind, key, detail })
 )
 
-const isLocalParent = ParentLink.isAnyOf(["local"])
+const isLocalParent = ParentLink.isAnyOf(["Local"])
 
 const gistParentName = (term: ClassTerm): O.Option<string> =>
-  ParentLink.matchOrElse(term.parent, { gist: ({ name }) => O.some(name) }, () => O.none<string>())
+  ParentLink.matchOrElse(term.parent, { Gist: ({ name }) => O.some(name) }, () => O.none<string>())
 
 const localParentKey = (term: ClassTerm): O.Option<string> =>
-  ParentLink.matchOrElse(term.parent, { local: ({ key }) => O.some(key) }, () => O.none<string>())
+  ParentLink.matchOrElse(term.parent, { Local: ({ key }) => O.some(key) }, () => O.none<string>())
 
 const noParentReason = (term: ClassTerm): O.Option<string> =>
-  ParentLink.matchOrElse(term.parent, { none: ({ reason }) => O.some(reason) }, () => O.none<string>())
+  ParentLink.matchOrElse(term.parent, { None: ({ reason }) => O.some(reason) }, () => O.none<string>())
 
 /**
  * Every key reached from `from` by following `next` once or more. Each key is visited once, so the walk ends on a
@@ -286,10 +286,10 @@ const gistAncestors: {
 })
 
 const tables = (vocabulary: Vocabulary): ReadonlyArray<readonly [TermKind, ReadonlyArray<string>]> => [
-  ["class", R.keys(vocabulary.classes)],
-  ["objectProperty", R.keys(vocabulary.objectProperties)],
-  ["datatypeProperty", R.keys(vocabulary.datatypeProperties)],
-  ["scheme", R.keys(vocabulary.schemes)]
+  ["Class", R.keys(vocabulary.classes)],
+  ["ObjectProperty", R.keys(vocabulary.objectProperties)],
+  ["DatatypeProperty", R.keys(vocabulary.datatypeProperties)],
+  ["Scheme", R.keys(vocabulary.schemes)]
 ]
 
 /** C1: a key names one term across classes, properties and schemes. Reported at each table after the first. */
@@ -325,21 +325,21 @@ const c3 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
       onSome: (name) =>
         R.has(vocabulary.gist.classes, name)
           ? []
-          : [finding("C3", "class", key, `Its gist parent ${name} is not on the gist list.`)]
+          : [finding("C3", "Class", key, `Its gist parent ${name} is not on the gist list.`)]
     }),
     ...O.match(localParentKey(term), {
       onNone: () => [],
       onSome: (parent) =>
         R.has(vocabulary.classes, parent)
           ? []
-          : [finding("C3", "class", key, `Its parent ${parent} is not a class of the vocabulary.`)]
+          : [finding("C3", "Class", key, `Its parent ${parent} is not a class of the vocabulary.`)]
     }),
     ...A.flatMap(term.categoryParents, (category) =>
       R.has(vocabulary.classes, category)
         ? []
-        : [finding("C3", "class", key, `Its category parent ${category} is not a class of the vocabulary.`)]
+        : [finding("C3", "Class", key, `Its category parent ${category} is not a class of the vocabulary.`)]
     ),
-    ...(onCycle(vocabulary, key) ? [finding("C3", "class", key, "Its chain of parents comes back to it.")] : [])
+    ...(onCycle(vocabulary, key) ? [finding("C3", "Class", key, "Its chain of parents comes back to it.")] : [])
   ])
 
 /**
@@ -356,13 +356,13 @@ const c4: {
     if (!repeated) MutableHashMap.set(firstExceptions, entry.class, entry)
     const parentless = O.isSome(O.flatMap(R.get(vocabulary.classes, entry.class), noParentReason))
     return [
-      ...(repeated ? [finding("C4", "exception", entry.class, "The exception list names this class twice.")] : []),
+      ...(repeated ? [finding("C4", "Exception", entry.class, "The exception list names this class twice.")] : []),
       ...(parentless
         ? []
         : [
             finding(
               "C4",
-              "exception",
+              "Exception",
               entry.class,
               "The exception list names a class that has a parent or does not exist."
             )
@@ -374,11 +374,11 @@ const c4: {
       onNone: () => [],
       onSome: (reason) =>
         O.match(MutableHashMap.get(firstExceptions, key), {
-          onNone: () => [finding("C4", "class", key, "It has no parent and no entry on the exception list.")],
+          onNone: () => [finding("C4", "Class", key, "It has no parent and no entry on the exception list.")],
           onSome: (entry) =>
             equivalentDefinition(entry.reason, reason)
               ? []
-              : [finding("C4", "class", key, "Its reason differs from its entry on the exception list.")]
+              : [finding("C4", "Class", key, "Its reason differs from its entry on the exception list.")]
         })
     })
   )
@@ -434,9 +434,9 @@ const c5 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
       onSome: (parent) =>
         R.has(vocabulary.gist.classes, parent)
           ? []
-          : [finding("C5", "gist", name, `Its gist parent ${parent} is not on the gist list.`)]
+          : [finding("C5", "Gist", name, `Its gist parent ${parent} is not on the gist list.`)]
     }),
-    ...(HashSet.has(cycle, name) ? [finding("C5", "gist", name, "Its chain of gist parents comes back to it.")] : [])
+    ...(HashSet.has(cycle, name) ? [finding("C5", "Gist", name, "Its chain of gist parents comes back to it.")] : [])
   ])
 }
 
@@ -456,30 +456,46 @@ const c6 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
       ...A.flatMap(pair, (name) =>
         R.has(vocabulary.gist.classes, name)
           ? []
-          : [finding("C6", "gist", name, `A disjoint pair names ${name}, which is not on the gist list.`)]
+          : [finding("C6", "Gist", name, `A disjoint pair names ${name}, which is not on the gist list.`)]
       ),
-      ...(pair[0] === pair[1] ? [finding("C6", "gist", pair[0], `A disjoint pair names ${pair[0]} twice.`)] : []),
+      ...(pair[0] === pair[1] ? [finding("C6", "Gist", pair[0], `A disjoint pair names ${pair[0]} twice.`)] : []),
       ...(repeated
-        ? [finding("C6", "gist", pair[0], `The disjoint pair of ${pair[0]} and ${pair[1]} is stated twice.`)]
+        ? [finding("C6", "Gist", pair[0], `The disjoint pair of ${pair[0]} and ${pair[1]} is stated twice.`)]
         : [])
     ]
   })
 }
 
+// The word a finding reads for each identity criterion, and the absence of one.
+const identityWord = { Stated: "stated", Inherited: "inherited", Absent: "absent" } as const
+
 /**
  * The identity criterion each tag carries (report 05's V17, as far as the metamodel holds it): a rigid sort states
  * its own, a subkind, phase or role inherits its bearer's, and a category supplies none (decision 12).
  */
-const identityByTag = KindTag.match({
-  kind: () => "stated",
-  subkind: () => "inherited",
-  role: () => "inherited",
-  phase: () => "inherited",
-  relator: () => "stated",
-  event: () => "stated",
-  information: () => "stated",
-  category: () => "absent",
-  value: () => "stated"
+const identityByTag: { readonly [Tag in KindTag]: keyof typeof identityWord } = {
+  Kind: "Stated",
+  Subkind: "Inherited",
+  Role: "Inherited",
+  Phase: "Inherited",
+  Relator: "Stated",
+  Event: "Stated",
+  Information: "Stated",
+  Category: "Absent",
+  Value: "Stated"
+}
+
+// The word a finding reads for each tag.
+const tagWord = KindTag.match({
+  Kind: () => "kind",
+  Subkind: () => "subkind",
+  Role: () => "role",
+  Phase: () => "phase",
+  Relator: () => "relator",
+  Event: () => "event",
+  Information: () => "information",
+  Category: () => "category",
+  Value: () => "value"
 })
 
 /**
@@ -489,27 +505,27 @@ const identityByTag = KindTag.match({
  */
 const c7 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
   A.flatMap(R.toEntries(vocabulary.classes), ([key, term]) => {
-    const expected = identityByTag(term.tag)
+    const expected = identityByTag[term.tag]
     const actual = O.match(term.identity, {
-      onNone: (): "absent" => "absent",
+      onNone: (): "Absent" => "Absent",
       onSome: (identity) => identity.kind
     })
     const hasLocalParent = isLocalParent(term.parent)
-    if (term.tag === "role" && !hasLocalParent) {
+    if (term.tag === "Role" && !hasLocalParent) {
       return []
     }
     if (expected !== actual) {
       return [
         finding(
           "C7",
-          "class",
+          "Class",
           key,
-          `It is tagged ${term.tag}, so its identity criterion is ${expected}, not ${actual}.`
+          `It is tagged ${tagWord(term.tag)}, so its identity criterion is ${identityWord[expected]}, not ${identityWord[actual]}.`
         )
       ]
     }
-    return actual === "inherited" && !hasLocalParent
-      ? [finding("C7", "class", key, "It inherits its identity criterion but has no parent in the vocabulary.")]
+    return actual === "Inherited" && !hasLocalParent
+      ? [finding("C7", "Class", key, "It inherits its identity criterion but has no parent in the vocabulary.")]
       : []
   })
 
@@ -530,20 +546,20 @@ const domainFindings: {
 const c8 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
   A.appendAll(
     A.flatMap(R.toEntries(vocabulary.objectProperties), ([key, term]) => [
-      ...domainFindings(vocabulary, "objectProperty", key, term.domain),
+      ...domainFindings(vocabulary, "ObjectProperty", key, term.domain),
       ...RangeTarget.match(term.range, {
-        class: (range) =>
+        Class: (range) =>
           R.has(vocabulary.classes, range.key)
             ? []
-            : [finding("C8", "objectProperty", key, `Its range ${range.key} is not a class of the vocabulary.`)],
-        scheme: (range) =>
+            : [finding("C8", "ObjectProperty", key, `Its range ${range.key} is not a class of the vocabulary.`)],
+        Scheme: (range) =>
           R.has(vocabulary.schemes, range.key)
             ? []
-            : [finding("C8", "objectProperty", key, `Its range ${range.key} is not a scheme of the vocabulary.`)]
+            : [finding("C8", "ObjectProperty", key, `Its range ${range.key} is not a scheme of the vocabulary.`)]
       })
     ]),
     A.flatMap(R.toEntries(vocabulary.datatypeProperties), ([key, term]) =>
-      domainFindings(vocabulary, "datatypeProperty", key, term.domain)
+      domainFindings(vocabulary, "DatatypeProperty", key, term.domain)
     )
   )
 
@@ -612,15 +628,15 @@ const c9 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
       onSome: (cls) =>
         R.has(vocabulary.gist.classes, cls)
           ? []
-          : [finding("C9", "gist", name, `Its ${part} ${cls} is not on the gist list.`)]
+          : [finding("C9", "Gist", name, `Its ${part} ${cls} is not on the gist list.`)]
     })
   )
   return [
     ...A.flatMap(R.toEntries(vocabulary.gist.properties), ([name, gist]) => [
       ...onList(name, "domain", gist.domain),
       ...GistProperty.match(gist, {
-        object: (relation) => onList(name, "range", relation.range),
-        datatype: () => []
+        Object: (relation) => onList(name, "range", relation.range),
+        Datatype: () => []
       })
     ]),
     ...A.flatMap(R.toEntries(vocabulary.objectProperties), ([key, term]) =>
@@ -628,23 +644,23 @@ const c9 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
         onNone: () => [],
         onSome: ({ name }) =>
           O.match(parentOf(name), {
-            onNone: () => [missing("objectProperty", key, name)],
+            onNone: () => [missing("ObjectProperty", key, name)],
             onSome: (gist) =>
               GistProperty.match(gist, {
-                datatype: () => [
-                  finding("C9", "objectProperty", key, `It is a relation and its gist parent ${name} an attribute.`)
+                Datatype: () => [
+                  finding("C9", "ObjectProperty", key, `It is a relation and its gist parent ${name} an attribute.`)
                 ],
-                object: (relation) => [
-                  ...domainCheck(vocabulary, "objectProperty", key, term.domain, relation),
+                Object: (relation) => [
+                  ...domainCheck(vocabulary, "ObjectProperty", key, term.domain, relation),
                   ...(RangeTarget.match(term.range, {
-                    class: (range) => domainFits(vocabulary, O.some(range.key), relation.range),
-                    scheme: () => O.isNone(relation.range)
+                    Class: (range) => domainFits(vocabulary, O.some(range.key), relation.range),
+                    Scheme: () => O.isNone(relation.range)
                   })
                     ? []
                     : [
                         finding(
                           "C9",
-                          "objectProperty",
+                          "ObjectProperty",
                           key,
                           `Its range does not fall under the range of its gist parent ${name}.`
                         )
@@ -659,14 +675,14 @@ const c9 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
         onNone: () => [],
         onSome: ({ name }) =>
           O.match(parentOf(name), {
-            onNone: () => [missing("datatypeProperty", key, name)],
+            onNone: () => [missing("DatatypeProperty", key, name)],
             onSome: (gist) =>
               GistProperty.match(gist, {
-                object: () => [
-                  finding("C9", "datatypeProperty", key, `It is an attribute and its gist parent ${name} a relation.`)
+                Object: () => [
+                  finding("C9", "DatatypeProperty", key, `It is an attribute and its gist parent ${name} a relation.`)
                 ],
-                datatype: (attribute) => [
-                  ...domainCheck(vocabulary, "datatypeProperty", key, term.domain, attribute),
+                Datatype: (attribute) => [
+                  ...domainCheck(vocabulary, "DatatypeProperty", key, term.domain, attribute),
                   ...(O.match(attribute.range, {
                     onNone: () => true,
                     onSome: (datatype) => equivalentDatatype(datatype, term.datatype)
@@ -675,7 +691,7 @@ const c9 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
                     : [
                         finding(
                           "C9",
-                          "datatypeProperty",
+                          "DatatypeProperty",
                           key,
                           `Its datatype is not the datatype of its gist parent ${name}.`
                         )
@@ -691,7 +707,7 @@ const c9 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
 /** C10: a scheme has at least one concept, and a concept's `alsoInstanceOf` names a class of the vocabulary. */
 const c10 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
   A.flatMap(R.toEntries(vocabulary.schemes), ([schemeKey, scheme]) => [
-    ...(R.isEmptyRecord(scheme.concepts) ? [finding("C10", "scheme", schemeKey, "It has no concept.")] : []),
+    ...(R.isEmptyRecord(scheme.concepts) ? [finding("C10", "Scheme", schemeKey, "It has no concept.")] : []),
     ...A.flatMap(R.toEntries(scheme.concepts), ([notation, concept]) =>
       O.match(concept.alsoInstanceOf, {
         onNone: () => [],
@@ -701,7 +717,7 @@ const c10 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
             : [
                 finding(
                   "C10",
-                  "concept",
+                  "Concept",
                   `${schemeKey}-${notation}`,
                   `It is an individual of ${cls}, which is not a class of the vocabulary.`
                 )
@@ -713,8 +729,8 @@ const c10 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
 /** C11: a `role` class has a parent in the vocabulary, the kind it is a role of. */
 const c11 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
   A.flatMap(R.toEntries(vocabulary.classes), ([key, term]) =>
-    term.tag === "role" && !isLocalParent(term.parent)
-      ? [finding("C11", "class", key, "It is tagged role but has no parent in the vocabulary.")]
+    term.tag === "Role" && !isLocalParent(term.parent)
+      ? [finding("C11", "Class", key, "It is tagged role but has no parent in the vocabulary.")]
       : []
   )
 
@@ -740,21 +756,21 @@ const c12: {
   3,
   (vocabulary: Vocabulary, exceptions: ExceptionList, decisions: HashSet.HashSet<number>): ReadonlyArray<Finding> => [
     ...A.flatMap(R.toEntries(vocabulary.classes), ([key, term]) =>
-      ratified(decisions, "class", key, term.ratification.decision)
+      ratified(decisions, "Class", key, term.ratification.decision)
     ),
     ...A.flatMap(R.toEntries(vocabulary.objectProperties), ([key, term]) =>
-      ratified(decisions, "objectProperty", key, term.ratification.decision)
+      ratified(decisions, "ObjectProperty", key, term.ratification.decision)
     ),
     ...A.flatMap(R.toEntries(vocabulary.datatypeProperties), ([key, term]) =>
-      ratified(decisions, "datatypeProperty", key, term.ratification.decision)
+      ratified(decisions, "DatatypeProperty", key, term.ratification.decision)
     ),
     ...A.flatMap(R.toEntries(vocabulary.schemes), ([schemeKey, scheme]) => [
-      ...ratified(decisions, "scheme", schemeKey, scheme.ratification.decision),
+      ...ratified(decisions, "Scheme", schemeKey, scheme.ratification.decision),
       ...A.flatMap(R.toEntries(scheme.concepts), ([notation, concept]) =>
-        ratified(decisions, "concept", `${schemeKey}-${notation}`, concept.ratification.decision)
+        ratified(decisions, "Concept", `${schemeKey}-${notation}`, concept.ratification.decision)
       )
     ]),
-    ...A.flatMap(exceptions, (entry) => ratified(decisions, "exception", entry.class, entry.ratification.decision))
+    ...A.flatMap(exceptions, (entry) => ratified(decisions, "Exception", entry.class, entry.ratification.decision))
   ]
 )
 
@@ -766,10 +782,10 @@ const c13 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
   const { build, major, patch, prerelease } = vocabulary.version
   return [
     ...(A.isReadonlyArrayNonEmpty(prerelease) || A.isReadonlyArrayNonEmpty(build)
-      ? [finding("C13", "vocabulary", vocabulary.namespace, "Its version has more than three numbers.")]
+      ? [finding("C13", "Vocabulary", vocabulary.namespace, "Its version has more than three numbers.")]
       : []),
     ...(major === 0 && patch !== 0
-      ? [finding("C13", "vocabulary", vocabulary.namespace, "Before publication its version is 0.y.0.")]
+      ? [finding("C13", "Vocabulary", vocabulary.namespace, "Before publication its version is 0.y.0.")]
       : [])
   ]
 }
@@ -778,7 +794,7 @@ const isCategory: {
   (key: string): (vocabulary: Vocabulary) => boolean
   (vocabulary: Vocabulary, key: string): boolean
 } = dual(2, (vocabulary: Vocabulary, key: string): boolean =>
-  O.exists(R.get(vocabulary.classes, key), (term) => term.tag === "category")
+  O.exists(R.get(vocabulary.classes, key), (term) => term.tag === "Category")
 )
 
 /**
@@ -794,17 +810,17 @@ const c14 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
         const repeated = MutableHashSet.has(seenParents, category)
         MutableHashSet.add(seenParents, category)
         return [
-          ...(O.exists(R.get(vocabulary.classes, category), (term) => term.tag !== "category")
-            ? [finding("C14", "class", key, `Its category parent ${category} is not tagged category.`)]
+          ...(O.exists(R.get(vocabulary.classes, category), (term) => term.tag !== "Category")
+            ? [finding("C14", "Class", key, `Its category parent ${category} is not tagged category.`)]
             : []),
-          ...(repeated ? [finding("C14", "class", key, `It names the category parent ${category} twice.`)] : [])
+          ...(repeated ? [finding("C14", "Class", key, `It names the category parent ${category} twice.`)] : [])
         ]
       }),
       ...O.match(localParentKey(term), {
         onNone: () => [],
         onSome: (parent) =>
           isCategory(vocabulary, parent)
-            ? [finding("C14", "class", key, `Its one parent ${parent} is a category, which supplies no identity.`)]
+            ? [finding("C14", "Class", key, `Its one parent ${parent} is a category, which supplies no identity.`)]
             : []
       })
     ]
@@ -819,7 +835,7 @@ const successorOf =
       O.flatMap(
         O.flatMap(R.get(table, key), (term) => term.deprecation),
         (retired) =>
-          Deprecation.matchOrElse(retired, { replaced: ({ replacedBy }) => O.some(replacedBy) }, () => O.none<string>())
+          Deprecation.matchOrElse(retired, { Replaced: ({ replacedBy }) => O.some(replacedBy) }, () => O.none<string>())
       )
     )
 
@@ -859,8 +875,8 @@ const retirements: {
               ]
             : []),
           ...Deprecation.match(retired, {
-            withdrawn: () => [],
-            replaced: ({ replacedBy }) =>
+            Withdrawn: () => [],
+            Replaced: ({ replacedBy }) =>
               !R.has(table, replacedBy)
                 ? [finding("C15", kind, keyOf(key), `Its successor ${replacedBy} is not a term of the same table.`)]
                 : HashSet.has(reached(key, successorOf(table)), key)
@@ -919,26 +935,26 @@ const c15 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
   const live = <T extends Retirable>(table: Readonly<Record<string, T>>): ReadonlyArray<readonly [string, T]> =>
     A.filter(R.toEntries(table), ([, term]) => O.isNone(term.deprecation))
   return [
-    ...retirements(classes, vocabulary, "class", identity),
-    ...retirements(objectProperties, vocabulary, "objectProperty", identity),
-    ...retirements(datatypeProperties, vocabulary, "datatypeProperty", identity),
-    ...retirements(schemes, vocabulary, "scheme", identity),
+    ...retirements(classes, vocabulary, "Class", identity),
+    ...retirements(objectProperties, vocabulary, "ObjectProperty", identity),
+    ...retirements(datatypeProperties, vocabulary, "DatatypeProperty", identity),
+    ...retirements(schemes, vocabulary, "Scheme", identity),
     ...A.flatMap(R.toEntries(schemes), ([schemeKey, scheme]) =>
-      retirements(scheme.concepts, vocabulary, "concept", (notation) => `${schemeKey}-${notation}`)
+      retirements(scheme.concepts, vocabulary, "Concept", (notation) => `${schemeKey}-${notation}`)
     ),
     ...A.flatMap(live(classes), ([key, term]) => [
-      ...A.flatMap(A.fromOption(localParentKey(term)), (parent) => liveLink(classes, "class", key, "parent", parent)),
-      ...A.flatMap(term.categoryParents, (category) => liveLink(classes, "class", key, "category parent", category))
+      ...A.flatMap(A.fromOption(localParentKey(term)), (parent) => liveLink(classes, "Class", key, "parent", parent)),
+      ...A.flatMap(term.categoryParents, (category) => liveLink(classes, "Class", key, "category parent", category))
     ]),
     ...A.flatMap(live(objectProperties), ([key, term]) => [
-      ...A.flatMap(A.fromOption(term.domain), (domain) => liveLink(classes, "objectProperty", key, "domain", domain)),
+      ...A.flatMap(A.fromOption(term.domain), (domain) => liveLink(classes, "ObjectProperty", key, "domain", domain)),
       ...RangeTarget.match(term.range, {
-        class: (range) => liveLink(classes, "objectProperty", key, "range", range.key),
-        scheme: (range) => liveLink(schemes, "objectProperty", key, "range", range.key)
+        Class: (range) => liveLink(classes, "ObjectProperty", key, "range", range.key),
+        Scheme: (range) => liveLink(schemes, "ObjectProperty", key, "range", range.key)
       })
     ]),
     ...A.flatMap(live(datatypeProperties), ([key, term]) =>
-      A.flatMap(A.fromOption(term.domain), (domain) => liveLink(classes, "datatypeProperty", key, "domain", domain))
+      A.flatMap(A.fromOption(term.domain), (domain) => liveLink(classes, "DatatypeProperty", key, "domain", domain))
     )
   ]
 }
@@ -949,8 +965,8 @@ const basisOf = (term: ClassTerm): ReadonlyArray<string> =>
     onNone: () => [],
     onSome: (identity) =>
       IdentityCriterion.match(identity, {
-        stated: (stated) => stated.restsOn,
-        inherited: () => []
+        Stated: (stated) => stated.restsOn,
+        Inherited: () => []
       })
   })
 
@@ -995,7 +1011,7 @@ const c16 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
         Unknown: () => [
           finding(
             "C16",
-            "class",
+            "Class",
             key,
             `Its identity criterion rests on ${property}, which is not a property of the vocabulary.`
           )
@@ -1004,11 +1020,11 @@ const c16 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
         Designated: ({ designation }) => [
           finding(
             "C16",
-            "class",
+            "Class",
             key,
             `Its identity criterion rests on ${property}, whose values are ${Designation.match(designation, {
-              name: () => "a name",
-              email: () => "an email address"
+              Name: () => "a name",
+              Email: () => "an email address"
             })}, which tells nothing apart.`
           )
         ]

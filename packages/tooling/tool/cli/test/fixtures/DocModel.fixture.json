@@ -26,8 +26,8 @@
   ],
   "apis": [
     {
-      "id": "root-declaration:value:@inventory/kernel/Role.Role",
-      "scope": "root-declaration",
+      "id": "RootDeclaration:Value:@inventory/kernel/Role.Role",
+      "scope": "RootDeclaration",
       "moduleName": "@inventory/kernel/Role",
       "apiName": "Role",
       "localName": "Role",
@@ -35,7 +35,7 @@
       "parentApiName": null,
       "apiFqn": "@inventory/kernel/Role.Role",
       "hasFqnCollision": false,
-      "bucket": "value",
+      "bucket": "Value",
       "importable": true,
       "namespacePath": [],
       "memberPath": [],
@@ -51,23 +51,23 @@
       "see": [],
       "links": [],
       "importGuidance": {
-        "style": "named-module",
+        "style": "NamedModule",
         "importDeclaration": "import { Role } from \"@inventory/kernel/Role\"",
         "usage": "Role"
       },
       "kind": "schema",
-      "form": "schema",
-      "category": { "role": "models", "from": "generated" },
+      "form": "Schema",
+      "category": { "role": "models", "from": "Generated" },
       "overloads": [],
       "twins": [
         {
-          "form": "type",
+          "form": "Type",
           "signature": "\"viewer\" | \"editor\" | \"admin\"",
           "source": { "file": "packages/kernel/src/Role.schema.ts", "path": ["Role"], "range": [910, 950] },
           "hasBlock": true
         },
         {
-          "form": "namespace",
+          "form": "Namespace",
           "signature": null,
           "source": { "file": "packages/kernel/src/Role.schema.ts", "path": ["Role"], "range": [960, 1040] },
           "hasBlock": false
@@ -79,12 +79,12 @@
         "description": "A member's role: viewer, editor or admin.",
         "examples": ["\"editor\""],
         "default": null,
-        "about": { "via": "scheme", "term": "inv:MemberRoleScheme" }
+        "about": { "via": "Scheme", "term": "inv:MemberRoleScheme" }
       }
     },
     {
-      "id": "root-declaration:value:@inventory/kernel/Role.hasRole",
-      "scope": "root-declaration",
+      "id": "RootDeclaration:Value:@inventory/kernel/Role.hasRole",
+      "scope": "RootDeclaration",
       "moduleName": "@inventory/kernel/Role",
       "apiName": "hasRole",
       "localName": "hasRole",
@@ -92,7 +92,7 @@
       "parentApiName": null,
       "apiFqn": "@inventory/kernel/Role.hasRole",
       "hasFqnCollision": false,
-      "bucket": "value",
+      "bucket": "Value",
       "importable": true,
       "namespacePath": [],
       "memberPath": [],
@@ -125,7 +125,7 @@
               "symbol": { "file": "packages/kernel/src/Role.schema.ts", "range": [400, 900] },
               "resolution": {
                 "_tag": "Resolved",
-                "apiId": "root-declaration:value:@inventory/kernel/Role.Role",
+                "apiId": "RootDeclaration:Value:@inventory/kernel/Role.Role",
                 "apiFqn": "@inventory/kernel/Role.Role"
               }
             }
@@ -141,7 +141,7 @@
           "symbol": { "file": "packages/kernel/src/Role.schema.ts", "range": [400, 900] },
           "resolution": {
             "_tag": "Resolved",
-            "apiId": "root-declaration:value:@inventory/kernel/Role.Role",
+            "apiId": "RootDeclaration:Value:@inventory/kernel/Role.Role",
             "apiFqn": "@inventory/kernel/Role.Role"
           }
         },
@@ -151,17 +151,17 @@
           "text": "the ranks",
           "range": null,
           "symbol": null,
-          "resolution": { "_tag": "Unresolved", "reason": "not-found", "candidates": [] }
+          "resolution": { "_tag": "Unresolved", "reason": "NotFound", "candidates": [] }
         }
       ],
       "importGuidance": null,
       "kind": "schema",
-      "form": "dual",
-      "category": { "role": "predicates", "from": "written" },
+      "form": "Dual",
+      "category": { "role": "predicates", "from": "Written" },
       "overloads": [
         {
           "index": 0,
-          "form": "data-last",
+          "form": "DataLast",
           "signature": "(needed: Role): (held: Role) => boolean",
           "lead": "Data-last: give the needed role, then the held one.",
           "examples": [
@@ -177,7 +177,7 @@
         },
         {
           "index": 1,
-          "form": "data-first",
+          "form": "DataFirst",
           "signature": "(held: Role, needed: Role): boolean",
           "lead": null,
           "examples": [],

@@ -7,6 +7,7 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** A unit of measure from the list (`uoms`). */
+// literal-case: business unit codes kept as printed and exchanged
 export const Uom = LiteralKit(["EA", "BX", "KG", "M", "L"]).annotate({
   description: "The unit of measure an item is counted in",
   examples: ["EA"]

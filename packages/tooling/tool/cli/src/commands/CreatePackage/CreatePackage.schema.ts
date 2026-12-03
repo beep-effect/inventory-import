@@ -30,6 +30,7 @@ export { ContextLayer, Family, FamilyName, UiSystemLayer }
  *
  * @category schemas
  */
+// literal-case: typed on the command line (`create-package --layer`) and written to package.json beep.layer
 export const LayerName = LiteralKit(["contract", "domain", "host", "web", "review", "library"]).pipe(
   $I.annoteSchema("LayerName", { description: "A layer of a context or of a ui-system package" })
 )
@@ -47,6 +48,7 @@ export declare namespace LayerName {
  *
  * @category schemas
  */
+// literal-case: typed on the command line (`create-package --kind`), written to package.json beep.kind and a folder name
 export const FoundationKind = LiteralKit(["browser", "modeling", "primitive", "testing", "typing"]).pipe(
   $I.annoteSchema("FoundationKind", {
     description: "What a foundation package is: browser, modeling, primitive, testing or typing"
@@ -66,7 +68,7 @@ export declare namespace FoundationKind {
  *
  * @category schemas
  */
-export const PackageRuns = LiteralKit(["node", "browser", "screens"]).pipe(
+export const PackageRuns = LiteralKit(["Node", "Browser", "Screens"]).pipe(
   $I.annoteSchema("PackageRuns", {
     description: "Where a package's code runs: node, browser (no screens) or screens"
   })
@@ -75,7 +77,7 @@ export const PackageRuns = LiteralKit(["node", "browser", "screens"]).pipe(
 export type PackageRuns = typeof PackageRuns.Type
 /** The encoded value of `PackageRuns`, written out. */
 export declare namespace PackageRuns {
-  export type Encoded = "node" | "browser" | "screens"
+  export type Encoded = "Node" | "Browser" | "Screens"
 }
 
 /**
@@ -158,6 +160,7 @@ const firstModule = ModuleName.pipe(
  */
 export class ContextPackage extends S.Opaque<ContextPackage, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: the beep.family words people write in each package.json
     family: S.tag("context"),
     context: PackageName.pipe(S.annotateKey({ description: "The context's name" })),
     layer: ContextLayer.pipe(S.annotateKey({ description: "Which of its four layers" })),
@@ -180,6 +183,7 @@ export declare namespace ContextPackage {
  * @category schemas
  */
 export class DriversPackage extends S.Opaque<DriversPackage, { readonly brand: unique symbol }>()(
+  // literal-case: the beep.family words people write in each package.json
   S.Struct({ family: S.tag("drivers"), name }).pipe(
     $I.annoteSchema("DriversPackage", { description: "A driver of an outside service" })
   )
@@ -199,6 +203,7 @@ export declare namespace DriversPackage {
  */
 export class FoundationPackage extends S.Opaque<FoundationPackage, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: the beep.family words people write in each package.json
     family: S.tag("foundation"),
     name,
     kind: FoundationKind.pipe(S.annotateKey({ description: "The folder of its kind under packages/foundation" }))
@@ -219,6 +224,7 @@ export declare namespace FoundationPackage {
  * @category schemas
  */
 export class ToolingPackage extends S.Opaque<ToolingPackage, { readonly brand: unique symbol }>()(
+  // literal-case: the beep.family words people write in each package.json
   S.Struct({ family: S.tag("tooling"), name }).pipe(
     $I.annoteSchema("ToolingPackage", { description: "A tool of the repository" })
   )
@@ -238,6 +244,7 @@ export declare namespace ToolingPackage {
  */
 export class UiSystemPackage extends S.Opaque<UiSystemPackage, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: the beep.family words people write in each package.json
     family: S.tag("ui-system"),
     name,
     layer: UiSystemLayer.pipe(S.annotateKey({ description: "A review kit or a library" })),
@@ -347,6 +354,7 @@ export class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique 
     private: S.Boolean.pipe(S.annotateKey({ description: "Always true" })),
     description: S.String.pipe(S.annotateKey({ description: "What the package holds" })),
     license: S.String.pipe(S.annotateKey({ description: "The licence, as LICENSE names it" })),
+    // literal-case: package.json's type
     type: S.Literal("module").pipe(S.annotateKey({ description: "Every package is an ES module" })),
     sideEffects: S.Array(S.String).pipe(S.annotateKey({ description: "None: every module may be left out" })),
     exports: names.pipe(S.annotateKey({ description: "The export map: only ./package.json while it is empty" })),

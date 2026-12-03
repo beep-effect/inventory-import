@@ -16,7 +16,7 @@ import { FixSource } from "./FixSource.value.ts"
 const $I = $ReviewId.create("ReviewRegion")
 
 /** Who took a step of the run: the reader, a rule or a model. */
-export const ActivitySource = LiteralKit(["read", ...FixSource.literals]).pipe(
+export const ActivitySource = LiteralKit(["Read", ...FixSource.literals]).pipe(
   $I.annoteSchema("ActivitySource", { description: "Who took a step of the run: the reader, a rule or a model" })
 )
 
@@ -24,7 +24,7 @@ export const ActivitySource = LiteralKit(["read", ...FixSource.literals]).pipe(
 export type ActivitySource = typeof ActivitySource.Type
 /** The encoded value of `ActivitySource`, written out. */
 export declare namespace ActivitySource {
-  export type Encoded = "read" | "rule" | "model"
+  export type Encoded = "Read" | "Rule" | "Model"
 }
 
 /** A step of the run, for the Activity drawer. */

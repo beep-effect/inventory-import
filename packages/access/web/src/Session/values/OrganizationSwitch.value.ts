@@ -17,7 +17,7 @@ const $I = $AccessWebId.create("Session")
  * Where a switch is: the organization left still ending its work (`ending`: an upload's last request goes as its
  * member), Better Auth asked (`asked`), or Better Auth answered and the session asked again (`answered`).
  */
-export const SwitchStep = LiteralKit(["ending", "asked", "answered"]).pipe(
+export const SwitchStep = LiteralKit(["Ending", "Asked", "Answered"]).pipe(
   $I.annoteSchema("SwitchStep", { description: "Where a switch of organization is, from the press to the session" })
 )
 
@@ -26,7 +26,7 @@ export type SwitchStep = typeof SwitchStep.Type
 
 /** `SwitchStep` as written. */
 export declare namespace SwitchStep {
-  export type Encoded = "ending" | "asked" | "answered"
+  export type Encoded = "Ending" | "Asked" | "Answered"
 }
 
 /** A switch of organization under way: the press that owns it, where it goes, and how far it is. */

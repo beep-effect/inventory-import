@@ -17,11 +17,11 @@ it("names each upload stage and distinguishes estimates from counted rows", () =
   const uploadId = ImportId.make("00000000-0000-4000-8000-000000000001")
   const reading = (rows: UploadState.RowEstimate) =>
     line(UploadState.UploadState.cases.Reading.make({ fileName, rowsRead: 1250, rows }))
-  expect(reading(UploadState.RowEstimate.cases.unknown.make({}))).toBe("Reading")
-  expect(reading(UploadState.RowEstimate.cases.about.make({ n: 2000 }))).toBe(
+  expect(reading(UploadState.RowEstimate.cases.Unknown.make({}))).toBe("Reading")
+  expect(reading(UploadState.RowEstimate.cases.About.make({ n: 2000 }))).toBe(
     `Reading ${wholeNumber.format(1250)} of about ${wholeNumber.format(2000)} rows`
   )
-  expect(reading(UploadState.RowEstimate.cases.counted.make({ n: 2000 }))).toBe(
+  expect(reading(UploadState.RowEstimate.cases.Counted.make({ n: 2000 }))).toBe(
     `Reading ${wholeNumber.format(1250)} of ${wholeNumber.format(2000)} rows`
   )
   expect(line(UploadState.UploadState.cases.Saving.make({ fileName, uploadId, rowsSaved: 10, rows: 2000 }))).toBe(

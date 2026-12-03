@@ -148,12 +148,12 @@ describe("laws model-inputs", () => {
               {
                 key: "sku-case",
                 target: "Sku",
-                kind: "check",
+                kind: "Check",
                 file: "src/Sku.ts",
                 anchors: ["export"],
                 old: "toUpperCase()",
                 new: "toLowerCase()",
-                expect: "story",
+                expect: "Story",
                 trialRules: [],
                 trialStories: ["Sku: is upper case"]
               }
@@ -288,13 +288,13 @@ describe("laws model-inputs", () => {
               {
                 key: "pay-check",
                 target: "Pay",
-                kind: "check",
+                kind: "Check",
                 file: "src/Pay.decision.ts",
                 anchors: ["export"],
                 old: "1",
                 new: "2",
                 proof: "test/Pay.prove.test.ts",
-                expect: "rule",
+                expect: "Rule",
                 trialRules: [],
                 trialStories: []
               }

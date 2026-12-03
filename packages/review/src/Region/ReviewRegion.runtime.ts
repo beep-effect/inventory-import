@@ -68,7 +68,7 @@ import type { RuleFixMode } from "./values/RuleFixMode.value.ts"
 import { ruleFixModes } from "./values/RuleFixMode.value.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
-const isCellMarkApplied = CellMark.guards.applied
+const isCellMarkApplied = CellMark.guards.Applied
 
 /** The caller's rule for a row whose value the person typed: what is still wrong with it, or nothing. */
 export type Recheck = (input: {
@@ -99,7 +99,7 @@ export interface RegionInput {
   /** The caller's recorded history and the presses it handles. */
   readonly history: O.Option<HistoryBinding>
   readonly problemKinds: Atom.Atom<ReadonlyArray<ProblemKind>>
-  /** "apply" where the rules' fixes arrive in force: one the person undid or turned down stays turned down. */
+  /** "Apply" where the rules' fixes arrive in force: one the person undid or turned down stays turned down. */
   readonly ruleFixes: Atom.Atom<RuleFixMode>
   /** The caller's words over the defaults: every tab, tag and count says these. */
   readonly words: Atom.Atom<Partial<ReviewWords>>
@@ -339,7 +339,7 @@ export const makeRegion: {
 } = dual(2, (input: RegionInput, registry: AtomRegistry.AtomRegistry): Region => {
   const { problemKinds } = input
   const fixable = Atom.map(problemKinds, fixableBy)
-  const rejects = Atom.map(input.ruleFixes, (how) => how === ruleFixModes.apply)
+  const rejects = Atom.map(input.ruleFixes, (how) => how === ruleFixModes.Apply)
   const kinds = Atom.map(problemKinds, (now) => HashMap.fromIterable(A.map(now, (entry) => [entry.id, entry] as const)))
   const words = Atom.map(input.words, (given) => ReviewWords.make(given))
   const id = input.id
@@ -371,14 +371,14 @@ export const makeRegion: {
     if (A.isReadonlyArrayEmpty(get(input.rows))) return O.none()
     const now = get(counts)
     return Opened.makeOption({
-      filter: now.needs > 0 ? "needs" : now.blocked > 0 ? "cannot" : "all",
+      filter: now.needs > 0 ? "Needs" : now.blocked > 0 ? "Cannot" : "All",
       needs: now.needs,
       decisions: get(left)
     })
   })
   const filter = Atom.readable((get): FilterId =>
     O.match(get(picked), {
-      onNone: () => O.match(get(opened), { onNone: () => "needs", onSome: (opened) => opened.filter }),
+      onNone: () => O.match(get(opened), { onNone: () => "Needs", onSome: (opened) => opened.filter }),
       onSome: (picked) => picked
     })
   )
@@ -395,7 +395,7 @@ export const makeRegion: {
   // On a desk and a tablet "Needs you" shows one kind at a time, the one picked on the work list (at first, the
   // first with rows left). A phone goes through every decision in turn.
   const activeKind = Atom.readable((get): O.Option<string> => {
-    if (!FilterId.is.needs(get(filter)) || Layout.is.narrow(get(regionLayout))) return O.none()
+    if (!FilterId.is.Needs(get(filter)) || Layout.is.Narrow(get(regionLayout))) return O.none()
     const list = get(work)
     const chosen = O.filter(get(kind), (chosen) => A.some(list, (item) => item.kind.id === chosen))
     return O.orElse(chosen, () =>
@@ -451,8 +451,8 @@ export const makeRegion: {
     FilterId.matchOrElse(
       get(filter),
       {
-        auto: () => appliedGroups(get(views)),
-        needs: () => {
+        Auto: () => appliedGroups(get(views)),
+        Needs: () => {
           const kind = get(activeKind)
           return O.isNone(kind) ? get(allWaiting) : waitingGroups({ views: get(views), kind })
         }
@@ -498,12 +498,12 @@ export const makeRegion: {
       FilterId.matchOrElse(
         get(filter),
         {
-          needs: (): ReadonlyArray<string> =>
+          Needs: (): ReadonlyArray<string> =>
             O.isSome(get(activeKind))
               ? A.getSomes(A.map(rows, (view) => O.flatMap(openProblem(view), Problem.columnOf)))
               : [],
           // The fixes made for the person are what this view is about: their cells stay in the row.
-          auto: (): ReadonlyArray<string> =>
+          Auto: (): ReadonlyArray<string> =>
             A.flatMap(rows, (view) => A.filter(R.keys(view.marks), (column) => isCellMarkApplied(view.marks[column])))
         },
         (): ReadonlyArray<string> => []
@@ -515,20 +515,20 @@ export const makeRegion: {
     // The phone's drawers (vaul) are their own chunk, fetched here, where the review turns out to be narrow, so the
     // first press opens them at once; never on a desk. Asked for again, the browser hands back the one it has.
     // One that does not load is logged at Debug: nothing is lost, the drawer's own React.lazy meets it when opened.
-    if (Layout.is.narrow(layout)) {
+    if (Layout.is.Narrow(layout)) {
       pageRuntime().runFork(preloadPhoneDrawer(() => import("./PhoneDrawer.component.tsx")))
     }
     const shown = (mode: ListMode): O.Option<ListMode> =>
-      FilterId.is.needs(get(filter)) && A.isReadonlyArrayNonEmpty(get(work)) ? O.some(mode) : O.none()
+      FilterId.is.Needs(get(filter)) && A.isReadonlyArrayNonEmpty(get(work)) ? O.some(mode) : O.none()
     return Layout.match(layout, {
-      narrow: () => O.none(),
-      medium: () => shown(ListMode.Enum.chips),
-      wide: () => shown(ListMode.Enum.rail)
+      Narrow: () => O.none(),
+      Medium: () => shown(ListMode.Enum.Chips),
+      Wide: () => shown(ListMode.Enum.Rail)
     })
   })
   const gridRoom = Atom.readable((get) => {
     const room = get(contentWidth)
-    return room - (room < 640 ? 32 : 48) - 2 - (O.exists(get(listMode), ListMode.is.rail) ? railWidth : 0)
+    return room - (room < 640 ? 32 : 48) - 2 - (O.exists(get(listMode), ListMode.is.Rail) ? railWidth : 0)
   })
 
   const nav = Atom.make<Nav>({ wanted: O.none(), stepped: O.none() })

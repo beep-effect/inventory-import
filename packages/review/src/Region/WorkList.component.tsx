@@ -36,7 +36,7 @@ export type WorkListProps = {
 
 /**
  * The problem kinds as a work list: the person picks the kind to work on, sees how many of each are left, and a tick
- * once a kind is done. One component in two shapes: a narrow `rail` beside the table where there is room for it, one
+ * once a kind is done. One component in two shapes: a narrow `Rail` beside the table where there is room for it, one
  * row of toggle chips above the table where there is not. The arrow keys move along it (a toggle group).
  */
 export function WorkList(props: WorkListProps) {
@@ -45,7 +45,7 @@ export function WorkList(props: WorkListProps) {
       key={item.kind.id}
       value={item.kind.id}
       aria-label={`${item.kind.label}: ${item.done ? "done" : `${whole.format(item.left)} left`}`}
-      className={ListMode.is.rail(props.mode) ? "w-full justify-between" : undefined}
+      className={ListMode.is.Rail(props.mode) ? "w-full justify-between" : undefined}
     >
       <span className="truncate">{item.kind.label}</span>
       {item.done ? (
@@ -59,7 +59,7 @@ export function WorkList(props: WorkListProps) {
   const onValueChange = (next: string) => {
     if (Str.isNonEmpty(next)) props.onPick(next)
   }
-  if (ListMode.is.rail(props.mode)) {
+  if (ListMode.is.Rail(props.mode)) {
     return (
       <nav aria-label="Problems to settle" className="flex w-44 flex-none flex-col border-r">
         <ScrollArea className="min-h-0 flex-1">

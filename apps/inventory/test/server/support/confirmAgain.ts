@@ -57,7 +57,7 @@ export const confirmTwice = Effect.fn("confirmTwice")(function* (input: {
     })
     .pipe(acting)
   const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(acting)
-  assertTrue(back.status === "takenBack", "expected the first confirm taken back")
+  assertTrue(back.status === "TakenBack", "expected the first confirm taken back")
   const reopened = yield* client.imports.reopen({ params }).pipe(acting)
   const again = yield* client.imports
     .commit({

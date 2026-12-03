@@ -31,10 +31,10 @@ export const acceptsSentence = (accepts: ReadonlyArray<StaleAccept>): string =>
       const row = rowSentence(taken.rowId)
       const field = fieldSentence(taken.field)
       const said: Record<TakenBackKind, string> = {
-        accept: sayNotice(ReviewNotice.cases.Accept.make({ field, row })),
-        stored: sayNotice(ReviewNotice.cases.Stored.make({ field, row })),
-        twin: sayNotice(ReviewNotice.cases.Twin.make({ field, row })),
-        undo: sayNotice(ReviewNotice.cases.Undo.make({ field, row }))
+        Accept: sayNotice(ReviewNotice.cases.Accept.make({ field, row })),
+        Stored: sayNotice(ReviewNotice.cases.Stored.make({ field, row })),
+        Twin: sayNotice(ReviewNotice.cases.Twin.make({ field, row })),
+        Undo: sayNotice(ReviewNotice.cases.Undo.make({ field, row }))
       }
       return said[taken.kind]
     }),

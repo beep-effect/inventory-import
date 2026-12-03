@@ -95,17 +95,17 @@ const readUses = (input: { readonly file: string; readonly source: string }): Re
 describe("laws promises", () => {
   it("reads each use of a Promise, and passes a module's own members", () => {
     expect(A.map(readUses({ file: "a.ts", source: uses }), (found) => `${found.line} ${found.use}`)).toEqual([
-      "3 async",
-      "4 async",
-      "4 await",
-      "5 new",
-      "6 static",
-      "7 type",
-      "8 chain",
-      "9 chain",
-      "10 run",
-      "11 async",
-      "11 await"
+      "3 Async",
+      "4 Async",
+      "4 Await",
+      "5 New",
+      "6 Static",
+      "7 Type",
+      "8 Chain",
+      "9 Chain",
+      "10 Run",
+      "11 Async",
+      "11 Await"
     ])
     expect(readUses({ file: "b.ts", source: passes })).toEqual([])
   })
@@ -121,7 +121,7 @@ const run = Effect.runPromise
 export const c = Effect.runPromise(Effect.succeed(1))
 const { Promise: Q } = globalThis
 `)
-    ).toEqual(["run", "run", "run", "run", "value"])
+    ).toEqual(["Run", "Run", "Run", "Run", "Value"])
     // The whole family, renamed at its import or taken out of an object: each is refused where it is taken.
     expect(
       uses(`import * as Effect from "effect/Effect"
@@ -133,22 +133,22 @@ export const b = FiberSet.runtimePromise
 export const c = FiberSet.makeRuntimePromise
 export const d = go
 `)
-    ).toEqual(["run", "run", "run", "run", "run"])
+    ).toEqual(["Run", "Run", "Run", "Run", "Run"])
     expect(
       uses(`export { runPromise as runApp } from "effect/Effect"\nexport { succeed } from "effect/Effect"\n`)
-    ).toEqual(["run"])
-    expect(uses(`export { "runPromise" as go } from "effect/Effect"\n`)).toEqual(["run"])
+    ).toEqual(["Run"])
+    expect(uses(`export { "runPromise" as go } from "effect/Effect"\n`)).toEqual(["Run"])
   })
 
   it("catches Promise however it is reached: through the global object, in brackets, or under another name", () => {
     const uses = (source: string) => A.map(readUses({ file: "c.ts", source: source }), (found) => found.use)
-    expect(uses("const Q = Promise\nQ.all([])\nnew Q(() => {})\n")).toEqual(["value"])
-    expect(uses("globalThis.Promise.resolve(1)\n")).toEqual(["static"])
+    expect(uses("const Q = Promise\nQ.all([])\nnew Q(() => {})\n")).toEqual(["Value"])
+    expect(uses("globalThis.Promise.resolve(1)\n")).toEqual(["Static"])
     expect(
       uses("new globalThis.Promise(() => {})\nnew self.Promise(() => {})\nnew window.Promise(() => {})\n")
-    ).toEqual(["new", "new", "new"])
-    expect(uses('Promise["all"]([])\nexport const all = Promise.all\n')).toEqual(["static", "static"])
-    expect(uses('promise["then"](() => 1)\n')).toEqual(["chain"])
+    ).toEqual(["New", "New", "New"])
+    expect(uses('Promise["all"]([])\nexport const all = Promise.all\n')).toEqual(["Static", "Static"])
+    expect(uses('promise["then"](() => 1)\n')).toEqual(["Chain"])
     // A name in a type, a key, or a member of another object is no use of Promise.
     expect(uses("export const box = { Promise: 1 }\nexport const n = box.Promise\n")).toEqual([])
   })

@@ -43,7 +43,7 @@ export interface ImportBatchStoreShape {
   readonly tookBack: (write: BatchTookBack) => Effect.Effect<void, StorageUnavailable>
   /**
    * Once the take-back's items are walked: the take-back's counts on every confirm it reversed, each kept row named
-   * with why, every other row those confirms wrote marked taken back, and the "Took back an import" line, stamped
+   * with why, every other row those confirms wrote marked taken back, and the "TookBackAnImport" line, stamped
    * when the walk was recorded, from what the walk reports it did (`write.walk`).
    */
   readonly walked: (write: BatchWalked) => Effect.Effect<void, StorageUnavailable>

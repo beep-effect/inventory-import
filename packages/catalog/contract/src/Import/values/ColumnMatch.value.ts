@@ -18,7 +18,7 @@ import { ColumnPick } from "./ColumnPick.value.ts"
 import { MatchHow } from "./MatchHow.value.ts"
 
 class MatchedByHeading extends S.Opaque<MatchedByHeading, { readonly brand: unique symbol }>()(
-  S.Struct({ how: S.tag("heading"), field: Field, column: ColumnPick }).annotate({
+  S.Struct({ how: S.tag("Heading"), field: Field, column: ColumnPick }).annotate({
     identifier: "MatchedByHeading",
     description: "The field is filled by the column whose heading names it"
   })
@@ -26,7 +26,7 @@ class MatchedByHeading extends S.Opaque<MatchedByHeading, { readonly brand: uniq
 
 class MatchedByPerson extends S.Opaque<MatchedByPerson, { readonly brand: unique symbol }>()(
   S.Struct({
-    how: S.tag("person"),
+    how: S.tag("Person"),
     field: Field,
     column: ColumnPick.pipe(nullAsNone({ description: "The column the person chose; null for none, on purpose" }))
   }).annotate({
@@ -36,7 +36,7 @@ class MatchedByPerson extends S.Opaque<MatchedByPerson, { readonly brand: unique
 ) {}
 
 class NotMatched extends S.Opaque<NotMatched, { readonly brand: unique symbol }>()(
-  S.Struct({ how: S.tag("none"), field: Field }).annotate({
+  S.Struct({ how: S.tag("None"), field: Field }).annotate({
     identifier: "NotMatched",
     description: "No heading names the field, and nobody has chosen a column for it"
   })
@@ -58,9 +58,9 @@ export const ColumnMatch = MatchHow.mapMembers(() => Tuple.make(MatchedByHeading
       return {
         matchedColumn: (match: Cases): O.Option<ColumnPick> =>
           Cases.match(match, {
-            heading: (byHeading) => O.some(byHeading.column),
-            person: (byPerson) => byPerson.column,
-            none: () => O.none()
+            Heading: (byHeading) => O.some(byHeading.column),
+            Person: (byPerson) => byPerson.column,
+            None: () => O.none()
           })
       }
     })
@@ -70,9 +70,9 @@ export type ColumnMatch = typeof ColumnMatch.Type
 /** `ColumnMatch` on the wire. */
 export declare namespace ColumnMatch {
   export type Encoded =
-    | { readonly how: "heading"; readonly field: Field.Encoded; readonly column: ColumnPick.Encoded }
-    | { readonly how: "person"; readonly field: Field.Encoded; readonly column: ColumnPick.Encoded | null }
-    | { readonly how: "none"; readonly field: Field.Encoded }
+    | { readonly how: "Heading"; readonly field: Field.Encoded; readonly column: ColumnPick.Encoded }
+    | { readonly how: "Person"; readonly field: Field.Encoded; readonly column: ColumnPick.Encoded | null }
+    | { readonly how: "None"; readonly field: Field.Encoded }
 }
 
 /**

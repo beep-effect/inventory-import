@@ -70,6 +70,7 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"items" | "imports"> | Models | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -102,18 +103,18 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
         })
         .pipe(marcus)
       const stored = yield* client.items.list().pipe(marcus)
-      expect(confirmed.status).toBe("imported")
+      expect(confirmed.status).toBe("Imported")
       expect(stored.length).toBeGreaterThan(0)
 
       const back = yield* client.imports
         .takeBack({ params: { id: staged.id }, payload: takeBackOf(confirmed) })
         .pipe(marcus)
-      expect(back.status).toBe("takenBack")
+      expect(back.status).toBe("TakenBack")
       const left = yield* client.items.list().pipe(marcus)
       expect(left).toEqual([])
 
       const reopened = yield* client.imports.reopen({ params: { id: staged.id } }).pipe(marcus)
-      expect(reopened.status).toBe("open")
+      expect(reopened.status).toBe("Open")
       yield* client.imports.remove({ params: { id: staged.id }, payload: removeOf(reopened) }).pipe(marcus)
       const gone = yield* client.imports
         .get({ query: { row: [] }, params: { id: staged.id } })

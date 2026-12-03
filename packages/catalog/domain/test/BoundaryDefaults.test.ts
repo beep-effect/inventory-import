@@ -41,12 +41,12 @@ it.effect(
     yield* codec.decoding().succeedEffect(wire, row)
     yield* codec.encoding().succeedEffect(row, wire)
     expect(structuredClone(row)).toEqual(row)
-    const cell = Cell.make({ type: "text", text: "kept" })
+    const cell = Cell.make({ type: "Text", text: "kept" })
     const full = Row.make({ ...row, hidden: true, extra: [ExtraCell.make({ letter: "D", cell })] })
     const fullWire: Row.Encoded = {
       ...wire,
       hidden: true,
-      extra: [{ letter: "D", cell: { type: "text", text: "kept" } }]
+      extra: [{ letter: "D", cell: { type: "Text", text: "kept" } }]
     }
     yield* codec.decoding().succeedEffect(fullWire, full)
     yield* codec.encoding().succeedEffect(full, fullWire)
@@ -126,15 +126,15 @@ it("accepts zero and positive review counts and generates no negatives", () => {
 })
 
 it("requires ready rows to carry an item and forbids item or replacement data on blocked rows", () => {
-  const ready = O.getOrThrow(A.findFirst(unstocked.rows, ReviewedRow.guards.ready))
-  const cannot = O.getOrThrow(A.findFirst(unstocked.rows, ReviewedRow.guards.cannot))
+  const ready = O.getOrThrow(A.findFirst(unstocked.rows, ReviewedRow.guards.Ready))
+  const cannot = O.getOrThrow(A.findFirst(unstocked.rows, ReviewedRow.guards.Cannot))
   const valid = S.is(ReviewedRow)
   expect(valid(ready)).toBe(true)
   expect(valid(cannot)).toBe(true)
   expect(valid({ ...ready, item: O.none() })).toBe(false)
   expect(valid({ ...cannot, item: ready.item })).toBe(false)
   expect(valid({ ...cannot, update: true })).toBe(false)
-  expect(valid({ ...cannot, status: "ready" })).toBe(false)
+  expect(valid({ ...cannot, status: "Ready" })).toBe(false)
 })
 
 it.effect(
@@ -196,18 +196,18 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const proposal = {
       field: "name",
-      kind: "missing",
+      kind: "Missing",
       to: "Copper Plate",
-      by: "rule",
+      by: "Rule",
       suggestionId: O.none(),
       lossless: false,
-      confidence: "low",
+      confidence: "Low",
       basis: ProposalEvidence.cases.Legacy.make({ text: "Description" }),
       group: ""
     } as const
     const problem = {
-      kind: "missing",
-      tone: "blocker",
+      kind: "Missing",
+      tone: "Blocker",
       field: O.some("name" as const),
       reason: RowReason.cases.Missing.make({ field: "name" }),
       ask: O.none()

@@ -164,7 +164,7 @@ layer(services)("agents capture", (it) => {
       expect([again.segments, again.covered, again.idle, again.absent]).toStrictEqual([0, 0, 6, 2])
       assertTrue(!(yield* fs.exists(path.join(again.run, "manifest.json"))))
       const receipts = yield* receiptsOf(again)
-      assertTrue(A.every(receipts, (receipt) => !Coverage.guards.covered(receipt.coverage)))
+      assertTrue(A.every(receipts, (receipt) => !Coverage.guards.Covered(receipt.coverage)))
     }, Effect.scoped)
   )
 
@@ -184,7 +184,7 @@ layer(services)("agents capture", (it) => {
       const whole = yield* run(where)
       const manifest = yield* manifestOf(whole)
       expect(A.map(manifest.segments, (segment) => segment.cursor)).toStrictEqual([
-        expect.objectContaining({ kind: "bytes", from: first.length, to: first.length + 21 })
+        expect.objectContaining({ kind: "Bytes", from: first.length, to: first.length + 21 })
       ])
     }, Effect.scoped)
   )
@@ -247,7 +247,7 @@ layer(services)("agents capture", (it) => {
           A.map(manifest.redactions, (one) => `${one.kind}:${one.count}`),
           (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
         )
-      ).toStrictEqual(["anthropicKey:1", "machineSecret:1"])
+      ).toStrictEqual(["AnthropicKey:1", "MachineSecret:1"])
     }, Effect.scoped)
   )
 })

@@ -9,8 +9,8 @@ import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/Prop
 import { NewSuggestion, suggestionField } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 
 const said = {
-  by: { kind: "rule" },
-  confidence: "medium",
+  by: { kind: "Rule" },
+  confidence: "Medium",
   basis: ProposalEvidence.cases.Legacy.make({ text: "6 of 7 rows say coil" })
 } as const
 
@@ -20,14 +20,14 @@ describe("a suggestion before it is stored", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const decoding = new TestSchema.Asserts(NewSuggestion).decoding()
       yield* decoding.succeedEffect({
-        kind: "name",
+        kind: "Name",
         rowId: "row-7",
         rowNumber: 7,
         from: "",
         to: "Nylon Coil",
         ...said
       })
-      yield* decoding.succeedEffect({ kind: "column", field: "sku", column: 0, heading: "Part code", ...said })
+      yield* decoding.succeedEffect({ kind: "Column", field: "sku", column: 0, heading: "Part code", ...said })
       yield* decoding.failEffect({ kind: "price", ...said }, "Expected NewSuggestion")
     })
   )
@@ -36,9 +36,9 @@ describe("a suggestion before it is stored", () => {
     const decode = S.decodeUnknownOption(NewSuggestion)
     const cell = { rowId: "row-7", rowNumber: 7, from: "coils", to: "components", ...said }
     for (const [made, field] of [
-      [{ kind: "name", ...cell }, "name"],
-      [{ kind: "category", ...cell }, "category"],
-      [{ kind: "column", field: "uom", column: 3, heading: "Unit", ...said }, "uom"]
+      [{ kind: "Name", ...cell }, "name"],
+      [{ kind: "Category", ...cell }, "category"],
+      [{ kind: "Column", field: "uom", column: 3, heading: "Unit", ...said }, "uom"]
     ] as const) {
       assertSome(O.map(decode(made), suggestionField), field)
     }

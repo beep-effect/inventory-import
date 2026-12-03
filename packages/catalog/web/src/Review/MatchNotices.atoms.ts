@@ -13,6 +13,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey.runtime"
 
+import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
@@ -29,6 +30,14 @@ import { MemberRef } from "../Draft/values/MemberRef.value.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
 import { takenPartsSentence } from "./TakeBack.rules.ts"
 
+// Match notice ids keep the suffix that existing browser dismissals use.
+const dismissalKind = {
+  Accept: "accept",
+  Stored: "stored",
+  Twin: "twin",
+  Undo: "undo"
+} satisfies R.ReadonlyRecord<TakenBackKind, string>
+
 /** One line per matching, field and kind of decision, until its rows are decided again or the line is dismissed. */
 const matchNoticesOf = (input: {
   readonly review: {
@@ -43,7 +52,10 @@ const matchNoticesOf = (input: {
   const { review, dismissed, canDecide } = input
   const decisions = R.fromEntries(A.map(review.decisions, (decision) => [decision.row, decision] as const))
   const matches = HashMap.fromIterable(A.map(review.columnsAt, (entry) => [entry.matching, entry] as const))
-  const groups = A.groupBy(review.takenBack, ({ matching, field, kind }) => `matching:${matching}:${field}:${kind}`)
+  const groups = A.groupBy(
+    review.takenBack,
+    ({ matching, field, kind }) => `matching:${matching}:${field}:${dismissalKind[kind]}`
+  )
   return A.flatMap(R.toEntries(groups), ([key, parts]) => {
     if (A.contains(dismissed, key)) return []
     const part = A.headNonEmpty(parts)
@@ -62,10 +74,10 @@ const matchNoticesOf = (input: {
     const by = O.flatMap(change, (change) => R.get(review.namesByChange, String(change)))
     const before = O.map(HashMap.get(matches, part.matching - 1), (entry) => entry.columns[part.field])
     const movedTo = O.flatMap(O.all({ before, match }), ({ before, match }) =>
-      FieldColumn.guards.column(before)
+      FieldColumn.guards.Column(before)
         ? A.findFirst(fields, (field) => {
             const after = match.columns[field]
-            return field !== part.field && FieldColumn.guards.column(after) && after.index === before.index
+            return field !== part.field && FieldColumn.guards.Column(after) && after.index === before.index
           })
         : O.none()
     )
@@ -74,7 +86,7 @@ const matchNoticesOf = (input: {
       by,
       field: part.field,
       matched: movedTo,
-      reads: O.map(match, (entry) => FieldColumn.guards.column(entry.columns[part.field]))
+      reads: O.map(match, (entry) => FieldColumn.guards.Column(entry.columns[part.field]))
     })
     const words = takenPartsSentence({
       lead,

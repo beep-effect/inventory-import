@@ -363,7 +363,7 @@ const recordsOf = (model: DocModel.Encoded): ReadonlyArray<DocApi.Encoded> =>
   A.filter(model.apis, (api) => api.moduleName === itemsModule)
 
 const named = (model: DocModel.Encoded) => (apiName: string) =>
-  O.getOrThrow(A.findFirst(recordsOf(model), (api) => api.apiName === apiName && api.scope !== "member"))
+  O.getOrThrow(A.findFirst(recordsOf(model), (api) => api.apiName === apiName && api.scope !== "Member"))
 
 const moduleNamed = (model: DocModel.Encoded) => (moduleName: string) =>
   O.getOrThrow(A.findFirst(model.modules, (module: DocModule.Encoded) => module.moduleName === moduleName))
@@ -385,10 +385,10 @@ describe("docs model, the repository's additions", () => {
         gotchas: null
       })
       expect(A.map(items.links, (link) => link.resolution)).toEqual([
-        Resolved.make({ apiId: `root-declaration:value:${itemsModule}.Item`, apiFqn: `${itemsModule}.Item` })
+        Resolved.make({ apiId: `RootDeclaration:Value:${itemsModule}.Item`, apiFqn: `${itemsModule}.Item` })
       ])
       expect(A.flatMap(items.see, (see) => A.map(see.links, (link) => link.resolution))).toEqual([
-        Resolved.make({ apiId: `root-declaration:value:${itemsModule}.Box`, apiFqn: `${itemsModule}.Box` })
+        Resolved.make({ apiId: `RootDeclaration:Value:${itemsModule}.Box`, apiFqn: `${itemsModule}.Box` })
       ])
       // A file named for its module is `module`; an ending the registry does not know gives no kind.
       expect(module("@fixture/facets/Terms").kind).toBe("module")
@@ -402,7 +402,7 @@ describe("docs model, the repository's additions", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const model = yield* extracted
       const addTo = named(model)("addTo")
-      expect(addTo.form).toBe("dual")
+      expect(addTo.form).toBe("Dual")
       expect(
         A.map(addTo.overloads, (overload) => [
           overload.index,
@@ -414,14 +414,14 @@ describe("docs model, the repository's additions", () => {
       ).toEqual([
         [
           0,
-          "data-last",
+          "DataLast",
           "declare function addTo(quantity: number): (self: number) => number",
           "Data-last: the quantity, then the count.",
           ["Adding later"]
         ],
         [
           1,
-          "data-first",
+          "DataFirst",
           "declare function addTo(self: number, quantity: number): number",
           "Data-first: the count and the quantity.",
           []
@@ -430,8 +430,8 @@ describe("docs model, the repository's additions", () => {
       // A dual whose overloads carry no block of their own still has a record for each, with no lead.
       const takeFrom = named(model)("takeFrom")
       expect(A.map(takeFrom.overloads, (overload) => [overload.form, overload.lead])).toEqual([
-        ["data-last", null],
-        ["data-first", null]
+        ["DataLast", null],
+        ["DataFirst", null]
       ])
       expect(named(model)("nameOf").overloads).toEqual([])
     })
@@ -442,10 +442,10 @@ describe("docs model, the repository's additions", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const model = yield* extracted
       const item = named(model)("Item")
-      expect(item.bucket).toBe("value")
+      expect(item.bucket).toBe("Value")
       expect(A.map(item.twins, (twin) => [twin.form, twin.hasBlock, A.last(twin.source.path)])).toEqual([
-        ["type", true, O.some("Item")],
-        ["namespace", true, O.some("Item")]
+        ["Type", true, O.some("Item")],
+        ["Namespace", true, O.some("Item")]
       ])
       // The value is the record: no other record of the name is left, but the namespace's declarations keep theirs.
       expect(
@@ -453,15 +453,15 @@ describe("docs model, the repository's additions", () => {
           A.filter(recordsOf(model), (api) => api.localName === "Item"),
           (api) => api.id
         )
-      ).toEqual([`root-declaration:value:${itemsModule}.Item`])
+      ).toEqual([`RootDeclaration:Value:${itemsModule}.Item`])
       expect(A.some(recordsOf(model), (api) => api.apiName === "Item.Encoded")).toBe(true)
       // A class and the interface merged with it are one record, the interface without a block.
-      expect(A.map(named(model)("Box").twins, (twin) => [twin.form, twin.hasBlock])).toEqual([["interface", false]])
-      expect(A.map(named(model)("Store").twins, (twin) => twin.form)).toEqual(["namespace"])
-      expect(A.map(named(model)("nameOf").twins, (twin) => twin.form)).toEqual(["type"])
+      expect(A.map(named(model)("Box").twins, (twin) => [twin.form, twin.hasBlock])).toEqual([["Interface", false]])
+      expect(A.map(named(model)("Store").twins, (twin) => twin.form)).toEqual(["Namespace"])
+      expect(A.map(named(model)("nameOf").twins, (twin) => twin.form)).toEqual(["Type"])
       // A link to the name reaches the value's record.
       expect(A.map(named(model)("Alias").links, (link) => link.resolution)).toEqual([
-        Resolved.make({ apiId: `root-declaration:value:${itemsModule}.Item`, apiFqn: `${itemsModule}.Item` })
+        Resolved.make({ apiId: `RootDeclaration:Value:${itemsModule}.Item`, apiFqn: `${itemsModule}.Item` })
       ])
     })
   )
@@ -491,21 +491,21 @@ describe("docs model, the repository's additions", () => {
         (name) => [name, api(name).form, api(name).category]
       )
       expect(facets).toEqual([
-        ["Item", "schema", { role: "models", from: "generated" }],
-        ["Box", "class", { role: "models", from: "generated" }],
-        ["Added", "class", { role: "models", from: "generated" }],
-        ["Refused", "class", { role: "errors", from: "generated" }],
+        ["Item", "Schema", { role: "models", from: "Generated" }],
+        ["Box", "Class", { role: "models", from: "Generated" }],
+        ["Added", "Class", { role: "models", from: "Generated" }],
+        ["Refused", "Class", { role: "errors", from: "Generated" }],
         // The generated role wins over the tag as written.
-        ["Store", "class", { role: "services", from: "generated" }],
-        ["StoreShape", "interface", { role: "services", from: "generated" }],
-        ["StoreLive", "constant", { role: "layers", from: "generated" }],
-        ["Holds", "function", { role: "properties", from: "generated" }],
-        ["Answer", "schema", { role: "models", from: "generated" }],
-        ["StoreLayer", "type", { role: "layers", from: "generated" }],
-        ["addTo", "dual", null],
-        ["nameOf", "function", { role: "getters", from: "written" }],
-        ["limit", "constant", { role: "constants", from: "written" }],
-        ["Alias", "type", { role: "converting", from: "written" }]
+        ["Store", "Class", { role: "services", from: "Generated" }],
+        ["StoreShape", "Interface", { role: "services", from: "Generated" }],
+        ["StoreLive", "Constant", { role: "layers", from: "Generated" }],
+        ["Holds", "Function", { role: "properties", from: "Generated" }],
+        ["Answer", "Schema", { role: "models", from: "Generated" }],
+        ["StoreLayer", "Type", { role: "layers", from: "Generated" }],
+        ["addTo", "Dual", null],
+        ["nameOf", "Function", { role: "getters", from: "Written" }],
+        ["limit", "Constant", { role: "constants", from: "Written" }],
+        ["Alias", "Type", { role: "converting", from: "Written" }]
       ])
       expect(api("Store").tags.category).toBe("models")
     })
@@ -526,7 +526,7 @@ describe("docs model, the repository's additions", () => {
         about: api("Item").annotations?.about ?? null
       })
       // The pointer: the helper and its argument as written.
-      expect([api("Item").annotations?.about?.via, api("Item").annotations?.about?.term]).toEqual(["class", "inv:Item"])
+      expect([api("Item").annotations?.about?.via, api("Item").annotations?.about?.term]).toEqual(["Class", "inv:Item"])
       expect([api("Box").annotations?.identifier, api("Box").annotations?.description]).toEqual([
         "Box",
         "A box of items"
@@ -566,7 +566,7 @@ describe("docs model, the repository's additions", () => {
         default: null,
         about: api("Row").annotations?.about ?? null
       })
-      expect([api("Row").annotations?.about?.via, api("Row").annotations?.about?.term]).toEqual(["class", "inv:Row"])
+      expect([api("Row").annotations?.about?.via, api("Row").annotations?.about?.term]).toEqual(["Class", "inv:Row"])
     })
   )
 

@@ -170,7 +170,7 @@ export declare namespace TarMember {
  *
  * @category schemas
  */
-export const ProxyVerdict = LiteralKit(["reached", "refused", "refused, plain HTTP"]).pipe(
+export const ProxyVerdict = LiteralKit(["Reached", "Refused", "RefusedPlainHttp"]).pipe(
   $I.annoteSchema("ProxyVerdict", { description: "What the refusing proxy did with one request" })
 )
 
@@ -179,8 +179,19 @@ export type ProxyVerdict = typeof ProxyVerdict.Type
 
 /** `ProxyVerdict` as it is written. */
 export declare namespace ProxyVerdict {
-  export type Encoded = "reached" | "refused" | "refused, plain HTTP"
+  export type Encoded = "Reached" | "Refused" | "RefusedPlainHttp"
 }
+
+/**
+ * What the run prints for each verdict.
+ *
+ * @category models
+ */
+export const proxyVerdictWords: (verdict: ProxyVerdict) => string = ProxyVerdict.match({
+  Reached: () => "reached",
+  Refused: () => "refused",
+  RefusedPlainHttp: () => "refused, plain HTTP"
+})
 
 /**
  * One request the proxy was sent: what it did, and the host (or, for plain HTTP, the target) asked for.

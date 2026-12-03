@@ -1,9 +1,9 @@
 /**
  * How the review table shares its width out, as a pure rule so it can be tested without a browser. The one thing a
- * reader must not break: a `fit` column is never cut. When the room cannot hold every column, the `fit` column with
- * the lowest priority moves into the row's detail first, then, once no `fit` column is left to move, a `fill` column
+ * reader must not break: a `Fit` column is never cut. When the room cannot hold every column, the `Fit` column with
+ * the lowest priority moves into the row's detail first, then, once no `Fit` column is left to move, a `Fill` column
  * other than the first (a second description, a note); only when the columns that must stay still do not fit does the
- * table scroll sideways, with its first column pinned. `fill` columns share what is left and end in an ellipsis.
+ * table scroll sideways, with its first column pinned. `Fill` columns share what is left and end in an ellipsis.
  *
  * @packageDocumentation
  */
@@ -60,9 +60,9 @@ export const sameColumnPlan: {
  * @example
  * planColumns({
  *   columns: [
- *     { id: "name", size: "fill", need: 200, priority: 9, keep: true },
- *     { id: "sku", size: "fit", need: 120, priority: 1, keep: false },
- *     { id: "note", size: "fit", need: 300, priority: 0, keep: false }
+ *     { id: "name", size: "Fill", need: 200, priority: 9, keep: true },
+ *     { id: "sku", size: "Fit", need: 120, priority: 1, keep: false },
+ *     { id: "note", size: "Fit", need: 300, priority: 0, keep: false }
  *   ],
  *   fixed: 240,
  *   room: 700
@@ -79,7 +79,7 @@ export function planColumns(input: {
   const isShown = (column: SizedColumn): boolean => !MutableHashSet.has(folded, column.id)
   const total = (): number => A.reduce(columns, fixed, (sum, column) => (isShown(column) ? sum + column.need : sum))
 
-  // The lowest priority first; between equals, the one furthest right. `fit` columns go before any `fill` one.
+  // The lowest priority first; between equals, the one furthest right. `Fit` columns go before any `Fill` one.
   const candidates = A.sort(
     A.filter(
       A.map(columns, (column, index) => ({ column, index })),
@@ -90,7 +90,7 @@ export function planColumns(input: {
       b: { readonly column: SizedColumn; readonly index: number }
     ) =>
       a.column.size !== b.column.size
-        ? ColumnSize.match(a.column.size, { fit: (): Ordering.Ordering => -1, fill: (): Ordering.Ordering => 1 })
+        ? ColumnSize.match(a.column.size, { Fit: (): Ordering.Ordering => -1, Fill: (): Ordering.Ordering => 1 })
         : Num.sign(a.column.priority - b.column.priority || b.index - a.index)
   )
   for (const { column } of candidates) {
@@ -101,8 +101,8 @@ export function planColumns(input: {
   const shown = A.filter(columns, isShown)
   const used = total()
   const scrolls = used > room
-  const fills = A.filter(shown, (column) => ColumnSize.is.fill(column.size))
-  // What is left over goes to the `fill` columns in equal parts; with none, the first column takes it.
+  const fills = A.filter(shown, (column) => ColumnSize.is.Fill(column.size))
+  // What is left over goes to the `Fill` columns in equal parts; with none, the first column takes it.
   const extra = scrolls ? 0 : room - used
   const share = A.isReadonlyArrayEmpty(fills) ? 0 : Math.floor(extra / fills.length)
   const flex = O.map(
@@ -113,8 +113,8 @@ export function planColumns(input: {
     shown: A.map(shown, (column) => ({
       id: column.id,
       width: ColumnSize.match(column.size, {
-        fill: () => column.need + share,
-        fit: () => (A.isReadonlyArrayEmpty(fills) && O.contains(flex, column.id) ? column.need + extra : column.need)
+        Fill: () => column.need + share,
+        Fit: () => (A.isReadonlyArrayEmpty(fills) && O.contains(flex, column.id) ? column.need + extra : column.need)
       })
     })),
     flex,

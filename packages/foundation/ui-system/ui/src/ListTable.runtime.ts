@@ -33,6 +33,7 @@ export type ListColumn<Row> = {
   readonly label: string
   /** Pixels. Leave it out on one column to give it the room that is left. */
   readonly width: O.Option<number>
+  // literal-case: CSS text-align's word, passed as it is to the kit's sticky-table align
   readonly align?: "right"
   /**
    * What the column sorts, filters and is searched by. Left out, the column only shows its cells (a column of row
@@ -165,7 +166,7 @@ export const makeList = <Row extends RowData>(input: ListInput<Row>) => {
         })
       }
       const look =
-        column.align === "right" ? "number" : column.id === first ? "name" : column.wrap === true ? "sentence" : "plain"
+        column.align === "right" ? "Number" : column.id === first ? "Name" : column.wrap === true ? "Sentence" : "Plain"
       return col.accessor((row): unknown => value.value(row), {
         id: column.id,
         header: ({ column: header }) => input.draw.header({ column: header, align: column.align }),

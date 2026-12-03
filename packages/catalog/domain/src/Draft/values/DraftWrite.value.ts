@@ -33,13 +33,13 @@ import { InputPlace } from "./InputPlace.value.ts"
  * @category models
  * @since 0.0.0
  */
-export const DraftWriteKindName = LiteralKit(["staged", "acted", "reopened", "removed"]).annotate({
+export const DraftWriteKindName = LiteralKit(["Staged", "Acted", "Reopened", "Removed"]).annotate({
   identifier: "DraftWriteKindName",
   description: "Whether a write stages the import, records an act, reopens it or removes it"
 })
 export type DraftWriteKindName = typeof DraftWriteKindName.Type
 export declare namespace DraftWriteKindName {
-  export type Encoded = "staged" | "acted" | "reopened" | "removed"
+  export type Encoded = "Staged" | "Acted" | "Reopened" | "Removed"
 }
 
 /**
@@ -50,14 +50,14 @@ export declare namespace DraftWriteKindName {
  */
 export class StagedWrite extends S.Opaque<StagedWrite, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("staged"),
+    kind: S.tag("Staged"),
     start: DraftStart,
     fromUpload: S.Boolean.pipe(S.annotateKey({ description: "Whether staging must consume an unfinished upload" }))
   }).annotate({ identifier: "StagedWrite", description: "A write that stages the import" })
 ) {}
 export declare namespace StagedWrite {
   export interface Encoded {
-    readonly kind: "staged"
+    readonly kind: "Staged"
     readonly start: DraftStart.Encoded
     readonly fromUpload: boolean
   }
@@ -70,14 +70,14 @@ export declare namespace StagedWrite {
  * @since 0.0.0
  */
 export class ActedWrite extends S.Opaque<ActedWrite, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("acted") }).annotate({
+  S.Struct({ kind: S.tag("Acted") }).annotate({
     identifier: "ActedWrite",
     description: "A write of an ordinary input of the review"
   })
 ) {}
 export declare namespace ActedWrite {
   export interface Encoded {
-    readonly kind: "acted"
+    readonly kind: "Acted"
   }
 }
 
@@ -89,13 +89,13 @@ export declare namespace ActedWrite {
  */
 export class ReopenedWrite extends S.Opaque<ReopenedWrite, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("reopened"),
+    kind: S.tag("Reopened"),
     activity: DraftActivity
   }).annotate({ identifier: "ReopenedWrite", description: "A write that reopens the import" })
 ) {}
 export declare namespace ReopenedWrite {
   export interface Encoded {
-    readonly kind: "reopened"
+    readonly kind: "Reopened"
     readonly activity: DraftActivity.Encoded
   }
 }
@@ -108,13 +108,13 @@ export declare namespace ReopenedWrite {
  */
 export class RemovedWrite extends S.Opaque<RemovedWrite, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("removed"),
+    kind: S.tag("Removed"),
     activity: DraftActivity
   }).annotate({ identifier: "RemovedWrite", description: "A write that removes the import's draft rows" })
 ) {}
 export declare namespace RemovedWrite {
   export interface Encoded {
-    readonly kind: "removed"
+    readonly kind: "Removed"
     readonly activity: DraftActivity.Encoded
   }
 }
@@ -174,15 +174,15 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
 ) {
   /** The draft's start a staging write carries; none for every other kind. */
   static readonly startOf = (write: DraftWrite): O.Option<DraftStart> =>
-    O.liftPredicate(write.kind, DraftWriteKind.guards.staged).pipe(O.map((staged) => staged.start))
+    O.liftPredicate(write.kind, DraftWriteKind.guards.Staged).pipe(O.map((staged) => staged.start))
 
   /** The import's Activity lines the write adds: the upload's for a staging, the reopen's or the removal's. */
   static readonly linesOf = (write: DraftWrite): ReadonlyArray<DraftUploadActivity | DraftActivity> =>
     DraftWriteKind.match(write.kind, {
-      staged: ({ start }) => A.of<DraftUploadActivity | DraftActivity>(start.activity),
-      acted: () => A.empty(),
-      reopened: ({ activity }) => A.of(activity),
-      removed: ({ activity }) => A.of(activity)
+      Staged: ({ start }) => A.of<DraftUploadActivity | DraftActivity>(start.activity),
+      Acted: () => A.empty(),
+      Reopened: ({ activity }) => A.of(activity),
+      Removed: ({ activity }) => A.of(activity)
     })
 }
 export declare namespace DraftWrite {

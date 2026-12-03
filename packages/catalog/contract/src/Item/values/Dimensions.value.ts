@@ -23,6 +23,7 @@ export class Dimensions extends S.Opaque<Dimensions, { readonly brand: unique sy
       description: "How high the item is, in `unit`",
       messageMissingKey: "Give the height: an item's three measurements come together."
     }),
+    // literal-case: unit symbols for centimetres and inches
     unit: S.Literals(["cm", "in"])
       .annotate({ description: "cm or in; cm when the file does not say", examples: ["cm"] })
       .annotateKey({ description: "The unit all three measurements are in: centimetres or inches" })

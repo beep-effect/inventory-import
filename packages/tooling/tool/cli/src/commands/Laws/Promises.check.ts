@@ -105,7 +105,7 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
 }
 
 /** The uses an entry point may make: an Effect run as a Promise, and the Promise type it hands the platform. */
-const atAnEntry: ReadonlyArray<PromiseUse> = ["run", "type"]
+const atAnEntry: ReadonlyArray<PromiseUse> = [PromiseUse.Enum.Run, PromiseUse.Enum.Type]
 
 /** The type-aware profile, from the root. */
 export const promisesProfile = ".oxlintrc.promises.jsonc"
@@ -118,17 +118,23 @@ const typedRules = [
 ] as const
 
 /** The profile as it must be. */
+// literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
 const Profile = S.fromJsonString(
   S.Struct({
     $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),
+    // literal-case: oxlint configuration value
     plugins: S.Tuple([S.Literal("typescript")]).pipe(S.annotateKey({ description: "The one plugin the rules are in" })),
     options: S.Struct({ typeAware: S.Literal(true) }).pipe(S.annotateKey({ description: "The rules read types" })),
+    // literal-case: oxlint configuration value
     categories: S.Record(S.String, S.Literal("off")).pipe(
       S.annotateKey({ description: "Every category of other rules, off" })
     ),
     rules: S.Struct({
+      // literal-case: oxlint configuration value
       "typescript/no-floating-promises": S.Tuple([S.Literal("error"), S.Struct({ ignoreVoid: S.Literal(false) })]),
+      // literal-case: oxlint configuration value
       "typescript/await-thenable": S.Literal("error"),
+      // literal-case: oxlint configuration value
       "typescript/no-misused-promises": S.Literal("error")
     }).pipe(S.annotateKey({ description: "The three typed rules, each an error" }))
   }).pipe($I.annoteSchema("PromisesProfile", { description: "The typed half of the Promise ban, as it must be" }))
@@ -231,7 +237,7 @@ export declare namespace PromiseFinding {
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
-      readonly use: "async" | "await" | "new" | "static" | "type" | "chain" | "run" | "value"
+      readonly use: "Async" | "Await" | "New" | "Static" | "Type" | "Chain" | "Run" | "Value"
     }
   }
   export type Typed = Extract<PromiseFinding, { readonly _tag: "Typed" }>
@@ -306,15 +312,15 @@ export declare namespace PromiseFinding {
 
 /** What each use is, and what to write instead. */
 const insteadOf: (use: PromiseUse) => string = PromiseUse.match({
-  async: () =>
+  Async: () =>
     "an async function: write an Effect.fn, with Effect.tryPromise at the edge where a platform hands a Promise",
-  await: () => "an await: yield* an Effect in an Effect.fn",
-  new: () => "a new Promise: write Effect.callback or a Deferred",
-  static: () => "a call of Promise.*: write Effect.all, Effect.forEach, Effect.race or Effect.succeed",
-  type: () => "a Promise type: type the Effect, and let only an entry point hand a Promise to the platform",
-  chain: () => "a .then, .catch or .finally on a promise: write Effect.map, Effect.catch or Effect.ensuring",
-  run: () => "an Effect run as a Promise: run it at an entry point (promiseEntryPoints), or yield* it",
-  value: () => "Promise taken as a value, to be called or made under another name: write the Effect that does the work"
+  Await: () => "an await: yield* an Effect in an Effect.fn",
+  New: () => "a new Promise: write Effect.callback or a Deferred",
+  Static: () => "a call of Promise.*: write Effect.all, Effect.forEach, Effect.race or Effect.succeed",
+  Type: () => "a Promise type: type the Effect, and let only an entry point hand a Promise to the platform",
+  Chain: () => "a .then, .catch or .finally on a promise: write Effect.map, Effect.catch or Effect.ensuring",
+  Run: () => "an Effect run as a Promise: run it at an entry point (promiseEntryPoints), or yield* it",
+  Value: () => "Promise taken as a value, to be called or made under another name: write the Effect that does the work"
 })
 
 /**
@@ -459,7 +465,7 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
         // At an entry point, the line that runs an Effect as a Promise leaves that Promise to the platform: only
         // no-floating-promises is passed over there, and every other typed finding on it still counts.
         const runLines = A.map(
-          A.filter(read.found, ({ use }) => entry && PromiseUse.is.run(use)),
+          A.filter(read.found, ({ use }) => entry && PromiseUse.is.Run(use)),
           ({ line }) => line
         )
         const typedHere = A.filter(

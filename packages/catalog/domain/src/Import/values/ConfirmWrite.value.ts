@@ -49,7 +49,7 @@ const confirmWriteFields = {
     S.annotateKey({ description: "One id per row the plan creates, in the plan's order, made by the handler" })
   ),
   audit: Activity.pipe(
-    S.annotateKey({ description: '"Imported items": its detail is filled in by the batch from what it counted' })
+    S.annotateKey({ description: '"ImportedItems": its detail is filled in by the batch from what it counted' })
   )
 }
 
@@ -81,7 +81,7 @@ const WriteFields = S.declare(isWrite, {
     S.link<WriteShape>()(ConfirmWriteSource, {
       decode: SchemaGetter.transform((source: ConfirmWriteSource) => {
         const { drawnIds, ...fields } = source
-        const itemIds = A.map(A.filter(source.plan.rows, PlannedRow.guards.ready), (_, index) =>
+        const itemIds = A.map(A.filter(source.plan.rows, PlannedRow.guards.Ready), (_, index) =>
           O.match(A.get(drawnIds, index), {
             // Past the drawn ids, the row is given an id of its own.
             onNone: () => generatedItemId(index),
@@ -104,7 +104,7 @@ export class ConfirmWrite extends S.Opaque<ConfirmWrite, { readonly brand: uniqu
     // A store pairs the rows the plan creates with the ids in order, and a pairing stops at the shorter list: with
     // an id missing, a ready row would be left out of the write without a word.
     .check(
-      S.makeFilter((write) => write.itemIds.length === A.filter(write.plan.rows, PlannedRow.guards.ready).length, {
+      S.makeFilter((write) => write.itemIds.length === A.filter(write.plan.rows, PlannedRow.guards.Ready).length, {
         description: "One id for each row the plan creates"
       })
     )

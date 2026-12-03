@@ -25,7 +25,7 @@ const dryRun = Flag.Boolean("dry-run").pipe(
 
 /** `config-sync [--check | --dry-run]`: writes the derived configuration, or only compares it. */
 export const configSyncCommand = Command.make("config-sync", { check, dryRun }, (flags) =>
-  Effect.flatMap(configSync(flags.dryRun ? "dry-run" : flags.check ? "check" : "write", bunInstall), emit(syncSentence))
+  Effect.flatMap(configSync(flags.dryRun ? "DryRun" : flags.check ? "Check" : "Write", bunInstall), emit(syncSentence))
 ).pipe(
   Command.withShortDescription(
     "Write the configuration that follows from the workspaces: syncpack's sources, tsconfig references, each package's scripts, the paths that depend on a package's depth"

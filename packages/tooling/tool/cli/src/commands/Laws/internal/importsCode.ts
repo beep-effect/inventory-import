@@ -14,7 +14,7 @@ import * as P from "effect/Predicate"
 import { parseSync } from "oxc-parser"
 
 import type { Node } from "./tryCode.ts"
-import { children, isNode, nodes } from "./tryCode.ts"
+import { children, isNode, nodes, syntaxNodeTypes } from "./tryCode.ts"
 
 const importing = [
   "ImportDeclaration",
@@ -85,7 +85,7 @@ export const readWrittenImports = (input: {
     // `require("x")`, CommonJS's own call, with one written-out name.
     if (node.type === "CallExpression") {
       const required = O.liftPredicate(node["callee"], isNode).pipe(
-        O.filter((callee) => callee.type === "Identifier" && callee["name"] === "require"),
+        O.filter((callee) => callee.type === syntaxNodeTypes.Identifier && callee["name"] === "require"),
         O.flatMap(() => A.head(nodes(node["arguments"]))),
         O.flatMap(writtenOf)
       )

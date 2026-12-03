@@ -21,11 +21,11 @@ import { $I } from "./identityProbe.ts"
 import { Zone } from "./identityScenarios.ts"
 
 // A schema's statics survive in the type as at run time.
-expectTypeOf(Zone.Enum.cold).toEqualTypeOf<"cold">()
+expectTypeOf(Zone.Enum.Cold).toEqualTypeOf<"Cold">()
 
 // A record spreading the real helpers' results is accepted, as `Membership` and the kernel's members write them.
-S.Struct({ name: S.String }).pipe($I.annotate("Membership", { description: "d", ...noTerm("screen") }))
-S.Struct({ name: S.String }).pipe($I.annotate("Partner", { description: "d", ...noTerm("deferred", "party") }))
+S.Struct({ name: S.String }).pipe($I.annotate("Membership", { description: "d", ...noTerm("Screen") }))
+S.Struct({ name: S.String }).pipe($I.annotate("Partner", { description: "d", ...noTerm("Deferred", "party") }))
 S.Struct({ name: S.String }).pipe($I.annotate("Person", { description: "d", ...aboutClass("inv:Person") }))
 S.String.pipe(
   $I.annotate("MemberName", {

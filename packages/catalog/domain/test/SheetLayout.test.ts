@@ -20,8 +20,8 @@ import {
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/WorkbookFormat.value"
 
-const t = (text: string): Cell => (Str.isEmpty(text) ? emptyCell : Cell.make({ type: "text", text }))
-const n = (value: number): Cell => Cell.make({ type: "number", text: numberText(value) })
+const t = (text: string): Cell => (Str.isEmpty(text) ? emptyCell : Cell.make({ type: "Text", text }))
+const n = (value: number): Cell => Cell.make({ type: "Number", text: numberText(value) })
 /** A sheet of `rows`, with what `extra` says Excel knows besides: merges and hidden columns. */
 const gridWith: {
   (extra: Partial<SheetGrid>): (rows: ReadonlyArray<ReadonlyArray<Cell>>) => SheetGrid
@@ -116,7 +116,7 @@ describe("describeWorkbook", () => {
         name: "Items",
         position: 2,
         sheetCount: 2,
-        reason: "onlySheetWithData",
+        reason: "OnlySheetWithData",
         explanation: "It is the only sheet with data."
       })
     })
@@ -144,16 +144,16 @@ describe("describeWorkbook", () => {
         name: "Stock",
         position: 3,
         sheetCount: 3,
-        reason: "onlyHiddenSheetsHaveData",
+        reason: "OnlyHiddenSheetsHaveData",
         explanation: "Only hidden sheets have data; this one has the most."
       })
       expect(A.map(table.rows, (row) => ({ rowNumber: row.rowNumber, cells: row.cells }))).toEqual([
         { rowNumber: 2, cells: [t("BRK-040"), n(12)] },
         { rowNumber: 3, cells: [t("FW-M8"), n(3)] }
       ])
-      expect(A.filter(table.notes, (note) => note.kind === "hiddenSheets")).toMatchObject([
+      expect(A.filter(table.notes, (note) => note.kind === "HiddenSheets")).toMatchObject([
         {
-          level: "warning",
+          level: "Warning",
           message:
             'A hidden sheet holds data that was not read: "Small" (hidden, 2 rows). Choose it if it holds what you meant to import.'
         }
@@ -174,7 +174,7 @@ describe("describeWorkbook", () => {
       assertTrue(S.is(WorkbookFormat)(table.format), "expected a workbook")
       expect(table.format.chosen).toMatchObject({
         name: "Items",
-        reason: "mostData",
+        reason: "MostData",
         explanation: 'It has the most data (3 rows, 2 columns). Another sheet also has data: "Read me" (5 rows).'
       })
     })
@@ -186,7 +186,7 @@ describe("describeWorkbook", () => {
       const g = gridWith(
         [
           [t("Group"), t("SKU"), t("Qty")],
-          [t("Fasteners"), t("HB-M8-30"), Cell.make({ type: "empty", text: "", formula: "=B2*2" })],
+          [t("Fasteners"), t("HB-M8-30"), Cell.make({ type: "Empty", text: "", formula: "=B2*2" })],
           [emptyCell, t("FW-M8"), n(3)]
         ],
         { hiddenColumns: [1], merges: [{ firstRow: 2, lastRow: 3, firstColumn: 0, lastColumn: 0 }] }
@@ -198,11 +198,11 @@ describe("describeWorkbook", () => {
         notes: []
       })
       const kinds = A.map(table.notes, (note) => note.kind)
-      expect(kinds).toEqual(["formulaWithoutResult", "hiddenColumns", "mergedCells"])
+      expect(kinds).toEqual(["FormulaWithoutResult", "HiddenColumns", "MergedCells"])
       expect(table.notes[0]?.message).toBe(
         "1 formula has no saved result (C2), so it reads as empty. Open the file in Excel, save it, and choose it again."
       )
-      expect(table.notes[2]).toMatchObject({ level: "warning", rows: [2, 3] })
+      expect(table.notes[2]).toMatchObject({ level: "Warning", rows: [2, 3] })
     })
   )
 

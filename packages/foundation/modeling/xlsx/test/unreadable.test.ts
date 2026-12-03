@@ -185,13 +185,13 @@ describe("a cell the reader cannot read faithfully is unreadable, with its reaso
         workbookPr: '<workbookPr date1904="1"/>'
       })
       deepStrictEqual(cellsOf(found), ["number 2958000"])
-      strictEqual(maxSerialOf("1904"), maxSerialOf("1900") - 1462)
-      assertNone(XlsxCalendar.fromSerialOption(2_958_000, "1904"))
-      expect(XlsxCalendar.fromSerialOption(maxSerialOf("1904"), "1904")).toMatchObject({
+      strictEqual(maxSerialOf("Date1904"), maxSerialOf("Date1900") - 1462)
+      assertNone(XlsxCalendar.fromSerialOption(2_958_000, "Date1904"))
+      expect(XlsxCalendar.fromSerialOption(maxSerialOf("Date1904"), "Date1904")).toMatchObject({
         value: { year: 9999, month: 12, day: 31 }
       })
-      assertTrue(!isWorkbook({ dateSystem: "1904", sheets: [datedSheet], dropped: [] }))
-      assertTrue(isWorkbook({ dateSystem: "1900", sheets: [datedSheet], dropped: [] }))
+      assertTrue(!isWorkbook({ dateSystem: "Date1904", sheets: [datedSheet], dropped: [] }))
+      assertTrue(isWorkbook({ dateSystem: "Date1900", sheets: [datedSheet], dropped: [] }))
     })
   )
 
@@ -251,11 +251,11 @@ describe("a part that is not what the workbook says is refused as malformed", ()
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead | XlsxParseError> {
       const bytes = yield* workbook({ sheets: [{ name: "Items", xml: `${head}<notWorksheet/>` }] })
       const stopped = yield* failureOf(Xlsx.parse(bytes, XlsxReadOptions.default))
-      expect(stopped.fatal.finding).toMatchObject({ kind: "MalformedPart", problem: "notAWorksheet" })
+      expect(stopped.fatal.finding).toMatchObject({ kind: "MalformedPart", problem: "NotAWorksheet" })
       const outlined = yield* failureOf(Xlsx.outline(bytes, XlsxReadOptions.default))
-      expect(outlined.fatal.finding).toMatchObject({ kind: "MalformedPart", problem: "notAWorksheet" })
+      expect(outlined.fatal.finding).toMatchObject({ kind: "MalformedPart", problem: "NotAWorksheet" })
       const streamed = yield* failureOf(Xlsx.rows(bytes, "Items", XlsxReadOptions.default).pipe(Stream.runDrain))
-      expect(streamed.fatal.finding).toMatchObject({ kind: "MalformedPart", problem: "notAWorksheet" })
+      expect(streamed.fatal.finding).toMatchObject({ kind: "MalformedPart", problem: "NotAWorksheet" })
       const prefixed = yield* readOf({
         sheets: [
           {
@@ -287,7 +287,7 @@ describe("a part that is not what the workbook says is refused as malformed", ()
       })
       const bytes = yield* archive(aliased)
       const stopped = yield* failureOf(Xlsx.parse(bytes, XlsxReadOptions.default))
-      expect(stopped.fatal.finding).toMatchObject({ kind: "MalformedPart", problem: "sharedBySheets" })
+      expect(stopped.fatal.finding).toMatchObject({ kind: "MalformedPart", problem: "SharedBySheets" })
       const firstOnly = yield* Xlsx.parse(bytes, XlsxReadOptions.make({ sheets: XlsxFirstSheet.make({}) }))
       deepStrictEqual(
         A.map(firstOnly.workbook.sheets, (one) => one.rows.length),
@@ -310,7 +310,7 @@ describe("a stop and a refusal are typed, with what was read past", () => {
       const stopped = yield* failureOf(
         Xlsx.parse(bytes, XlsxReadOptions.make({ limits: XlsxLimits.make({ maxRows: 1 }) }))
       )
-      expect(stopped.fatal.finding).toMatchObject({ kind: "LimitExceeded", limit: "rows" })
+      expect(stopped.fatal.finding).toMatchObject({ kind: "LimitExceeded", limit: "Rows" })
       deepStrictEqual(
         A.map(stopped.warnings, (warning) => warning.finding.kind),
         ["BadAddress"]
@@ -352,7 +352,7 @@ describe("a workbook that cannot be written is refused in words", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const named = (name: string) => XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name }) })
       const error = yield* failureOf(
-        Xlsx.stringify({ dateSystem: "1900", sheets: [named("Items"), named("ITEMS")] }, XlsxWriteOptions.default)
+        Xlsx.stringify({ dateSystem: "Date1900", sheets: [named("Items"), named("ITEMS")] }, XlsxWriteOptions.default)
       )
       expect(error).toBeInstanceOf(XlsxStringifyError)
     })
@@ -379,7 +379,7 @@ describe("a workbook that cannot be written is refused in words", () => {
         sheets: [XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name: "F" }), rows })]
       })
       assertTrue(!XlsxWorkbook.formatsFit(crowded))
-      const error = yield* failureOf(Xlsx.stringify(crowded, XlsxWriteOptions.make({ compression: "store" })))
+      const error = yield* failureOf(Xlsx.stringify(crowded, XlsxWriteOptions.make({ compression: "Store" })))
       expect(error).toBeInstanceOf(XlsxStringifyError)
     }),
     60_000
@@ -399,7 +399,7 @@ describe("a workbook that cannot be written is refused in words", () => {
           Effect.all(
             [
               failureOf(Xlsx.stringify(book, XlsxWriteOptions.default)),
-              Xlsx.stringify(book, XlsxWriteOptions.make({ compression: "store" }))
+              Xlsx.stringify(book, XlsxWriteOptions.make({ compression: "Store" }))
             ],
             { concurrency: 1 }
           ),
@@ -414,7 +414,7 @@ describe("a workbook that cannot be written is refused in words", () => {
 describe("the records codec refuses what a read could not give back", () => {
   const codec = Xlsx.bind(
     Xlsx.recordsFromBytes(
-      { sheet: "Items", header: "first" },
+      { sheet: "Items", header: "First" },
       { read: XlsxReadOptions.default, write: XlsxWriteOptions.default }
     )
   )
@@ -455,14 +455,14 @@ describe("a workbook whose main part has another name", () => {
     "is read through its root relationship when its content type is a spreadsheet's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead | XlsxParseError> {
       const bytes = yield* renamed("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml")
-      strictEqual(Xlsx.container(bytes), "otherZip")
+      strictEqual(Xlsx.container(bytes), "OtherZip")
       const found = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
       deepStrictEqual(cellsOf(found), ["number 1"])
       const document = yield* renamed(
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
       )
       const stopped = yield* failureOf(Xlsx.parse(document, XlsxReadOptions.default))
-      expect(stopped.fatal.finding).toMatchObject({ kind: "NotAWorkbook", container: "otherZip" })
+      expect(stopped.fatal.finding).toMatchObject({ kind: "NotAWorkbook", container: "OtherZip" })
     })
   )
 })

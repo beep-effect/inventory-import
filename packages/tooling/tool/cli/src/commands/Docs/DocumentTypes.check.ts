@@ -77,6 +77,7 @@ export declare namespace ReadmeFolder {
  *
  * @category schemas
  */
+// literal-case: names of Markdown frontmatter fields
 export const ReadmeKey = LiteralKit(["status", "stage"]).pipe(
   $I.annoteSchema("ReadmeKey", { description: "A key whose words a folder's README names" })
 )

@@ -174,7 +174,7 @@ export const memoryUploads = ({
             fileName: staged.head.fileName,
             head: O.some(staged.head),
             rowCount: staged.rowCount,
-            status: "open",
+            status: "Open",
             actorName: staged.actorName,
             createdAt: at,
             confirmed: O.none(),

@@ -66,11 +66,11 @@ const helpers = `import { aboutClass, aboutPath, aboutProperty, aboutScheme, noT
 // A record marked as the thread's are: a field mark in place, one hoisted as a constant the record reads, a path of
 // literals, and the class pointer on the record itself.
 const member = `${helpers}import * as S from "effect/Schema"
-const nameMark = { description: "For the screen", ...noTerm("screen") }
+const nameMark = { description: "For the screen", ...noTerm("Screen") }
 export const Member = S.Struct({
   id: S.String.pipe(S.annotateKey({ description: "The id", ...aboutClass("inv:Member") })),
   name: S.String.pipe(S.annotateKey(nameMark)),
-  email: S.String.pipe(S.annotateKey(noTerm("deferred", "party"))),
+  email: S.String.pipe(S.annotateKey(noTerm("Deferred", "party"))),
   organizationId: S.String.pipe(S.annotateKey(aboutProperty("inv:membershipIn"))),
   role: S.String.pipe(
     S.annotateKey(
@@ -220,7 +220,7 @@ export const Words = S.Struct({ organizationName: S.String, role: S.String })${a
         {
           ...thread,
           "packages/kernel/src/Words.schema.ts": words(
-            '.pipe(S.annotate({ description: "Words", ...noTerm("screen") }))'
+            '.pipe(S.annotate({ description: "Words", ...noTerm("Screen") }))'
           ),
           "packages/ontology/enrolment.json": entries
         },
@@ -243,7 +243,7 @@ export const Words = S.Struct({ organizationName: S.String, role: S.String })${a
         ...thread,
         "packages/access/domain/src/log.ts": "export const noTerm = (reason: string) => reason\n",
         "packages/access/domain/src/Member.ts":
-          'import * as Log from "./log.ts"\nimport { noTerm } from "./log.ts"\nimport * as S from "effect/Schema"\nexport const Member = S.Struct({ id: S.String.pipe(S.annotateKey({ description: Log.noTerm("screen") + noTerm("x") })) })\n',
+          'import * as Log from "./log.ts"\nimport { noTerm } from "./log.ts"\nimport * as S from "effect/Schema"\nexport const Member = S.Struct({ id: S.String.pipe(S.annotateKey({ description: Log.noTerm("Screen") + noTerm("x") })) })\n',
         "packages/access/domain/src/Read.ts":
           'import * as Log from "./log.ts"\nexport const reason = Log["noTerm"]("screen")\nexport const read = (row: { noTerm: string; pathFor: string }) => {\n  const { noTerm, pathFor } = row\n  return noTerm + pathFor\n}\n',
         "packages/ontology/enrolment.json": enrolment([
@@ -258,7 +258,7 @@ export const Words = S.Struct({ organizationName: S.String, role: S.String })${a
 
 describe("rule 1b, a mark no gate checks", () => {
   const unenrolled = `${helpers}import * as S from "effect/Schema"
-const spare = noTerm("screen")
+const spare = noTerm("Screen")
 export const Draft = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv:Member"))) })
 `
   it.effect(
@@ -298,8 +298,8 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(${call})) }).pi
     'aboutClass("inv:Member", "inv:Tenant")',
     "aboutClass()",
     'aboutProperty(...["inv:membershipIn"])',
-    'noTerm("screen", "party")',
-    'noTerm("deferred", key)',
+    'noTerm("Screen", "party")',
+    'noTerm("Deferred", key)',
     "aboutPath([{ property: key }])",
     'aboutPath([{ ["property"]: "inv:grantsRole" }])',
     'aboutPath([{ property: "inv:grantsRole", reverse: false }])',
@@ -510,7 +510,7 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
         'export const a = $I.annoteSchema("A", { "term": "inv:Member" })',
         'export class A extends S.Class<A>("A")({ id: S.String }, { term: "inv:Member" }) {}',
         'const hoisted = { term: "inv:Member" }',
-        'const hoisted = { noTerm: { reason: "screen" } }',
+        'const hoisted = { noTerm: { reason: "Screen" } }',
         'const hoisted = { path: [{ property: "inv:grantsRole" }] }',
         'export const a = S.String.annotate({ ["term"]: "inv:Member" })',
         "export const a = S.String.annotate({ [`noTerm`]: reason })",
@@ -616,7 +616,7 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
             'export const rule = { term: "P5", path: "P7", noTerm: "P9" }\nexport class E extends S.TaggedError<E>("E")("E", { path: S.String, term: S.String }) {}'
           ),
           "packages/foundation/modeling/vocabulary/test/Pointer.test.ts": byHand(
-            'export const a = S.String.annotate({ noTerm: { reason: "screen", slice: "party" } })'
+            'export const a = S.String.annotate({ noTerm: { reason: "Screen", slice: "party" } })'
           ),
           "packages/foundation/modeling/identity/package.json": json({ name: "@beep/identity" }),
           "packages/foundation/modeling/identity/vendor.json": "{}",

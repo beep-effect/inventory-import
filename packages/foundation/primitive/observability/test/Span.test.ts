@@ -1,7 +1,7 @@
 /**
  * What the three helpers leave on a span, read from spans a test tracer records: the attributes known before the
- * work survive a failure, an answer's attributes are written on success alone, and `app.outcome` says ok, refused,
- * defect or interrupted, with where `orDie` sits deciding between the middle two.
+ * work survive a failure, an answer's attributes are written on success alone, and `app.outcome` says Ok, Refused,
+ * Defect or Interrupted, with where `orDie` sits deciding between the middle two.
  *
  * @packageDocumentation
  */
@@ -69,7 +69,7 @@ describe("Span.before, Span.after and Span.outcome", () => {
         "import.rows": 3,
         "import.result": "confirmed",
         "import.rows.created": 3,
-        "app.outcome": "ok"
+        "app.outcome": "Ok"
       })
     })
   )
@@ -83,7 +83,7 @@ describe("Span.before, Span.after and Span.outcome", () => {
           Span.outcome((done) => done.kind !== "confirmed")
         )
       )
-      expect(attributes).toEqual({ "import.result": "closed", "app.outcome": "refused" })
+      expect(attributes).toEqual({ "import.result": "closed", "app.outcome": "Refused" })
     })
   )
 
@@ -98,7 +98,7 @@ describe("Span.before, Span.after and Span.outcome", () => {
           Span.outcome()
         )
       )
-      expect(attributes).toEqual({ "import.id": "imp_1", "app.outcome": "refused", "error.type": "DraftMoved" })
+      expect(attributes).toEqual({ "import.id": "imp_1", "app.outcome": "Refused", "error.type": "DraftMoved" })
     })
   )
 
@@ -108,7 +108,7 @@ describe("Span.before, Span.after and Span.outcome", () => {
       const attributes = yield* attributesOf(
         DraftMoved.make({ typed: "x" }).pipe(Effect.fail, Effect.orDie, Span.outcome())
       )
-      expect(attributes).toEqual({ "app.outcome": "defect", "error.type": "defect" })
+      expect(attributes).toEqual({ "app.outcome": "Defect", "error.type": "defect" })
     })
   )
 
@@ -122,7 +122,7 @@ describe("Span.before, Span.after and Span.outcome", () => {
           yield* Fiber.interrupt(fiber)
         }).pipe(Effect.withSpan("outer"))
       )
-      expect(attributes).toEqual({ "app.outcome": "interrupted" })
+      expect(attributes).toEqual({ "app.outcome": "Interrupted" })
     })
   )
 

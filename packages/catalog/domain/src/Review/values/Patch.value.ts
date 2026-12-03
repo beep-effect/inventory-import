@@ -27,12 +27,12 @@ const fieldName = S.String.check(S.isPattern(new RegExp(`^(${A.join(fields, "|")
  */
 export const Patch = S.Union([
   S.Struct({
-    kind: S.tag("accept"),
+    kind: S.tag("Accept"),
     column: fieldName.annotateKey({ description: "The field whose proposal was accepted" }),
     lift: S.Boolean.annotateKey({ description: "True when the accept put an undone rule fix back in force" })
   }),
   S.Struct({
-    kind: S.tag("edit"),
+    kind: S.tag("Edit"),
     column: fieldName.annotateKey({ description: "The field typed in" }),
     // A decision holds a typed value of at most 32767 characters (the contract's `RowDecision`), so a patch that
     // decodes is one `applyPatch` can lay.
@@ -40,16 +40,16 @@ export const Patch = S.Union([
       description: "The value typed, as text, at most a spreadsheet cell's 32767 characters"
     })
   }),
-  S.Struct({ kind: S.tag("leaveOut") }),
-  S.Struct({ kind: S.tag("keep") }),
-  S.Struct({ kind: S.tag("putBack") }),
+  S.Struct({ kind: S.tag("LeaveOut") }),
+  S.Struct({ kind: S.tag("Keep") }),
+  S.Struct({ kind: S.tag("PutBack") }),
   S.Struct({
-    kind: S.tag("revert"),
+    kind: S.tag("Revert"),
     column: fieldName.annotateKey({ description: "The field whose fix or proposal was undone" })
   }),
   S.Struct({
-    kind: S.tag("stored"),
-    choice: StoredChoiceKind.pick(["keep", "replace"]).annotateKey({
+    kind: S.tag("Stored"),
+    choice: StoredChoiceKind.pick(["Keep", "Replace"]).annotateKey({
       description: "keep: the stored item stays. replace: the file's row replaces it"
     })
   })
@@ -57,11 +57,11 @@ export const Patch = S.Union([
 export type Patch = typeof Patch.Type
 export declare namespace Patch {
   export type Encoded =
-    | { readonly kind: "accept"; readonly column: string; readonly lift: boolean }
-    | { readonly kind: "edit"; readonly column: string; readonly value: string }
-    | { readonly kind: "leaveOut" }
-    | { readonly kind: "keep" }
-    | { readonly kind: "putBack" }
-    | { readonly kind: "revert"; readonly column: string }
-    | { readonly kind: "stored"; readonly choice: "keep" | "replace" }
+    | { readonly kind: "Accept"; readonly column: string; readonly lift: boolean }
+    | { readonly kind: "Edit"; readonly column: string; readonly value: string }
+    | { readonly kind: "LeaveOut" }
+    | { readonly kind: "Keep" }
+    | { readonly kind: "PutBack" }
+    | { readonly kind: "Revert"; readonly column: string }
+    | { readonly kind: "Stored"; readonly choice: "Keep" | "Replace" }
 }

@@ -7,7 +7,10 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import type { BrowserStorage } from "@beep/browser/Storage.browser"
@@ -22,7 +25,41 @@ import { ReviewActEntry } from "./values/ReviewActEntry.value.ts"
 import type { ReviewActSend } from "./values/ReviewActSend.value.ts"
 import { StoredReviewQueue } from "./values/StoredReviewQueue.value.ts"
 
-const QueueText = S.fromJsonString(StoredReviewQueue)
+const oldStates: Readonly<Record<string, string>> = {
+  waiting: "Waiting",
+  sent: "Sent",
+  held: "Held",
+  notSaved: "NotSaved"
+}
+const Json = S.fromJsonString(S.Unknown)
+const queueJson = S.decodeUnknownOption(Json)
+const writeQueueJson = S.encodeOption(Json)
+const QueueText = S.String.pipe(
+  S.decodeTo(
+    S.String,
+    SchemaTransformation.transform({
+      decode: (text) =>
+        O.match(queueJson(text), {
+          onNone: () => text,
+          onSome: (value) => {
+            if (!A.isArray(value)) return text
+            const rewritten = writeQueueJson(
+              A.map(value, (entry) => {
+                if (!P.isReadonlyObject(entry) || typeof entry.state !== "string") return entry
+                return O.match(R.get(oldStates, entry.state), {
+                  onNone: () => entry,
+                  onSome: (state) => ({ ...entry, state })
+                })
+              })
+            )
+            return O.isSome(rewritten) ? rewritten.value : text
+          }
+        }),
+      encode: (text) => text
+    })
+  ),
+  S.decodeTo(S.fromJsonString(StoredReviewQueue))
+)
 const decodeQueue = S.decodeOption(QueueText)
 
 const progressPrefix = progressKey({ organizationId: "", memberId: "", screen: "" })

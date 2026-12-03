@@ -119,21 +119,21 @@ export function ResultStep(props: ResultStepProps) {
                 onNone: () => `${done.fileName} has nothing left to take back`
               })
             )
-            setFilter("takenBack")
+            setFilter("TakenBack")
           }
         })
     })
   const shown = useAtomValue(shownRowsOf(view.id))
   const views: ReadonlyArray<readonly [ResultFilter, string, number]> = [
-    ...(result.takenBack > 0 || filter === "takenBack"
-      ? [["takenBack", importWords.takenBack, result.takenBack] as const]
+    ...(result.takenBack > 0 || filter === "TakenBack"
+      ? [["TakenBack", importWords.TakenBack, result.takenBack] as const]
       : []),
-    ["notImported", importWords.notImported, result.notImported],
-    ["created", importWords.created, result.created],
+    ["NotImported", importWords.NotImported, result.notImported],
+    ["Created", importWords.Created, result.created],
     // Rows that replaced a stored item, as the person chose in the review: shown only when there are any.
-    ...(result.updated > 0 || filter === "updated" ? [["updated", importWords.updated, result.updated] as const] : []),
-    ["already", importWords.already, result.already],
-    ["all", importWords.all, result.rows.length]
+    ...(result.updated > 0 || filter === "Updated" ? [["Updated", importWords.Updated, result.updated] as const] : []),
+    ["Already", importWords.Already, result.already],
+    ["All", importWords.all, result.rows.length]
   ]
 
   // The draft is followed here too: rows this browser kept, waiting, for an import somebody else then confirmed are
@@ -143,7 +143,7 @@ export function ResultStep(props: ResultStepProps) {
   const leftOver = useAtomValue(rowsLeftOverOf(view.id))
 
   const { removable, restorable, changed, changedCount, kept, keptCount, confirms } = view.takeBack
-  const takenBack = ImportStatus.is.takenBack(view.status)
+  const takenBack = ImportStatus.is.TakenBack(view.status)
   const lastTakeBack = A.findLast(view.history, ImportEvent.guards.TakenBack)
   // A take-back is possible while a confirm is in force and one of its items is as it created or replaced it.
   const canTakeBack =
@@ -179,7 +179,7 @@ export function ResultStep(props: ResultStepProps) {
             fileName: `not-imported-${Str.replace(/\.[^.]+$/, "")(view.fileName)}.csv`,
             table,
             rows: A.flatMap(result.rows, (row) =>
-              RowOutcome.guards.notImported(row)
+              RowOutcome.guards.NotImported(row)
                 ? [
                     {
                       rowNumber: row.rowNumber,
@@ -362,7 +362,7 @@ export function ResultStep(props: ResultStepProps) {
         empty={
           <>
             No rows here.{" "}
-            <Button variant="link" size="sm" onClick={() => setFilter("all")}>
+            <Button variant="link" size="sm" onClick={() => setFilter("All")}>
               Show all {result.rows.length}
             </Button>
           </>

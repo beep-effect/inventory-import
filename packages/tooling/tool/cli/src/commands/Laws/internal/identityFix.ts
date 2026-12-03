@@ -57,6 +57,7 @@ import {
   textOf,
   wrappers
 } from "./identitySyntax.ts"
+import { syntaxNodeTypes } from "./tryCode.ts"
 
 export interface FixInput {
   readonly conflicts?: HashMap.HashMap<string, string>
@@ -248,7 +249,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     (node: Node, names: ReadonlyArray<string>): O.Option<Node>
   } = dual(2, (node: Node, names: ReadonlyArray<string>): O.Option<Node> => {
     const at = bare(node)
-    if (at.type === "Identifier")
+    if (at.type === syntaxNodeTypes.Identifier)
       return O.exists(identifierOf(at), (name) => A.contains(names, name)) ? O.some(at) : O.none()
     if (at.type !== "CallExpression") return O.none()
     return O.flatMap(bareAt(at, "callee"), (callee) =>
@@ -464,7 +465,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
         O.exists(HashMap.get(imports, name), (imported) => imported.namespace) || isComposer(name) || isOld(name)
     )
     if (onModule) return { base: at, steps: [] }
-    const inner = object.type === "Identifier" ? { base: object, steps: [] } : chainOf(object)
+    const inner = object.type === syntaxNodeTypes.Identifier ? { base: object, steps: [] } : chainOf(object)
     if (method === "pipe")
       return {
         base: inner.base,
@@ -594,7 +595,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
         O.match(record, {
           onNone: () => undefined,
           onSome: (node) => {
-            if (describedIn(O.some(node)) !== "literal")
+            if (describedIn(O.some(node)) !== "Literal")
               return leave({ node, reason: `${at.name}'s annotation has no description: a person writes it` })
             MutableHashSet.add(taken, node.start)
             rewrite({ node, what: `name ${at.name}`, edits: annotateEdits({ step, record: node, name: at.name }) })
@@ -666,7 +667,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       if (A.length(args) < 2) return leave({ node, reason: `${verb} with no record: a person writes the description` })
       const record = A.getUnsafe(args, 1)
       if (O.exists(parent, isCheck)) return done("plain check record", [replace(node, sourceOf(record))])
-      if (verb !== "annoteKey" && describedIn(O.some(record)) !== "literal")
+      if (verb !== "annoteKey" && describedIn(O.some(record)) !== "Literal")
         return leave({
           node: record,
           reason: "a person supplies the nonblank description before converting the composer"
@@ -794,7 +795,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
         markMake()
         return rewrite({ node, what: "plain check record", edits: [propertyGone(property.value)] })
       }
-      if (describedIn(O.some(node)) !== "literal")
+      if (describedIn(O.some(node)) !== "Literal")
         return leave({ node, reason: `the record naming ${name} has no description of its own: a person writes it` })
       if (O.isNone(call))
         return leave({
@@ -1077,7 +1078,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       if (MutableHashSet.has(taken, record.start) || record.type !== "ObjectExpression" || hasIdentifier(record)) return
       if (scope.inFunction)
         return leave({ node: call, reason: `block ${own.value} is built inside a function: a person decides` })
-      if (describedIn(O.some(record)) !== "literal")
+      if (describedIn(O.some(record)) !== "Literal")
         return leave({ node: record, reason: `block ${own.value}'s record has no description: a person writes it` })
       MutableHashSet.add(taken, record.start)
       rewrite({
@@ -1109,7 +1110,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     )
     if (!isNamed) return
     const record = A.last(argumentsOf(arg))
-    if (O.exists(record, (r) => describedIn(O.some(r)) !== "literal"))
+    if (O.exists(record, (r) => describedIn(O.some(r)) !== "Literal"))
       return leave({ node, reason: "supply a nonblank description before moving the annotation" })
     O.match(
       O.flatMap(inner, (a) => bareAt(a, "callee")),
@@ -1257,14 +1258,14 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const findStray: { (parent: O.Option<Node>): (node: Node) => void; (node: Node, parent: O.Option<Node>): void } =
     dual(2, (node: Node, parent: O.Option<Node>): void => {
       if (node.type === "ImportDeclaration") return
-      if (node.type === "Identifier" && O.exists(identifierOf(node), isOld)) {
+      if (node.type === syntaxNodeTypes.Identifier && O.exists(identifierOf(node), isOld)) {
         const isProperty = O.exists(
           parent,
           (above) =>
             (above.type === "MemberExpression" &&
               O.exists(field(above, "property"), (p) => p.start === node.start) &&
               above["computed"] !== true) ||
-            (above.type === "Property" &&
+            (above.type === syntaxNodeTypes.Property &&
               O.exists(field(above, "key"), (k) => k.start === node.start) &&
               above["computed"] !== true)
         )

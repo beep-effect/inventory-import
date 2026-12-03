@@ -63,7 +63,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/component
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
 import { Primary, confirmLine, heldLine, primary, result } from "../Draft/Confirm.rules.ts"
-import { importSummary } from "../Draft/DraftWords.rules.ts"
+import { filterWord, importSummary } from "../Draft/DraftWords.rules.ts"
 import { ReviewText } from "../Draft/ReviewText.rules.ts"
 import type { Act } from "../Draft/values/Act.value.ts"
 import { Action } from "../Draft/values/Action.value.ts"
@@ -97,6 +97,7 @@ import {
 import type { CellEditor, RowAction } from "./ReviewRegion.rules.ts"
 import { LoadState, RegionMode } from "./ReviewRegion.rules.ts"
 import type { Region } from "./ReviewRegion.runtime.ts"
+import { densityWords } from "./ReviewWords.data.ts"
 import { ToolButton } from "./ToolButton.component.tsx"
 import { WorkList } from "./WorkList.component.tsx"
 import type { Activity } from "./values/Activity.value.ts"
@@ -112,7 +113,7 @@ import type { ReviewWords } from "./values/ReviewWords.value.ts"
 import type { RuleFixMode } from "./values/RuleFixMode.value.ts"
 
 // Each union's own guard, made once: these run for every row and every cell.
-const isColumnMatchUnmatched = ColumnMatch.guards.unmatched
+const isColumnMatchUnmatched = ColumnMatch.guards.Unmatched
 const isPrimaryImport = Primary.$is("Import")
 const isPrimaryIdle = Primary.$is("Idle")
 const isPrimaryDone = Primary.$is("Done")
@@ -205,8 +206,8 @@ export type ReviewRegionProps = {
    */
   readonly summaryAction?: React.ReactNode
   /**
-   * What happens to the rules' own lossless fixes (`row.applied`). "propose" (the default) asks first: they are
-   * proposals the person takes in one click, counted under Needs you until then. "apply" puts them in force on
+   * What happens to the rules' own lossless fixes (`row.applied`). "Propose" (the default) asks first: they are
+   * proposals the person takes in one click, counted under Needs you until then. "Apply" puts them in force on
    * arrival, shown with a tick and an Undo per group. An atom, as everything the region works from is.
    */
   readonly ruleFixes?: Atom.Atom<RuleFixMode>
@@ -353,7 +354,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const cellEditor = O.fromNullishOr(props.cellEditor)
   const grid = useAtomValue(GridScope.use())
   const layout = useAtomValue(regionLayout)
-  const narrow = Layout.is.narrow(layout)
+  const narrow = Layout.is.Narrow(layout)
   const titleId = React.useId()
   const loading = O.exists(load, LoadState.$is("Loading"))
   const failed = O.isSome(failure)
@@ -399,8 +400,8 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   // On the other tabs Import waits too while a decision is open: filled there, it invited skipping every row
   // that still needs the person.
   const waits = narrow
-    ? FilterId.is.needs(filter) && counts.needs > 0
-    : !readOnly && (FilterId.is.needs(filter) ? leadInView : counts.needs > 0)
+    ? FilterId.is.Needs(filter) && counts.needs > 0
+    : !readOnly && (FilterId.is.Needs(filter) ? leadInView : counts.needs > 0)
   // Compact (36 px rows) or comfortable (44 px), remembered in this browser: a preference, not progress.
   const density = useAtomValue(keptDensity)
   const chooseDensity = useAtomSet(keptDensity)
@@ -422,7 +423,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   }
   // A kind picked on the work list: the table shows it; focus stays on the list, where the arrow keys go on.
   const pickKind = (kindId: string) => {
-    setPicked(O.some("needs"))
+    setPicked(O.some("Needs"))
     setKind(O.some(kindId))
   }
   const pressMain = () =>
@@ -463,25 +464,25 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     A.findFirst(work, (item) => O.contains(activeKind, item.kind.id)),
     (item) => item.kind.label
   )
-  const statusCaption = `${props.title}: ${ReviewText.word(FilterId.is.auto(filter) ? words.auto : words[filter])}`
+  const statusCaption = `${props.title}: ${ReviewText.word(filterWord(words, filter))}`
   const countCaption = `${whole.format(ordered.length)} ${ordered.length === 1 ? props.noun[0] : noun}`
   const caption = O.match(activeLabel, {
     onNone: () => `${statusCaption}, ${countCaption}`,
     onSome: (label) => `${statusCaption}, ${label}, ${countCaption}`
   })
   const filters: ReadonlyArray<{ readonly id: FilterId; readonly label: string; readonly n: number }> = [
-    { id: "needs", label: words.needs, n: counts.needs },
+    { id: "Needs", label: words.needs, n: counts.needs },
     // Rows nothing here can fix are not decisions: they have their own tab, shown while there are any.
-    ...(counts.cannot > 0 || FilterId.is.cannot(filter)
-      ? [{ id: "cannot" as const, label: words.cannot, n: counts.cannot }]
+    ...(counts.cannot > 0 || FilterId.is.Cannot(filter)
+      ? [{ id: "Cannot" as const, label: words.cannot, n: counts.cannot }]
       : []),
-    { id: "ready", label: words.ready, n: counts.ready },
-    ...(counts.out > 0 || FilterId.is.out(filter) ? [{ id: "out" as const, label: words.out, n: counts.out }] : []),
+    { id: "Ready", label: words.ready, n: counts.ready },
+    ...(counts.out > 0 || FilterId.is.Out(filter) ? [{ id: "Out" as const, label: words.out, n: counts.out }] : []),
     // Rows already in the system have their own tab while there are any, so the tabs add up to All.
-    ...(counts.stored > 0 || FilterId.is.stored(filter)
-      ? [{ id: "stored" as const, label: words.stored, n: counts.stored }]
+    ...(counts.stored > 0 || FilterId.is.Stored(filter)
+      ? [{ id: "Stored" as const, label: words.stored, n: counts.stored }]
       : []),
-    { id: "all", label: words.all, n: counts.total }
+    { id: "All", label: words.all, n: counts.total }
   ]
   const lastStep = O.isNone(region.input.history)
     ? O.map(A.last(state.undo), (step) => step.label)
@@ -492,7 +493,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const held = notImported(counts)
 
   const showAll = (
-    <Button variant="link" size="sm" onClick={() => chooseFilter("all")}>
+    <Button variant="link" size="sm" onClick={() => chooseFilter("All")}>
       Show all {whole.format(counts.total)}
     </Button>
   )
@@ -506,12 +507,12 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     </Empty>
   ) : (
     <span className="inline-flex items-center gap-1">
-      {FilterId.is.needs(filter) && Str.isEmpty(search)
+      {FilterId.is.Needs(filter) && Str.isEmpty(search)
         ? counts.needs > 0 && O.isSome(activeLabel)
           ? `Nothing left under ${activeLabel.value}.`
           : "Nothing left to decide."
         : `No ${noun} here.`}
-      {FilterId.is.needs(filter) && counts.needs > 0 && Str.isEmpty(search) ? (
+      {FilterId.is.Needs(filter) && counts.needs > 0 && Str.isEmpty(search) ? (
         <Button variant="link" size="sm" onClick={() => step(false)}>
           Next problem
         </Button>
@@ -533,7 +534,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         })}
         narrow={narrow}
         disabled={O.isNone(lastStep)}
-        onClick={() => run(Action.cases.undo.make({}), O.none())}
+        onClick={() => run(Action.cases.Undo.make({}), O.none())}
       >
         <Undo2Icon aria-hidden />
       </ToolButton>
@@ -545,7 +546,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         })}
         narrow={narrow}
         disabled={O.isNone(nextRedo)}
-        onClick={() => run(Action.cases.redo.make({}), O.none())}
+        onClick={() => run(Action.cases.Redo.make({}), O.none())}
       >
         <Redo2Icon aria-hidden />
       </ToolButton>
@@ -558,7 +559,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       variant="outline"
       size={narrow ? "lg" : "sm"}
       aria-label="Show"
-      value={FilterId.is.auto(filter) ? "" : filter}
+      value={FilterId.is.Auto(filter) ? "" : filter}
       onValueChange={(next) => {
         if (S.is(FilterId)(next)) chooseFilter(next)
       }}
@@ -651,8 +652,8 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label={`Row height: ${density}`}>
-              {density === "compact" ? <Rows3Icon aria-hidden /> : <Rows2Icon aria-hidden />}
+            <Button variant="ghost" size="icon-sm" aria-label={`Row height: ${densityWords[density]}`}>
+              {density === "Compact" ? <Rows3Icon aria-hidden /> : <Rows2Icon aria-hidden />}
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
@@ -665,8 +666,8 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
             if (S.is(Density)(next)) chooseDensity(next)
           }}
         >
-          <DropdownMenuRadioItem value="compact">Compact</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="comfortable">Comfortable</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="Compact">Compact</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="Comfortable">Comfortable</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -782,12 +783,12 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         <Button
           variant="quiet"
           size={narrow ? "touch" : "xs"}
-          aria-pressed={FilterId.is.auto(filter)}
+          aria-pressed={FilterId.is.Auto(filter)}
           onClick={() =>
             chooseFilter(
-              FilterId.is.auto(filter)
-                ? O.match(opened, { onNone: () => "needs", onSome: (opened) => opened.filter })
-                : "auto"
+              FilterId.is.Auto(filter)
+                ? O.match(opened, { onNone: () => "Needs", onSome: (opened) => opened.filter })
+                : "Auto"
             )
           }
         >
@@ -834,16 +835,16 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       <div className="flex flex-wrap gap-2">
         {A.map(
           [
-            ["needs", counts.needs],
-            ["cannot", counts.cannot],
-            ["out", counts.out],
-            ["stored", counts.stored],
-            ["ready", counts.ready]
+            ["Needs", counts.needs],
+            ["Cannot", counts.cannot],
+            ["Out", counts.out],
+            ["Stored", counts.stored],
+            ["Ready", counts.ready]
           ] as const,
           ([id, n]) =>
             n === 0 ? null : (
               <Button key={id} variant="outline" size={narrow ? "touch" : "sm"} onClick={() => lookAt(id)}>
-                Show {words[id]} {whole.format(n)}
+                Show {filterWord(words, id)} {whole.format(n)}
               </Button>
             )
         )}
@@ -864,7 +865,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   ) : null
 
   const searchField = (
-    <InputGroup className={Layout.is.wide(layout) ? "h-8 w-56" : "h-8 max-w-72 min-w-0 flex-1"}>
+    <InputGroup className={Layout.is.Wide(layout) ? "h-8 w-56" : "h-8 max-w-72 min-w-0 flex-1"}>
       <InputGroupAddon>
         <SearchIcon aria-hidden />
       </InputGroupAddon>
@@ -999,10 +1000,10 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
             <>
               <div className="flex-none px-4 pb-2">{loading ? <Skeleton className="h-11 w-full" /> : filterGroup}</div>
               <ReviewQueue
-                deciding={FilterId.is.needs(filter) || (FilterId.is.cannot(filter) && counts.blocked > 0)}
-                blocked={FilterId.is.cannot(filter)}
+                deciding={FilterId.is.Needs(filter) || (FilterId.is.Cannot(filter) && counts.blocked > 0)}
+                blocked={FilterId.is.Cannot(filter)}
                 progress={
-                  FilterId.is.cannot(filter)
+                  FilterId.is.Cannot(filter)
                     ? { total: counts.blocked, left: counts.blocked }
                     : { total: O.match(opened, { onNone: () => left, onSome: (opened) => opened.decisions }), left }
                 }
@@ -1065,7 +1066,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                   views and the tools, the tools at the line's right end. */}
               <div className="flex flex-none flex-wrap items-center gap-2 border-b px-3 py-1">
                 {loading ? <Skeleton className="h-8 w-56" /> : searchField}
-                {Layout.is.wide(layout) ? (
+                {Layout.is.Wide(layout) ? (
                   <>
                     <div className="flex flex-none items-center gap-1">
                       {readOnly ? null : <Separator orientation="vertical" className="mx-1 h-6" />}
@@ -1107,12 +1108,12 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                   </>
                 )}
               </div>
-              {O.contains(listMode, "chips") ? (
-                <WorkList items={work} active={activeKind} onPick={pickKind} mode="chips" />
+              {O.contains(listMode, "Chips") ? (
+                <WorkList items={work} active={activeKind} onPick={pickKind} mode="Chips" />
               ) : null}
               <div className="flex min-h-0 flex-1">
-                {O.contains(listMode, "rail") ? (
-                  <WorkList items={work} active={activeKind} onPick={pickKind} mode="rail" />
+                {O.contains(listMode, "Rail") ? (
+                  <WorkList items={work} active={activeKind} onPick={pickKind} mode="Rail" />
                 ) : null}
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col">{tableNode}</div>
               </div>
@@ -1136,7 +1137,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                           size="xs"
                           className="flex-none"
                           onClick={() => {
-                            if (!FilterId.is.needs(filter)) chooseFilter("needs")
+                            if (!FilterId.is.Needs(filter)) chooseFilter("Needs")
                             requestAnimationFrame(() => step(false))
                           }}
                         >

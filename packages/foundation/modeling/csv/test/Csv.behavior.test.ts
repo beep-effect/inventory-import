@@ -104,7 +104,7 @@ describe("byte input", () => {
       )
       assertSuccess(
         Result.map(read, (value) =>
-          CsvSource.match(value.source, { bytes: (source) => source.encoding, text: () => null })
+          CsvSource.match(value.source, { Bytes: (source) => source.encoding, Text: () => null })
         ),
         encoding
       )
@@ -112,8 +112,8 @@ describe("byte input", () => {
   }
 
   it("accepts Windows-1252 only for given encoding provenance", () => {
-    expect(S.is(CsvEncodingFromBom)({ how: "bom", encoding: "windows-1252" })).toBe(false)
-    expect(S.is(CsvEncodingGiven)({ how: "given", encoding: "windows-1252", bom: false })).toBe(true)
+    expect(S.is(CsvEncodingFromBom)({ how: "Bom", encoding: "windows-1252" })).toBe(false)
+    expect(S.is(CsvEncodingGiven)({ how: "Given", encoding: "windows-1252", bom: false })).toBe(true)
   })
 
   it("reports the byte offset after an ASCII prefix in fixed UTF-8", () => {
@@ -136,7 +136,7 @@ describe("byte input", () => {
       )
       assertSuccess(
         Result.map(Csv.parseBytesResult(bytes, fixed), (read) =>
-          CsvSource.match(read.source, { bytes: (source) => source.encoding, text: () => null })
+          CsvSource.match(read.source, { Bytes: (source) => source.encoding, Text: () => null })
         ),
         CsvEncodingFallback.make({ firstInvalidByte: 2 })
       )
@@ -297,7 +297,7 @@ describe("parser policies", () => {
           outcome: CsvClean.make({})
         })
       )
-      expect((yield* S.encodeEffect(CsvRead)(read)).outcome).toEqual({ outcome: "clean" })
+      expect((yield* S.encodeEffect(CsvRead)(read)).outcome).toEqual({ outcome: "Clean" })
     })
   )
 
@@ -326,8 +326,8 @@ describe("parser policies", () => {
         at: CsvTextSpan.make({ offset: 6, length: 5, line: 2, character: 0 })
       })
       for (const [ragged, row] of [
-        ["keep", ["c"]],
-        ["pad", ["c", ""]]
+        ["Keep", ["c"]],
+        ["Pad", ["c", ""]]
       ] as const) {
         const read = yield* Csv.parse(text, CsvReadOptions.make({ delimiter: comma, ragged }))
         const warnings = [CsvWarning.make({ finding: short }), CsvWarning.make({ finding: long })] as const
@@ -345,7 +345,7 @@ describe("parser policies", () => {
   )
 
   it("rejects both shorter and longer records with fatal width counts", () => {
-    const options = CsvReadOptions.make({ delimiter: comma, ragged: "reject" })
+    const options = CsvReadOptions.make({ delimiter: comma, ragged: "Reject" })
     for (const [text, actual, length] of [
       ["a,b\nc", 1, 1],
       ["a,b\nc,d,e", 3, 5]
@@ -370,13 +370,13 @@ describe("parser policies", () => {
   it.effect(
     "skips bare blank lines while retaining quoted empty cells and pairs of empty cells",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError> {
-      const read = yield* Csv.parse('\n""\n,', CsvReadOptions.make({ delimiter: comma, blankLines: "skip" }))
+      const read = yield* Csv.parse('\n""\n,', CsvReadOptions.make({ delimiter: comma, blankLines: "Skip" }))
       expect(read.table.records).toEqual([[""], ["", ""]])
     })
   )
 
   it("retains a quoted empty cell split across pieces and skips the following bare blank line", () => {
-    const options = CsvReadOptions.make({ delimiter: comma, blankLines: "skip" })
+    const options = CsvReadOptions.make({ delimiter: comma, blankLines: "Skip" })
     const read = Csv.parseBytesInPiecesResult(encoder.encode('""\n\n'), {
       options,
       pieceChars: 1,
@@ -392,9 +392,9 @@ describe("parser policies", () => {
     "trims unquoted and quoted cells according to the trim option",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError> {
       for (const [trim, cells] of [
-        ["none", [" a ", " b "]],
-        ["unquoted", ["a", " b "]],
-        ["all", ["a", "b"]]
+        ["None", [" a ", " b "]],
+        ["Unquoted", ["a", " b "]],
+        ["All", ["a", "b"]]
       ] as const) {
         const read = yield* Csv.parse(' a ," b "', CsvReadOptions.make({ delimiter: comma, trim }))
         expect(read.table.records).toEqual([cells])
@@ -438,7 +438,7 @@ describe("parser policies", () => {
         field: 0,
         at: CsvTextSpan.make({ offset: 5, length: 1, line: 0, character: 5 })
       })
-      const strict = CsvReadOptions.make({ delimiter: comma, quotes: "strict" })
+      const strict = CsvReadOptions.make({ delimiter: comma, quotes: "Strict" })
       for (const [text, records] of [
         ['"a"  ,b', [["a", "b"]]],
         ['"a"  \nb', [["a"], ["b"]]],
@@ -471,8 +471,8 @@ describe("parser policies", () => {
       expect(CsvRead.warnings(read)).toEqual([
         CsvWarning.make({
           finding: MixedTerminators.make({
-            first: "LF",
-            other: "CRLF",
+            first: "Lf",
+            other: "Crlf",
             at: CsvTextSpan.make({ offset: 2, length: 3, line: 1, character: 0 })
           })
         })
@@ -601,7 +601,7 @@ describe("bind", () => {
 describe("canonical writing", () => {
   it("quotes a leading U+FEFF that belongs to the first cell", () => {
     const table = CsvTable.make({ records: [["\uFEFFSKU"]] })
-    const write = CsvWriteOptions.make({ quoteStyle: "minimal", bom: false, finalTerminator: false })
+    const write = CsvWriteOptions.make({ quoteStyle: "Minimal", bom: false, finalTerminator: false })
     const text = Csv.stringify(table, write)
     expect(text).toBe('"\uFEFFSKU"')
     assertSuccess(
@@ -611,8 +611,8 @@ describe("canonical writing", () => {
   })
 
   it("guards each formula prefix only in apostrophe mode", () => {
-    const apostrophe = CsvWriteOptions.make({ formulaGuard: "apostrophe", finalTerminator: false })
-    const none = CsvWriteOptions.make({ formulaGuard: "none", finalTerminator: false })
+    const apostrophe = CsvWriteOptions.make({ formulaGuard: "Apostrophe", finalTerminator: false })
+    const none = CsvWriteOptions.make({ formulaGuard: "None", finalTerminator: false })
     for (const [cell, guarded, unguarded] of [
       ["=1", "'=1", "=1"],
       ["+1", "'+1", "+1"],
@@ -652,7 +652,7 @@ describe("canonical writing", () => {
           ["normal", "😀"]
         ]
       })
-      const endTexts = { CRLF: "\r\n", LF: "\n" }
+      const endTexts = { Crlf: "\r\n", Lf: "\n" }
       for (const terminator of CsvTerminator.literals) {
         const end = endTexts[terminator]
         for (const [finalTerminator, bom] of [
@@ -665,8 +665,8 @@ describe("canonical writing", () => {
             terminator,
             finalTerminator,
             bom,
-            formulaGuard: "apostrophe",
-            quoteStyle: "always"
+            formulaGuard: "Apostrophe",
+            quoteStyle: "Always"
           })
           const mark = bom ? "\uFEFF" : ""
           const output = `${mark}"'=1+1","café"${end}"normal","😀"${finalTerminator ? end : ""}`
@@ -687,7 +687,7 @@ describe("canonical writing", () => {
 
   it("quotes a singleton empty record and preserves two empty cells", () => {
     const table = CsvTable.make({ records: [[""], ["", ""]] })
-    expect(Csv.stringify(table, CsvWriteOptions.make({ terminator: "LF" }))).toBe('""\n,\n')
+    expect(Csv.stringify(table, CsvWriteOptions.make({ terminator: "Lf" }))).toBe('""\n,\n')
     const writeOptions = S.decodeUnknownOption(CsvWriteOptions)
     assertNone(writeOptions({ terminator: "CR" }))
     assertNone(writeOptions({ terminator: "EndOfInput" }))
@@ -696,7 +696,7 @@ describe("canonical writing", () => {
 
 describe("the machine's rules", () => {
   it("takes only a separator the reader knows", () => {
-    const rules = { quotes: "lenient", ragged: "keep", blankLines: "keep", trim: "none" }
+    const rules = { quotes: "Lenient", ragged: "Keep", blankLines: "Keep", trim: "None" }
     const decode = S.decodeUnknownResult(MachineConfig)
     // On main any text was a delimiter.
     assertFailure(

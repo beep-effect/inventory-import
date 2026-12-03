@@ -19,7 +19,7 @@ import { $AgentRecordModelId } from "./internal/identity.ts"
 
 const $I = $AgentRecordModelId.create("Link")
 
-const TargetKind = LiteralKit(["merge", "unit"]).pipe(
+const TargetKind = LiteralKit(["Merge", "Unit"]).pipe(
   $I.annoteSchema("TargetKind", { description: "What a session is linked to" })
 )
 
@@ -30,7 +30,7 @@ const TargetKind = LiteralKit(["merge", "unit"]).pipe(
  */
 export class ToMerge extends S.Opaque<ToMerge, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(TargetKind.Enum.merge),
+    kind: S.tag(TargetKind.Enum.Merge),
     repository: RepositoryName.pipe(S.annotateKey({ description: "The repository" })),
     merge: CommitId.pipe(S.annotateKey({ description: "The merge commit" }))
   }).pipe($I.annoteSchema("ToMerge", { description: "A link to a merge" }))
@@ -39,7 +39,7 @@ export class ToMerge extends S.Opaque<ToMerge, { readonly brand: unique symbol }
 /** `ToMerge` on the wire. */
 export declare namespace ToMerge {
   export interface Encoded {
-    readonly kind: "merge"
+    readonly kind: "Merge"
     readonly repository: string
     readonly merge: string
   }
@@ -52,7 +52,7 @@ export declare namespace ToMerge {
  */
 export class ToUnit extends S.Opaque<ToUnit, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(TargetKind.Enum.unit),
+    kind: S.tag(TargetKind.Enum.Unit),
     repository: RepositoryName.pipe(S.annotateKey({ description: "The repository" })),
     unitKind: S.NonEmptyString.pipe(S.annotateKey({ description: "The unit's kind" })),
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "The unit's id" }))
@@ -62,7 +62,7 @@ export class ToUnit extends S.Opaque<ToUnit, { readonly brand: unique symbol }>(
 /** `ToUnit` on the wire. */
 export declare namespace ToUnit {
   export interface Encoded {
-    readonly kind: "unit"
+    readonly kind: "Unit"
     readonly repository: string
     readonly unitKind: string
     readonly id: string
@@ -89,7 +89,7 @@ export declare namespace LinkTarget {
  *
  * @category models
  */
-export const EvidenceKind = LiteralKit(["gitFact", "footer", "crosswalk"]).pipe(
+export const EvidenceKind = LiteralKit(["GitFact", "Footer", "Crosswalk"]).pipe(
   $I.annoteSchema("EvidenceKind", { description: "Where a piece of evidence for a link came from" })
 )
 export type EvidenceKind = typeof EvidenceKind.Type

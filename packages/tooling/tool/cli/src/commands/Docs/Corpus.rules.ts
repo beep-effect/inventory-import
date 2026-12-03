@@ -113,10 +113,10 @@ export const bodyOf = (text: string): Body => {
 /** What a YAML document that is no mapping holds, at the line its content starts on (the opening fence's next). */
 const holdsOf = (input: { readonly contents: unknown; readonly line: number }): Frontmatter =>
   isSeq(input.contents)
-    ? Frontmatter.cases.NotMapping.make({ line: input.line, holds: "list" })
+    ? Frontmatter.cases.NotMapping.make({ line: input.line, holds: "List" })
     : isScalar(input.contents) || isAlias(input.contents)
-      ? Frontmatter.cases.NotMapping.make({ line: input.line, holds: "scalar" })
-      : Frontmatter.cases.NotMapping.make({ line: input.line, holds: "empty" })
+      ? Frontmatter.cases.NotMapping.make({ line: input.line, holds: "Scalar" })
+      : Frontmatter.cases.NotMapping.make({ line: input.line, holds: "Empty" })
 
 /** What the parser said when it could not turn a block into values: its message, or a sentence of ours. */
 const thrownSaid = (cause: unknown): string =>

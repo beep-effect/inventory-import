@@ -135,7 +135,7 @@ export const decide: {
     if (group.state.importId !== cmd.importId || group.state.organizationId !== life.state.organizationId) {
       return yield* ImportNotFound.make({ reason: NoImportThere })
     }
-    if (group.state.change !== cmd.undo || ActStanding.guards.undone(group.state.standing)) {
+    if (group.state.change !== cmd.undo || ActStanding.guards.Undone(group.state.standing)) {
       return yield* NotYourStep.make({ otherAuthor: false })
     }
     if (group.state.by !== actor.memberId) return yield* NotYourStep.make({ otherAuthor: true })

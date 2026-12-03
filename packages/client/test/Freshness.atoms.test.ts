@@ -37,7 +37,7 @@ const world = Effect.gen(function* () {
   const response = yield* Deferred.make<string>()
   let reads = 0
   const query = makeApiAtoms(RowServer).query((server) => server.rows, {
-    keep: "unwatched",
+    keep: "Unwatched",
     reactivityKeys: O.none()
   })
   const rows: RowServerShape["rows"] = Effect.suspend(() =>

@@ -110,7 +110,7 @@ export function VendorsForm(props: VendorsFormProps) {
           </>
         )}
       </form.AppField>
-      <CellFormActions subject="vendors" onSave={props.onSave} />
+      <CellFormActions subject="Vendors" onSave={props.onSave} />
     </form>
   )
 }

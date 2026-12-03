@@ -146,6 +146,7 @@ export declare namespace ReplayLine {
  * The ways a check ends that say something: it passed, or it failed (a time-out is a failure). A skipped, cancelled or
  * neutral end, or one GitHub adds later, is none of them, so the decode of a page stays open to every word GitHub writes.
  */
+// literal-case: GitHub's check run conclusion words
 const Ended = LiteralKit(["success", "failure", "timed_out"])
 const Red = Ended.pick(["failure", "timed_out"])
 
