@@ -276,3 +276,8 @@ The final integration used `4a690d531`, which includes the repository move and t
 updated help. The commands page was regenerated from both branches. The new repository-move Decision passed
 without a schema edit. The final docs check took 1.72 seconds and held 1,283 typed documents (668 Decisions)
 and six reserved documents, with 6,691 links. The other fourteen type counts were unchanged.
+
+The requested root-script sweep then landed at `c1ea8f495`. After merging it, both generated pages were
+rebuilt. The script rewriter found one example in the whole-command test, where the fixture itself defines
+the script; main retains that same example. The docs check at 15:45 UTC passed in 2.64 seconds, with the
+same 1,283 typed documents and no new findings. The previous integration passed all 89 changed-workspace tasks.
