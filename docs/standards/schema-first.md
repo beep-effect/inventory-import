@@ -454,8 +454,17 @@ from a words map (`defaultReviewWords`, `importWords`), never from the member.
 
 A value a third party defines or reads as written stays as it is: an HTTP method or header, a MIME type, a Better Auth
 role, endpoint or field, an ISO or UN code (a currency, a unit), a CSS or DOM value, a value a person types on a
-command line, an OpenTelemetry attribute, a provider's API value. Its line carries the mark
-`// literal-case: <who defines it>` directly above the call, so the exception is said where it is made.
+command line, an OpenTelemetry attribute, a provider's API value. So does a member that mirrors a name it must equal (a
+property key or a column, as `Field`'s `sku` and `unitCost`; a file ending, as `KindEnding`'s `command`; an HttpApi
+group or endpoint), a word people write by hand in our Markdown or `package.json` (`state: answered`, `beep.layer`),
+and a word in a page's address (`?step=upload`)
+([names](../../explorations/ideal-architecture/decisions/2026-12-03-a-member-that-mirrors-a-name-keeps-its-spelling.md),
+[documents](../../explorations/ideal-architecture/decisions/2026-12-03-words-people-write-in-our-documents-are-kept.md),
+[addresses](../../explorations/ideal-architecture/decisions/2026-12-03-words-in-an-address-are-kept.md)). The call
+carries the mark `// literal-case: <why>` on the line directly above it, so the exception is said where it is made.
+
+Where no migration reaches a stored word (a Durable Object's storage, the browser's storage), the decode also reads
+the old word and gives the new one, so a value saved before the change still opens.
 
 ```ts
 // Refused: the members are quoted wherever they are read.

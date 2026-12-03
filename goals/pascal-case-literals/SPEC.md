@@ -30,8 +30,9 @@ of the work and where it stands are in [PLAN.md](PLAN.md).
 
 - No change to what a person reads on screen: a word shown comes from a words map, and where a member was shown as
   it is, a words map entry takes its place with the same text.
-- No change to a third party's values, to a value typed on a command line, or to Markdown frontmatter, except where
-  Benjamin decides otherwise (PLAN, "Open, Benjamin's").
+- No change to a third party's values, to a value typed on a command line, to a member that mirrors a name (a
+  property key, a column, a file ending, an API accessor), to words people write in our Markdown or `package.json`,
+  or to words in a page's address: each is kept and marked (Decisions, below).
 - `scratchpad/` is not read by any check and is not swept.
 - Number and boolean literals are untouched.
 
@@ -61,4 +62,7 @@ of the work and where it stands are in [PLAN.md](PLAN.md).
 - [Literal and tag members are PascalCase, stored and sent values too](../../explorations/ideal-architecture/decisions/2026-12-03-literal-members-are-pascal-case-stored-values-too.md)
 - [An acronym in a PascalCase member is cased as one word](../../explorations/ideal-architecture/decisions/2026-12-03-an-acronym-in-a-member-is-one-word.md)
 - [PascalCase members are held by a law, and by a trait for what a law cannot decide](../../explorations/ideal-architecture/decisions/2026-12-03-pascal-case-literals-is-a-law-and-a-trait.md)
+- [A literal member that mirrors a name keeps that name's spelling](../../explorations/ideal-architecture/decisions/2026-12-03-a-member-that-mirrors-a-name-keeps-its-spelling.md)
+- [Words people write by hand in our documents keep their spelling](../../explorations/ideal-architecture/decisions/2026-12-03-words-people-write-in-our-documents-are-kept.md)
+- [Words in a page's address keep their spelling](../../explorations/ideal-architecture/decisions/2026-12-03-words-in-an-address-are-kept.md)
 - [The trait literals-are-pascal-case is approved](../../explorations/traits/decisions/2026-12-03-literals-are-pascal-case-approved.md)

@@ -16,5 +16,7 @@ and he was asked by dialog (TR-5), with the recommended option first.
   needs a judgement. The exact part is a law
   ([decision](../../ideal-architecture/decisions/2026-12-03-pascal-case-literals-is-a-law-and-a-trait.md)).
   Rejected: "Approve, narrower scope" (schema literals only).
+- Later the same day: his three answers on names, documents and addresses added their exceptions to the
+  applicability, in the words of those decisions; the rule itself is as approved.
 - Pass bar: held to TR-5's bar before it is trusted; the goal's plan records the run.
 - Reverse: delete the trait's file and its TR-3 row.
