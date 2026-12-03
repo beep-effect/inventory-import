@@ -90,12 +90,12 @@ copied tests included, with no override.
   (explorations/knowledge-format/decisions/2026-12-03-each-folder-has-a-short-fixed-root-index.md); a folder without
   one is refused. Each refusal names the file and the line. The format leaves an unknown type, key or status to its
   readers; the law below holds them. The check is TypeScript and runs no Bash.
-- **A document's frontmatter decodes with the schema of its type, one of fifteen** (Benjamin, 2026-12-03,
+- **A document's frontmatter decodes with the schema of its type, one of sixteen** (Benjamin, 2026-12-03,
   explorations/knowledge-format/decisions/2026-12-03-fifteen-document-types.md and
   2026-12-03-a-type-carries-what-its-files-carry-today.md; goals/documents-graph, step 4; `docs:check`): every document
   of the four folders but a reserved `index.md` or `log.md` names in `type` one of `Decision`, `History`, `Reference`,
-  `Research`, `Plan`, `Goal`, `Standard`, `Brief`, `Exploration`, `Capture`, `Decisions`, `Index`, `Guide`, `Note` and
-  `Glossary`, and its frontmatter decodes with that type's Effect Schema (`DocumentFrontmatter`, in
+  `Research`, `Plan`, `Goal`, `Standard`, `Brief`, `Exploration`, `Capture`, `Decisions`, `Index`, `Guide`, `Note`,
+  `Glossary` and `Term`, and its frontmatter decodes with that type's Effect Schema (`DocumentFrontmatter`, in
   `Docs/DocumentType.schema.ts`): a key the type does not declare, a key it requires missing, and a value of the wrong
   shape (a goal's `status` not `active`, `done` or `dropped`; an exploration's `status` not `active`, `parked`,
   `graduated` or `dropped`, or its `stage` not `capture`, `research`, `shape` or `graduated`; a standard's or a
@@ -115,7 +115,8 @@ copied tests included, with no override.
 - **A document's link fields resolve to the kinds they take**. `bun run beep docs check` resolves a goal or
   exploration by kind and slug, a decision by its path without the extension, and a numbered plan step by its
   unique first-cell number in the first numbered steps table outside code fences. The field `from` takes goals and explorations, `goals` takes goals, and both supersession
-  fields take decisions. The graph prints counts and gives each unresolved value with its file, line and allowed
+  fields take decisions. A term lives at `docs/terms/<slug>.md`; its `broader` field names another term by
+  `terms/<slug>`. The graph prints counts and gives each unresolved value with its file, line and allowed
   kinds. The frozen prose value of `supersedes` stays a finding. Code declarations under `governs` belong to the
   decision-pointers law.
 - **A new decision says who chose** (Benjamin, 2026-12-03,
