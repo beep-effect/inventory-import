@@ -5,7 +5,7 @@ description: What inventory-import becomes as a model-first Turborepo of deep pa
 status: graduated
 stage: graduated
 next: its goals carry the work (the table "Goals" below); DECISIONS.md stays the binding architecture log
-goals: [workspace-and-strictness, beep-csv, kernel-drivers, ui-packages, contexts, beep-xlsx, infra, atoms, tooling-cli, defaults-at-boundaries, defaults-closeout, focus-and-friction, person-session, alchemy-uptake, ci-speed, ci-cache, shape-rules, idiom-rules, import-organization, change-classification, create-package]
+goals: [workspace-and-strictness, beep-csv, kernel-drivers, ui-packages, contexts, beep-xlsx, infra, atoms, tooling-cli, defaults-at-boundaries, defaults-closeout, focus-and-friction, person-session, alchemy-uptake, ci-speed, ci-cache, shape-rules, idiom-rules, import-organization, change-classification, create-package, commands-only, drizzle, dual-everywhere, endpoint-services, fn-gen-everywhere, forms, promise-ledger, public-surface, reference-grade, root-scripts, schema-and-unions]
 ---
 
 # Ideal architecture

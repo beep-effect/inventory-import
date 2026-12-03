@@ -103,6 +103,7 @@ export function PeoplePage() {
                 rowKey={({ person }) => person.memberId}
                 empty="Nobody is here yet."
                 updating={list.waiting}
+                urlState
               />
             )
           })

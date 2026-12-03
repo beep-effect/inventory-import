@@ -1,7 +1,7 @@
 ---
 type: Research
 title: beep-effect direction
-description: Research report on rebuilding inventory-import in beep-effect's model-first package shape: tree, toolchain, Turborepo, packets and the order of moves.
+description: "Research report on rebuilding inventory-import in beep-effect's model-first package shape: tree, toolchain, Turborepo, packets and the order of moves."
 ---
 
 # Rebuild inventory-import as model-first's first real instance

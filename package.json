@@ -50,7 +50,6 @@
     "docs:check": "bun packages/tooling/tool/cli/src/bin.main.ts docs check",
     "dual:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws dual",
     "empty-checks:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws empty-checks",
-    "encoded:write": "bun packages/tooling/tool/cli/src/bin.main.ts laws encoded --write",
     "event-props:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws event-props",
     "fallow-projects:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws fallow-projects",
     "fast-refresh:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws fast-refresh",

@@ -17,6 +17,7 @@
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "encoded:write": "beep-cli laws encoded --write --package .",
     "lint": "oxlint --quiet src test",
     "mutants": "beep-cli mutants . --all",
     "mutants:sample": "beep-cli mutants . --sample",

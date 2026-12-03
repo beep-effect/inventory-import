@@ -102,7 +102,7 @@ const FiltersDraft = S.TaggedUnion({
     queued: QueuedFilters.annotateKey({ description: "The active filters to write once typing pauses" }),
     over: S.String.annotateKey({
       description:
-        "The address filters this draft was typed over, as their exact key; a change of address from elsewhere (Back, a link) makes it stale"
+        "The page and the address filters this draft was typed over, as their exact key; a change of address from elsewhere (Back, a link, another page) makes it stale"
     })
   }
 }).annotate({ description: "The visible filter draft before or after it settles in the address." })
@@ -113,6 +113,17 @@ const typingPause = 300
 
 /** The filters a person types into. A choice from a list or a switch is written at once. */
 const typedVariants: ReadonlyArray<string> = ["text", "number", "range"]
+
+/**
+ * The page and its address filters exactly: the path, the filters' values whatever their order, and the order of their
+ * columns. The path is in it so a draft typed on one page is never written into another page's address.
+ */
+const addressFiltersKey: {
+  (path: string): (filters: ColumnFilterItem[]) => string
+  (filters: ColumnFilterItem[], path: string): string
+} = dual(2, (filters: ColumnFilterItem[], path: string): string =>
+  stringify([path, getColumnFiltersKey(filters), getFilterColumnOrder(filters)])
+)
 
 type InitialTableState = Partial<TableState<DataTableFeatures>>
 
@@ -322,12 +333,13 @@ const urlFiltersOf: {
 function dataTableNow(input: {
   readonly config: DataTableStateConfig
   readonly urlState: boolean
+  readonly path: string
   readonly params: URLSearchParams
   readonly query: TableStateRecord
   readonly filters: TableStateRecord
   readonly draft: O.Option<FiltersDraft>
 }): DataTableNow {
-  const { config, urlState, params, draft } = input
+  const { config, urlState, path, params, draft } = input
   const queryState = urlState ? tableStateFromAddress(params, config.stateParsers, config.urlKeys) : input.query
   const filterState = urlState ? tableStateFromAddress(params, config.filterParsers, config.urlKeys) : input.filters
   const { page, perPage, sort, joinOperator, search } = tableStateValues(queryState, config.stateParsers)
@@ -336,8 +348,9 @@ function dataTableNow(input: {
   const columnFilters = draft.pipe(
     O.filter(
       FiltersDraft.match({
-        // Local change: a draft typed over other address filters than these is stale, and the address wins.
-        Pending: (value) => value.over === addressFiltersKey(urlFilters),
+        // Local change: a draft typed over another page or other address filters than these is stale, and the address
+        // wins.
+        Pending: (value) => value.over === addressFiltersKey(urlFilters, path),
         Settled: (value) => value.urlFiltersKey === urlFiltersKey
       })
     ),
@@ -375,6 +388,7 @@ export function dataTableStore(input: {
     dataTableNow({
       config,
       urlState,
+      path: registry.get(location).path,
       params: registry.get(location).params,
       query: registry.get(atoms.query),
       filters: registry.get(atoms.filters),
@@ -422,12 +436,13 @@ export function dataTableStore(input: {
 
   // A typed filter still waiting is written first: written afterwards it would put the table back on page one and
   // undo a change of page. Local change: the timer and a change of page write it by one rule, only while the address
-  // still holds the filters it was typed over; after Back or a link it is dropped, and the address keeps its filters.
+  // still holds the page and the filters it was typed over; after Back, a link or a move to another page it is
+  // dropped, and the address keeps what it has: a filter typed on Items is never written into Activity's address.
   function writeWaitingFilters() {
     const pending = O.filter(registry.get(atoms.draft), FiltersDraft.guards.Pending)
     if (O.isNone(pending)) return
     registry.get(atoms.pause).cancel()
-    if (pending.value.over !== addressFiltersKey(now().urlFilters)) {
+    if (pending.value.over !== addressFiltersKey(now().urlFilters, registry.get(location).path)) {
       registry.set(atoms.draft, O.none())
       return
     }
@@ -524,7 +539,7 @@ export function dataTableStore(input: {
             filters,
             urlFiltersKey: nextUrlFiltersKey,
             queued: activeFilters,
-            over: addressFiltersKey(urlFilters)
+            over: addressFiltersKey(urlFilters, registry.get(location).path)
           })
         )
         registry.get(atoms.pause).start(writeWaitingFilters, typingPause)
@@ -557,13 +572,13 @@ function useDataTable<TData extends RowData>({
   const instance = React.useId()
   const atoms = dataTableAtoms(instance)
   const registry = useAtomValue(atomRegistry)
-  const { params } = useAtomValue(location)
+  const { path, params } = useAtomValue(location)
   const query = useAtomValue(atoms.query)
   const filters = useAtomValue(atoms.filters)
   const draft = useAtomValue(atoms.draft)
   useAtomMount(atoms.pause)
 
-  const state = dataTableNow({ config, urlState, params, query, filters, draft })
+  const state = dataTableNow({ config, urlState, path, params, query, filters, draft })
   const store = dataTableStore({ registry, instance, config, urlState })
 
   const table = useTable(
@@ -607,11 +622,6 @@ function useDataTable<TData extends RowData>({
 
 function getFilterColumnOrder(filters: ColumnFilterItem[]) {
   return stringify(A.dedupe(A.map(filters, (filter) => filter.id)))
-}
-
-/** The address filters exactly: their values, whatever their order, and the order of their columns. */
-function addressFiltersKey(filters: ColumnFilterItem[]) {
-  return stringify([getColumnFiltersKey(filters), getFilterColumnOrder(filters)])
 }
 
 function getGlobalFilterValue(value: unknown) {

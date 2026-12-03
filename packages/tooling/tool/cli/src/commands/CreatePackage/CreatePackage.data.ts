@@ -19,6 +19,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { encodedWriteScript } from "../Laws/Encoded.check.ts"
 import {
   beepOf,
   composerOf,
@@ -115,6 +116,7 @@ export const manifestOf = (input: {
     exports: { "./package.json": "./package.json" },
     scripts: {
       check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+      "encoded:write": encodedWriteScript,
       lint,
       test: isDomain(input.target) ? "vitest run --project fast" : "vitest run"
     },
