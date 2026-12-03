@@ -11,13 +11,13 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Str from "effect/String"
 import type * as Command from "effect/cli/Command"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { taskNameOf } from "../../Turbo.schema.ts"
 import { rootLaws } from "../Check/CheckLaws.command.ts"
 import { firstDifferingLine, pageRows, renderPage, rowTask, tableRows } from "./CommandsPage.rules.ts"
 import { CommandsPageFinding } from "./CommandsPage.schema.ts"
@@ -66,7 +66,7 @@ export const commandsPage = Effect.fn("CommandsPage.check")(function* (input: {
   const repo = yield* Repo
   const rows = pageRows(input.root)
   const laws = yield* rootLaws()
-  const tasks = A.map(laws, Str.replace(/^\/\/#/, ""))
+  const tasks = A.map(laws, taskNameOf)
   const named = A.map(tableRows(rows, "check"), rowTask)
   const placement = A.appendAll(
     A.map(

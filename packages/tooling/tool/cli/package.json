@@ -17,7 +17,9 @@
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
     "lint": "oxlint --quiet src test",
     "test": "vitest run --exclude 'test/**/*.slow.test.ts'",
-    "test:slow": "vitest run --config vitest.slow.config.ts"
+    "test:slow": "vitest run --config vitest.slow.config.ts",
+    "throw:check": "bun src/bin.main.ts laws throw",
+    "words:check": "bun src/bin.main.ts laws words"
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
