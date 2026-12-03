@@ -86,6 +86,11 @@ ledger with main's, which no file turbo hashes holds), so 29 can be. Read so far
   `private-paths`, `registry-order` and `screens`. 65a4e0fc's own push run (47068866056) was replaced before it
   ran, so these eight are laws whose inputs no merge since main's last write had changed; the other 21 that can be
   replayed read code files that had.
+- #751 (47070428913, documents only, merged with main at 2f0983d9): 0 of 75. 2f0983d9's push run (47070390657)
+  was replaced too.
+
+No documents-only run met a main whose push run had written its laws: the line stays unread, and at today's rate
+of merges a run that meets one is luck (the next section).
 
 ## What does not hold: a code change replays only `lint`
 
@@ -104,6 +109,36 @@ workstation.
 ## A second limit: few mains write
 
 Between 07:45 and 08:36, 23 pull requests merged (#721 to #743) and one push run of main (47061159701) wrote; the others were
-replaced while they waited. A pull request's laws replay only when its merge is with a main whose run wrote, and
+replaced while they waited. Counted again at 09:05: of the 37 push runs of main created after the deploy, 32
+were replaced, 2 passed (47061159701 at 7ed6612a, 47067951282 at 5cb68a62), 1 failed (47065469646 at 7c4609c8,
+whose passing tasks are written) and 2 were still running. A pull request's laws replay only when its merge is with a main whose run wrote, and
 after that run's `laws` job has finished. At today's pace of merges that is the exception. Main's own run is not
 cancelled while it runs (`cancel-in-progress` only for a pull request); only the waiting ones are replaced.
+
+## Step 7, the ways out, for Benjamin
+
+Counted from main's run 47061159701: its check jobs hold 114 package tasks (35 `check`, 33 `test`, 31 `lint`, 6
+`test:slow`, the proofs, the search, the fold, the build), and 68 of them wait for `//#encoded:write`. Replays on a
+change to one package are counted from each package's workspace dependents (`package.json`), so they are estimates.
+
+1. **Each package writes its own drift test** (recommended). A package task `encoded:write` (`laws encoded --write`
+   for that package alone, which the command does not take yet), with the package's files, `.oxfmtrc.json` and the
+   CLI's `transit` as inputs. Its `check`, `test` and `build` wait for their own package's task, not the root's.
+   The root law `laws encoded` without `--write` stays among the laws and fails on a file missing, stale or not
+   needed, so nothing goes stale unseen. Cost: a flag on the command, a script in each package that has a drift
+   test (26 today), `turbo.json`, and tests. Risk: a package that gains its first written-out `Encoded` has no task
+   until its script is added, and the root law says so. Replays: a leaf package's change replays 108 to 111 of 114;
+   the median package 90; a change to a foundation package (`@beep/types`, `@beep/identity`) 4 to 11, as it should;
+   a change to the CLI itself still remakes every `check`.
+2. **The written file as an input, not a dependency.** One turbo run writes the drift tests first, and `check`,
+   `test` and `build` name their own `test/Encoded.types.test.ts` as an input. Cost: `turbo.json` and every caller
+   (`check`, `check:changed`, each CI job, the build), which must each write first. Risk: a caller that forgets
+   type-checks a stale or missing file; and turbo must hash a git-ignored file named in `inputs`, which is not
+   verified. Replays: as for 1.
+3. **As it is.** Nothing to build. Replays: 31 to 43 of 114 (the `lint`s, the proofs and the `test:slow`s outside
+   the change), whatever the change.
+
+**Few mains write** needs no choice of its own yet. Once a package's tasks replay across mains (1 or 2), one write
+serves every later pull request until its closure changes, so a write every few merges is enough. The laws hash every
+file, but 46 of 75 are never replayed anyway. Not replacing main's waiting runs would mean running every push of main
+in full (37 in the hour after the deploy, nine jobs each) on runners that pull requests already wait for.
