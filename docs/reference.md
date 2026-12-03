@@ -30,7 +30,10 @@ A failed or cancelled run moves nothing: the workflow's one job runs only when C
 
 ## Who else may push it
 
-No one. The ruleset "reference point" in `packages/infra/src/GitHub.stack.ts` refuses the branch's creation, update,
-deletion and rewrite to every person, an admin too; GitHub Actions is its one bypass. The ruleset is live once
-Benjamin deploys that stack; until then the branch is moved only by the workflow, and nothing refuses a person's
-push. Decision: [the reference point is the branch `reference`](../explorations/ideal-architecture/decisions/2026-12-01-the-reference-point-is-the-branch-reference.md).
+No one should. The ruleset "reference point" in `packages/infra/src/GitHub.stack.ts` refuses the branch's deletion and
+every rewrite to everyone, an admin too, with no bypass, so the branch only moves forward. It does not refuse a push
+forward: GitHub refused GitHub Actions as the ruleset's one bypass on this repository, which a person owns, so
+someone with write access could move the branch to a commit of `main` that CI did not pass. Only the workflow is
+meant to move it. The ruleset is live once Benjamin deploys that stack. Decisions: [the reference point is the branch
+`reference`](../explorations/ideal-architecture/decisions/2026-12-01-the-reference-point-is-the-branch-reference.md),
+and [it moves forward only](../explorations/ideal-architecture/decisions/2026-12-03-the-reference-point-moves-forward-only.md).
