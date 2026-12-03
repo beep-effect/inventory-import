@@ -161,7 +161,7 @@ describe("the hook program", () => {
 })
 
 /** A Bash payload that starts in a folder. */
-const payloadIn = (command: string, cwd: string) =>
+const payloadIn = ({ command, cwd }: { readonly command: string; readonly cwd: string }) =>
   json({ tool_name: "Bash", tool_input: { command }, cwd, session_id: "s" })
 
 /** A root `package.json` with its `beep` script, and a package's that keeps a name the root gave up. */
@@ -178,7 +178,7 @@ describe("the redirect of a root script that has left package.json", () => {
         rootAndPackage,
         Effect.gen(function* () {
           const repo = yield* Repo
-          const atRoot = (command: string) => scriptHookOutput(payloadIn(command, repo.root))
+          const atRoot = (command: string) => scriptHookOutput(payloadIn({ command, cwd: repo.root }))
           const answer = yield* atRoot("bun run docs:check && bun run check")
           expect(O.getOrElse(answer, () => "")).toContain("Run instead:\n  bun run beep docs check && bun run check")
           const quiet = yield* Effect.all(
@@ -186,7 +186,7 @@ describe("the redirect of a root script that has left package.json", () => {
               atRoot("bun run check"),
               atRoot("bun run beep docs check"),
               atRoot("cd packages/x && bun run test:slow"),
-              scriptHookOutput(payloadIn("bun run test:slow", repo.join(repo.root, "packages/x"))),
+              scriptHookOutput(payloadIn({ command: "bun run test:slow", cwd: repo.join(repo.root, "packages/x") })),
               scriptHookOutput(payload("bun run docs:check"))
             ],
             { concurrency: 1 }
@@ -242,9 +242,11 @@ describe("hook bash, as Claude Code starts it", () => {
         Effect.gen(function* () {
           const repo = yield* Repo
           const said = yield* repo.run("bun", [BIN, "hook", "bash"], {
-            stdin: payloadIn("bun run docs:check", repo.root)
+            stdin: payloadIn({ command: "bun run docs:check", cwd: repo.root })
           })
-          const kept = yield* repo.run("bun", [BIN, "hook", "bash"], { stdin: payloadIn("bun run check", repo.root) })
+          const kept = yield* repo.run("bun", [BIN, "hook", "bash"], {
+            stdin: payloadIn({ command: "bun run check", cwd: repo.root })
+          })
           expect(said.code).toBe(2)
           expect(said.stderr).toContain("bun run beep docs check")
           expect([kept.code, kept.stderr]).toEqual([0, ""])

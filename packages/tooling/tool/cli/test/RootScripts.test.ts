@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -69,10 +70,8 @@ describe("the hook's redirect", () => {
   it("answers a removed name with its command, and passes a name the folder's package.json still holds", () => {
     const answer = redirectOf({ command: "bun run docs:check", removed: removedScripts, here: ["beep", "check"] })
     expect(O.getOrElse(answer, () => "")).toContain("Run instead:\n  bun run beep docs check")
-    expect(O.isNone(redirectOf({ command: "bun run check", removed: removedScripts, here: ["beep"] }))).toBe(true)
-    expect(
-      O.isNone(redirectOf({ command: "bun run docs:check", removed: removedScripts, here: ["beep", "docs:check"] }))
-    ).toBe(true)
+    assertNone(redirectOf({ command: "bun run check", removed: removedScripts, here: ["beep"] }))
+    assertNone(redirectOf({ command: "bun run docs:check", removed: removedScripts, here: ["beep", "docs:check"] }))
   })
 })
 
