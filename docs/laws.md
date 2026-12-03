@@ -315,38 +315,47 @@ copied tests included, with no override.
   Benjamin's decision.
 - **Type assertions**: decode application values with a Schema, narrow with a guard, or use a checked type annotation.
   The only compiler claim written here is inside `unsafeAssert<T>(value, "reason")` from `@beep/unsafe-assert`
-  (`packages/foundation/typing/unsafe-assert`), a dependency-free foundation package owned here, outside the hashed
-  kit. Use it only for a library typing gap that cannot be expressed by the library's types. It performs no runtime
-  check. Each call needs an approved, nonempty string-literal reason in `ledgers/unsafe-asserts.json` of the package
-  that holds the file, counted by file and exact reason. `assertions:check` refuses unlisted calls, stale entries and
-  indirect helper values. Against the branch's base, an entry at or below its count there passes, written as its
-  count or not; an entry that is new there, or whose count is raised, passes only when it names an answered decision,
-  `"gap reason": { "count": 1, "decision": "explorations/<packet>/decisions/<date>-<slug>.md" }`: a file git tracks
-  as a file (not a link, not ignored, not left unadded) in the root's `decisions/`, an exploration's `decisions/` or a
-  goal's `decisions/`, whose frontmatter, as git holds it, says `type: Decision` and `state: answered` (Benjamin,
-  2026-12-03: his recorded answer is the only way in, even when source and ledger change together), and whose text, as
-  git holds it, contains the entry's source file path, as the ledger's key writes it from the root, and its exact
-  reason (Benjamin, 2026-12-03,
+  (`packages/foundation/typing/unsafe-assert`), a dependency-free foundation package owned here, outside the hashed kit.
+  Use it only for a library typing gap that cannot be expressed by the library's types. It performs no runtime check.
+  Each call needs an approved, nonempty string-literal reason in `ledgers/unsafe-asserts.json` of the package that holds
+  the file, counted by file and exact reason. `assertions:check` refuses unlisted calls, stale entries and indirect
+  helper values. Against the branch's base, an entry at or below its count there passes, written as its count or not; an
+  entry that is new there, or whose count is raised, passes only when it names an answered decision, written from the
+  repository's root with no `./` or leading `/`, `"gap reason": { "count": 1, "decision":
+  "explorations/<packet>/decisions/<date>-<slug>.md" }`: a file git's index holds as a file at stage 0 (not a link, not
+  a folder, not left unadded, not unmerged; a file git ignores counts once it is added by force) in the root's
+  `decisions/`, an exploration's `decisions/` or a goal's `decisions/`, whose frontmatter, as the index holds it, says
+  `type: Decision`, a title, a date and `state: answered` (Benjamin, 2026-12-03: his recorded answer is the only way in,
+  even when source and ledger change together), and whose text, as the index holds it, contains the entry's source file
+  path, as the ledger's key writes it from the root, and its exact reason (Benjamin, 2026-12-03,
   [the decision names the file and the reason](../explorations/ideal-architecture/decisions/2026-12-03-an-approvals-decision-names-the-file-and-the-reason.md)).
-  The path counts only where it stands whole: no letter, digit, `_`, `.`, `/` or `-` just before it, and no word
-  character, `-`, `/`, or `.` and a word character just after it, so a backtick, a quote, a space, a comma, a colon,
-  a full stop or the text's end may close it, while `src/Identity.tsx` does not name `src/Identity.ts` and
-  `packages/x/a/b.ts` does not name `a/b.ts`; every place the path occurs is tried. The reason is contained text.
-  What sits inside an HTML comment (`<!-- ... -->`) is not read, since the page never shows it. Both sides are read in
-  Unicode's composed form (NFC), with every run of whitespace as JavaScript's `\s` reads it (spaces, tabs, line
-  breaks, the non-breaking space, U+2028, U+FEFF and the other Unicode spaces) as one space, so a reason wrapped over
-  lines, or written with a non-breaking space or a decomposed accent, matches; nothing else is eased, neither case,
-  punctuation nor a typographic quote, and a space is never dropped ("a b" is not "ab"). One decision may approve
-  several entries, holding each one's path and reason. A base with no part of the ledger anywhere holds no approval,
-  so every entry is new against it. What the decision means the law does not hold, and review does: the reason is
-  matched as contained text, so a shorter reason that is a phrase of the decision's text passes, as does a decision
-  that names the path and the reason while it rejects the claim; the pull request that adds an approval names it with
-  its decision in its body, and the reviewer reads that the text is Benjamin's answer, not one written to pass. The
-  `decision` of an entry that is neither new nor raised is not read, nor that of an entry that only moved with a
-  rename git sees, so a decision superseded later turns no line red. Fewer than 15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call (its target type inferred, no
-  reason given), which the lint rule does not see: `assertions:check` refuses any import, re-export or namespace use
-  of it outside the hashed kit. The old `assertions.json` stays as a migration receipt; an own file removed from the old
-  override must hold zero assertions. The vendored kit and registry lists retain their existing accounting.
+  The law reads the decision as staged, so an edit to it counts once it is added (`git add`). The path counts only where
+  it stands whole: no letter, mark or digit of any script, no invisible format character (a zero-width space, a soft
+  hyphen), `_`, `.`, `/` or `-` just before it, and none of those but `.`, nor a `.` before a letter, digit, `_` or
+  format character, just after it, so a backtick, a quote, a space, a comma, a colon, a full stop or the text's end may
+  close it, while `src/Identity.tsx` does not name `src/Identity.ts` and `packages/x/a/b.ts` does not name `a/b.ts`;
+  every place the path occurs is tried, places that overlap included, and a path inside a Markdown link's target counts
+  as named. The reason is contained text. What sits inside an HTML comment is not read, since the page never shows it: a
+  literal `<!--` anywhere, a code span included, hides what follows it to its `-->` or `--!>`, or to the text's end,
+  `<!-->` and `<!--->` are empty, as HTML reads them, and a comment is taken out with nothing in its place, so the words
+  on either side are read joined, as the page shows them. Both sides are read in Unicode's composed form (NFC), with
+  every run of whitespace as JavaScript's `\s` reads it (spaces, tabs, line breaks, the non-breaking space, U+2028,
+  U+FEFF and the other Unicode spaces) as one space, so a reason wrapped over lines, or written with a non-breaking
+  space or a decomposed accent, matches; nothing else is eased, neither case, punctuation, a typographic quote nor
+  another invisible character such as a zero-width space, and a space is never dropped ("a b" is not "ab"). One decision
+  may approve several entries, holding each one's path and reason. A base with no part of the ledger anywhere holds no
+  approval, so every entry is new against it. What the decision means the law does not hold, and review does: the reason
+  is matched as contained text, so a shorter reason that is a phrase of the decision's text passes, as does a decision
+  that names the path and the reason while it rejects the claim; an entry already let in is not judged again, so its
+  `decision` may later name a superseded or missing file, and a plain count may be rewritten as a record naming any file
+  without that file being read; the pull request that adds an approval names it with its decision in its body, and the
+  reviewer reads that the text is Benjamin's answer, not one written to pass. The `decision` of an entry that is neither
+  new nor raised is not read, nor that of an entry that only moved with a rename git sees, so a decision superseded
+  later turns no line red. Fewer than 15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call
+  (its target type inferred, no reason given), which the lint rule does not see: `assertions:check` refuses any import,
+  re-export or namespace use of it outside the hashed kit. The old `assertions.json` stays as a migration receipt; an
+  own file removed from the old override must hold zero assertions. The vendored kit and registry lists retain their
+  existing accounting.
 
 **Also enforced, beyond the list above** (the full profile): the Effect modules for strings, arrays and records
 (`A`, `Str` and `R`, imported as `docs/standards/effect-imports.md` says: `A.map(xs, f)`, `A.findFirst` (an Option),
