@@ -4,7 +4,7 @@ title: Knowledge format
 description: Which standard the repository's documents follow (Open Knowledge Format today), whether goals and explorations join docs as connected data, and how the repository gets a structured glossary and taxonomy.
 status: active
 stage: shape
-next: The third round goes to Benjamin (terms and the glossary, generated RDF, OKF 0.3, frozen decisions and supersession, what from means, the defects on main); then the brief.
+next: The fourth round goes to Benjamin (what from means, the defects on main, how the work is cut into goals); then the brief.
 goals: []
 ---
 
@@ -43,7 +43,7 @@ count and how it was made.
 
 ## What is decided
 
-Eight answers, 2026-12-03, each a file in `decisions/`:
+Twelve answers, 2026-12-03, each a file in `decisions/`:
 
 - The standard must give a shape per type, typed checked links, terms with identifiers, and questions over the
   graph.
@@ -56,21 +56,28 @@ Eight answers, 2026-12-03, each a file in `decisions/`:
 - A typed link is a frontmatter field written once, at the end that asserts it; the other end is printed. A body
   link is prose, held only to exist.
 - A document's identifier is its kind and slug (`goals/forms`, `goals/forms#7` for a part), resolved by the check.
+- A term is a file of its own (`docs/terms/<slug>.md`); the glossary page is generated; an ERP word points at its
+  vocabulary entry.
+- No RDF is generated until something needs it; link kinds keep published names so an export is a mapping.
+- A decision is frozen once answered; a change of mind is a new file with `supersedes:`, and a command marks the
+  old one with `superseded_by:`.
+- The bundles move to OKF 0.3 with plain key names; the conformance check becomes our own, with a real YAML parse,
+  and the vendored Bash validator goes.
 
 ## Open questions
 
-For the third round:
+For the fourth round, before the brief:
 
-- How a term is written (a file each, or an entry of a vocabulary module) and whether the glossary reuses the ERP
-  vocabulary module.
-- Whether any RDF is generated, and with which validator (this reopens erp-ontology's choice of `shacl-engine`).
-- OKF 0.2 or 0.3, and the `x-` prefix for our own link fields.
-- Whether a decision is frozen once answered, what of it, and where its being superseded is written.
 - What `from:` means on a file that is not a goal, how a carried goal records its origin, and what a reader on
   GitHub sees in place of a packet's hand-written `goals:` list.
-- What happens to the defects found on `main`: six broken links, twelve frontmatter blocks that are not YAML,
-  eleven goals missing from one packet's list.
-- Whether a trial comes before a goal.
+- What happens to the defects found on `main` (six broken links, eleven goals missing from one packet's list;
+  the twelve frontmatter blocks are fixed by the OKF 0.3 decision), and whether they wait for the goal.
+- How the work is cut into goals and in what order, and whether a trial comes first.
+
+Left to the goals, each Benjamin's when a goal reaches it: whether the root `decisions/` fall under the freeze; how
+his confirmation of a delegated choice is recorded; whether who chose and what was recommended become fields;
+whether a root decision must say what it decides; the fields of a `Term`; whether our statuses change for OKF
+0.3's three.
 
 ## Trail
 
@@ -84,3 +91,5 @@ For the third round:
   and each attacked against the repository ([report 06](research/06-the-adhd-run.md)). Second round asked.
 - 2026-12-03: four more answered: our own schemas with OKF kept, no move, a link written once, kind and slug as
   the identifier.
+- 2026-12-03: four more answered in a third round: a term is a file, no RDF until needed, a decision is frozen
+  once answered, OKF 0.3 with plain key names and a check of our own.
