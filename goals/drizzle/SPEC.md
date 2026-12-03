@@ -58,8 +58,8 @@ a file sees nothing change, and no stored row is changed or lost.
 
 - **Schema, then service, then code**, and the table after its schema. A check is never stricter than its schema.
 - **Nothing applied is rewritten.** The 14 files move byte for byte, in one commit, with the readers that assume a
-  flat folder (`D1Test`, the `auth schema` command, wrangler's pattern) and the local ledger's rename. Alchemy's
-  ledger stays `__alchemy_migrations`; `migrations.table` is never set on the D1 resource.
+  flat folder (`D1Test`, the `auth schema` command, wrangler's pattern) and the local ledger's twin rows, which
+  name each of the fourteen both by its folder and by its flat file, so checkouts from before and after both work. Alchemy's ledger stays `__alchemy_migrations`; `migrations.table` is never set on the D1 resource.
 - **A table rebuild is hand-written** on migration 0008's pattern, and `PRAGMA foreign_keys` appears in no
   migration. A generated rebuild deletes cascade children inside D1's batch.
 - **Every atomic write is one `D1.batch`.** A Drizzle query is built inside `Effect.try` (a builder can throw),
@@ -133,7 +133,7 @@ All in [explorations/ideal-architecture/decisions](../../explorations/ideal-arch
   [names](../../explorations/ideal-architecture/decisions/2026-12-03-a-check-is-named-table-column-rule.md),
   [count first](../../explorations/ideal-architecture/decisions/2026-12-03-a-check-ships-where-no-stored-row-breaks-it.md).
 - Migrations: [re-housed byte for byte](../../explorations/ideal-architecture/decisions/2026-12-03-the-fourteen-migrations-are-rehoused-byte-for-byte.md),
-  [the local ledger's rows](../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-renames-the-local-ledgers-rows.md),
+  [the local ledger's rows](../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row.md),
   [rebuilds by hand](../../explorations/ideal-architecture/decisions/2026-12-03-a-table-rebuild-is-written-by-hand-under-a-law.md),
   [Alchemy applies](../../explorations/ideal-architecture/decisions/2026-12-03-alchemy-applies-migrations-drizzle-kit-generates-them.md),
   [the three commands](../../explorations/ideal-architecture/decisions/2026-12-03-the-db-scripts-are-app-cli-commands.md).

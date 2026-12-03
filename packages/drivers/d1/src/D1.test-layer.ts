@@ -1,6 +1,6 @@
 /**
  * A fresh D1 database for tests: local workerd through wrangler's platform proxy, in memory, nothing persisted, with
- * every migration applied in file-name order and then the seeds. Only tests import this subpath; the Worker never does.
+ * every migration applied in name order and then the seeds. Only tests import this subpath; the Worker never does.
  *
  * @packageDocumentation
  */
@@ -36,14 +36,19 @@ const $I = $D1Id.create("D1Test")
 const emptySeeds = Effect.sync(A.empty<URL>)
 
 /**
- * What a test database is built from: a folder of migrations, applied in file-name order, and seed files applied after
- * them, each in order.
+ * What a test database is built from: a folder of migrations, applied in name order, and seed files applied after
+ * them, each in order. The folder is read as Alchemy reads it: one migration a folder (drizzle-kit's
+ * `<14 digits>_<name>/migration.sql`) when it holds one such folder, and otherwise one migration a `.sql` file.
  *
  * @category schemas
  */
 export class D1TestOptions extends S.Opaque<D1TestOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    migrations: S.URL.pipe(S.annotateKey({ description: "A folder of .sql files, applied in file-name order" })),
+    migrations: S.URL.pipe(
+      S.annotateKey({
+        description: "A folder of migrations, applied in name order: <14 digits>_<name>/migration.sql, or .sql files"
+      })
+    ),
     seeds: S.Array(S.URL.pipe(S.annotateKey({ description: "One .sql file applied after the migrations" }))).pipe(
       S.annotateKey({ description: "Seed files, applied in order after the migrations" }),
       S.withConstructorDefault(emptySeeds),
@@ -63,6 +68,30 @@ export declare namespace D1TestOptions {
     readonly seeds?: ReadonlyArray<URL>
   }
 }
+
+/** drizzle-kit's folder for one migration: the fourteen digits of its time, then its name (`20261118191225_0001_init`). */
+const migrationFolder = /^\d{14}_.+/
+
+/**
+ * The migration files of a folder, in the order they are applied. Its `<14 digits>_<name>/migration.sql` folders when
+ * it has one, and then its stray `.sql` files are not migrations; otherwise its `.sql` files. The same rule as
+ * Alchemy's (`detectLayout` in `@alchemy.run/sql`), so a test database is built from what a deploy applies.
+ */
+const migrationFiles = Effect.fnUntraced(function* (
+  directory: string
+): Effect.fn.Return<ReadonlyArray<string>, D1Error, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const listed = yield* fs.readDirectory(directory).pipe(Effect.mapError(D1Error.atExecution))
+  const names = A.sort(listed, Order.String)
+  const folders = yield* Effect.filter(
+    A.filter(names, (name) => migrationFolder.test(name)),
+    (name) => fs.exists(path.join(directory, name, "migration.sql")).pipe(Effect.mapError(D1Error.atExecution))
+  )
+  return A.isReadonlyArrayNonEmpty(folders)
+    ? A.map(folders, (name) => path.join(directory, name, "migration.sql"))
+    : A.map(A.filter(names, Str.endsWith(".sql")), (name) => path.join(directory, name))
+})
 
 /** The wrangler configuration the proxy reads: one D1 binding, nothing else. */
 const wranglerConfig = new URL("../wrangler.d1-test.jsonc", import.meta.url)
@@ -150,7 +179,6 @@ export class D1Test {
     const binding = Layer.effect(
       D1Binding,
       Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         const configPath = yield* path.fromFileUrl(wranglerConfig).pipe(Effect.mapError(D1Error.atExecution))
         const proxy = yield* Effect.acquireRelease(
@@ -169,10 +197,7 @@ export class D1Test {
         )
         const db = proxy.env.DB
         const directory = yield* path.fromFileUrl(options.migrations).pipe(Effect.mapError(D1Error.atExecution))
-        const names = yield* fs.readDirectory(directory).pipe(Effect.mapError(D1Error.atExecution))
-        const migrations = A.map(A.sort(A.filter(names, Str.endsWith(".sql")), Order.String), (name) =>
-          path.join(directory, name)
-        )
+        const migrations = yield* migrationFiles(directory)
         yield* Effect.forEach([...migrations, ...options.seeds], (file) => runSqlFile({ db, file }), {
           concurrency: 1,
           discard: true

@@ -6,12 +6,12 @@ import { limits, slowLimits } from "../../vitest.shared.ts"
 
 // Unit tests run in Node, without the Cloudflare plugin: they cover the domain and
 // services through their Effect interfaces. The running app is checked in workerd by `bun run dev`.
-// Three projects. "fast" is what the loop check runs (`bun run check`). "slow" holds the files named `*.slow.test.ts`:
-// tests that start workerd, sign in or use a real database; turbo replays them until the app or a package it
+// Three projects. "fast" is what the loop check runs (`bun run check`). "slow" holds the files named `*.slow.test.ts`,
+// the app's and its CLI's: tests that start workerd, sign in or use a real database; turbo replays them until the app or a package it
 // imports changes. "live" holds the files named `*.live.test.ts`: a test that calls a real service on the network,
 // whose answer no file of the repository decides, so turbo never replays it (`test:live`). `bun run check:full`
 // and `bun run test` run all three.
-const slow = ["test/**/*.slow.test.ts"]
+const slow = ["test/**/*.slow.test.ts", "cli/test/**/*.slow.test.ts"]
 const live = ["test/**/*.live.test.ts"]
 
 export default defineConfig({
