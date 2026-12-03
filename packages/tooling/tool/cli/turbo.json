@@ -23,6 +23,39 @@
     },
     "test:slow": {
       "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/tsconfig.base.json"]
+    },
+    // The laws are this package's tasks, not the root's (goals/root-scripts; Benjamin, 2026-12-03, "the laws' turbo
+    // tasks move to the tooling package"). A law reads the whole repository, so its inputs are named from the root
+    // (`$TURBO_ROOT$/…`), with `src/**` for its own source; `bun run beep check run` finds each here.
+    //
+    // No `throw` statement is written (`beep laws throw`), read as `try:check` reads: every code file git would
+    // commit is an input, with `.gitignore`, `bun.lock` (the parser's version) and the law's own source, which names
+    // the vendored kit's folders. Left out by name: what the law does not read (`.agents`, the scratchpad, the kit's
+    // components and hooks, beep-effect's four packages and the helper's file), what is installed or built, and
+    // `.claude/worktrees`.
+    "throw:check": {
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/packages/foundation/ui-system/ui/src/{components,hooks}/**",
+        "!$TURBO_ROOT$/packages/foundation/primitive/types/**",
+        "!$TURBO_ROOT$/packages/foundation/modeling/{identity,schema,utils}/**",
+        "!$TURBO_ROOT$/packages/foundation/testing/test-throw/src/throwInTest.ts",
+        "src/**"
+      ],
+      "outputs": []
+    },
+    // Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts
+    // (`beep laws words`), but in the files its ledger names.
+    "words:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false
     }
   }
 }
