@@ -55,7 +55,10 @@ true of main today; what the last builder compares is that each of these stays w
    stored keys and stored texts were already pinned (`Session.storedKeys.test.ts`, the app's `sessionStoredKeys.test.ts`).
 1. **The registry and the keys.** Decided by dialog on 2026-12-02 (the plan's option A, the recommended one):
    [access-web opens its value and browser files](../../../explorations/module-taxonomy/decisions/2026-12-02-access-web-opens-its-value-and-browser-files.md),
-   copied unchanged into `explorations/module-taxonomy/decisions/` in this part's commit. `Kinds.schema.ts` adds the
+   copied unchanged into `explorations/module-taxonomy/decisions/` in this part's commit. The dialog did not record who
+   answered, so the file says it is listed for Benjamin to confirm, and it still waits for his confirmation: it opens
+   value and browser to every slice's web package, not to access-web alone, and its last lines say how to undo it.
+   `Kinds.schema.ts` adds the
    web layer (`opensToTheApp`) to `exportedBy` of the value and browser rows, and the comment over `opensToTheApp` says
    so; hook, main and form stay closed. `docs/laws.md` (pattern-keys), `docs/standards/imports.md` and
    `docs/architecture.md` (the sentence on what a slice's web package may open) say the two kinds. Two tool tests
@@ -71,7 +74,8 @@ true of main today; what the last builder compares is that each of these stays w
    `reportFormPress`; `FormPressFailed` and the rest private as before; `create("Forms")` unchanged, its identity import
    now `../internal/identity.ts`) and `internal/pageContext.ts` is `Access/PageContext.runtime.ts` (`withPageContext`,
    unchanged), a file of its own so the first download's `Session.atoms.ts` still pulls in no form code.
-   `internal/roleWords.ts` is deleted: `roleWords` and `roleCapabilities` are tables in `Access.data.ts`
+   `internal/roleWords.ts` is deleted: `roleWords` and `roleCapabilities` (named `roleCapabilityWords` since the fix
+   round below, a table of words) are tables in `Access.data.ts`
    (`{ viewer: "Viewer", ... } as const satisfies Record<Role, string>`, `Role` imported as a type only, so the file
    has still no import at run time), and each call `roleWords(x)` is `roleWords[x]` (People 3, SignIn 1).
    `Access.runtime.ts` lost its hand-on `export { accessKeys }`; its 3 readers (`AddPerson.form.ts`,
@@ -311,7 +315,13 @@ true of main today; what the last builder compares is that each of these stays w
      props, and the columns calling them).
    - `index` 1,393.22 kB is 1,393.45 kB (+0.23 kB: `accessKeys`, the two tables in place of the two `Role.match`
      functions, and the SignIn atoms and rules as files of their own). `ActivityPage.screen` 6.50 is 6.51 kB and
-     `Workspace.component` 17.52 is 17.50 kB (the new specifiers); every other chunk has the size it had.
+     `Workspace.component` 17.52 is 17.50 kB (the new specifiers). Nine chunks that import from `index` grew by 0.01
+     to 0.09 kB, most likely because `index`'s minified export list changed: `ResultStep.screen` 9.66 to 9.67,
+     `data-table-slider-filter` 15.76 to 15.77, `data-table-view-options` 33.08 to 33.09, `dropdown-menu` 34.64 to
+     34.65, `ReviewDraft.atoms` 48.30 to 48.32, `ItemsPage.screen` 51.70 to 51.72, `Imports.atoms` 72.42 to 72.45,
+     `NotSet.component` 101.85 to 101.89 and `ReviewStep.screen` 258.65 to 258.74 kB. No code moved between chunks;
+     every other chunk has the size it had. (The first version of this sentence said every other chunk kept its size;
+     a reviewer measured the nine, and the fix round's build gave the same list.)
 
    Read in the chunks by the same strings: `SignInForm`, `FormPressFailed`, `getFieldValue`, "Give your email",
    `OrganizationSlugStem`, `SessionView`, `inventory:signed-in-changed` and "can manage people" are in `index`, as
@@ -322,18 +332,26 @@ true of main today; what the last builder compares is that each of these stays w
 ## Not checked, and what differs from the plan (parts 0 to 4)
 
 - Not seen on screen: nothing of parts 0 to 4 was looked at in a browser (no dev server was assigned to this builder).
-  The build's chunk list after the moves was not taken; the last builder compares it with the list above.
+  The build's chunk list after the moves was taken in part 7.
 - catalog-web's tests were not run after part 4 (they ran in part 7's `check:changed`, 600 passed): it imports nothing of `@inventory/access-web/Session`, and
   `check:changed` ran what the change touches.
 - The bare `import "@/lib/Actor.atoms"` is the last import of `SignedIn.component.tsx`, since side-effect imports come
   last (`docs/standards/imports.md`); it was the second-last named import. So `configureSession` now runs after
   `AppShell.component.tsx`'s module has loaded instead of before it, in the same first download and the same
-  synchronous evaluation, before anything is drawn. Nothing in `AppShell`'s modules reads the session's setup as it
-  loads.
+  synchronous evaluation, before anything is drawn. Only the call moved: the session's modules are still evaluated
+  first, through `SignedIn.component.tsx`'s named imports of `Session/Session.atoms` above `AppShell`. Checked in the
+  fix round: `bun build` of `AppShell.component.tsx` with a metafile gives its static graph, 155 modules, 18 of them
+  the repository's (the shell's three components, the kit's sidebar, button, tooltip, separator, theme and width files,
+  and the browser package's storage and page runtimes). None of the 18 names a Session file, `configureSession` or
+  `askSession`, and none has a top-level statement that is a call. So nothing `AppShell` loads can read the session's
+  setup before `configureSession` runs. The order of evaluation itself was not measured in a browser.
 - The docs that name `@inventory/access-web/Session` (`docs/auth.md`, `docs/building.md`, `docs/standards/errors.md`)
   are left for part 7, as the plan orders (part 7 rewrote them).
 
 ## Not checked, and what differs from the plan (parts 5 to 7)
+
+- The decision that opens value and browser (part 1) waits for Benjamin's confirmation; the hand-back and the pull
+  request body carry it.
 
 - Not seen on screen: nothing of parts 5 to 7 was looked at in a browser either (no dev server was assigned; this
   builder may not start one). What to look at, and the words each thing should read, is in the hand-back to the
@@ -351,3 +369,44 @@ true of main today; what the last builder compares is that each of these stays w
   `refusalOf` and `membershipsOf`), so its defaults line carries a `from`, as the plan wrote it.
 - The generated drift test `test/Encoded.types.test.ts` (git-ignored) must be written again after a key goes
   (`bun run beep laws encoded --write`); a stale one makes the type-check read files outside the worktree.
+
+## The fix round, after two reviews
+
+Two reviewers read the build. What changed for their findings:
+
+- `roleCapabilities` is `roleCapabilityWords` (`Access.data.ts`; its one reader `People/People.rules.ts`): it is a
+  table of words, and SPEC's `.data.ts` row names such a table `...Words`, as `roleWords` beside it is. Proven by
+  breaking once: `editor` spelled `may import`, the role box test of `People.test.ts` failed (1 of 196).
+- `Session.browser.ts` exports `rememberSignedIn`, `rememberEnded`, `takeEnded`, `sayChanged` and `leavePage`, and
+  `Session.runtime.ts` exports `askSession` and `settled`, because the split put their readers in other files; with
+  `./*.browser` and `./*.runtime` open, the app could call them too (none does). Each now says, in its doc comment,
+  which Session file alone may read it outside its own. No law limits what an open key lets through; step 13, which turns
+  the sign-in calls into write atoms (R18 of the module-taxonomy research, its step 13), is where that shape changes.
+- `PeopleTable.component.tsx`'s header says a cell there may not use a hook, since `PeopleTable.atoms.ts` calls each
+  cell as a plain function while the list draws; a cell that needs one draws a child component, as
+  `AuditEventsTableWhenCell` draws `AuditEventsTableDate`. Each of the five cells was read: none uses a hook today.
+- `apps/inventory/index.html`'s comment on the session preload named `useActor` in `lib/Actor.atoms.ts`, which no
+  longer exists; it names `askSession` in `@inventory/access-web/Session/Session.runtime`.
+- `docs/architecture.md` and `docs/laws.md` (pattern-keys) say access-web opens seven pattern keys, names no file by
+  an exact key since step 11 and holds no ledger of the law.
+- The CLI's `test/support/rootSources.ts` comment over `addPersonSource` says a component file with a private helper
+  component, not a screen.
+- The history above: the chunk sizes of part 7 are the measured ones, the not-checked bullet of parts 0 to 4 no
+  longer contradicts part 7, part 1 says the decision waits for Benjamin, and the order of `configureSession` carries
+  the check of `AppShell`'s graph.
+
+The build after the fix round (`bun run build` in `apps/inventory`) gives the same 55 chunks with the same sizes as
+part 7's list with its nine corrections, `index` 1,393.45 kB, and "can manage people", `SignInForm`, `getFieldValue`
+and `inventory:signed-in-changed` in `index`.
+
+Left for step 13 (the app's web folder), not built here:
+
+- `apps/inventory/src/web/lib/Actor.atoms.ts` now holds no atom and exports nothing: one top-level `configureSession`
+  call. SPEC's kind table says a `.atoms.ts` holds atoms; `block-files` reads exports only, so it cannot see this.
+  A `.runtime.ts` or `.browser.ts` name, or the call folded into the shell's entry, is step 13's choice.
+- `AppSidebar.component.tsx:100` keeps its own `roleWords` (`{ admin: "Admin", editor: "Editor", viewer: "Viewer" }`),
+  a copy of `Access.data.ts`'s table, from before this step. With `./*.data` open, the sidebar can import
+  `roleWords` from `@inventory/access-web/Access.data` and drop the copy, so a changed role word reaches it too.
+
+Not done in the fix round either: nothing was seen on screen (no dev server was assigned), the full `bun run check`
+was not run, and the app's slow and live test projects were not run.

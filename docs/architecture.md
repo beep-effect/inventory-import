@@ -599,7 +599,9 @@ policy or a saga is never loaded by a screen. A slice's web package may open scr
 rules, data and state the same way (`exportedBy`), and value and browser since step 11 of goals/ui-grammar, each only
 once the app reads a file of it; `packages/catalog/web`
 opens one so far, `"./*.component": "./src/*.component.tsx"`, read as
-`@inventory/catalog-web/Notices/KeptNotices.component`, and keeps a key for each of its other exported files.
+`@inventory/catalog-web/Notices/KeptNotices.component`, and keeps a key for each of its other exported files;
+`packages/access/web` opens seven, screen, component, atoms, runtime, data, value and browser, and since step 11 names
+no file by an exact key and holds no ledger of the law.
 `bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a
 domain's; the exact keys the UI packages keep today (`@inventory/catalog-web/Imports`) are each
 package's `ledgers/pattern-keys.json`, which shrinks package by package (`goals/ui-grammar`, steps 8 to 13). A host, a

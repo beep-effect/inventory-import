@@ -119,7 +119,10 @@ const readSessionBody = (body: ReadableStream<Uint8Array>): Effect.Effect<string
     }
   )
 
-/** One GET of the session, decoded; remembers whether someone is signed in. */
+/**
+ * One GET of the session, decoded; remembers whether someone is signed in. Outside this file, for `Session.atoms.ts`
+ * only.
+ */
 // index.html preloads this address, so the answer is usually on its way before this code runs.
 export const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.suspend(() => {
   const reader = startDecoder()
@@ -144,7 +147,10 @@ export const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.su
   )
 })
 
-/** The answer is this page's: starts or drops the first screen, and takes the person back to where their session ended. */
+/**
+ * The answer is this page's: starts or drops the first screen, and takes the person back to where their session ended.
+ * Outside this file, for `Session.atoms.ts` only.
+ */
 export const settled = (answer: SessionState): void => {
   // Not signed in: whatever the hint asked for was asked for the wrong person, and no screen may take it.
   if (!SessionState.guards.ready(answer)) return forgetEarly()

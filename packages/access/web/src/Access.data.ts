@@ -23,7 +23,7 @@ export const accessKeys = {
 export const roleWords = { viewer: "Viewer", editor: "Editor", admin: "Admin" } as const satisfies Record<Role, string>
 
 /** What each role may do, as People's role boxes say it beside its label. */
-export const roleCapabilities = {
+export const roleCapabilityWords = {
   viewer: "can look",
   editor: "can import",
   admin: "can manage people"

@@ -56,7 +56,8 @@ export const wasSignedIn = (): boolean => O.contains(readFlag(sharedStorage.read
 
 /**
  * Keeps whether someone is signed in, for the next page load. Private windows can refuse storage: the placeholder is
- * then drawn until the answer comes.
+ * then drawn until the answer comes. Outside this file, for `Session.runtime.ts` only: the app reads who is signed in
+ * through the atoms.
  */
 export const rememberSignedIn = (signedIn: boolean) =>
   O.match(O.flatten(flagText(signedIn)), {
@@ -77,7 +78,10 @@ const rememberSignedOut = (signedOut: boolean) =>
     onSome: (text) => tabStorage.write(signedOutKey, text)
   })
 
-/** Tells the other tabs of this browser that who is signed in may have changed. */
+/**
+ * Tells the other tabs of this browser that who is signed in may have changed. Outside this file, for
+ * `Session.atoms.ts` only.
+ */
 export const sayChanged = (): void => {
   // Storage refused: the other tabs ask again when they are next shown.
   sharedStorage.write(changedKey, SecureRandom.uuidV4Unsafe())
@@ -113,7 +117,7 @@ const ReturnPath = S.String.check(S.isPattern(/^\/(?!\/)/))
 
 /**
  * A member's session was found ended on this page: kept for the sign-in page of this tab, which says so, with where
- * they were, for them alone. Two lines: the member, and the address.
+ * they were, for them alone. Two lines: the member, and the address. Outside this file, for `Session.atoms.ts` only.
  */
 export const rememberEnded = (who: O.Option<Member>) => {
   sayChanged()
@@ -128,7 +132,10 @@ export const rememberEnded = (who: O.Option<Member>) => {
 /** Whether this tab's last page was left because its member's session had ended. */
 export const sessionEnded = (): boolean => O.isSome(tabStorage.read(endedKey))
 
-/** Where `who` was when their session ended in this tab, taken once; none for anybody else, who lands on the first screen. */
+/**
+ * Where `who` was when their session ended in this tab, taken once; none for anybody else, who lands on the first
+ * screen. Outside this file, for `Session.runtime.ts` only.
+ */
 export const takeEnded = (who: O.Option<Member>): O.Option<string> => {
   const kept = tabStorage.read(endedKey)
   // Where the browser refuses to forget it, it is not taken: nothing is said, and the first screen is the landing.
@@ -142,7 +149,8 @@ export const takeEnded = (who: O.Option<Member>): O.Option<string> => {
 
 /**
  * Leaves this page for a fresh one, on purpose: nothing asks first, the previous person's reads leave memory, and a
- * browser that brings the page back as it was (its back button) loads it again instead.
+ * browser that brings the page back as it was (its back button) loads it again instead. Outside this file, for
+ * `Session.atoms.ts` only: the app leaves the page through `signOut`, `signInAs` or the atoms.
  */
 export const leavePage = (): void => {
   forgetReads()

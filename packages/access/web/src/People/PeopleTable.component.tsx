@@ -2,6 +2,9 @@
  * The cells of the People list that draw more than a word: the name with "(you)", the email or "Not set", the role as
  * a choice for an admin, when they joined, and Remove with its question.
  *
+ * `PeopleTable.atoms.ts` calls each cell as a plain function while the list draws, so a cell here may not use a hook:
+ * one that needs one draws a child component, as `AuditEventsTableWhenCell` draws `AuditEventsTableDate`.
+ *
  * @packageDocumentation
  */
 

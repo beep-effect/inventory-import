@@ -37,7 +37,10 @@ export const atomsProfileSource = ".oxlintrc.atoms.jsonc"
 export const formLintSource = "packages/foundation/ui-system/form/.oxlintrc.json"
 export const reviewLintSource = "packages/review/.oxlintrc.json"
 
-/** Real files the finder of a `.tsx` file's components is held to: the pilot's compound and a screen with helpers. */
+/**
+ * Real files the finder of a `.tsx` file's components is held to: the pilot's compound and a component file with a
+ * private helper component.
+ */
 export const pageHeaderSource = "packages/foundation/ui-system/ui/src/PageHeader.component.tsx"
 export const addPersonSource = "packages/access/web/src/People/AddPerson.component.tsx"
 

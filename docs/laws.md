@@ -507,8 +507,9 @@ ledger part, so a base from before the marker is still a base.
   read by path in its own tests; since that step it names no file by an exact key but `./fixtures/*`, kept by name,
   and holds no ledger of the law. A slice's web package may open screen, component, atoms, runtime, rules, data and
   state, and value and browser since step 11 (access-web's `SessionView` and its sign-in and storage calls, read by
-  the app), each once another package reads a file of it; its hook, main and form files stay closed. No source file
-  is read. Its tests are `packages/tooling/tool/cli/test/PatternKeys.test.ts`.
+  the app), each once another package reads a file of it; its hook, main and form files stay closed. access-web opens
+  screen, component, atoms, runtime, data, value and browser; since step 11 it names no file by an exact key and holds
+  no ledger of the law. No source file is read. Its tests are `packages/tooling/tool/cli/test/PatternKeys.test.ts`.
 
 **Not checked by the profile**, and still rules:
 

@@ -6,7 +6,7 @@
 
 import type { Role } from "@inventory/kernel/Role"
 
-import { roleCapabilities, roleWords } from "../Access.data.ts"
+import { roleCapabilityWords, roleWords } from "../Access.data.ts"
 
 /** A role as the role boxes offer it: "Viewer: can look". */
-export const roleChoice = (role: Role): string => `${roleWords[role]}: ${roleCapabilities[role]}`
+export const roleChoice = (role: Role): string => `${roleWords[role]}: ${roleCapabilityWords[role]}`
