@@ -18,7 +18,7 @@ import type { HelpTree } from "@beep/cli-help/HelpTree"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
-import { Repo } from "../../Repo.service.ts"
+import { Repo, readRepoTexts } from "../../Repo.service.ts"
 import { knownCommandsOf, ruleChecksOf } from "./RuleChecks.rules.ts"
 import type { RuleChecksFinding } from "./RuleChecks.schema.ts"
 
@@ -46,11 +46,7 @@ export const ruleChecks = Effect.fn("RuleChecks.check")(function* (options: {
     ),
     Order.String
   )
-  const standards = yield* Effect.forEach(
-    files,
-    (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => ({ file, text })),
-    { concurrency: 1 }
-  )
+  const standards = yield* readRepoTexts(files)
   return ruleChecksOf({
     standards,
     known: knownCommandsOf({ scripts: manifest.scripts, commands: options.tree.commands })

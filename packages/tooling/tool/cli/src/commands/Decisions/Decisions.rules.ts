@@ -131,7 +131,7 @@ const cellsOf = (row: string): ReadonlyArray<string> => {
  * its first cell is empty: such a row is not one decision.
  *
  * @example
- * ```ts
+ * ```ts broken
  * const log = "| Decision | Who decided |\n| --- | --- |\n| Sure fixes | same |\n"
  * rowEntry(log)("| Sure fixes | same |")
  * // some({ title: "Sure fixes", date: none, body: ["**Decision:** Sure fixes", "", "**Who decided:** same"] })

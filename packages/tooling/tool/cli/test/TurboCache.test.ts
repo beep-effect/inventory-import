@@ -5,7 +5,8 @@
  * a build's stored files never hold the workstation's `.dev.vars`; the root depends on no workspace, which would put
  * that workspace's source into every task's hash; the one Node every task runs under is in every hash; and every file
  * of another package the CLI's own tests read is an input of their task, so a change there runs them again; and
- * every package's `encoded:write` reads the CLI's files that write the drift test, and no other CLI file.
+ * every package's `encoded:write` and `examples:write` read the CLI's files that write their generated tests, and no
+ * other CLI file.
  *
  * @packageDocumentation
  */
@@ -178,13 +179,16 @@ layer(here)("turbo's results, shared between machines", (it) => {
     })
   )
 
-  it.effect(
-    "every package's encoded:write hashes the CLI files that write its drift test, and no other CLI file",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+  it.effect.each([
+    { task: "encoded:write", writer: "src/commands/Laws/Encoded.check.ts" },
+    { task: "examples:write", writer: "src/commands/Docs/Examples.task.ts" }
+  ])(
+    "every package's $task hashes the CLI files that write its generated tests, and no other CLI file",
+    Effect.fnUntraced(function* ({ task: name, writer }): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const cli = "packages/tooling/tool/cli"
-      // The files Encoded.check.ts reaches by relative imports, itself first, and the workspace packages they name.
-      let seen: ReadonlyArray<string> = A.of(`${cli}/src/commands/Laws/Encoded.check.ts`)
+      // The files the writer reaches by relative imports, itself first, and the workspace packages they name.
+      let seen: ReadonlyArray<string> = A.of(`${cli}/${writer}`)
       let frontier = seen
       let packages: ReadonlyArray<string> = []
       while (A.isReadonlyArrayNonEmpty(frontier)) {
@@ -220,7 +224,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
       }
       const files = yield* turboFiles
       const task = A.flatMap(files, ({ file, decoded }) =>
-        file === "turbo.json" ? O.toArray(R.get(decoded.tasks, "encoded:write")) : []
+        file === "turbo.json" ? O.toArray(R.get(decoded.tasks, name)) : []
       )
       const inputs = A.flatMap(task, (one) => one.inputs.pipe(O.toArray, A.flatten))
       const dependsOn = A.flatMap(task, (one) => one.dependsOn.pipe(O.toArray, A.flatten))

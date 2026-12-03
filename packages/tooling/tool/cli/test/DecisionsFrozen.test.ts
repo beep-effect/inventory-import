@@ -31,7 +31,7 @@ import { againstMain } from "../src/commands/Docs/AgainstMain.task.ts"
 import { corpusCheck, corpusSentence } from "../src/commands/Docs/Corpus.check.ts"
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
 import { planChanges, planChangesSentence } from "../src/commands/Docs/PlanChanges.check.ts"
-import { inTree, mergedTwice, onMain, printed } from "./support/tree.ts"
+import { inGitTree, inTree, mergedTwice, onMain, printed } from "./support/tree.ts"
 
 /** A decision file: its frontmatter's lines between the fences, then its body. */
 const decision = (input: {
@@ -264,6 +264,11 @@ describe("the freeze lets through", () => {
     expect(against(decision({ body: "Answer: a.\n" }), decision({ body: "Answer: a.\n\n\n" }))).toEqual([])
     expect(against(decision({ body: "Answer: a.\n" }), decision({ body: "Answer: a." }))).toEqual([])
     const blank = against(decision({ body: "Answer: a.\nWhy: b.\n" }), decision({ body: "Answer: a.\n\nWhy: b.\n" }))
+    expect(printed(render(freezeSentence)(blank))).toEqual([
+      expect.stringContaining(
+        "a new key declared by the Decision schema outside the five who-chose fields and confirms: may be added"
+      )
+    ])
     expect(blank).toEqual(refusedAt({ line: 9, text: "" }))
     expect(printed(render(freezeSentence)(blank))).toEqual([
       expect.stringContaining(
@@ -867,7 +872,7 @@ describe("decisions supersede", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const broken = "explorations/b/decisions/2026-12-05-broken.md"
       const selfish = "explorations/b/decisions/2026-12-06-selfish.md"
-      const answer = yield* inTree(
+      const answer = yield* inGitTree(
         {
           [old]: answered,
           [fresh]: decision({
@@ -909,7 +914,7 @@ describe("decisions supersede", () => {
           body: "Question: still this?\n",
           date: "2026-12-04"
         })
-      const answer = yield* inTree(
+      const answer = yield* inGitTree(
         { [old]: answered, [fresh]: asked("open") },
         Effect.gen(function* () {
           const repo = yield* Repo
@@ -941,7 +946,7 @@ describe("decisions supersede", () => {
   it.effect(
     "writes nothing when an entry names no decision",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const answer = yield* inTree(
+      const answer = yield* inGitTree(
         {
           [old]: answered,
           [fresh]: decision({
@@ -1218,14 +1223,14 @@ describe("decisions supersede, named from anywhere", () => {
   it.effect(
     "reads a file named absolutely, and one named from the folder it was started in",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const absolute = yield* inTree(
+      const absolute = yield* inGitTree(
         tree,
         Effect.gen(function* () {
           const repo = yield* Repo
           return yield* Effect.map(supersedeDecisions([repo.join(repo.root, fresh)]), render(supersedeSentence))
         })
       )
-      const below = yield* inTree(
+      const below = yield* inGitTree(
         tree,
         Effect.map(supersedeDecisions(["a/decisions/2026-12-04-new.md"]), render(supersedeSentence)),
         "explorations"
@@ -1238,7 +1243,7 @@ describe("decisions supersede, named from anywhere", () => {
   it.effect(
     "says a file that is no decision file is none, and writes nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const report = yield* inTree(
+      const report = yield* inGitTree(
         tree,
         Effect.map(supersedeDecisions(["explorations/a/research/01-report.md"]), render(supersedeSentence))
       )
