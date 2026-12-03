@@ -5,7 +5,6 @@ description: A coding-agent metrics and eval system designed from first principl
 status: graduated
 stage: graduated
 next: The four goals are seeded and none is started; Benjamin says when agent-record begins, and its first step asks him the package layout.
-goals: [agent-record, agent-outcomes, agent-briefings, agent-loop]
 ---
 
 # Agent metrics
@@ -22,15 +21,9 @@ Benjamin's request is in [CAPTURE.md](CAPTURE.md). Decisions are one file each i
 ## Goals
 
 Graduated on 2026-12-03 from [the brief](BRIEF.md), which Benjamin signed that day
-([decision](decisions/2026-12-03-the-brief-matches.md)). All four came from the brief, are built in this order,
-and none is started.
+([decision](decisions/2026-12-03-the-brief-matches.md)).
 
-| Goal | What it is | Waits on |
-| --- | --- | --- |
-| [agent-record](../../goals/agent-record/SPEC.md) | The model, Claude Code capture, redaction, the ingest Worker, rebuilt tables, receipts and the watcher | Benjamin's word to start |
-| [agent-outcomes](../../goals/agent-outcomes/SPEC.md) | The merge sweep, the rework rule, units of work, the session-to-merge link and the first number | `agent-record` 5 |
-| [agent-briefings](../../goals/agent-briefings/SPEC.md) | The MCP server of briefings and read-only SQL, and a session exported to a viewer | `agent-outcomes` 5 |
-| [agent-loop](../../goals/agent-loop/SPEC.md) | The scheduled agent that opens pull requests with its evidence | `agent-outcomes` 5, `agent-briefings` 1 |
+List this packet’s goals and their status with `bun run beep docs links explorations/agent-metrics`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/agent-metrics[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.
 
 ## What is decided
 

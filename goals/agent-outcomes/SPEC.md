@@ -112,3 +112,5 @@ All in [the packet's decisions](../../explorations/agent-metrics/decisions/), on
   fields; unrecorded means unknown.
 
 A step that meets a new question writes it there.
+
+Opened from [the packet brief](../../explorations/agent-metrics/BRIEF.md). The merge sweep, the rework rule, units of work, the session-to-merge link and the first number. Waits on: `agent-record` 5.

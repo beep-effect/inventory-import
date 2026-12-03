@@ -97,3 +97,5 @@ stands on: [our own schemas are the law](../../explorations/knowledge-format/dec
 [a packet's goals are printed](../../explorations/knowledge-format/decisions/2026-12-03-a-packets-goals-are-a-sentence-and-a-command.md)
 and [no RDF until something needs it](../../explorations/knowledge-format/decisions/2026-12-03-no-rdf-is-generated-until-something-needs-it.md).
 A step that meets a new question writes it there.
+
+Opened from [the packet brief](../../explorations/knowledge-format/BRIEF.md). The four folders read as one checked graph: a schema per type, typed links, identifiers, questions. Waits on: nothing.

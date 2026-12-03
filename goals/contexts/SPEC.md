@@ -71,3 +71,5 @@ change to the import's rules or counts; no third context; drivers and the vendor
 ## Decisions
 
 [DECISIONS.md, "contexts brief", decisions 11 and 12](../../explorations/ideal-architecture/DECISIONS.md).
+
+Opened from step 7, [BRIEF-contexts.md](../../explorations/ideal-architecture/BRIEF-contexts.md).

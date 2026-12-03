@@ -85,3 +85,5 @@ A step that meets a new question writes it there.
 An answered decision keeps its original answer. A later decision records a change of mind with `supersedes`,
 or confirms a delegated choice with `confirms`. The [closing history](history/2026-12-03-close.md) links the
 three steps and records how to check those relationships.
+
+Opened from [the packet brief](../../explorations/knowledge-format/BRIEF.md). A decision cannot change once answered; supersession and confirmation are new files. Waits on: `documents-graph` 1.

@@ -49,3 +49,5 @@ exception he asked for: it comes from a working session, not from an exploration
 Who, where and what waits were decided on 2026-11-26, and the move here on 2026-11-27:
 [the exploration's decisions](../../explorations/ideal-architecture/DECISIONS.md), "2026-11-26 — focus and friction"
 and "2026-11-27 — focus and friction closes; the person's session is its own goal".
+
+Opened from step 3 of focus-and-friction, on his answer. [Opening record](../focus-and-friction/PLAN.md).

@@ -112,3 +112,5 @@ and the largest save" and "CI speed: what a shared cache asks, now that the work
 7. The team's settings are declared in `packages/infra/src/GitHub.stack.ts`; Benjamin deploys it.
 8. Fewer property runs on a pull request, today's counts nightly, the variable hashed.
 9. Main's runs are not cancelled. `WriteLimits.slow.test.ts` stays on every pull request at 50,000 rows.
+
+Opened from his request of 2026-11-26 for an audit. [Opening record](../../explorations/ideal-architecture/DECISIONS.md).

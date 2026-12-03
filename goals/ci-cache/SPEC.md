@@ -50,3 +50,5 @@ Moved from ci-speed's acceptance as written there:
 - [ci-speed's shared cache (step 9) moves to a goal of its own](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-9-moves-to-a-goal-of-its-own.md)
 - ci-speed's three "CI speed" entries in [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS.md), which
   settled who writes to the cache and where its settings live.
+
+Opened from ci-speed's step 9, moved by his decision of 2026-11-29. [Opening record](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-9-moves-to-a-goal-of-its-own.md).

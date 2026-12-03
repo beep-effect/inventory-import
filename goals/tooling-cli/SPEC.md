@@ -54,3 +54,5 @@ publishing, none of beep-effect's other command groups or support packages. The 
 In [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS.md): "tooling CLI: the package" (T1), "what runs
 it" (T2), "command groups" (T3), "vendoring commands" (T4), "when the scripts go" (T5 and T6), "the calls every
 package makes" (T7), "what the tests stand on" (T8), and "the tooling CLI brief".
+
+Opened from [BRIEF-tooling-cli.md](../../explorations/ideal-architecture/BRIEF-tooling-cli.md).

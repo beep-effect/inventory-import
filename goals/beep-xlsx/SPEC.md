@@ -75,3 +75,5 @@ In [the exploration's DECISIONS.md](../../explorations/ideal-architecture/DECISI
 (X1)", "xlsx writing (X2)", "xlsx displayed text (X3)", "xlsx unreadable cell (X4)", "xlsx size (X5)", "SheetJS
 afterwards (X6)", "xlsx brief", "who builds xlsx"; and from before, "file naming", "shared kit", "strictness",
 "schema form".
+
+Opened from step 8, [BRIEF-xlsx.md](../../explorations/ideal-architecture/BRIEF-xlsx.md).

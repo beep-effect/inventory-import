@@ -82,3 +82,5 @@ contents, templates, proof),
 goal, the surface) and
 [round four](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-four.md) (a ui-system
 package's folder, a domain's proof scripts).
+
+Opened from his request of 2026-11-29, the decisions "`beep create-package`, rounds one to three". [Opening record](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-one.md).

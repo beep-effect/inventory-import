@@ -5,7 +5,6 @@ description: How every word a person or a developer reads here (screens, failure
 status: graduated
 stage: graduated
 next: nothing here; the goal `locale-foundations` waits for Benjamin to start it
-goals: [locale-foundations]
 ---
 
 # Internationalization
@@ -43,3 +42,7 @@ word to start. Deferred questions, each with its reason, are the brief's last se
   foundations and one screen in about eight pull requests. The brief written.
 - 2026-12-03: Benjamin signed the brief; graduated to the goal `locale-foundations`, seeded and not started. A note
   for Effect on its stale `SCHEMA.md` drafted for him to send.
+
+## Goals
+
+List this packet’s goals and their status with `bun run beep docs links explorations/i18n`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/i18n[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.

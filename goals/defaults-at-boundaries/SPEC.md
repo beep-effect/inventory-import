@@ -244,3 +244,5 @@ All answered on 2026-11-23, each as recommended
 ## Decisions
 
 - [2026-11-23 — the defaults law: what stays on purpose, and the order of the sweep](../../explorations/ideal-architecture/DECISIONS.md)
+
+Opened from decision "the defaults law" (2026-11-23). [Opening record](../../explorations/ideal-architecture/DECISIONS.md).

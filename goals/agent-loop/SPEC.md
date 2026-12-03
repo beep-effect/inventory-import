@@ -115,3 +115,5 @@ All in [the packet's decisions](../../explorations/agent-metrics/decisions/), on
   seeded only, not started.
 
 A step that meets a new question writes it there.
+
+Opened from [the packet brief](../../explorations/agent-metrics/BRIEF.md). The scheduled agent that opens pull requests with its evidence. Waits on: `agent-outcomes` 5, `agent-briefings` 1.
