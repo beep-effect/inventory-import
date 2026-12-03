@@ -20,9 +20,7 @@ built (step 4): `@beep/d1` depends on Drizzle and holds the `Drizzle` service wi
 (TB-17). Step 5 built the check helper, `@beep/d1/DrizzleCheck`, which derives a column's named check from its schema
 (TB-8 to TB-10). Step 6 declared access's nine tables as stored today, one `*.table.ts` each in `access-host`, with
 `Auth.relations.ts` and the tests that hold them to the database (TB-2, TB-5, TB-10, TB-17). Step 7 declared
-catalog's 25 tables and compared each with migrated D1. The baseline in migration 0014 was generated from these 34 table declarations. No store
-queries through Drizzle, and Better Auth still runs on its
-Kysely dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
+catalog's 25 tables and compared each with migrated D1. The baseline in migration 0014 was generated from these 34 table declarations. Both Workers run Better Auth through the Drizzle adapter ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
 
 The [Drizzle skill](../agents.md) is drizzle-kit's own; where it and this page disagree, this page wins.
@@ -431,7 +429,8 @@ that is accepted, and step 9's sign-in proof asserts the value that comes back
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-better-auths-drizzle-adapter-answers-emailverified-as-stored.md)).
 The row schemas of the eight auth tables stay internal to `access-host` until a store uses them
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-auth-row-schemas-stay-internal-until-a-store-uses-them.md)).
-Not run: Better Auth's adapter on them. Step 9 moves both Workers, with sign-in, sign-up by invitation and sign-out seen on screen; step 12 ships the checks
+Step 9 runs both Workers on these tables. The screen walk and shared-cookie test are recorded in the
+[step 9 history](../../goals/drizzle/history/2026-12-03-step-9-auth.md). Step 12 ships the checks
 and the index with the query-plan test.
 
 Check: `bun run test`

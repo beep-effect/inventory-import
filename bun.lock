@@ -194,6 +194,7 @@
         "@beep/identity-next": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
+        "@better-auth/drizzle-adapter": "catalog:",
         "@cloudflare/workers-types": "catalog:",
         "@inventory/access-contract": "workspace:*",
         "@inventory/access-domain": "workspace:*",
