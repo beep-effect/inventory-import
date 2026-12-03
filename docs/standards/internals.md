@@ -144,7 +144,7 @@ names a path its `exports` opens, and no relative path leaves its package ([impo
 `laws boundaries` holds the relative path; the type-check a specifier `exports` does not open; `laws internals`, rule
 `unexported-import`, a specifier a tsconfig `paths` entry lets through.
 
-Check: `bun run beep laws boundaries`, `bun run typecheck`, `bun run beep laws internals`
+Check: `bun run beep laws boundaries`, `bun run beep check types`, `bun run beep laws internals`
 
 ### PS-10. Inside a package, a relative path
 

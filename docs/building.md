@@ -64,7 +64,7 @@ this repo, check it in `node_modules/effect/src/` or the guides in `node_modules
   `Data.taggedEnum`'s `$is` and `$match`, a `Schema.TaggedUnion`'s `guards`, `isAnyOf` and `match`, `Match.valueTags`
   for plain data, `Schema.is` of one error class. Never `x._tag === "A"` or `switch (x._tag)`:
   `bun run check` refuses both, in every src and test folder (`tags:check`).
-- `bun run typecheck` catches wiring mistakes (a missing Layer shows as a type error in `worker.main.ts`). Run it early.
+- `bun run beep check types` catches wiring mistakes (a missing Layer shows as a type error in `worker.main.ts`). Run it early.
 - A route beside the HttpApi (a frame document, a stream) has its own shape: pattern 6 in `docs/patterns.md`.
 
 ### The model's blocks: what Verify reads

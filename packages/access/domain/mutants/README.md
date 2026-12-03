@@ -75,5 +75,5 @@ bun run beep mutants packages/access/domain --sample     # the seven of the samp
 bun run beep mutants packages/access/domain --all --jobs 2
 ```
 
-From this folder the same is `beep-cli mutants . --sample` (the `mutants:sample` script, which `bun run proofs` runs
+From this folder the same is `beep-cli mutants . --sample` (the `mutants:sample` script, which `bun run beep check proofs` runs
 through turbo) and `beep-cli mutants . --all` (`mutants`).

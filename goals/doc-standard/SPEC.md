@@ -43,7 +43,7 @@ the vendored kit's files.
 - [ ] `docs/standards/documentation.md` states each rule with its check and is listed in
       `docs/standards/index.md`; `docs/building.md` ("Comments and documentation") and
       `docs/standards/engineering.md` no longer ask for `@example` or for a comment to name its decision in prose;
-      `bun run docs:check` passes.
+      `bun run beep docs check` passes.
 - [ ] A skill teaches the layout, and the `backend`, `frontend` and `domain` agent files name it.
 - [ ] `bun run beep docs model` writes a model that decodes against its schema for every package, with a module
       record, a record per overload of a dual, a schema and its twin as one record, and the `kind` and `form`
