@@ -30,8 +30,12 @@ export class EnrolledRepository extends S.Opaque<EnrolledRepository, { readonly 
   }).pipe($I.annoteSchema("EnrolledRepository", { description: "One enrolled repository and its clones here" }))
 ) {}
 
-/** `EnrolledRepository` on the wire. */
 export declare namespace EnrolledRepository {
+  /**
+   * The repository name and its local clone folders as stored in the machine's enrollment file.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly clones: A.NonEmptyReadonlyArray<string>
@@ -54,8 +58,12 @@ export class LocalEnrollment extends S.Opaque<LocalEnrollment, { readonly brand:
   }).pipe($I.annoteSchema("LocalEnrollment", { description: "The machine's enrollment, as its file holds it" }))
 ) {}
 
-/** `LocalEnrollment` on the wire. */
 export declare namespace LocalEnrollment {
+  /**
+   * The machine's enrollment file data, including local clone folders and the optional ingest Worker origin.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly worker?: string
     readonly person: string
@@ -74,6 +82,11 @@ export const LocalEnrollmentFromJson = S.fromJsonString(LocalEnrollment).pipe(
 )
 export type LocalEnrollmentFromJson = typeof LocalEnrollmentFromJson.Type
 export declare namespace LocalEnrollmentFromJson {
+  /**
+   * The JSON text read from or written to the machine's enrollment file.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

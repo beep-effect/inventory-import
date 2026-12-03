@@ -42,9 +42,46 @@ export const known = (draft: State): SavedDecisions => over(heldDecisions(draft)
 /** A draft with nothing to do about it. */
 export const only = (draft: State): Stepped => Stepped.make({ state: draft }, { disableChecks: true })
 
-/** Two answers in a row: what the first did, then what the second does to its draft. */
+/**
+ * Runs a second transition on the first transition's draft and keeps both sets of intents in order.
+ *
+ * @category combinators
+ */
 export const thenStep: {
+  /**
+   * Data-first: continue a transition whose result you already hold.
+   *
+   * **Example** (Keeping earlier work when the next step asks for none)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   *
+   * import { only, thenStep } from "@inventory/catalog-web/Draft/Draft.rules"
+   * import { initial, Intent } from "@inventory/catalog-web/Draft/Draft.state"
+   * import { Stepped } from "@inventory/catalog-web/Draft/values/Stepped.value"
+   *
+   * const requested = Stepped.make({ state: initial, intents: [Intent.cases.Ask.make({})] })
+   * A.map(thenStep(requested, only).intents, (intent) => intent._tag)
+   * // => ["Ask"]
+   * ```
+   */
   (first: Stepped, next: (draft: State) => Stepped): Stepped
+  /**
+   * Data-last: supply the next transition for use in a pipe.
+   *
+   * **Example** (Continuing from the draft held by the first step)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { only, startAgain, thenStep } from "@inventory/catalog-web/Draft/Draft.rules"
+   * import { initial } from "@inventory/catalog-web/Draft/Draft.state"
+   *
+   * const closed = only(startAgain(initial))
+   * pipe(closed, thenStep((draft) => only(startAgain(draft)))).state.epoch - initial.epoch
+   * // => 2
+   * ```
+   */
   (next: (draft: State) => Stepped): (first: Stepped) => Stepped
 } = dual(2, (first: Stepped, next: (draft: State) => Stepped): Stepped => {
   const second = next(first.state)
@@ -53,9 +90,46 @@ export const thenStep: {
 
 // -- Decisions -------------------------------------------------------------------------------------------------------
 
-/** The decisions with the person's changes over them: a decision set, or the row's decision gone. */
+/**
+ * Applies the person's row decisions and removals to the decisions already held.
+ *
+ * @category combinators
+ */
 export const over: {
+  /**
+   * Data-last: supply the changes before the decisions they apply to.
+   *
+   * **Example** (Adding a decision without disturbing other rows)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as R from "effect/Record"
+   *
+   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { over } from "@inventory/catalog-web/Draft/Draft.rules"
+   *
+   * const kept = decisionFromFlags({ kept: true })
+   * R.keys(pipe({ a: kept }, over({ b: O.some(kept) })))
+   * // => ["a", "b"]
+   * ```
+   */
   (changes: RowChanges): (decisions: SavedDecisions) => SavedDecisions
+  /**
+   * Data-first: apply changes to decisions you already hold.
+   *
+   * **Example** (Taking back a row's decision)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { over } from "@inventory/catalog-web/Draft/Draft.rules"
+   *
+   * over({ a: decisionFromFlags({ kept: true }) }, { a: O.none() })
+   * // => {}
+   * ```
+   */
   (decisions: SavedDecisions, changes: RowChanges): SavedDecisions
 } = dual(2, (decisions: SavedDecisions, changes: RowChanges): SavedDecisions =>
   // A changed row keeps its place, a row taken back leaves it, and a newly decided row comes after the rest.
@@ -79,7 +153,24 @@ export const deltaOf = (changes: RowChanges): DecisionDelta =>
  * What an action changed, from the decisions the screen showed before it and after it: the rows whose decision is
  * another, and the rows that have none any more. Both are the screen's own; neither is the server's picture.
  *
- * @example changesBetween({ before: { a: kept }, after: { b: out } }) // { a: none, b: some(out) }
+ * **Example** (Finding both a removal and a new decision)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as R from "effect/Record"
+ *
+ * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { changesBetween } from "@inventory/catalog-web/Draft/Draft.rules"
+ *
+ * const kept = decisionFromFlags({ kept: true })
+ * const out = decisionFromFlags({ out: true })
+ * const changed = changesBetween({ before: { a: kept }, after: { b: out } })
+ * const observed = [O.exists(R.get(changed, "a"), O.isNone), O.exists(R.get(changed, "b"), O.isSome)]
+ * observed
+ * // => [true, true]
+ * ```
+ *
+ * @category getters
  */
 export const changesBetween = (pair: { readonly before: SavedDecisions; readonly after: SavedDecisions }): RowChanges =>
   // The two halves name different rows: the rows decided otherwise first, then the rows with no decision any more.
@@ -116,10 +207,42 @@ const nothingDecided: RowDecision = decisionFromFlags({})
 /**
  * True when the two decisions of a row say the same: one with nothing in it says what none at all says.
  *
- * @example sameDecision(O.none(), O.some(decisionFromFlags({}))) // true
+ * @category predicates
  */
 export const sameDecision: {
+  /**
+   * Data-last: compare every candidate with the same decision.
+   *
+   * **Example** (Matching only candidates that leave the row undecided)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   *
+   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { sameDecision } from "@inventory/catalog-web/Draft/Draft.rules"
+   *
+   * const candidates = [O.none(), O.some(decisionFromFlags({ out: true }))]
+   * A.length(A.filter(candidates, sameDecision(O.none())))
+   * // => 1
+   * ```
+   */
   (other: O.Option<RowDecision>): (one: O.Option<RowDecision>) => boolean
+  /**
+   * Data-first: compare two decisions held together.
+   *
+   * **Example** (An empty decision has the same meaning as no decision)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { sameDecision } from "@inventory/catalog-web/Draft/Draft.rules"
+   *
+   * sameDecision(O.none(), O.some(decisionFromFlags({})))
+   * // => true
+   * ```
+   */
   (one: O.Option<RowDecision>, other: O.Option<RowDecision>): boolean
 } = dual(2, (one: O.Option<RowDecision>, other: O.Option<RowDecision>): boolean => {
   const meaningful = (decision: O.Option<RowDecision>) => O.filter(decision, (said) => !Eq.equals(said, nothingDecided))
@@ -130,8 +253,44 @@ export const sameDecision: {
 export const eachDecision = (several: ReadonlyArray<O.Option<RowDecision>>): ReadonlyArray<O.Option<RowDecision>> =>
   A.dedupeWith(several, (one, other) => sameDecision(one, other))
 
+/**
+ * Checks whether any candidate records the same decision for the row.
+ *
+ * @category predicates
+ */
 export const hasDecision: {
+  /**
+   * Data-first: look for a decision in the candidates you already hold.
+   *
+   * **Example** (Finding an undecided row among the candidates)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { hasDecision } from "@inventory/catalog-web/Draft/Draft.rules"
+   *
+   * hasDecision([O.some(decisionFromFlags({}))], O.none())
+   * // => true
+   * ```
+   */
   (several: ReadonlyArray<O.Option<RowDecision>>, one: O.Option<RowDecision>): boolean
+  /**
+   * Data-last: supply the decision to look for before the candidates.
+   *
+   * **Example** (Checking whether another tab left the row out)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   *
+   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { hasDecision } from "@inventory/catalog-web/Draft/Draft.rules"
+   *
+   * pipe([O.none()], hasDecision(O.some(decisionFromFlags({ out: true }))))
+   * // => false
+   * ```
+   */
   (one: O.Option<RowDecision>): (several: ReadonlyArray<O.Option<RowDecision>>) => boolean
 } = dual(2, (several: ReadonlyArray<O.Option<RowDecision>>, one: O.Option<RowDecision>): boolean =>
   A.some(several, (other) => sameDecision(other, one))
@@ -151,7 +310,19 @@ export const notSaved = (draft: State): number =>
  * The draft let go, or ended: nothing of it is left. Its epoch goes on (the next visit's region is another one), and so
  * do its ids: the save that was out is remembered, so its answer, when it comes, is never taken for another's.
  *
- * @example startAgain(draft).unsent // {}
+ * **Example** (Opening a fresh review epoch without reusing save IDs)
+ *
+ * ```ts
+ * import { startAgain } from "@inventory/catalog-web/Draft/Draft.rules"
+ * import { State } from "@inventory/catalog-web/Draft/Draft.state"
+ *
+ * const next = startAgain(State.make({ epoch: 3, lastId: 7 }))
+ * const observed = [next.epoch, next.lastId]
+ * observed
+ * // => [4, 7]
+ * ```
+ *
+ * @category combinators
  */
 export const startAgain = (draft: State): State =>
   State.make({

@@ -34,12 +34,10 @@ import { D1Error } from "./D1.errors.ts"
 import { D1, D1Binding } from "./D1.service.ts"
 import { Drizzle } from "./Drizzle.service.ts"
 import { IndexPart, StoredTable } from "./StoredTable.schema.ts"
-import { $D1Id } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { partOf } from "./internal/indexPart.ts"
 import { inOrder } from "./internal/shapeOrder.ts"
 import { checksIn, indexPartsIn, sqlText } from "./internal/sqlText.ts"
-
-const $I = $D1Id.create("D1Test")
 
 const emptySeeds = Effect.sync(A.empty<URL>)
 
@@ -62,7 +60,7 @@ export class D1TestOptions extends S.Opaque<D1TestOptions, { readonly brand: uni
       S.withConstructorDefault(emptySeeds),
       S.withDecodingDefaultTypeKey(emptySeeds)
     )
-  }).pipe($I.annoteSchema("D1TestOptions", { description: "The migrations and seeds a test database is built from" }))
+  }).pipe($I.annotate("D1TestOptions", { description: "The migrations and seeds a test database is built from" }))
 ) {}
 
 /**
@@ -167,7 +165,7 @@ const runSqlFile = Effect.fnUntraced(function* ({
 class MasterRow extends S.Opaque<MasterRow, { readonly brand: unique symbol }>()(
   S.Struct({
     sql: S.String.pipe(S.annotateKey({ description: "The CREATE statement, as SQLite keeps it" }))
-  }).pipe($I.annoteSchema("MasterRow", { description: "One row of sqlite_master" }))
+  }).pipe($I.annotate("MasterRow", { description: "One row of sqlite_master" }))
 ) {}
 
 /** One row of `PRAGMA table_xinfo`. */
@@ -178,7 +176,7 @@ class ColumnInfo extends S.Opaque<ColumnInfo, { readonly brand: unique symbol }>
     notnull: S.Int.pipe(S.annotateKey({ description: "1 when the column refuses NULL" })),
     dflt_value: S.NullOr(S.String).pipe(S.annotateKey({ description: "The default as written, or null" })),
     pk: S.Int.pipe(S.annotateKey({ description: "The column's place in the primary key, 0 when not in it" }))
-  }).pipe($I.annoteSchema("ColumnInfo", { description: "One row of PRAGMA table_xinfo" }))
+  }).pipe($I.annotate("ColumnInfo", { description: "One row of PRAGMA table_xinfo" }))
 ) {}
 
 /** One row of `PRAGMA foreign_key_list`: one column of one foreign key. */
@@ -191,7 +189,7 @@ class ForeignKeyInfo extends S.Opaque<ForeignKeyInfo, { readonly brand: unique s
     to: S.String.pipe(S.annotateKey({ description: "The column pointed at" })),
     on_update: S.String.pipe(S.annotateKey({ description: "What changing the parent's key does" })),
     on_delete: S.String.pipe(S.annotateKey({ description: "What deleting the parent does" }))
-  }).pipe($I.annoteSchema("ForeignKeyInfo", { description: "One row of PRAGMA foreign_key_list" }))
+  }).pipe($I.annotate("ForeignKeyInfo", { description: "One row of PRAGMA foreign_key_list" }))
 ) {}
 
 /** One row of `PRAGMA index_list`. */
@@ -201,7 +199,7 @@ class IndexInfo extends S.Opaque<IndexInfo, { readonly brand: unique symbol }>()
     unique: S.Int.pipe(S.annotateKey({ description: "1 when the index is unique" })),
     origin: S.String.pipe(S.annotateKey({ description: "c: CREATE INDEX; u: a UNIQUE constraint; pk: the key" })),
     partial: S.Int.pipe(S.annotateKey({ description: "1 when the index has a WHERE" }))
-  }).pipe($I.annoteSchema("IndexInfo", { description: "One row of PRAGMA index_list" }))
+  }).pipe($I.annotate("IndexInfo", { description: "One row of PRAGMA index_list" }))
 ) {}
 
 /** One row of `PRAGMA index_xinfo`: one part of an index's key, or a column it carries. */
@@ -213,7 +211,7 @@ class IndexPartInfo extends S.Opaque<IndexPartInfo, { readonly brand: unique sym
     desc: S.Int.pipe(S.annotateKey({ description: "1 when the part is descending" })),
     coll: S.String.pipe(S.annotateKey({ description: "The part's collation" })),
     key: S.Int.pipe(S.annotateKey({ description: "1 for a part of the key, 0 for a column the index carries" }))
-  }).pipe($I.annoteSchema("IndexPartInfo", { description: "One row of PRAGMA index_xinfo" }))
+  }).pipe($I.annotate("IndexPartInfo", { description: "One row of PRAGMA index_xinfo" }))
 ) {}
 
 /** A name as SQLite quotes it: in double quotes, each double quote in it doubled. */

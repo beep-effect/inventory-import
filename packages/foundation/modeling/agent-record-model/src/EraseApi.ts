@@ -30,6 +30,11 @@ export class EraseEdit extends S.Opaque<EraseEdit, { readonly brand: unique symb
   }).pipe($I.annoteSchema("EraseEdit", { description: "A checked deletion or a retained manifest" }))
 ) {}
 export declare namespace EraseEdit {
+  /**
+   * The object key, expected digest and optional replacement manifest sent to the erase API.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly key: string
     readonly before: string
@@ -49,6 +54,11 @@ export class EraseBatch extends S.Opaque<EraseBatch, { readonly brand: unique sy
   }).pipe($I.annoteSchema("EraseBatch", { description: "The evidence changes for one recoverable erase" }))
 ) {}
 export declare namespace EraseBatch {
+  /**
+   * The request body that identifies an erase and lists the checked edits to apply.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly operation: string
     readonly request: string
@@ -66,6 +76,11 @@ export class EraseStatus extends S.Opaque<EraseStatus, { readonly brand: unique 
   )
 ) {}
 export declare namespace EraseStatus {
+  /**
+   * The response with the identifiers a caller can use to resume an active erase.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly operation?: string
     readonly request?: string

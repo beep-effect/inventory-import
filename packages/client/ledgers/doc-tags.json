@@ -1,0 +1,11 @@
+{
+  "packages/client/src/Api.atoms.ts#@example": 1,
+  "packages/client/src/Api.rules.ts#@example": 1,
+  "packages/client/src/Chunk.browser.ts#@example": 2,
+  "packages/client/src/File.browser.ts#@example": 1,
+  "packages/client/src/Locks.browser.ts#@example": 2,
+  "packages/client/src/Member.atoms.ts#@example": 1,
+  "packages/client/src/SayError.rules.ts#@example": 5,
+  "packages/client/src/SayError.runtime.ts#@example": 1,
+  "packages/client/src/Tab.rules.ts#@example": 2
+}

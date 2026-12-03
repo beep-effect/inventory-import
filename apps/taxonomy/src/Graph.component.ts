@@ -299,7 +299,64 @@ interface GraphViewProps {
 
 /** Mount the class graph at the selected term. */
 export const graphView: {
+  /**
+   * Data-first, render the selected class with the current HTML builder.
+   *
+   * **Example** (Render the selected class)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   * import * as Str from "effect/String"
+   * import * as HtmlServer from "effect/ui/html/HtmlServer"
+   * import * as Html from "effect/ui/html/Html"
+   * import { Term } from "@beep/vocabulary/Taxonomy"
+   * import { graphView } from "./Graph.component.ts"
+   *
+   * const term = Term.make({
+   *   id: "inv:Item", key: "Item", iri: "urn:inventory:Item", kind: "Class",
+   *   label: "Item", aliases: [], definition: "", relations: []
+   * })
+   * const props = { term, terms: [term], href: (id: string) => "#" + id }
+   * const Page = Html.component({ name: "Page", model: S.Struct({}), message: S.Never }).make({
+   *   init: () => ({}), update: ($) => $.model,
+   *   view: (h) => graphView(h, props)
+   * })
+   * const page = await Effect.runPromise(HtmlServer.renderToHtml(Page, {}))
+   * Str.includes(page.html, "taxonomy-graph-node is-selected")
+   * // => true
+   * ```
+   */
   <Msg>(h: Html.H<Msg>, props: GraphViewProps): View.Child<Msg>
+  /**
+   * Data-last, bind the selected class and its links before supplying the HTML builder.
+   *
+   * **Example** (Prepare a graph for a view)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   * import * as Str from "effect/String"
+   * import * as HtmlServer from "effect/ui/html/HtmlServer"
+   * import * as Html from "effect/ui/html/Html"
+   * import { Term } from "@beep/vocabulary/Taxonomy"
+   * import { graphView } from "./Graph.component.ts"
+   *
+   * const term = Term.make({
+   *   id: "inv:Item", key: "Item", iri: "urn:inventory:Item", kind: "Class",
+   *   label: "Item", aliases: [], definition: "", relations: []
+   * })
+   * const props = { term, terms: [term], href: (id: string) => "#" + id }
+   * const renderGraph = graphView(props)
+   * const Page = Html.component({ name: "Page", model: S.Struct({}), message: S.Never }).make({
+   *   init: () => ({}), update: ($) => $.model,
+   *   view: (h) => renderGraph(h)
+   * })
+   * const page = await Effect.runPromise(HtmlServer.renderToHtml(Page, {}))
+   * Str.includes(page.html, "taxonomy-graph-node is-selected")
+   * // => true
+   * ```
+   */
   (props: GraphViewProps): <Msg>(h: Html.H<Msg>) => View.Child<Msg>
 } = dual(2, <Msg>(h: Html.H<Msg>, { term, terms, href }: GraphViewProps) =>
   Graph(h, {

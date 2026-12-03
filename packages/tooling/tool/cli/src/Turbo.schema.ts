@@ -258,8 +258,22 @@ export const taskNameOf = (key: string): string =>
     })
   })
 
+/** Package scripts for extracting and checking documentation in a TypeScript workspace. */
+export const docPackageScripts = {
+  "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
+  "doc-blocks:check": "beep-cli laws doc-blocks --local",
+  "doc-layout:check": "beep-cli laws doc-layout --local",
+  "doc-links:check": "beep-cli laws doc-links --local",
+  "doc-overloads:check": "beep-cli laws doc-overloads --local",
+  "doc-tags:check": "beep-cli laws doc-tags --local",
+  "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs"
+}
+
 /** The package whose `turbo.json` declares the laws, which left the root (goals/root-scripts). */
 export const lawPackage = "@beep/repo-cli"
+
+/** A workspace documentation ledger check runs in the tooling package after all finding producers. */
+export const isDocLedgerTask = (key: string): boolean => key === `${lawPackage}#doc-ledgers:check`
 
 /** That package's folder, from the root. */
 export const lawPackageDir = "packages/tooling/tool/cli"
@@ -277,8 +291,11 @@ export const lawsOf = (keys: {
   readonly own: ReadonlyArray<string>
 }): ReadonlyArray<string> => {
   const shared = A.flatMap(keys.root, (key) => O.toArray(everyTaskOf(key)))
-  return A.filter(
-    A.flatMap(keys.own, (key) => O.toArray(everyTaskOf(key))),
-    (task) => !A.contains(shared, task)
-  )
+  return [
+    ...A.map(A.filter(keys.root, isDocLedgerTask), taskNameOf),
+    ...A.filter(
+      A.flatMap(keys.own, (key) => O.toArray(everyTaskOf(key))),
+      (task) => !A.contains(shared, task)
+    )
+  ]
 }
