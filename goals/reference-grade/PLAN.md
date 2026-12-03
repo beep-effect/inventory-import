@@ -22,7 +22,7 @@ own pull request.
 | 3b | The check at merge, until the queue: `bun run beep pr merge <n>`, its schemas first, which refuses while `main` or the pull request's own run is red, checks the head merged with the current `main` when `main` has moved since that run, and merges at once; CI names the `main` each pull request's run tested; the hook refuses `gh pr merge` ([the design](#step-3b-the-check-at-merge)) | Trunk health, Enforcement | agent | done |
 | 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses anyone else's push, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | doing [waits](#step-4-the-reference-point) |
 | 5 | Unchecked values: the rule (decode or prove) written into `docs/standards/schema-first.md`; a law that reads every `disableChecks`, landed with today's 163 places in its ledger; each place where a refusal would come earlier listed first; then the ledger emptied, a package a pull request | Type and schema discipline | agent, Benjamin where a person would see a change | doing [the law](#step-5-unchecked-values) |
-| 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | doing |
+| 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | done |
 | 7 | Checks turned off: the two comments of ours gone, the kit's eight casts added to the list for beep-effect, the vendored components named as the one exception in the law that reads them | Type and schema discipline | agent | done |
 | 8 | Mutants: `mutants:sample` in each `*-domain` and `*-contract` package and `@inventory/review`, survivors killed or named; the nightly proofs' failure of 2026-11-30 found and fixed | Test depth | agent | todo |
 | 9 | "Known wrong or missing": the 18 lines as a table here, each fixed and seen, put to Benjamin, or tied to the goal that owns it | Domain modelling | agent, Benjamin for each acceptance | todo |
@@ -233,6 +233,9 @@ opens after its `unions:check` lands, one lane clearing both ledgers for its pac
 Ahead of each, the places where a refusal now comes earlier than the check it reached before are listed here, each
 with that check; one a person would see is put to Benjamin.
 
+The schema-and-unions lanes are all done (2026-12-02) and left the ledgers as they were, so this goal empties them,
+a package a pull request. Each package's note is in [history/](history/), named `<date>-step-5-<package>.md`.
+
 ## Step 6, defects
 
 The census, at `main` e11164a9 (2026-12-01), is [defects-census.md](defects-census.md): 222 matches of `Effect.orDie`
@@ -415,20 +418,11 @@ Emptied so far:
   model's Worker runs in the same local runtime under `bun run dev`, so its failure cannot be provoked without changing
   code. Both packages' ledger files are gone.
 
-What is left, 7 places in 1 file, for the session that takes each package as it frees up (the orchestrator's
-plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
-kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
-the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
-package's source on 2026-12-01 goes first; the lane starts once it merges.
+- `catalog/web`, 7 places, all in `Upload.atoms.ts`, and `read.ts`'s one `Effect.die`: each named with the kernel's
+  `Invariant`, and seen on screen ([its note](history/2026-12-03-step-6-catalog-web.md)).
 
-| Package | Files | `orDie` places | Kinds in the census | A person sees it | Held by |
-| --- | ---: | ---: | --- | --- | --- |
-| `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | schema-and-unions lane k (#596) |
-
-In each: a failure a person can meet becomes a typed failure the screen words through `sayError`, seen on screen where a
-person meets it; a setting, an encode or a decode of our own value, and a broken invariant are named at the place
-(`Effect.die(Invariant.make({ message }))`, or the package's own tagged error where the kernel is out of reach, as the
-CLI's `Unencodable`); a `never` is removed; the package's ledger file goes.
+Nothing is left: no package holds a `ledgers/or-die.json`, so `bun run or-die:check` refuses every `Effect.orDie` and
+`Effect.orDieWith` in code under `apps/` and `packages/` that is not a test.
 
 ## Step 7, checks turned off
 

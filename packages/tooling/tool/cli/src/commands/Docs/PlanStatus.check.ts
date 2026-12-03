@@ -126,10 +126,10 @@ export const planStatusSentence: (finding: PlanStatusFinding) => Line = PlanStat
 const cellsOf = S.decodeOption(MarkdownTableRow)
 
 /** The line under a table's heading: `| --- | :-: |`. */
-const isRule = S.is(S.String.check(S.isPattern(/^\s*\|(\s*:?-+:?\s*\|)+\s*$/)))
+export const isRule = S.is(S.String.check(S.isPattern(/^\s*\|(\s*:?-+:?\s*\|)+\s*$/)))
 
 /** The heading of the status column, in any letter case. */
-const isStatusHeading = S.is(S.String.check(S.isPattern(/^status$/i)))
+export const isStatusHeading = S.is(S.String.check(S.isPattern(/^status$/i)))
 
 /** A status cell's shape: one word, alone or followed by one link, read as its word. */
 const StatusCell = S.String.check(S.isPattern(/^\S+(?: \[[^\]]+\]\([^)\s]+\))?$/)).pipe(

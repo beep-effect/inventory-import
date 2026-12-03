@@ -204,6 +204,7 @@ In `explorations/module-taxonomy/decisions/`:
   [the client's call runtime is Call.runtime.ts](../../explorations/module-taxonomy/decisions/2026-12-01-the-clients-call-runtime-is-call-runtime.md),
   [the review region's two write props are keepState and keepAct](../../explorations/module-taxonomy/decisions/2026-12-01-the-review-regions-two-write-props-are-keepstate-and-keepact.md),
   [an in-memory union sits in the rules file that reads it](../../explorations/module-taxonomy/decisions/2026-12-01-an-in-memory-union-sits-in-the-rules-file-that-reads-it.md),
+  [access-web opens its value and browser files](../../explorations/module-taxonomy/decisions/2026-12-02-access-web-opens-its-value-and-browser-files.md),
   and [an export two UI laws count stays in both ledgers](../../explorations/module-taxonomy/decisions/2026-11-30-an-export-two-ui-laws-count-stays-in-both-ledgers.md)
 
 In `explorations/ideal-architecture/decisions/`, since each changes a rule of the whole repository:

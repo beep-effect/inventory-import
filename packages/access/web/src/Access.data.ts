@@ -1,9 +1,11 @@
 /**
- * The query keys of the access screens, in a module with no imports: the session controller is in the first
- * download, which carries neither Effect's HTTP code nor the contract.
+ * The query keys of the access screens and the words of each role, in a module with no runtime import: the session
+ * controller is in the first download, which carries neither Effect's HTTP code nor the contract.
  *
  * @packageDocumentation
  */
+
+import type { Role } from "@inventory/kernel/Role"
 
 /**
  * The keys the access screens cache under. A change to who is in the organization makes `people` stale and writes an
@@ -16,3 +18,13 @@ export const accessKeys = {
   activity: ["activity"],
   people: ["people"]
 } as const
+
+/** The short label for each membership role, shared by People and the test account choices. */
+export const roleWords = { viewer: "Viewer", editor: "Editor", admin: "Admin" } as const satisfies Record<Role, string>
+
+/** What each role may do, as People's role boxes say it beside its label. */
+export const roleCapabilityWords = {
+  viewer: "can look",
+  editor: "can import",
+  admin: "can manage people"
+} as const satisfies Record<Role, string>

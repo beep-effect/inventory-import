@@ -328,8 +328,10 @@ const plain: ReadonlyArray<Layer> = [...words, ...outside]
 const plainButTheReview: ReadonlyArray<Layer> = A.filter(plain, (layer) => layer !== "review")
 /**
  * A slice's web package opens the kinds the app reads of it, and only those: screen, component, atoms, runtime, rules,
- * data and state (explorations/ideal-architecture, 2026-11-30, a slice's web package opens the kinds the app reads).
- * Its value, browser, hook, main and form files stay closed. The review region, the client, the kit and the form
+ * data and state (explorations/ideal-architecture, 2026-11-30, a slice's web package opens the kinds the app reads),
+ * and value and browser since step 11 of goals/ui-grammar, where the app reads access-web's `SessionView` and its
+ * sign-in and storage calls (explorations/module-taxonomy, 2026-12-02, access-web opens its value and browser files).
+ * Its hook, main and form files stay closed. The review region, the client, the kit and the form
  * package each open the kinds other packages read of them, counted at each one's step of goals/ui-grammar (8 to 10;
  * the same log, 2026-11-30, each UI package opens the kinds others read of it): the kit and the form package at step 8
  * (`opensToOthers`), the client at step 9 (`opensFromTheClient`), the review region at step 10 (`opensFromTheReview`);
@@ -436,7 +438,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: [...words, "web", "review", "app", "library"],
     elsewhere: { web: aUiShape, review: aUiShape, app: aUiShape, library: aUiShape },
     importedBy: everyone,
-    exportedBy: [...words, ...opensToOthers, ...opensFromTheReview],
+    exportedBy: [...words, ...opensToTheApp, ...opensToOthers, ...opensFromTheReview],
     folder: O.some("values"),
     uiHolds: O.some("shape")
   }),
@@ -763,7 +765,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "a browser API, as calls that answer an Option or an Effect",
     heldBy: ["web", "client", "review", "app", "library"],
     importedBy: everyone,
-    exportedBy: [...opensToOthers, ...opensFromTheClient, ...opensFromTheReview],
+    exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheClient, ...opensFromTheReview],
     uiHolds: O.some("browser")
   }),
   check: Kind.make({

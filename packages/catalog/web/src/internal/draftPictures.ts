@@ -99,6 +99,7 @@ export const closing: {
         ...ended,
         strays,
         onScreen: draft.onScreen,
+        screens: draft.screens,
         leftOver: leaving(
           draft,
           O.flatMap(alive, (named) => againstImport(named, picture.decisions))

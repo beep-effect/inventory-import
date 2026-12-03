@@ -398,11 +398,26 @@ export const memoryConfirms = ({
         importId: string
       ): Effect.fn.Return<{ readonly rows: number; readonly cells: number }> {
         const state = yield* Ref.get(ref)
+        // Only the changes of the confirm in force, the newest (the outcomes are its), as D1 counts them: a confirm
+        // taken back and made again wrote its own, and the result never adds the two up.
+        const inForce = A.last(
+          A.sort(
+            A.filter(
+              state.confirms,
+              (confirm) => confirm.organizationId === organizationId && confirm.importId === importId
+            ),
+            Order.combine(
+              byMoment,
+              Order.mapInput(Order.String, (confirm: MemConfirm) => confirm.id)
+            )
+          )
+        )
         const written = A.filter(
           state.changes,
           (entry) =>
             entry.organizationId === organizationId &&
             entry.importId === importId &&
+            O.exists(inForce, (confirm) => confirm.id === entry.confirm) &&
             changeDecidedBy(entry.change) === "rule" &&
             Change.guards.appliedByRule(entry.change) &&
             A.some(

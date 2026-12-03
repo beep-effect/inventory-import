@@ -12,6 +12,7 @@ import * as ByteSize from "effect/ByteSize"
 import type * as Cause from "effect/Cause"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -58,6 +59,9 @@ import {
 } from "../src/Reason.service.ts"
 import { machineLayer } from "../src/ReasonMachine.service.ts"
 import { $OntologyId } from "../src/internal/identity.ts"
+
+/** The cases of a spawned process's end, built by their constructors. */
+const ExitStatus = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
 
 const $I = $OntologyId.create("ReasonMachineTest")
 const bytes = new Uint8Array([23, 42, 255])
@@ -304,12 +308,13 @@ const fakeSpawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner)(
         const exited = (code: number) =>
           Effect.succeed({
             exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(code)),
+            exitStatus: Effect.succeed(ExitStatus.Exited({ code: ChildProcessSpawner.ExitCode(code) })),
             isRunning: Effect.succeed(false)
           })
         const outcome = yield* ProcessMode.match(mode, {
           hang: () =>
             Deferred.await(state.allowSpawn).pipe(
-              Effect.as({ exitCode: Effect.never, isRunning: Effect.succeed(true) })
+              Effect.as({ exitCode: Effect.never, exitStatus: Effect.never, isRunning: Effect.succeed(true) })
             ),
           succeed: () => exited(0),
           fail: () => exited(7),

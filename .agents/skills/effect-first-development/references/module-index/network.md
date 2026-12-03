@@ -1,6 +1,6 @@
 # Effect module index: network, HTTP & RPC
 
-Generated from effect 4.1.7 by `bun run beep effect-idioms index --write`. Do not edit by hand.
+Generated from effect 4.2.0 by `bun run beep effect-idioms index --write`. Do not edit by hand.
 
 | Module | Summary | Repo home |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ Generated from effect 4.1.7 by `bun run beep effect-idioms index --write`. Do no
 | `effect/http/HttpServerResponse` | Describes immutable responses returned by Effect HTTP handlers. |  |
 | `effect/http/HttpStaticServer` | Serves static files for Effect HTTP applications. |  |
 | `effect/http/HttpStatus` | Named HTTP status codes for the unstable HTTP modules. |  |
-| `effect/http/HttpTraceContext` | HTTP propagation helpers for Effect tracing context. |  |
+| `effect/http/HttpTraceContext` | HTTP propagation helpers for trace context and W3C baggage. |  |
 | `effect/http/Mime` | Standard MIME type lookup. |  |
 | `effect/http/Multipart` | Parses and persists HTTP `multipart/form-data` request bodies. |  |
 | `effect/http/MultipartParser` | Low-level parser for HTTP `multipart/form-data` bodies. |  |

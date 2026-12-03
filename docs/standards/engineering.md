@@ -108,7 +108,8 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   (`bun run beep check replay`).
 - **The check on CI runs two tasks at a time, with one test worker each** (`--concurrency=2`,
   `VITEST_MAX_WORKERS=1` in `.github/workflows/ci.yml`), and `--continue`, so a red run lists everything that is
-  wrong. It is jobs that start at once, each on a runner of its own under that same rule: the catalog's
+  wrong. The slow job gives each task two workers: its one long task, the app's slow tests, ran its files one after
+  another on one core of four (`goals/ci-speed`, step 15). It is jobs that start at once, each on a runner of its own under that same rule: the catalog's
   screens (`web`), the slow tests with the live one and the data grid (`slow`), every other package task (`rest`,
   `bun run beep check packages`) and the root laws (`laws`, `bun run beep check laws`, on every change, documents
   included); the job the rule on main requires waits for them, and each job keeps turbo's own time for every task

@@ -52,6 +52,7 @@ import { beforeOwnSwitch, keptOfMember, memberKey } from "@inventory/client/Memb
 import { askWhoIsSignedIn, onceSignedInKnown } from "@inventory/client/Member.runtime"
 import { failureOf, sayError } from "@inventory/client/SayError.rules"
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { navigate } from "@inventory/ui/Route.browser"
 import { leavingApp } from "@inventory/ui/Route.data"
 
@@ -243,7 +244,11 @@ const crashedSentence = (fileName: string) => `"${fileName}" could not be read. 
 const reader = (request: ReadRequest) =>
   Stream.callback<ReadMessage>(
     Effect.fnUntraced(function* (queue): Effect.fn.Return<void, never, Scope.Scope> {
-      const wire = yield* S.encodeEffect(ReadRequest)(request).pipe(Effect.orDie)
+      const wire = yield* S.encodeEffect(ReadRequest)(request).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Invariant.make({ message: "The request to the file reader did not encode" }))
+        )
+      )
       const worker = yield* Effect.acquireRelease(
         Effect.sync(
           () =>
@@ -302,7 +307,11 @@ const program: {
     const handle = (message: ReadMessage): Effect.Effect<void, UploadError> =>
       ReadMessage.$match(message, {
         Progress: Effect.fn("Upload.progress")(function* (progress): Effect.fn.Return<void, never> {
-          const read = yield* S.decodeEffect(ReaderProgress)(progress).pipe(Effect.orDie)
+          const read = yield* S.decodeEffect(ReaderProgress)(progress).pipe(
+            Effect.catchTag("SchemaError", () =>
+              Effect.die(Invariant.make({ message: "The file reader's progress did not decode" }))
+            )
+          )
           set(registry, UploadState.cases.Reading.make({ fileName, rowsRead: read.rowsRead, rows: rowsOf(read) }))
         }),
         Head: Effect.fn("Upload.head")(function* (message): Effect.fn.Return<
@@ -310,8 +319,16 @@ const program: {
           FileProblem | LeftBehind | Refused<"beginUpload">
         > {
           // The head crossed in its schema's encoded form; decode once after structured clone, as for chunks.
-          const read = yield* S.decodeEffect(StagedHead, { disableChecks: true })(message.head).pipe(Effect.orDie)
-          const workbook = yield* S.decodeEffect(ReaderWorkbook)(message.workbook).pipe(Effect.orDie)
+          const read = yield* S.decodeEffect(StagedHead, { disableChecks: true })(message.head).pipe(
+            Effect.catchTag("SchemaError", () =>
+              Effect.die(Invariant.make({ message: "The file reader's head did not decode" }))
+            )
+          )
+          const workbook = yield* S.decodeEffect(ReaderWorkbook)(message.workbook).pipe(
+            Effect.catchTag("SchemaError", () =>
+              Effect.die(Invariant.make({ message: "The file reader's workbook did not decode" }))
+            )
+          )
           const rows = A.reduce(message.chunkSizes, 0, (sum, size) => sum + size)
           // One key for this file: a begin sent again after a lost answer is the same upload on the server, so the
           // begin can be retried like every other step.
@@ -342,7 +359,11 @@ const program: {
         > {
           // The rows crossed the threads in the wire's form (protocol.ts): decoded once here. Our own reader made
           // them, so rows that do not decode are a defect, not the file's problem.
-          const decoded = yield* S.decodeEffect(StagedRows)(message.rows).pipe(Effect.orDie)
+          const decoded = yield* S.decodeEffect(StagedRows)(message.rows).pipe(
+            Effect.catchTag("SchemaError", () =>
+              Effect.die(Invariant.make({ message: "The file reader's rows did not decode" }))
+            )
+          )
           chunks[message.seq] = decoded
           const { id, sizes } = yield* Deferred.await(begun)
           yield* (
@@ -370,10 +391,19 @@ const program: {
         Refused: ({ problem: { kind, fileName: name, problem, todo } }) =>
           Effect.fail(FileProblem.make({ kind, fileName: name, problem, todo })),
         // The file's own: said, and never retried.
-        Moved: ({ error }) => Effect.flatMap(Effect.orDie(S.decodeEffect(FileMoved)(error)), Effect.fail),
+        Moved: ({ error }) =>
+          S.decodeEffect(FileMoved)(error).pipe(
+            Effect.catchTag("SchemaError", () =>
+              Effect.die(Invariant.make({ message: "The file reader's FileMoved did not decode" }))
+            ),
+            Effect.flatMap(Effect.fail)
+          ),
         // A typed failure, not a bug: one Warn line with what the browser rejected, and the person's words.
         Outdated: ({ error }) =>
-          Effect.orDie(S.decodeEffect(ChunkNotLoaded)(error)).pipe(
+          S.decodeEffect(ChunkNotLoaded)(error).pipe(
+            Effect.catchTag("SchemaError", () =>
+              Effect.die(Invariant.make({ message: "The file reader's ChunkNotLoaded did not decode" }))
+            ),
             Effect.tap((unloaded) => Effect.logWarning("The reader's code did not load", Cause.fail(unloaded))),
             Effect.flatMap(Effect.fail)
           ),
