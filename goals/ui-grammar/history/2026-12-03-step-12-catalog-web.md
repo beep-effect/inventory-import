@@ -13,8 +13,9 @@ each cut from `main` after the one before merges; each adds its section here. Th
 
 ## Pull request B: the keys and `Reading/`
 
-On `ui-grammar/step-12-b-reading`, cut at `7ed6612a` (main after pull request 728). Three commits, one more than the
-plan's B0 and B1: the pins came first, in a commit of their own.
+On `ui-grammar/step-12-b-reading`, cut at `7ed6612a` (main after pull request 728). Five commits, three of them
+code: the pins first, in a commit of their own, then the plan's B0 and B1, then this record, then the fixes two
+reviewers asked for (see "After review" below).
 
 ### The build before anything moved
 
@@ -53,7 +54,7 @@ are older: the pull requests merged since grew them a little.
    beside `./*.component` and the exact keys, which stay in the pattern-keys ledger until their last reader moves.
    `bun run imports:fix` rewrote 30 test files that read those kinds by a relative path to read them by key (74 lines,
    among them four dynamic `import()`s in `TabRows.test.ts`, whose `notLoaded` labels were made to say the same key);
-   `bun run beep laws encoded --write` wrote the drift test again. No ledger line moved. catalog-web's tests (604) and
+   `bun run beep laws encoded --write` found nothing to change. No ledger line moved. catalog-web's tests (604) and
    `check:changed` passed.
 2. **`Reading/`** (`B1`). Where each file went:
    - `internal/spreadsheet/index.ts` is `Reading/Spreadsheet.rules.ts` (R082): `readSpreadsheet` and the types
@@ -110,7 +111,11 @@ are older: the pull requests merged since grew them a little.
      written: `docs/qa/QA.md` and the decision of 2026-12-01 on a renamed workbook part, which say what was true on
      their day, and the generic `import("./csv.ts")` examples in `Chunk.browser.ts` and that reference.
    - `rg` for `internal/spreadsheet`, `internal/protocol`, `reader.worker`, `catalog-web/Spreadsheet` and `PlainHead`
-     over the repository finds only those records.
+     over the repository finds only those records. The first search left out the eight moved tests' old paths; the
+     review found five places still naming them (see "After review"), now re-pointed. `git grep` for
+     `test/<name>.test` of the eight, outside `test/Reading/`, now finds only records: `BRIEF-xlsx.md`, the
+     module-taxonomy research, `goals/defaults-at-boundaries/VERDICTS.md` and `goals/test-services/PLAN.md` (a
+     `PLAN.md`, which a code branch may not edit).
 
 ### The ledger lines
 
@@ -193,8 +198,12 @@ Read in the chunks: the worker's address (`Reader.main-<hash>.js`) and "Reload t
 - The data key is not opened. The plan's B0 adds six keys; the decision of 2026-11-30 on what a slice's web package
   opens adds a key "only when something outside the package reads a file of that kind", and nothing outside
   catalog-web reads one of its data files today (`./Keys`, the one exact key to a data file, has no reader). It opens
-  with the first such reader, Activity's data files in pull request C. The other five each have an outside reader by
-  the end of this pull request.
+  with the first such reader, Activity's data files in pull request C. Each of the other five kinds has a file read
+  from outside, which is what the decision asks, but not all through the new key: only rules is read by its pattern
+  (the parity command and the app's `test/server/support/files.ts`). Screen, atoms, runtime and state are read
+  through their exact keys today (`./ImportPage`, `./Imports`, `./Catalog`, `./UploadMachine` and the rest), which
+  move to the pattern as their files move in the later pull requests. (`AtomBuilds.test.ts` names
+  `@inventory/catalog-web/Catalog.runtime` only as a string the law's test reads, not as an import.)
 - The pins are a commit of their own before B0, so they pass on the files as they were.
 - `pieceChars` went to `Reading/Csv.data.ts`; the plan kept it in `Csv.rules.ts`, which `laws block-files` refuses.
 - `ChunkCrossing.test.ts` and `ReaderWorker.test.ts` read `Reader.rules` by key, since `./*.rules` is open; the plan
@@ -205,3 +214,40 @@ Read in the chunks: the worker's address (`Reader.main-<hash>.js`) and "Reload t
   worker's progress reaches the page, so the worker's own `post` stays held.
 - `protocol.ts` is seen by git as deleted, not renamed: no piece kept half of it. Its one ledger line (block-files)
   falls, so nothing needed to follow it.
+
+### After review
+
+Two reviewers read the build. What each finding came to:
+
+- **Five places still named the moved tests' old paths** (both reviewers). Real: `docs/standards/errors.md` (twice,
+  `ReaderWorker.test.ts`), `docs/patterns.md` (`readSpreadsheet.test.ts`, `csvDifferential.test.ts`) and the doc
+  comment of `apps/inventory/cli/src/commands/Parity/Record.command.ts` now say `packages/catalog/web/test/Reading/`.
+- **`docs/architecture.md` said catalog-web opens only `./*.component`.** Real: it now names the six kinds, says the
+  exact keys stay in `ledgers/pattern-keys.json` until each file's last reader moves, and that data opens with the
+  first data file read from outside.
+- **`Spreadsheet.rules.ts` named `Reader.browser.ts` as the worker that calls it.** Real: neither side of the worker
+  reads it. The comment now says the worker (`Reader.main.ts`) reads `SpreadsheetReader.rules.ts` itself, and this
+  door is for the tests and the app's server-side test support.
+- **`unchecked.json` was out of the writer's order.** Real: the four `Reading/` lines now sit where `Order.String`
+  puts them (after `ItemsPage.screen.tsx`, before `ReviewDraft.atoms.ts`; `Csv.rules`, `Reader.main`,
+  `SpreadsheetReader.rules`, `Xlsx.rules`). Same 22 lines and 100 places.
+- **Three comment lines past 120 columns after the path changes.** Real: `Upload.atoms.ts` (the `StagedRows`
+  comment), `Spreadsheet.rules.ts` and `Csv.rules.ts` are rewrapped. `Csv.rules.ts`'s header line was 127 columns on
+  `main` too; it is now within 120. The other long lines in these files were long on `main` and are left.
+- **Two history sentences said more than the code** (`encoded --write`, and how the five kinds are read from
+  outside). Corrected above.
+- **The commit count and the merge check.** Corrected above. `git merge-tree` of this branch with `origin/main` at
+  `9eedd7f7` reports no conflict; the merged tree was not type-checked or tested.
+- **`./*.rules` also opens `SpreadsheetReader.rules`, `Csv.rules` and `Xlsx.rules` from outside.** Held as it is: the
+  decision of 2026-12-03 on `main` since this branch was cut ("in a pattern-key package, private is a kind the
+  package does not open") makes a file's surface follow its kind, and rules is open. A static
+  import of `SpreadsheetReader.rules` from outside would skip the lazy door's chunk, though CSV and XLSX would stay
+  lazy; nothing outside imports it. When `main` comes in, its decision that a null key closes each `internal/`
+  folder will want `"./internal/*": null` here; that belongs to public-surface's step 12 or the merge, not to this
+  pull request.
+- **`throttleProgress` keeps state (`let last`) and posts, yet sits in a rules file.** Held for pull request B: the
+  plan put it in `Reader.rules.ts`, the laws pass and the behaviour is the same. Whether a stateful helper belongs in
+  the rules kind, or in `Reader.main.ts`, is raised with the orchestrator.
+
+No behaviour changed in this commit (comments, documents and the order of a ledger's lines), so no test was broken
+for it; `check:changed` passed before it.

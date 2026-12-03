@@ -4,6 +4,10 @@
   "packages/catalog/web/src/ItemEditor.atoms.ts": 1,
   "packages/catalog/web/src/Items.atoms.ts": 3,
   "packages/catalog/web/src/ItemsPage.screen.tsx": 1,
+  "packages/catalog/web/src/Reading/Csv.rules.ts": 5,
+  "packages/catalog/web/src/Reading/Reader.main.ts": 2,
+  "packages/catalog/web/src/Reading/SpreadsheetReader.rules.ts": 1,
+  "packages/catalog/web/src/Reading/Xlsx.rules.ts": 3,
   "packages/catalog/web/src/ReviewDraft.atoms.ts": 5,
   "packages/catalog/web/src/TableAssistant.screen.tsx": 5,
   "packages/catalog/web/src/Upload.atoms.ts": 5,
@@ -16,9 +20,5 @@
   "packages/catalog/web/src/internal/draftPresses.ts": 2,
   "packages/catalog/web/src/internal/draftSaves.ts": 11,
   "packages/catalog/web/src/internal/draftSends.ts": 7,
-  "packages/catalog/web/src/Reading/Reader.main.ts": 2,
-  "packages/catalog/web/src/Reading/Csv.rules.ts": 5,
-  "packages/catalog/web/src/Reading/SpreadsheetReader.rules.ts": 1,
-  "packages/catalog/web/src/Reading/Xlsx.rules.ts": 3,
   "packages/catalog/web/src/internal/storedWaiting.ts": 3
 }

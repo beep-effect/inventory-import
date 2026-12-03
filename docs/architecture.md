@@ -598,8 +598,10 @@ written or by the pattern, to its file, and the file's ending is its kind: a por
 policy or a saga is never loaded by a screen. A slice's web package may open screen, component, atoms, runtime,
 rules, data and state the same way (`exportedBy`), and value and browser since step 11 of goals/ui-grammar, each only
 once the app reads a file of it; `packages/catalog/web`
-opens one so far, `"./*.component": "./src/*.component.tsx"`, read as
-`@inventory/catalog-web/Notices/KeptNotices.component`, and keeps a key for each of its other exported files;
+opens six since step 12, screen, component, atoms, runtime, rules and state (`"./*.component": "./src/*.component.tsx"`,
+read as `@inventory/catalog-web/Notices/KeptNotices.component`), keeps an exact key for each other file it exports
+until that file's last reader moves (each in its `ledgers/pattern-keys.json`), and opens data with the first file of
+that kind read from outside;
 `packages/access/web` opens seven, screen, component, atoms, runtime, data, value and browser, and since step 11 names
 no file by an exact key and holds no ledger of the law.
 `bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a

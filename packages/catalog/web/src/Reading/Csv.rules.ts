@@ -1,7 +1,8 @@
 /**
  * CSV bytes -> a grid of text cells, with @beep/csv. The upload screen runs this inside its own module worker
- * (packages/catalog/web/src/Reading/Reader.main.ts). A CSV has no types, so every cell is text or empty; the app decides what "12" or
- * "03/04/2026" means. The reader's findings become the same Notes and problems the person saw before.
+ * (packages/catalog/web/src/Reading/Reader.main.ts). A CSV has no types, so every cell is text or empty; the app
+ * decides what "12" or "03/04/2026" means. The reader's findings become the same Notes and problems the person saw
+ * before.
  *
  * @packageDocumentation
  */

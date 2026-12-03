@@ -286,8 +286,8 @@ const program: {
           void,
           FileProblem | LeftBehind | Refused<"putChunk">
         > {
-          // The rows crossed the threads in the wire's form (Reading/values/StagedRows.value.ts): decoded once here. Our own reader made
-          // them, so rows that do not decode are a defect, not the file's problem.
+          // The rows crossed the threads in the wire's form (Reading/values/StagedRows.value.ts): decoded once here.
+          // Our own reader made them, so rows that do not decode are a defect, not the file's problem.
           const decoded = yield* S.decodeEffect(StagedRows)(message.rows).pipe(
             Effect.catchTag("SchemaError", () =>
               Effect.die(Invariant.make({ message: "The file reader's rows did not decode" }))
