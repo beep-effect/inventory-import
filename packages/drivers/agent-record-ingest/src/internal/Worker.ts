@@ -5,9 +5,8 @@
  */
 
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, memoize } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
@@ -69,14 +68,7 @@ const app = (env: IngestBindings) =>
   )
 
 // An isolate is given one `env` for its life, so its handler is built at its first request and kept.
-const built = MutableRef.make(O.none<ReturnType<typeof app>>())
-
-const handlerFor = (env: IngestBindings): ReturnType<typeof app> =>
-  O.getOrElse(MutableRef.get(built), () => {
-    const made = app(env)
-    MutableRef.set(built, O.some(made))
-    return made
-  })
+const handlerFor = memoize(app)
 
 /** Cloudflare calls `fetch` with each request and the isolate's bindings. */
 export default {
