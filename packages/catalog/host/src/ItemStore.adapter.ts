@@ -181,7 +181,12 @@ const readOperand = S.decodeUnknownOption(FilterOperand)
 const emptyOperand = FilterOperand.isAnyOf(["isEmpty", "isNotEmpty"])
 const equalOperand = FilterOperand.isAnyOf(["eq", "ne"])
 const arrayOperand = FilterOperand.isAnyOf(["inArray", "notInArray"])
-const FlagOperand = S.Union([S.Literal("true").transform(1), S.Literal("false").transform(0)])
+const FlagOperand = S.Union([
+  // literal-case: data-table URL filters send the boolean text "true"
+  S.Literal("true").transform(1),
+  // literal-case: data-table URL filters send the boolean text "false"
+  S.Literal("false").transform(0)
+])
 const readFlag = S.decodeUnknownOption(FlagOperand)
 
 const StringList = S.String.pipe(S.Array, S.fromJsonString).annotate({
@@ -376,16 +381,19 @@ export const ItemStoreD1 = Layer.effect(
     // value, so a word with forty near spellings is still one of D1's hundred bound parameters.
     const anyLike: {
       (
+        // literal-case: names of searchable D1 columns
         columns: ReadonlyArray<"name" | "sku" | "description">
       ): (patterns: ReadonlyArray<string>) => Effect.Effect<Statement.Fragment>
       (
         patterns: ReadonlyArray<string>,
+        // literal-case: names of searchable D1 columns
         columns: ReadonlyArray<"name" | "sku" | "description">
       ): Effect.Effect<Statement.Fragment>
     } = dual(
       2,
       Effect.fn("Items.anyLike")(function* (
         patterns: ReadonlyArray<string>,
+        // literal-case: names of searchable D1 columns
         columns: ReadonlyArray<"name" | "sku" | "description">
       ): Effect.fn.Return<Statement.Fragment, never> {
         const json = yield* S.encodeEffect(StringList)(patterns).pipe(
@@ -404,6 +412,7 @@ export const ItemStoreD1 = Layer.effect(
       (org: string, query: string): Statement.Fragment =>
         sql`rowid IN (SELECT rowid FROM itemSearch WHERE itemSearch MATCH ${query} AND organizationId = ${org})`
     )
+    // literal-case: names of searchable D1 columns
     const everywhere = ["name", "sku", "description"] as const
 
     // Every word must be found (word order does not matter); the indexed ones are one MATCH of all of them.
@@ -439,16 +448,19 @@ export const ItemStoreD1 = Layer.effect(
     const hitsIn: {
       (options: {
         readonly org: OrganizationId
+        // literal-case: names of D1 columns used to rank search results
         readonly column: "name" | "sku"
       }): (words: ReadonlyArray<WordMatch>) => Effect.Effect<Statement.Fragment>
       (
         words: ReadonlyArray<WordMatch>,
+        // literal-case: names of D1 columns used to rank search results
         options: { readonly org: OrganizationId; readonly column: "name" | "sku" }
       ): Effect.Effect<Statement.Fragment>
     } = dual(
       2,
       Effect.fn("Items.hitsIn")(function* (
         words: ReadonlyArray<WordMatch>,
+        // literal-case: names of D1 columns used to rank search results
         options: { readonly org: OrganizationId; readonly column: "name" | "sku" }
       ): Effect.fn.Return<Statement.Fragment, never> {
         const { org, column } = options
@@ -465,6 +477,7 @@ export const ItemStoreD1 = Layer.effect(
         return sql.join(" + ", true, "0")(hits)
       })
     )
+    // literal-case: names of the D1 columns whose options are counted
     const countsOf = (column: "category" | "uom") =>
       D1.statement({
         Request: OrganizationId,
@@ -473,6 +486,7 @@ export const ItemStoreD1 = Layer.effect(
           GROUP BY ${sql(column)} ORDER BY ${sql(column)}`
       })
     // Active and lot tracked are stored as 1 and 0 and offered as "true" and "false", the words a filter sends back.
+    // literal-case: names of the D1 flag columns whose options are counted
     const flagCountsOf = (column: "isActive" | "lotTracked") =>
       D1.statement({
         Request: OrganizationId,

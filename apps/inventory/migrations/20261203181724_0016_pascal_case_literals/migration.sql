@@ -793,6 +793,11 @@ SET payload = json_replace(payload, '$.entry.flags',
 WHERE json_extract(payload, '$.entry._tag') = 'Row' AND json_valid(payload) AND json_valid(json_extract(payload, '$.entry.flags'))
   AND json_extract(json_extract(payload, '$.entry.flags'), '$.stored') IN (SELECT old FROM pclLiteralWords WHERE family = 'StoredChoice');
 
+-- Keep each sealed history as written. Only the standalone sentinel is a member.
+UPDATE importDecisionHistory
+SET payload = json_replace(payload, '$.under.below', 'Cut')
+WHERE json_valid(payload) AND json_extract(payload, '$.under.below') = 'cut';
+
 UPDATE importDraftFact
 SET payload = json_replace(payload, '$.columns', (
   SELECT json_group_object(key, json(
