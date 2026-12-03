@@ -53,7 +53,7 @@
   "packages/tooling/tool/cli/src/commands/Docs/Help.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Docs/Help.schema.ts": 1,
   "packages/tooling/tool/cli/src/commands/Docs/LawsPage.check.ts": 6,
-  "packages/tooling/tool/cli/src/commands/Docs/Okf.check.ts": 3,
+  "packages/tooling/tool/cli/src/commands/Docs/Okf.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Docs/PlanChanges.check.ts": 5,
   "packages/tooling/tool/cli/src/commands/Docs/PlanStatus.check.ts": 2,
   "packages/tooling/tool/cli/src/commands/EffectIdioms/EffectIdiomsExtract.task.ts": 2,

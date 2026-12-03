@@ -1,14 +1,14 @@
 /**
- * The part of `docs check` that holds the corpus to Open Knowledge Format 0.3 (goals/documents-graph, step 3): every
- * document of `docs/`, `goals/`, `explorations/` and the root `decisions/`, each folder a bundle, read once by the
- * `Corpus` service. It replaced the OKF skill's Bash validator for 0.2, which is no longer run.
+ * The part of `docs check` that holds the corpus to Open Knowledge Format 0.3: every document of the four folders the
+ * `Corpus` service reads, the root `decisions/` among them, each folder a bundle, read once. It replaced the OKF
+ * skill's Bash validator for 0.2, which is no longer run.
  *
- * What it holds is what OKF 0.3 calls a conformant bundle (§11.1), read strictly, and the two things Benjamin decided
- * beyond it (explorations/knowledge-format/decisions/2026-12-03-the-bundles-move-to-okf-0-3-with-plain-key-names.md):
+ * What it holds is what OKF 0.3 calls a conformant bundle (§11.1), read strictly, and the two rules the knowledge
+ * format exploration decided beyond it, that the frontmatter is YAML and every document has a type:
  *
  * - **Every document names its `type`.** OKF lets a file with no frontmatter or no `type` pass as "not a concept"
  *   (§3.2); here each is refused, with the file and the line. The frontmatter itself is a YAML mapping, fenced by lines
- *   that are exactly `---` (§4): the corpus part (`Corpus.check.ts`) refuses a block that is not, before this part runs.
+ *   that are exactly `---` (§4): the corpus part (`corpusCheck`) refuses a block that is not, before this part runs.
  * - **A reserved file is held to the format's rule for it** (§3.1, §8, §9), at any level: an `index.md` has a section
  *   under a heading, and no frontmatter unless it is its bundle's root, where it may hold `okf_version` (which is
  *   then "0.3", the version the bundles are held to), `title`, `description`, `license` and keys of our own, never a
@@ -16,10 +16,10 @@
  *   `YYYY-MM-DD`, newest first.
  *
  * What OKF leaves to its readers is not refused (§11.2): an unknown `type`, an unknown key, a `status` outside the
- * format's three (Benjamin: our statuses stay, explorations/knowledge-format/decisions/2026-12-03-our-statuses-stay-as-
- * they-are.md), the shape of `tags`, `generated`, `verified`, `sources` and the rest, and a broken link (the corpus part
- * refuses one, as our own rule). A bundle whose root has no `index.md` declaring `okf_version` is printed as a note:
- * the format asks it (a SHOULD, §8.1) and refuses nothing for it. The schema of each type is step 4's.
+ * format's three (the goals' and explorations' own statuses stay as they are), the shape of `tags`, `generated`,
+ * `verified`, `sources` and the rest, and a broken link (the corpus part refuses one, as our own rule). A bundle whose
+ * root has no `index.md` declaring `okf_version` is printed as a note: the format asks it (a SHOULD, §8.1) and refuses
+ * nothing for it. A schema for each type is not held here.
  *
  * @packageDocumentation
  */
@@ -98,7 +98,22 @@ export type ConceptKey = typeof ConceptKey.Type
 
 /** The encoded value of `ConceptKey`, written out. */
 export declare namespace ConceptKey {
-  export type Encoded = ConceptKey
+  export type Encoded =
+    | "type"
+    | "resource"
+    | "tags"
+    | "sources"
+    | "usage_window"
+    | "generated"
+    | "verified"
+    | "status"
+    | "superseded_by"
+    | "stale_after"
+    | "runtime"
+    | "parameters"
+    | "computation"
+    | "executor"
+    | "attester"
 }
 
 /**
@@ -311,7 +326,7 @@ export declare namespace OkfFinding {
   export namespace Undeclared {
     export interface Encoded {
       readonly _tag: "Undeclared"
-      readonly folders: readonly [CorpusFolder.Encoded, ...Array<CorpusFolder.Encoded>]
+      readonly folders: readonly [CorpusFolder.Encoded, ...ReadonlyArray<CorpusFolder.Encoded>]
     }
   }
   export type Held = Extract<OkfFinding, { readonly _tag: "Held" }>
@@ -339,7 +354,7 @@ export declare namespace OkfFinding {
 
 const fail = (text: string): Line => err(`docs:check FAIL  ${text}`)
 
-/** Where a refusal's rule is written: the step that holds it, and the section of the format. */
+/** Where a refusal's rule is written: the section of the format, and the plan that holds it. */
 const cite = (section: string): string => `(OKF 0.3, ${section}; goals/documents-graph, step 3)`
 
 /** Names in a sentence: `a`, `a and b`, `a, b and c`. */
@@ -500,18 +515,40 @@ const rootIndexFindings = (input: {
   ])
 }
 
-/** The refusals of a `log.md`'s dates: each level-two heading a day, the newest first. */
+/**
+ * The refusals of a `log.md`'s dates: each level-two heading a day, the newest first, each compared with the last day
+ * before it, past any heading that is no day. Two groups of one day are refused too: the format groups the entries by
+ * day (§9), which this check reads as one group a day.
+ */
 const logFindings = (document: Document): ReadonlyArray<OkfFinding> => {
   const file = document.path
   const dated = A.filter(document.headings, (heading) => heading.level === 2)
-  return A.flatMap(dated, (heading, index): ReadonlyArray<OkfFinding> => {
-    const date = S.decodeOption(CalendarDay)(heading.text)
-    if (O.isNone(date)) return [OkfFinding.cases.LogDate.make({ file, line: heading.line, heading: heading.text })]
-    const previous = O.flatMap(A.get(dated, index - 1), (before) => S.decodeOption(CalendarDay)(before.text))
-    return O.isSome(previous) && previous.value <= date.value
-      ? [OkfFinding.cases.LogOrder.make({ file, line: heading.line, date: date.value, previous: previous.value })]
-      : []
-  })
+  const walked = A.reduce(
+    dated,
+    { refused: A.empty<OkfFinding>(), last: O.none<CalendarDay>() },
+    ({ refused, last }, heading) =>
+      O.match(S.decodeOption(CalendarDay)(heading.text), {
+        onNone: () => ({
+          refused: A.append(
+            refused,
+            OkfFinding.cases.LogDate.make({ file, line: heading.line, heading: heading.text })
+          ),
+          last
+        }),
+        onSome: (date) => ({
+          refused: O.match(
+            O.filter(last, (previous) => previous <= date),
+            {
+              onNone: () => refused,
+              onSome: (previous) =>
+                A.append(refused, OkfFinding.cases.LogOrder.make({ file, line: heading.line, date, previous }))
+            }
+          ),
+          last: O.some(date)
+        })
+      })
+  )
+  return walked.refused
 }
 
 /** A reserved file's frontmatter refused: any block at all, in a file that may have none. */

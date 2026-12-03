@@ -206,9 +206,9 @@ export declare namespace WrittenLink {
 }
 
 /**
- * A heading as a body writes it, outside code: an ATX heading (`#` to `######`), its level, its words with any closing
- * run of `#` taken off, and the line it is on. OKF 0.3 reads a reserved file by its headings: an `index.md` has a
- * section under one, a `log.md` a date for each (goals/documents-graph, step 3).
+ * A heading as a body writes it, outside code and outside a quote: an ATX heading (`#` to `######`) or a setext one
+ * (words underlined with `=` or `-`), its level, its words with any closing run of `#` taken off, and the line it starts
+ * on. OKF 0.3 reads a reserved file by its headings: an `index.md` has a section under one, a `log.md` a date for each.
  *
  * @category schemas
  */

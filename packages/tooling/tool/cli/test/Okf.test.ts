@@ -1,10 +1,9 @@
 /**
- * The corpus held to Open Knowledge Format 0.3 by `docs check` (goals/documents-graph, step 3): a fixture tree for
- * each refusal, each built so the check would pass it if the rule were missing (the rest of the tree holds), and one
- * for what must pass: a reserved index.md with no frontmatter, a bundle's root index.md declaring "0.3" with a key of
- * our own, an unknown type, an unknown key, a status outside OKF's three, a scalar `tags`, a log.md whose days run
- * newest first, and a link to nothing (step 2's refusal, the corpus part's, not this one's). The sentences themselves
- * are `Findings.test.ts`'s.
+ * The corpus held to Open Knowledge Format 0.3 by `okfCheck`: a fixture tree for each refusal, each built so the check
+ * would pass it if the rule were missing (the rest of the tree holds), and one for what must pass: a reserved index.md
+ * with no frontmatter, a bundle's root index.md declaring "0.3" with a key of our own, an unknown type, an unknown key,
+ * a status outside OKF's three, a scalar `tags`, a log.md whose days run newest first, and a link to nothing (the
+ * corpus part's refusal, not this one's). The sentences themselves are tested beside the other findings'.
  *
  * @packageDocumentation
  */
@@ -163,6 +162,71 @@ describe("docs check, OKF 0.3", () => {
       })
       expect(report.failed).toBe(true)
       expect(refusedAt(report)).toEqual(["docs/log.md:5", "docs/log.md:7", "docs/log.md:9", "docs/log.md:11"])
+    })
+  )
+
+  it.effect(
+    "compares each day of a log.md with the last day before it, past a heading that is no day",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* checked({
+        ...whole,
+        "docs/log.md": "# Log\n\n## 2026-05-01\n\n## Notes\n\n## 2026-06-01\n"
+      })
+      expect(report.failed).toBe(true)
+      expect(refusedAt(report)).toEqual(["docs/log.md:5", "docs/log.md:7"])
+    })
+  )
+
+  it.effect(
+    "reads a setext heading as a heading, in an index.md and a log.md",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const passing = yield* checked({
+        ...whole,
+        "docs/sub/index.md": "Standards\n=========\n\n* [A](../a.md) - a page\n",
+        "goals/g/log.md": "Log\n===\n\n2026-12-03\n----------\n\n* a change\n\n2026-12-01\n----------\n"
+      })
+      expect(passing.failed).toBe(false)
+      const refused = yield* checked({
+        ...whole,
+        "goals/g/log.md": "Log\n===\n\n2026-12-01\n----------\n\n2026-12-03\n---\n\nMay\n--\n"
+      })
+      expect(refusedAt(refused)).toEqual(["goals/g/log.md:7", "goals/g/log.md:10"])
+    })
+  )
+
+  it.effect(
+    "reads a heading inside a block quote as the quote's, not as the index.md's section",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* checked({ ...whole, "docs/sub/index.md": "> # Quoted\n\nText only.\n" })
+      expect(report.failed).toBe(true)
+      expect(refusedAt(report)).toEqual(["docs/sub/index.md"])
+    })
+  )
+
+  it.effect(
+    "takes a null okf_version or title on a root index.md as absent: no refusal, and the bundle is noted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* checked({
+        ...whole,
+        "docs/index.md": "---\nokf_version:\ntitle:\n---\n\n# Pages\n",
+        "goals/index.md": "---\ntitle: Goals\n---\n\n# Goals\n"
+      })
+      expect(report.failed).toBe(false)
+      expect(A.headNonEmpty(Str.split("\n")(A.join(printed(report), "\n")))).toBe(
+        "out: docs:check  note: docs/ and goals/ have no index.md at the root declaring okf_version, which OKF 0.3 asks of each bundle (a SHOULD, §8.1); not refused"
+      )
+    })
+  )
+
+  it.effect(
+    "still notes the bundles that declare no version when it refuses a document",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* checked({ ...whole, "decisions/index.md": "# Decisions\n", "docs/plain.md": "# Plain\n" })
+      expect(report.failed).toBe(true)
+      expect(refusedAt(report)).toEqual(["docs/plain.md:1"])
+      expect(A.lastNonEmpty(Str.split("\n")(A.join(printed(report), "\n")))).toBe(
+        "out: docs:check  note: decisions/ has no index.md at the root declaring okf_version, which OKF 0.3 asks of each bundle (a SHOULD, §8.1); not refused"
+      )
     })
   )
 
