@@ -1,0 +1,15 @@
+---
+type: Decision
+title: "a law keeps drizzle out of contract, domain, kernel and web"
+date: 2026-12-03
+state: answered
+---
+
+Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md). The boundaries law checks only that a third-party import is declared. He was asked by dialog, with the recommended option
+first, and chose it.
+
+- Question: should a law keep `drizzle-orm` out of contract, domain, kernel and web packages?
+- Answer: "Yes, a law (Recommended)". `bun run check` refuses `drizzle-orm` or `drizzle-kit` anywhere but `@beep/d1`, `@beep/better-auth`, the hosts, the app's server and CLI, and `drizzle.config.ts`. It starts at zero.
+- Rationale: one table import in a contract would ship sqlite-core to the browser. Rejected: "no law; review holds it".
+- Lands with: [goals/drizzle](../../../goals/drizzle/PLAN.md).
+- Reverse: drop the law's row.

@@ -1,19 +1,20 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-449ba5c.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3858
 Why: When a decision's `keyOf` builds an instance's id from two fields (`${cmd.importId}/${cmd.row}`), the prover
   replays the solver's answer under an empty id, on a stream the real `keyOf` never reads. A rule the decision
-  breaks then comes back "not proved", with no state to look at. With this it comes back "violated", with the state,
-  the command and the events.
+  breaks then comes back "not proved", with no state to look at, and one it keeps comes back "read wrongly", since
+  the real code checked on the empty id does something else. With this the first comes back "violated", with the
+  state, the command and the events, and the second "proved".
 Remove-when: The library reads a computed id back with the inputs. `bun run beep patches prove` then says this
   patch's test passes without it.
 Test: test/alchemy-domain/01-computed-instance-id/ComputedInstanceId.test.ts
 
 diff --git a/lib/Prove/internal/Check.js b/lib/Prove/internal/Check.js
-index 1d6f089..0354fea 100644
+index a18a63c..e73e7f7 100644
 --- a/lib/Prove/internal/Check.js
 +++ b/lib/Prove/internal/Check.js
-@@ -340,9 +340,9 @@ export const agree = Effect.fn(function* (solver, aggregate, run, inputs, read)
+@@ -552,9 +552,9 @@ const inOrder = (run, build) => Effect.gen(function* () {
   */
  export const check = (solver, aggregate, kept, run, inputs, condition) => judged(solver, run, condition, (model) => replay(aggregate, kept, run, inputs, model));
  /** Whether `condition` can be false on a path: a counterexample counts only when `replay` confirms it. */
@@ -25,7 +26,17 @@ index 1d6f089..0354fea 100644
          ? Effect.succeed({ _tag: "Proved" })
          : answer._tag === "Unknown"
              ? Effect.succeed({ _tag: "Unknown", reason: answer.reason })
-@@ -484,5 +484,12 @@ const ranStreams = (ran, step, streams) => ran._tag === "Accepted"
+@@ -722,6 +722,9 @@ aggregates, run, step) {
+         ? (read.parts.find((part) => part.slot === index)?.state ?? step.slots[index].state)
+         : step.slots[index].state;
+     const outputs = new Map();
++    // An id `keyOf` computes is a term of its own: read it back too, so the real run reads the instances the prover read.
++    for (const slot of step.slots)
++        computed(slot.id, outputs, run.lists);
+     if (read._tag === "Rejected")
+         computed(read.rejection, outputs, run.lists);
+     if (read._tag === "Changed") {
+@@ -827,5 +830,12 @@ aggregates, run, step) {
   * A counterexample counts only when the real `decide` and `evolve`, run on
   * it, break it too.
   */
@@ -41,10 +52,10 @@ index 1d6f089..0354fea 100644
  //# sourceMappingURL=Check.js.map
 \ No newline at end of file
 diff --git a/src/Prove/internal/Check.ts b/src/Prove/internal/Check.ts
-index 322992f..680af81 100644
+index a54d4bf..4e97321 100644
 --- a/src/Prove/internal/Check.ts
 +++ b/src/Prove/internal/Check.ts
-@@ -514,10 +514,12 @@ const judged = (
+@@ -755,10 +755,12 @@ const judged = (
    run: Run,
    condition: string,
    replay: (model: Model) => Effect.Effect<Verdict, Verdict>,
@@ -58,7 +69,16 @@ index 322992f..680af81 100644
          Effect.flatMap((answer): Effect.Effect<Verdict> =>
            answer._tag === "Unsat"
              ? Effect.succeed({ _tag: "Proved" })
-@@ -748,7 +750,16 @@ export const checkDecision = (
+@@ -1043,6 +1045,8 @@ export const agreeDecision = Effect.fn(function* (
+       ? (read.parts.find((part) => part.slot === index)?.state ?? step.slots[index]!.state)
+       : step.slots[index]!.state;
+   const outputs = new Map<string, Smt.Term>();
++  // An id `keyOf` computes is a term of its own: read it back too, so the real run reads the instances the prover read.
++  for (const slot of step.slots) computed(slot.id, outputs, run.lists);
+   if (read._tag === "Rejected") computed(read.rejection, outputs, run.lists);
+   if (read._tag === "Changed") {
+     for (const part of read.parts) computed(part.state, outputs, run.lists);
+@@ -1176,7 +1180,16 @@ export const checkDecision = (
    run: Run,
    step: DecisionStep,
    condition: string,

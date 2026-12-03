@@ -1,19 +1,20 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-449ba5c.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3858
 Why: When a decision's `keyOf` builds an instance's id from two fields (`${cmd.importId}/${cmd.row}`), the prover
   replays the solver's answer under an empty id, on a stream the real `keyOf` never reads. A rule the decision
-  breaks then comes back "not proved", with no state to look at. With this it comes back "violated", with the state,
-  the command and the events.
+  breaks then comes back "not proved", with no state to look at, and one it keeps comes back "read wrongly", since
+  the real code checked on the empty id does something else. With this the first comes back "violated", with the
+  state, the command and the events, and the second "proved".
 Remove-when: The library reads a computed id back with the inputs. `bun run beep patches prove` then says this
   patch's test passes without it.
 Test: test/alchemy-domain/01-computed-instance-id/ComputedInstanceId.test.ts
 
 diff --git a/lib/Prove/internal/Check.js b/lib/Prove/internal/Check.js
-index 1d6f089..0354fea 100644
+index a18a63c..e73e7f7 100644
 --- a/lib/Prove/internal/Check.js
 +++ b/lib/Prove/internal/Check.js
-@@ -340,9 +340,9 @@ export const agree = Effect.fn(function* (solver, aggregate, run, inputs, read)
+@@ -552,9 +552,9 @@ const inOrder = (run, build) => Effect.gen(function* () {
   */
  export const check = (solver, aggregate, kept, run, inputs, condition) => judged(solver, run, condition, (model) => replay(aggregate, kept, run, inputs, model));
  /** Whether `condition` can be false on a path: a counterexample counts only when `replay` confirms it. */
@@ -25,7 +26,17 @@ index 1d6f089..0354fea 100644
          ? Effect.succeed({ _tag: "Proved" })
          : answer._tag === "Unknown"
              ? Effect.succeed({ _tag: "Unknown", reason: answer.reason })
-@@ -484,5 +484,12 @@ const ranStreams = (ran, step, streams) => ran._tag === "Accepted"
+@@ -722,6 +722,9 @@ aggregates, run, step) {
+         ? (read.parts.find((part) => part.slot === index)?.state ?? step.slots[index].state)
+         : step.slots[index].state;
+     const outputs = new Map();
++    // An id `keyOf` computes is a term of its own: read it back too, so the real run reads the instances the prover read.
++    for (const slot of step.slots)
++        computed(slot.id, outputs, run.lists);
+     if (read._tag === "Rejected")
+         computed(read.rejection, outputs, run.lists);
+     if (read._tag === "Changed") {
+@@ -827,5 +830,12 @@ aggregates, run, step) {
   * A counterexample counts only when the real `decide` and `evolve`, run on
   * it, break it too.
   */
@@ -41,10 +52,10 @@ index 1d6f089..0354fea 100644
  //# sourceMappingURL=Check.js.map
 \ No newline at end of file
 diff --git a/src/Prove/internal/Check.ts b/src/Prove/internal/Check.ts
-index 322992f..680af81 100644
+index a54d4bf..4e97321 100644
 --- a/src/Prove/internal/Check.ts
 +++ b/src/Prove/internal/Check.ts
-@@ -514,10 +514,12 @@ const judged = (
+@@ -755,10 +755,12 @@ const judged = (
    run: Run,
    condition: string,
    replay: (model: Model) => Effect.Effect<Verdict, Verdict>,
@@ -58,7 +69,16 @@ index 322992f..680af81 100644
          Effect.flatMap((answer): Effect.Effect<Verdict> =>
            answer._tag === "Unsat"
              ? Effect.succeed({ _tag: "Proved" })
-@@ -748,7 +750,16 @@ export const checkDecision = (
+@@ -1043,6 +1045,8 @@ export const agreeDecision = Effect.fn(function* (
+       ? (read.parts.find((part) => part.slot === index)?.state ?? step.slots[index]!.state)
+       : step.slots[index]!.state;
+   const outputs = new Map<string, Smt.Term>();
++  // An id `keyOf` computes is a term of its own: read it back too, so the real run reads the instances the prover read.
++  for (const slot of step.slots) computed(slot.id, outputs, run.lists);
+   if (read._tag === "Rejected") computed(read.rejection, outputs, run.lists);
+   if (read._tag === "Changed") {
+     for (const part of read.parts) computed(part.state, outputs, run.lists);
+@@ -1176,7 +1180,16 @@ export const checkDecision = (
    run: Run,
    step: DecisionStep,
    condition: string,
@@ -79,7 +99,7 @@ index 322992f..680af81 100644
    );
 +};
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-449ba5c.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3862
 Why: The prover reads `X.make(...)` of an event or a rejection, `constTrue` and `constFalse`, and a tagged union's
   `guards`, `isAnyOf`, `match` and `matchOrElse` itself, but not `Schema.is`: a `decide` or an `evolve` that asks
@@ -95,14 +115,15 @@ Remove-when: The library's prover reads `Schema.is` and answers a guard exactly 
 Test: test/alchemy-domain/03-a-schemas-own-guards/SchemaGuards.test.ts
 
 diff --git a/lib/Prove/internal/Library.js b/lib/Prove/internal/Library.js
-index f12a503..440751f 100644
+index e2cc63d..b701ee1 100644
 --- a/lib/Prove/internal/Library.js
 +++ b/lib/Prove/internal/Library.js
-@@ -502,6 +502,14 @@ export const make = (host) => {
-         ...matchModels,
-         "effect/pipe:": piped,
-         "effect/Function:pipe": piped,
-+        // `Schema.is(schema)`: a function of a value, which says whether the schema allows it.
+@@ -1544,6 +1544,15 @@ export const make = (host) => {
+         ...rationals.models,
+         ...folds.models,
+         ...Schemas.make(kit).models,
++        // `Schema.is(schema)`: a function of a value, which says whether the schema allows it. Written after the
++        // library's own schema models, so this one, which also reads a domain class by its name, is the one used.
 +        "effect/Schema:is": ([schema], site) => {
 +            const made = schema && Known.real(schema);
 +            if (!schema || !made)
@@ -110,10 +131,10 @@ index f12a503..440751f 100644
 +            const name = `Schema.is(${nameOf(schema)})`;
 +            return Effect.succeed(native("Schema.is", ([value], at) => value ? isOf(made.value, name, value, at) : wrongArguments(at, "Schema.is")));
 +        },
-         "effect/Option:some": ([value]) => Effect.succeed(Value.some(value ?? Value.undef)),
-         "effect/Option:none": () => Effect.succeed(Value.none),
-         "effect/Option:fromNullishOr": fromNullable(["Null", "Undef"]),
-@@ -969,6 +977,44 @@ export const make = (host) => {
+     };
+     /** Classes of the library other than `effect/Data`'s, each with what a class that extends it is. */
+     const extending = new WeakMap();
+@@ -1747,6 +1756,44 @@ export const make = (host) => {
              return unseen();
          }
      };
@@ -158,7 +179,7 @@ index f12a503..440751f 100644
      /**
       * `Status.guards`, `Status.isAnyOf`, `Status.match` and `Status.matchOrElse`
       * of a tagged union: each reads the value's tag, and a guard also asks that
-@@ -980,11 +1026,19 @@ export const make = (host) => {
+@@ -1758,11 +1805,19 @@ export const make = (host) => {
              return undefined;
          const seen = (value) => value !== undefined && value._tag !== "Opaque" && value._tag !== "Applied";
          /** Whether the value's tag is the one named, known or as a formula. */
@@ -183,7 +204,7 @@ index f12a503..440751f 100644
          /** The case's handler, called with the value: the first case whose tag the value has. */
          const matching = (value, cases, orElse, what, site) => Effect.gen(function* () {
              if (!seen(value) || cases?._tag !== "Obj")
-@@ -1004,18 +1058,17 @@ export const make = (host) => {
+@@ -1782,18 +1837,17 @@ export const make = (host) => {
              case "guards":
                  return Value.obj(Object.fromEntries(Object.entries(union.cases).map(([tag, member]) => [
                      tag,
@@ -206,9 +227,9 @@ index f12a503..440751f 100644
 -                        ? wrongArguments(site, `${name}.isAnyOf`)
 +                        ? Effect.fail(Value.notTranslated(site, `${name}.isAnyOf is given cases the prover cannot see`))
                          : Effect.succeed(native(`${name}.isAnyOf`, ([value], at) => seen(value)
-                             ? Effect.forEach(names, (tag) => tagged(value, tag, at)).pipe(Effect.map((parts) => Compare.fromTruth(Compare.any(parts) ?? false)))
-                             : wrongArguments(at, `${name}.isAnyOf`)));
-@@ -1095,6 +1148,10 @@ export const make = (host) => {
+                             ? Effect.forEach(names, (tag) => tagged(value, tag, at)).pipe(
+                             // Each part is known, true, false or a formula: so is any of them.
+@@ -1897,6 +1951,10 @@ export const make = (host) => {
          },
      };
  };
@@ -220,13 +241,13 @@ index f12a503..440751f 100644
  const CHUNK = new Set([
      "append",
 diff --git a/lib/Prove/internal/Symbolic.d.ts b/lib/Prove/internal/Symbolic.d.ts
-index 953f383..351a540 100644
+index 00b8a4e..f49a804 100644
 --- a/lib/Prove/internal/Symbolic.d.ts
 +++ b/lib/Prove/internal/Symbolic.d.ts
-@@ -94,6 +94,17 @@ export declare const assumeFits: (value: V, ast: SchemaAST.AST, run: Run) => boo
-  * a schema, the formula is `true`.
+@@ -93,6 +93,17 @@ export declare const fits: (value: V, ast: SchemaAST.AST, run?: Run) => string;
+  * of the fields it is made from, and a schema's `make` of its value.
   */
- export declare const fits: (value: V, ast: SchemaAST.AST, run?: Run) => string;
+ export declare const fitAll: (values: ReadonlyArray<readonly [value: V | undefined, ast: SchemaAST.AST]>, run: Run) => string;
 +/**
 + * Whether a value is one a schema allows, exactly: what `Schema.is` answers,
 + * and so what a tagged union's guard answers of its case. `"true"` or
@@ -238,16 +259,16 @@ index 953f383..351a540 100644
 + * an input the schema made adds no condition.
 + */
 +export declare const decides: (value: V, ast: SchemaAST.AST, run?: Run) => string | undefined;
- /** A reason a counterexample's input cannot be built as a real value. */
- export interface Unbuildable {
-     readonly _tag: "Unbuildable";
+ /**
+  * Whether `fits` says exactly which values a schema allows: every part of it
+  * is one the prover reads, so a value fits when the formula holds and only then.
 diff --git a/lib/Prove/internal/Symbolic.js b/lib/Prove/internal/Symbolic.js
-index a71056e..a372980 100644
+index baad74e..330c3ec 100644
 --- a/lib/Prove/internal/Symbolic.js
 +++ b/lib/Prove/internal/Symbolic.js
-@@ -790,6 +790,235 @@ export const fits = (value, ast, run) => {
-             return "true";
-     }
+@@ -800,6 +800,235 @@ export const partsOf = (ast) => {
+     const held = ast._tag === "Declaration" && isOption(ast) ? ast.typeParameters[0] : undefined;
+     return held ? { _tag: "Option", value: held } : { _tag: "Other" };
  };
 +/** Every part holds: `"false"` when one is known not to, `undefined` when one is not known and none is false. */
 +const allKnown = (parts) =>
@@ -482,14 +503,15 @@ index a71056e..a372980 100644
  const fallback = (sort) => sort === "String" ? "" : sort === "Bool" ? false : 0;
  /**
 diff --git a/src/Prove/internal/Library.ts b/src/Prove/internal/Library.ts
-index ccb2056..f6568c4 100644
+index 660eceb..62b5230 100644
 --- a/src/Prove/internal/Library.ts
 +++ b/src/Prove/internal/Library.ts
-@@ -752,6 +752,17 @@ export const make = (host: Host) => {
-     ...matchModels,
-     "effect/pipe:": piped,
-     "effect/Function:pipe": piped,
-+    // `Schema.is(schema)`: a function of a value, which says whether the schema allows it.
+@@ -2359,6 +2359,18 @@ export const make = (host: Host) => {
+     ...rationals.models,
+     ...folds.models,
+     ...Schemas.make(kit).models,
++    // `Schema.is(schema)`: a function of a value, which says whether the schema allows it. Written after the
++    // library's own schema models, so this one, which also reads a domain class by its name, is the one used.
 +    "effect/Schema:is": ([schema], site) => {
 +      const made = schema && Known.real(schema);
 +      if (!schema || !made) return wrongArguments(site, "Schema.is");
@@ -500,10 +522,10 @@ index ccb2056..f6568c4 100644
 +        ),
 +      );
 +    },
-     "effect/Option:some": ([value]) => Effect.succeed(Value.some(value ?? Value.undef)),
-     "effect/Option:none": () => Effect.succeed(Value.none),
-     "effect/Option:fromNullishOr": fromNullable(["Null", "Undef"]),
-@@ -1446,6 +1457,53 @@ export const make = (host: Host) => {
+   };
+   /** Classes of the library other than `effect/Data`'s, each with what a class that extends it is. */
+   const extending = new WeakMap<object, (name: string) => V>();
+@@ -2605,6 +2617,53 @@ export const make = (host: Host) => {
      }
    };
  
@@ -557,7 +579,7 @@ index ccb2056..f6568c4 100644
    /**
     * `Status.guards`, `Status.isAnyOf`, `Status.match` and `Status.matchOrElse`
     * of a tagged union: each reads the value's tag, and a guard also asks that
-@@ -1457,12 +1515,20 @@ export const make = (host: Host) => {
+@@ -2616,12 +2675,20 @@ export const make = (host: Host) => {
      const seen = (value: V | undefined): value is V =>
        value !== undefined && value._tag !== "Opaque" && value._tag !== "Applied";
      /** Whether the value's tag is the one named, known or as a formula. */
@@ -584,7 +606,7 @@ index ccb2056..f6568c4 100644
      /** The case's handler, called with the value: the first case whose tag the value has. */
      const matching = (
        value: V | undefined,
-@@ -1489,12 +1555,12 @@ export const make = (host: Host) => {
+@@ -2648,12 +2715,12 @@ export const make = (host: Host) => {
            Object.fromEntries(
              Object.entries(union.cases).map(([tag, member]) => [
                tag,
@@ -603,7 +625,7 @@ index ccb2056..f6568c4 100644
              ]),
            ),
          );
-@@ -1502,7 +1568,7 @@ export const make = (host: Host) => {
+@@ -2661,7 +2728,7 @@ export const make = (host: Host) => {
          return native(`${name}.isAnyOf`, ([tags], site) => {
            const names = Kit.tagsOf(tags);
            return names === undefined
@@ -612,7 +634,7 @@ index ccb2056..f6568c4 100644
              : Effect.succeed(
                  native(`${name}.isAnyOf`, ([value], at) =>
                    seen(value)
-@@ -1614,6 +1680,12 @@ export const make = (host: Host) => {
+@@ -2790,6 +2857,12 @@ export const make = (host: Host) => {
    };
  };
  
@@ -626,11 +648,11 @@ index ccb2056..f6568c4 100644
  const CHUNK: ReadonlySet<string> = new Set([
    "append",
 diff --git a/src/Prove/internal/Symbolic.ts b/src/Prove/internal/Symbolic.ts
-index 6f78f0b..50fbb3c 100644
+index f0fa77c..8da1040 100644
 --- a/src/Prove/internal/Symbolic.ts
 +++ b/src/Prove/internal/Symbolic.ts
-@@ -888,6 +888,239 @@ export const fits = (value: V, ast: SchemaAST.AST, run?: Run): string => {
-   }
+@@ -913,6 +913,239 @@ export const partsOf = (
+   return held ? { _tag: "Option", value: held } : { _tag: "Other" };
  };
  
 +/** Every part holds: `"false"` when one is known not to, `undefined` when one is not known and none is false. */
@@ -870,7 +892,7 @@ index 6f78f0b..50fbb3c 100644
  export interface Unbuildable {
    readonly _tag: "Unbuildable";
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-449ba5c.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3859
 Why: A lock keeps each rule as the text written at its place in the aggregate, the decision or the model. For a
   rule listed by name (`transitions: { ARule }`, `ARule: Rules.ARule`) that text is the name. A transition moved to
@@ -1052,7 +1074,7 @@ index 98d616c..8b8b20f 100644
        }
      }
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-449ba5c.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3861
 Why: The prover reads `State.make({...})` of a struct as the fields written and nothing more, where the library's
   `make` adds each field left out that has a constructor default (`Schema.withConstructorDefault`, and the tag of
@@ -1065,17 +1087,10 @@ Remove-when: The library's prover reads a struct's constructor defaults. `bun ru
 Test: test/alchemy-domain/05-a-structs-defaults/StructDefaults.test.ts
 
 diff --git a/lib/Prove/internal/Interpreter.js b/lib/Prove/internal/Interpreter.js
-index 9403f20..215ad72 100644
+index f730224..0179725 100644
 --- a/lib/Prove/internal/Interpreter.js
 +++ b/lib/Prove/internal/Interpreter.js
-@@ -1,5 +1,6 @@
- import * as Data from "effect/Data";
- import * as Effect from "effect/Effect";
-+import * as Exit from "effect/Exit";
- import * as Option from "effect/Option";
- import * as Brands from "./Brands.js";
- import * as Compare from "./Compare.js";
-@@ -71,6 +72,40 @@ const fromHost = (value, name) => typeof value === "number"
+@@ -77,6 +77,40 @@ export const fromHost = (value, name) => typeof value === "number"
                      : value === undefined
                          ? Value.undef
                          : { _tag: "Host", value, name };
@@ -1116,41 +1131,26 @@ index 9403f20..215ad72 100644
  const child = (parent) => ({ variables: new Map(), parent });
  /** A value the prover knows, as the text JavaScript makes of it in a string. */
  const shown = (v) => v._tag === "Null"
-@@ -812,9 +847,17 @@ export const make = (loader, run) => {
+@@ -1615,7 +1649,13 @@ export const make = (given, run) => {
                      return {
                          _tag: "Native",
                          name: `${value.name}.make`,
--                        call: ([made]) => made && Symbolic.assumeFits(made, ast, current.run)
--                            ? Effect.succeed(made)
--                            : Effect.fail(new Value.Infeasible()),
+-                        call: ([made = Value.undef]) => Effect.as(refuses([[made, ast]]), made),
 +                        // A field left to its constructor default is the default, as the real `make` gives it.
-+                        call: ([made], at) => {
-+                            if (!made)
-+                                return Effect.fail(new Value.Infeasible());
++                        call: ([made = Value.undef], at) => {
 +                            const filled = withDefaults(made, ast);
 +                            if ("unread" in filled)
 +                                return fail(at, `leaves ${filled.unread} of ${value.name}.make to a default the prover does not read`);
-+                            return Symbolic.assumeFits(filled.made, ast, current.run)
-+                                ? Effect.succeed(filled.made)
-+                                : Effect.fail(new Value.Infeasible());
++                            return Effect.as(refuses([[filled.made, ast]]), filled.made);
 +                        },
                      };
                  }
                  return (library.unionMember(value.value, key, value.name) ??
 diff --git a/src/Prove/internal/Interpreter.ts b/src/Prove/internal/Interpreter.ts
-index e4502fb..8e01f7d 100644
+index 8e221f4..0e6856b 100644
 --- a/src/Prove/internal/Interpreter.ts
 +++ b/src/Prove/internal/Interpreter.ts
-@@ -1,6 +1,8 @@
- import * as Data from "effect/Data";
- import * as Effect from "effect/Effect";
-+import * as Exit from "effect/Exit";
- import * as Option from "effect/Option";
-+import type * as SchemaAST from "effect/SchemaAST";
- import * as Brands from "./Brands.ts";
- import * as Compare from "./Compare.ts";
- import { fromTruth, isQuotient, same, textual, truth } from "./Compare.ts";
-@@ -100,6 +102,40 @@ const fromHost = (value: unknown, name: string): V =>
+@@ -107,6 +107,41 @@ export const fromHost = (value: unknown, name: string): V =>
                ? Value.undef
                : { _tag: "Host", value, name };
  
@@ -1188,35 +1188,27 @@ index e4502fb..8e01f7d 100644
 +  return { made: made.brand ? Value.obj(fields, made.brand) : Value.obj(fields) };
 +};
 +
++
  const child = (parent: Scope | undefined): Scope => ({ variables: new Map(), parent });
  
  export interface Interpreter {
-@@ -1009,10 +1045,19 @@ export const make = (loader: Loader, run: Run): Interpreter => {
+@@ -1982,7 +2017,13 @@ export const make = (given: Loader, run: Run): Interpreter => {
            return {
              _tag: "Native",
              name: `${value.name}.make`,
--            call: ([made]) =>
--              made && Symbolic.assumeFits(made, ast, current.run)
--                ? Effect.succeed(made)
--                : Effect.fail(new Value.Infeasible()),
+-            call: ([made = Value.undef]) => Effect.as(refuses([[made, ast]]), made),
 +            // A field left to its constructor default is the default, as the real `make` gives it.
-+            call: ([made], at) => {
-+              if (!made) return Effect.fail(new Value.Infeasible());
++            call: ([made = Value.undef], at) => {
 +              const filled = withDefaults(made, ast);
 +              if ("unread" in filled)
-+                return fail(
-+                  at,
-+                  `leaves ${filled.unread} of ${value.name}.make to a default the prover does not read`,
-+                );
-+              return Symbolic.assumeFits(filled.made, ast, current.run)
-+                ? Effect.succeed(filled.made)
-+                : Effect.fail(new Value.Infeasible());
++                return fail(at, `leaves ${filled.unread} of ${value.name}.make to a default the prover does not read`);
++              return Effect.as(refuses([[filled.made, ast]]), filled.made);
 +            },
            };
          }
          return (
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-449ba5c.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3860
 Why: Verify runs each sequence its search found as a `Story`, and a `Story` starts its clock at a time of its own
   (2026-01-01 at this pin). The search gives the commands of a short sequence one time, the solver's first (the
@@ -1274,3 +1266,104 @@ index 6052032..ff42e0f 100644
          made.push({ _tag: "Clock", at: head.now });
          clock = now;
        }
+Package: @alchemy.run/domain
+Applies-to: vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz
+Upstream: https://github.com/alchemy-run/alchemy/issues/4018
+Why: A command's receipt names its writes by the schema `Commit`, whose `sig` is `Schema.optional(Schema.String)`, so
+  its type is `sig?: string | undefined`. A read takes them back as `atLeast`, typed `AtLeast`, whose `sig` is
+  `sig?: string`. Where optional keys are exact (`exactOptionalPropertyTypes`, as this repository compiles), the one
+  is not the other, and every read handed a receipt's `commits`, or the receipt itself, is a type error (TS2375,
+  TS2322) for a call that works: each place that reads `sig` (`Api.ts`, `EffectUI.ts`, `Foldkit.ts`) asks
+  `sig === undefined` and leaves it out then. With this `AtLeast` says `sig?: string | undefined`, what the receipt
+  gives.
+Remove-when: The library types `AtLeast.sig` as its receipts give it, or gives `Commit` an exact `sig`
+  (`Schema.optionalKey`). `bun run beep patches prove` then says this patch's test passes without it.
+Test: test/alchemy-domain/07-a-receipts-commits-are-at-least/ReceiptsCommits.test.ts
+
+diff --git a/lib/Query.d.ts b/lib/Query.d.ts
+index e387f02..e358608 100644
+--- a/lib/Query.d.ts
++++ b/lib/Query.d.ts
+@@ -22,7 +22,7 @@ export interface AtLeast {
+      * The Api's signature of this write, when it signs receipts (`Domain.ReceiptKey`).
+      * A caller `validate` refuses waits only for writes with a valid signature.
+      */
+-    readonly sig?: string;
++    readonly sig?: string | undefined;
+ }
+ /** `atLeast` on the wire: one receipt, or several. @internal */
+ export declare const AtLeastJson: Schema.Union<readonly [Schema.Struct<{
+diff --git a/src/Query.ts b/src/Query.ts
+index d8cb83c..91aeb66 100644
+--- a/src/Query.ts
++++ b/src/Query.ts
+@@ -28,7 +28,7 @@ export interface AtLeast {
+    * The Api's signature of this write, when it signs receipts (`Domain.ReceiptKey`).
+    * A caller `validate` refuses waits only for writes with a valid signature.
+    */
+-  readonly sig?: string;
++  readonly sig?: string | undefined;
+ }
+ 
+ /** A receipt on the wire. */
+Package: @alchemy.run/domain
+Applies-to: vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz
+Upstream: https://github.com/alchemy-run/alchemy/issues/4019
+Why: `Verify.report` of a model proves each decision's rules inside its search, on an interpreter made without the
+  solver's `feasible`, so every test takes both sides there, as `Prove` never does. A schema's `make` in an `evolve`
+  (the import's `Open.make` in ImportStaged) then has a side where it refuses a value the command's schema already
+  ruled out, and `strict` reads that side as "evolve fails". A decision's row has no check of whether a stopped side
+  is reached, so the aggregate is not closed and every rule of it, and of the decisions that read it, is only
+  checked; the catalog's import, row and group rules lose their proofs, and take-back and reopen are never reached.
+  With this the search's proofs take a side only where some inputs reach it, as `Prove` does, and the search after
+  them takes both sides as before.
+Remove-when: The library's model search proves with `feasible`, or a decision's row asks whether a stopped side is
+  reached. `bun run beep patches prove` then says this patch's test passes without it.
+Test: test/alchemy-domain/08-a-model-proof-takes-only-reachable-sides/ModelProofReachableSides.test.ts
+
+diff --git a/lib/Explore/internal/ModelSearch.js b/lib/Explore/internal/ModelSearch.js
+index 7aaf3a2..5351b52 100644
+--- a/lib/Explore/internal/ModelSearch.js
++++ b/lib/Explore/internal/ModelSearch.js
+@@ -522,6 +522,10 @@ export const search = Effect.fn(function* (solver, interpreter, located, externa
+     const dead = [];
+     const kept = new Map();
+     const unkept = [];
++    // The proofs take a side of a test only where some inputs reach it, as `Prove` does: a schema's
++    // refusal no inputs reach is not a step that fails. The search after them takes both sides.
++    const unchecked = interpreter.current.feasible;
++    interpreter.current.feasible = Check.feasible(solver);
+     // A decision is one more command of each aggregate it reads: it has to keep their
+     // rules, and its own, from any states their schemas allow.
+     const decisionRows = new Map();
+@@ -625,6 +629,7 @@ export const search = Effect.fn(function* (solver, interpreter, located, externa
+                     touched.add(agg);
+         return row.verdict._tag === "Proved" && [...touched].every(settled) ? [row.name] : [];
+     }));
++    interpreter.current.feasible = unchecked;
+     const pass = Effect.fn(function* (skipped) {
+         const policies = located.policies.filter((policy) => !skipped.has(policy.name));
+         const sagas = located.sagas.filter((saga) => !skipped.has(saga.name));
+diff --git a/src/Explore/internal/ModelSearch.ts b/src/Explore/internal/ModelSearch.ts
+index 675d3a0..cc26f0a 100644
+--- a/src/Explore/internal/ModelSearch.ts
++++ b/src/Explore/internal/ModelSearch.ts
+@@ -1195,6 +1195,10 @@ export const search = Effect.fn(function* (
+   const dead: Array<string> = [];
+   const kept = new Map<string, ReadonlySet<string>>();
+   const unkept: Array<string> = [];
++  // The proofs take a side of a test only where some inputs reach it, as `Prove` does: a schema's
++  // refusal no inputs reach is not a step that fails. The search after them takes both sides.
++  const unchecked = interpreter.current.feasible;
++  interpreter.current.feasible = Check.feasible(solver);
+   // A decision is one more command of each aggregate it reads: it has to keep their
+   // rules, and its own, from any states their schemas allow.
+   const decisionRows = new Map<Decided, Induction.DecisionRow>();
+@@ -1319,6 +1323,7 @@ export const search = Effect.fn(function* (
+     }),
+   );
+ 
++  interpreter.current.feasible = unchecked;
+   const pass = Effect.fn(function* (skipped: ReadonlyMap<string, Skipped>) {
+     const policies = located.policies.filter((policy) => !skipped.has(policy.name));
+     const sagas = located.sagas.filter((saga) => !skipped.has(saga.name));

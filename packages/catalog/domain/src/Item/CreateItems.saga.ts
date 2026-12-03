@@ -116,7 +116,7 @@ export const CreateItemsLive = CreateItems.toLayer(
           row: PlannedReady | PlannedUpdate
         ): Effect.fn.Return<
           Sent,
-          S.SchemaError | Effect.Error<ReturnType<typeof items.send<CreateItem.Command>>>,
+          S.SchemaError | Domain.CommandIdReused | Effect.Error<ReturnType<typeof items.send<CreateItem.Command>>>,
           CurrentActor
         > {
           // The version the create gives the item, and the command's id: the take-back names it to remove the item.

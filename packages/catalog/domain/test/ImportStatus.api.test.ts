@@ -28,6 +28,7 @@ import type { RpcClientError } from "effect/rpc/RpcClientError"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import type { ClientOf, QueryError, Servable } from "@alchemy.run/domain/Api"
+import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import * as Read from "@alchemy.run/domain/Read"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -223,7 +224,8 @@ describe("ImportActs, read in process through Session", () => {
       | NotOpen
       | ConfirmedSince
       | MatchedSince
-      | RpcClientError,
+      | RpcClientError
+      | CommandIdReused,
       Scope.Scope
     > {
       const { clientsAs, draftsApplied, remove } = yield* hosted
@@ -284,7 +286,8 @@ describe("ImportActs, read in process through Session", () => {
       | MatchedSince
       | RpcClientError
       | NoSuchElementError
-      | StorageUnavailable,
+      | StorageUnavailable
+      | CommandIdReused,
       Scope.Scope
     > {
       const { clientsAs, asAna, draftsApplied, receipts, remove } = yield* stagedAndMatched
@@ -365,7 +368,7 @@ describe("ImportStatus, read in process through Session", () => {
     "a member reads the status and place the import's events imply, a viewer included",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | ConsistencyTimeout | NotOpen | ConfirmedSince | MatchedSince | StatusReadError,
+      AlreadyStaged | ConsistencyTimeout | NotOpen | ConfirmedSince | MatchedSince | StatusReadError | CommandIdReused,
       Scope.Scope
     > {
       const { clientsAs, asAna, receipts } = yield* stagedAndMatched
@@ -395,7 +398,8 @@ describe("ImportStatus, read in process through Session", () => {
       | NotWhatWasShown
       | ConfirmPlanExpired
       | CountsDoNotAddUp
-      | StatusReadError,
+      | StatusReadError
+      | CommandIdReused,
       Scope.Scope
     > {
       const { clientsAs, asAna, receipts } = yield* stagedAndMatched
@@ -456,7 +460,8 @@ describe("ImportStatus, read in process through Session", () => {
       | GroupedAfter
       | DecidedBeforeTheConfirm
       | StepTaken
-      | StatusReadError,
+      | StatusReadError
+      | CommandIdReused,
       Scope.Scope
     > {
       const { asAna, receipts } = yield* stagedAndMatched
@@ -537,7 +542,8 @@ describe("ImportStatus, read in process through Session", () => {
       | ConfirmedSince
       | MatchedSince
       | RpcClientError
-      | StorageUnavailable,
+      | StorageUnavailable
+      | CommandIdReused,
       Scope.Scope
     > {
       const { clientsAs } = yield* stagedAndMatched
@@ -567,7 +573,8 @@ describe("ImportStatus, read in process through Session", () => {
       | ConfirmedSince
       | MatchedSince
       | RpcClientError
-      | StorageUnavailable,
+      | StorageUnavailable
+      | CommandIdReused,
       Scope.Scope
     > {
       const { clientsAs, asAna, receipts } = yield* stagedAndMatched
@@ -607,7 +614,7 @@ describe("ImportStatus, read in process through Session", () => {
     "both history reads refuse another organization and a member removed after sign-in",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | NotOpen | ConfirmedSince | MatchedSince | QueryError<typeof MySteps>,
+      AlreadyStaged | NotOpen | ConfirmedSince | MatchedSince | QueryError<typeof MySteps> | CommandIdReused,
       Scope.Scope
     > {
       const { clientsAs, remove, receipts } = yield* stagedAndMatched
@@ -633,7 +640,7 @@ describe("ImportStatus, read in process through Session", () => {
     "a member removed while watching receives nothing more: the watch ends at the next change as for an import that does not exist",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | ConsistencyTimeout | NotOpen | ConfirmedSince | MatchedSince | StatusReadError,
+      AlreadyStaged | ConsistencyTimeout | NotOpen | ConfirmedSince | MatchedSince | StatusReadError | CommandIdReused,
       Scope.Scope
     > {
       const { clientsAs, remove, asAna, receipts } = yield* stagedAndMatched

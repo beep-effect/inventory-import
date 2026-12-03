@@ -83,7 +83,7 @@ import {
   loginOf,
   refusalsAsConfig,
   secretOf
-} from "./internal/Deployment.config.ts"
+} from "./internal/deployment.ts"
 
 /** Production's plan: the stage whose model key and sign-up list this stack writes. */
 const prod = ProductionPlan.make({})

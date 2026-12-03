@@ -23,7 +23,7 @@
       "name": "@inventory/app",
       "version": "0.6.1",
       "dependencies": {
-        "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+        "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
         "@base-ui/react": "catalog:",
         "@beep/better-auth": "workspace:*",
         "@beep/browser": "workspace:*",
@@ -59,7 +59,7 @@
         "@shadcn/react": "catalog:",
         "@tanstack/react-table": "catalog:",
         "@tanstack/react-virtual": "catalog:",
-        "alchemy": "2.0.0-beta.87-449ba5c",
+        "alchemy": "2.0.0-beta.88-3b8fa1b",
         "better-auth": "catalog:",
         "class-variance-authority": "catalog:",
         "cmdk": "catalog:",
@@ -80,8 +80,8 @@
         "vaul": "catalog:",
       },
       "devDependencies": {
-        "@alchemy.run/cloudflare": "2.0.0-beta.87-449ba5c",
-        "@alchemy.run/test": "2.0.0-beta.87",
+        "@alchemy.run/cloudflare": "2.0.0-beta.88-3b8fa1b",
+        "@alchemy.run/test": "2.0.0-beta.88",
         "@beep/infra": "workspace:*",
         "@beep/test-throw": "workspace:*",
         "@cloudflare/vite-plugin": "^1.70.2",
@@ -113,9 +113,9 @@
       "name": "@inventory/model-app",
       "version": "0.0.0",
       "dependencies": {
-        "@alchemy.run/better-auth": "2.0.0-beta.87-449ba5c",
-        "@alchemy.run/cloudflare": "2.0.0-beta.87-449ba5c",
-        "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+        "@alchemy.run/better-auth": "2.0.0-beta.88-3b8fa1b",
+        "@alchemy.run/cloudflare": "2.0.0-beta.88-3b8fa1b",
+        "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
         "@beep/better-auth": "workspace:*",
         "@beep/d1": "workspace:*",
         "@beep/observability": "workspace:*",
@@ -127,7 +127,7 @@
         "@inventory/catalog-host": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "@inventory/usage-domain": "workspace:*",
-        "alchemy": "2.0.0-beta.87-449ba5c",
+        "alchemy": "2.0.0-beta.88-3b8fa1b",
         "better-auth": "catalog:",
         "effect": "catalog:",
       },
@@ -243,14 +243,14 @@
       "name": "@inventory/catalog-domain",
       "version": "0.0.0",
       "dependencies": {
-        "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+        "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
         "@beep/csv": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/xlsx": "workspace:*",
         "@inventory/catalog-contract": "workspace:*",
         "@inventory/kernel": "workspace:*",
-        "alchemy": "2.0.0-beta.87-449ba5c",
+        "alchemy": "2.0.0-beta.88-3b8fa1b",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -303,7 +303,7 @@
         "sonner": "catalog:",
       },
       "devDependencies": {
-        "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+        "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
         "@beep/test-throw": "workspace:*",
         "@effect/vitest": "catalog:",
         "@tanstack/react-form": "1.33.6",
@@ -331,13 +331,13 @@
         "sonner": "catalog:",
       },
       "devDependencies": {
-        "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+        "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
         "@beep/test-throw": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "@types/react": "catalog:",
-        "alchemy": "2.0.0-beta.87-449ba5c",
+        "alchemy": "2.0.0-beta.88-3b8fa1b",
         "vitest": "catalog:",
       },
       "peerDependencies": {
@@ -624,15 +624,15 @@
       "name": "@beep/infra",
       "version": "0.0.0",
       "dependencies": {
-        "@alchemy.run/1password": "2.0.0-beta.87-449ba5c",
-        "@alchemy.run/cloudflare": "2.0.0-beta.87-449ba5c",
-        "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
-        "@alchemy.run/github": "2.0.0-beta.87-449ba5c",
+        "@alchemy.run/1password": "2.0.0-beta.88-3b8fa1b",
+        "@alchemy.run/cloudflare": "2.0.0-beta.88-3b8fa1b",
+        "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
+        "@alchemy.run/github": "2.0.0-beta.88-3b8fa1b",
         "@beep/identity": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/utils": "workspace:*",
         "@inventory/model-app": "workspace:*",
-        "alchemy": "2.0.0-beta.87-449ba5c",
+        "alchemy": "2.0.0-beta.88-3b8fa1b",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -683,9 +683,9 @@
       "name": "@inventory/patches",
       "version": "0.0.0",
       "dependencies": {
-        "@alchemy.run/cloudflare": "2.0.0-beta.87-449ba5c",
-        "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
-        "alchemy": "2.0.0-beta.87-449ba5c",
+        "@alchemy.run/cloudflare": "2.0.0-beta.88-3b8fa1b",
+        "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
+        "alchemy": "2.0.0-beta.88-3b8fa1b",
         "cloudflare": "5.2.0",
         "effect": "catalog:",
       },
@@ -753,7 +753,7 @@
         "typescript": "catalog:",
       },
       "devDependencies": {
-        "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+        "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
         "@beep/test-throw": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
@@ -782,11 +782,11 @@
       "name": "@inventory/usage-domain",
       "version": "0.0.0",
       "dependencies": {
-        "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+        "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
         "@beep/schema": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "@inventory/usage-contract": "workspace:*",
-        "alchemy": "2.0.0-beta.87-449ba5c",
+        "alchemy": "2.0.0-beta.88-3b8fa1b",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -803,30 +803,30 @@
   ],
   "patchedDependencies": {
     "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
-    "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-449ba5c.tgz": "packages/patches/alchemy-domain.patch",
-    "@alchemy.run/cloudflare@vendor/alchemy/alchemy.run-cloudflare-449ba5c.tgz": "packages/patches/alchemy-cloudflare.patch",
     "@types/compression@1.8.1": "packages/patches/types-compression.patch",
+    "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz": "packages/patches/alchemy-domain.patch",
+    "@alchemy.run/cloudflare@vendor/alchemy/alchemy.run-cloudflare-3b8fa1b.tgz": "packages/patches/alchemy-cloudflare.patch",
   },
   "overrides": {
-    "@alchemy.run/1password": "file:vendor/alchemy/alchemy.run-1password-449ba5c.tgz",
-    "@alchemy.run/acme": "file:vendor/alchemy/alchemy.run-acme-449ba5c.tgz",
-    "@alchemy.run/better-auth": "file:vendor/alchemy/alchemy.run-better-auth-449ba5c.tgz",
-    "@alchemy.run/cloudflare": "file:vendor/alchemy/alchemy.run-cloudflare-449ba5c.tgz",
-    "@alchemy.run/cloudflare-runtime": "file:vendor/alchemy/alchemy.run-cloudflare-runtime-449ba5c.tgz",
-    "@alchemy.run/docker": "file:vendor/alchemy/alchemy.run-docker-449ba5c.tgz",
-    "@alchemy.run/domain": "file:vendor/alchemy/alchemy.run-domain-449ba5c.tgz",
-    "@alchemy.run/github": "file:vendor/alchemy/alchemy.run-github-449ba5c.tgz",
-    "@alchemy.run/node-utils": "file:vendor/alchemy/alchemy.run-node-utils-449ba5c.tgz",
-    "@alchemy.run/sql": "file:vendor/alchemy/alchemy.run-sql-449ba5c.tgz",
-    "@distilled.cloud/acme": "file:vendor/alchemy/distilled.cloud-acme-449ba5c.tgz",
-    "@distilled.cloud/aws": "file:vendor/alchemy/distilled.cloud-aws-449ba5c.tgz",
-    "@distilled.cloud/aws4signer": "file:vendor/alchemy/distilled.cloud-aws4signer-449ba5c.tgz",
-    "@distilled.cloud/cloudflare": "file:vendor/alchemy/distilled.cloud-cloudflare-449ba5c.tgz",
-    "@distilled.cloud/core": "file:vendor/alchemy/distilled.cloud-core-449ba5c.tgz",
-    "@distilled.cloud/github": "file:vendor/alchemy/distilled.cloud-github-449ba5c.tgz",
-    "@distilled.cloud/iceberg": "file:vendor/alchemy/distilled.cloud-iceberg-449ba5c.tgz",
-    "@distilled.cloud/s3": "file:vendor/alchemy/distilled.cloud-s3-449ba5c.tgz",
-    "alchemy": "file:vendor/alchemy/alchemy-449ba5c.tgz",
+    "@alchemy.run/1password": "file:vendor/alchemy/alchemy.run-1password-3b8fa1b.tgz",
+    "@alchemy.run/acme": "file:vendor/alchemy/alchemy.run-acme-3b8fa1b.tgz",
+    "@alchemy.run/better-auth": "file:vendor/alchemy/alchemy.run-better-auth-3b8fa1b.tgz",
+    "@alchemy.run/cloudflare": "file:vendor/alchemy/alchemy.run-cloudflare-3b8fa1b.tgz",
+    "@alchemy.run/cloudflare-runtime": "file:vendor/alchemy/alchemy.run-cloudflare-runtime-3b8fa1b.tgz",
+    "@alchemy.run/docker": "file:vendor/alchemy/alchemy.run-docker-3b8fa1b.tgz",
+    "@alchemy.run/domain": "file:vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz",
+    "@alchemy.run/github": "file:vendor/alchemy/alchemy.run-github-3b8fa1b.tgz",
+    "@alchemy.run/node-utils": "file:vendor/alchemy/alchemy.run-node-utils-3b8fa1b.tgz",
+    "@alchemy.run/sql": "file:vendor/alchemy/alchemy.run-sql-3b8fa1b.tgz",
+    "@distilled.cloud/acme": "file:vendor/alchemy/distilled.cloud-acme-3b8fa1b.tgz",
+    "@distilled.cloud/aws": "file:vendor/alchemy/distilled.cloud-aws-3b8fa1b.tgz",
+    "@distilled.cloud/aws4signer": "file:vendor/alchemy/distilled.cloud-aws4signer-3b8fa1b.tgz",
+    "@distilled.cloud/cloudflare": "file:vendor/alchemy/distilled.cloud-cloudflare-3b8fa1b.tgz",
+    "@distilled.cloud/core": "file:vendor/alchemy/distilled.cloud-core-3b8fa1b.tgz",
+    "@distilled.cloud/github": "file:vendor/alchemy/distilled.cloud-github-3b8fa1b.tgz",
+    "@distilled.cloud/iceberg": "file:vendor/alchemy/distilled.cloud-iceberg-3b8fa1b.tgz",
+    "@distilled.cloud/s3": "file:vendor/alchemy/distilled.cloud-s3-3b8fa1b.tgz",
+    "alchemy": "file:vendor/alchemy/alchemy-3b8fa1b.tgz",
   },
   "catalog": {
     "@base-ui/react": "^1.9.0",
@@ -885,29 +885,29 @@
 
     "@1password/sdk-core": ["@1password/sdk-core@0.5.0", "", {}, "sha512-9g7LWOKRKdePZ85evVgE9xEom3DAg3hRIyQdOwLPvpL/F7KpDXmUHMi72rsqJxKaDbWApXmrYjDExMSPqUg7xw=="],
 
-    "@alchemy.run/1password": ["@alchemy.run/1password@vendor/alchemy/alchemy.run-1password-449ba5c.tgz", { "dependencies": { "@1password/sdk": "0.5.0" }, "peerDependencies": { "alchemy": "2.0.0-beta.87-449ba5c", "effect": "^4.1.4" } }, "sha512-Y7WvgiAW8ho8MckAXtN0h5slKx2RuQbZNtSqNLjmE3ve+SmmBTHfNwhJHOBQslcqwaWtcKuqKJsjTtxb8e0sQw=="],
+    "@alchemy.run/1password": ["@alchemy.run/1password@vendor/alchemy/alchemy.run-1password-3b8fa1b.tgz", { "dependencies": { "@1password/sdk": "0.5.0" }, "peerDependencies": { "alchemy": "2.0.0-beta.88-3b8fa1b", "effect": "~4.2.0" } }, "sha512-OR8jbHzdmfGXOA5P81FHWSE5Xjxyd5tWpHsn48vHAlaVFgNFYqi2h40wt7ytpd8d5KqHUZN4vS7BGcTjgZYrEA=="],
 
-    "@alchemy.run/acme": ["@alchemy.run/acme@vendor/alchemy/alchemy.run-acme-449ba5c.tgz", { "dependencies": { "@distilled.cloud/acme": "1.0.0-rc.20-449ba5c" }, "peerDependencies": { "alchemy": "2.0.0-beta.87-449ba5c", "effect": "^4.1.4" } }, "sha512-4qShDqkwDq2tnWSP957DJGrIFsFfgjiYRtqOjxev8Uvh00QwcSpFjMdJ8rSWHIDdhsH++NC8CBQaAnpm7y92vQ=="],
+    "@alchemy.run/acme": ["@alchemy.run/acme@vendor/alchemy/alchemy.run-acme-3b8fa1b.tgz", { "dependencies": { "@distilled.cloud/acme": "1.0.0-rc.23-3b8fa1b" }, "peerDependencies": { "alchemy": "2.0.0-beta.88-3b8fa1b", "effect": "~4.2.0" } }, "sha512-bCKINqFYb2KKW4ViGSkaFaMiKQ5/Hw2c+4ryVtoSYrRk8Yl9al7nVczgk8HedcjkPi/PYMfFoz3ivyR1TS554Q=="],
 
-    "@alchemy.run/better-auth": ["@alchemy.run/better-auth@vendor/alchemy/alchemy.run-better-auth-449ba5c.tgz", { "dependencies": { "@alchemy.run/sql": "2.0.0-beta.87-449ba5c" }, "peerDependencies": { "@alchemy.run/aws": "2.0.0-beta.87-449ba5c", "@alchemy.run/cloudflare": "2.0.0-beta.87-449ba5c", "@better-auth/drizzle-adapter": "^1.7.5", "@cloudflare/workers-types": "5.20261117.1", "@distilled.cloud/aws": "1.0.0-rc.20-449ba5c", "@neondatabase/serverless": "^1.0.1", "alchemy": "2.0.0-beta.87-449ba5c", "better-auth": "^1.7.5", "drizzle-orm": "1.0.0-rc.5", "effect": "^4.1.4", "kysely": "^0.29.4", "mysql2": "^3.24.2", "pg": "^8.22.0" }, "optionalPeers": ["@alchemy.run/aws", "@alchemy.run/cloudflare", "@better-auth/drizzle-adapter", "@cloudflare/workers-types", "@distilled.cloud/aws", "@neondatabase/serverless", "drizzle-orm", "kysely", "mysql2", "pg"] }, "sha512-UjYg8YFJuQv5C2KMae89OaXci12FkPQgFtHYc4LS5cjEJtvQCZuzQbBacAO9apaGmkQMANJ554Jb7yrEf3zQnw=="],
+    "@alchemy.run/better-auth": ["@alchemy.run/better-auth@vendor/alchemy/alchemy.run-better-auth-3b8fa1b.tgz", { "dependencies": { "@alchemy.run/sql": "2.0.0-beta.88-3b8fa1b" }, "peerDependencies": { "@alchemy.run/aws": "2.0.0-beta.88-3b8fa1b", "@alchemy.run/cloudflare": "2.0.0-beta.88-3b8fa1b", "@better-auth/drizzle-adapter": "^1.7.5", "@cloudflare/workers-types": "5.20261117.1", "@distilled.cloud/aws": "1.0.0-rc.23-3b8fa1b", "@neondatabase/serverless": "^1.0.1", "alchemy": "2.0.0-beta.88-3b8fa1b", "better-auth": "^1.7.5", "drizzle-orm": "1.0.0-rc.5", "effect": "~4.2.0", "kysely": "^0.29.4", "mysql2": "^3.24.2", "pg": "^8.22.0" }, "optionalPeers": ["@alchemy.run/aws", "@alchemy.run/cloudflare", "@better-auth/drizzle-adapter", "@cloudflare/workers-types", "@distilled.cloud/aws", "@neondatabase/serverless", "drizzle-orm", "kysely", "mysql2", "pg"] }, "sha512-XT7sl0epUQ66fILelBD3buAE1f4FzEKfVXJkVLE45y/m+FWJxoV8iUF8VPgxb7AsRnVWfe22tFUEWG/MTh+qYg=="],
 
-    "@alchemy.run/cloudflare": ["@alchemy.run/cloudflare@vendor/alchemy/alchemy.run-cloudflare-449ba5c.tgz", { "dependencies": { "@alchemy.run/acme": "2.0.0-beta.87-449ba5c", "@alchemy.run/cloudflare-runtime": "2.0.0-beta.87-449ba5c", "@alchemy.run/docker": "2.0.0-beta.87-449ba5c", "@alchemy.run/sql": "2.0.0-beta.87-449ba5c", "@distilled.cloud/aws": "1.0.0-rc.20-449ba5c", "@distilled.cloud/aws4signer": "1.0.0-rc.20-449ba5c", "@distilled.cloud/cloudflare": "1.0.0-rc.20-449ba5c", "@distilled.cloud/core": "1.0.0-rc.20-449ba5c", "@distilled.cloud/iceberg": "1.0.0-rc.20-449ba5c", "@effect/sql-d1": "^4.1.4", "pathe": "^2.0.3", "picomatch": "^4.0.7", "rolldown": "1.2.16", "tinyglobby": "^0.2.17" }, "peerDependencies": { "@alchemy.run/frontend-frameworks": "2.0.0-beta.87-449ba5c", "@effect/platform-bun": "^4.1.4", "@effect/platform-node": "^4.1.4", "alchemy": "2.0.0-beta.87-449ba5c", "effect": "^4.1.4", "vite": "^7.0.0 || ^8.0.0" }, "optionalPeers": ["@alchemy.run/frontend-frameworks", "@effect/platform-bun", "@effect/platform-node", "vite"] }, "sha512-pOu3pElPH0dfghZyJciYJ3MPdniX3mr+ZFX4uO/ct8FBnUltSW9ZEFEmr6kbPfmMhMLR6xcTdeuP649nmjNt2A=="],
+    "@alchemy.run/cloudflare": ["@alchemy.run/cloudflare@vendor/alchemy/alchemy.run-cloudflare-3b8fa1b.tgz", { "dependencies": { "@alchemy.run/acme": "2.0.0-beta.88-3b8fa1b", "@alchemy.run/cloudflare-runtime": "2.0.0-beta.88-3b8fa1b", "@alchemy.run/docker": "2.0.0-beta.88-3b8fa1b", "@alchemy.run/sql": "2.0.0-beta.88-3b8fa1b", "@distilled.cloud/aws": "1.0.0-rc.23-3b8fa1b", "@distilled.cloud/aws4signer": "1.0.0-rc.23-3b8fa1b", "@distilled.cloud/cloudflare": "1.0.0-rc.23-3b8fa1b", "@distilled.cloud/core": "1.0.0-rc.23-3b8fa1b", "@distilled.cloud/iceberg": "1.0.0-rc.23-3b8fa1b", "@effect/sql-d1": "~4.2.0", "pathe": "^2.0.3", "picomatch": "^4.0.7", "rolldown": "1.2.16", "tinyglobby": "^0.2.17" }, "peerDependencies": { "@alchemy.run/frontend-frameworks": "2.0.0-beta.88-3b8fa1b", "@cloudflare/workers-types": "^5.0.0", "@effect/platform-bun": "~4.2.0", "@effect/platform-node": "~4.2.0", "alchemy": "2.0.0-beta.88-3b8fa1b", "effect": "~4.2.0", "vite": "^7.0.0 || ^8.0.0" }, "optionalPeers": ["@alchemy.run/frontend-frameworks", "@effect/platform-bun", "@effect/platform-node", "vite"] }, "sha512-RQvGO11XMmL4EP693wjI+qFsbJCyEC9hZkZPUc+TOJBNVgfJ1/lvPcxTr+YdPNtQ0IRY9WV9T5pnnIzcDMtnxg=="],
 
-    "@alchemy.run/cloudflare-runtime": ["@alchemy.run/cloudflare-runtime@vendor/alchemy/alchemy.run-cloudflare-runtime-449ba5c.tgz", { "dependencies": { "@alchemy.run/node-utils": "2.0.0-beta.87-449ba5c", "@cloudflare/unenv-preset": "^2.16.2", "@puppeteer/browsers": "^3.2.4", "capnp-es": "^0.0.17", "magic-string": "^0.30.21", "mime": "^4.1.1", "sharp": "^0.35.5", "unenv": "^2.0.0-rc.24", "workerd": "1.20261117.1", "yauzl": "^3.4.0" }, "peerDependencies": { "@distilled.cloud/cloudflare": "1.0.0-rc.20-449ba5c", "@effect/platform-bun": "^4.1.4", "@effect/platform-node": "^4.1.4", "effect": "^4.1.4", "rolldown": "1.2.16", "vite": "^7.0.0 || ^8.0.0" }, "optionalPeers": ["@effect/platform-bun", "@effect/platform-node", "rolldown", "vite"] }, "sha512-b7+dZUueTM10gpJfHOtEp8Rw6YbKpPyJFHHSt0Szz54/xhULFIp3PXsMmklFkceoc4QFt3rUcO27Is0tQLNJ6w=="],
+    "@alchemy.run/cloudflare-runtime": ["@alchemy.run/cloudflare-runtime@vendor/alchemy/alchemy.run-cloudflare-runtime-3b8fa1b.tgz", { "dependencies": { "@alchemy.run/node-utils": "2.0.0-beta.88-3b8fa1b", "@cloudflare/unenv-preset": "^2.16.2", "@puppeteer/browsers": "^3.2.4", "capnp-es": "^0.0.17", "magic-string": "^0.30.21", "mime": "^4.1.1", "sharp": "^0.35.5", "unenv": "^2.0.0-rc.24", "workerd": "1.20261117.1", "yauzl": "^3.4.0" }, "peerDependencies": { "@distilled.cloud/cloudflare": "1.0.0-rc.23-3b8fa1b", "@effect/platform-bun": "~4.2.0", "@effect/platform-node": "~4.2.0", "effect": "~4.2.0", "rolldown": "1.2.16", "vite": "^7.0.0 || ^8.0.0" }, "optionalPeers": ["@effect/platform-bun", "@effect/platform-node", "rolldown", "vite"] }, "sha512-qtFcovTT6EtjBFhzX/m7R3jyH26ra0tV3I/3RTBiWy45002/y0rExIrfeMq8lkOSTcqttpSN+RpJtqF4CQxqmg=="],
 
-    "@alchemy.run/docker": ["@alchemy.run/docker@vendor/alchemy/alchemy.run-docker-449ba5c.tgz", { "dependencies": { "rolldown": "1.2.16" }, "peerDependencies": { "@effect/platform-bun": "^4.1.4", "alchemy": "2.0.0-beta.87-449ba5c", "effect": "^4.1.4" }, "optionalPeers": ["@effect/platform-bun"] }, "sha512-MpSb9Urcj80pkJko1k/rMgIS37tCMMU1AUZMYRosOW/ou1/nYUXRyTuBpICDH1LrZrxHxpBno8trffJV1mPMXQ=="],
+    "@alchemy.run/docker": ["@alchemy.run/docker@vendor/alchemy/alchemy.run-docker-3b8fa1b.tgz", { "dependencies": { "rolldown": "1.2.16" }, "peerDependencies": { "@effect/platform-bun": "~4.2.0", "alchemy": "2.0.0-beta.88-3b8fa1b", "effect": "~4.2.0" }, "optionalPeers": ["@effect/platform-bun"] }, "sha512-RSQgt80xm+ecNfwTWvoNG57viYIH6j9zK4AWpCIfe1A73L7lzDUVgNXWQ8oeekEMfd/5K3Sb8geDmhmNxCYMPg=="],
 
-    "@alchemy.run/domain": ["@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-449ba5c.tgz", { "dependencies": { "oxc-parser": "0.141.0", "z3-solver": "5.3.3" }, "peerDependencies": { "@alchemy.run/aws": "2.0.0-beta.87-449ba5c", "@alchemy.run/cloudflare": "2.0.0-beta.87-449ba5c", "@alchemy.run/effect-cluster": "2.0.0-beta.87-449ba5c", "@alchemy.run/gcp": "2.0.0-beta.87-449ba5c", "@alchemy.run/rivet": "2.0.0-beta.87-449ba5c", "@distilled.cloud/cloudflare": "1.0.0-rc.20-449ba5c", "@effect/sql-pg": "^4.1.4", "@effect/ui": "*", "alchemy": "2.0.0-beta.87-449ba5c", "effect": "^4.1.4", "foldkit": "^0.170.0" }, "optionalPeers": ["@alchemy.run/aws", "@alchemy.run/cloudflare", "@alchemy.run/effect-cluster", "@alchemy.run/gcp", "@alchemy.run/rivet", "@distilled.cloud/cloudflare", "@effect/sql-pg", "@effect/ui", "foldkit"] }, "sha512-raLXqZT8sn3qixEhVQ74BZ9rzmqY93dP7oyLW6CgFDVNAzb1rCVll49QESw1SL2/a8OXjqNgTqhvuWfhlnvE3Q=="],
+    "@alchemy.run/domain": ["@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz", { "dependencies": { "oxc-parser": "0.141.0", "z3-solver": "5.3.3" }, "peerDependencies": { "@alchemy.run/aws": "2.0.0-beta.88-3b8fa1b", "@alchemy.run/cloudflare": "2.0.0-beta.88-3b8fa1b", "@alchemy.run/effect-cluster": "2.0.0-beta.88-3b8fa1b", "@alchemy.run/gcp": "2.0.0-beta.88-3b8fa1b", "@alchemy.run/rivet": "2.0.0-beta.88-3b8fa1b", "@distilled.cloud/cloudflare": "1.0.0-rc.23-3b8fa1b", "@effect/sql-pg": "~4.2.0", "alchemy": "2.0.0-beta.88-3b8fa1b", "effect": "~4.2.0", "foldkit": "^0.170.0" }, "optionalPeers": ["@alchemy.run/aws", "@alchemy.run/cloudflare", "@alchemy.run/effect-cluster", "@alchemy.run/gcp", "@alchemy.run/rivet", "@distilled.cloud/cloudflare", "@effect/sql-pg", "foldkit"] }, "sha512-jViur1mZoLyuzS+0tH9d/UPGZwPl2mpawUSs5G4x1eDfcTTR7fQXmwVbT0TVY062WFZ13YrCzjA4e9YVeAk5ig=="],
 
-    "@alchemy.run/github": ["@alchemy.run/github@vendor/alchemy/alchemy.run-github-449ba5c.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.20-449ba5c", "@distilled.cloud/github": "1.0.0-rc.20-449ba5c", "libsodium-wrappers": "^0.8.3" }, "peerDependencies": { "alchemy": "2.0.0-beta.87-449ba5c", "effect": "^4.1.4" } }, "sha512-d8XOxbeTAjfwGzogyR/I26U0Z2uwNEphZ/fKGI5LwYG5vDdCKAZOrkyVSiIXlJ8NLcWV4oEd7+jNJWYE6pDrEA=="],
+    "@alchemy.run/github": ["@alchemy.run/github@vendor/alchemy/alchemy.run-github-3b8fa1b.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.23-3b8fa1b", "@distilled.cloud/github": "1.0.0-rc.23-3b8fa1b", "libsodium-wrappers": "^0.8.3" }, "peerDependencies": { "alchemy": "2.0.0-beta.88-3b8fa1b", "effect": "~4.2.0" } }, "sha512-CVP+ywjgDi8HjnsWEPUBjb1ipyg32cNnE6ZQIKnSY+HmCMPypkVMS8TszByMJnN49EanKJwICZaZcI2djFeXOg=="],
 
-    "@alchemy.run/node-utils": ["@alchemy.run/node-utils@vendor/alchemy/alchemy.run-node-utils-449ba5c.tgz", { "dependencies": { "chokidar": "^5.0.0", "rolldown": "1.2.16" }, "peerDependencies": { "effect": "^4.1.4" } }, "sha512-QoWbmntoVvL45vkqCuUDg4E1VFjcElKsbFUcdDowwABNNGsjRVEoj4Mi/VSyNbY1vt5q/s4jTuYTyXdn4Ijk7g=="],
+    "@alchemy.run/node-utils": ["@alchemy.run/node-utils@vendor/alchemy/alchemy.run-node-utils-3b8fa1b.tgz", { "dependencies": { "chokidar": "^5.0.0", "rolldown": "1.2.16" }, "peerDependencies": { "effect": "~4.2.0" } }, "sha512-UzeKa+v3OvtJLxeWTEYmTVb3dFHBN1wvUzvaf+ETJks22pOZ8/xuTxZ8aRgHcqkxVI6eUFc/7UttWG1kGsyNXQ=="],
 
     "@alchemy.run/sigil": ["@alchemy.run/sigil@0.1.0-alpha.5", "", { "peerDependencies": { "@types/react": ">=19.2.0", "react-devtools-core": ">=6.1.2" }, "optionalPeers": ["@types/react", "react-devtools-core"] }, "sha512-cd8fLeGVMfSK+8aptKcfRJ8Wop30FotAMU5EYi2wED5j5r3Paqni1DiJxivenSDRbhw+O4XIn5QAlA0Eyi1roQ=="],
 
-    "@alchemy.run/sql": ["@alchemy.run/sql@vendor/alchemy/alchemy.run-sql-449ba5c.tgz", { "peerDependencies": { "@effect/sql-libsql": "^4.1.4", "@effect/sql-mysql2": "^4.1.4", "@effect/sql-pg": "^4.1.4", "@types/pg": "^8.20.0", "alchemy": "2.0.0-beta.87-449ba5c", "effect": "^4.1.4", "mysql2": "^3.24.2", "pg": "^8.22.0" }, "optionalPeers": ["@effect/sql-libsql", "@effect/sql-mysql2", "@effect/sql-pg", "@types/pg", "mysql2", "pg"] }, "sha512-wx3UAF/NvLGoaHDlJN87JxjO1ynwMa98f5mToow7CPxSRhH72cpqKTGz9MZTleqSWdIdFJgWWLG5OIS5Isvsrg=="],
+    "@alchemy.run/sql": ["@alchemy.run/sql@vendor/alchemy/alchemy.run-sql-3b8fa1b.tgz", { "peerDependencies": { "@effect/sql-libsql": "~4.2.0", "@effect/sql-mysql2": "~4.2.0", "@effect/sql-pg": "~4.2.0", "@types/pg": "^8.20.0", "alchemy": "2.0.0-beta.88-3b8fa1b", "effect": "~4.2.0", "mysql2": "^3.24.2", "pg": "^8.22.0" }, "optionalPeers": ["@effect/sql-libsql", "@effect/sql-mysql2", "@effect/sql-pg", "@types/pg", "mysql2", "pg"] }, "sha512-wgVs22zXGJKJREnUt+e3MdojKi4H9BaljmX0YCsplv7QDflluG0dgONq/fL/pZP8oz31gTFU954vi1sSW3v8DA=="],
 
-    "@alchemy.run/test": ["@alchemy.run/test@2.0.0-beta.87", "", { "dependencies": { "@effect/platform-bun": "^4.1.4" }, "peerDependencies": { "@effect/vitest": "^4.1.4", "@opentui/core": "^0.6.6", "alchemy": "2.0.0-beta.87", "effect": "^4.1.4", "vitest": "^5.0.4" }, "optionalPeers": ["@effect/vitest", "@opentui/core", "alchemy", "vitest"], "bin": { "alchemy-test": "./bin/alchemy-test.ts" } }, "sha512-DC4K09kM+wwr7QuAe1zuYjFKAKQaHijgbcXMmLbP88uWKVLrJPDCgAN6R1lfhR78O9//oYvCdHLV52wsdOjYZA=="],
+    "@alchemy.run/test": ["@alchemy.run/test@2.0.0-beta.88", "", { "dependencies": { "@effect/platform-bun": "~4.2.0" }, "peerDependencies": { "@effect/vitest": "~4.2.0", "@opentui/core": "^0.6.6", "alchemy": "2.0.0-beta.88", "effect": "~4.2.0", "vitest": "^5.0.4" }, "optionalPeers": ["@effect/vitest", "@opentui/core", "alchemy", "vitest"], "bin": { "alchemy-test": "./bin/alchemy-test.ts" } }, "sha512-6Vo/QZSlGJp9NORqED/tdnv3N/F/6rujcVBfIoZ89mPc/YlT6pbVeKL7cZDLpSl58PYwxts+Y+JtH8z0Zv5nCw=="],
 
     "@babel/runtime": ["@babel/runtime@8.1.2", "", {}, "sha512-Ay6HdEKZJAeGs6KKJ/ezCK5ssjFmkvUiR0TEGv/B1abyjLWrQ2RU+M507Ppk0NikhvVFhlEFC1/rHfCiYqSUcw=="],
 
@@ -989,21 +989,21 @@
 
     "@date-fns/tz": ["@date-fns/tz@1.5.0", "", {}, "sha512-lwYN/vDPeNRULcepoE/LO2Pgx+7/RV+S9ARfbc9lr2DtGkOD7pAiruHvbR1RX3Qyf6ja47EWJDMsNK5vK08DJg=="],
 
-    "@distilled.cloud/acme": ["@distilled.cloud/acme@vendor/alchemy/distilled.cloud-acme-449ba5c.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.20-449ba5c" }, "peerDependencies": { "effect": "^4.1.4" } }, "sha512-OX6EnvfykzpoqhKm04tbC4cGvmRxF6Fs8gOcy0Xp6yJBnOj+EcHUPgNVpBciQVPx4VDQzHjGpiOQanGMMi8ckQ=="],
+    "@distilled.cloud/acme": ["@distilled.cloud/acme@vendor/alchemy/distilled.cloud-acme-3b8fa1b.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.23-3b8fa1b" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-aRYAqcQbifX8HAW96INS4LcgEYAvTw6/wOJnNj/jGsuGdHceHPgz61KLQzuCuMlt2CV1KGvGVWkVIT/ZXpmnFg=="],
 
-    "@distilled.cloud/aws": ["@distilled.cloud/aws@vendor/alchemy/distilled.cloud-aws-449ba5c.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.20-449ba5c", "@distilled.cloud/s3": "1.0.0-rc.20-449ba5c" }, "peerDependencies": { "effect": "^4.1.4" } }, "sha512-Lx8VqCL6up3dRq7lDnor7Tkr3w5ZHMR4H9xBwtKLbVqF1obpIPUJTrpiKwasotDScX5b+RfNemg4hqRBJJOKAg=="],
+    "@distilled.cloud/aws": ["@distilled.cloud/aws@vendor/alchemy/distilled.cloud-aws-3b8fa1b.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.23-3b8fa1b", "@distilled.cloud/s3": "1.0.0-rc.23-3b8fa1b" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-igQAhWGg5oUtQ39Y1DtSZjDtUeLRNbdKPKo5KU0Sl9VEN4NHEvelI1KLb+Qg5/t/hYvEctbH1JyVgfFEgLwo7A=="],
 
-    "@distilled.cloud/aws4signer": ["@distilled.cloud/aws4signer@vendor/alchemy/distilled.cloud-aws4signer-449ba5c.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.20-449ba5c" }, "peerDependencies": { "effect": "^4.1.4" } }, "sha512-OmvPXZBQO0bDDf1evZshFytdNd7jgNzGRrru5s4PSqPHJlAsvsx/AyFKqUHKKUvqUcpk6JGeoKNEsgFpYH0rCw=="],
+    "@distilled.cloud/aws4signer": ["@distilled.cloud/aws4signer@vendor/alchemy/distilled.cloud-aws4signer-3b8fa1b.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.23-3b8fa1b" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-+9kiHZAVLqlpeXyo3cpYq2Btf5Nn6aWejBzpKADTBc4y43A1gS7oCgzYFQ4TqCV7FobVPPtYWXhRPniX4wbptg=="],
 
-    "@distilled.cloud/cloudflare": ["@distilled.cloud/cloudflare@vendor/alchemy/distilled.cloud-cloudflare-449ba5c.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.20-449ba5c", "@distilled.cloud/s3": "1.0.0-rc.20-449ba5c" }, "peerDependencies": { "effect": "^4.1.4" } }, "sha512-BYMr1WPgXNJ2VFXcAshRIDsggVLVr0ozYFzD0wDCT5wm6X0ka1RoZ7KBXS0l02BiwklRTAIMUL1oOWBDYuJFMQ=="],
+    "@distilled.cloud/cloudflare": ["@distilled.cloud/cloudflare@vendor/alchemy/distilled.cloud-cloudflare-3b8fa1b.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.23-3b8fa1b", "@distilled.cloud/s3": "1.0.0-rc.23-3b8fa1b" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-FbL2ztrVGQg0aCOgYdwekOtLiT9VcX9TdhV8Vqns9fMtcGc4nSG5OEXaW7V4Mzuj6W9eqdfCVhiYoQuwSOBdrw=="],
 
-    "@distilled.cloud/core": ["@distilled.cloud/core@vendor/alchemy/distilled.cloud-core-449ba5c.tgz", { "peerDependencies": { "effect": "^4.1.4" } }, "sha512-CA/w1mv9bPxj9r5RytOQHa/vQz2z0GwmNh/jvcaVucDVhwYo5//nEKguLhnIEUtMOUyYs3pF+dtQHMMVgxI9oQ=="],
+    "@distilled.cloud/core": ["@distilled.cloud/core@vendor/alchemy/distilled.cloud-core-3b8fa1b.tgz", { "peerDependencies": { "effect": "~4.1.7" } }, "sha512-HPe+RqcEXzRL0lsM49DzTPh1ZAgUG7gqiCW1yNVfGmzcHjgtqKeFgy55qyNADm8raz4qGFvGJf1BbPUs1z4EyA=="],
 
-    "@distilled.cloud/github": ["@distilled.cloud/github@vendor/alchemy/distilled.cloud-github-449ba5c.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.20-449ba5c" }, "peerDependencies": { "effect": "^4.1.4" } }, "sha512-VuX/pyMADy4tVRWuRMpPZhV8g2i0deW92/j6hgd1PF2dhdba1Sbk3RDu2fxSDGrJOx3f5w2w+HrFhuz0OP+qTQ=="],
+    "@distilled.cloud/github": ["@distilled.cloud/github@vendor/alchemy/distilled.cloud-github-3b8fa1b.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.23-3b8fa1b" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-jeUSMxQ0wm7DnHhMRsgemr4syKXoKNfGCKR4RunTBKNrH0BkSQc26avPONZ8xC0FST1P3nkkyceqPSjk5czwjw=="],
 
-    "@distilled.cloud/iceberg": ["@distilled.cloud/iceberg@vendor/alchemy/distilled.cloud-iceberg-449ba5c.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.20-449ba5c" }, "peerDependencies": { "effect": "^4.1.4" } }, "sha512-3GZ8fv+7HIKwyY/dGZKCVI+kmxajEFFsst8RMo9d3hArww+fvHkoSDasO05OufQUlclwkyhXBUYGGlzjPzOVNw=="],
+    "@distilled.cloud/iceberg": ["@distilled.cloud/iceberg@vendor/alchemy/distilled.cloud-iceberg-3b8fa1b.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.23-3b8fa1b" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-lBulj/nIwxVgsMzomE68wMWQlQtqkMpJgeJ4vttdpyQoTEy448xLW63jxeoccWnjb6zKacxk0KBrdfYXf+p4lg=="],
 
-    "@distilled.cloud/s3": ["@distilled.cloud/s3@vendor/alchemy/distilled.cloud-s3-449ba5c.tgz", { "dependencies": { "@distilled.cloud/aws4signer": "1.0.0-rc.20-449ba5c", "@distilled.cloud/core": "1.0.0-rc.20-449ba5c" }, "peerDependencies": { "effect": "^4.1.4" } }, "sha512-Jrte9Y/xJJaG+4yjryMO2VvMCcneV6npbQVTEzimzBKQqz8xYhWhEIJSa4+SFvSoSdJLXTTEURHZWcJVSOoaIg=="],
+    "@distilled.cloud/s3": ["@distilled.cloud/s3@vendor/alchemy/distilled.cloud-s3-3b8fa1b.tgz", { "dependencies": { "@distilled.cloud/aws4signer": "1.0.0-rc.23-3b8fa1b", "@distilled.cloud/core": "1.0.0-rc.23-3b8fa1b" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-39L2/Fpee/ZstE+MLuV61bOAVQ8YC72OEv6oBsOfc4oSg9pL4rX/QvHGnDP8RhMVvUYH57f/N3BMzysft1yWQw=="],
 
     "@dnd-kit/accessibility": ["@dnd-kit/accessibility@3.1.1", "", { "dependencies": { "tslib": "^2.0.0" }, "peerDependencies": { "react": ">=16.8.0" } }, "sha512-2P+YgaXF+gRsIihwwY1gCsQSYnu9Zyj2py8kY5fFvUM1qm2WA2u639R6YNVfU4GWr+ZM5mqEsfHZZLoRONbemw=="],
 
@@ -1781,7 +1781,7 @@
 
     "agentkeepalive": ["agentkeepalive@4.6.0", "", { "dependencies": { "humanize-ms": "^1.2.1" } }, "sha512-kja8j7PjmncONqaTsB8fQ+wE2mSU2DJ9D4XKoJ5PFWIdRMa6SLSN1ff4mOr4jCbfRSsxR4keIiySJU0N9T5hIQ=="],
 
-    "alchemy": ["alchemy@vendor/alchemy/alchemy-449ba5c.tgz", { "dependencies": { "@alchemy.run/node-utils": "2.0.0-beta.87-449ba5c", "@alchemy.run/sigil": "0.1.0-alpha.5", "capnweb": "^0.12.0", "fflate": "^0.8.3", "pathe": "^2.0.3", "picomatch": "^4.0.7", "rolldown": "1.2.16", "tinyglobby": "^0.2.17", "yaml": "^2.9.1" }, "peerDependencies": { "@alchemy.run/frontend-frameworks": "2.0.0-beta.87-449ba5c", "@effect/platform-bun": "^4.1.4", "@effect/platform-node": "^4.1.4", "effect": "^4.1.4", "vite": "^7.0.0 || ^8.0.0", "ws": "^8.21.0" }, "optionalPeers": ["@alchemy.run/frontend-frameworks", "@effect/platform-bun", "@effect/platform-node", "vite", "ws"], "bin": { "alchemy": "./bin/cli.js" } }, "sha512-LIlGmPVJXFSwj4Ku3slU1DTD+Ex8Rggm+QcliCnNMWWNe88va3UXuDNQiRsDqPpPz77qdjUBRvdolayZyl2Exw=="],
+    "alchemy": ["alchemy@vendor/alchemy/alchemy-3b8fa1b.tgz", { "dependencies": { "@alchemy.run/node-utils": "2.0.0-beta.88-3b8fa1b", "@alchemy.run/sigil": "0.1.0-alpha.5", "capnweb": "^0.12.0", "fflate": "^0.8.3", "pathe": "^2.0.3", "picomatch": "^4.0.7", "rolldown": "1.2.16", "tinyglobby": "^0.2.17", "yaml": "^2.9.1" }, "peerDependencies": { "@alchemy.run/frontend-frameworks": "2.0.0-beta.88-3b8fa1b", "@effect/platform-bun": "~4.2.0", "@effect/platform-node": "~4.2.0", "effect": "~4.2.0", "vite": "^7.0.0 || ^8.0.0", "ws": "^8.21.0" }, "optionalPeers": ["@alchemy.run/frontend-frameworks", "@effect/platform-bun", "@effect/platform-node", "vite", "ws"], "bin": { "alchemy": "./bin/cli.js" } }, "sha512-OwgVUKKtTPH/yrQ/X0L6uIPUIneyWDX3Bc6UaeF8ZGeXj9ANJQZGiqIxbEK0g5HEkMQRhQ7/8TW2x0lIbkIoDg=="],
 
     "ansi-regex": ["ansi-regex@6.6.0", "", {}, "sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g=="],
 

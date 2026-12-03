@@ -1,5 +1,5 @@
 Package: @alchemy.run/cloudflare
-Applies-to: vendor/alchemy/alchemy.run-cloudflare-449ba5c.tgz
+Applies-to: vendor/alchemy/alchemy.run-cloudflare-3b8fa1b.tgz
 Upstream: not yet reported
 Why: `@alchemy.run/domain` lists each block's version 0 Durable Object class as retiring on the model's Worker. The
   deploy leaves out a retiring class the script never had (`WorkerProvider`), but the local Worker provider binds

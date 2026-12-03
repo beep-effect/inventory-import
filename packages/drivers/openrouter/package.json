@@ -12,6 +12,7 @@
     "./OpenRouterModel": "./src/OpenRouter.schema.ts",
     "./OpenRouterConfig": "./src/OpenRouter.config.ts",
     "./OpenRouterError": "./src/OpenRouter.errors.ts",
+    "./OpenRouterMetrics": "./src/OpenRouter.metrics.ts",
     "./OpenRouterTest": "./src/OpenRouter.test-layer.ts"
   },
   "scripts": {

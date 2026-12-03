@@ -30,6 +30,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
+import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 
@@ -844,7 +845,8 @@ describe("DraftRows on the memory host, from the review's own commands", () => {
       | UndoneSince
       | StepTaken
       | RpcClientError.RpcClientError
-      | StorageUnavailable,
+      | StorageUnavailable
+      | CommandIdReused,
       Scope.Scope
     > {
       const { client, sent } = yield* hosted

@@ -27,6 +27,7 @@ import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import type * as Api from "@alchemy.run/domain/Api"
+import type { CommandIdReused } from "@alchemy.run/domain/Command"
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -356,6 +357,7 @@ describe("CatalogApi, served in process through Session", () => {
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
+      | CommandIdReused
     > {
       const { answers, items } = yield* answersOf(sessionAs(ana))
       // Each of the item's four is taken, in turn: created, replaced, restored, removed.
@@ -390,6 +392,7 @@ describe("CatalogApi, served in process through Session", () => {
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
+      | CommandIdReused
     > {
       const { answers, items, staged, after } = yield* answersOf(noSession)
       expect(answers).toEqual(R.map(cases, () => ({ refused: "NotSignedIn" })))
@@ -409,6 +412,7 @@ describe("CatalogApi, served in process through Session", () => {
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
+      | CommandIdReused
     > {
       const { answers, items, staged, after } = yield* answersOf(sessionAs(priya))
       expect(answers).toEqual(R.map(cases, () => ({ refused: "NotPermitted", required: "editor" })))
@@ -428,6 +432,7 @@ describe("CatalogApi, served in process through Session", () => {
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
+      | CommandIdReused
     > {
       const { answers, items, staged, after } = yield* answersOf(sessionAs(elena))
       expect(answers).toEqual(R.map(cases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))
