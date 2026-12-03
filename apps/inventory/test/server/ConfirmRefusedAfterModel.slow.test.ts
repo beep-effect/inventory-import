@@ -185,7 +185,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       assertNone(beforeCommit.pipe(MutableRef.get))
       // Nothing was written: the import is open, one revision on, with Dana's row left out.
       const after = yield* client.imports.get({ params: { id: view.id } }).pipe(marcus)
-      expect([after.status, after.revision > view.revision]).toEqual(["open", true])
+      expect([after.status, after.revision > view.revision]).toEqual(["Open", true])
       // The person has seen the newer picture and presses again: it is written.
       const confirmed = yield* client.imports
         .commit({
@@ -193,7 +193,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
           payload: ConfirmRequest.make({ ...pressed(after), revision: after.revision, madeOn: {}, set: {}, clear: [] })
         })
         .pipe(marcus)
-      expect(confirmed.status).toBe("imported")
+      expect(confirmed.status).toBe("Imported")
       // The outcomes add up to the file's 25 rows: 24 imported, Dana's row 3 not imported.
       const result = yield* Effect.fromOption(confirmed.result)
       expect([
@@ -203,7 +203,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       ]).toEqual([24, 1, 25])
       // Activity says the refused press was tried and changed nothing, once.
       const trail = yield* client.activity.recent().pipe(marcus)
-      const failed = A.filter(trail, (line) => line.action === "Import failed, nothing was written")
+      const failed = A.filter(trail, (line) => line.action === "ImportFailed")
       expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["items_clean.csv", "Marcus Oyelaran"]])
     })
   )
@@ -231,7 +231,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       assertTrue(S.is(DraftBusy)(refused), "expected the confirm refused as DraftBusy")
       MutableRef.set(itemsKeepChanging, false)
       const after = yield* client.imports.get({ params: { id: view.id } }).pipe(marcus)
-      expect([after.status, after.revision]).toEqual(["open", view.revision])
+      expect([after.status, after.revision]).toEqual(["Open", view.revision])
       // Pressed again once the items are still: it is written, and the outcomes add up to the file's
       // rows (the test before stored most of them already).
       const confirmed = yield* client.imports
@@ -245,12 +245,9 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
         confirmed.status,
         result.created + result.already,
         result.created + result.updated + result.already + result.notImported + result.takenBack
-      ]).toEqual(["imported", 25, 25])
+      ]).toEqual(["Imported", 25, 25])
       const trail = yield* client.activity.recent().pipe(marcus)
-      const failed = A.filter(
-        trail,
-        (line) => line.action === "Import failed, nothing was written" && line.detail === "items_busy.csv"
-      )
+      const failed = A.filter(trail, (line) => line.action === "ImportFailed" && line.detail === "items_busy.csv")
       expect(failed.length).toBe(1)
     })
   )

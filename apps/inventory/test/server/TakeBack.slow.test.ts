@@ -132,9 +132,9 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
       // Still listed, so its result stays one click away, with nothing of it left in the system.
       const after = yield* client.imports.past().pipe(marcus)
-      expect(A.map(after.imports, (past) => [past.status, past.items])).toEqual([["takenBack", 0]])
+      expect(A.map(after.imports, (past) => [past.status, past.items])).toEqual([["TakenBack", 0]])
       const trail = yield* client.activity.recent().pipe(marcus)
-      const lineOption = A.findFirst(trail, (entry) => entry.action === "Took back an import")
+      const lineOption = A.findFirst(trail, (entry) => entry.action === "TookBackAnImport")
       assertTrue(O.isSome(lineOption), "expected line to be present")
       const line = lineOption.value
       expect(Str.includes("removed 156 items")(line.detail)).toBe(true)
@@ -257,7 +257,7 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       const backResultOption = back.result
       assertTrue(O.isSome(backResultOption), "expected backResult to be present")
       const backResult = backResultOption.value
-      expect([back.status, backResult.updated, backResult.takenBack]).toEqual(["takenBack", 0, 1])
+      expect([back.status, backResult.updated, backResult.takenBack]).toEqual(["TakenBack", 0, 1])
       const after = yield* client.items.list().pipe(marcus)
       const insertOption = A.findFirst(after, (item) => item.sku === "SHH-9574")
       assertTrue(O.isSome(insertOption), "expected insert to be present")
@@ -269,7 +269,7 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
         25
       ])
       const trail = yield* client.activity.recent().pipe(marcus)
-      const lineOption = A.findFirst(trail, (entry) => entry.action === "Took back an import")
+      const lineOption = A.findFirst(trail, (entry) => entry.action === "TookBackAnImport")
       assertTrue(O.isSome(lineOption), "expected line to be present")
       const line = lineOption.value
       expect(line.detail).toBe("items_changed.csv: removed 0 items, restored 1 item it had replaced")
@@ -279,7 +279,7 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       // A second press finds nothing in force and writes nothing.
       yield* client.imports.takeBack({ params: { id: second.id }, payload: takeBackOf(replaced) }).pipe(marcus)
       const recent = yield* client.activity.recent().pipe(marcus)
-      expect(A.filter(recent, (e) => e.action === "Took back an import")).toHaveLength(1)
+      expect(A.filter(recent, (e) => e.action === "TookBackAnImport")).toHaveLength(1)
     })
   )
 })
@@ -350,7 +350,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       const after = afterOption.value
       expect([after.name, digits(after.unitCost), after.revision]).toEqual(["Oak Foam Insert, edited", "14.1", 3])
       const trail = yield* client.activity.recent().pipe(marcus)
-      const lineOption = A.findFirst(trail, (entry) => entry.action === "Took back an import")
+      const lineOption = A.findFirst(trail, (entry) => entry.action === "TookBackAnImport")
       assertTrue(O.isSome(lineOption), "expected line to be present")
       const line = lineOption.value
       expect(line.detail).toBe("items_changed.csv: removed 0 items, kept 1 that had changed since")
@@ -541,7 +541,7 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       const left = yield* client.items.list().pipe(marcus)
       expect(A.map(left, (item) => item.sku)).toEqual([first.sku])
       const trail = yield* client.activity.recent().pipe(marcus)
-      expect(A.filter(trail, (entry) => entry.action === "Took back an import")).toHaveLength(1)
+      expect(A.filter(trail, (entry) => entry.action === "TookBackAnImport")).toHaveLength(1)
       const after = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
       expect(A.map(after, (event) => event.tag)).toEqual(tags)
     })
@@ -592,7 +592,7 @@ layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) =
       // The walk runs after the press, from the committed take-back: once it is recorded, nothing stands in the way.
       const walked = yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
       const reopened = yield* client.imports.reopen({ params }).pipe(marcus)
-      expect(reopened.status).toBe("open")
+      expect(reopened.status).toBe("Open")
       assertTrue(O.isSome(walked), "expected the model to hold the import")
       expect(walked.value).toMatchObject({ status: "TakenBack", removed: 155, kept: 0, inForce: 0 })
       const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })

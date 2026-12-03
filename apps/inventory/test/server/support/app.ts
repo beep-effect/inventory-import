@@ -216,7 +216,7 @@ const seededLines = (at: DateTime.Utc): ReadonlyArray<Activity> =>
       organizationId: OrganizationId.make(org),
       actorId: MemberId.make(org === "org_prairie" ? "mem_dana" : "mem_elena"),
       actorName: "Seeded",
-      action: "Uploaded a file",
+      action: "UploadedAFile",
       detail: "items.csv: 13 rows staged, nothing imported yet",
       agent: O.none(),
       createdAt: at

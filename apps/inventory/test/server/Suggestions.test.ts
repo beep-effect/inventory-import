@@ -109,7 +109,7 @@ describe("the guard", () => {
           ],
           categories: [
             { rowNumber: 40, category: "widgets" },
-            { rowNumber: 116, category: "packaging" }
+            { rowNumber: 116, category: "Packaging" }
           ],
           columns: [{ field: "sku", heading: "Internal Notes" }]
         })
@@ -117,8 +117,8 @@ describe("the guard", () => {
       expect(
         A.map(checked.suggestions, (s) => (s.kind === "Column" ? [] : [s.rowNumber, s.kind, s.to, s.by.kind]))
       ).toEqual([
-        [83, "name", "Copper Plate 1/4in", "model"],
-        [116, "category", "packaging", "model"]
+        [83, "Name", "Copper Plate 1/4in", "Model"],
+        [116, "Category", "Packaging", "Model"]
       ])
       expect(A.map(checked.refused, (refused) => refused.why)).toEqual([
         "It is 245 characters long. A name has at most 120.",
@@ -151,13 +151,13 @@ describe("a stored suggestion", () => {
       )
       const waiting = yield* sourceOf(stored, {})
       const row = rowOf(waiting, 7)
-      expect([row.outcome, row.values.name, row.item, row.changes]).toEqual(["cannot", "", O.none(), []])
+      expect([row.outcome, row.values.name, row.item, row.changes]).toEqual(["Cannot", "", O.none(), []])
       const proposalOption = O.flatMap(A.head(row.problems), (problem) => problem.proposal)
       assertTrue(O.isSome(proposalOption), "expected proposal to be present")
       const proposal = proposalOption.value
       expect(proposal).toMatchObject({
         to: "Nylon Coil",
-        by: "model",
+        by: "Model",
         lossless: false
       })
       // The counts are the ones the file had before anything was suggested.
@@ -169,7 +169,7 @@ describe("a stored suggestion", () => {
       const takenItem = takenItemOption.value
       expect([taken.status, takenItem.name]).toEqual(["ready", "Nylon Coil"])
       expect(taken.changes).toMatchObject([
-        { how: "AcceptedProposal", field: "name", to: "Nylon Coil", source: "model" }
+        { how: "AcceptedProposal", field: "name", to: "Nylon Coil", source: "Model" }
       ])
     })
   )
@@ -197,8 +197,8 @@ layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("NoKey", ModelId.
         expect(
           A.map(proposed.suggestions, (s) => (s.kind === "Column" ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]))
         ).toEqual([
-          [7, "Nylon Coil", "rule", "low"],
-          [83, "Copper Plate 1/4in", "rule", "low"]
+          [7, "Nylon Coil", "Rule", "Low"],
+          [83, "Copper Plate 1/4in", "Rule", "Low"]
         ])
         expect(proposed.lines).toEqual([
           "Suggested 2 names from the description",
@@ -210,7 +210,7 @@ layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("NoKey", ModelId.
 )
 
 const answer =
-  '{"names":[{"rowNumber":7,"name":"Nylon Coil"}],"categories":[{"rowNumber":40,"category":"finished-goods"},{"rowNumber":116,"category":"Misc"}],"columns":[]}'
+  '{"names":[{"rowNumber":7,"name":"Nylon Coil"}],"categories":[{"rowNumber":40,"category":"FinishedGoods"},{"rowNumber":116,"category":"Misc"}],"columns":[]}'
 const scripted = OpenRouterTest.scripted([{ text: answer, modelId: O.none() }], {
   model: ModelId.make("scripted/model"),
   fallbackModels: [],
@@ -235,8 +235,8 @@ layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (i
       expect(
         A.map(proposed.suggestions, (s) => (s.kind === "Column" ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]))
       ).toEqual([
-        [7, "Nylon Coil", "model", "medium"],
-        [40, "finished-goods", "model", "low"]
+        [7, "Nylon Coil", "Model", "Medium"],
+        [40, "FinishedGoods", "Model", "Low"]
       ])
       expect(proposed.lines).toEqual([
         "Suggested 1 name",

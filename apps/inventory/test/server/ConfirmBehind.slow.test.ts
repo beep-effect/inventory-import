@@ -277,7 +277,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
       // Delivered: the rows catch up, and the plan is built at the import's last change and confirmed.
       yield* host.draftRows.open
       const confirmed = yield* press.pipe(Fiber.join, delivering)
-      expect(confirmed.status).toBe("imported")
+      expect(confirmed.status).toBe("Imported")
       const written = yield* writtenOf(staged.id)
       expect(written).toEqual([Written.make({ change: 3, plans: 1, planAt: 2 })])
       const events = yield* delivering(recorded({ importId: staged.id, memberId: "mem_marcus" }))
@@ -396,7 +396,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
       // already there when an earlier case of this file confirmed the same sample).
       yield* host.groupRows.open
       const confirmed = yield* press.pipe(Fiber.join, delivering)
-      expect(confirmed.status).toBe("imported")
+      expect(confirmed.status).toBe("Imported")
       const written = yield* writtenOf(staged.id)
       expect(written).toEqual([Written.make({ change: 2, plans: 1, planAt: 1 })])
       const brought = yield* factsOf(staged.id)

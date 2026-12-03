@@ -116,7 +116,10 @@ import {
   uncounted,
   usedUp
 } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
-import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
+import {
+  type ModelCallPurpose,
+  modelCallPurposeNotation
+} from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
@@ -419,7 +422,7 @@ export const ModelAllowanceOverUsage = Layer.effect(
           // Said once, with what the call was for: the rules then answer in the model's place.
           Effect.catchTag("DayUsedUp", () =>
             Effect.as(
-              Span.line("The day's AI calls are used up", { "app.ai.purpose": purpose }),
+              Span.line("The day's AI calls are used up", { "app.ai.purpose": modelCallPurposeNotation[purpose] }),
               usedUp(usedUpSentence)
             )
           ),
@@ -440,7 +443,10 @@ export const ModelAllowanceOverUsage = Layer.effect(
           // Not counted: the model is not asked, and the askers answer by their rules with the sentence that says so.
           Effect.catch((failure) =>
             Effect.as(
-              Effect.logWarning("The day's AI calls could not be counted", { "app.ai.purpose": purpose, failure }),
+              Effect.logWarning("The day's AI calls could not be counted", {
+                "app.ai.purpose": modelCallPurposeNotation[purpose],
+                failure
+              }),
               uncounted(uncountedSentence)
             )
           )
@@ -448,7 +454,7 @@ export const ModelAllowanceOverUsage = Layer.effect(
       },
       <E, R>(effect: Effect.Effect<AllowanceAnswer, E, R>, purpose: ModelCallPurpose) =>
         effect.pipe(
-          Span.before({ "app.ai.purpose": purpose }),
+          Span.before({ "app.ai.purpose": modelCallPurposeNotation[purpose] }),
           Span.outcome<AllowanceAnswer>((answer) => !AllowanceAnswer.guards.Taken(answer)),
           Effect.scoped
         )

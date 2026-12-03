@@ -218,7 +218,7 @@ export const openPage = (input: {
   return page
 }
 
-const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false, signUp: "closed" })
+const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false, signUp: "Closed" })
 const organizations = [
   OrganizationChoice.make({ id: OrganizationId.make("org_prairie"), name: DisplayName.make("Prairie") }),
   OrganizationChoice.make({ id: OrganizationId.make("org_northline"), name: DisplayName.make("Northline") })

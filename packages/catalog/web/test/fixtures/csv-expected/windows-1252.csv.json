@@ -1,7 +1,7 @@
 {
   "table": {
     "fileName": "windows-1252.csv",
-    "kind": "csv",
+    "kind": "Csv",
     "format": { "_tag": "csv", "delimiter": ",", "encoding": "windows-1252" },
     "headerRowNumber": 1,
     "columns": [
@@ -65,8 +65,8 @@
     ],
     "notes": [
       {
-        "kind": "notUtf8",
-        "level": "warning",
+        "kind": "NotUtf8",
+        "level": "Warning",
         "message": "The file is not UTF-8, so it was read as Windows-1252, the encoding Excel uses for \"CSV (Comma delimited)\". Check accented letters and symbols in rows 5 and 6. Saving as \"CSV UTF-8\" avoids this.",
         "rows": [5, 6]
       }

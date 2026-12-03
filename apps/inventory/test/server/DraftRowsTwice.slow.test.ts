@@ -9,7 +9,7 @@
  *
  * A match is held the same way: a row's accepted unit cost, then a `MatchColumn` that gives unit cost another column,
  * its `ColumnMatched` batch's answer lost, so the next act hands it again. The columns the review reads, what the match
- * took back and its one "Matched a column" line are what one delivery writes.
+ * took back and its one "MatchedAColumn" line are what one delivery writes.
  *
  * What it does not hold: `ItemRows` and the confirm's and take-back's batches handed twice, which
  * `ItemRowStore.slow.test.ts` and `ImportBatchStore.slow.test.ts` hold on D1, and the handler's own reading of a
@@ -208,7 +208,7 @@ const importedWith = Effect.fn("test.importedWith")(function* (input: {
   )
 })
 
-/** A "Matched a column" line of the Activity trail, as D1 holds it. */
+/** A "MatchedAColumn" line of the Activity trail, as D1 holds it. */
 class MatchLine extends S.Opaque<MatchLine, { readonly brand: unique symbol }>()(
   S.Struct({ action: S.String, detail: S.String }).annotate({ description: "One Activity line of a match" })
 ) {}
@@ -304,7 +304,7 @@ const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
     Request: LineAsked,
     Result: MatchLine,
     execute: ({ fileName, organizationId }) => sql`SELECT action, detail FROM activity
-      WHERE organizationId = ${organizationId} AND action = 'Matched a column'
+      WHERE organizationId = ${organizationId} AND action = 'MatchedAColumn'
         AND instr(detail, ' in ' || ${fileName} || ';') > 0`
   })(LineAsked.make({ fileName: input.name, organizationId: "org_prairie" }))
   return {
@@ -361,7 +361,7 @@ layer(testAppOn(host.models))("DraftRows handed an import's acts again by the ho
       expect(once.choices).toEqual([MappingChoice.make({ field: "unitCost", column: O.some(7), by: "Person", at: 1 })])
       expect(once.lines).toEqual([
         MatchLine.make({
-          action: "Matched a column",
+          action: "MatchedAColumn",
           detail: 'Unit cost reads column H "reorder_point" in items_matched.csv; took back 1 accepted proposal'
         })
       ])
@@ -380,7 +380,7 @@ layer(testAppOn(host.models))("DraftRows handed an import's acts again by the ho
       expect(twice.choices).toEqual(once.choices)
       expect(twice.lines).toEqual([
         MatchLine.make({
-          action: "Matched a column",
+          action: "MatchedAColumn",
           detail: 'Unit cost reads column H "reorder_point" in items_matched_2.csv; took back 1 accepted proposal'
         })
       ])

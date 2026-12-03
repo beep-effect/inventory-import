@@ -84,7 +84,7 @@ layer(TypedApp)("an import of items", (it) => {
 
       const staged = yield* upload({ client, table }).pipe(marcus)
       expect([staged.status, staged.progress]).toEqual([
-        "open",
+        "Open",
         {
           needsAtStart: 45,
           needs: 45,
@@ -130,7 +130,7 @@ layer(TypedApp)("an import of items", (it) => {
       const outcomeOf = (n: number) => A.findFirst(result.rows, (row) => row.rowNumber === n)
       expect(
         O.map(outcomeOf(18), (row) => (row.outcome === "NotImported" ? [row.decidedBy, row.reason] : row))
-      ).toEqual(O.some([{ kind: "nobody" }, 'Unit of measure "bx" is not one of EA, BX, KG, M, L.']))
+      ).toEqual(O.some([{ kind: "Nobody" }, 'Unit of measure "bx" is not one of EA, BX, KG, M, L.']))
 
       // What landed, as any member reads it: nested values decoded, the cost as the digits said.
       const stored = yield* client.items.list().pipe(as("mem_priya"))
@@ -144,12 +144,12 @@ layer(TypedApp)("an import of items", (it) => {
       const commaOption = outcomeOf(55)
       assertTrue(O.isSome(commaOption), "expected comma to be present")
       const comma = commaOption.value
-      expect([comma.outcome, digits(bySku(comma.sku).unitCost)]).toEqual(["created", "35.82"])
+      expect([comma.outcome, digits(bySku(comma.sku).unitCost)]).toEqual(["Created", "35.82"])
       const crate = bySku("XRR-0266")
       expect(crate).toMatchObject({
         name: "Fiberglass Crate",
         lotTracked: false,
-        stocking: { kind: "discontinued", on: "2025-02-26" },
+        stocking: { kind: "Discontinued", on: "2025-02-26" },
         tags: ["fragile"],
         dimensions: O.some({ length: 97.4, width: 6.9, height: 4.4, unit: "cm" })
       })
@@ -185,7 +185,7 @@ layer(TypedApp)("an import of items", (it) => {
         .pipe(marcus)
       expect(page.total).toBeGreaterThan(0)
       expect(
-        A.every(page.data, (item) => Number(digits(item.unitCost)) > 500 && item.category === "finished-goods")
+        A.every(page.data, (item) => Number(digits(item.unitCost)) > 500 && item.category === "FinishedGoods")
       ).toBe(true)
       const facets = yield* client.items.facets().pipe(marcus)
       expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
@@ -276,7 +276,7 @@ layer(TypedApp)("an import of items", (it) => {
       const takenResultOption = taken.result
       assertTrue(O.isSome(takenResultOption), "expected takenResult to be present")
       const takenResult = takenResultOption.value
-      expect([taken.status, takenResult.takenBack, takenResult.created]).toEqual(["takenBack", 24, 1])
+      expect([taken.status, takenResult.takenBack, takenResult.created]).toEqual(["TakenBack", 24, 1])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(157)
     })
   )

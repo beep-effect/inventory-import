@@ -1,7 +1,7 @@
 {
   "table": {
     "fileName": "items_clean.csv",
-    "kind": "csv",
+    "kind": "Csv",
     "format": { "_tag": "csv", "delimiter": ",", "encoding": "utf-8" },
     "headerRowNumber": 1,
     "columns": [

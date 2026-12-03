@@ -221,7 +221,7 @@ layer(TypedApp)("a row that waited, set or cleared", (it) => {
         on: view.revision,
         set: { "row-4": { edits: { name: "Rope" } } },
         clear: ["row-3"],
-        over: { "row-4": [O.none(), O.some({ out: true })], "row-3": [O.none(), O.some({ stored: "keep" })] }
+        over: { "row-4": [O.none(), O.some({ out: true })], "row-3": [O.none(), O.some({ stored: "Keep" })] }
       })
       expect([used.decidedSince, used.changed]).toEqual([[], true])
       const after = yield* stored(["row-3", "row-4"])
@@ -320,8 +320,8 @@ layer(TypedApp)("a row that waited across a match", (it) => {
         on: replaced.revision,
         set: { "row-2": { out: true }, "row-3": { out: true }, "row-4": { accepted: ["unitCost"], out: true } },
         over: {
-          "row-2": [O.some({ stored: "replace" })],
-          "row-3": [O.some({ stored: "replace" })],
+          "row-2": [O.some({ stored: "Replace" })],
+          "row-3": [O.some({ stored: "Replace" })],
           "row-4": [O.some({ accepted: ["unitCost"] })]
         }
       })
