@@ -4,6 +4,7 @@ title: Security and tenancy
 description: Production headers on every response, secrets kept on the server, every write checked for its role and origin, and one organization never sees another's rows.
 tags: [security, cloudflare]
 status: draft
+reach: kit
 ---
 
 ## Headers

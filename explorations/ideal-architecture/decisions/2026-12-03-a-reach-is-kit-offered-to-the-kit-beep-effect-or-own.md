@@ -3,6 +3,9 @@ type: Decision
 title: "a reach is one of four words: kit, offered to the kit, offered to beep-effect, or this app's own"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts
+  - packages/tooling/tool/cli/src/commands/Laws/Reach.schema.ts
 ---
 
 Raised by [goals/reference-grade](../../../goals/reference-grade/SPEC.md), step 11. He was asked by dialog, with the
