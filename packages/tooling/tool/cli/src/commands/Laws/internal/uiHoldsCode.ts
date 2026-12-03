@@ -39,7 +39,7 @@
  * the typed half of a later pull request:
  *
  * - `Components` (`.screen.tsx`, `.component.tsx`): every export that is not a component. A capitalised `Value` or
- *   `jsx` (an opaque call such as `memo`-like wrappers the finder does not know, an alias, a flat compound built with
+ *   `Jsx` (an opaque call such as `memo`-like wrappers the finder does not know, an alias, a flat compound built with
  *   `Object.assign`) may be one and passes. A component or a hook is known by its local name, whatever name it is
  *   exported under. Which
  *   components a file declares and their names are component-names', and their props props-types'.

@@ -1012,7 +1012,7 @@ export type { Handed }
  * `hookModules` names, each by its exact specifier, the modules of the repository whose `use…` exports are hooks
  * besides React's and the atoms' (`@inventory/ui/hooks/use-data-table`).
  *
- * @example readScreen({ file: "List.tsx", source: "const List = () => <p ref={(node) => node?.focus()} />" }) // Read { refs: [{ as: "ref", verdict: { kind: "refused", ... } }], ... }
+ * @example readScreen({ file: "List.tsx", source: "const List = () => <p ref={(node) => node?.focus()} />" }) // Read { refs: [{ as: "ref", verdict: { kind: "Refused", ... } }], ... }
  */
 export const readScreen = (input: {
   readonly file: string

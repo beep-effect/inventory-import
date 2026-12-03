@@ -11,15 +11,15 @@
  *
  * Each exported name gives one place at most, its fault the first that holds:
  *
- * - `keyed`: its value is made by `perKey(…)` or `Atom.family(…)` and its name does not end in `Of`. `perKey` is the
+ * - `Keyed`: its value is made by `perKey(…)` or `Atom.family(…)` and its name does not end in `Of`. `perKey` is the
  *   local name a named import of `perKey` binds, whatever module it comes from (today `@beep/browser/PerKey.runtime`),
  *   a namespace import's `.perKey`, or the file's own top-level `perKey`, where it
  *   is declared. `Atom.family` is `.family` of a namespace import of `effect/reactivity/Atom`, or a named import of
  *   `family` from it.
- * - `scoped`: its value is made by `ScopedAtom.make(…)` and its name does not end in `Scope`. The scoped constructor is
+ * - `Scoped`: its value is made by `ScopedAtom.make(…)` and its name does not end in `Scope`. The scoped constructor is
  *   `make` of `@effect/atom-react/ScopedAtom` (the package's root re-exports it by the same name), read through a
  *   namespace import of either module or a named import of `make` from either.
- * - `suffix`: its name ends in `Atom` (`regionAtom`; `makeApiAtoms` ends in `Atoms` and passes, and so does the bare
+ * - `Suffix`: its name ends in `Atom` (`regionAtom`; `makeApiAtoms` ends in `Atoms` and passes, and so does the bare
  *   name `Atom`, a namespace handed on).
  *
  * A value is read through `as`, `satisfies`, `!` and brackets, and a `.pipe(…)` through the value it is called on, so

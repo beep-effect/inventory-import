@@ -407,7 +407,7 @@ interface Edit {
 
 /**
  * What one identifier is to the React repair: a module's name bound by something other than its own imports
- * (`clash`), a picked name declared again (`shadowed`), a use to write through the module (`reference`), or none.
+ * (`Clash`), a picked name declared again (`Shadowed`), a use to write through the module (`Reference`), or none.
  */
 type Seen = "Clash" | "Shadowed" | "Reference" | "None"
 
