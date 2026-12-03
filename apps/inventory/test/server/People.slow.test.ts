@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -87,7 +88,12 @@ layer(TypedApp)("people", (it) => {
         ["Marcus Oyelaran", "editor", O.some("marcus@example-works.test")],
         ["Priya Raman", "viewer", O.none()]
       ])
-      const add = { payload: AddPerson.make({ email: AccountEmail.make("sam@example.test"), role: "editor" }) }
+      const add = {
+        payload: AddPerson.make({
+          email: Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test")),
+          role: "editor"
+        })
+      }
       yield* client.people.add(add).pipe(as("mem_priya"), refusedWith(Forbidden))
       yield* client.people.add(add).pipe(as("mem_marcus"), refusedWith(Forbidden))
 
@@ -98,7 +104,12 @@ layer(TypedApp)("people", (it) => {
       // problem, answered as data the form shows.
       const again = yield* client.people.add(add).pipe(dana, Effect.flatMap(Effect.fromResult))
       expect(again).toEqual(sam)
-      const otherRole = { payload: AddPerson.make({ email: AccountEmail.make("sam@example.test"), role: "viewer" }) }
+      const otherRole = {
+        payload: AddPerson.make({
+          email: Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test")),
+          role: "viewer"
+        })
+      }
       const refused = yield* client.people.add(otherRole).pipe(dana, Effect.flatMap(Effect.fromResult), Effect.flip)
       expect(refused).toMatchObject({
         kind: "alreadyMember",

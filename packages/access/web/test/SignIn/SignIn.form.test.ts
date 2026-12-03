@@ -159,8 +159,8 @@ const emailCases: ReadonlyArray<EmailCase> = [
   { typed: "dana@example-works.test", browser: "valid", sent: "dana@example-works.test" },
   { typed: "  dana@example-works.test ", browser: "valid", sent: "dana@example-works.test" },
   { typed: " dana@exam\r\nple-works.test ", browser: "valid", sent: "dana@example-works.test" },
-  { typed: "Dana@Example-Works.TEST", browser: "valid", sent: "Dana@Example-Works.TEST" },
-  { typed: "dana@localhost", browser: "valid", sent: "dana@localhost" },
+  { typed: "Dana@Example-Works.TEST", browser: "valid", sent: "dana@example-works.test" },
+  { typed: "dana@localhost", browser: "typeMismatch" },
   {
     typed: "dana.o'neil+stock@example-works.test",
     browser: "valid",
@@ -176,7 +176,10 @@ describe("parity with the browser's own check of the sign-in form", () => {
     const read = signInForm.read(signInTyped({ email: tried.typed }))
     if (tried.browser === "valid") {
       assertSuccess(
-        Result.map(read, ({ email, password }) => ({ email, password: Redacted.value(password) })),
+        Result.map(read, ({ email, password }) => ({
+          email: Redacted.value(email),
+          password: Redacted.value(password)
+        })),
         { email: tried.sent, password: "local-test-password" }
       )
     } else {
@@ -184,11 +187,11 @@ describe("parity with the browser's own check of the sign-in form", () => {
     }
   })
 
-  it("accepts the six browser-valid email examples", () => {
+  it("accepts the five valid email examples", () => {
     const accepted = A.filter(emailCases, ({ typed }) =>
       Result.isSuccess(signInForm.read(signInTyped({ email: typed })))
     )
-    expect(accepted).toHaveLength(6)
+    expect(accepted).toHaveLength(5)
   })
 
   const signInPasswordCases: ReadonlyArray<readonly [string, Browser]> = [
@@ -222,7 +225,7 @@ describe("parity with the browser's own check of the sign-up form", () => {
     const read = signUpForm.read(signUpTyped({ email: tried.typed }))
     if (tried.browser === "valid") {
       assertSuccess(
-        Result.map(read, (account) => account.email),
+        Result.map(read, (account) => Redacted.value(account.email)),
         tried.sent
       )
     } else {
@@ -300,7 +303,7 @@ describe("parity with the browser's own check of the sign-up form", () => {
         signUpForm.read(signUpTyped({ email: " rosa@lindqvist-tools.test " })),
         ({ name, email, password, organization }) => ({
           name,
-          email,
+          email: Redacted.value(email),
           password: Redacted.value(password),
           organization
         })
@@ -494,7 +497,9 @@ describe("signing in, through a stand-in for Better Auth", () => {
       })
       expect(asked).toEqual([
         Asked.cases.signIn.make({
-          sent: Credentials.make({ email: "dana@example-works.test", password: "local-test-password" })
+          sent: Result.getOrThrow(
+            S.decodeResult(Credentials)({ email: "dana@example-works.test", password: "local-test-password" })
+          )
         })
       ])
       expect(signedIn.times).toBe(1)
@@ -564,7 +569,9 @@ describe("signing in, through a stand-in for Better Auth", () => {
       )
       expect(opened.asked).toEqual([
         Asked.cases.signIn.make({
-          sent: Credentials.make({ email: "marcus@example-works.test", password: "local-test-password" })
+          sent: Result.getOrThrow(
+            S.decodeResult(Credentials)({ email: "marcus@example-works.test", password: "local-test-password" })
+          )
         })
       ])
       expect(opened.signUp.state.errors).toContainEqual(
@@ -605,7 +612,7 @@ describe("signing up, through a stand-in for Better Auth", () => {
         Asked.cases.signUp.make({
           sent: NewAccount.make({
             name: "Rosa Lindqvist",
-            email: "rosa@lindqvist-tools.test",
+            email: Result.getOrThrow(S.decodeResult(AccountEmail)("rosa@lindqvist-tools.test")),
             password: "a long new password"
           })
         })
@@ -860,12 +867,12 @@ it.effect(
     const accounts = [
       TestAccount.make({
         name: DisplayName.make("Dana"),
-        email: AccountEmail.make("dana@example.test"),
+        email: Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example.test")),
         memberships: []
       }),
       TestAccount.make({
         name: DisplayName.make("Marcus"),
-        email: AccountEmail.make("marcus@example.test"),
+        email: Result.getOrThrow(S.decodeResult(AccountEmail)("marcus@example.test")),
         memberships: [
           Membership.make({ organizationName: DisplayName.make("Example Works (test)"), role: "admin" }),
           Membership.make({ organizationName: DisplayName.make("North Line (test)"), role: "viewer" })
@@ -908,7 +915,9 @@ it.effect(
     assertDefined(click)
     Reflect.apply(click, undefined, [])
     yield* Effect.exit(AtomRegistry.getResult(registry, signInForm.submitOf(inApi), { suspendOnWaiting: true }))
-    expect(providerSignIn.mock.calls).toEqual([[Credentials.make({ email: "marcus@example.test", password })]])
+    expect(providerSignIn.mock.calls).toEqual([
+      [Result.getOrThrow(S.decodeResult(Credentials)({ email: "marcus@example.test", password }))]
+    ])
     expect(draw()).toContain("The email or password is wrong. Check both, then sign in again.")
     expect(draw()).not.toContain("Invalid email or password")
     expect(upApi.state.errors).toContainEqual(

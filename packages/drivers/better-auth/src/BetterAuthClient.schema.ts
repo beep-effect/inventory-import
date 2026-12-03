@@ -12,6 +12,8 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { Email } from "@beep/schema/Email"
+
 import { $BetterAuthId } from "./internal/identity.ts"
 
 const $I = $BetterAuthId.create("BetterAuthClient")
@@ -29,7 +31,7 @@ const Typed = S.String
  */
 export class Credentials extends S.Opaque<Credentials, { readonly brand: unique symbol }>()(
   S.Struct({
-    email: Typed.pipe(S.annotateKey({ description: "The email the account signs in with" })),
+    email: Email.pipe(S.annotateKey({ description: "The email the account signs in with" })),
     password: Typed.pipe(S.annotateKey({ description: "The password as typed, never logged" }))
   }).pipe($I.annoteSchema("Credentials", { description: "An email and its password, as typed on the sign-in form" }))
 ) {}
@@ -54,7 +56,7 @@ export declare namespace Credentials {
 export class NewAccount extends S.Opaque<NewAccount, { readonly brand: unique symbol }>()(
   S.Struct({
     name: Typed.pipe(S.annotateKey({ description: "The person's name, shown beside what they do" })),
-    email: Typed.pipe(S.annotateKey({ description: "The email the account will sign in with" })),
+    email: Email.pipe(S.annotateKey({ description: "The email the account will sign in with" })),
     password: Typed.pipe(S.annotateKey({ description: "The password as typed, never logged" }))
   }).pipe($I.annoteSchema("NewAccount", { description: "A new account, as typed on the sign-up form" }))
 ) {}

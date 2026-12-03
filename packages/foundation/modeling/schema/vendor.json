@@ -165,8 +165,14 @@
     {
       "path": "src/internal/email.ts",
       "sourceSha256": "9398b538bed18a93c6c47221ba0fb0cc9fee59c2ea88d3221713fa91a0d2d7b3",
-      "sha256": "9398b538bed18a93c6c47221ba0fb0cc9fee59c2ea88d3221713fa91a0d2d7b3",
-      "rewrites": []
+      "sha256": "c88ef53511b514fec488cc40b57855c3eeb9714b97c540882a4d9cdd2a95dc49",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "S.isPattern(emailRegex, { message: \"Invalid email format\" }) -> S.isPattern(emailRegex, { message: \"Invalid email format\", arbitraryConstraint: { patterns: [{ source: \"^[a-z]{1,32}@[a-z]{1,16}[.][a-z]{2,8}$\", flags: \"\" }] } })",
+          "reason": "The email must be lowercase. Generating mixed-case addresses and filtering them exhausts Effect property tests. Generate lowercase addresses with bounded labels and apply the full email checks to each."
+        }
+      ]
     },
     {
       "path": "test/Email.test.ts",

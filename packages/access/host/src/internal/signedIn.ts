@@ -14,6 +14,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import { AuthSession } from "@beep/better-auth/BetterAuthSession"
 
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
+import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { $AccessHostId } from "./identity.ts"
@@ -25,12 +26,14 @@ const $I = $AccessHostId.create("SignedIn")
  * never written from a signed-in user.
  */
 export const SignedInUserFromAuthSession = S.toType(AuthSession).pipe(
-  S.decodeTo(SignedInUser, {
-    decode: SchemaGetter.transform((session: AuthSession): SignedInUser.Encoded => ({
-      userId: session.userId,
-      email: session.email,
-      active: session.activeOrganizationId
-    })),
+  S.decodeTo(S.toType(SignedInUser), {
+    decode: SchemaGetter.transform((session: AuthSession) =>
+      SignedInUser.make({
+        userId: UserId.make(session.userId),
+        email: session.email,
+        active: O.map(session.activeOrganizationId, (id) => OrganizationId.make(id))
+      })
+    ),
     encode: SchemaGetter.forbidden(() => "a signed-in user is never written back as a Better Auth session")
   }),
   $I.annoteSchema("SignedInUserFromAuthSession", { description: "The signed-in user a Better Auth session names" })
