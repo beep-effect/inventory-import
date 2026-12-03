@@ -33,6 +33,13 @@ export const SpanKey = LiteralKit([
   // An agent acting for the member: its fixed name and the role it is held below.
   "agent.name",
   "agent.max_role",
+  // One local view of the rebuilt agent record.
+  "agent.session.id",
+  "agent.session.harness",
+  "agent.turn.index",
+  "agent.turn.role",
+  "agent.tool.result",
+  "gen_ai.tool.name",
   // An import: its ids, how it ended, and its rows by outcome.
   "import.id",
   "import.revision",

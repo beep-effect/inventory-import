@@ -39,6 +39,7 @@ import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
 import { sharedRebuild } from "./SharedRebuild.task.ts"
 import { enrollCommand, sendCommand, urlOf } from "./Transfer.command.ts"
+import { viewCommand } from "./View.command.ts"
 
 /** The folders the record uses on this machine, each from its flag or from the home folder. */
 const folders = Effect.fn("agents.folders")(function* (given: {
@@ -195,6 +196,7 @@ export const agentsCommand = Command.make("agents").pipe(
       enrollCommand,
       sendCommand,
       rebuildCommand,
+      viewCommand,
       scheduleCommand,
       outcomesCommand,
       helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })
