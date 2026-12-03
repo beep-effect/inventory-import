@@ -606,3 +606,34 @@ chunks both times. Two chunks changed size and one its name; the lazy ones are t
   file once its two parts are values.
 - The workspace's test loads `Draft/Leaving.atoms` beside `Imports` to find the mounted atom: the plan dropped the
   hand-on it read.
+
+### After review, pull request G
+
+Two reviewers read G1 to G3; five notes, none a fault. Each was checked against the code:
+
+- **The order modules run in when the page loads.** True: `Workspace.component.tsx` imports
+  `Draft/Leaving.atoms` before `Imports`, so `Leaving.atoms`, `Draft.atoms`, `Draft.runtime` and `Catalog.runtime` run
+  before `Imports.atoms`, where they ran after its own imports before. It does not matter: none of these files does
+  work at the top level (constants, atoms and schemas only; `catalogRuntime()` is called when first used). Nothing
+  changed; the pull request body says so.
+- **`perKey` in place of `Atom.family`** (`waitingAtOf`, `takeBackDismissalsOf` in `Draft/Draft.atoms.ts`). True, and
+  the one intended change of behaviour in a pull request otherwise mechanical: `perKey` holds each atom for the life of
+  the page, where `Atom.family` held it weakly. A person can only see it as steadier (kept rows and dismissals never
+  start empty after a garbage collection). It follows explorations/module-taxonomy/decisions/2026-11-29-perkey-is-the-one-way-to-key-an-atom.md
+  and the `atom-builds` and `atom-names` laws. Kept; the pull request body names it. Still not tested (see "Not
+  checked, G4 and G3").
+- **The CLI's real-files test names three `Draft/*.rules.ts` files by hand.** True; it still fails on a named pick
+  (proven above). Left for H1, which must change `draftWholeReaders` in
+  `packages/tooling/tool/cli/test/support/rootSources.ts` and the test inputs in `turbo.json` together.
+- **`claimKept` in the runtime file.** True: explorations/module-taxonomy/decisions/2026-11-30-a-runtime-file-refuses-a-literal-constant-and-a-schema.md
+  sends a literal constant to the `.data.ts` beside it, and the law passed it only because it reads exports. Fixed:
+  `claimKept` is in a new `Draft/Draft.data.ts`, typed `Duration.Input`, still `"500 millis"`, with its comment;
+  `Draft.runtime.ts` imports it. The file takes only a type import, so it adds no cycle and no ledger line, and it
+  passes every law with nothing set aside. No test was broken for it: the value and where it is used are unchanged,
+  and the tests of a tab taken up (`TabRows`) run through `claimOne` as before.
+- **The defaults line of `Workspace.component.tsx`** (`[1, 0, 0, 0]`, the file holds none). True, and already so on
+  `main` at `d662a41e`: this pull request only split one import line there. Left as it was, with the other three lines
+  `--write` offers, so the baseline's diff in this pull request is only its own moves; lowering it is a one-line
+  change any later pull request may make.
+
+After the fix: `bun run check:changed` passed (84 tasks; catalog-web 614 tests in 70 files).
