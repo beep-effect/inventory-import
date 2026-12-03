@@ -5,8 +5,12 @@
  * @packageDocumentation
  */
 
+import * as R from "effect/Record"
+
 import { createAuthClient } from "better-auth/client"
 import { organizationClient } from "better-auth/client/plugins"
+
+import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
 import type { BrowserClient } from "../BetterAuthClient.service.ts"
 
@@ -18,4 +22,10 @@ export const makeBrowserClient = (options: ClientOptions) =>
   createAuthClient({ ...options, plugins: [organizationClient()] })
 
 /** The one client of a page. The session is an HttpOnly cookie the browser sends, so it holds no secret. */
-export const browserClient: BrowserClient = makeBrowserClient({})
+export const browserClient: BrowserClient = makeBrowserClient({
+  fetchOptions: {
+    onRequest: (context) => {
+      for (const [name, value] of R.toEntries(browserZoneHeaders(false))) context.headers.set(name, value)
+    }
+  }
+})

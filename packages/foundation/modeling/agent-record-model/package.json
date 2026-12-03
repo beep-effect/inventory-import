@@ -18,7 +18,9 @@
     "./Redactor": "./src/Redactor.ts",
     "./SourceReader": "./src/SourceReader.ts",
     "./TableReader": "./src/TableReader.ts",
-    "./Witness": "./src/Witness.schema.ts"
+    "./Witness": "./src/Witness.schema.ts",
+    "./Ingest": "./src/Ingest.schema.ts",
+    "./IngestApi": "./src/IngestApi.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

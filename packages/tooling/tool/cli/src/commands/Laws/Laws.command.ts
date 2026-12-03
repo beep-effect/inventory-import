@@ -28,6 +28,7 @@ import {
   commentPathsSentence,
   decisionPointers,
   decisionPointersSentence,
+  firstLedger,
   hazards,
   hazardsSentence,
   ledgerWrittenSentence,
@@ -80,6 +81,7 @@ import {
 import { internals } from "./Internals.check.ts"
 import { InternalsRule, internalsSentence } from "./Internals.schema.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
+import { directionRule, directionSpecFor, formatSpec, messageSpec, pluralSpec } from "./Locale.check.ts"
 import {
   literalAliases,
   literalAliasesSentence,
@@ -131,6 +133,9 @@ import { unchecked, uncheckedSentence } from "./Unchecked.check.ts"
 import { unions, unionsSentence } from "./Unions.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
 import { words, wordsSentence } from "./Words.check.ts"
+import type { ListedSpec } from "./internal/listed.ts"
+import { listedLaw, listedSentence } from "./internal/listed.ts"
+import { uiPackages } from "./internal/uiPackages.ts"
 
 const write = Flag.Boolean("write").pipe(
   Flag.withDescription("Repair the code that can be repaired mechanically, then check"),
@@ -987,6 +992,44 @@ export const waitsCommand = Command.make("waits", {}, () =>
   example({ does: "Checks that no test sleeps and no source reads the clock with DateTime.nowUnsafe" })
 )
 
+const openingLedger = {
+  write: Flag.Boolean("write").pipe(
+    Flag.withDescription("Write the opening ledger while main holds no shard"),
+    Flag.withDefault(false)
+  )
+}
+const localeLaw = (spec: ListedSpec) => (write: boolean) =>
+  write
+    ? Effect.flatMap(firstLedger(spec), (result) => emit(ledgerWrittenSentence)([result]))
+    : Effect.flatMap(listedLaw(spec), emit(listedSentence(spec)))
+
+/** Run the locale-format law against its ledger. */
+const formatLawCommand = Command.make("locale-format", openingLedger, ({ write }) => localeLaw(formatSpec)(write)).pipe(
+  Command.withDescription(formatSpec.rule),
+  example({ does: "Reader formatting goes through @beep/locale and catalogs are checked against their cases" })
+)
+
+/** Run the plural-helpers law against its ledger. */
+const pluralLawCommand = Command.make("plural-helpers", openingLedger, ({ write }) =>
+  localeLaw(pluralSpec)(write)
+).pipe(Command.withDescription(pluralSpec.rule), example({ does: "Plural words come from the catalog" }))
+
+/** Run the schema-messages law against its ledger. */
+const messageLawCommand = Command.make("schema-messages", openingLedger, ({ write }) =>
+  localeLaw(messageSpec)(write)
+).pipe(
+  Command.withDescription(messageSpec.rule),
+  example({ does: "Schema annotations describe values and a catalog words their issues" })
+)
+
+/** Run the direction-classes law against its ledger. */
+const directionLawCommand = Command.make("direction-classes", openingLedger, ({ write }) =>
+  Effect.flatMap(uiPackages(), (packages) => {
+    const spec = directionSpecFor(packages)
+    return localeLaw(spec)(write)
+  })
+).pipe(Command.withDescription(directionRule), example({ does: "Screen layout uses logical directions" }))
+
 /** `laws words`: every `...Words` value is a table in a `.data.ts`, every `...Sentence` function in a `.rules.ts`. */
 export const wordsCommand = Command.make("words", {}, () => Effect.flatMap(words(), emit(wordsSentence))).pipe(
   Command.withDescription(
@@ -1076,6 +1119,7 @@ export const lawsCommand = Command.make("laws").pipe(
     deprecatedApisCommand.pipe(withReach("offered to beep-effect")),
     diagnosticsCommand.pipe(withReach("offered to beep-effect")),
     dieCommand.pipe(withReach("offered to beep-effect")),
+    directionLawCommand.pipe(withReach("own")),
     dualCommand.pipe(withReach("offered to beep-effect")),
     emptyChecksCommand.pipe(withReach("offered to beep-effect")),
     encodedCommand.pipe(withReach("offered to beep-effect")),
@@ -1091,6 +1135,7 @@ export const lawsCommand = Command.make("laws").pipe(
     internalsCommand.pipe(withReach("offered to beep-effect")),
     keysCommand.pipe(withReach("offered to the kit")),
     literalAliasesCommand.pipe(withReach("offered to beep-effect")),
+    formatLawCommand.pipe(withReach("own")),
     loggersCommand.pipe(withReach("offered to beep-effect")),
     lowerCommand.pipe(withReach("own")),
     metricsCommand.pipe(withReach("offered to beep-effect")),
@@ -1104,6 +1149,7 @@ export const lawsCommand = Command.make("laws").pipe(
     orDieCommand.pipe(withReach("offered to beep-effect")),
     patternKeysCommand.pipe(withReach("offered to beep-effect")),
     placesCommand.pipe(withReach("own")),
+    pluralLawCommand.pipe(withReach("own")),
     privatePathsCommand.pipe(withReach("offered to the kit")),
     promisesCommand.pipe(withReach("offered to beep-effect")),
     propsTypesCommand.pipe(withReach("own")),
@@ -1113,6 +1159,7 @@ export const lawsCommand = Command.make("laws").pipe(
     registryOrderCommand.pipe(withReach("own")),
     reportingCommand.pipe(withReach("offered to beep-effect")),
     runsCommand.pipe(withReach("own")),
+    messageLawCommand.pipe(withReach("own")),
     schemaTypesCommand.pipe(withReach("offered to beep-effect")),
     scopesCommand.pipe(withReach("offered to beep-effect")),
     screensCommand.pipe(withReach("own")),

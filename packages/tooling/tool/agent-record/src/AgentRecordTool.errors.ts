@@ -169,3 +169,33 @@ export declare namespace CaptureInvariant {
     readonly message: string
   }
 }
+/**
+ * The transfer failed before the Worker or the local filesystem acknowledged it.
+ *
+ * @category errors
+ */
+export class TransferStopped extends S.TaggedError<TransferStopped, { readonly brand: unique symbol }>(
+  $I`TransferStopped`
+)(
+  "TransferStopped",
+  { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why, in words" })) },
+  $I.annoteError<TransferStopped>("TransferStopped", { description: "The transfer stopped" })
+) {
+  /** The reason, in one sentence. */
+  override get message(): string {
+    return this.reason
+  }
+
+  /** The same sentence, which the command line prints once, with no stack. */
+  override get [CliError.userMessage](): string {
+    return this.message
+  }
+}
+
+/** `TransferStopped` on the wire. */
+export declare namespace TransferStopped {
+  export interface Encoded {
+    readonly _tag: "TransferStopped"
+    readonly reason: string
+  }
+}

@@ -12,6 +12,8 @@ import * as Effect from "effect/Effect"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 
+import type { Shipped } from "@beep/locale/LocaleTag"
+
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -20,13 +22,14 @@ import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import type { Forbidden } from "@inventory/kernel/AccessError"
+import type { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import type { MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { ReaderPreferences } from "./ReaderPreferences.adapter.ts"
 import { Sessions } from "./SessionIdentity.adapter.ts"
 
 /**
@@ -55,7 +58,16 @@ export const identityEndpoints = Effect.gen(function* () {
   const me = Effect.fn("identity.me")(function* (): Effect.fn.Return<Member, never, CurrentActor> {
     return yield* CurrentActor
   })
-  return { session, members, me }
+  const preferences = yield* ReaderPreferences
+  const setLanguage = Effect.fn("identity.setLanguage")(function* ({
+    payload
+  }: {
+    readonly payload: Shipped
+  }): Effect.fn.Return<void, StorageUnavailable | NotSignedIn, CurrentActor> {
+    const actor = yield* CurrentActor
+    return yield* preferences.save({ member: actor, language: payload })
+  })
+  return { session, members, me, setLanguage }
 })
 
 /**

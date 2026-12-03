@@ -88,6 +88,7 @@ ledger rises once for a new rule").
 | `deprecated:check` | No deprecated API is used, in any code file git would commit outside .agents, read from every file's types (`docs/standards/deprecated-apis.md`) |
 | `diagnostics:check` | No @effect-diagnostics directive turns a rule off, in any code file git would commit |
 | `die:check` | No Effect.die of a string or a template: a defect is Invariant or a named tagged error |
+| `direction-classes:check` | Screen layout uses logical directions |
 | `docs:check` | Check that the frozen decision logs are unchanged and each decision file is named and says its state, that a decision `main` holds as answered changes on a branch only in a link's target, its `governs:`, a key declared by the Decision schema that `main` lacks (except the five who-chose fields and `confirms`) and the marks `bun run beep decisions supersede` writes (a branch of Markdown alone is compared too), that each entry of a decision's `supersedes:` names a decision file, whole or `#<part>`, and is answered by that decision's `superseded_by:` and the other way round, with `state: superseded` exactly where the whole is replaced, and that an open decision supersedes nothing, that a decision `main` does not hold yet says who chose it in `chose`, `asked`, `options`, `recommended` and `answer` (an open one `options` and `recommended` only) and that whatever of those fields any decision carries is in its shape, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every numbered rule of a standard (a heading `XX-N` in `docs/standards/`) ends with one closing line, `Check: `<command>`` naming the command that holds it (a script of the root's package.json; after `bun run beep`, a command of its help) or `Judged: <who>` naming who judges it, that every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` that git would commit has frontmatter that is a YAML mapping (or no frontmatter block at all) and no link of its body outside code to a path where git holds nothing, each refusal with the file and the line (goals/documents-graph, step 2), that each of those documents holds to Open Knowledge Format 0.3 by this repository's own check, every folder a bundle: a document has frontmatter naming its `type`, an `index.md` has a section under a heading and frontmatter only at its folder's root (there `okf_version: "0.3"`, `title`, `description`, `license` and keys of our own, no key OKF gives a concept), and a `log.md` has no frontmatter and its level-two headings are days written YYYY-MM-DD, newest first, and each of the four folders has a root `index.md` declaring `okf_version: "0.3"`, that each of those documents' frontmatter decodes with the schema of its type: the `type` is one of the fifteen (Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note, Glossary), every key is one the type declares, each key it requires is there and each value has its shape (a goal's `status` active, done or dropped; an exploration's `status` active, parked, graduated or dropped and its `stage` capture, research, shape or graduated; a page's `status` draft, stable or deprecated; `generated` a writer and a time), each refusal listing what is allowed, with the file and the line, and that `goals/README.md` and `explorations/README.md` name the same words for those keys as the schemas, which are the one source of them, that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI, and that `docs/map.md` is what `bun run beep docs map --write` writes from the module kinds and the standards, with each kind's file to copy there and of its kind, each of its laws a command of `bun run beep laws`, and each law and each standard naming its reach (`kit`, `offered to the kit`, `offered to beep-effect` or `own`). Runs no Bash. |
 | `dual:check` | Every helper that names the value it acts on takes it first and is dual, and so is every named generator of two values or more (its second ledger), but where an exception is named |
 | `empty-checks:check` | Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or "" |
@@ -100,6 +101,7 @@ ledger rises once for a new rule").
 | `imports:check` | Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
 | `keys:check` | No key-shaped string is in any file git would commit |
 | `literal-aliases:check` | Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
+| `locale-format:check` | Reader formatting goes through @beep/locale and catalogs are checked against their cases |
 | `lockfile:check` | Check that `bun.lock` holds what every package.json asks for: resolve a copy of every package.json offline and fail when the lockfile bun writes differs from `bun.lock`, compared byte for byte |
 | `loggers:check` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span |
 | `metrics:check` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset |
@@ -115,6 +117,7 @@ ledger rises once for a new rule").
 | `patches:installed` | What is in node_modules holds what every registered patch writes; every task that runs code waits until it does (`docs/patches.md`) |
 | `patches:prove` | Every patch is needed: each patch's test fails when it is run beside the package with that one patch left out and the others applied (`docs/patches.md`) |
 | `pattern-keys:check` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
+| `plural-helpers:check` | Plural words come from the catalog |
 | `private-paths:check` | No home path or private folder is named in any file of the scratchpad |
 | `promises:check` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain |
 | `props-types:check` | Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
@@ -124,6 +127,7 @@ ledger rises once for a new rule").
 | `registry-order:check` | The scripts and turbo.json tasks of the root and of the tooling package are each in name order |
 | `reporting:check` | Every error class with a 4xx httpApiStatus declares [ErrorReporter.severity]: Warn for 409 and 429, Info else |
 | `runs:check` | No Effect.runFork, runPromise or runSync on the default runtime in browser code: the page's runtime runs it |
+| `schema-messages:check` | Schema annotations describe values and a catalog words their issues |
 | `schema-types:check` | Every exported schema exports its types under its own name, and no code writes typeof X.Type |
 | `scopes:check` | No scope opened by hand without the guard that closes it on every exit |
 | `screens:check` | Every package with screens is in both lists the stylesheet is built from |
@@ -304,6 +308,7 @@ The repository's rules over its own source
 | `bun run beep laws deprecated-apis` | No deprecated API is used, in any code file git would commit outside .agents, read from every file's types (`docs/standards/deprecated-apis.md`) |
 | `bun run beep laws diagnostics` | No @effect-diagnostics directive turns a rule off, in any code file git would commit |
 | `bun run beep laws die` | No Effect.die of a string or a template: a defect is Invariant or a named tagged error |
+| `bun run beep laws direction-classes` | Screen layout uses logical directions |
 | `bun run beep laws dual` | Every helper that names the value it acts on takes it first and is dual, and so is every named generator of two values or more (its second ledger), but where an exception is named |
 | `bun run beep laws empty-checks` | Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or "" |
 | `bun run beep laws encoded` | Each schema's written-out Encoded is compared with its own by a generated type test (`docs/standards/schema-first.md`, SF-9). `--write` writes every package's; each package's turbo task `encoded:write` runs `--write --package .` before its own type-check, tests and build |
@@ -319,6 +324,7 @@ The repository's rules over its own source
 | `bun run beep laws internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report |
 | `bun run beep laws keys` | No key-shaped string is in any file git would commit |
 | `bun run beep laws literal-aliases` | Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
+| `bun run beep laws locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases |
 | `bun run beep laws loggers` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span |
 | `bun run beep laws lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none |
 | `bun run beep laws metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset |
@@ -332,6 +338,7 @@ The repository's rules over its own source
 | `bun run beep laws or-die` | No Effect.orDie or Effect.orDieWith in code that is not a test: a failure a person can meet is typed, a defect is named at its place, with `Effect.die` and an `Invariant` (`docs/standards/errors.md`) |
 | `bun run beep laws pattern-keys` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
 | `bun run beep laws places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not |
+| `bun run beep laws plural-helpers` | Plural words come from the catalog |
 | `bun run beep laws private-paths` | No home path or private folder is named in any file of the scratchpad |
 | `bun run beep laws promises` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain |
 | `bun run beep laws props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
@@ -341,6 +348,7 @@ The repository's rules over its own source
 | `bun run beep laws registry-order` | The scripts and turbo.json tasks of the root and of the tooling package are each in name order |
 | `bun run beep laws reporting` | Every error class with a 4xx httpApiStatus declares [ErrorReporter.severity]: Warn for 409 and 429, Info else |
 | `bun run beep laws runs` | No Effect.runFork, runPromise or runSync on the default runtime in browser code: the page's runtime runs it |
+| `bun run beep laws schema-messages` | Schema annotations describe values and a catalog words their issues |
 | `bun run beep laws schema-types` | Every exported schema exports its types under its own name, and no code writes typeof X.Type |
 | `bun run beep laws scopes` | No scope opened by hand without the guard that closes it on every exit |
 | `bun run beep laws screens` | Every package with screens is in both lists the stylesheet is built from |
@@ -479,11 +487,13 @@ The kit packages vendored from beep-effect, and the Alchemy packages kept as fil
 
 ## `bun run beep agents`
 
-The coding-agent record: each harness's own session files, kept on the machine
+Capture, enroll and send the coding-agent record
 
 | Command | What it does |
 | --- | --- |
 | `bun run beep agents capture` | Capture the enrolled repositories' Claude Code sessions, sub-agent and workflow files included, into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine |
+| `bun run beep agents enroll` | Issue a writer credential using AGENT_RECORD_ADMIN (an op:// reference or injected secret) and save this machine's repository list |
+| `bun run beep agents send` | Send queued runs oldest first and archive each acknowledged run |
 
 ## `bun run beep app`
 

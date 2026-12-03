@@ -547,6 +547,11 @@ ledger part, so a base from before the marker is still a base.
   number a file) held 64 places in 15 files on 2026-11-30 and only falls. Its tests are
   `packages/tooling/tool/cli/test/ComponentNames.test.ts`.
 
+- **`laws direction-classes`** (`direction-classes:check`) reads the words law's house UI sources. In class props,
+  class builders and named style or variant maps, it finds physical utilities including float, clear, scroll spacing
+  and arbitrary physical CSS properties. Use the logical start or end equivalent. Runtime-generated class names and
+  indirect class strings need review. Its fixtures are in `packages/tooling/tool/cli/test/LocaleLaws.test.ts`.
+
 - **`laws event-props`** (`event-props:check`; `docs/standards/building-screens.md`, "Also") reads the source of every
   UI package (a package's `src/`, an app's `src/web/`; tests and the kit's vendored folders left out) and refuses a
   prop named `on` and a capital letter whose declared type is not a function: an atom (`Atom.Writable`, `Atom.Atom`,
@@ -564,6 +569,16 @@ ledger part, so a base from before the marker is still a base.
   goals/ui-grammar renamed them `keepState` and `keepAct` (2026-12-01), and no package holds one now. Its tests
   are `packages/tooling/tool/cli/test/EventProps.test.ts`.
 
+- **`laws locale-format`** (`locale-format:check`) finds Intl constructor calls, direct local constructor or namespace
+  bindings, locale methods and literal tags outside the locale package. Bare languages beyond English and Spanish
+  need a tag, locale or language binding. Catalogs and translations use `satisfies` where their keys are visible,
+  including spread contributors. Books supply parameter formatters. Money parameters enter MF2 as formatted text.
+  The reader follows local literals, monetary name components and visible formatter calls. Imported bindings,
+  computed keys, runtime-built messages and the meaning of arbitrary short strings need review.
+  The law skips repository tooling (`packages/tooling/`), deployment code (`packages/infra/`) and the terminal CLI
+  (`apps/inventory/cli/`). Their output stays English under the
+  [CLI language decision](../explorations/i18n/decisions/2026-12-03-docs-and-cli-stay-english.md).
+
 - **`laws module-folders`** (`module-folders:check`; docs/architecture.md, "Folders, and one to a file") reads the
   packages with module folders, a slice's web package, the review region and the app's `src/web/`, from their paths
   and `package.json` alone. Each lists its modules as `"beep": { "modules": [...] }`, `[]` while it has none: a list
@@ -580,6 +595,13 @@ ledger part, so a base from before the marker is still a base.
   falls: a file's line comes off in the commit that moves it into its module. Its tests are
   `packages/tooling/tool/cli/test/ModuleFolders.test.ts`.
 
+- **`laws plural-helpers`** (`plural-helpers:check`) finds two word forms chosen by comparing a count with one,
+  including conditional returns and an indexed literal pair. Move the words into the catalog. Layout utilities
+  and numeric filename suffixes have no plural forms. The syntax of two arbitrary string parameters alone cannot
+  establish their meaning. Review those choices in context. Repository tooling (`packages/tooling/`), deployment
+  code (`packages/infra/`) and the terminal CLI (`apps/inventory/cli/`) choose their own plural forms because their
+  output stays English under the [CLI language decision](../explorations/i18n/decisions/2026-12-03-docs-and-cli-stay-english.md).
+
 - **`laws props-types`** (`props-types:check`; `docs/standards/building-screens.md`) reads every `.tsx` of a UI
   package's `src/` and of an app's `src/web/` (`internal/uiPackages.ts`), `internal/` included, tests and the kit's
   vendored folders left out. It refuses an exported component whose first parameter's type is not a type named
@@ -592,6 +614,14 @@ ledger part, so a base from before the marker is still a base.
   which is asked for one when it takes props. A component with no parameter, one the file does not export and a
   re-export pass. Its ledgers (`ledgers/props-types.json` in each UI package) list each file's number of such
   components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`.
+
+- **`laws schema-messages`** (`schema-messages:check`) finds a `message` in annotation or filter options
+  on Effect Schema and project identity receivers, including local option literals and spreads. Put the wording in
+  the catalog. Wire fields and diagnostic objects may have a `message`. Imported receivers whose schema role is
+  absent from their syntax, computed options and values assembled at runtime need review.
+  The law skips repository tooling (`packages/tooling/`), deployment code (`packages/infra/`) and the terminal CLI
+  (`apps/inventory/cli/`): what they say stays English under the
+  [CLI language decision](../explorations/i18n/decisions/2026-12-03-docs-and-cli-stay-english.md).
 
 - **`laws words`** (Benjamin, 2026-11-29 and 2026-11-30, explorations/module-taxonomy: "four smaller conventions",
   "the words law reads values only"; `words:check`; the rule is the "Status" bullet of [ui](ui.md)) reads the house
