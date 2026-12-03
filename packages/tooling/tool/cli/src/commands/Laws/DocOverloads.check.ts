@@ -48,6 +48,7 @@ const memberAccess = (node: ts.Node): { readonly name: string; readonly receiver
 
 const exampleCalls = (input: {
   readonly code: string
+  readonly sourceFile: string
   readonly target: ExampleTarget
   readonly arity: number
 }): boolean => {
@@ -61,7 +62,8 @@ const exampleCalls = (input: {
   const importedFrom = (statement: ts.Node): boolean =>
     ts.isImportDeclaration(statement) &&
     ts.isStringLiteral(statement.moduleSpecifier) &&
-    statement.moduleSpecifier.text === target.moduleName
+    (statement.moduleSpecifier.text === target.moduleName ||
+      statement.moduleSpecifier.text === "./" + Str.replace(/^.*\//, "")(input.sourceFile))
   const matches =
     (node: ts.Node) =>
     (path: ReadonlyArray<string>): boolean => {
@@ -163,7 +165,7 @@ const checkDual = (input: {
           : [place(offset)(`Name the ${form} calling form in the lead`)]),
         ...(examples.length === 1 &&
         example !== undefined &&
-        exampleCalls({ code: example.code, target: input.target, arity: signature.arity })
+        exampleCalls({ code: example.code, sourceFile: input.file, target: input.target, arity: signature.arity })
           ? []
           : [place(offset)(`Give one example calling the ${form} overload`)])
       ]

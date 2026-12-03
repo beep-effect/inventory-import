@@ -152,6 +152,11 @@ export class State extends S.Opaque<State, { readonly brand: unique symbol }>()(
   }).annotate({ description: "The catalog review draft on one screen" })
 ) {}
 export declare namespace State {
+  /**
+   * The draft as encoded by its schema, with each decision represented by its stored flags.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly held: O.Option<Picture.Encoded>
     readonly landed: O.Option<{

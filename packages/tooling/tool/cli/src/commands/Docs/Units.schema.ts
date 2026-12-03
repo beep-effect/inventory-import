@@ -21,8 +21,8 @@ export class UnitKinds extends S.Opaque<UnitKinds, { readonly brand: unique symb
   }).pipe($I.annoteSchema("UnitKinds", { description: "Repository names for graph address kinds" }))
 ) {}
 
-/** The declaration as stored by the repository. */
 export declare namespace UnitKinds {
+  /** The declaration as stored by the repository. */
   export interface Encoded {
     readonly Exploration: string
     readonly Goal: string
@@ -46,8 +46,8 @@ export class UnitSnapshot extends S.Opaque<UnitSnapshot, { readonly brand: uniqu
   )
 ) {}
 
-/** The reader's JSON payload. */
 export declare namespace UnitSnapshot {
+  /** The reader's JSON payload. */
   export interface Encoded {
     readonly repository: string
     readonly merge: string
