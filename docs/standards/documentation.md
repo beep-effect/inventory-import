@@ -128,12 +128,12 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), and the documentation loop 
 
 ### DOC-7. Every `ts` fence is type-checked and run
 
-A fence opened as `ts` is type-checked and run in the test tier, as a test. A line `// =>` after an expression
-states its value, and the run compares the two; a wrong value fails `bun run test`. An example imports what it uses
-the way code does: each module whole, from its own path ([effect-imports.md](effect-imports.md)), and the package's
-own exports by their published path. The package’s test tier runs the examples that `bun run beep docs examples --write` generates. An example's imports are held
-by `imports:check`, and an example may hold no `try` or `throw` statement (`try:check`, `throw:check`), since an
-example is copied.
+`bun run beep docs examples --write` generates a test module for each `ts` fence. The package's `check` task
+type-checks the module and its `test` task runs the example. A line `// =>` after an expression states its value.
+The test compares them, and a wrong value fails `bun run test`. An example imports each Effect module whole, from
+its own path ([effect-imports.md](effect-imports.md)), and the package's own exports by their published path.
+`imports:check` holds these imports. Because the runner copies the example into a test, `try:check` and
+`throw:check` also apply.
 
 ````ts
 /**
@@ -148,7 +148,7 @@ example is copied.
  */
 ````
 
-Check: `bun run test`
+Check: `bun run check`
 
 ### DOC-8. A fence that needs a service is `ts check`
 

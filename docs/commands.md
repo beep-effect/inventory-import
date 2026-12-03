@@ -491,11 +491,13 @@ The kit packages vendored from beep-effect, and the Alchemy packages kept as fil
 
 ## `bun run beep agents`
 
-The coding-agent record: each harness's own session files, kept on the machine
+Capture, enroll and send the coding-agent record
 
 | Command | What it does |
 | --- | --- |
 | `bun run beep agents capture` | Capture the enrolled repositories' Claude Code sessions, sub-agent and workflow files included, into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine |
+| `bun run beep agents enroll` | Issue a writer credential using AGENT_RECORD_ADMIN (an op:// reference or injected secret) and save this machine's repository list |
+| `bun run beep agents send` | Send queued runs oldest first and archive each acknowledged run |
 
 ## `bun run beep app`
 
