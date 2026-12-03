@@ -57,6 +57,7 @@ import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
 import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
 import { docsPacket, docsTermLinks, graphQuestions } from "./Questions.task.ts"
 import { docsRetype, retypeSentence } from "./Retype.task.ts"
+import { docsRework } from "./Rework.task.ts"
 import { ruleChecks } from "./RuleChecks.check.ts"
 import { ruleChecksSentence } from "./RuleChecks.rules.ts"
 import { docsUnits } from "./Units.task.ts"
@@ -354,12 +355,35 @@ const migratePacketGoalsCommand = Command.make(
   ])
 )
 
+const enrolledRepositoryArgs = {
+  repository: Argument.String("repository").pipe(Argument.withDescription("An enrolled GitHub owner/name")),
+  enrollment: Flag.String("enrollment").pipe(Flag.withDescription("The machine's local enrollment JSON file"))
+}
+
+const docsReworkCommand = Command.make(
+  "rework",
+  {
+    ...enrolledRepositoryArgs,
+    merge: Flag.String("merge").pipe(Flag.withDescription("Full SHA of the first-parent commit to examine"))
+  },
+  (input) => docsRework(input).pipe(Effect.flatMap((json) => emit(identity<Line>)([out(json)])))
+).pipe(
+  Command.withShortDescription("Trace the next thirty days of an enrolled commit's added lines"),
+  Command.withDescription(
+    "Print rework observations with the rewriting commits and line counts. Exclude later numbered steps of the same goal. A window still open at the locally swept tip is unknown unless rework has already been observed."
+  ),
+  example({
+    words:
+      "octocat/example --enrollment /home/me/record/enrollment.json --merge 0123456789abcdef0123456789abcdef01234567",
+    does: "Reads the committed evidence for one merge"
+  })
+)
+
 /** Read the units and packet changes at one enrolled commit. */
 const docsUnitsCommand = Command.make(
   "units",
   {
-    repository: Argument.String("repository").pipe(Argument.withDescription("An enrolled GitHub owner/name")),
-    enrollment: Flag.String("enrollment").pipe(Flag.withDescription("The machine's local enrollment JSON file")),
+    ...enrolledRepositoryArgs,
     merge: Flag.String("merge").pipe(
       Flag.withDescription("First-parent commit SHA, defaulting to the locally swept origin/main tip"),
       Flag.optional
@@ -551,6 +575,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsPacketCommand,
       docsLinksCommand,
       docsRetypeCommand,
-      docsUnitsCommand
+      docsUnitsCommand,
+      docsReworkCommand
     ])
   )

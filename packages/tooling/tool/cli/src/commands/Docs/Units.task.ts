@@ -23,12 +23,20 @@ import { UnitKinds, UnitSnapshot } from "./Units.schema.ts"
 
 const problem = (message: string) => RepoError.make({ path: "units", message })
 
-/** Emit one reproducible unit snapshot and its merge attribution, with the declaration from the swept main tip. */
-export const docsUnits = Effect.fn("docs.units")(function* (input: {
-  readonly enrollment: string
-  readonly repository: string
-  readonly merge: O.Option<string>
-}): Effect.fn.Return<string, RepoError | S.SchemaError, Repo> {
+type Selection = { readonly enrollment: string; readonly repository: string; readonly merge: O.Option<string> }
+export type EnrolledHistory = {
+  readonly git: (...args: ReadonlyArray<string>) => Effect.Effect<string, RepoError>
+  readonly main: string
+  readonly merge: CommitId
+  readonly history: ReadonlyArray<string>
+  readonly offset: number
+  readonly repository: UnitOfWork["repository"]
+}
+
+/** Pin a full enrolled repository's first-parent history before reading any outcomes. */
+export const enrolledHistory = Effect.fn("units.history")(function* (
+  input: Selection
+): Effect.fn.Return<EnrolledHistory, RepoError | S.SchemaError, Repo> {
   const repo = yield* Repo
   const local = yield* repo.json(LocalEnrollment)(input.enrollment)
   const enrolled = A.findFirst(local.repositories, (item) => item.repository === input.repository)
@@ -60,10 +68,17 @@ export const docsUnits = Effect.fn("docs.units")(function* (input: {
   const history = yield* git("rev-list", "--first-parent", main).pipe(Effect.map(Str.trim), Effect.map(Str.split("\n")))
   const offset = A.findFirstIndex(history, (sha) => sha === merge)
   if (O.isNone(offset)) return yield* problem("Merge is outside first-parent main.")
+  return { git, main, merge, history, offset: offset.value, repository: enrolled.value.repository }
+})
+
+/** Read the graph units at one commit in a pinned history. */
+export const unitsAt = Effect.fn("units.at")(function* (
+  input: EnrolledHistory
+): Effect.fn.Return<UnitSnapshot, RepoError | S.SchemaError> {
+  const { git, main, repository, merge, history, offset } = input
   const kinds = yield* git("show", main + ":agent-record.units.json").pipe(
     Effect.flatMap(S.decodeEffect(S.fromJsonString(UnitKinds)))
   )
-  const repository = enrolled.value.repository
   const snapshot = Effect.fn("units.snapshot")(function* (
     sha: string
   ): Effect.fn.Return<ReturnType<typeof unitIndex>, RepoError> {
@@ -80,7 +95,7 @@ export const docsUnits = Effect.fn("docs.units")(function* (input: {
     )
     return unitIndex({ repository, kinds, sources: R.fromEntries(sources) })
   })
-  const parent = history[offset.value + 1]
+  const parent = history[offset + 1]
   const before = parent === undefined ? {} : yield* snapshot(parent)
   const after = yield* snapshot(merge)
   const paths = yield* git(
@@ -99,12 +114,14 @@ export const docsUnits = Effect.fn("docs.units")(function* (input: {
     A.map(R.values(after), (entry) => entry.unit),
     Order.mapInput(Order.String, (unit: UnitOfWork) => unit.id)
   )
-  return yield* S.encodeEffect(S.fromJsonString(UnitSnapshot))(
-    UnitSnapshot.make({
-      repository,
-      merge,
-      units,
-      touched: touchedUnits({ before, after, paths })
-    })
-  )
+  return UnitSnapshot.make({
+    repository,
+    merge,
+    units,
+    touched: touchedUnits({ before, after, paths })
+  })
 })
+
+/** Emit the unit snapshot JSON for the selected first-parent commit. */
+export const docsUnits = (input: Selection) =>
+  enrolledHistory(input).pipe(Effect.flatMap(unitsAt), Effect.flatMap(S.encodeEffect(S.fromJsonString(UnitSnapshot))))
