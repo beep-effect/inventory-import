@@ -12,8 +12,7 @@
  * hand-on counts as a named pick (Benjamin, 2026-11-30: explorations/module-taxonomy, "a hand-on of a web state file
  * counts as a named pick"). A side-effect import (`import "x"`) names nothing and is not read, nor are a dynamic `import("x")` and a type's
  * `import("x")`. Which file a specifier opens is resolved without the disk: a relative one
- * from the importer's folder, a package's name through that package's `exports` as node reads it (`resolveExport`,
- * `@inventory/catalog-web/UploadMachine` opens `src/Upload.state.ts`).
+ * from the importer's folder, a package's name through that package's `exports` as node reads it with `resolveExport`.
  *
  * @packageDocumentation
  */
