@@ -534,6 +534,9 @@ ledger part, so a base from before the marker is still a base.
   including spread contributors. Books supply parameter formatters. Money parameters enter MF2 as formatted text.
   The reader follows local literals, monetary name components and visible formatter calls. Imported bindings,
   computed keys, runtime-built messages and the meaning of arbitrary short strings need review.
+  The law skips repository tooling (`packages/tooling/`), deployment code (`packages/infra/`) and the terminal CLI
+  (`apps/inventory/cli/`). Their output stays English under the
+  [CLI language decision](../explorations/i18n/decisions/2026-12-03-docs-and-cli-stay-english.md).
 
 - **`laws module-folders`** (`module-folders:check`; docs/architecture.md, "Folders, and one to a file") reads the
   packages with module folders, a slice's web package, the review region and the app's `src/web/`, from their paths
@@ -554,7 +557,9 @@ ledger part, so a base from before the marker is still a base.
 - **`laws plural-helpers`** (`plural-helpers:check`) finds two word forms chosen by comparing a count with one,
   including conditional returns and an indexed literal pair. Move the words into the catalog. Layout utilities
   and numeric filename suffixes have no plural forms. The syntax of two arbitrary string parameters alone cannot
-  establish their meaning. Review those choices in context.
+  establish their meaning. Review those choices in context. Repository tooling (`packages/tooling/`), deployment
+  code (`packages/infra/`) and the terminal CLI (`apps/inventory/cli/`) choose their own plural forms because their
+  output stays English under the [CLI language decision](../explorations/i18n/decisions/2026-12-03-docs-and-cli-stay-english.md).
 
 - **`laws props-types`** (`props-types:check`; `docs/standards/building-screens.md`) reads every `.tsx` of a UI
   package's `src/` and of an app's `src/web/` (`internal/uiPackages.ts`), `internal/` included, tests and the kit's

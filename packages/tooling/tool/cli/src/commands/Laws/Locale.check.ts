@@ -20,27 +20,33 @@ import {
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { vendoredFolders } from "./internal/uiPackages.ts"
 
-/** Reader formatting goes through @beep/locale and catalogs are checked against their cases. */
+const readerTextLeftOut = [...shapesLeftOut, "packages/tooling/", "packages/infra/", "apps/inventory/cli/"]
+
+/** Reader formatting goes through @beep/locale and catalogs are checked against their cases.
+ * Repository tooling, deployment code and the app CLI stay English under the docs-and-cli-stay-english decision.
+ */
 export const formatSpec: ListedSpec = {
   check: "locale-format:check",
   rule: "Reader formatting goes through @beep/locale and catalogs are checked against their cases",
   instead:
     "Use the reader’s Formatters and language tag. Check catalog literals with satisfies against their cases and pass formatted money as plain text",
   ledger: O.some(ledgerShard("locale-format")),
-  leftOut: shapesLeftOut,
+  leftOut: readerTextLeftOut,
   readsFile: readsFormatting,
   leavesHashedKit: true,
   offsets: formatOffsets,
   exceptions: []
 }
 
-/** Plural words come from the catalog. */
+/** Plural words in the app come from the catalog. The docs-and-cli-stay-english decision keeps repository tooling,
+ * deployment code and the app CLI in English, so these sources choose their own plural forms.
+ */
 export const pluralSpec: ListedSpec = {
   check: "plural-helpers:check",
   rule: "Plural words come from the catalog",
   instead: "Write the count and its alternatives in the message catalog",
   ledger: O.some(ledgerShard("plural-helpers")),
-  leftOut: shapesLeftOut,
+  leftOut: readerTextLeftOut,
   leavesHashedKit: true,
   offsets: pluralOffsets,
   exceptions: []

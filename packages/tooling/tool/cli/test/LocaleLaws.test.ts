@@ -61,6 +61,35 @@ describe("locale laws", () => {
     )
   }
 
+  it.effect(
+    "checks reader plurals and formatting in context packages and skips English tooling output",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const context = "packages/catalog/domain/src/Report.ts"
+      const source = 'const rows = (n: number) => n === 1 ? "row" : "rows"\nnew Intl.NumberFormat()'
+      yield* inTree(
+        {
+          [context]: source,
+          "packages/tooling/tool/agent-record/src/Report.ts": source,
+          "packages/infra/src/Report.ts": source,
+          "apps/inventory/cli/src/Report.ts": source
+        },
+        Effect.gen(function* () {
+          yield* onMain()
+          for (const [spec, line] of [
+            [pluralSpec, 1],
+            [formatSpec, 2]
+          ] as const) {
+            const findings = yield* listedLaw(spec)
+            expect(findings).toEqual([
+              ListedFinding.cases.Broken.make({}),
+              ListedFinding.cases.At.make({ place: `${context}:${line}` })
+            ])
+          }
+        })
+      )
+    })
+  )
+
   const reviewCases = [
     {
       name: "catalog spreads",
