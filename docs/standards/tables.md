@@ -38,9 +38,11 @@ an optional peer; that mismatch is accepted
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-drizzle-is-pinned-at-rc6.md)). A package asks
 for each as `"catalog:"`.
 
-Check: built. `config-sync:check`, in `bun run check`, refuses each of the three written as a range in the root's
-`catalog` (the `semverGroups` entry of `.syncpackrc.json` that pins them exact, read by its rule pins), `drizzle-kit`
-at another version than `drizzle-orm`, and `@better-auth/drizzle-adapter` at another version than `better-auth`
+Check: built. `config-sync:check`, in `bun run check`, refuses each of the three, and `better-auth`, written as a
+range in the root's `catalog`, whatever the `semverGroups` of `.syncpackrc.json` say (its rule pins holds the two
+pairs exact on its own); `drizzle-kit` at another version than `drizzle-orm`, and `@better-auth/drizzle-adapter` at
+another version than `better-auth`; the one that follows in the catalog without its lead; and any of the four declared
+by a package while the catalog does not name it
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md);
 [Versions and configuration kept in step](../sync-commands.md)). `.syncpackrc.json` keeps all three out of
 `bun run deps:update` (its `updateGroups`, each with how to move it). Once a package asks for one,
@@ -61,7 +63,9 @@ A `relations` kind is added when a query first needs one. drizzle-kit reads a gl
 
 Check: built in part. `table` and `relations` are kinds of the registry (`Kinds.schema.ts`), held by a host alone,
 so `bun run beep laws block-files`, in `bun run check`, refuses a `.table.ts` or a `.relations.ts` in any other
-layer. That a file holds one table, exported under its SQL name, is review's: no law reads a table's declaration.
+layer, and `bun run beep laws boundaries` refuses a `.table.ts` that re-exports anything but another `.table.ts`. That
+a file holds one table, exported under its SQL name, and exports nothing it imported from another file of its host,
+is review's: no law reads a table's declaration.
 
 ### TB-3. Tables live in their context's host
 
@@ -80,9 +84,15 @@ CLI, and `drizzle.config.ts`. One table import in a contract would ship sqlite-c
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-law-keeps-drizzle-out-of-contract-domain-kernel-and-web.md)).
 
 Check: built. `bun run beep laws boundaries`, in `bun run check`, refuses a workspace other than those two drivers,
-a host or an app that declares `drizzle-orm`, `drizzle-kit` or `@better-auth/drizzle-adapter`, and an import of any of
-them, a type included, in any file it reads outside those two drivers, a host, an app's `src/server/` and `cli/` and its
-`drizzle.config.ts`, each with what to write instead. It starts at zero.
+a host or an app, and the repository's root, that declares `drizzle-orm`, `drizzle-kit` or
+`@better-auth/drizzle-adapter` or maps a `#` alias of its `imports` to one; and an import of any of them, or of an
+entry that loads one (`better-auth/adapters/drizzle`, `@alchemy.run/better-auth/Drizzle`), a type, a `require()` and a
+`#` alias included, in any code file of a workspace (every folder but `node_modules`, a hidden one, `dist` and
+`coverage`) or of the root outside those two drivers, a host, an app's `src/server/` and `cli/` and its
+`drizzle.config.ts`, each with what to write instead. Outside an app's `src/server/`, `cli/` and `drizzle.config.ts`,
+the app imports no host's `.table.ts` or `.relations.ts`, and a web package imports only `@beep/better-auth/Client`
+and `/ClientSchema` of those two drivers. It starts at zero. Not followed: a file of a host or a driver that loads Drizzle through another
+file of its own package, imported by the app's browser code.
 
 ### TB-5. Stored names stay, and a migration folder is named
 

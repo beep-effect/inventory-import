@@ -38,15 +38,21 @@
  *
  * A host may declare another context's host and import from it the entries whose file is a `.table.ts`, and nothing
  * else of it, a type and a test's import included, so a foreign key across contexts is typed (`tablesOnly`;
- * explorations/ideal-architecture, decisions of 2026-12-03: tables live in each context's host).
+ * explorations/ideal-architecture, decisions of 2026-12-03: tables live in each context's host). A `.table.ts`
+ * re-exports nothing but another `.table.ts`, so the exception hands on nothing else of its host.
  *
- * And Drizzle stays where the tables and their driver are (`drizzlePackages`; the decision of 2026-12-03, a law keeps
- * drizzle out of contract, domain, kernel and web): `drizzle-orm`, `drizzle-kit` and Better Auth's Drizzle adapter are
- * declared only by `@beep/d1`, `@beep/better-auth`, a host and an app, and imported, a type included, only in those
- * two drivers, a host, an app's `src/server/` and `cli/`, and its `drizzle.config.ts`. Every other file this law reads,
- * in `src`, `test`, `scripts` and a package's root, is refused with what to write instead.
+ * And Drizzle stays where the tables and their driver are (`drizzlePackages`, `drizzleEntries`; the decision of
+ * 2026-12-03, a law keeps drizzle out of contract, domain, kernel and web): `drizzle-orm`, `drizzle-kit` and Better
+ * Auth's Drizzle adapter are declared, or mapped by a package.json's `imports`, only by `@beep/d1`, `@beep/better-auth`,
+ * a host and an app, never by the root; they and the entries that load them (`better-auth/adapters/drizzle`,
+ * `@alchemy.run/better-auth/Drizzle`) are imported, a type and a `#` alias included, only in those two drivers, a host,
+ * an app's `src/server/` and `cli/`, and its `drizzle.config.ts`. Every other code file of a workspace (any folder but
+ * `node_modules`, a hidden one, `dist` and `coverage`) and of the repository's root is refused with what to write
+ * instead. The app loads a host's `.table.ts` or `.relations.ts` only where it may import Drizzle, and a web package
+ * imports only a driver's browser half of those two drivers (`webDriverEntries`). What a file loads through another
+ * file of its own package is not followed: the law reads what each file writes.
  *
- * Every form of import is read: `import`, `export … from`, `import x = require(…)` and `import(…)`.
+ * Every form of import is read: `import`, `export … from`, `import x = require(…)`, `require(…)` and `import(…)`.
  *
  * @packageDocumentation
  */
@@ -90,10 +96,12 @@ const RootCodeFile = S.String.check(
   S.isPattern(/\.(c?m?[jt]s|tsx)$/, { expected: "a JavaScript or TypeScript file" })
 ).pipe($I.annoteSchema("RootCodeFile", { description: "A code file at the repository's root, of any module kind" }))
 
-/** A code file beside a package's `src/`, in its `scripts/` or at its root: `.js`, `.mjs`, `.ts`, `.mts` or `.tsx`. */
+/** A code file of a package read beside its `src/` and `test/` modules: JavaScript or TypeScript, of any module kind. */
 const BesideCodeFile = S.String.check(
-  S.isPattern(/\.(m?[jt]s|tsx)$/, { expected: "a .js, .mjs, .ts, .mts or .tsx file" })
-).pipe($I.annoteSchema("BesideCodeFile", { description: "A code file in a package's scripts/ or at its root" }))
+  S.isPattern(/\.(c?m?[jt]sx?)$/, { expected: "a JavaScript or TypeScript file" })
+).pipe(
+  $I.annoteSchema("BesideCodeFile", { description: "A code file of a package outside what is read as src/ and test/" })
+)
 
 /**
  * What `laws boundaries` finds: every workspace within its row, or a refusal and each import or declaration against
@@ -155,6 +163,19 @@ export const BoundariesFinding = S.TaggedUnion({
   DeclaresDrizzle: {
     name: S.String.pipe(S.annotateKey({ description: "The workspace that declares it" })),
     dependency: S.String.pipe(S.annotateKey({ description: "The package of Drizzle it declares" }))
+  },
+  TableOutside: {
+    where: S.String.pipe(S.annotateKey({ description: "The app's file, from the root" })),
+    specifier: S.String.pipe(S.annotateKey({ description: "The entry of a host it imports" })),
+    ending: S.String.pipe(S.annotateKey({ description: "The ending of the file that entry names: table or relations" }))
+  },
+  TableReexport: {
+    where: S.String.pipe(S.annotateKey({ description: "The .table.ts file, from the root" })),
+    specifier: S.String.pipe(S.annotateKey({ description: "What it re-exports, which is not a .table.ts" }))
+  },
+  DriverServerHalf: {
+    where: S.String.pipe(S.annotateKey({ description: "The web package's file, from the root" })),
+    specifier: S.String.pipe(S.annotateKey({ description: "The entry of a Drizzle driver it imports" }))
   },
   OneFileKey: {
     where: S.String.pipe(S.annotateKey({ description: "The package.json of a domain or a contract, from the root" })),
@@ -297,6 +318,31 @@ export declare namespace BoundariesFinding {
       readonly dependency: string
     }
   }
+  export type TableOutside = Extract<BoundariesFinding, { readonly _tag: "TableOutside" }>
+  export namespace TableOutside {
+    export interface Encoded {
+      readonly _tag: "TableOutside"
+      readonly where: string
+      readonly specifier: string
+      readonly ending: string
+    }
+  }
+  export type TableReexport = Extract<BoundariesFinding, { readonly _tag: "TableReexport" }>
+  export namespace TableReexport {
+    export interface Encoded {
+      readonly _tag: "TableReexport"
+      readonly where: string
+      readonly specifier: string
+    }
+  }
+  export type DriverServerHalf = Extract<BoundariesFinding, { readonly _tag: "DriverServerHalf" }>
+  export namespace DriverServerHalf {
+    export interface Encoded {
+      readonly _tag: "DriverServerHalf"
+      readonly where: string
+      readonly specifier: string
+    }
+  }
   export type OneFileKey = Extract<BoundariesFinding, { readonly _tag: "OneFileKey" }>
   export namespace OneFileKey {
     export interface Encoded {
@@ -372,6 +418,9 @@ export declare namespace BoundariesFinding {
     | ForeignHostFile.Encoded
     | DrizzleOutside.Encoded
     | DeclaresDrizzle.Encoded
+    | TableOutside.Encoded
+    | TableReexport.Encoded
+    | DriverServerHalf.Encoded
     | OneFileKey.Encoded
     | NotAKindPattern.Encoded
     | DeclaresScratchpad.Encoded
@@ -419,6 +468,18 @@ export const boundariesSentence: (finding: BoundariesFinding) => Line = Boundari
   DeclaresDrizzle: ({ name, dependency }) =>
     err(
       `  ${name} declares ${dependency}: only @beep/d1, @beep/better-auth, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema`
+    ),
+  TableOutside: ({ where, specifier, ending }) =>
+    err(
+      `  ${where} imports ${specifier}, a .${ending}.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, and its drizzle.config.ts (docs/standards/tables.md, TB-4)`
+    ),
+  TableReexport: ({ where, specifier }) =>
+    err(
+      `  ${where} re-exports ${specifier}, which is not a .table.ts file: a table file hands on tables alone, since another context's host may import it (docs/standards/tables.md, TB-2 and TB-3)`
+    ),
+  DriverServerHalf: ({ where, specifier }) =>
+    err(
+      `  ${where} imports ${specifier}: a web package imports only a driver's browser half (${A.join(webDriverEntries, ", ")}), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4)`
     ),
   OneFileKey: ({ where, key, layer }) =>
     err(
@@ -723,6 +784,62 @@ export const drizzlePackages: ReadonlyArray<string> = ["drizzle-orm", "drizzle-k
  */
 export const drizzleDrivers: ReadonlyArray<string> = ["@beep/d1", "@beep/better-auth"]
 
+/**
+ * The entries of other packages that load Drizzle, held as its packages are: Better Auth's own subpath re-exports its
+ * Drizzle adapter, and Alchemy's Better Auth layer of that name imports it.
+ *
+ * @category rules
+ */
+export const drizzleEntries: ReadonlyArray<string> = [
+  "better-auth/adapters/drizzle",
+  "@alchemy.run/better-auth/Drizzle"
+]
+
+/**
+ * What of Drizzle a module specifier names: its package, or one of `drizzleEntries` (or a path under one).
+ *
+ * @example drizzleNamed("drizzle-orm/sqlite-core") // O.some("drizzle-orm")
+ * @example drizzleNamed("better-auth/adapters/drizzle") // O.some("better-auth/adapters/drizzle")
+ * @category rules
+ */
+export const drizzleNamed = (specifier: string): O.Option<string> =>
+  O.orElse(
+    O.filter(packageNameOf(specifier), (name) => A.contains(drizzlePackages, name)),
+    () => A.findFirst(drizzleEntries, (entry) => specifier === entry || Str.startsWith(`${entry}/`)(specifier))
+  )
+
+/**
+ * The entries of the two Drizzle drivers a web package may import: the browser half of Better Auth's driver
+ * (Benjamin, 2026-11-26). The rest of those drivers is the server's, which runs on Drizzle.
+ *
+ * @category rules
+ */
+export const webDriverEntries: ReadonlyArray<string> = ["@beep/better-auth/Client", "@beep/better-auth/ClientSchema"]
+
+/** Every string a target of `exports` or `imports` holds: itself, or each of its conditions'. */
+const targetsOf = (target: unknown): ReadonlyArray<string> =>
+  P.isString(target)
+    ? A.of(target)
+    : A.isArray(target)
+      ? A.flatMap(target, targetsOf)
+      : P.isObject(target)
+        ? A.flatMap(R.values(target), targetsOf)
+        : A.empty<string>()
+
+/** A package.json's `imports` map, when it has one. */
+class ImportsMap extends S.Opaque<ImportsMap, { readonly brand: unique symbol }>()(
+  S.Struct({
+    imports: S.Record(S.String, S.Unknown).pipe(
+      S.annotateKey({ description: "The package's # aliases, each to its target" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
+    )
+  }).pipe($I.annoteSchema("ImportsMap", { description: "The imports map of a package.json" }))
+) {}
+
+/** The folders of a workspace the law does not read: installed packages, hidden folders, and a build's output. */
+const unread = (name: string): boolean =>
+  name === "node_modules" || name === "dist" || name === "coverage" || Str.startsWith(".")(name)
+
 /** Where in an app Drizzle may be imported, from the app's folder: its server, its CLI, and drizzle-kit's file. */
 const drizzleInApp = (path: string): boolean =>
   Str.startsWith("src/server/")(path) || Str.startsWith("cli/")(path) || path === "drizzle.config.ts"
@@ -988,22 +1105,38 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
     A.filter(rootEntries, (entry) => !entry.directory && S.is(RootCodeFile)(entry.name)),
     (entry) => entry.path
   )
+  // Drizzle's rule holds at the root too: no file of it imports Drizzle, and its package.json neither declares nor maps it.
   const fromRootFiles = yield* Effect.forEach(
     rootFiles,
-    (file) => Effect.map(repo.text(file), (text) => reaching(file, text)),
+    (file) =>
+      Effect.map(repo.text(file), (text) =>
+        A.appendAll(
+          reaching(file, text),
+          A.map(A.getSomes(A.map(readImports({ file, source: text }), drizzleNamed)), (imported) =>
+            BoundariesFinding.cases.DrizzleOutside.make({ where: repo.relative(file, repo.root), imported })
+          )
+        )
+      ),
     { concurrency: 1 }
   )
   const rootManifestFile = repo.join(repo.root, "package.json")
   const rootManifestText = yield* repo.text(rootManifestFile)
-  const fromRootManifest = A.appendAll(
+  const rootAliases = (yield* repo.json(ImportsMap)(rootManifestFile)).imports
+  const rootDeclared = R.keys({ ...root.dependencies, ...root.devDependencies })
+  const fromRootManifest = A.flatten([
     A.map(
-      A.filter(R.keys({ ...root.dependencies, ...root.devDependencies }), (dependency) =>
-        O.contains(scratchName, dependency)
-      ),
+      A.filter(rootDeclared, (dependency) => O.contains(scratchName, dependency)),
       (dependency) => BoundariesFinding.cases.DeclaresScratchpad.make({ name: "the root's package.json", dependency })
     ),
+    A.map(
+      A.appendAll(
+        A.filter(rootDeclared, (dependency) => A.contains(drizzlePackages, dependency)),
+        A.getSomes(A.map(targetsOf(rootAliases), drizzleNamed))
+      ),
+      (dependency) => BoundariesFinding.cases.DeclaresDrizzle.make({ name: "the root's package.json", dependency })
+    ),
     mappedInto(rootManifestFile, rootManifestText)
-  )
+  ])
   const perWorkspace = yield* Effect.forEach(
     workspaces,
     Effect.fnUntraced(function* (workspace): Effect.fn.Return<ReadonlyArray<BoundariesFinding>, RepoError> {
@@ -1061,16 +1194,94 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
         A.contains(drizzleDrivers, name) ||
         O.exists(kind, isHost) ||
         (O.exists(kind, WorkspaceKind.guards.App) && drizzleInApp(repo.relative(file, workspace.dir)))
-      const drizzleFinding = ({
+      // A `#` alias names what its package.json's `imports` maps it to, a condition's target included.
+      const manifestFile = repo.join(workspace.dir, "package.json")
+      const aliases = (yield* repo.json(ImportsMap)(manifestFile)).imports
+      const drizzleFindings = ({
         file,
-        imported
+        specifier
+      }: {
+        readonly file: string
+        readonly specifier: string
+      }): ReadonlyArray<BoundariesFinding> =>
+        drizzleHere(file)
+          ? A.empty<BoundariesFinding>()
+          : A.map(
+              A.dedupe(
+                A.getSomes(
+                  A.map(
+                    A.prepend(
+                      Str.startsWith("#")(specifier)
+                        ? O.match(resolveExport({ exports: aliases, subpath: specifier }), {
+                            onNone: () => A.empty<string>(),
+                            onSome: targetsOf
+                          })
+                        : A.empty<string>(),
+                      specifier
+                    ),
+                    drizzleNamed
+                  )
+                )
+              ),
+              (imported) =>
+                BoundariesFinding.cases.DrizzleOutside.make({ where: repo.relative(file, repo.root), imported })
+            )
+      // The app's browser code loads no table either: a host's `.table.ts` or `.relations.ts` brings sqlite-core.
+      const tableOutside = ({
+        file,
+        imported,
+        specifier,
+        where
       }: {
         readonly file: string
         readonly imported: string
+        readonly specifier: string
+        readonly where: string
       }): O.Option<BoundariesFinding> =>
-        A.contains(drizzlePackages, imported) && !drizzleHere(file)
-          ? O.some(BoundariesFinding.cases.DrizzleOutside.make({ where: repo.relative(file, repo.root), imported }))
+        O.exists(kind, WorkspaceKind.guards.App) && O.exists(kindIn(imported), isHost) && !drizzleHere(file)
+          ? O.map(
+              O.filter(
+                O.flatMap(contextTarget({ imported, specifier }), endingOf),
+                (ending) => ending === tablesOnly || ending === "relations"
+              ),
+              (ending) => BoundariesFinding.cases.TableOutside.make({ where, specifier, ending })
+            )
           : O.none()
+      // A web package takes only a Drizzle driver's browser half.
+      const serverHalf = ({
+        imported,
+        specifier,
+        where
+      }: {
+        readonly imported: string
+        readonly specifier: string
+        readonly where: string
+      }): O.Option<BoundariesFinding> =>
+        O.exists(kind, (own) => WorkspaceKind.guards.Context(own) && ContextLayer.is.web(own.layer)) &&
+        A.contains(drizzleDrivers, imported) &&
+        !A.contains(webDriverEntries, specifier)
+          ? O.some(BoundariesFinding.cases.DriverServerHalf.make({ where, specifier }))
+          : O.none()
+      // A `.table.ts` re-exports only a `.table.ts`: by a path, or by an entry of a context's package that names one.
+      const tableReexport = ({
+        file,
+        specifier,
+        where
+      }: {
+        readonly file: string
+        readonly specifier: string
+        readonly where: string
+      }): ReadonlyArray<BoundariesFinding> => {
+        if (!O.contains(endingOf(file), tablesOnly)) return A.empty<BoundariesFinding>()
+        const table = Str.startsWith(".")(specifier)
+          ? O.contains(endingOf(specifier), tablesOnly)
+          : O.exists(packageNameOf(specifier), (imported) =>
+              O.exists(contextTarget({ imported, specifier }), (target) => O.contains(endingOf(target), tablesOnly))
+            )
+        return table
+          ? A.empty<BoundariesFinding>()
+          : A.of(BoundariesFinding.cases.TableReexport.make({ where, specifier }))
+      }
       // The tables' exception (`tablesOnly`): another context's host, read for its `.table.ts` files alone.
       const fromForeignHost = (imported: string): boolean =>
         O.exists(kind, isHost) && O.exists(kindIn(imported), isHost)
@@ -1122,28 +1333,36 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
           drizzleMayDeclare
             ? A.empty<BoundariesFinding>()
             : A.map(
-                A.filter(forTests, (dependency) => A.contains(drizzlePackages, dependency)),
+                A.appendAll(
+                  A.filter(forTests, (dependency) => A.contains(drizzlePackages, dependency)),
+                  A.getSomes(A.map(targetsOf(aliases), drizzleNamed))
+                ),
                 (dependency) => BoundariesFinding.cases.DeclaresDrizzle.make({ name, dependency })
               )
         )
       )
       const inSrc = yield* sources(repo.join(workspace.dir, "src"))
       const inTest = yield* sources(repo.join(workspace.dir, "test"))
-      // Read for the scratchpad's rule only: the package's scripts, and the files at its root.
-      const underScripts = yield* repo.files(repo.join(workspace.dir, "scripts"))
-      const inScripts = A.filter(
-        underScripts,
-        (file) => !Str.includes("/node_modules/")(file) && S.is(BesideCodeFile)(file)
-      )
+      const underSrc = yield* repo.files(repo.join(workspace.dir, "src"))
+      const underTest = yield* repo.files(repo.join(workspace.dir, "test"))
+      // Read for the scratchpad's rule and Drizzle's: every other code file of the package, in its scripts, at its
+      // root, in any other folder it keeps (but `unread`), and a script file among its src and test.
       const atRoot = yield* repo.entries(workspace.dir)
-      const beside = A.appendAll(
-        inScripts,
+      const otherFolders = A.filter(
+        atRoot,
+        (entry) => entry.directory && !unread(entry.name) && entry.name !== "src" && entry.name !== "test"
+      )
+      const underOthers = yield* Effect.forEach(otherFolders, (entry) => repo.files(entry.path), { concurrency: 1 })
+      const codeBeside = (file: string): boolean =>
+        !Str.includes("/node_modules/")(file) && S.is(BesideCodeFile)(file) && !S.is(ModuleFile)(file)
+      const beside = A.flatten([
+        A.filter(A.flatten(underOthers), (file) => !Str.includes("/node_modules/")(file) && S.is(BesideCodeFile)(file)),
         A.map(
           A.filter(atRoot, (entry) => !entry.directory && S.is(BesideCodeFile)(entry.name)),
           (entry) => entry.path
-        )
-      )
-      const underSrc = yield* repo.files(repo.join(workspace.dir, "src"))
+        ),
+        A.filter(A.appendAll(underSrc, underTest), codeBeside)
+      ])
       const stylesheets = A.filter(
         A.appendAll(
           underSrc,
@@ -1161,16 +1380,11 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
               reaching(file, text),
               Str.endsWith(".css")(file)
                 ? A.empty<BoundariesFinding>()
-                : A.getSomes(
-                    A.map(A.getSomes(A.map(readImports({ file, source: text }), packageNameOf)), (imported) =>
-                      drizzleFinding({ file, imported })
-                    )
-                  )
+                : A.flatMap(readImports({ file, source: text }), (specifier) => drizzleFindings({ file, specifier }))
             )
           ),
         { concurrency: 1 }
       )
-      const manifestFile = repo.join(workspace.dir, "package.json")
       const manifestText = yield* repo.text(manifestFile)
       const fromImportsMap = mappedInto(manifestFile, manifestText)
       const fromExports = O.match(O.flatMap(kind, contextLayerOf), {
@@ -1220,41 +1434,56 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                 A.filter(named(file, text), (specifier) => intoScratchpad(file, specifier)),
                 (specifier) => BoundariesFinding.cases.IntoScratchpad.make({ where, specifier })
               )
+              const ofImport = ({
+                specifier,
+                typeOnly
+              }: {
+                readonly specifier: string
+                readonly typeOnly: boolean
+              }): ReadonlyArray<BoundariesFinding> => {
+                const byPath = pathFinding(specifier)
+                if (O.isSome(byPath)) return A.of(byPath.value)
+                // Drizzle by its name, by an entry that loads it, or through a `#` alias.
+                const drizzle = drizzleFindings({ file, specifier })
+                if (A.isReadonlyArrayNonEmpty(drizzle)) return drizzle
+                // A path, a built-in or an alias names no package: what a path breaks is asked above.
+                const packageNamed = packageNameOf(specifier)
+                if (O.isNone(packageNamed)) return A.empty<BoundariesFinding>()
+                const imported = packageNamed.value
+                if (imported === name) return A.empty<BoundariesFinding>()
+                if (!R.has(byName, imported)) {
+                  if (A.contains(thirdParty, imported)) return A.empty<BoundariesFinding>()
+                  // Declared by the workspace for its tests only: said as that, with where to move it.
+                  return A.contains(forTests, imported)
+                    ? testOnlyFinding(imported)
+                    : A.of(BoundariesFinding.cases.UndeclaredThirdParty.make({ where, imported, name }))
+                }
+                if (!A.contains(declared, imported)) {
+                  return A.of(BoundariesFinding.cases.Undeclared.make({ where, imported, name }))
+                }
+                // Before the exceptions: the Worker's is for the code, so declared for the tests only it is not there.
+                if (testOnly(imported)) return testOnlyFinding(imported)
+                if (!code && forStackTest(imported) && specifier === `${imported}/${localStackEntry}`) {
+                  return A.empty<BoundariesFinding>()
+                }
+                if (code && forStack(imported) && specifier === `${imported}/${workerEntry}`) {
+                  return A.empty<BoundariesFinding>()
+                }
+                if (!may(imported)) {
+                  return A.of(BoundariesFinding.cases.ImportedAgainstRow.make({ where, imported }))
+                }
+                const table = tableOutside({ file, imported, specifier, where })
+                if (O.isSome(table)) return A.of(table.value)
+                const half = serverHalf({ imported, specifier, where })
+                if (O.isSome(half)) return A.of(half.value)
+                if (fromForeignHost(imported)) return tableOnly({ where, imported, specifier })
+                return code && !typeOnly ? closedKind({ where, imported, specifier }) : A.empty<BoundariesFinding>()
+              }
               return A.appendAll(
                 globbed,
-                A.flatMap(readWrittenImports({ file, source: text }), ({ specifier, typeOnly }) => {
-                  const byPath = pathFinding(specifier)
-                  if (O.isSome(byPath)) return A.of(byPath.value)
-                  // A path, a built-in or an alias names no package: what a path breaks is asked above.
-                  const packageNamed = packageNameOf(specifier)
-                  if (O.isNone(packageNamed)) return A.empty<BoundariesFinding>()
-                  const imported = packageNamed.value
-                  if (imported === name) return A.empty<BoundariesFinding>()
-                  const drizzle = drizzleFinding({ file, imported })
-                  if (O.isSome(drizzle)) return A.of(drizzle.value)
-                  if (!R.has(byName, imported)) {
-                    if (A.contains(thirdParty, imported)) return A.empty<BoundariesFinding>()
-                    // Declared by the workspace for its tests only: said as that, with where to move it.
-                    return A.contains(forTests, imported)
-                      ? testOnlyFinding(imported)
-                      : A.of(BoundariesFinding.cases.UndeclaredThirdParty.make({ where, imported, name }))
-                  }
-                  if (!A.contains(declared, imported)) {
-                    return A.of(BoundariesFinding.cases.Undeclared.make({ where, imported, name }))
-                  }
-                  // Before the exceptions: the Worker's is for the code, so declared for the tests only it is not there.
-                  if (testOnly(imported)) return testOnlyFinding(imported)
-                  if (!code && forStackTest(imported) && specifier === `${imported}/${localStackEntry}`) {
-                    return A.empty<BoundariesFinding>()
-                  }
-                  if (code && forStack(imported) && specifier === `${imported}/${workerEntry}`) {
-                    return A.empty<BoundariesFinding>()
-                  }
-                  if (!may(imported)) {
-                    return A.of(BoundariesFinding.cases.ImportedAgainstRow.make({ where, imported }))
-                  }
-                  if (fromForeignHost(imported)) return tableOnly({ where, imported, specifier })
-                  return code && !typeOnly ? closedKind({ where, imported, specifier }) : A.empty<BoundariesFinding>()
+                A.flatMap(readWrittenImports({ file, source: text }), ({ specifier, typeOnly, reexport }) => {
+                  const handedOn = reexport ? tableReexport({ file, specifier, where }) : A.empty<BoundariesFinding>()
+                  return A.appendAll(handedOn, ofImport({ specifier, typeOnly }))
                 })
               )
             })

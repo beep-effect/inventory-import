@@ -1173,6 +1173,26 @@ describe("laws boundaries", () => {
     )
 
     it.effect(
+      "lets a .table.ts re-export only another .table.ts, so the exception hands on nothing else of its host",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          tree({
+            "packages/access/host/src/Member.table.ts":
+              'export * from "./Organization.table.ts"\nexport { organization } from "@x/access-host/Organization.table"\nexport * from "./MemberDirectory.adapter.ts"\nexport { MemberDirectory } from "@x/access-host/MemberDirectoryD1"\nimport { x } from "./MemberDirectory.adapter.ts"\nexport const member = x\n'
+          }),
+          checked
+        )
+        const refusal = (specifier: string) =>
+          `err:   packages/access/host/src/Member.table.ts re-exports ${specifier}, which is not a .table.ts file: a table file hands on tables alone, since another context's host may import it (docs/standards/tables.md, TB-2 and TB-3)`
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          refusal("./MemberDirectory.adapter.ts"),
+          refusal("@x/access-host/MemberDirectoryD1")
+        ])
+      })
+    )
+
+    it.effect(
       "is a host's alone: a domain, a contract and a web package still may not declare another context's host",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const layer = (name: string) =>
@@ -1286,6 +1306,159 @@ describe("laws boundaries", () => {
           declares(["@x/kernel", "drizzle-kit"]),
           declares(["@x/kernel", "@better-auth/drizzle-adapter"]),
           outside(["packages/kernel/src/Ids.id.ts", "drizzle-orm"])
+        ])
+      })
+    )
+
+    const outside = ([where, imported]: readonly [where: string, imported: string]) =>
+      `err:   ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, and its drizzle.config.ts (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
+    const declares = ([name, dependency]: readonly [name: string, dependency: string]) =>
+      `err:   ${name} declares ${dependency}: only @beep/d1, @beep/better-auth, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema`
+
+    it.effect(
+      "reads a # alias through its package.json, and refuses a map to Drizzle where Drizzle may not be declared",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          {
+            ...base,
+            "package.json": root,
+            "packages/catalog/domain/package.json": json({
+              name: "@x/catalog-domain",
+              beep: { family: "context", context: "catalog", layer: "domain" },
+              imports: { "#dz": "drizzle-orm/sqlite-core", "#own/*": "./src/*" }
+            }),
+            "packages/catalog/domain/src/Hash.rules.ts": 'export * from "#dz"\nexport * from "#own/Item.rules.ts"\n',
+            "apps/shop/package.json": json({
+              name: "@x/shop",
+              dependencies: drizzle,
+              imports: { "#db": { types: "./src/x.ts", default: "drizzle-orm/d1" } }
+            }),
+            "apps/shop/src/web/Db.browser.ts": 'import "#db"\n',
+            "apps/shop/src/server/Db.service.ts": 'import "#db"\n'
+          },
+          checked
+        )
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          outside(["apps/shop/src/web/Db.browser.ts", "drizzle-orm"]),
+          declares(["@x/catalog-domain", "drizzle-orm"]),
+          outside(["packages/catalog/domain/src/Hash.rules.ts", "drizzle-orm"])
+        ])
+      })
+    )
+
+    it.effect(
+      "refuses the entries that load Drizzle: Better Auth's adapters/drizzle and Alchemy's Better Auth Drizzle layer",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          {
+            ...base,
+            "package.json": root,
+            "apps/shop/package.json": json({
+              name: "@x/shop",
+              dependencies: { "better-auth": "catalog:", "@alchemy.run/better-auth": "catalog:" }
+            }),
+            "apps/shop/src/web/Preload.browser.ts":
+              'export { drizzleAdapter } from "better-auth/adapters/drizzle"\nimport "better-auth/adapters/memory"\n',
+            "apps/shop/src/web/Auth.browser.ts": 'import "@alchemy.run/better-auth/Drizzle"\n',
+            "apps/shop/src/server/Auth.service.ts":
+              'import "better-auth/adapters/drizzle"\nimport "@alchemy.run/better-auth/Drizzle"\n'
+          },
+          checked
+        )
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          outside(["apps/shop/src/web/Auth.browser.ts", "@alchemy.run/better-auth/Drizzle"]),
+          outside(["apps/shop/src/web/Preload.browser.ts", "better-auth/adapters/drizzle"])
+        ])
+      })
+    )
+
+    it.effect(
+      "reads every code file of a package, in any folder but node_modules, and a plain require()",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          {
+            ...base,
+            "package.json": root,
+            "packages/catalog/domain/package.json": context(["catalog", "domain", {}]),
+            "packages/catalog/domain/lib/Dz.ts": 'export * from "drizzle-orm/sqlite-core"\n',
+            "packages/catalog/domain/src/Lib.rules.ts": 'export * from "../lib/Dz.ts"\n',
+            "packages/catalog/domain/src/Plain.js": 'module.exports = require("drizzle-kit")\n',
+            "packages/catalog/domain/src/Required.rules.ts":
+              'declare const require: (m: string) => unknown\nexport const a = require("drizzle-orm")\n',
+            "packages/catalog/domain/stories/Item.stories.tsx": 'import "drizzle-orm"\n',
+            "packages/catalog/domain/node_modules/x/index.ts": 'import "drizzle-orm"\n',
+            "packages/catalog/domain/.cache/x.ts": 'import "drizzle-orm"\n'
+          },
+          checked
+        )
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          outside(["packages/catalog/domain/src/Required.rules.ts", "drizzle-orm"]),
+          outside(["packages/catalog/domain/lib/Dz.ts", "drizzle-orm"]),
+          outside(["packages/catalog/domain/stories/Item.stories.tsx", "drizzle-orm"]),
+          outside(["packages/catalog/domain/src/Plain.js", "drizzle-kit"])
+        ])
+      })
+    )
+
+    it.effect(
+      "holds at the repository's root: its files import no Drizzle, and its package.json declares none",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          {
+            ...base,
+            "package.json": json({
+              name: "root",
+              workspaces: ["apps/*", "packages/*", "packages/*/*"],
+              devDependencies: { "drizzle-kit": "catalog:" },
+              catalog: { "drizzle-orm": "1.0.0-rc.6" }
+            }),
+            "alchemy.run.ts": 'import { sql } from "drizzle-orm"\nexport { sql }\n'
+          },
+          checked
+        )
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          declares(["the root's package.json", "drizzle-kit"]),
+          outside(["alchemy.run.ts", "drizzle-orm"])
+        ])
+      })
+    )
+
+    it.effect(
+      "keeps a host's tables out of the app's browser code, and a Drizzle driver's server half out of a web package",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          {
+            ...base,
+            "package.json": root,
+            "packages/access/host/package.json": json({
+              name: "@x/access-host",
+              beep: { family: "context", context: "access", layer: "host" },
+              exports: { "./*.table": "./src/*.table.ts", "./AuthRelations": "./src/Auth.relations.ts" }
+            }),
+            "packages/drivers/better-auth/package.json": json({
+              name: "@beep/better-auth",
+              beep: { family: "drivers" },
+              exports: { "./Client": "./src/Client.ts", "./Drizzle": "./src/Drizzle.service.ts" }
+            }),
+            "packages/access/web/package.json": context(["access", "web", { "@beep/better-auth": "workspace:*" }]),
+            "packages/access/web/src/Auth.browser.ts":
+              'import "@beep/better-auth/Client"\nimport "@beep/better-auth/Drizzle"\n',
+            "apps/shop/package.json": json({ name: "@x/shop", dependencies: { "@x/access-host": "workspace:*" } }),
+            "apps/shop/src/web/Preload.browser.ts":
+              'export * as t from "@x/access-host/Member.table"\nimport "@x/access-host/AuthRelations"\n',
+            "apps/shop/src/server/Db.service.ts": 'import "@x/access-host/Member.table"\n'
+          },
+          checked
+        )
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          "err:   apps/shop/src/web/Preload.browser.ts imports @x/access-host/Member.table, a .table.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, and its drizzle.config.ts (docs/standards/tables.md, TB-4)",
+          "err:   apps/shop/src/web/Preload.browser.ts imports @x/access-host/AuthRelations, a .relations.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, and its drizzle.config.ts (docs/standards/tables.md, TB-4)",
+          "err:   packages/access/web/src/Auth.browser.ts imports @beep/better-auth/Drizzle: a web package imports only a driver's browser half (@beep/better-auth/Client, @beep/better-auth/ClientSchema), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4)"
         ])
       })
     )

@@ -823,6 +823,37 @@ describe("config-sync", () => {
     )
 
     it.effect(
+      "holds a pair exact with no syncpack group, and refuses a name of a pair declared outside the catalog or a follower alone",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        // The drizzle group is gone from .syncpackrc.json, drizzle-kit is taken out of the catalog and asked for as a
+        // range by a package, and the adapter is in the catalog without better-auth.
+        const entries: ReadonlyArray<readonly [string, string]> = [
+          ["drizzle-orm", "^1.0.0-rc.6"],
+          ["@better-auth/drizzle-adapter", "1.7.29"]
+        ]
+        const result = yield* run(
+          {
+            "package.json": catalogRoot(entries),
+            ".syncpackrc.json": syncpack({ entries, semverGroups: A.take(exactGroups, 3) }),
+            "packages/kernel/package.json": json({
+              name: "@x/kernel",
+              scripts,
+              devDependencies: { "drizzle-kit": "^1.0.0-rc.7" }
+            }),
+            "packages/kernel/tsconfig.json": "{}"
+          },
+          {}
+        )
+        expect(result.before).toEqual([
+          "err: config-sync FAIL  3 problems need a person, and no command repairs them",
+          'err:   package.json: line 5: the catalog\'s "drizzle-orm" is "^1.0.0-rc.6", a range, and config-sync holds it exact, as one of a pair written at one version (docs/standards/tables.md, TB-1): write "1.0.0-rc.6"',
+          'err:   package.json: line 6: the catalog names "@better-auth/drizzle-adapter" but not "better-auth": the adapter is the one better-auth itself depends on, so it moves with better-auth and never alone. Write "better-auth" in the catalog at the same version',
+          'err:   packages/kernel/package.json: declares "drizzle-kit", which the root\'s catalog does not name: it is held there at one exact version with its pair (docs/standards/tables.md, TB-1). Write it in the catalog and ask for it as "catalog:"'
+        ])
+      })
+    )
+
+    it.effect(
       "passes exact pins and equal pairs, and asks nothing of a pair the catalog names one of",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const entries: ReadonlyArray<readonly [string, string]> = [
