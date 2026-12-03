@@ -14,22 +14,26 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import type * as Digest from "effect/crypto/Digest"
+import type * as HttpClient from "effect/http/HttpClient"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { Redactor } from "@beep/agent-record-model/Redactor"
 import { SourceReader } from "@beep/agent-record-model/SourceReader"
 import { helpTreeCommand } from "@beep/cli-help/Mount"
 
-import type { LedgerUnreadable, OutboxUnwritable } from "./AgentRecordTool.errors.ts"
+import type { LedgerUnreadable, OutboxUnwritable, TransferStopped } from "./AgentRecordTool.errors.ts"
 import { CaptureStopped, EnrollmentUnreadable, RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { capture, captureSentence } from "./Capture.task.ts"
 import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
+import { sweep } from "./Outcomes.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
 import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
@@ -153,6 +157,34 @@ const rebuildCommand = Command.make(
   })
 )
 
+const outcomesCommand = Command.make(
+  "outcomes",
+  {
+    enrollment: Flag.String("enrollment").pipe(
+      Flag.withDescription("The rebuild machine's enrollment file"),
+      Flag.optional
+    ),
+    worker: Flag.String("worker").pipe(Flag.withDescription("The ingest Worker origin"), Flag.optional)
+  },
+  Effect.fnUntraced(function* (args): Effect.fn.Return<
+    void,
+    Config.ConfigError | PlatformError.PlatformError | S.SchemaError | TransferStopped | EnrollmentUnreadable,
+    FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | ChildProcessSpawner.ChildProcessSpawner
+  > {
+    const where = yield* folders({ enrollment: args.enrollment, data: O.none(), projects: O.none() })
+    const enrollment = yield* readEnrollment(where.enrollment)
+    const origin = O.getOrUndefined(args.worker) ?? enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
+    const url = yield* urlOf(origin)
+    const summary = yield* sweep({ enrollment, url })
+    yield* Console.log(summary)
+  })
+).pipe(
+  Command.withDescription(
+    "Record new first-parent main commits, their pull requests and checks for enrolled repositories"
+  ),
+  example({ does: "Resumes from each repository's saved outcome checkpoint" })
+)
+
 /** The agent record's CLI, `bun run beep agents`. */
 export const agentsCommand = Command.make("agents").pipe(
   Command.withDescription("Enroll a machine, schedule capture and delivery, and rebuild the coding-agent record"),
@@ -164,6 +196,7 @@ export const agentsCommand = Command.make("agents").pipe(
       sendCommand,
       rebuildCommand,
       scheduleCommand,
+      outcomesCommand,
       helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })
     )
   )
