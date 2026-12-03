@@ -198,7 +198,12 @@ export declare namespace DecisionReferenceFromString {
  */
 export const DecisionReferences = S.NonEmptyArray(
   DecisionReferenceFromString.pipe(S.annotateKey({ description: "One decision named, whole or a part of it" }))
-).pipe($I.annoteSchema("DecisionReferences", { description: "A list of one decision named or more" }))
+).pipe(
+  $I.annoteSchema("DecisionReferences", {
+    description: "A list of one decision named or more",
+    message: "Expected a YAML list of decisions, one a line, each its path from the root without .md"
+  })
+)
 
 /** The decoded value of `DecisionReferences`. */
 export type DecisionReferences = typeof DecisionReferences.Type
@@ -284,6 +289,100 @@ export declare namespace Wanted {
 }
 
 /**
+ * A decision file read for its links: its frontmatter's fields as YAML gave them, the line of each key, and its type.
+ *
+ * @category schemas
+ */
+export class Linked extends S.Opaque<Linked, { readonly brand: unique symbol }>()(
+  S.Struct({
+    file: fileKey,
+    fields: S.Record(S.String, S.Unknown).pipe(
+      S.annotateKey({ description: "Each top-level key with its value as the YAML parser gave it" })
+    ),
+    keys: S.Record(S.String, S.Int).pipe(S.annotateKey({ description: "The line of each top-level key in the file" })),
+    type: S.Option(S.String).pipe(S.annotateKey({ description: "What its type: says, when it says one" }))
+  }).pipe($I.annoteSchema("Linked", { description: "A decision file read for its links" }))
+) {}
+
+/** The encoded value of `Linked`, written out. */
+export declare namespace Linked {
+  export interface Encoded {
+    readonly file: string
+    readonly fields: { readonly [key: string]: unknown }
+    readonly keys: { readonly [key: string]: number }
+    readonly type: O.Option<string>
+  }
+}
+
+/**
+ * An entry of a link field, with the line of its key.
+ *
+ * @category schemas
+ */
+export class LinkEntry extends S.Opaque<LinkEntry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    reference: DecisionReference.pipe(S.annotateKey({ description: "The decision the entry names" })),
+    line: lineKey
+  }).pipe($I.annoteSchema("LinkEntry", { description: "An entry of a link field, with the line of its key" }))
+) {}
+
+/** The encoded value of `LinkEntry`, written out. */
+export declare namespace LinkEntry {
+  export interface Encoded {
+    readonly reference: DecisionReference.Encoded
+    readonly line: number
+  }
+}
+
+/**
+ * One end of a supersession: the old decision, the entry its `superseded_by:` holds or should hold, whether that entry
+ * names the whole of it, the new decision, and the line of the key that wrote this end.
+ *
+ * @category schemas
+ */
+export class SupersessionEnd extends S.Opaque<SupersessionEnd, { readonly brand: unique symbol }>()(
+  S.Struct({
+    old: S.String.pipe(S.annotateKey({ description: "The old decision's file, from the root" })),
+    entry: S.String.pipe(S.annotateKey({ description: "The entry of superseded_by:, <new id> or <new id>#<part>" })),
+    whole: S.Boolean.pipe(S.annotateKey({ description: "Whether the entry names the whole old decision" })),
+    by: S.String.pipe(S.annotateKey({ description: "The new decision's file, from the root" })),
+    line: lineKey
+  }).pipe($I.annoteSchema("SupersessionEnd", { description: "One end of a supersession" }))
+) {}
+
+/** The encoded value of `SupersessionEnd`, written out. */
+export declare namespace SupersessionEnd {
+  export interface Encoded {
+    readonly old: string
+    readonly entry: string
+    readonly whole: boolean
+    readonly by: string
+    readonly line: number
+  }
+}
+
+/**
+ * A document's body as the freeze compares it: its lines, each link's destination written apart from its text
+ * replaced by one mark, and the line of the file the body starts on.
+ *
+ * @category schemas
+ */
+export class MaskedBody extends S.Opaque<MaskedBody, { readonly brand: unique symbol }>()(
+  S.Struct({
+    first: lineKey,
+    lines: S.Array(S.String).pipe(S.annotateKey({ description: "The body's lines, each destination masked" }))
+  }).pipe($I.annoteSchema("MaskedBody", { description: "A body as the freeze compares it" }))
+) {}
+
+/** The encoded value of `MaskedBody`, written out. */
+export declare namespace MaskedBody {
+  export interface Encoded {
+    readonly first: number
+    readonly lines: ReadonlyArray<string>
+  }
+}
+
+/**
  * A key whose value written before the freeze is kept: `supersedes`, or `state`.
  *
  * @category schemas
@@ -312,7 +411,9 @@ export class LegacyValue extends S.Opaque<LegacyValue, { readonly brand: unique 
     file: fileKey,
     key: LegacyKey.pipe(S.annotateKey({ description: "The key whose value is kept" })),
     value: S.NonEmptyString.pipe(S.annotateKey({ description: "The value as the file writes it" })),
-    written: S.String.pipe(S.annotateKey({ description: "The day it was written, as YYYY-MM-DD" })),
+    written: S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}$/, { expected: "a day, as YYYY-MM-DD" })).pipe(
+      S.annotateKey({ description: "The day it was written, as YYYY-MM-DD" })
+    ),
     why: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it stays" }))
   }).pipe($I.annoteSchema("LegacyValue", { description: "A value written before the freeze, kept as it was" }))
 ) {}
@@ -364,6 +465,14 @@ export const DecisionsFinding = S.TaggedUnion({
     line: lineKey,
     entry: S.String.pipe(S.annotateKey({ description: "The entry of superseded_by: no supersedes: answers" }))
   },
+  SelfNamed: { file: fileKey, line: lineKey },
+  Circular: {
+    file: fileKey,
+    line: lineKey,
+    named: S.String.pipe(
+      S.annotateKey({ description: "The decision it supersedes whole, which in turn supersedes it whole" })
+    )
+  },
   StateStale: { file: fileKey, line: lineKey },
   StateUnmarked: { file: fileKey, line: lineKey },
   Held: {
@@ -404,9 +513,41 @@ export declare namespace DecisionsFinding {
     | { readonly _tag: "NotADecision"; readonly file: string; readonly line: number; readonly named: string }
     | { readonly _tag: "Unmarked"; readonly file: string; readonly by: string; readonly entry: string }
     | { readonly _tag: "Unclaimed"; readonly file: string; readonly line: number; readonly entry: string }
+    | { readonly _tag: "SelfNamed"; readonly file: string; readonly line: number }
+    | { readonly _tag: "Circular"; readonly file: string; readonly line: number; readonly named: string }
     | { readonly _tag: "StateStale"; readonly file: string; readonly line: number }
     | { readonly _tag: "StateUnmarked"; readonly file: string; readonly line: number }
     | { readonly _tag: "Held"; readonly frozen: number; readonly decisions: number; readonly supersessions: number }
+}
+
+/**
+ * Both ends of every supersession the decision files write, and what cannot be read as either: the files read, the
+ * link fields that are no list, the entries that name no decision or name their own file, the ends the writers wrote
+ * (`supersedes:`) and the ends the command wrote (`superseded_by:`).
+ *
+ * @category schemas
+ */
+export class SupersessionEnds extends S.Opaque<SupersessionEnds, { readonly brand: unique symbol }>()(
+  S.Struct({
+    linked: S.Array(Linked).pipe(S.annotateKey({ description: "The decision files read for their links" })),
+    unread: S.Array(DecisionsFinding).pipe(S.annotateKey({ description: "Each link field that is no list" })),
+    misnamed: S.Array(DecisionsFinding).pipe(
+      S.annotateKey({ description: "Each entry of supersedes: that names no decision, or its own file" })
+    ),
+    claims: S.Array(SupersessionEnd).pipe(S.annotateKey({ description: "Each entry of supersedes:, as an end" })),
+    marks: S.Array(SupersessionEnd).pipe(S.annotateKey({ description: "Each entry of superseded_by:, as an end" }))
+  }).pipe($I.annoteSchema("SupersessionEnds", { description: "Both ends of every supersession the files write" }))
+) {}
+
+/** The encoded value of `SupersessionEnds`, written out. */
+export declare namespace SupersessionEnds {
+  export interface Encoded {
+    readonly linked: ReadonlyArray<Linked.Encoded>
+    readonly unread: ReadonlyArray<DecisionsFinding.Encoded>
+    readonly misnamed: ReadonlyArray<DecisionsFinding.Encoded>
+    readonly claims: ReadonlyArray<SupersessionEnd.Encoded>
+    readonly marks: ReadonlyArray<SupersessionEnd.Encoded>
+  }
 }
 
 /**
@@ -419,18 +560,34 @@ export declare namespace DecisionsFinding {
 export const FreezeFinding = S.TaggedUnion({
   BodyChanged: {
     file: fileKey,
+    base: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The commit the decision was compared with: where the branch left main" })
+    ),
     line: lineKey,
     text: S.String.pipe(S.annotateKey({ description: "The line as the branch writes it, or main's when it is gone" }))
   },
   ValueChanged: {
     file: fileKey,
+    base: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The commit the decision was compared with: where the branch left main" })
+    ),
     line: lineKey,
     key: S.String.pipe(
       S.annotateKey({ description: "The frontmatter key whose value main holds and the branch changed" })
     )
   },
-  FrontmatterLost: { file: fileKey },
-  Removed: { file: fileKey },
+  FrontmatterLost: {
+    file: fileKey,
+    base: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The commit the decision was compared with: where the branch left main" })
+    )
+  },
+  Removed: {
+    file: fileKey,
+    base: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The commit the decision was compared with: where the branch left main" })
+    )
+  },
   Uncompared: {
     problem: S.String.pipe(S.annotateKey({ description: "Why the decisions could not be compared with main" }))
   },
@@ -456,10 +613,22 @@ export type FreezeFinding = typeof FreezeFinding.Type
  */
 export declare namespace FreezeFinding {
   export type Encoded =
-    | { readonly _tag: "BodyChanged"; readonly file: string; readonly line: number; readonly text: string }
-    | { readonly _tag: "ValueChanged"; readonly file: string; readonly line: number; readonly key: string }
-    | { readonly _tag: "FrontmatterLost"; readonly file: string }
-    | { readonly _tag: "Removed"; readonly file: string }
+    | {
+        readonly _tag: "BodyChanged"
+        readonly file: string
+        readonly base: string
+        readonly line: number
+        readonly text: string
+      }
+    | {
+        readonly _tag: "ValueChanged"
+        readonly file: string
+        readonly base: string
+        readonly line: number
+        readonly key: string
+      }
+    | { readonly _tag: "FrontmatterLost"; readonly file: string; readonly base: string }
+    | { readonly _tag: "Removed"; readonly file: string; readonly base: string }
     | { readonly _tag: "Uncompared"; readonly problem: string }
     | { readonly _tag: "NotCompared"; readonly why: string }
     | { readonly _tag: "Held"; readonly decisions: number }

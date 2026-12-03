@@ -89,6 +89,16 @@ export const decisionsSentence: (finding: DecisionsFinding) => Line = DecisionsF
         "    command's answer to a new decision's supersedes:: write the supersedes: in the new decision and run\n" +
         "    `bun run beep decisions supersede <new file>`, or take the entry out."
     ),
+  SelfNamed: ({ file, line }) =>
+    fail(
+      `${file}:${line}: supersedes: names this decision itself. A decision supersedes an earlier one; name that one, or\n` +
+        "    take the entry out."
+    ),
+  Circular: ({ file, line, named }) =>
+    fail(
+      `${file}:${line}: supersedes: names ${named} whole, which supersedes this one whole in turn (perhaps through\n` +
+        "    others), so none of them would stand. Name in supersedes: only the decisions this one replaces."
+    ),
   StateStale: ({ file, line }) =>
     fail(
       `${file}:${line}: its superseded_by: names a decision that replaces the whole of it, and state: is not superseded.\n` +

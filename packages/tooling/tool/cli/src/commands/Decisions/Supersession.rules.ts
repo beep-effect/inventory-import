@@ -15,6 +15,7 @@
 
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -25,8 +26,20 @@ import * as Str from "effect/String"
 import { frontmatterOf, typeOf } from "../Docs/Corpus.rules.ts"
 import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { legacyValues } from "./Decisions.data.ts"
-import type { DecisionReference, LegacyKey, LinkKey } from "./Decisions.schema.ts"
-import { DecisionReferences, DecisionsFinding, SupersedeFinding, Wanted } from "./Decisions.schema.ts"
+import type { LegacyKey } from "./Decisions.schema.ts"
+import {
+  DecisionReference,
+  DecisionReferences,
+  DecisionState,
+  DecisionsFinding,
+  LinkEntry,
+  LinkKey,
+  Linked,
+  SupersedeFinding,
+  SupersessionEnd,
+  SupersessionEnds,
+  Wanted
+} from "./Decisions.schema.ts"
 
 /**
  * A decision file's identifier: its path without `.md`.
@@ -41,7 +54,7 @@ export const idOf = (file: string): string => Str.replace(/\.md$/, "")(file)
  *
  * @category rules
  */
-export const entryOf = (reference: DecisionReference): string =>
+export const entryOf = (reference: Pick<DecisionReference, "decision" | "part">): string =>
   O.match(reference.part, {
     onNone: () => reference.decision,
     onSome: (part) => `${reference.decision}#${part}`
@@ -73,28 +86,13 @@ export const referencesOf = (input: {
     onSome: (value) => Result.mapError(S.decodeUnknownResult(DecisionReferences)(value), saidOf)
   })
 
-/** A decision file read for its links: its frontmatter's fields and the line of each key, and its type. */
-interface Linked {
-  readonly file: string
-  readonly fields: { readonly [key: string]: unknown }
-  readonly keys: { readonly [key: string]: number }
-  readonly type: O.Option<string>
-}
-
-/** An entry of a link field, with the line of its key. */
-interface Entry {
-  readonly reference: DecisionReference
-  readonly line: number
-}
-
-/** One end of a supersession: the old decision, the entry its `superseded_by:` holds or should hold, and the new one. */
-interface End {
-  readonly old: string
-  readonly entry: string
-  readonly whole: boolean
-  readonly by: string
-  readonly line: number
-}
+/**
+ * A decision's `state:` decoded, none when it has none or it is not a state.
+ *
+ * @category rules
+ */
+export const stateOf = (fields: { readonly [key: string]: unknown }): O.Option<DecisionState> =>
+  O.flatMap(R.get(fields, "state"), S.decodeUnknownOption(DecisionState))
 
 /** The line of a key, the frontmatter's first when the key is not there. */
 const lineOf = (input: { readonly linked: Linked; readonly key: string }): number =>
@@ -108,7 +106,7 @@ const linkedOf = (files: ReadonlyArray<{ readonly file: string; readonly text: s
   A.flatMap(files, ({ file, text }) => {
     const frontmatter = frontmatterOf(text)
     return Frontmatter.guards.Mapping(frontmatter)
-      ? [{ file, fields: frontmatter.fields, keys: frontmatter.keys, type: typeOf(frontmatter) }]
+      ? [Linked.make({ file, fields: frontmatter.fields, keys: frontmatter.keys, type: typeOf(frontmatter) })]
       : []
   })
 
@@ -116,33 +114,45 @@ const linkedOf = (files: ReadonlyArray<{ readonly file: string; readonly text: s
 const entriesOf = (input: {
   readonly linked: Linked
   readonly key: LinkKey
-}): Result.Result<ReadonlyArray<Entry>, DecisionsFinding> => {
+}): Result.Result<ReadonlyArray<LinkEntry>, DecisionsFinding> => {
   const { linked, key } = input
   const line = lineOf({ linked, key })
   const kept =
-    key === "supersedes" &&
+    LinkKey.is.supersedes(key) &&
     O.exists(R.get(linked.fields, key), (value) => isLegacy({ file: linked.file, key: "supersedes", value }))
   if (kept) return Result.succeed(A.empty())
   return Result.match(referencesOf({ fields: linked.fields, key }), {
     onFailure: (said) => Result.fail(DecisionsFinding.cases.LinkUnread.make({ file: linked.file, line, key, said })),
-    onSuccess: (references) => Result.succeed(A.map(references, (reference) => ({ reference, line })))
+    onSuccess: (references) => Result.succeed(A.map(references, (reference) => LinkEntry.make({ reference, line })))
   })
 }
 
 /** The key of one end, by which the two ends of a supersession meet. */
 const keyOf = (end: { readonly old: string; readonly entry: string }): string => `${end.old}\u0000${end.entry}`
 
-/** Both ends of every supersession the decision files write, and what cannot be read as either. */
-interface Ends {
-  readonly linked: ReadonlyArray<Linked>
-  readonly unread: ReadonlyArray<DecisionsFinding>
-  readonly notDecisions: ReadonlyArray<DecisionsFinding>
-  readonly claims: ReadonlyArray<End>
-  readonly marks: ReadonlyArray<End>
+/** Whether `from` reaches `to` by the decisions each supersedes whole, each decision followed once. */
+const reaches = (input: {
+  readonly from: string
+  readonly to: string
+  readonly next: HashMap.HashMap<string, ReadonlyArray<string>>
+  readonly seen: HashSet.HashSet<string>
+}): boolean => {
+  const { from, to, next, seen } = input
+  if (from === to) return true
+  if (HashSet.has(seen, from)) return false
+  const onward = pipe(
+    HashMap.get(next, from),
+    O.getOrElse(() => A.empty<string>())
+  )
+  return A.some(onward, (each) => reaches({ from: each, to, next, seen: HashSet.add(seen, from) }))
 }
 
-/** Every entry of `supersedes:` as the end the writer wrote, and every entry of `superseded_by:` as the command's. */
-const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: string }>): Ends => {
+/**
+ * Every entry of `supersedes:` as the end the writer wrote, and every entry of `superseded_by:` as the command's. An
+ * entry that names no decision, or the decision's own file, is no end and is said; one that closes a ring of decisions
+ * each superseding the next whole, so that none of them would stand, is said too.
+ */
+const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: string }>): SupersessionEnds => {
   const linked = linkedOf(files)
   const decisions = HashSet.fromIterable(
     A.filterMap(linked, (one) => (O.contains(one.type, "Decision") ? Result.succeed(one.file) : Result.failVoid))
@@ -158,49 +168,71 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
   const claimed = A.flatMap(read, ({ linked: one, claims }) =>
     Result.isSuccess(claims) ? A.map(claims.success, ({ reference, line }) => ({ one, reference, line })) : A.empty()
   )
-  const notDecisions = A.flatMap(claimed, ({ one, reference, line }) =>
-    HashSet.has(decisions, `${reference.decision}.md`)
-      ? []
-      : [DecisionsFinding.cases.NotADecision.make({ file: one.file, line, named: entryOf(reference) })]
+  const isEnd = ({ one, reference }: (typeof claimed)[number]): boolean =>
+    HashSet.has(decisions, `${reference.decision}.md`) && reference.decision !== idOf(one.file)
+  const named = A.flatMap(claimed, ({ one, reference, line }): ReadonlyArray<DecisionsFinding> =>
+    reference.decision === idOf(one.file)
+      ? [DecisionsFinding.cases.SelfNamed.make({ file: one.file, line })]
+      : HashSet.has(decisions, `${reference.decision}.md`)
+        ? []
+        : [DecisionsFinding.cases.NotADecision.make({ file: one.file, line, named: entryOf(reference) })]
   )
-  const claims: ReadonlyArray<End> = A.flatMap(claimed, ({ one, reference, line }) =>
-    HashSet.has(decisions, `${reference.decision}.md`)
-      ? [
-          {
-            old: `${reference.decision}.md`,
-            entry: entryOf({ ...reference, decision: idOf(one.file) }),
-            whole: O.isNone(reference.part),
-            by: one.file,
-            line
-          }
-        ]
+  const claims = A.flatMap(A.filter(claimed, isEnd), ({ one, reference, line }) => [
+    SupersessionEnd.make({
+      old: `${reference.decision}.md`,
+      entry: entryOf(DecisionReference.make({ decision: idOf(one.file), part: reference.part })),
+      whole: O.isNone(reference.part),
+      by: one.file,
+      line
+    })
+  ])
+  const wholly = A.filter(claims, (claim) => claim.whole)
+  const next = A.reduce(wholly, HashMap.empty<string, ReadonlyArray<string>>(), (map, claim) =>
+    HashMap.set(
+      map,
+      claim.by,
+      A.append(
+        pipe(
+          HashMap.get(map, claim.by),
+          O.getOrElse(() => A.empty<string>())
+        ),
+        claim.old
+      )
+    )
+  )
+  const circular = A.flatMap(wholly, (claim): ReadonlyArray<DecisionsFinding> =>
+    reaches({ from: claim.old, to: claim.by, next, seen: HashSet.empty() })
+      ? [DecisionsFinding.cases.Circular.make({ file: claim.by, line: claim.line, named: idOf(claim.old) })]
       : []
   )
-  const marks: ReadonlyArray<End> = A.flatMap(read, ({ linked: one, marks: said }) =>
+  const marks = A.flatMap(read, ({ linked: one, marks: said }) =>
     Result.isSuccess(said)
-      ? A.map(said.success, ({ reference, line }) => ({
-          old: one.file,
-          entry: entryOf(reference),
-          whole: O.isNone(reference.part),
-          by: `${reference.decision}.md`,
-          line
-        }))
+      ? A.map(said.success, ({ reference, line }) =>
+          SupersessionEnd.make({
+            old: one.file,
+            entry: entryOf(reference),
+            whole: O.isNone(reference.part),
+            by: `${reference.decision}.md`,
+            line
+          })
+        )
       : A.empty()
   )
-  return { linked, unread, notDecisions, claims, marks }
+  return SupersessionEnds.make({ linked, unread, misnamed: A.appendAll(named, circular), claims, marks })
 }
 
 /**
- * What the check finds of supersession across every decision file: each entry of `supersedes:` that is no list or
- * names no decision, each one the old decision's `superseded_by:` does not answer, each mark no `supersedes:` answers,
- * and each `state:` that disagrees with the marks; with the count of entries answered at both ends.
+ * What the check finds of supersession across every decision file: each entry of `supersedes:` that is no list, names
+ * no decision, names its own file or closes a ring of whole supersessions; each one the old decision's
+ * `superseded_by:` does not answer, each mark no `supersedes:` answers, and each `state:` that disagrees with the
+ * marks; with the count of entries answered at both ends.
  *
  * @category rules
  */
 export const supersession = (
   files: ReadonlyArray<{ readonly file: string; readonly text: string }>
 ): { readonly findings: ReadonlyArray<DecisionsFinding>; readonly answered: number } => {
-  const { linked, unread, notDecisions, claims, marks } = endsOf(files)
+  const { linked, unread, misnamed, claims, marks } = endsOf(files)
   const markKeys = HashSet.fromIterable(A.map(marks, keyOf))
   const claimKeys = HashSet.fromIterable(A.map(claims, keyOf))
   const unmarked = A.flatMap(claims, (claim) =>
@@ -214,8 +246,7 @@ export const supersession = (
       : [DecisionsFinding.cases.Unclaimed.make({ file: mark.old, line: mark.line, entry: mark.entry })]
   )
   const states = A.flatMap(linked, (one): ReadonlyArray<DecisionsFinding> => {
-    const state = R.get(one.fields, "state")
-    const superseded = O.contains(state, "superseded")
+    const superseded = O.exists(stateOf(one.fields), DecisionState.is.superseded)
     const wholly = A.some(marks, (mark) => mark.old === one.file && mark.whole)
     const line = lineOf({ linked: one, key: "state" })
     if (wholly && !superseded) return [DecisionsFinding.cases.StateStale.make({ file: one.file, line })]
@@ -224,7 +255,7 @@ export const supersession = (
     return []
   })
   return {
-    findings: A.flatten([unread, notDecisions, unmarked, unclaimed, states]),
+    findings: A.flatten([unread, misnamed, unmarked, unclaimed, states]),
     answered: A.length(A.filter(claims, (claim) => HashSet.has(markKeys, keyOf(claim))))
   }
 }
@@ -242,18 +273,27 @@ export const wantedMarks = (input: {
 }): Result.Result<ReadonlyArray<Wanted>, ReadonlyArray<SupersedeFinding>> => {
   const ends = endsOf(input.files)
   const named = (file: string): boolean => A.isReadonlyArrayEmpty(input.from) || A.contains(input.from, file)
-  const refused = A.flatMap(A.appendAll(ends.unread, ends.notDecisions), (finding) =>
-    DecisionsFinding.guards.LinkUnread(finding) && finding.key === "supersedes" && named(finding.file)
-      ? [SupersedeFinding.cases.Refused.make({ file: finding.file, line: finding.line, said: finding.said })]
-      : DecisionsFinding.guards.NotADecision(finding) && named(finding.file)
-        ? [
-            SupersedeFinding.cases.Refused.make({
-              file: finding.file,
-              line: finding.line,
-              said: `${finding.named} names no decision file`
-            })
-          ]
-        : []
+  const refusal = (said: string) => (finding: { readonly file: string; readonly line: number }) =>
+    named(finding.file) ? [SupersedeFinding.cases.Refused.make({ file: finding.file, line: finding.line, said })] : []
+  const refused = A.flatMap(
+    A.appendAll(ends.unread, ends.misnamed),
+    DecisionsFinding.match({
+      LinkUnread: (finding) => (LinkKey.is.supersedes(finding.key) ? refusal(finding.said)(finding) : []),
+      NotADecision: (finding) => refusal(`${finding.named} names no decision file`)(finding),
+      SelfNamed: refusal("it names this decision itself"),
+      Circular: (finding) =>
+        refusal(`${finding.named} supersedes this decision whole in turn, so neither would stand`)(finding),
+      FrozenChanged: () => [],
+      FrozenMissing: () => [],
+      NewLog: () => [],
+      Misnamed: () => [],
+      Unreadable: () => [],
+      Unmarked: () => [],
+      Unclaimed: () => [],
+      StateStale: () => [],
+      StateUnmarked: () => [],
+      Held: () => []
+    })
   )
   if (A.isReadonlyArrayNonEmpty(refused)) return Result.fail(refused)
   const claims = A.filter(ends.claims, (claim) => named(claim.by))
@@ -306,9 +346,8 @@ export const markedText = (input: {
   if (Result.isFailure(existing)) return refuse(`its superseded_by: is no list of decisions named: ${existing.failure}`)
   const held = A.map(existing.success, entryOf)
   const all = A.dedupe(A.appendAll(held, input.entries))
-  const state = R.get(frontmatter.fields, "state")
   const stateLine = R.get(frontmatter.keys, "state")
-  const restate = input.whole && !O.contains(state, "superseded")
+  const restate = input.whole && !O.exists(stateOf(frontmatter.fields), DecisionState.is.superseded)
   if (restate && O.isNone(stateLine)) return refuse("it has no state:")
   if (A.length(all) === A.length(held) && !restate) return Result.succeed(O.none())
   const stated = restate

@@ -41,22 +41,27 @@ import { bodyOf, frontmatterOf } from "../Docs/Corpus.rules.ts"
 import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { writtenLinks } from "../Docs/Markdown.rules.ts"
 import { isDecisionFile } from "./Decisions.rules.ts"
-import { FreezeFinding } from "./Decisions.schema.ts"
-import { entryOf, idOf, referencesOf } from "./Supersession.rules.ts"
+import { DecisionState, FreezeFinding, LinkKey, MaskedBody } from "./Decisions.schema.ts"
+import { entryOf, idOf, referencesOf, stateOf } from "./Supersession.rules.ts"
 
-/** How a frozen decision is changed instead, said after every refusal. */
-const instead = (file: string): string =>
-  "    A decision is frozen once answered (explorations/knowledge-format/decisions/2026-12-03-a-decision-is-frozen-once-answered.md).\n" +
-  `    Put it back as main has it (git checkout origin/main -- ${file}), and write the change of mind as a new decision\n` +
-  "    whose frontmatter names this one, whole or one part of it:\n" +
-  "      supersedes:\n" +
-  `        - "${idOf(file)}"\n` +
-  `        - "${idOf(file)}#<the part, in your words>"\n` +
-  "    then run `bun run beep decisions supersede <new file>`, which marks this one. In a frozen decision a link's target\n" +
-  "    may be repaired and a key main lacks may be added; nothing else changes."
+/** How a frozen decision is changed instead, said after every refusal: put back as it was where the branch left main. */
+const instead = (input: { readonly file: string; readonly base: string }): string => {
+  const { file, base } = input
+  return (
+    "    A decision is frozen once answered (explorations/knowledge-format/decisions/2026-12-03-a-decision-is-frozen-once-answered.md).\n" +
+    `    Put it back as it was where this branch left main (git restore --source ${base} -- ${file}; then\n` +
+    "    `bun run beep decisions supersede` writes again the marks this branch's decisions call for), and write the\n" +
+    "    change of mind as a new decision whose frontmatter names this one, whole or one part of it:\n" +
+    "      supersedes:\n" +
+    `        - "${idOf(file)}"\n` +
+    `        - "${idOf(file)}#<the part, in your words>"\n` +
+    "    then run `bun run beep decisions supersede <new file>`, which marks this one. In a frozen decision a link's target\n" +
+    "    may be repaired and a key main lacks may be added; nothing else changes."
+  )
+}
 
-const refused = (input: { readonly said: string; readonly file: string }): Line =>
-  err(`docs:check FAIL  ${input.said}\n${instead(input.file)}`)
+const refused = (input: { readonly said: string; readonly file: string; readonly base: string }): Line =>
+  err(`docs:check FAIL  ${input.said}\n${instead(input)}`)
 
 /** A line as a refusal quotes it: at most 80 characters. */
 const quoted = (text: string): string => (Str.length(text) > 80 ? `${Str.slice(0, 77)(text)}...` : text)
@@ -67,13 +72,23 @@ const quoted = (text: string): string => (Str.length(text) > 80 ? `${Str.slice(0
  * @category rendering
  */
 export const freezeSentence: (finding: FreezeFinding) => Line = FreezeFinding.match({
-  BodyChanged: ({ file, line, text }) =>
-    refused({ file, said: `${file}:${line} changes a decision main holds as answered: '${quoted(text)}'.` }),
-  ValueChanged: ({ file, line, key }) =>
-    refused({ file, said: `${file}:${line} changes '${key}:', a value of a decision main holds as answered.` }),
-  FrontmatterLost: ({ file }) =>
-    refused({ file, said: `${file}'s frontmatter no longer reads as a YAML mapping, and main holds it as answered.` }),
-  Removed: ({ file }) => refused({ file, said: `${file} is gone, and main holds it as answered.` }),
+  BodyChanged: ({ file, base, line, text }) =>
+    refused({
+      file,
+      base,
+      said: Str.isEmpty(Str.trim(text))
+        ? `${file}:${line} changes a decision main holds as answered: a blank line here was added or taken away.`
+        : `${file}:${line} changes a decision main holds as answered: '${quoted(text)}'.`
+    }),
+  ValueChanged: ({ file, base, line, key }) =>
+    refused({ file, base, said: `${file}:${line} changes '${key}:', a value of a decision main holds as answered.` }),
+  FrontmatterLost: ({ file, base }) =>
+    refused({
+      file,
+      base,
+      said: `${file}'s frontmatter no longer reads as a YAML mapping, and main holds it as answered.`
+    }),
+  Removed: ({ file, base }) => refused({ file, base, said: `${file} is gone, and main holds it as answered.` }),
   Uncompared: ({ problem }) => err(`docs:check FAIL  the decisions could not be compared with main: ${problem}`),
   NotCompared: ({ why }) => out(`docs:check OK  the decisions were not compared with main: ${why}`),
   Held: ({ decisions }) =>
@@ -89,9 +104,10 @@ const mappingOf = (text: string): O.Option<Frontmatter.Mapping> => {
 }
 
 /**
- * Where a link's destination is written in its line, at or after `from`: the first place a `(`, a `<` or a
- * definition's `]:` opens, else the first place at all. None when the line does not hold it as written (an escape
- * the reader undid), so the line is compared whole.
+ * Where a link's destination is written apart from its text, in its line at or after `from`: the first place an
+ * inline link's `](` (or `](<`) or a definition's `]:` (or `]: <`) opens. None otherwise, so the line is compared
+ * whole: an autolink's destination is the text a reader sees, a destination on a line of its own is not found, and
+ * one written with an escape the reader undid is not either.
  */
 const destinationIn = (input: {
   readonly line: string
@@ -103,19 +119,20 @@ const destinationIn = (input: {
   )
   const opened = A.findFirst(places, (at) => {
     const before = Str.slice(0, at)(input.line)
-    return Str.endsWith("(")(before) || Str.endsWith("<")(before) || /\]:[ \t]*$/.test(before)
+    return /\]\([ \t]*<?$/.test(before) || /\]:[ \t]*<?$/.test(before)
   })
-  return O.orElse(opened, () => A.head(places))
+  return opened
 }
 
 /** A mark put where a destination was. */
 const mark = "\u0000"
 
 /**
- * A document's body as lines, with the destination of each link its body writes replaced by one mark: two bodies that
- * differ only in where their links lead read the same.
+ * A document's body as lines, with the destination of each link its body writes apart from its text replaced by one
+ * mark: two bodies that differ only in where their links lead read the same. Blank lines at its end are dropped, so a
+ * final newline an editor adds or takes away is no change.
  */
-const maskedBody = (text: string): { readonly first: number; readonly lines: ReadonlyArray<string> } => {
+const maskedBody = (text: string): MaskedBody => {
   const body = bodyOf(text)
   const lines = Str.split(/\r?\n/)(body.text)
   const masked = A.reduce(writtenLinks(body), { lines, from: R.empty<string, number>() }, (sofar, link) => {
@@ -144,8 +161,12 @@ const maskedBody = (text: string): { readonly first: number; readonly lines: Rea
       })
     })
   })
-  return { first: body.first, lines: masked.lines }
+  return MaskedBody.make({ first: body.first, lines: masked.lines })
 }
+
+/** A body's lines without the blank lines at its end: a final newline an editor adds or takes away is no change. */
+const trimmed = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
+  A.reverse(A.dropWhile(A.reverse(lines), (line) => Str.isEmpty(Str.trim(line))))
 
 /** The entries of `superseded_by:` in a frontmatter, as written; none when it has none or they do not read. */
 const marksOf = (fields: { readonly [key: string]: unknown }): ReadonlyArray<string> =>
@@ -170,17 +191,19 @@ const stands = (input: {
   const { key, before, after } = input
   const was = R.get(before.fields, key)
   const now = R.get(after.fields, key)
-  if (key === "superseded_by") {
+  if (LinkKey.is.superseded_by(key)) {
     const kept = HashSet.fromIterable(marksOf(after.fields))
     return O.isSome(now) && A.every(marksOf(before.fields), (entry) => HashSet.has(kept, entry))
   }
-  if (key === "state" && O.contains(was, "answered") && O.contains(now, "superseded")) return markedWhole(after.fields)
+  const answered = O.exists(stateOf(before.fields), DecisionState.is.answered)
+  const superseded = O.exists(stateOf(after.fields), DecisionState.is.superseded)
+  if (key === "state" && answered && superseded) return markedWhole(after.fields)
   return O.isSome(was) && O.isSome(now) && O.contains(now, was.value)
 }
 
 /** Whether `main` holds a decision as answered: its state is `answered`, or `superseded`, which it was first. */
 const isHeld = (fields: { readonly [key: string]: unknown }): boolean =>
-  O.contains(R.get(fields, "state"), "answered") || O.contains(R.get(fields, "state"), "superseded")
+  O.exists(stateOf(fields), (state) => DecisionState.is.answered(state) || DecisionState.is.superseded(state))
 
 /**
  * One decision as `main` holds it against the decision now: nothing when `main` does not hold it as answered;
@@ -191,14 +214,15 @@ const isHeld = (fields: { readonly [key: string]: unknown }): boolean =>
  */
 export const decisionAgainstMain = (input: {
   readonly file: string
+  readonly base: string
   readonly before: string
   readonly after: string
 }): ReadonlyArray<FreezeFinding> => {
-  const { file } = input
+  const { file, base } = input
   const before = mappingOf(input.before)
   if (O.isNone(before) || !isHeld(before.value.fields)) return A.empty()
   const after = mappingOf(input.after)
-  if (O.isNone(after)) return [FreezeFinding.cases.FrontmatterLost.make({ file })]
+  if (O.isNone(after)) return [FreezeFinding.cases.FrontmatterLost.make({ file, base })]
   const keys = A.sort(R.keys(before.value.fields), Order.String)
   const values = A.flatMap(keys, (key) =>
     stands({ key, before: before.value, after: after.value })
@@ -206,6 +230,7 @@ export const decisionAgainstMain = (input: {
       : [
           FreezeFinding.cases.ValueChanged.make({
             file,
+            base,
             key,
             line: pipe(
               R.get(after.value.keys, key),
@@ -218,11 +243,13 @@ export const decisionAgainstMain = (input: {
   const was = maskedBody(input.before)
   const now = maskedBody(input.after)
   const longest = Math.max(A.length(was.lines), A.length(now.lines))
+  const same = A.makeEquivalence(Str.Equivalence)(trimmed(was.lines), trimmed(now.lines))
+  // The first line that differs is looked for with the blank lines at the end kept, so it is where the change begins.
   const differs = A.findFirst(
     A.range(0, longest - 1),
     (index) => !O.makeEquivalence(Str.Equivalence)(A.get(was.lines, index), A.get(now.lines, index))
   )
-  const body = O.match(differs, {
+  const body = O.match(same ? O.none() : differs, {
     onNone: () => A.empty<FreezeFinding>(),
     onSome: (index) => {
       const shown = O.orElse(A.get(Str.split(/\r?\n/)(bodyOf(input.after).text), index), () =>
@@ -231,6 +258,7 @@ export const decisionAgainstMain = (input: {
       return [
         FreezeFinding.cases.BodyChanged.make({
           file,
+          base,
           line: now.first + Math.min(index, Math.max(A.length(now.lines) - 1, 0)),
           text: O.getOrElse(shown, () => "")
         })
@@ -264,14 +292,14 @@ export const freeze = Effect.fn("Decisions.freeze")(function* (): Effect.fn.Retu
       if (!(yield* repo.exists(path))) {
         return O.some(
           O.exists(mappingOf(shown.stdout), (main) => isHeld(main.fields))
-            ? [FreezeFinding.cases.Removed.make({ file })]
+            ? [FreezeFinding.cases.Removed.make({ file, base: found.base })]
             : A.empty<FreezeFinding>()
         )
       }
       const before = shown.stdout
       if (!O.exists(mappingOf(before), (main) => isHeld(main.fields))) return O.none()
       const after = yield* repo.text(path)
-      return O.some(decisionAgainstMain({ file, before, after }))
+      return O.some(decisionAgainstMain({ file, base: found.base, before, after }))
     }),
     { concurrency: 1 }
   )

@@ -36,10 +36,12 @@ copied tests included, with no override.
   step 1; `docs:check`): on a branch, a decision file `main` holds as answered (or superseded), in the root's
   `decisions/`, an exploration's or a goal's, keeps its body and every value of its frontmatter as `main` has them,
   compared with where the branch left `main` as the plan law is, on a branch of Markdown alone too. Three edits pass:
-  a key `main` lacks added, a link's target repaired (its text and every other character kept), and the marks
+  a key `main` lacks added, a link's target repaired (its text and every other character kept; an autolink's address
+  is its text, and stays), and the marks
   `bun run beep decisions supersede` writes. A change of mind is a new decision whose `supersedes:` lists what it
   replaces by identifier, its path without `.md`, a part after `#` (`decisions/2026-11-29-a#the second clause`); each
-  entry must name a decision file, and the command writes the answering entry into the old file's `superseded_by:`,
+  entry must name a decision file other than its own, and no ring of decisions may each supersede the next whole;
+  the command writes the answering entry into the old file's `superseded_by:`,
   with `state: superseded` only when the whole is replaced. The check holds the pair equal both ways, and
   `state: superseded` exactly where a mark names the whole. The values written before the freeze stay, each named
   with its day in `legacyValues` (`Decisions/Decisions.data.ts`); adding one is Benjamin's decision, and the three

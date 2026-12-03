@@ -18,9 +18,14 @@ import {
   FreezeFinding,
   LegacyKey,
   LegacyValue,
+  LinkEntry,
   LinkKey,
+  Linked,
+  MaskedBody,
   PartName,
   SupersedeFinding,
+  SupersessionEnd,
+  SupersessionEnds,
   Wanted
 } from "../src/commands/Decisions/Decisions.schema.ts"
 import { MainBase } from "../src/commands/Docs/AgainstMain.schema.ts"
@@ -41,5 +46,10 @@ describe("the decisions' schemas", () => {
     new TestSchema.Asserts(FreezeFinding).arbitrary().verifyGeneration()
     new TestSchema.Asserts(SupersedeFinding).arbitrary().verifyGeneration()
     new TestSchema.Asserts(MainBase).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(Linked).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(LinkEntry).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(SupersessionEnd).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(SupersessionEnds).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(MaskedBody).arbitrary().verifyGeneration()
   })
 })

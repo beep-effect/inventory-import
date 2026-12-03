@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -7,8 +6,8 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -16,14 +15,16 @@ import { render } from "../src/Report.schema.ts"
 import { decisions, decisionsSentence } from "../src/commands/Decisions/Decisions.check.ts"
 import { legacyValues } from "../src/commands/Decisions/Decisions.data.ts"
 import {
+  DecisionReference,
   DecisionReferenceFromString,
   DecisionsFinding,
   FreezeFinding,
-  SupersedeFinding
+  SupersedeFinding,
+  Wanted
 } from "../src/commands/Decisions/Decisions.schema.ts"
 import { decisionAgainstMain, freeze, freezeSentence } from "../src/commands/Decisions/Freeze.check.ts"
 import { supersedeDecisions, supersedeSentence } from "../src/commands/Decisions/Supersede.task.ts"
-import { markedText, referencesOf, supersession } from "../src/commands/Decisions/Supersession.rules.ts"
+import { markedText, referencesOf, supersession, wantedMarks } from "../src/commands/Decisions/Supersession.rules.ts"
 import { MainBase } from "../src/commands/Docs/AgainstMain.schema.ts"
 import { againstMain } from "../src/commands/Docs/AgainstMain.task.ts"
 import { planChanges, planChangesSentence } from "../src/commands/Docs/PlanChanges.check.ts"
@@ -50,6 +51,8 @@ const decision = (input: {
   )
 
 const file = "explorations/a/decisions/2026-11-29-one-thing.md"
+/** The commit main's text is read from, as the freeze names it. */
+const base = "0123456789abcdef0123456789abcdef01234567"
 const found = FreezeFinding.cases
 
 /** What the freeze says of one decision, main's text against the branch's. */
@@ -57,12 +60,12 @@ const against: {
   (after: string): (before: string) => ReadonlyArray<FreezeFinding>
   (before: string, after: string): ReadonlyArray<FreezeFinding>
 } = dual(2, (before: string, after: string): ReadonlyArray<FreezeFinding> =>
-  decisionAgainstMain({ file, before, after })
+  decisionAgainstMain({ file, base, before, after })
 )
 
 /** The one finding the freeze must make of an edit: the body changed, at a line of the file as the branch has it. */
 const refusedAt = (input: { readonly line: number; readonly text: string }) => [
-  found.BodyChanged.make({ file, ...input })
+  found.BodyChanged.make({ file, base, ...input })
 ]
 
 describe("the freeze refuses each of the nine edits made to a decision on main after it landed", () => {
@@ -183,6 +186,46 @@ describe("the freeze lets through", () => {
     ).toEqual(refusedAt({ line: 8, text: "See [ci-speed](../../../goals/ci-speed/SPEC.md) and [b](b.md)." }))
   })
 
+  it("a link's target repaired where the same words come earlier in its line, or in its text", () => {
+    expect(against(decision({ body: "See [a.md](a.md).\n" }), decision({ body: "See [a.md](../b/a.md).\n" }))).toEqual(
+      []
+    )
+    expect(
+      against(decision({ body: "x.md is it: [r](x.md).\n" }), decision({ body: "x.md is it: [r](../x.md).\n" }))
+    ).toEqual([])
+    expect(
+      against(decision({ body: "See [r]( <a b.md> ).\n" }), decision({ body: "See [r]( <../a b.md> ).\n" }))
+    ).toEqual([])
+  })
+
+  it("but not an autolink's address changed, since the address is the text a reader sees", () => {
+    const before = decision({ body: "See <https://a.example/x> and <a@b.example>.\n" })
+    expect(against(before, decision({ body: "See <https://evil.example/y> and <a@b.example>.\n" }))).toEqual(
+      refusedAt({ line: 8, text: "See <https://evil.example/y> and <a@b.example>." })
+    )
+    expect(against(before, decision({ body: "See <https://a.example/x> and <z@y.example>.\n" }))).toEqual(
+      refusedAt({ line: 8, text: "See <https://a.example/x> and <z@y.example>." })
+    )
+  })
+
+  it("a final newline added or taken away, but not a blank line put inside the body", () => {
+    expect(against(decision({ body: "Answer: a." }), decision({ body: "Answer: a.\n" }))).toEqual([])
+    expect(against(decision({ body: "Answer: a.\n" }), decision({ body: "Answer: a.\n\n\n" }))).toEqual([])
+    expect(against(decision({ body: "Answer: a.\n" }), decision({ body: "Answer: a." }))).toEqual([])
+    const blank = against(decision({ body: "Answer: a.\nWhy: b.\n" }), decision({ body: "Answer: a.\n\nWhy: b.\n" }))
+    expect(blank).toEqual(refusedAt({ line: 9, text: "" }))
+    expect(printed(render(freezeSentence)(blank))).toEqual([
+      expect.stringContaining(
+        `${file}:9 changes a decision main holds as answered: a blank line here was added or taken away.`
+      )
+    ])
+  })
+
+  it("but not a frontmatter that no longer reads, its closing fence taken away", () => {
+    const after = Str.replace("---\n\n", "\n")(decision({ body }))
+    expect(against(decision({ body }), after)).toEqual([found.FrontmatterLost.make({ file, base })])
+  })
+
   it.effect(
     "the marks decisions supersede writes, in part and whole, and no mark written by hand",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError | SupersedeFinding> {
@@ -215,12 +258,12 @@ describe("the freeze lets through", () => {
       )
       expect(against(part, both)).toEqual([])
       expect(against(both, part)).toEqual([
-        found.ValueChanged.make({ file, line: 5, key: "state" }),
-        found.ValueChanged.make({ file, line: 6, key: "superseded_by" })
+        found.ValueChanged.make({ file, base, line: 5, key: "state" }),
+        found.ValueChanged.make({ file, base, line: 6, key: "superseded_by" })
       ])
       // state: superseded by hand, with no mark naming the whole decision, is a value changed.
       expect(against(before, decision({ front: ["state: superseded"], body }))).toEqual([
-        found.ValueChanged.make({ file, line: 5, key: "state" })
+        found.ValueChanged.make({ file, base, line: 5, key: "state" })
       ])
     })
   )
@@ -244,7 +287,7 @@ describe("the freeze lets through", () => {
 
   it("but not a value main holds changed", () => {
     const after = Str.replace('title: "One thing"', 'title: "Another thing"')(decision({ body }))
-    expect(against(decision({ body }), after)).toEqual([found.ValueChanged.make({ file, line: 3, key: "title" })])
+    expect(against(decision({ body }), after)).toEqual([found.ValueChanged.make({ file, base, line: 3, key: "title" })])
   })
 })
 
@@ -268,6 +311,10 @@ describe("the freeze against main, in a repository", () => {
       expect(said).toContain(`docs:check FAIL  ${file}:10 changes a decision main holds as answered: 'Answer: that.'`)
       expect(said).toContain('- "explorations/a/decisions/2026-11-29-one-thing#<the part, in your words>"')
       expect(said).toContain("bun run beep decisions supersede <new file>")
+      // The way back names the commit the decision was compared with, and says the marks are written again.
+      expect(said).toMatch(new RegExp(`git restore --source [0-9a-f]{40} -- ${file}; then`))
+      expect(said).toContain("`bun run beep decisions supersede` writes again the marks")
+      expect(said).not.toContain("origin/main")
     })
   )
 
@@ -329,15 +376,51 @@ describe("supersedes: and superseded_by:", () => {
   const checked = (files: Readonly<Record<string, string>>) =>
     supersession(A.map(R.toEntries(files), ([name, content]) => ({ file: name, text: content }))).findings
 
-  it("reads an identifier and a part, and refuses a path with .md and an empty part", () => {
-    const decode = S.decodeUnknownOption(DecisionReferenceFromString)
-    expect(O.map(decode("decisions/2026-11-29-a#the second clause"), (reference) => reference.part)).toEqual(
-      O.some(O.some("the second clause"))
+  it.effect(
+    "reads an identifier and a part, writes each back as it was, and refuses a path with .md and an empty part",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(DecisionReferenceFromString)
+      yield* asserts
+        .decoding()
+        .succeedEffect(
+          "decisions/2026-11-29-a#the second clause",
+          DecisionReference.make({ decision: "decisions/2026-11-29-a", part: O.some("the second clause") })
+        )
+      yield* asserts
+        .decoding()
+        .succeedEffect(
+          "decisions/2026-11-29-a",
+          DecisionReference.make({ decision: "decisions/2026-11-29-a", part: O.none() })
+        )
+      yield* asserts
+        .encoding()
+        .succeedEffect(
+          DecisionReference.make({ decision: "decisions/2026-11-29-a", part: O.some("a part") }),
+          "decisions/2026-11-29-a#a part"
+        )
+      yield* asserts
+        .decoding()
+        .failEffect("decisions/2026-11-29-a.md", 'Expected a decision\'s path without its .md\n  at ["decision"]')
+      yield* asserts
+        .decoding()
+        .failEffect(
+          "decisions/2026-11-29-a#",
+          'Expected a part named in words, not empty and not only white space\n  at ["part"]["value"]'
+        )
+      yield* asserts
+        .decoding()
+        .failEffect(
+          "decisions/2026-11-29-a#   ",
+          'Expected a part named in words, not empty and not only white space\n  at ["part"]["value"]'
+        )
+      yield* asserts.verifyRoundTripEffect()
+    })
+  )
+
+  it("says a supersedes: written as one line, not a list, in words", () => {
+    expect(referencesOf({ fields: { supersedes: "decisions/2026-11-29-a" }, key: "supersedes" })).toEqual(
+      Result.fail("Expected a YAML list of decisions, one a line, each its path from the root without .md")
     )
-    expect(O.map(decode("decisions/2026-11-29-a"), (reference) => reference.part)).toEqual(O.some(O.none()))
-    assertNone(decode("decisions/2026-11-29-a.md"))
-    assertNone(decode("decisions/2026-11-29-a#"))
-    assertNone(decode("decisions/2026-11-29-a#   "))
   })
 
   it("refuses a supersedes: that names a file that is not a decision, or no list", () => {
@@ -401,6 +484,102 @@ describe("supersedes: and superseded_by:", () => {
     expect(checked({ [old]: text(["state: superseded"]) })).toEqual([
       DecisionsFinding.cases.StateUnmarked.make({ file: old, line: 5 })
     ])
+  })
+
+  it("refuses the pair when both ends are written and name different parts, or a whole mark answers a part", () => {
+    const claimsPart = text(["state: answered", "supersedes:", '  - "explorations/a/decisions/2026-11-29-old#part A"'])
+    expect(
+      checked({
+        [old]: text(["state: answered", "superseded_by:", '  - "explorations/a/decisions/2026-12-04-new#part B"']),
+        [fresh]: claimsPart
+      })
+    ).toEqual([
+      DecisionsFinding.cases.Unmarked.make({
+        file: old,
+        by: fresh,
+        entry: "explorations/a/decisions/2026-12-04-new#part A"
+      }),
+      DecisionsFinding.cases.Unclaimed.make({
+        file: old,
+        line: 6,
+        entry: "explorations/a/decisions/2026-12-04-new#part B"
+      })
+    ])
+    expect(
+      checked({
+        [old]: text(["state: superseded", "superseded_by:", '  - "explorations/a/decisions/2026-12-04-new"']),
+        [fresh]: claimsPart
+      })
+    ).toEqual([
+      DecisionsFinding.cases.Unmarked.make({
+        file: old,
+        by: fresh,
+        entry: "explorations/a/decisions/2026-12-04-new#part A"
+      }),
+      DecisionsFinding.cases.Unclaimed.make({ file: old, line: 6, entry: "explorations/a/decisions/2026-12-04-new" })
+    ])
+  })
+
+  it("refuses a decision that supersedes itself, and a ring of decisions each superseding the next whole", () => {
+    const self = checked({
+      [old]: text([
+        "state: superseded",
+        "supersedes:",
+        '  - "explorations/a/decisions/2026-11-29-old"',
+        "superseded_by:",
+        '  - "explorations/a/decisions/2026-11-29-old"'
+      ])
+    })
+    expect(self).toEqual([
+      DecisionsFinding.cases.SelfNamed.make({ file: old, line: 6 }),
+      DecisionsFinding.cases.Unclaimed.make({ file: old, line: 8, entry: "explorations/a/decisions/2026-11-29-old" })
+    ])
+    const third = "explorations/a/decisions/2026-12-05-third.md"
+    const ring = ({ supersedes, by }: { readonly supersedes: string; readonly by: string }) =>
+      text(["state: superseded", "supersedes:", `  - "${supersedes}"`, "superseded_by:", `  - "${by}"`])
+    expect(
+      checked({
+        [old]: ring({
+          supersedes: "explorations/a/decisions/2026-12-04-new",
+          by: "explorations/a/decisions/2026-12-05-third"
+        }),
+        [fresh]: ring({
+          supersedes: "explorations/a/decisions/2026-12-05-third",
+          by: "explorations/a/decisions/2026-11-29-old"
+        }),
+        [third]: ring({
+          supersedes: "explorations/a/decisions/2026-11-29-old",
+          by: "explorations/a/decisions/2026-12-04-new"
+        })
+      })
+    ).toEqual([
+      DecisionsFinding.cases.Circular.make({ file: old, line: 6, named: "explorations/a/decisions/2026-12-04-new" }),
+      DecisionsFinding.cases.Circular.make({
+        file: fresh,
+        line: 6,
+        named: "explorations/a/decisions/2026-12-05-third"
+      }),
+      DecisionsFinding.cases.Circular.make({ file: third, line: 6, named: "explorations/a/decisions/2026-11-29-old" })
+    ])
+    // Two decisions that each supersede a part of the other is no ring: each still stands in the rest.
+    expect(
+      checked({
+        [old]: text([
+          "state: answered",
+          "supersedes:",
+          '  - "explorations/a/decisions/2026-12-04-new#its first part"',
+          "superseded_by:",
+          '  - "explorations/a/decisions/2026-12-04-new#its second part"'
+        ]),
+        [fresh]: text([
+          "state: answered",
+          "supersedes:",
+          '  - "explorations/a/decisions/2026-11-29-old#its second part"',
+          "superseded_by:",
+          '  - "explorations/a/decisions/2026-11-29-old#its first part"'
+        ])
+      })
+    ).toEqual([])
   })
 
   it("keeps the values written before the freeze, each by its file and value, and refuses a third of the kind", () => {
@@ -498,6 +677,101 @@ describe("decisions supersede", () => {
       expect(printed(answer.frozen)).toEqual([
         expect.stringContaining("out: docs:check OK  the 2 decisions main holds")
       ])
+    })
+  )
+
+  it("marks an old decision superseded when one new decision names it whole and another names a part", () => {
+    const partly = decision({
+      front: ["state: answered", "supersedes:", '  - "explorations/a/decisions/2026-11-29-old#a part"'],
+      body: "Answer: no.\n",
+      date: "2026-12-04"
+    })
+    const later = "explorations/a/decisions/2026-12-05-later.md"
+    const wholly = decision({
+      front: ["state: answered", "supersedes:", '  - "explorations/a/decisions/2026-11-29-old"'],
+      body: "Answer: neither.\n",
+      date: "2026-12-05"
+    })
+    expect(
+      wantedMarks({
+        files: [
+          { file: old, text: answered },
+          { file: fresh, text: partly },
+          { file: later, text: wholly }
+        ],
+        from: []
+      })
+    ).toEqual(
+      Result.succeed([
+        Wanted.make({
+          old,
+          entries: ["explorations/a/decisions/2026-12-04-new#a part", "explorations/a/decisions/2026-12-05-later"],
+          whole: true
+        })
+      ])
+    )
+  })
+
+  it("writes a superseded_by: whose items stand at its key's column again whole, leaving none of the old lines", () => {
+    const front = ["state: answered", "superseded_by:", '- "explorations/a/decisions/2026-12-04-new#a part"']
+    const marked = markedText({
+      file: old,
+      text: decision({ front, body: "Answer: yes.\n" }),
+      entries: ["explorations/a/decisions/2026-12-05-later#another part"],
+      whole: false
+    })
+    expect(marked).toEqual(
+      Result.succeed(
+        O.some(
+          decision({
+            front: [
+              "state: answered",
+              "superseded_by:",
+              '  - "explorations/a/decisions/2026-12-04-new#a part"',
+              '  - "explorations/a/decisions/2026-12-05-later#another part"'
+            ],
+            body: "Answer: yes.\n"
+          })
+        )
+      )
+    )
+  })
+
+  it.effect(
+    "marks the decision named though another decision's supersedes: is broken, and refuses one that names itself",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const broken = "explorations/b/decisions/2026-12-05-broken.md"
+      const selfish = "explorations/b/decisions/2026-12-06-selfish.md"
+      const answer = yield* inTree(
+        {
+          [old]: answered,
+          [fresh]: decision({
+            front: ["state: answered", "supersedes:", '  - "explorations/a/decisions/2026-11-29-old"'],
+            body: "Answer: no.\n",
+            date: "2026-12-04"
+          }),
+          [broken]: decision({
+            front: ["state: answered", "supersedes:", '  - "goals/b/SPEC"'],
+            body: "Answer: no.\n",
+            date: "2026-12-05"
+          }),
+          [selfish]: decision({
+            front: ["state: answered", "supersedes:", '  - "explorations/b/decisions/2026-12-06-selfish"'],
+            body: "Answer: no.\n",
+            date: "2026-12-06"
+          })
+        },
+        Effect.gen(function* () {
+          const named = yield* Effect.map(supersedeDecisions([fresh]), render(supersedeSentence))
+          const self = yield* Effect.map(supersedeDecisions([selfish]), render(supersedeSentence))
+          return { named, self }
+        })
+      )
+      expect(printed(answer.named)).toEqual([
+        `out: decisions supersede  ${old}: superseded_by: explorations/a/decisions/2026-12-04-new; state: superseded`
+      ])
+      expect(answer.self.failed).toBe(true)
+      expect(printed(answer.self)[0]).toContain(`${selfish}:6: supersedes: it names this decision itself`)
     })
   )
 
