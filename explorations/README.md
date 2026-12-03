@@ -40,6 +40,8 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 
 ## Packets
 
+- [Better Auth for inventory](better-auth/README.md) graduated to [auth-provider-foundations](../goals/auth-provider-foundations/SPEC.md) on 2026-12-03. It covers provider setup, Access migrations and authentication for people, organizations and software clients.
+
 Each packet stays the home of its research and
 its decisions, and each graduated packet's `decisions/` folder keeps taking the decisions its goals ask for.
 
