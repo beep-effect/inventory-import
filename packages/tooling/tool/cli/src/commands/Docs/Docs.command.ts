@@ -1,7 +1,9 @@
 /**
  * `docs`: the repository's documents as Open Knowledge Format bundles, their decisions each a file, a plan's status
  * cells each one word, and `docs/commands.md` what the commands' own words make of it (`docs commands --write`
- * writes it); `docs graph` reads the four folders of documents as one corpus and reports on it, failing nothing.
+ * writes it), and every document of the four folders of documents has frontmatter that is a YAML mapping, or none,
+ * and no link to a path where nothing is; `docs graph` reads those folders as one corpus and reports on it, failing
+ * nothing.
  *
  * The group is made from the root command it hangs under, read when a command runs, since the page is written from
  * the whole tree and the tree holds this group.
@@ -19,6 +21,8 @@ import { emit } from "../../Report.schema.ts"
 import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
 import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
 import { CommandsRow, CommandsRows } from "./CommandsPage.schema.ts"
+import { corpusCheck, corpusSentence } from "./Corpus.check.ts"
+import type { Corpus } from "./Corpus.service.ts"
 import { CorpusLive } from "./Corpus.service.ts"
 import { docsGraph, graphSentence } from "./Graph.task.ts"
 import { help, helpSentence } from "./Help.check.ts"
@@ -38,10 +42,21 @@ const write = Flag.Boolean("write").pipe(
 )
 
 /**
+ * Runs `self` with the corpus, read once for it. The corpus is built in the run's scope, as `Groups.command.ts` builds
+ * the group's services; whatever in `self` asks for it shares the one read.
+ *
+ * @param self - What needs the corpus.
+ * @returns `self`, given the corpus.
+ */
+const withCorpus = <A, E>(self: Effect.Effect<A, E, Corpus>) =>
+  Effect.flatMap(Layer.build(CorpusLive), (corpus) => Effect.provideContext(self, corpus))
+
+/**
  * `docs check`: the frozen logs are unchanged and each decision file is whole, a plan's status cells are one word
  * and a plan main holds changes only in them and new rows, `docs/commands.md` is current, every command, flag and
  * argument of the three CLIs has a description and every command an example, `docs/laws.md`'s lists are in name
- * order, then `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle.
+ * order, every document of the corpus has frontmatter that is a YAML mapping, or none, and no body link to a path where
+ * nothing is (`Corpus.check.ts`), then `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle.
  *
  * @param root - The root command, read when the check runs.
  * @returns The command.
@@ -54,11 +69,12 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
       Effect.andThen(Effect.flatMap(commandsPage({ root: root(), write: false }), emit(commandsPageSentence))),
       Effect.andThen(Effect.flatMap(help(root()), emit(helpSentence))),
       Effect.andThen(Effect.flatMap(lawsPageOrder(), emit(lawsPageSentence))),
+      Effect.andThen(withCorpus(Effect.flatMap(corpusCheck(), emit(corpusSentence)))),
       Effect.andThen(Effect.flatMap(okf(flags.verbose), emit(okfSentence)))
     )
   ).pipe(
     Command.withDescription(
-      "docs/, explorations/ and goals/ are each a conformant OKF v0.2 bundle, and docs/commands.md is current"
+      "docs/, explorations/ and goals/ are each a conformant OKF v0.2 bundle, each document's frontmatter is a YAML mapping and its links lead somewhere, and docs/commands.md is current"
     ),
     examples([
       { does: "Checks the three document bundles, and that docs/commands.md is current" },
@@ -68,7 +84,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
       CommandsRow.make({
         table: "root",
         command: "`bun run docs:check`",
-        does: "Checks that `docs/`, `explorations/` and `goals/` are Open Knowledge Format bundles (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, and that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, and that this page is what `bun run beep docs commands --write` writes from the commands' own words. Needs bash"
+        does: "Checks that `docs/`, `explorations/` and `goals/` are Open Knowledge Format bundles (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, and that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` has frontmatter that is a YAML mapping (or no frontmatter block at all) and no link of its body outside code to a path where nothing is, each refusal with the file and the line (goals/documents-graph, step 2), and that this page is what `bun run beep docs commands --write` writes from the commands' own words. Needs bash"
       }),
       CommandsRow.make({
         table: "check",
@@ -106,14 +122,10 @@ const docsCommandsCommand = (root: () => Command.Command.Any) =>
 /**
  * `docs graph`: the documents of `docs/`, `goals/`, `explorations/` and the root `decisions/` read as one corpus,
  * counted, with each frontmatter block that is no YAML mapping and each link whose target is not there. It fails
- * nothing (goals/documents-graph, step 1).
+ * nothing (goals/documents-graph, step 1); `docs check` refuses the two lists.
  */
 const docsGraphCommand = Command.make("graph", {}, () =>
-  // The corpus is this command's alone, so its layer is built here, in the run's scope, as `Groups.command.ts` builds
-  // the group's services.
-  Effect.flatMap(Layer.build(CorpusLive), (corpus) =>
-    Effect.provideContext(Effect.flatMap(docsGraph(), emit(graphSentence)), corpus)
-  )
+  withCorpus(Effect.flatMap(docsGraph(), emit(graphSentence)))
 ).pipe(
   Command.withDescription(
     "The documents of docs/, goals/, explorations/ and decisions/ read as one graph: counts, unparsed frontmatter and missing link targets; fails nothing"
