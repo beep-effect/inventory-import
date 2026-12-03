@@ -17,7 +17,7 @@ import { importDecisionColumns } from "./ImportDecisionsTable.data.ts"
 
 /** Every changed value the organization's imports wrote, newest first: a confirm or a take-back changes it. */
 export const importDecisions = catalogApi.query((api) => api.imports.changes(), {
-  keep: "unwatched",
+  keep: "Unwatched",
   reactivityKeys: O.some(catalogKeys.changes)
 })
 

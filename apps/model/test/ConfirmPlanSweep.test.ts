@@ -52,6 +52,7 @@ const Hosted = modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, ca
 
 /** One store call: what was asked, and of which generation (empty for a page). */
 interface Asked {
+  // literal-case: names of ConfirmPlanStore methods recorded by the fake
   readonly operation: "expired" | "removeExpired"
   readonly generation: string
 }

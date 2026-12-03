@@ -98,7 +98,7 @@ type QueueFailure =
   | Effect.Error<ReturnType<typeof queueHistoryPress>>
   | Effect.Error<ReturnType<typeof retryQueuedReviewAct>>
 
-const reads = (id: ImportId) => ({ keep: "page" as const, reactivityKeys: [catalogKeys.import(id)] })
+const reads = (id: ImportId) => ({ keep: "Page" as const, reactivityKeys: [catalogKeys.import(id)] })
 
 /** The review at the last place its projection wrote. */
 export { liveReview }

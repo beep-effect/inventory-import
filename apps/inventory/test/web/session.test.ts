@@ -763,7 +763,7 @@ const browserWithServer = Effect.fnUntraced(function* (): Effect.fn.Return<Brows
     return RowServer.of({ rows, save })
   })
   const atoms = api.makeApiAtoms(RowServer)
-  const rows = atoms.query((one) => one.rows, { keep: "unwatched", reactivityKeys: O.none() })
+  const rows = atoms.query((one) => one.rows, { keep: "Unwatched", reactivityKeys: O.none() })
   const save = atoms.write<void>()((one) => one.save, { reactivityKeys: O.none() })
   const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: layer })
   // Release held reads before disposal runs their atom finalizers.
@@ -1186,7 +1186,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
     .catalogClientOver(Domain.protocolInProcess(CatalogMemberApi))
     .pipe(Layer.provide(Layer.succeedContext(hosted.catalog)))
   const count = models.usageAtoms.query((usage) => usage.AllowanceToday.get("org_prairie"), {
-    keep: "unwatched",
+    keep: "Unwatched",
     reactivityKeys: O.none()
   })
   const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: Layer.merge(usage, catalog) })
@@ -1251,7 +1251,7 @@ it.live(
     t.registry.set(match, MatchColumn.Command.make({ importId, columns, saw: 0, opening: 0 }))
     const receipt = yield* AtomRegistry.getResult(t.registry, match, { suspendOnWaiting: true })
     const status = catalogModel.query((client) => client.ImportStatus.get(importId, { atLeast: [receipt] }), {
-      keep: "unwatched",
+      keep: "Unwatched",
       reactivityKeys: O.none()
     })
     const read = yield* AtomRegistry.getResult(t.registry, status, { suspendOnWaiting: true })

@@ -500,7 +500,7 @@ describe("a model's command", () => {
         // A read that shows the counter totals, counting how often it is asked.
         const asked = MutableRef.make(0)
         const totals = counting.query(() => Effect.sync(() => MutableRef.incrementAndGet(asked)), {
-          keep: "unwatched",
+          keep: "Unwatched",
           reactivityKeys: O.some(["counter totals"])
         })
         registry.mount(totals)
@@ -1077,7 +1077,7 @@ describe("a model call refused for want of a member", () => {
             return sent.length === 1 ? Effect.fail(nobodyAsNamed) : Effect.succeed(forMember)
           })
         },
-        { reactivityKeys: [], keep: "page" }
+        { reactivityKeys: [], keep: "Page" }
       )
       t.registry.mount(row)
       yield* settle

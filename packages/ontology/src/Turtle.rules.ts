@@ -47,26 +47,26 @@ export declare namespace TurtleRefused {
   }
 }
 
-const ParsedKind = LiteralKit([...ObjectNode.discriminants, "blank"]).pipe(
+const ParsedKind = LiteralKit([...ObjectNode.discriminants, "Blank"]).pipe(
   $I.annoteSchema("ParsedKind", { description: "A graph node or an unnamed Turtle node" })
 )
 
 /** A node with no name of its own: Turtle's `[]`, `_:b` and the cells of a `( … )` list. */
 export class BlankNode extends S.Opaque<BlankNode, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("blank"),
+    kind: S.tag("Blank"),
     id: S.String.pipe(S.annotateKey({ description: "The parser's label for it, meaningful within one text only" }))
   }).pipe($I.annoteSchema("BlankNode", { description: "A node with no name of its own" }))
 ) {}
 /** `BlankNode` on the wire. */
 export declare namespace BlankNode {
   export interface Encoded {
-    readonly kind: "blank"
+    readonly kind: "Blank"
     readonly id: string
   }
 }
 
-const ParsedSubject = ParsedKind.pick(["iri", "blank"])
+const ParsedSubject = ParsedKind.pick(["Iri", "Blank"])
   .mapMembers(() =>
     Tuple.make(
       IriNode.annotateKey({ description: "A named subject" }).pipe(S.Opaque<IriNode>()),
@@ -105,7 +105,7 @@ export class ParsedTriple extends S.Opaque<ParsedTriple, { readonly brand: uniqu
 ) {
   /** Convert a statement to a graph triple if neither end is a blank node. */
   static readonly toTripleOption = (triple: ParsedTriple): O.Option<Triple> =>
-    ParsedSubject.guards.iri(triple.subject) && !ParsedNode.guards.blank(triple.object)
+    ParsedSubject.guards.Iri(triple.subject) && !ParsedNode.guards.Blank(triple.object)
       ? Triple.makeOption({ subject: triple.subject.iri, predicate: triple.predicate, object: triple.object })
       : O.none()
 }
@@ -121,10 +121,10 @@ export declare namespace ParsedTriple {
 /** A resource term as the parser gives it, in the shape a Turtle subject decodes. */
 const subjectOf = (term: N3.Quad["subject"] | N3.Quad["object"]): O.Option<ParsedTriple.Encoded["subject"]> => {
   if (term.termType === "NamedNode") {
-    return O.some({ kind: "iri", iri: term.value })
+    return O.some({ kind: "Iri", iri: term.value })
   }
   if (term.termType === "BlankNode") {
-    return O.some({ kind: "blank", id: term.value })
+    return O.some({ kind: "Blank", id: term.value })
   }
   return O.none()
 }
@@ -134,8 +134,8 @@ const nodeOf = (term: N3.Quad["object"]): O.Option<ParsedNode.Encoded> => {
   if (term.termType === "Literal") {
     return O.some(
       Str.isEmpty(term.language)
-        ? { kind: "literal", value: term.value, datatype: term.datatype.value }
-        : { kind: "text", value: term.value, language: term.language }
+        ? { kind: "Literal", value: term.value, datatype: term.datatype.value }
+        : { kind: "Text", value: term.value, language: term.language }
     )
   }
   return subjectOf(term)

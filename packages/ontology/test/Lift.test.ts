@@ -260,6 +260,7 @@ describe("the lift", () => {
       const context = yield* threadContext
       const value = yield* ravi
       const encoded = yield* S.encodeEffect(Member)(value)
+      // literal-case: the notation used in the planted AccessLevelScheme concept
       const role = S.Literals(["synthetic"]).pipe(
         S.annotate(aboutScheme("inv:MemberRoleScheme")),
         S.annotateKey(
@@ -735,7 +736,7 @@ describe("the tenant given beside the rows", () => {
       const tenant = A.findFirst(once, (triple) => triple.predicate === `${context.vocabulary.namespace}membershipIn`)
       assertSome(
         O.map(tenant, (triple) => triple.object),
-        IriNode.make({ kind: "iri", iri: `${context.vocabulary.base}/data/test_ExampleWorks/Tenant/test_ExampleWorks` })
+        IriNode.make({ kind: "Iri", iri: `${context.vocabulary.base}/data/test_ExampleWorks/Tenant/test_ExampleWorks` })
       )
     })
   )
