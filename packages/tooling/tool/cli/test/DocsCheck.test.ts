@@ -6,8 +6,9 @@
  * The parts before them are satisfied by the tree as it is, not stubbed: no frozen logs listed, so no log is pinned; no
  * plan; a laws page with no list; a standard whose one rule ends with its `Check:` line; each kind's file to copy
  * written empty; and the commands page and the map page written by their own `--write` from the same tree the check
- * reads (each a document of the corpus too, with its own frontmatter). Only the two forwarded CLIs' `help-tree` answer
- * is a stand-in, since their packages are not in the tree.
+ * reads (each a document of the corpus too, with its own frontmatter), beside the two READMEs the map page links to.
+ * Only the two forwarded CLIs' `help-tree` answer is a stand-in, since their packages are not in the tree. Each part
+ * before the corpus is seen to say it held, so a `docs check` that dropped any part would fail here too.
  *
  * @packageDocumentation
  */
@@ -81,6 +82,8 @@ const passing: Tree = {
   "docs/standards/index.md": "# Standards\n\n* [S](s.md) - a standard\n",
   "docs/standards/s.md":
     "---\ntype: Standard\ntitle: S\ndescription: One rule.\n---\n\n## SR-1. One\n\nWords.\n\nCheck: `bun run docs:check`\n",
+  "goals/README.md": "---\ntype: Readme\n---\n\nThe goals.\n",
+  "explorations/README.md": "---\ntype: Readme\n---\n\nThe explorations.\n",
   "goals/g/SPEC.md": "---\ntype: Goal\ntitle: G\ndescription: A goal.\nstatus: active\n---\n",
   "explorations/e/README.md": "---\ntype: Exploration\ntitle: E\ndescription: A question.\nstatus: active\n---\n",
   "decisions/2026-12-03-a.md": "---\ntype: Decision\ntitle: A\ndate: 2026-12-03\nstate: answered\n---\n\nA.\n"
@@ -141,13 +144,23 @@ describe("docs check, whole", () => {
       const { passed, out, err } = yield* run({})
       expect(err).toEqual([])
       expect(passed).toBe(true)
-      expect(A.some(out, Str.startsWith("docs:check OK  docs/commands.md is what the CLIs' help"))).toBe(true)
-      expect(A.some(out, Str.startsWith("docs:check OK  docs/map.md is what the kinds"))).toBe(true)
-      expect(A.some(out, Str.startsWith("docs:check OK  the 1 numbered rules of 1 standards"))).toBe(true)
+      const said = [
+        "docs:check OK  0 frozen logs are as they were frozen; 1 decision files are named and say their state",
+        "docs:check OK  the 0 status cells of 0 plans are each one word",
+        "docs:check OK  the plans were not compared with main",
+        "docs:check OK  docs/commands.md is what the CLIs' help",
+        "docs:check OK  the help of 3 CLIs is whole",
+        "docs:check OK  docs/map.md is what the kinds",
+        "docs:check OK  the 0 items of docs/laws.md's 0 lists",
+        "docs:check OK  the 1 numbered rules of 1 standards"
+      ]
+      expect(
+        A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
+      ).toEqual(said)
       expect(A.takeRight(out, 3)).toEqual([
-        "docs:check OK  the frontmatter of 11 documents is a YAML mapping or absent, and their 61 links into the repository each name a path that is there",
+        "docs:check OK  the frontmatter of 13 documents is a YAML mapping or absent, and their 61 links into the repository each name a path that is there",
         "docs:check  note: goals/, explorations/ and decisions/ have no index.md at the root declaring okf_version, which OKF 0.3 asks of each bundle (a SHOULD, §8.1); not refused",
-        "docs:check OK  11 documents held to OKF 0.3: 8 in docs/, 1 in goals/, 1 in explorations/, 1 in decisions/; 2 of them an index.md or a log.md, held to the format's rule for one"
+        "docs:check OK  13 documents held to OKF 0.3: 8 in docs/, 2 in goals/, 2 in explorations/, 1 in decisions/; 2 of them an index.md or a log.md, held to the format's rule for one"
       ])
     })
   )
@@ -168,7 +181,7 @@ describe("docs check, whole", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
       const { passed, out, err } = yield* run({ "goals/h/NOTES.md": "---\ntitle: A goal's notes\n---\n" })
       expect(passed).toBe(false)
-      expect(A.some(out, Str.startsWith("docs:check OK  the frontmatter of 12 documents"))).toBe(true)
+      expect(A.some(out, Str.startsWith("docs:check OK  the frontmatter of 14 documents"))).toBe(true)
       expect(firstLines(err)).toEqual([
         "docs:check FAIL  goals/h/NOTES.md:1 has no `type`. Every document's frontmatter names its kind in words,"
       ])

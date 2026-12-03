@@ -371,6 +371,29 @@ describe("the corpus reader, a document's frontmatter", () => {
     ])
   })
 
+  it("reads a paragraph of many setext headings in one pass, each at its line, with no stack to run out of", () => {
+    const many = 60_000
+    const { headings } = readBody(
+      bodyOf(
+        A.join(
+          A.makeBy(many, (index) => `h${index}\n${index % 2 === 0 ? "===" : "---"}`),
+          "\n"
+        )
+      )
+    )
+    expect(headings).toHaveLength(many)
+    expect(A.map(A.take(headings, 3), (heading) => `${heading.line} ${heading.level} ${heading.text}`)).toEqual([
+      "1 1 h0",
+      "3 2 h1",
+      "5 1 h2"
+    ])
+  })
+
+  it("reads a heading inside a list item, ATX or setext, as the item's and not the body's", () => {
+    const { headings } = readBody(bodyOf("* entry\n\n  ## nested\n\n## 2026-06-01\n\n- item\n\n  Nested\n  ===\n"))
+    expect(A.map(headings, (heading) => `${heading.line} ${heading.level} ${heading.text}`)).toEqual(["5 2 2026-06-01"])
+  })
+
   it("names a mapping the parser cannot give values for with the parser's reason, not as empty", () => {
     const ten = (item: string): string =>
       `[${A.join(

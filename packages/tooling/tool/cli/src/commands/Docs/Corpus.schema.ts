@@ -206,7 +206,7 @@ export declare namespace WrittenLink {
 }
 
 /**
- * A heading as a body writes it, outside code and outside a quote: an ATX heading (`#` to `######`) or a setext one
+ * A heading as a body writes it, outside code, a quote and a list item: an ATX heading (`#` to `######`) or a setext one
  * (words underlined with `=` or `-`), its level, its words with any closing run of `#` taken off, and the line it starts
  * on. OKF 0.3 reads a reserved file by its headings: an `index.md` has a section under one, a `log.md` a date for each.
  *
@@ -228,6 +228,29 @@ export declare namespace WrittenHeading {
     readonly line: number
     readonly level: number
     readonly text: string
+  }
+}
+
+/**
+ * What a body writes outside code: every link, each with the line its destination is on, and every heading of the
+ * body's own, each with the line it starts on, both in the order written.
+ *
+ * @category schemas
+ */
+export class ReadBody extends S.Opaque<ReadBody, { readonly brand: unique symbol }>()(
+  S.Struct({
+    links: S.Array(WrittenLink).pipe(S.annotateKey({ description: "Its links outside code, in the order written" })),
+    headings: S.Array(WrittenHeading).pipe(
+      S.annotateKey({ description: "Its headings outside code, a quote and a list item, in the order written" })
+    )
+  }).pipe($I.annoteSchema("ReadBody", { description: "The links and the headings a body writes outside code" }))
+) {}
+
+/** The encoded value of `ReadBody`, written out. */
+export declare namespace ReadBody {
+  export interface Encoded {
+    readonly links: ReadonlyArray<WrittenLink.Encoded>
+    readonly headings: ReadonlyArray<WrittenHeading.Encoded>
   }
 }
 

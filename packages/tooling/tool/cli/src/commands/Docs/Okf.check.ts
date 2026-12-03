@@ -354,8 +354,8 @@ export declare namespace OkfFinding {
 
 const fail = (text: string): Line => err(`docs:check FAIL  ${text}`)
 
-/** Where a refusal's rule is written: the section of the format, and the plan that holds it. */
-const cite = (section: string): string => `(OKF 0.3, ${section}; goals/documents-graph, step 3)`
+/** Where a refusal's rule is written: the section of the format, and the law that holds it here. */
+const cite = (section: string): string => `(OKF 0.3, ${section}; docs/laws.md)`
 
 /** Names in a sentence: `a`, `a and b`, `a, b and c`. */
 const said = (names: A.NonEmptyReadonlyArray<string>): string =>
@@ -386,10 +386,13 @@ export const okfSentence: (finding: OkfFinding) => Line = OkfFinding.match({
     ),
   ReservedFrontmatter: ({ file, line, reserved }) =>
     fail(
-      reserved === "index.md"
-        ? `${file}:${line} is an index.md below its bundle's root and has frontmatter, which only the root's index.md\n` +
-            `    may have: take the block out, or move what it says into the body ${cite("§8")}.`
-        : `${file}:${line} is a log.md and has frontmatter, which a log.md never has: take the block out ${cite("§9")}.`
+      ReservedName.match({
+        "index.md": () =>
+          `${file}:${line} is an index.md below its bundle's root and has frontmatter, which only the root's index.md\n` +
+          `    may have: take the block out, or move what it says into the body ${cite("§8")}.`,
+        "log.md": () =>
+          `${file}:${line} is a log.md and has frontmatter, which a log.md never has: take the block out ${cite("§9")}.`
+      })(reserved)
     ),
   ConceptKeyInIndex: ({ file, line, key }) =>
     fail(

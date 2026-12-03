@@ -1001,39 +1001,39 @@ members<VendorSyncFinding>("vendor sync", VendorSyncFinding, vendorSyncSentence,
 members<OkfFinding>("docs check, OKF 0.3", OkfFinding, okfSentence, {
   NoFrontmatter: [
     OkfFinding.cases.NoFrontmatter.make({ file: "docs/a.md" }),
-    "err: docs:check FAIL  docs/a.md:1 has no frontmatter. Every document opens with a --- line, `type: <its kind>` and the rest of its\n    frontmatter, and a --- line; only an index.md or a log.md may go without (OKF 0.3, §3.2, §4.1; goals/documents-graph, step 3)."
+    "err: docs:check FAIL  docs/a.md:1 has no frontmatter. Every document opens with a --- line, `type: <its kind>` and the rest of its\n    frontmatter, and a --- line; only an index.md or a log.md may go without (OKF 0.3, §3.2, §4.1; docs/laws.md)."
   ],
   NoType: [
     OkfFinding.cases.NoType.make({ file: "docs/a.md", line: 2, fault: "notText" }),
-    "err: docs:check FAIL  docs/a.md:2 has a `type` that is not text. Every document's frontmatter names its kind in words,\n    `type: Note` say, as its neighbours do (OKF 0.3, §4.1; goals/documents-graph, step 3)."
+    "err: docs:check FAIL  docs/a.md:2 has a `type` that is not text. Every document's frontmatter names its kind in words,\n    `type: Note` say, as its neighbours do (OKF 0.3, §4.1; docs/laws.md)."
   ],
   ReservedFrontmatter: [
     OkfFinding.cases.ReservedFrontmatter.make({ file: "docs/log.md", line: 1, reserved: "log.md" }),
-    "err: docs:check FAIL  docs/log.md:1 is a log.md and has frontmatter, which a log.md never has: take the block out (OKF 0.3, §9; goals/documents-graph, step 3)."
+    "err: docs:check FAIL  docs/log.md:1 is a log.md and has frontmatter, which a log.md never has: take the block out (OKF 0.3, §9; docs/laws.md)."
   ],
   ConceptKeyInIndex: [
     OkfFinding.cases.ConceptKeyInIndex.make({ file: "docs/index.md", line: 3, key: "type" }),
-    "err: docs:check FAIL  docs/index.md:3 gives the bundle's root index.md the key `type`, which OKF defines for a concept. Its\n    frontmatter holds okf_version, title, description, license and keys of our own; take `type` out (OKF 0.3, §8.1; goals/documents-graph, step 3)."
+    "err: docs:check FAIL  docs/index.md:3 gives the bundle's root index.md the key `type`, which OKF defines for a concept. Its\n    frontmatter holds okf_version, title, description, license and keys of our own; take `type` out (OKF 0.3, §8.1; docs/laws.md)."
   ],
   WrongVersion: [
     OkfFinding.cases.WrongVersion.make({ file: "docs/index.md", line: 2, written: '"0.2"' }),
-    'err: docs:check FAIL  docs/index.md:2 declares okf_version "0.2"; the bundles are held to OKF 0.3: write\n    okf_version: "0.3", in quotes (OKF 0.3, §8.1, §12; goals/documents-graph, step 3).'
+    'err: docs:check FAIL  docs/index.md:2 declares okf_version "0.2"; the bundles are held to OKF 0.3: write\n    okf_version: "0.3", in quotes (OKF 0.3, §8.1, §12; docs/laws.md).'
   ],
   NotText: [
     OkfFinding.cases.NotText.make({ file: "docs/index.md", line: 4, key: "title" }),
-    "err: docs:check FAIL  docs/index.md:4 gives the bundle's `title` a value that is not text: write it as words (OKF 0.3, §8.1; goals/documents-graph, step 3)."
+    "err: docs:check FAIL  docs/index.md:4 gives the bundle's `title` a value that is not text: write it as words (OKF 0.3, §8.1; docs/laws.md)."
   ],
   NoSection: [
     OkfFinding.cases.NoSection.make({ file: "docs/sub/index.md" }),
-    "err: docs:check FAIL  docs/sub/index.md is an index.md with no heading: it lists what is beside it in sections, each under a heading\n    (# A group, then * [Title](file.md) - what it is) (OKF 0.3, §8; goals/documents-graph, step 3)."
+    "err: docs:check FAIL  docs/sub/index.md is an index.md with no heading: it lists what is beside it in sections, each under a heading\n    (# A group, then * [Title](file.md) - what it is) (OKF 0.3, §8; docs/laws.md)."
   ],
   LogDate: [
     OkfFinding.cases.LogDate.make({ file: "docs/log.md", line: 3, heading: "May" }),
-    'err: docs:check FAIL  docs/log.md:3 heads a group of log.md with "May", which is no date: each level-two heading is a\n    day written YYYY-MM-DD (OKF 0.3, §9; goals/documents-graph, step 3).'
+    'err: docs:check FAIL  docs/log.md:3 heads a group of log.md with "May", which is no date: each level-two heading is a\n    day written YYYY-MM-DD (OKF 0.3, §9; docs/laws.md).'
   ],
   LogOrder: [
     OkfFinding.cases.LogOrder.make({ file: "docs/log.md", line: 7, date: "2026-12-03", previous: "2026-12-01" }),
-    "err: docs:check FAIL  docs/log.md:7 dates a group 2026-12-03, after one dated 2026-12-01: a log.md has one group a day, the newest\n    first (OKF 0.3, §9; goals/documents-graph, step 3)."
+    "err: docs:check FAIL  docs/log.md:7 dates a group 2026-12-03, after one dated 2026-12-01: a log.md has one group a day, the newest\n    first (OKF 0.3, §9; docs/laws.md)."
   ],
   NothingRead: [
     OkfFinding.cases.NothingRead.make({}),

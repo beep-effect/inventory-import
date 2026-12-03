@@ -153,6 +153,32 @@ describe("docs check, OKF 0.3", () => {
   )
 
   it.effect(
+    "refuses a bundle's root index.md with no heading, and a description or a license that is not text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* checked({
+        ...whole,
+        "docs/index.md": '---\nokf_version: "0.3"\n---\n\n* [A](a.md) - a page\n',
+        "goals/index.md": '---\nokf_version: "0.3"\ndescription: [Goals]\nlicense: 3\n---\n\n# Goals\n'
+      })
+      expect(report.failed).toBe(true)
+      expect(refusedAt(report)).toEqual(["docs/index.md", "goals/index.md:3", "goals/index.md:4"])
+    })
+  )
+
+  it.effect(
+    "reads a heading inside a list item as the item's: no group of a log.md, no section of an index.md",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const passing = yield* checked({
+        ...whole,
+        "goals/g/log.md": "* entry\n\n  ## 2026-05-01\n\n## 2026-06-01\n\n- item\n  Nested\n  ======\n"
+      })
+      expect(passing.failed).toBe(false)
+      const refused = yield* checked({ ...whole, "docs/sub/index.md": "* [A](../a.md) - a page\n\n  # Nested\n" })
+      expect(refusedAt(refused)).toEqual(["docs/sub/index.md"])
+    })
+  )
+
+  it.effect(
     "refuses a log.md group headed by no day, and days not newest first",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* checked({

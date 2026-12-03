@@ -26,7 +26,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { Body } from "./Corpus.schema.ts"
-import { WrittenHeading, WrittenLink } from "./Corpus.schema.ts"
+import { ReadBody, WrittenHeading, WrittenLink } from "./Corpus.schema.ts"
 
 /** A line of the body with its number in the file. */
 interface NumberedLine {
@@ -117,13 +117,21 @@ const opensComment = (text: string): boolean => /^ {0,3}<!--/.test(text)
 const closesOwnComment = (text: string): boolean =>
   O.exists(Str.indexOf("<!--")(text), (at) => Str.includes("-->")(Str.slice(at + 4)(text)))
 
+/** A block of prose, and whether it sits inside a list item: indented to the item's content, opening no item. */
+interface ProseBlock {
+  readonly lines: ReadonlyArray<NumberedLine>
+  readonly inItem: boolean
+}
+
 /**
  * The body's lines that are prose, in blocks, each line's block-quote markers taken off: a paragraph, a list item, a
  * heading or a table row each its own block, and every line of a code block or an HTML comment left out.
  */
-const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ReadonlyArray<NumberedLine>> => {
-  const blocks: Array<ReadonlyArray<NumberedLine>> = []
+const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlock> => {
+  const blocks: Array<ProseBlock> = []
   let current: Array<NumberedLine> = []
+  // Whether the block being gathered began inside a list item.
+  let currentInItem = false
   let fence: O.Option<Fence> = O.none()
   // The quote depth an HTML comment opened in, while one is open.
   let comment: O.Option<number> = O.none()
@@ -133,9 +141,11 @@ const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<Readonly
   let afterBlank = true
   let quoteDepth = 0
   const flush = (): void => {
-    if (A.isReadonlyArrayNonEmpty(current)) blocks.push(current)
+    if (A.isReadonlyArrayNonEmpty(current)) blocks.push({ lines: current, inItem: currentInItem })
     current = []
   }
+  // A line that opens no item, indented to the content of the list it follows, is that item's.
+  const inItem = (indent: number): boolean => listAt > 0 && indent >= listAt
   for (const line of lines) {
     // Inside a fence or a comment, a line with fewer quote markers than it opened in has closed the quote, and it.
     if (O.isSome(fence)) {
@@ -208,14 +218,16 @@ const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<Readonly
     if (O.isSome(item)) {
       flush()
       listAt = item.value
+      currentInItem = false
       current.push({ number: line.number, text })
       continue
     }
     if (standsAlone(text)) {
       flush()
-      blocks.push([{ number: line.number, text }])
+      blocks.push({ lines: [{ number: line.number, text }], inItem: inItem(indent) })
       continue
     }
+    if (A.isReadonlyArrayEmpty(current)) currentInItem = inItem(indent)
     current.push({ number: line.number, text })
   }
   flush()
@@ -612,59 +624,63 @@ const underlineOf = (text: string): O.Option<number> =>
 
 /**
  * The setext headings of a paragraph: the lines before an underline of `=` or `-` are one heading, at the line it
- * starts on, and what follows the underline is read again as a paragraph of its own.
+ * starts on, and what follows the underline is read again as a paragraph of its own. One pass from the top, so a block
+ * of many headings costs its length and no stack.
  */
-const setextOf = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<WrittenHeading> =>
-  O.match(
-    A.findFirstIndex(lines, (line, index) => index > 0 && O.isSome(underlineOf(line.text))),
-    {
-      onNone: A.empty<WrittenHeading>,
-      onSome: (at) =>
-        A.prepend(
-          setextOf(A.drop(lines, at + 1)),
-          WrittenHeading.make({
-            line: O.match(A.head(lines), { onNone: () => 1, onSome: (line) => line.number }),
-            level: O.getOrElse(
-              O.flatMap(A.get(lines, at), (line) => underlineOf(line.text)),
-              () => 1
-            ),
-            text: Str.trim(
-              A.join(
-                A.map(A.take(lines, at), (line) => Str.trim(line.text)),
-                " "
-              )
-            )
-          })
-        )
+const setextOf = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<WrittenHeading> => {
+  const headings: Array<WrittenHeading> = []
+  // The paragraph being read: the line it starts on, and its words so far.
+  let first: O.Option<number> = O.none()
+  let words: Array<string> = []
+  for (const line of lines) {
+    const level = O.isSome(first) ? underlineOf(line.text) : O.none()
+    if (O.isSome(first) && O.isSome(level)) {
+      headings.push(WrittenHeading.make({ line: first.value, level: level.value, text: Str.trim(A.join(words, " ")) }))
+      first = O.none()
+      words = []
+      continue
     }
-  )
+    if (O.isNone(first)) first = O.some(line.number)
+    words.push(Str.trim(line.text))
+  }
+  return headings
+}
 
 /**
  * The headings of one prose block: an ATX heading, which stands alone on its line, or the setext headings of a
- * paragraph. A list item's block holds none: an underline after it is a rule or its text, never its heading.
+ * paragraph. A list item's block holds none: an underline after it is a rule or its text, never its heading. Nor does
+ * a block inside a list item: a heading there is the item's, as one inside a quote is the quote's.
  */
-const headingsOf = (block: ReadonlyArray<NumberedLine>): ReadonlyArray<WrittenHeading> =>
-  O.match(A.head(block), {
-    onNone: A.empty<WrittenHeading>,
-    onSome: (first) =>
-      block.length === 1 ? O.toArray(atxOf(first)) : O.isSome(listItemOf(first.text)) ? [] : setextOf(block)
-  })
+const headingsOf = (block: ProseBlock): ReadonlyArray<WrittenHeading> =>
+  block.inItem
+    ? []
+    : O.match(A.head(block.lines), {
+        onNone: A.empty<WrittenHeading>,
+        onSome: (first) =>
+          block.lines.length === 1
+            ? O.toArray(atxOf(first))
+            : O.isSome(listItemOf(first.text))
+              ? []
+              : setextOf(block.lines)
+      })
 
 /**
  * Every link and every heading a body writes, outside code, in the order written: a link with the line of the file
  * its destination is on, a heading with the line it starts on. A heading is ATX (`#` to `######`) or setext (words
- * underlined with `=` or `-`); one inside a block quote is the quote's and is not read as the body's.
+ * underlined with `=` or `-`); one inside a block quote or a list item is the quote's or the item's and is not read
+ * as the body's.
  *
  * @category rules
  */
-export const readBody = (
-  body: Body
-): { readonly links: ReadonlyArray<WrittenLink>; readonly headings: ReadonlyArray<WrittenHeading> } => {
+export const readBody = (body: Body): ReadBody => {
   const lines = A.map(Str.split(/\r?\n/)(body.text), (text, index) => ({ number: body.first + index, text }))
   const blocks = proseBlocks(lines)
   const quoted = (heading: WrittenHeading): boolean =>
     O.exists(A.get(lines, heading.line - body.first), (line) => unquoted({ text: line.text, most: 1 }).depth > 0)
-  return { links: linksOf(blocks), headings: A.filter(A.flatMap(blocks, headingsOf), (heading) => !quoted(heading)) }
+  return ReadBody.make({
+    links: linksOf(A.map(blocks, (block) => block.lines)),
+    headings: A.filter(A.flatMap(blocks, headingsOf), (heading) => !quoted(heading))
+  })
 }
 
 /**
