@@ -13,6 +13,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example, examples } from "../../Door.data.ts"
+import { openerClaims } from "./OpenerClaims.task.ts"
 import { openPr, openRequest, outcomeLines, previewFooter, replaceBody } from "./Pr.task.ts"
 import { mergeThroughGate } from "./PrMerge.task.ts"
 import { PrNumber } from "./Provenance.schema.ts"
@@ -164,8 +165,25 @@ export const prMergeCommand = Command.make(
   })
 )
 
+const openerClaimsCommand = Command.make(
+  "opener-claims",
+  {
+    repository: Argument.String("repository").pipe(Argument.withDescription("An enrolled GitHub owner/name")),
+    enrollment: Flag.String("enrollment").pipe(Flag.withDescription("The local enrollment file"))
+  },
+  (input) => openerClaims(input).pipe(Effect.flatMap(Console.log))
+).pipe(
+  Command.withDescription(
+    "Read the merged pull request head references and opener claims used by the local agents links command."
+  ),
+  example({
+    words: "octocat/example --enrollment /home/me/record/enrollment.json",
+    does: "Reads the enrolled repository's pull request evidence"
+  })
+)
+
 export const prCommand = Command.make("pr").pipe(
   Command.withDescription("Pull requests with a provenance footer naming the session that owns them"),
   example({ words: "--help", does: "Lists the pull request commands" }),
-  Command.withSubcommands(A.make(prOpenCommand, prBodyCommand, prFooterCommand, prMergeCommand))
+  Command.withSubcommands(A.make(prOpenCommand, prBodyCommand, prFooterCommand, prMergeCommand, openerClaimsCommand))
 )
