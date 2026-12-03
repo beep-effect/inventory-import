@@ -106,11 +106,11 @@ it("generates valid Add person values", () => {
 it.effect(
   "encodes an Add person payload back to its form fields",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const email = AccountEmail.make("sam@example.test")
+    const email = Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test"))
     const schema = new TestSchema.Asserts(AddPersonForm)
     const payload = AddPerson.make({ email, role: "editor" })
     yield* schema.decoding().succeedEffect({ email: "  Sam@Example.test ", role: "editor" }, payload)
-    yield* schema.encoding().succeedEffect(payload, { email, role: "editor" })
+    yield* schema.encoding().succeedEffect(payload, { email: "sam@example.test", role: "editor" })
   })
 )
 
@@ -170,7 +170,7 @@ it.each(["actor", "email", "features", "organizations"] as const)("requires load
 })
 
 const features = SignInFeatures.make({ pwnedPasswordCheck: false, testAccounts: O.none() })
-const email = AccountEmail.make("dana@example.test")
+const email = Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example.test"))
 const actor = Member.make({
   id: MemberId.make("mem_dana"),
   name: DisplayName.make("Dana"),
@@ -216,7 +216,7 @@ it.effect.each([
   "requires a valid account email in the $status view",
   Effect.fnUntraced(function* (view: SessionView): Effect.fn.Return<void, S.SchemaError> {
     const encoded = yield* S.encodeEffect(SessionView)(view)
-    expect(encoded.email).toBe(email)
+    expect(encoded.email).toBe("dana@example.test")
     const read = S.decodeUnknownResult(SessionView)
     expect(Result.isFailure(read({ ...encoded, email: "" }))).toBe(true)
     expect(Result.isFailure(read({ ...encoded, email: "no-at-sign" }))).toBe(true)

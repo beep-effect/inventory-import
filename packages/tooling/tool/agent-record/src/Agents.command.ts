@@ -32,6 +32,7 @@ import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
 import { rebuild } from "./Rebuild.task.ts"
 import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
+import { scheduleCommand } from "./Schedule.command.ts"
 import { sharedRebuild } from "./SharedRebuild.task.ts"
 import { enrollCommand, sendCommand, urlOf } from "./Transfer.command.ts"
 
@@ -154,7 +155,7 @@ const rebuildCommand = Command.make(
 
 /** The agent record's CLI, `bun run beep agents`. */
 export const agentsCommand = Command.make("agents").pipe(
-  Command.withDescription("Capture, enroll, send and rebuild the coding-agent record"),
+  Command.withDescription("Enroll a machine, schedule capture and delivery, and rebuild the coding-agent record"),
   example({ words: "--help", does: "Lists the agents commands" }),
   Command.withSubcommands(
     A.make(
@@ -162,6 +163,7 @@ export const agentsCommand = Command.make("agents").pipe(
       enrollCommand,
       sendCommand,
       rebuildCommand,
+      scheduleCommand,
       helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })
     )
   )

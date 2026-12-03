@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual, memoize } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -20,6 +21,9 @@ import { IngestApi } from "@beep/agent-record-model/IngestApi"
 
 import type { IngestBindings } from "../Bucket.service.ts"
 import { bucketLayer } from "../Bucket.service.ts"
+import type { QuietBindings } from "../QuietBucket.service.ts"
+import { quietBucketLayer } from "../QuietBucket.service.ts"
+import { QuietWatch } from "../QuietWatch.service.ts"
 import type { WriterTokensShape } from "../WriterTokens.service.ts"
 import { WriterTokens } from "../WriterTokens.service.ts"
 import { rebuildHandlers } from "./Rebuild.ts"
@@ -74,5 +78,11 @@ const handlerFor = memoize(app)
 
 /** Cloudflare calls `fetch` with each request and the isolate's bindings. */
 export default {
+  scheduled: dual(2, (event: { readonly scheduledTime: number }, env: QuietBindings) =>
+    QuietWatch.use((watch) => watch.check(DateTime.makeUnsafe(event.scheduledTime))).pipe(
+      Effect.provide(quietBucketLayer(env)),
+      Effect.runPromise
+    )
+  ),
   fetch: dual(2, (request: Request, env: IngestBindings) => handlerFor(env).handler(request))
 }

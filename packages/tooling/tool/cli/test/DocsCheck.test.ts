@@ -102,7 +102,7 @@ const passing: Tree = {
  * `docs commands --write` and `docs map --write`, then `docs check` after `then` wrote its files: whether the check
  * passed and what it printed.
  */
-const run = (then: Readonly<Record<string, string | ((page: string) => string)>>) =>
+const runCommand = (command: string) => (then: Readonly<Record<string, string | ((page: string) => string)>>) =>
   inTree(
     passing,
     Effect.gen(function* () {
@@ -142,11 +142,13 @@ const run = (then: Readonly<Record<string, string | ((page: string) => string)>>
         { concurrency: 1, discard: true }
       )
       const mark = yield* consoleMark
-      const passed = yield* Effect.isSuccess(cli(["docs", "check"]))
+      const passed = yield* Effect.isSuccess(cli(["docs", command]))
       const [outs, errs] = yield* linesSince(mark)
       return { passed, out: A.map(outs, String), err: A.map(errs, String) }
     })
   )
+
+const run = runCommand("check")
 
 /** What a run can fail with: a schema's, the repository's or the command line's. */
 type RunError = Effect.Error<ReturnType<typeof run>>
@@ -163,7 +165,7 @@ describe("docs check, whole", () => {
       expect(err).toEqual([])
       expect(passed).toBe(true)
       const said = [
-        "docs:check OK  0 frozen logs are as they were frozen; 1 decision files are named and say their state",
+        "docs:check OK  0 frozen logs are as they were frozen; 1 decision files are named, no two alike, and say their state",
         "docs:check OK  the 0 decisions main holds as answered that this branch changes keep their words and values",
         "docs:check OK  the 0 decisions main does not hold yet carry the who-chose fields",
         "docs:check OK  the 0 status cells of 0 plans are each one word",
@@ -177,12 +179,74 @@ describe("docs check, whole", () => {
       expect(
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
-      expect(A.takeRight(out, 3)).toEqual([
+      expect(A.takeRight(out, 7)).toEqual([
         "docs:check OK  the frontmatter of 16 documents is a YAML mapping or absent, and their 63 links into the repository each name a path that is there",
         "docs:check OK  16 documents held to OKF 0.3: 8 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
+        "field links  from: 1 value, 1 resolved",
+        "field links  goals: 0 values, 0 resolved",
+        "field links  supersedes: 0 values, 0 resolved",
+        "field links  superseded_by: 0 values, 0 resolved",
         "docs:check OK  11 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 0 Glossary"
       ])
     })
+  )
+
+  it.effect(
+    "reports each written list entry through both document commands",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const fixture = {
+        "explorations/e/README.md": Str.replace("next: Ask it.", "next: Ask it.\ngoals:\n  - g\n  - nowhere\n  - 42"),
+        "decisions/2026-12-03-a.md": Str.replace(
+          "state: answered",
+          "state: answered\nsupersedes:\n  - decisions/2026-12-03-b#one clause\n  - decisions/gone\nsuperseded_by:\n  - decisions/absent"
+        ),
+        "decisions/2026-12-03-b.md": "---\ntype: Decision\ntitle: B\ndate: 2026-12-03\nstate: answered\n---\n",
+        "explorations/merge-conflicts/decisions/2026-11-29-no-law-registry.md":
+          "---\ntype: Decision\ntitle: Registry\ndate: 2026-11-29\nstate: answered\nsupersedes: The registry clause of 2026-11-29-tiers-in-the-cli-rest-sorted.md\n---\n"
+      }
+      for (const command of ["graph", "check"]) {
+        const { passed, out, err } = yield* runCommand(command)(fixture)
+        expect(passed).toBe(command === "graph")
+        for (const count of [
+          "goals: 3 values, 1 resolved",
+          "supersedes: 3 values, 1 resolved",
+          "superseded_by: 1 value, 0 resolved"
+        ])
+          expect(out).toContain("field links  " + count)
+        expect(out).toContain(
+          "explorations/merge-conflicts/decisions/2026-11-29-no-law-registry.md:6  supersedes: The registry clause of 2026-11-29-tiers-in-the-cli-rest-sorted.md — frozen prose predates decision identifiers; takes Decision"
+        )
+        const findings = command === "graph" ? out : err
+        for (const finding of [
+          "explorations/e/README.md:10  goals: nowhere — no such goal at goals/nowhere/SPEC.md; takes Goal",
+          "explorations/e/README.md:11  goals: 42 — expected a text identifier; takes Goal",
+          "decisions/2026-12-03-a.md:8  supersedes: decisions/gone — no such decision at decisions/gone.md; takes Decision",
+          "decisions/2026-12-03-a.md:10  superseded_by: decisions/absent — no such decision at decisions/absent.md; takes Decision"
+        ])
+          expect(findings).toContain(finding)
+      }
+    })
+  )
+
+  it.effect("refuses a goal pointing at a missing exploration", () =>
+    Effect.map(run({ "goals/g/SPEC.md": Str.replace("explorations/e", "explorations/gone") }), ({ passed, err }) => {
+      expect(passed).toBe(false)
+      expect(err).toEqual([
+        "goals/g/SPEC.md:6  from: explorations/gone — no such exploration at explorations/gone/README.md; takes Goal or Exploration"
+      ])
+    })
+  )
+
+  it.effect("refuses a goal pointing at a decision", () =>
+    Effect.map(
+      run({ "goals/g/SPEC.md": Str.replace("explorations/e", "decisions/2026-12-03-a") }),
+      ({ passed, err }) => {
+        expect(passed).toBe(false)
+        expect(err).toEqual([
+          "goals/g/SPEC.md:6  from: decisions/2026-12-03-a — names a Decision; takes Goal or Exploration"
+        ])
+      }
+    )
   )
 
   it.effect("prints both diagnostics for a type typo on the generated commands page", () =>

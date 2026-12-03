@@ -19,6 +19,7 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 
 import type { R2Bucket } from "@cloudflare/workers-types"
 
+import { Harness } from "@beep/agent-record-model/Common"
 import { Enrollment } from "@beep/agent-record-model/Evidence"
 import { WriterGrant, evidenceKey } from "@beep/agent-record-model/Ingest"
 
@@ -85,9 +86,9 @@ export const bucketLayer = (env: IngestBindings) =>
         const token = Hex.encode(crypto.getRandomValues(new Uint8Array(32)))
         const digest = yield* digestOf(token)
         const issuedAt = yield* DateTime.now
-        const text = yield* S.encodeEffect(grantJson)(WriterGrant.make({ enrollment, issuedAt })).pipe(
-          Effect.mapError(failed)
-        )
+        const text = yield* S.encodeEffect(grantJson)(
+          WriterGrant.make({ enrollment, issuedAt, harnesses: [Harness.Enum["claude-code"]] })
+        ).pipe(Effect.mapError(failed))
         const stored = yield* Effect.tryPromise({
           try: () => env.EVIDENCE.put(grantKey(digest), text, { onlyIf: { etagDoesNotMatch: "*" } }),
           catch: failed

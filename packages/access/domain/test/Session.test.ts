@@ -10,7 +10,9 @@ import * as A from "effect/Array"
 import type { NoSuchElementError } from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 
 import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
@@ -80,7 +82,8 @@ layer(accessMemory(seed))("the session", (it) => {
       const refused = yield* sam.pipe(actorOf, Effect.flip)
       expect(refused).toEqual(NotSignedIn.make({ reason: "You are signed in but not part of an organization yet." }))
       const state = yield* sessionState({ user: sam, features })
-      expect(state).toEqual({ status: "no-organization", email: "Sam@Example.test", organizations: [], features })
+      expect(state.status === "no-organization" && Eq.equals(state.email, samAccount.email)).toBe(true)
+      expect(state).toEqual({ status: "no-organization", email: samAccount.email, organizations: [], features })
       // Not a member of the organization the session names: no access there, and it is said without naming it.
       const elsewhere = yield* O.some(signedIn({ ...marcusAccount, active: elena.member.organizationId })).pipe(
         actorOf,
@@ -128,14 +131,14 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
       const first = yield* sessionState({ user: defaultUser, features: withOffer })
       assertTrue(SessionState.guards.ready(first))
       expect(first.actor).toEqual(firstMembership.member)
-      expect(first.email).toBe(danaAccount.email)
+      expect(Eq.equals(first.email, danaAccount.email)).toBe(true)
       expect(first.organizations).toEqual(choices)
       expect(first.features).toEqual(withOffer)
 
       const chosen = yield* sessionState({ user: selectedUser, features })
       assertTrue(SessionState.guards.ready(chosen))
       expect(chosen.actor).toEqual(dana.member)
-      expect(chosen.email).toBe(danaAccount.email)
+      expect(Eq.equals(chosen.email, danaAccount.email)).toBe(true)
       expect(chosen.organizations).toEqual(choices)
     })
   )
@@ -151,7 +154,7 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
         samAccount.userId,
         danaAccount.userId
       ])
-      expect(accounts).toEqual([
+      expect(A.map(accounts, (account) => ({ ...account, email: Redacted.value(account.email) }))).toEqual([
         {
           email: "elena@sample-supply.test",
           name: "Elena Sokolova",

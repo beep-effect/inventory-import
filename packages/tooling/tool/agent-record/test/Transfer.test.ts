@@ -4,8 +4,6 @@
  * @packageDocumentation
  */
 
-import { fileURLToPath } from "node:url"
-
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
 import { assertFailure, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
@@ -30,7 +28,6 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { DuckDBInstance } from "@duckdb/node-api"
-import { build } from "esbuild"
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
 import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
@@ -38,6 +35,7 @@ import { LocalEnrollmentFromJson } from "@beep/agent-record/LocalEnrollment"
 
 import { enrollCommand, sendCommand } from "../src/Transfer.command.ts"
 import { send } from "../src/Transfer.task.ts"
+import { workerScript } from "./support/Worker.fixture.ts"
 
 const run = "2026-12-03T01-00-00-000Z-000001"
 const fake = () => Hex.encode(crypto.getRandomValues(new Uint8Array(32)))
@@ -58,18 +56,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       const path = yield* Path.Path
       const fs = yield* FileSystem.FileSystem
       const root = yield* fs.makeTempDirectoryScoped()
-      const bundle = yield* Effect.promise(() =>
-        build({
-          entryPoints: [
-            fileURLToPath(new URL("../../../../drivers/agent-record-ingest/src/internal/Worker.ts", import.meta.url))
-          ],
-          write: false,
-          format: "esm",
-          platform: "browser",
-          bundle: true
-        })
-      )
-      const script = bundle.outputFiles[0]?.text ?? ""
+      const script = yield* workerScript
       const admin = fake()
       const rebuildSecret = fake()
       const options = (credential: string) =>

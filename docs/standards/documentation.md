@@ -332,7 +332,7 @@ Check: `bun run beep laws decision-pointers`
 
 A decision file that a `decision:` pointer names carries a `governs:` list in its frontmatter: each entry a file and
 a declaration in it. The law checks both ways: each entry resolves, and each pointer in code is listed by the
-decision it names. A renamed or removed declaration fails the check. Only decisions a pointer names carry the list.
+decision it names. The document graph leaves these code targets to this law. A renamed or removed declaration fails the check. Only decisions a pointer names carry the list.
 
 Check: `bun run beep laws decision-pointers`
 

@@ -25,7 +25,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
-import { CorpusFolder, FileLine, Frontmatter, FrontmatterHolds, LinkTarget, RootPath } from "./Corpus.schema.ts"
+import { CorpusFolder, Edge, FileLine, Frontmatter, FrontmatterHolds, LinkTarget, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
 import { DocumentTypeName } from "./DocumentType.schema.ts"
 
@@ -200,7 +200,7 @@ export const graphFindings = (graph: DocumentGraph): ReadonlyArray<GraphFinding>
     types,
     untyped: A.length(A.filter(documents, (document) => O.isNone(document.type))),
     internal: count(LinkTarget.isAnyOf(["Document", "File"])),
-    edges: A.length(graph.edges),
+    edges: A.length(A.filter(graph.edges, Edge.guards.Body)),
     missing: A.length(missing),
     external: count(LinkTarget.guards.External),
     unparsed: A.length(unparsed)
