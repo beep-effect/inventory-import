@@ -4,8 +4,7 @@
  * tooling package's `turbo.json`, or a root task of the root's) has a row in the table of laws, and every row of that
  * table names one.
  *
- * Lanes no longer edit the page; each changes its command's row beside the command
- * (explorations/merge-conflicts/decisions/2026-12-01-commands-page-generated.md).
+ * Lanes do not edit the page; each changes its command's row beside the command, so two lanes never meet on it.
  *
  * @packageDocumentation
  */

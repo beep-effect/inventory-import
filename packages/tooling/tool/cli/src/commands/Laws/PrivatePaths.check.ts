@@ -2,8 +2,8 @@
  * Nothing in the scratchpad names a person's machine: no absolute home path (`/home/<name>/`, `/Users/<name>/`,
  * `C:\Users\<name>`) and no private folder an agent or a tool keeps outside the repository (`~/.claude`,
  * `.config/Claude`, notes kept beside a session, a temporary folder of Claude's). The repository is public, and an
- * experiment is where a path copied from a terminal or a fixture lands most easily (decision "the scratchpad",
- * 2026-11-22, answer 3: secrets and private names are still refused there). Key-shaped strings are `laws keys`'s.
+ * experiment is where a path copied from a terminal or a fixture lands most easily (secrets and private names are
+ * still refused in the scratchpad). Key-shaped strings are `laws keys`'s.
  *
  * It names the file and line, never what it found: CI's logs are public too. A real customer's name has no pattern;
  * no list of names exists to refuse, so that part rests on the person.

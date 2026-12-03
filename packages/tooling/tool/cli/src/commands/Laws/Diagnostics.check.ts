@@ -1,5 +1,5 @@
 /**
- * No Effect diagnostic suppression comment is written (Benjamin, 2026-11-26: "I want these banned").
+ * No Effect diagnostic suppression comment is written.
  * Such a comment turns one of the Effect language service's rules off for a file or a line, so what
  * the type-check says of that code is no longer what it says of every other: the code is changed until the rule
  * holds. A layer is built at the entry point (`Layer.build`, then `Effect.provideContext`, or
@@ -10,7 +10,7 @@
  * checker reads the directive in a string too: a test that needs one puts it together (`ScratchTemplates.data.ts`,
  * `diagnosticDirective`), so its file holds none.
  *
- * Not read, each by name: `.agents/`, `vendor/` and `docs/`, as Benjamin's rule has it; and `scratchpad/`, whose own
+ * Not read, each by name: `.agents/`, `vendor/` and `docs/`, as the rule has it; and `scratchpad/`, whose own
  * check (`scratch:check`) refuses every directive.
  * `ledgers/diagnostics.json` names the files that hold one today, each with how many, which only falls, held against
  * the files there are and against main (`internal/ledger.ts`).
