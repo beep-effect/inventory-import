@@ -4,7 +4,7 @@ title: Traits
 description: Whether Traits (reusable agent preferences stored as Markdown and checked by a decision model through MCP) is set up here, and how it sits beside the laws, the standards and the effect-first, schema-first and crispen skills.
 status: graduated
 stage: graduated
-next: the goal `traits` is built in one session and one pull request; nothing of it is started
+next: nothing; the goal `traits` is closed, and a follow-up is chosen once the five traits have been used
 goals: [traits]
 ---
 
@@ -42,3 +42,5 @@ as an overlap test.
 - 2026-12-03: three decisions while the goal was built: `traits.ts` a fallow support entry, the server started
   without its launcher (the deferred install question, answered), and `excludes`, which Traits 0.5.17 does not
   apply, said in the standard and shipped.
+- 2026-12-03: the setup merged (#802). Three more decisions: the goal closed in a Markdown pull request, Benjamin
+  sends the `excludes` report upstream, and the five traits are used before any follow-up is shaped.
