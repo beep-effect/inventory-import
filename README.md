@@ -1,6 +1,6 @@
 # Inventory import
 
-[![fallow health](https://raw.githubusercontent.com/kriegcloud/inventory-import/badges/health.svg)](https://fallow.tools/docs/analysis/health/)
+[![fallow health](https://raw.githubusercontent.com/beep-effect/inventory-import/badges/health.svg)](https://fallow.tools/docs/analysis/health/)
 
 For an operations admin at a warehouse who is moving off spreadsheets: load inventory items in bulk from a messy
 .csv or .xlsx, see what was fixed for you, settle what is wrong in the app, and know exactly what got in.
