@@ -45,7 +45,8 @@ import {
   TextOrList,
   WordList,
   choicesSaid,
-  closedFields
+  closedFields,
+  termReferenceFields
 } from "./FrontmatterValue.schema.ts"
 
 const $I = $RepoCliId.create("commands/Docs/DocumentType.schema")
@@ -257,6 +258,14 @@ export const linkFields = [
     targets: ["Goal", "Step", "Exploration"],
     inverse: "decided_by",
     property: O.none<string>()
+  },
+  {
+    name: "terms",
+    schema: WordList,
+    kind: "uses-term",
+    targets: ["Term"],
+    inverse: "used-by",
+    property: O.none<string>()
   }
 ] as const
 
@@ -313,7 +322,8 @@ export class HistoryFrontmatter extends S.Opaque<HistoryFrontmatter, { readonly 
       S.annotateKey({ description: "The day the lane wrote it, when the name does not say" }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
-    )
+    ),
+    ...termReferenceFields
   }).pipe(
     closedFields,
     $I.annoteSchema("HistoryFrontmatter", { description: "The frontmatter of a goal's history file" })
@@ -327,6 +337,7 @@ export declare namespace HistoryFrontmatter {
     readonly title: string
     readonly description: string
     readonly date?: string
+    readonly terms?: ReadonlyArray<string>
   }
 }
 
@@ -341,7 +352,8 @@ export class ReferenceFrontmatter extends S.Opaque<ReferenceFrontmatter, { reado
     title,
     description,
     tags,
-    about
+    about,
+    ...termReferenceFields
   }).pipe(closedFields, $I.annoteSchema("ReferenceFrontmatter", { description: "The frontmatter of a reference page" }))
 ) {}
 
@@ -353,6 +365,7 @@ export declare namespace ReferenceFrontmatter {
     readonly description: string
     readonly tags?: ReadonlyArray<string>
     readonly about?: string
+    readonly terms?: ReadonlyArray<string>
   }
 }
 
@@ -366,7 +379,8 @@ export class ResearchFrontmatter extends S.Opaque<ResearchFrontmatter, { readonl
     type: S.tag("Research").pipe(S.annotateKey({ description: "The document type" })),
     title,
     description,
-    tags
+    tags,
+    ...termReferenceFields
   }).pipe(closedFields, $I.annoteSchema("ResearchFrontmatter", { description: "The frontmatter of a research report" }))
 ) {}
 
@@ -377,6 +391,7 @@ export declare namespace ResearchFrontmatter {
     readonly title: string
     readonly description: string
     readonly tags?: ReadonlyArray<string>
+    readonly terms?: ReadonlyArray<string>
   }
 }
 
@@ -389,7 +404,8 @@ export class PlanFrontmatter extends S.Opaque<PlanFrontmatter, { readonly brand:
   S.Struct({
     type: S.tag("Plan").pipe(S.annotateKey({ description: "The document type" })),
     title,
-    description
+    description,
+    ...termReferenceFields
   }).pipe(closedFields, $I.annoteSchema("PlanFrontmatter", { description: "The frontmatter of a goal's plan" }))
 ) {}
 
@@ -399,6 +415,7 @@ export declare namespace PlanFrontmatter {
     readonly type: "Plan"
     readonly title: string
     readonly description: string
+    readonly terms?: ReadonlyArray<string>
   }
 }
 
@@ -418,7 +435,8 @@ export class GoalFrontmatter extends S.Opaque<GoalFrontmatter, { readonly brand:
       S.annotateKey({ description: "The goal this one continues" }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
-    )
+    ),
+    ...termReferenceFields
   }).pipe(closedFields, $I.annoteSchema("GoalFrontmatter", { description: "The frontmatter of a goal's SPEC" }))
 ) {}
 
@@ -431,6 +449,7 @@ export declare namespace GoalFrontmatter {
     readonly status: GoalStatus.Encoded
     readonly from: string
     readonly carriedFrom?: string
+    readonly terms?: ReadonlyArray<string>
   }
 }
 
@@ -447,7 +466,8 @@ export class StandardFrontmatter extends S.Opaque<StandardFrontmatter, { readonl
     tags,
     status: pageStatus,
     verified,
-    reach
+    reach,
+    ...termReferenceFields
   }).pipe(closedFields, $I.annoteSchema("StandardFrontmatter", { description: "The frontmatter of a standard" }))
 ) {}
 
@@ -461,6 +481,7 @@ export declare namespace StandardFrontmatter {
     readonly status?: PageStatus.Encoded
     readonly verified?: Generated.Encoded
     readonly reach?: Reach.Encoded
+    readonly terms?: ReadonlyArray<string>
   }
 }
 
@@ -473,7 +494,8 @@ export class BriefFrontmatter extends S.Opaque<BriefFrontmatter, { readonly bran
   S.Struct({
     type: S.tag("Brief").pipe(S.annotateKey({ description: "The document type" })),
     title,
-    description
+    description,
+    ...termReferenceFields
   }).pipe(
     closedFields,
     $I.annoteSchema("BriefFrontmatter", { description: "The frontmatter of an exploration's brief" })
@@ -486,6 +508,7 @@ export declare namespace BriefFrontmatter {
     readonly type: "Brief"
     readonly title: string
     readonly description: string
+    readonly terms?: ReadonlyArray<string>
   }
 }
 
@@ -510,7 +533,8 @@ export class ExplorationFrontmatter extends S.Opaque<ExplorationFrontmatter, { r
       S.annotateKey({ description: "The goals it graduated to, until they are printed from the goals" }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
-    )
+    ),
+    ...termReferenceFields
   }).pipe(
     closedFields,
     $I.annoteSchema("ExplorationFrontmatter", { description: "The frontmatter of an exploration's README" })
@@ -527,6 +551,7 @@ export declare namespace ExplorationFrontmatter {
     readonly stage: ExplorationStage.Encoded
     readonly next: string
     readonly goals?: ReadonlyArray<string>
+    readonly terms?: ReadonlyArray<string>
   }
 }
 
@@ -539,7 +564,8 @@ export class CaptureFrontmatter extends S.Opaque<CaptureFrontmatter, { readonly 
   S.Struct({
     type: S.tag("Capture").pipe(S.annotateKey({ description: "The document type" })),
     title,
-    description
+    description,
+    ...termReferenceFields
   }).pipe(
     closedFields,
     $I.annoteSchema("CaptureFrontmatter", { description: "The frontmatter of an exploration's capture" })
@@ -552,6 +578,7 @@ export declare namespace CaptureFrontmatter {
     readonly type: "Capture"
     readonly title: string
     readonly description: string
+    readonly terms?: ReadonlyArray<string>
   }
 }
 
@@ -564,7 +591,8 @@ export class DecisionsFrontmatter extends S.Opaque<DecisionsFrontmatter, { reado
   S.Struct({
     type: S.tag("Decisions").pipe(S.annotateKey({ description: "The document type" })),
     title,
-    description
+    description,
+    ...termReferenceFields
   }).pipe(
     closedFields,
     $I.annoteSchema("DecisionsFrontmatter", { description: "The frontmatter of a frozen log of decisions" })
@@ -577,6 +605,7 @@ export declare namespace DecisionsFrontmatter {
     readonly type: "Decisions"
     readonly title: string
     readonly description: string
+    readonly terms?: ReadonlyArray<string>
   }
 }
 
@@ -589,7 +618,8 @@ export class IndexFrontmatter extends S.Opaque<IndexFrontmatter, { readonly bran
   S.Struct({
     type: S.tag("Index").pipe(S.annotateKey({ description: "The document type" })),
     title,
-    description
+    description,
+    ...termReferenceFields
   }).pipe(
     closedFields,
     $I.annoteSchema("IndexFrontmatter", { description: "The frontmatter of a folder's README of type Index" })
@@ -602,6 +632,7 @@ export declare namespace IndexFrontmatter {
     readonly type: "Index"
     readonly title: string
     readonly description: string
+    readonly terms?: ReadonlyArray<string>
   }
 }
 
@@ -623,7 +654,8 @@ export class GuideFrontmatter extends S.Opaque<GuideFrontmatter, { readonly bran
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
-    reach
+    reach,
+    ...termReferenceFields
   }).pipe(closedFields, $I.annoteSchema("GuideFrontmatter", { description: "The frontmatter of a guide" }))
 ) {}
 
@@ -638,6 +670,7 @@ export declare namespace GuideFrontmatter {
     readonly generated?: Generated.Encoded
     readonly verified?: Generated.Encoded
     readonly reach?: Reach.Encoded
+    readonly terms?: ReadonlyArray<string>
   }
 }
 
@@ -652,7 +685,8 @@ export class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand:
     title,
     description,
     tags,
-    about
+    about,
+    ...termReferenceFields
   }).pipe(closedFields, $I.annoteSchema("NoteFrontmatter", { description: "The frontmatter of a note" }))
 ) {}
 
@@ -664,6 +698,7 @@ export declare namespace NoteFrontmatter {
     readonly description: string
     readonly tags?: ReadonlyArray<string>
     readonly about?: string
+    readonly terms?: ReadonlyArray<string>
   }
 }
 
@@ -677,7 +712,8 @@ export class GlossaryFrontmatter extends S.Opaque<GlossaryFrontmatter, { readonl
     type: S.tag("Glossary").pipe(S.annotateKey({ description: "The document type" })),
     title,
     description,
-    tags: Tags.pipe(S.annotateKey({ description: "Free words that group it, which the one glossary gives" }))
+    tags: Tags.pipe(S.annotateKey({ description: "Free words that group it, which the one glossary gives" })),
+    ...termReferenceFields
   }).pipe(closedFields, $I.annoteSchema("GlossaryFrontmatter", { description: "The frontmatter of the glossary" }))
 ) {}
 
@@ -688,6 +724,7 @@ export declare namespace GlossaryFrontmatter {
     readonly title: string
     readonly description: string
     readonly tags: ReadonlyArray<string>
+    readonly terms?: ReadonlyArray<string>
   }
 }
 

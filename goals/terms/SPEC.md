@@ -43,9 +43,9 @@ its own packet. No SKOS or other RDF is generated. No single table or module hol
       every word and every "Mistake" of the page as it was on `main` is in the generated one.
 - [ ] A term that names an entry of the ERP vocabulary that does not exist fails the check, and such a term has no
       definition of its own.
-- [ ] A document's link to a term that does not exist fails the check, and
+- [x] A document's link to a term that does not exist fails the check, and
       `bun run beep docs links terms/<slug>` prints the documents that point at a term.
-- [ ] "A term nothing points at" is a question with its fixture, printed and not refused.
+- [x] "A term nothing points at" is a question with its fixture, printed and not refused.
 
 ## Open, Benjamin's
 

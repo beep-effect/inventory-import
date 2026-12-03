@@ -15,6 +15,7 @@ import { isDecisionFile } from "../Decisions/Decisions.rules.ts"
 import type { Frozen } from "../Decisions/Decisions.schema.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
 import { Edge, FieldTarget, Frontmatter, LinkTarget } from "./Corpus.schema.ts"
+import { isTermFile } from "./DocumentType.schema.ts"
 import { fieldIssue } from "./FieldLinks.rules.ts"
 
 const documentsOf = (graph: DocumentGraph): ReadonlyArray<Document> =>
@@ -143,3 +144,28 @@ export const invalidDecides = (graph: DocumentGraph): ReadonlyArray<string> =>
       return A.fromOption(fieldIssue(edge))
     })
   )
+
+/** Distinct source paths of each term's resolved document uses and narrower terms. */
+export const termUsers = (graph: DocumentGraph): Readonly<Record<string, ReadonlyArray<string>>> => {
+  const uses = A.flatMap(graph.edges, (edge) =>
+    Edge.guards.Field(edge) &&
+    (edge.field === "terms" || (edge.field === "broader" && isTermFile(edge.from))) &&
+    FieldTarget.guards.Resolved(edge.target)
+      ? [{ term: edge.target.path, source: edge.from }]
+      : []
+  )
+  return R.map(
+    A.groupBy(uses, (use) => use.term),
+    (group) => sorted(A.map(group, (use) => use.source))
+  )
+}
+
+/** Terms without an incoming typed relation, in path order. */
+export const unusedTerms = (graph: DocumentGraph): ReadonlyArray<string> => {
+  const users = termUsers(graph)
+  return sorted(
+    A.flatMap(documentsOf(graph), (doc) =>
+      O.contains(doc.type, "Term") && isTermFile(doc.path) && !R.has(users, doc.path) ? [doc.path] : []
+    )
+  )
+}
