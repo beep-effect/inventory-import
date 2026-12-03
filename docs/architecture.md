@@ -135,7 +135,7 @@ values inside the item, stored as JSON text and decoded through their Schemas. E
 point at a row of another. A file on its way in sits in `importUpload` and `importUploadChunk` (not drawn) until it is
 whole, and then becomes an `importDraft` with the same id.
 
-**Coming, not built: the tables in Drizzle.** Today every table is hand-written SQL in the fourteen migrations of
+**Tables and migrations.** The original fourteen migrations are SQL in
 `migrations/`, one folder each (`<time>_<name>/migration.sql`, re-housed byte for byte for drizzle-kit), and the hosts query it with hand-written `sql` templates through `@beep/d1`.
 [goals/drizzle](../goals/drizzle/PLAN.md) (Benjamin, 2026-12-03) declares each stored table once, as a Drizzle
 `*.table.ts` in its context's host (catalog's in `catalog-host`, access's and Better Auth's in `access-host`) beside
@@ -144,7 +144,7 @@ migrations after those fourteen, Alchemy still applies them, and the
 stores move to Drizzle's builders through a `@beep/d1/Drizzle` service, every atomic write still one D1 batch. No
 stored name or row changes. The rules, each with the step that builds its check, are in
 [the tables standard](standards/tables.md). So far the versions are pinned in the root catalog (`config-sync:check`
-holds them exact and paired), the migrations are re-housed, and the laws wait for the first table: the kinds `table` and `relations`, a host's
+holds them exact and paired), the migrations are re-housed, and the laws check the kinds `table` and `relations`, a host's
 alone; a host reading another context's `.table.ts` files and nothing else of that host; Drizzle refused outside its
 two drivers, the hosts, the app's `src/server/`, `cli/` and `drizzle.config.ts`, `apps/inventory/test/server/` and
 `apps/model/src/`; and the app's browser code, everything outside its server side (those places and the rest of
@@ -152,8 +152,8 @@ two drivers, the hosts, the app's `src/server/`, `cli/` and `drizzle.config.ts`,
 (`bun run beep laws boundaries`). The driver is there too (step 4): `@beep/d1/Drizzle` over the `D1Client` both Workers
 provide, its bridge that runs a write Drizzle built as a statement of `D1.batch`, `@beep/d1/D1Check`'s reader of a
 refused check's name with `D1.run` and `D1.batch` dying by it as `D1CheckRefused`, and `@beep/d1/DrizzleColumn`'s
-`date` and `bigint` column types. No table file exists yet, and
-no store uses the driver's Drizzle half.
+`date` and `bigint` column types. The access and catalog hosts declare 34 tables. Both Workers use the access tables for Better Auth through the
+Promise-based D1 driver. The app's other stores still use the batch and query interfaces of `@beep/d1`.
 
 ## 2. One row through the import
 
