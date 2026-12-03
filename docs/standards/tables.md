@@ -16,7 +16,8 @@ Drizzle in its place are built (TB-2 to TB-4), the fourteen migrations are re-ho
 `db migrate` makes a local ledger name each both by its folder and by its flat file (TB-13, step 2), and the driver is
 built (step 4): `@beep/d1` depends on Drizzle and holds the `Drizzle` service with its bridge into `D1.batch`
 (TB-15), the reader of a refused check's name and the driver's death by it (TB-16), and the `date` and `bigint` column types
-(TB-17). Nothing else is: no `*.table.ts` exists, no store queries through Drizzle, and Better Auth still runs on its
+(TB-17). Step 5 built the check helper, `@beep/d1/DrizzleCheck`, which derives a column's named check from its schema
+(TB-8 to TB-10). Nothing else is: no `*.table.ts` exists, no store queries through Drizzle, and Better Auth still runs on its
 Kysely dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
 
@@ -42,16 +43,18 @@ an optional peer; that mismatch is accepted
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-drizzle-is-pinned-at-rc6.md)). A package asks
 for each as `"catalog:"`.
 
-Check: built. `config-sync:check`, in `bun run check`, refuses each of the three, and `better-auth`, written as a
+Built. `config-sync:check`, in `bun run check`, refuses each of the three, and `better-auth`, written as a
 range in the root's `catalog`, whatever the `semverGroups` of `.syncpackrc.json` say (its rule pins holds the two
 pairs exact on its own); `drizzle-kit` at another version than `drizzle-orm`, and `@better-auth/drizzle-adapter` at
 another version than `better-auth`; the one that follows in the catalog without its lead; and any of the four declared
 by a package while the catalog does not name it
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md);
 [Versions and configuration kept in step](../sync-commands.md)). `.syncpackrc.json` keeps all three out of
-`bun run deps:update` (its `updateGroups`, each with how to move it). Once a package asks for one,
+`bun run beep deps update` (its `updateGroups`, each with how to move it). Once a package asks for one,
 `bun run version-sync`, in `bun run check`, refuses a version written in place of `"catalog:"`. Whether a pair moved
 "after reading what changed" is review's.
+
+Check: `bun run beep config-sync --check`, `bun run version-sync`
 
 ### TB-2. A table is its own kind: one table a file
 
@@ -65,11 +68,13 @@ export const itemRow = sqliteTable("itemRow", { ... }, (t) => [ ... ])
 A `relations` kind is added when a query first needs one. drizzle-kit reads a glob of `*.table.ts`, never a barrel
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-table-is-its-own-kind.md)).
 
-Check: built in part. `table` and `relations` are kinds of the registry (`Kinds.schema.ts`), held by a host alone,
+Built in part. `table` and `relations` are kinds of the registry (`Kinds.schema.ts`), held by a host alone,
 so `bun run beep laws block-files`, in `bun run check`, refuses a `.table.ts` or a `.relations.ts` in any other
 layer, and `bun run beep laws boundaries` refuses a `.table.ts` that re-exports anything but another `.table.ts`. That
 a file holds one table, exported under its SQL name, and exports nothing it imported from another file of its host,
 is review's: no law reads a table's declaration.
+
+Check: `bun run beep laws block-files`, `bun run beep laws boundaries`
 
 ### TB-3. Tables live in their context's host
 
@@ -77,9 +82,11 @@ Catalog's tables are in `catalog-host`; access's and Better Auth's in `access-ho
 context's `.table.ts` files, so a foreign key across contexts is typed, and nothing else of that host
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-tables-live-in-each-contexts-host.md)).
 
-Check: built. `bun run beep laws boundaries` lets a host declare another context's host and import from it each
+Built. `bun run beep laws boundaries` lets a host declare another context's host and import from it each
 entry whose file is a `.table.ts`, and refuses any other entry of it, a type, a `.relations.ts` and a test's import
 included; a contract, a domain and a web package still may not declare another context's host.
+
+Check: `bun run beep laws boundaries`
 
 ### TB-4. Drizzle stays out of contract, domain, kernel and web
 
@@ -97,7 +104,7 @@ The rest of the app is its browser code, and of `@beep/d1` and `@beep/better-aut
 `@beep/better-auth/Client` and `/ClientSchema`, as a web package does
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-apps-browser-code-takes-only-a-drivers-browser-half.md)).
 
-Check: built. `bun run beep laws boundaries`, in `bun run check`, refuses a workspace other than those two drivers,
+Built. `bun run beep laws boundaries`, in `bun run check`, refuses a workspace other than those two drivers,
 a host or an app, and the repository's root, that declares `drizzle-orm`, `drizzle-kit` or
 `@better-auth/drizzle-adapter` or maps a `#` alias of its `imports` to one; and an import of any of them, or of an
 entry that loads one (`better-auth/adapters/drizzle`, `@alchemy.run/better-auth/Drizzle`), a type, a `require()` and a
@@ -111,6 +118,8 @@ browser half (`BrowserServerHalf`), a type, a test, a `#` alias and a configurat
 included, so a host's adapter or `@beep/d1/Drizzle`, which load Drizzle through another file of their package, stays
 out of the browser. Each starts at zero.
 
+Check: `bun run beep laws boundaries`
+
 ### TB-5. Stored names stay, and a migration folder is named
 
 Every stored table, column and index keeps its name. A Drizzle column key equals its SQL name, in our camelCase,
@@ -118,8 +127,10 @@ with no casing transform. A new migration folder is `<timestamp>_<snake_case nam
 one keeps its old name after the timestamp
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-stored-names-stay-and-migration-folders-are-named.md)).
 
-Check: not built yet. Step 8's `db make-migrations --name` requires the name, and its `--check` reports a table that
+Not built yet. Step 8's `db make-migrations --name` requires the name, and its `--check` reports a table that
 disagrees with the database the migrations build.
+
+Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
 ### TB-6. The row schema is the source; the table sits beside it
 
@@ -128,8 +139,10 @@ beside it, the check helper deriving what it can (TB-8). Schemas are never deriv
 gives plain structs, with no brands and null for Option
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-schema-is-the-source-the-table-sits-beside-it.md)).
 
-Check: not built yet. Step 8 adds the parity test in `apps/inventory` (each table's columns equal its row schema's
+Not built yet. Step 8 adds the parity test in `apps/inventory` (each table's columns equal its row schema's
 encoded fields) and `db make-migrations --check` (the tables against a database built from the migrations).
+
+Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
 ### TB-7. A table carries every invariant it can hold
 
@@ -137,8 +150,10 @@ Every rule the table definition can express is on the table: not-null, unique, f
 Schema is the first layer, the table the second. A check is never stricter than its schema
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-tables-carry-every-invariant-a-check-can-hold.md)).
 
-Check: not built yet: step 15's checks law holds that every constrained column has a named check or a ledgered
+Not built yet: step 15's checks law holds that every constrained column has a named check or a ledgered
 reason, and the ledger falls to empty.
+
+Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
 ### TB-8. A finite rule is derived; any other has a property test as its twin
 
@@ -151,7 +166,28 @@ The helper is small and ours, beside the tables, borrowing beep-effect's `@beep/
 goes upstream so that package can replace it later, and sending it is Benjamin's
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-check-helper-is-thin-and-local.md)).
 
-Check: not built yet: step 5 builds the helper with its tests; step 15's law (TB-7).
+Built in part (step 5). The helper is `@beep/d1/DrizzleCheck` (`packages/drivers/d1/src/DrizzleCheck.rules.ts`),
+in the driver rather than a foundation package because TB-4 keeps `drizzle-orm` out of every foundation package; a
+host's table imports it as it imports `@beep/d1/DrizzleColumn`. `ruleOf` reads a column's schema on its encoded side
+into a `ColumnRule` (`@beep/d1/CheckRule`): a `LiteralKit` or any `S.Literals` becomes a list, `isInt` an integer,
+`isGreaterThan`, `isGreaterThanOrEqualTo`, `isLessThan`, `isLessThanOrEqualTo` and `isBetween` a range (the tighter
+end kept), `isMinLength`, `isMaxLength` and `isBetweenLength` a length, a `null` member (an `Option` stored as NULL)
+the NULL branch, a union its members. A filter it does not read (a pattern, `isFinite`, `isMultipleOf`, a count of
+code points) is left out, so the check says less, never more; a schema whose encoded side it cannot read at all (an
+object, a `bigint`, a union with such a member) derives no check (`derivedCheck` gives none, `ruleOf` gives `None`).
+`holds` writes the rule as SQL: the column through Drizzle, quoted as SQLite quotes a name, and every literal as SQL
+text with `'` doubled, never a bound value. A length counts what the schema counts (UTF-16 code units), which SQLite
+cannot count: the fewest is held by the text's bytes and the most by its characters, exact for ASCII text and weaker
+beyond it, never stricter. `allOf` folds a hand-written rule into the same check. `packages/drivers/d1/test/DrizzleCheck.test.ts`
+holds the SQL text for each kind of schema and what it leaves out;
+`packages/drivers/d1/test/DrizzleCheck.slow.test.ts`, on local workerd, makes tables with the `CREATE TABLE`
+drizzle-kit would write for the helper's checks and runs a property for each helper: a list, an integer range, a
+nullable one, a range of reals, a length and a bit each take exactly the values their schema takes and refuse the
+rest (a length over ASCII text; over text of any code points, every text its schema takes), each refusal dying as
+`D1CheckRefused` with the helper's name. Not built: step 15's law (TB-7); the property twin of a hand-written rule is
+each table's own (step 12).
+
+Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
 ### TB-9. Every typed column has a type guard
 
@@ -160,7 +196,23 @@ STRICT table. So every INTEGER and TEXT column whose schema fixes the type gets 
 named check. Each guard is subject to TB-11
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-every-typed-column-gets-a-type-guard.md)).
 
-Check: not built yet: step 5's helper writes the guard; step 15's law (TB-7).
+Built in part (step 5). Every check `ruleOf` derives starts with the guard: `typeof(col) = 'text'` for a
+string, `'integer'` for `isInt` or a list of integers and booleans, `IN ('integer', 'real')` for any other number
+(`typeGuard` writes it alone). A list of literals of several types is one branch for each type, its guard and its own
+literals (`(typeof(col) = 'text' AND col IN ('a')) OR (typeof(col) = 'integer' AND col IN (1))`), because SQLite
+compares in the column's affinity and a TEXT column's `'1'` equals `1`. The guard is written for the column's
+affinity (`affinityOf`, SQLite's rules on the declared type): D1 binds every number as a real, which an INTEGER or
+NUMERIC column stores whole as an integer but a REAL column keeps a real, so on a REAL column an integer is
+`typeof(col) = 'real' AND col = CAST(col AS INTEGER)` (on a BLOB column `IN ('integer', 'real')` and whole). Where an
+affinity turns a value into another type (a number on a TEXT column, a text of digits on an INTEGER one) the stored
+value would not read back as its schema's, and the guard refuses it. On a TEXT column the guard holds NULL out; on a
+column of another type it holds the other types out too.
+`DrizzleCheck.slow.test.ts` shows an integer column refusing reals and words, a real column refusing words, an
+integer on a REAL column taking exactly its whole numbers, a list of `"a"` and `1` refusing the text `'1'`, and
+Better Auth's `date` column (`@beep/d1/DrizzleColumn`, NUMERIC) taking every instant `D1Instant` writes and refusing
+every number. Not built: step 15's law (TB-7).
+
+Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
 ### TB-10. A check is named `<table>_<column>_<rule>`
 
@@ -168,7 +220,17 @@ In our camelCase, as the indexes are named: `item_uom_known`, `item_quantityOnHa
 `importBatchRow_takeBack_together`. The name is what a log line or a test matches, never a row
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-check-is-named-table-column-rule.md)).
 
-Check: not built yet: step 5's naming function writes it; step 15's law refuses a check of another form.
+Built in part (step 5). `checkName({ table, column, rule })` (`@beep/d1/DrizzleCheck`) writes the name, each
+part a literal the type checks: a part of another form, or one held in a `string`, does not compile. `derivedCheck`
+checks the whole name the same way (`WrittenCheckName`): a hyphen, four parts, an empty part or a name held in a
+`string` does not compile where a check is built either. It writes what
+`CheckName` (`@beep/d1/D1Check`, step 4) encodes, so the driver reads a refused helper-built check back into the same
+parts (`DrizzleCheck.test.ts`, a property over every `CheckName`; the slow test's refusals die with the helper's
+name). `misnamedChecks(table)` lists a table's checks whose name is not a `CheckName`, names another table, or names
+a column the table does not have; a table's test asserts it is empty. Not built: step 15's law refusing a check of
+another form.
+
+Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
 ### TB-11. A check ships only where no stored row breaks it
 
@@ -178,7 +240,9 @@ zero everywhere. A rule with rows against it comes to Benjamin as one question: 
 example. No stored row is changed. Production's count is Benjamin's to run
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-check-ships-where-no-stored-row-breaks-it.md)).
 
-Check: not built yet: step 10 builds the violations command and counts local and staging; step 11 is Benjamin's.
+Not built yet: step 10 builds the violations command and counts local and staging; step 11 is Benjamin's.
+
+Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
 ### TB-12. Alchemy applies migrations; drizzle-kit generates them
 
@@ -192,7 +256,9 @@ Each is a command of the app's CLI (`db migrate`, `db make-migrations --name <n>
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-db-scripts-are-app-cli-commands.md);
 [Commands only](commands-only.md)).
 
-Check: not built yet: step 8 builds the commands, and `--check` runs in CI.
+Not built yet: step 8 builds the commands, and `--check` runs in CI.
+
+Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
 ### TB-13. Nothing applied is rewritten
 
@@ -209,7 +275,7 @@ run is one statement, all of it or none; a half-done ledger is completed, and a 
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row.md)).
 A ledger written by wrangler alone after the re-housing lacks the flat rows until the next `db migrate`.
 
-Check: built in step 2. `apps/inventory/test/server/MigrationsRehoused.slow.test.ts` reads each folder's hash with
+Built in step 2. `apps/inventory/test/server/MigrationsRehoused.slow.test.ts` reads each folder's hash with
 the installed `@alchemy.run/sql` and finds the flat file's, then migrates a database from the flat folder as
 `v0.7.0` held it (0001 to 0008) and as the commit before the re-housing did (0001 to 0014), then from the folders:
 each applied row keeps its id, hash and time under its folder's name, nothing runs twice, and a second run changes
@@ -218,6 +284,8 @@ database, on one wrangler made from all fourteen flat files, on one made from th
 with 28 rows), on a half-done ledger and on one the earlier build of step 2 renamed, and a second time on each: after
 every run the configuration from before the re-housing, with all fourteen flat files, and the one after both find
 nothing to apply.
+
+Check: `bun run test`
 
 ### TB-14. A rebuild is written by hand, on migration 0008's pattern
 
@@ -231,8 +299,10 @@ inside a transaction, not yet on D1)
 A rebuild of `confirmPlan` makes its trigger `confirmPlanGeneration` (migration 0013) again, as a rebuild of `item`
 makes the three search triggers again.
 
-Check: not built yet: step 12 adds the law refusing `PRAGMA foreign_keys` and the test that all four triggers (the
+Not built yet: step 12 adds the law refusing `PRAGMA foreign_keys` and the test that all four triggers (the
 three search triggers and `confirmPlanGeneration`) exist after migrating.
+
+Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
 ### TB-15. Our queries use Drizzle's core builders; writes run in our batch
 
@@ -247,7 +317,7 @@ turned into a statement by the bridge and run in `D1.batch`, beside any hand-wri
 stays one batch. A long list still goes as `json_each` pieces, since D1 binds at most 100 values
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-drizzle-writes-run-in-effects-sql-batch.md)).
 
-Check: built in step 4. `@beep/d1/Drizzle` (`Drizzle.layer` over the `D1Client` in context, `paramsInErrors` off, no
+Built in step 4. `@beep/d1/Drizzle` (`Drizzle.layer` over the `D1Client` in context, `paramsInErrors` off, no
 relations) never hands out effect-d1's database: a read sees only the select builders (`DrizzleReads`: `select`,
 `selectDistinct`, `$with`, `with`'s selects, `$count`), so an insert, `run`, `transaction` or `db.query` written there
 does not compile, and the write builders exist only inside `Drizzle.statement`'s `build`, which returns a query rather
@@ -271,6 +341,8 @@ client in one execution with a hand-written write; it runs no Drizzle query, sin
 `drizzle-orm` nor a table. No law refuses a raw write through the `D1Client` or the `SqlClient`; review holds that, as
 before Drizzle.
 
+Check: `bun run test`
+
 ### TB-16. A refused check is a named defect
 
 Every write is decoded by its schema first, and a check is never stricter than its schema, so a refusal means the
@@ -282,7 +354,7 @@ at `execute`. No row content is shown or logged, and drizzle's `paramsInErrors` 
 defect is the driver's, not an `Invariant`, which `@beep/d1` may not import:
 [decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-refused-check-dies-as-the-drivers-d1checkrefused.md)).
 
-Check: built in step 4. `refusedCheck` (`@beep/d1/D1Check`) reads the name from D1's message
+Built in step 4. `refusedCheck` (`@beep/d1/D1Check`) reads the name from D1's message
 (`CHECK constraint failed: <name>: SQLITE_CONSTRAINT …`), following a `D1Error`, a `SqlError`'s `reason` or a `Cause`
 down to it, and keeps only a name that decodes as a `CheckName` (TB-10's form); an unnamed check, a `UNIQUE` or a
 `FOREIGN KEY` failure names none. `D1.run` and `D1.batch` read every SQL failure through it
@@ -296,6 +368,8 @@ them), the defect's message and its encoded form; `apps/model/test/Database.slow
 batch refused by `note_body_nonempty` die with it, writing neither row. No product migration names a check yet (all
 are unnamed until step 12), so no product write changes its failure. Not checked: the message's text on a deployed
 D1.
+
+Check: `bun run test`
 
 ### TB-17. Better Auth's tables are ours, and it reaches them through its Drizzle adapter
 
@@ -320,7 +394,7 @@ counts not negative, `email = lower(email)`, the `invitation.status` and `member
 Benjamin's, asked on its own with its row count and an example
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-better-auths-tables-get-structural-checks-now.md)).
 
-Check: built in part. The two column types are `date` and `bigint` of `@beep/d1/DrizzleColumn` (step 4): each holds
+Built in part. The two column types are `date` and `bigint` of `@beep/d1/DrizzleColumn` (step 4): each holds
 the row schema's encoded value (ISO text, a number), and a `Date` given to `date` is written as its ISO text.
 `packages/drivers/d1/test/Drizzle.slow.test.ts` writes both through a plain `drizzle-orm/d1` instance on the binding,
 reads `typeof` text and integer back, reads them unchanged through effect-d1, and compares a `where` on the date as
@@ -328,12 +402,14 @@ text; `test/Drizzle.test.ts` writes a `Date` through the column. Not run: Better
 step 9 moves both Workers, with sign-in, sign-up by invitation and sign-out seen on screen; step 12 ships the checks
 and the index with the query-plan test.
 
+Check: `bun run test`
+
 ### TB-18. What stays hand-written SQL is listed here, with its reason
 
 Drizzle cannot declare everything we store, and some statements it cannot build. Each one stays hand-written and is
 listed below with its reason. Step 14 adds what each store keeps raw.
 
-Check: review, and step 16's reader who did not build it.
+Judged: the reviewer (`.claude/agents/reviewer.md`), and at step 16 of goals/drizzle a reader who did not build it
 
 ## What stays hand-written SQL
 

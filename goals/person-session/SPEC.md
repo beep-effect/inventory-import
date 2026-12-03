@@ -33,7 +33,7 @@ exception he asked for: it comes from a working session, not from an exploration
 - Benjamin runs the session with the person he brings. The agent prepared it ([SESSION.md](SESSION.md)) and takes no
   part in it.
 - The record holds counts and observations only: no value, column heading, item name, file name or person's name.
-- Every document touched stays an Open Knowledge Format document (`bun run docs:check`).
+- Every document touched stays an Open Knowledge Format document (`bun run beep docs check`).
 
 ## Acceptance
 

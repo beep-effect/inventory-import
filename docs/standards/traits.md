@@ -17,6 +17,8 @@ A rule `bun run check` can refuse exactly is a law, and is never also a trait: o
 paid to repeat the check. A trait that gains a law is deleted
 ([decision](../../explorations/traits/decisions/2026-12-03-judgement-rules-only.md)).
 
+Judged: Benjamin, as he approves each trait (TR-5)
+
 ## TR-2. The trait's file is the rule
 
 Each trait is one file, `.agents/traits/<name>.md`. Its frontmatter is the rule, and nothing else restates it:
@@ -35,6 +37,8 @@ refuses every read until it is repaired. The `crispen` skill stays the method (h
 refactoring) and is not edited; the trait is the rule as it is checked
 ([decision](../../explorations/traits/decisions/2026-12-03-trait-file-is-the-rule.md)).
 
+Judged: Benjamin, as he approves each trait (TR-5)
+
 ## TR-3. The traits there are
 
 | Trait | Judges | Crispen rung |
@@ -49,6 +53,8 @@ Rung 2 (reuse the schema `effect/Schema` ships) is not a trait: a classifier mat
 not know what ships. `bun run beep schema-idioms lookup <wire-type>` answers that
 ([decision](../../explorations/traits/decisions/2026-12-03-rung-two-is-not-a-trait.md)). Rungs 6 and 8 are laws.
 
+Judged: the reviewer (`.claude/agents/reviewer.md`)
+
 ## TR-4. Checked before a commit, and a finding is advice
 
 An agent that changed TypeScript calls `check_traits` on the files it changed before it commits, reads each finding
@@ -57,6 +63,8 @@ fixed and what it left. A chunk's `startLine` is where its 200 lines begin, not 
 nothing: not `bun run check`, not CI. A rejected finding gets a sentence in the hand-back, never a
 `traits-ignore-file` comment. A check that did not run is said as "traits not checked", never as a pass
 ([decision](../../explorations/traits/decisions/2026-12-03-checked-before-commit-advisory.md)).
+
+Judged: the reviewer (`.claude/agents/reviewer.md`), from the agent's hand-back
 
 ## TR-5. A trait is added or changed only on Benjamin's approval
 
@@ -68,6 +76,8 @@ called with `approved: true`. A sub-agent or a headless run hands the draft up u
 bar the first five met before it is trusted: of the files known to break it, at least three in four flagged; at most one
 violation finding in four wrong on a hand check; a second run agreeing on at least nine chunks in ten; inconclusives
 counted apart ([decision](../../explorations/traits/decisions/2026-12-03-pass-bar.md)).
+
+Judged: Benjamin, who approves each trait by dialog
 
 ## The check
 

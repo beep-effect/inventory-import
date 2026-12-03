@@ -40,7 +40,7 @@ that invents an answer or a recommendation for an old file. The typed links betw
 
 ## Acceptance
 
-- [x] On a branch, changing the Answer of a decision `main` holds as answered fails `bun run docs:check` with the
+- [x] On a branch, changing the Answer of a decision `main` holds as answered fails `bun run beep docs check` with the
       file, the line and the way to supersede it; adding a key `main` lacks does not; correcting a link's target
       does not.
 - [x] A new decision's `supersedes:` naming a file that is not a decision fails the check; naming one part of a

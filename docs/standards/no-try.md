@@ -46,7 +46,7 @@ Every failure a caller can act on is typed: a `catch` never returns `unknown`.
 
 ## The check
 
-`bun run try:check` (`bun run beep laws try`), part of `bun run check` and `bun run check:full`. It reads the
+`bun run beep laws try`, part of `bun run check` and `bun run check:full`. It reads the
 syntax tree of every code file git would commit (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`),
 wherever it is, a file in a new folder too, and refuses each `try` statement at its line, with what to write
 instead:

@@ -41,7 +41,9 @@ workspace's `package.json` has an `exports` field, so a file is reachable from a
 opens it. An app's is empty, with one exception: `apps/model` is a served model that `apps/inventory` and infra
 consume, and it keeps `./package.json` and the keys another workspace reads
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-apps-model-keeps-the-keys-another-workspace-reads.md)).
-Check: `laws internals`, rule `no-exports`.
+`laws internals` reads it as rule `no-exports`.
+
+Check: `bun run beep laws internals`
 
 ### PS-2. No key opens a file under `internal/`
 
@@ -49,7 +51,9 @@ Effect: no key's target is under `internal/` (E1, E8). Here the same ("`internal
 module another package reads is a public file of its kind, outside `internal/`. A key that exists only for the
 package's own tests goes, and the tests import the file by its relative path
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-key-kept-for-a-packages-own-tests-goes.md);
-PS-11). Check: `laws internals`, rule `exported-internal`.
+PS-11). `laws internals` reads it as rule `exported-internal`.
+
+Check: `bun run beep laws internals`
 
 ### PS-3. A null key closes each `internal/` folder to a pattern key
 
@@ -63,9 +67,11 @@ Effect: one `null` entry for each `internal/` folder at any depth, because a pat
 "./Review/internal/*": null
 ```
 
-Node then refuses the path whatever the file is named. A package whose keys are all exact needs no null key. Check:
-`laws internals`, rule `undenied-internal` (a pattern-key package with an `internal/` folder no null key closes) and
-rule `reachable-internal` (a file a key opens today).
+Node then refuses the path whatever the file is named. A package whose keys are all exact needs no null key.
+`laws internals` reads it as rule `undenied-internal` (a pattern-key package with an `internal/` folder no null key
+closes) and rule `reachable-internal` (a file a key opens today).
+
+Check: `bun run beep laws internals`
 
 ### PS-4. Keys are written by the family's rule
 
@@ -80,9 +86,11 @@ Effect: `"."`, a key for each barrel folder and `"./*": "./src/*.ts"` (E1). Here
 
 The 2026-11-18 entry says "exact exports" for every package; the later decisions govern their families
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-exact-exports-holds-where-no-later-decision-gives-pattern-keys.md)).
-Checks: `laws boundaries` (a domain, a contract), `laws pattern-keys` (the UI packages), `laws exports` (the kit's
-vendored folders); for every other family `laws internals`, rule `dead-key` (a key names a file that exists) and
-rule `stray-wildcard` (a pattern key in a family no decision gives one).
+`laws boundaries` reads a domain and a contract, `laws pattern-keys` the UI packages, `laws exports` the kit's
+vendored folders (run from its folder); for every other family `laws internals`, rule `dead-key` (a key names a file
+that exists) and rule `stray-wildcard` (a pattern key in a family no decision gives one).
+
+Check: `bun run beep laws boundaries`, `bun run beep laws pattern-keys`, `bun run beep laws exports`, `bun run beep laws internals`
 
 ### PS-5. No `./index` key and no barrel
 
@@ -91,14 +99,18 @@ at all (module-taxonomy decision 33), so no `index.ts` under `src/`, no `./index
 index file. The ones that exist are in the vendored packages and are in the
 [upstream note](../upstream-internals-of-the-vendored-packages.md)
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-vendored-packages-internals-breaks-go-upstream-as-a-note.md)).
-Check: `laws internals`, rules `index-key` and `barrel`.
+`laws internals` reads it as rules `index-key` and `barrel`.
+
+Check: `bun run beep laws internals`
 
 ### PS-6. A public file never re-exports from `internal/`
 
 Effect: a public module imports its internal file as a namespace and declares each export itself
 (E5; `packages/effect/src/Effect.ts:47-53`). Here: no file outside `internal/` has an `export … from` whose path goes
 into an `internal/` folder. What a package offers is declared in a public file; an internal file that needs it
-imports it from there. Check: `laws internals`, rule `reexported-internal`.
+imports it from there. `laws internals` reads it as rule `reexported-internal`.
+
+Check: `bun run beep laws internals`
 
 ### PS-7. No public signature names a type declared under `internal/`
 
@@ -108,38 +120,48 @@ type arrives by a type import, an ordinary import or a namespace. The type is de
 another public file both import
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-law-reads-exported-signatures-for-internal-types.md)).
 A type that is inferred and never written is not seen by the law; a reviewer asks it of a new export: does its
-inferred type name something under `internal/`? Check: `laws internals`, rule `internal-signature`. It reads what
+inferred type name something under `internal/`? `laws internals` reads it as rule `internal-signature`. It reads what
 an exported declaration of a file a key opens states: a stated type, a function's parameters and result, the whole of
 a type, an interface and a namespace, and for a class what it extends, the values that expression is given and its
 members' stated types. A name taken from `identity.ts` is not counted.
+
+Check: `bun run beep laws internals`
 
 ### PS-8. `internal/` is private to its package, and makes no cycle
 
 Effect: an internal file may import a public module of its own package; the one rule is no runtime cycle
 (E6; `packages/effect/src/internal/core.ts:1-13`). Here the same: an internal file may be read by any file of its
 package and by no file of another, and no internal file imports, for a value, a public file that imports it back.
-A pair joined by `import type` alone loads nothing and is allowed. Check: `laws internals`, rule `internal-cycle`,
-for the two-file case; fallow's circular dependencies for the rest.
+A pair joined by `import type` alone loads nothing and is allowed. `laws internals` reads the two-file case as rule
+`internal-cycle`; fallow's circular dependencies hold the rest.
+
+Check: `bun run beep laws internals`
 
 ### PS-9. No package reads what another does not export
 
 Effect: no package imports another package's internals, nor a barrel (E7). Here: an import of a workspace package
-names a path its `exports` opens, and no relative path leaves its package ([imports.md](imports.md) IM-6). Checks:
-`laws boundaries` for the relative path; the type-check for a specifier `exports` does not open; `laws internals`,
-rule `unexported-import`, for a specifier a tsconfig `paths` entry lets through.
+names a path its `exports` opens, and no relative path leaves its package ([imports.md](imports.md) IM-6).
+`laws boundaries` holds the relative path; the type-check a specifier `exports` does not open; `laws internals`, rule
+`unexported-import`, a specifier a tsconfig `paths` entry lets through.
+
+Check: `bun run beep laws boundaries`, `bun run beep check types`, `bun run beep laws internals`
 
 ### PS-10. Inside a package, a relative path
 
 [imports.md](imports.md) IM-5: a file of a package's `src` reaches another by a relative path, never by the
 package's own name. The kit's vendored components and hooks keep the aliases `components.json` writes, which IM-5
-already exempts; nothing else imports its own package by name. Checks: `laws imports`; `laws internals`, rule
-`self-import`, counts the exempted ones.
+already exempts; nothing else imports its own package by name. `laws internals`, rule `self-import`, counts the
+exempted ones.
+
+Check: `bun run beep laws imports`
 
 ### PS-11. A test reaches an internal file by its relative path
 
 Effect: tests import internals through `paths` that bypass `exports` (E8). Here: [imports.md](imports.md) IM-4, a
 test imports what its package exports by the package's name and an internal file by its relative path. No key
-exists for a test (PS-2). Check: `laws imports`.
+exists for a test (PS-2).
+
+Check: `bun run beep laws imports`
 
 ### PS-12. A file inside `internal/` is named in camelCase
 
@@ -147,7 +169,9 @@ Effect: one camelCase file for each module, no `index.ts` inside `internal/` (E3
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-file-inside-internal-is-named-in-camel-case.md)):
 `importRows.ts`, never `ImportRows.ts`, `importRows.schema.ts` or `index.ts`. The kind endings are the mark of a
 public module; an internal file has none. A rename keeps every identity string as it was. A generated file keeps
-its generator's name. Check: `laws internals`, rule `internal-name`.
+its generator's name. `laws internals` reads it as rule `internal-name`.
+
+Check: `bun run beep laws internals`
 
 ### PS-13. A nested `internal/` sits inside its module folder
 
@@ -155,8 +179,10 @@ Effect: a module's private parts go in `X/internal/`, next to `X.ts` (E4). Here:
 (`Review/`, `Laws/`) may hold its own `internal/`, for the files of that folder. No `X.ts` is needed beside it:
 there are no barrels, and a folder's modules are its kind files
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-nested-internal-folder-is-allowed-inside-its-module-folder.md)).
-In a pattern-key package the nested folder has its own null key (PS-3). Check: none of its own; PS-3's covers the
-key.
+In a pattern-key package the nested folder has its own null key (PS-3). It has no rule of its own in the law; PS-3's
+covers the key.
+
+Check: `bun run beep laws internals`
 
 ### PS-14. What an exact-key library does not export lives under `internal/`
 
@@ -165,8 +191,10 @@ under `src/` that no key opens is under `internal/`
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-what-an-exact-key-library-does-not-export-lives-under-internal.md)).
 A file something outside the package uses gets a key instead, and so does a metrics file, which is public
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-metrics-file-is-public-and-has-a-key.md)). The rule does not bind a program, where nothing is
-imported, nor a pattern-key package, where the surface is decided by kind (below). Check: `laws internals`, rule
-`unexported-public`, read for an exact-key library.
+imported, nor a pattern-key package, where the surface is decided by kind (below). `laws internals` reads it as
+rule `unexported-public`, for an exact-key library.
+
+Check: `bun run beep laws internals`
 
 ## A pattern-key package
 

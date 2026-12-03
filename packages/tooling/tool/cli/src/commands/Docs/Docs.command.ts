@@ -1,7 +1,8 @@
 /**
  * `docs`: the repository's documents as Open Knowledge Format bundles, their decisions each a file, a plan's status
  * cells each one word, the three CLIs' help whole, and `docs/commands.md` what that help and the `package.json`
- * lines make of it (`docs commands --write` writes it), and every document of the four folders of documents has
+ * lines make of it (`docs commands --write` writes it), the map page what the module kinds and the standards
+ * make of it (`docs map --write` writes it), and every document of the four folders of documents has
  * frontmatter that is a YAML mapping, or none, and no link to a path where nothing is; `docs graph` reads those folders
  * as one corpus and reports on it, failing nothing.
  *
@@ -14,10 +15,13 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
-import { example, examples } from "../../Door.data.ts"
+import { helpTreeOf } from "@beep/cli-help/Walk"
+
+import { door, example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
 import { freeze, freezeSentence } from "../Decisions/Freeze.check.ts"
@@ -28,9 +32,12 @@ import { CorpusLive } from "./Corpus.service.ts"
 import { docsGraph, graphSentence } from "./Graph.task.ts"
 import { helpFindings, helpSentence, helpTargets } from "./Help.check.ts"
 import { lawsPageOrder, lawsPageSentence } from "./LawsPage.check.ts"
+import { docsMap, mapSentence } from "./Map.check.ts"
 import { okf, okfSentence } from "./Okf.check.ts"
 import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
 import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
+import { ruleChecks } from "./RuleChecks.check.ts"
+import { ruleChecksSentence } from "./RuleChecks.rules.ts"
 
 const verbose = Flag.Boolean("verbose").pipe(
   Flag.withDescription("Print the validator's full report for every bundle"),
@@ -43,6 +50,29 @@ const write = Flag.Boolean("write").pipe(
   ),
   Flag.withDefault(false)
 )
+
+const writeMap = Flag.Boolean("write").pipe(
+  Flag.withDescription("Write docs/map.md when it differs from what the kinds and the standards make"),
+  Flag.withDefault(false)
+)
+
+/**
+ * The names of the laws of `bun run beep laws`: the commands of the root's `laws` group.
+ *
+ * @param root - `beep`'s root command.
+ * @returns The names, none when the root has no `laws` group.
+ */
+const lawNamesOf = (root: Command.Command.Any): ReadonlyArray<string> =>
+  O.match(
+    A.findFirst(
+      A.flatMap(root.subcommands, (group) => group.commands),
+      (command) => command.name === "laws"
+    ),
+    {
+      onNone: A.empty<string>,
+      onSome: (laws) => A.flatMap(laws.subcommands, (group) => A.map(group.commands, (command) => command.name))
+    }
+  )
 
 /**
  * Runs `self` with the corpus, read once for it. The corpus is built in the run's scope, as `Groups.command.ts` builds
@@ -73,7 +103,8 @@ const pageAndHelp = (root: Command.Command.Any) =>
  * marks of `decisions supersede`, a plan's status cells are one word
  * and a plan main holds changes only in them and new rows, `docs/commands.md` is current, every command, flag and
  * argument of the three CLIs has a description and every command an example, `docs/laws.md`'s lists are in name
- * order, every document of the corpus has frontmatter that is a YAML mapping, or none, and no body link to a path where
+ * order, every numbered rule of a standard ends with its one `Check:` or `Judged:` line, the map page is current,
+ * every document of the corpus has frontmatter that is a YAML mapping, or none, and no body link to a path where
  * nothing is (`Corpus.check.ts`), then `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle.
  *
  * @param root - The root command, read when the check runs.
@@ -86,16 +117,20 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
       Effect.andThen(Effect.flatMap(planStatus(), emit(planStatusSentence))),
       Effect.andThen(Effect.flatMap(planChanges(), emit(planChangesSentence))),
       Effect.andThen(pageAndHelp(root())),
+      Effect.andThen(Effect.flatMap(docsMap({ laws: lawNamesOf(root()), write: false }), emit(mapSentence))),
       Effect.andThen(Effect.flatMap(lawsPageOrder(), emit(lawsPageSentence))),
+      Effect.andThen(
+        Effect.flatMap(ruleChecks({ tree: helpTreeOf({ root: root(), door }) }), emit(ruleChecksSentence))
+      ),
       Effect.andThen(withCorpus(Effect.flatMap(corpusCheck(), emit(corpusSentence)))),
       Effect.andThen(Effect.flatMap(okf(flags.verbose), emit(okfSentence)))
     )
   ).pipe(
     Command.withShortDescription(
-      "docs/, explorations/ and goals/ are each a conformant OKF v0.2 bundle, each document's frontmatter is a YAML mapping and its links lead somewhere, the CLIs' help is whole, and docs/commands.md is current"
+      "docs/, explorations/ and goals/ are each a conformant OKF v0.2 bundle, each document's frontmatter is a YAML mapping and its links lead somewhere, the CLIs' help is whole, and docs/commands.md and docs/map.md are current"
     ),
     Command.withDescription(
-      "Check that `docs/`, `explorations/` and `goals/` are each a conformant Open Knowledge Format v0.2 bundle (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, that a decision `main` holds as answered changes on a branch only in a link's target, a key `main` lacks and the marks `bun run beep decisions supersede` writes (a branch of Markdown alone is compared too; goals/decisions-frozen, step 1), that each entry of a decision's `supersedes:` names a decision file, whole or `#<part>`, and is answered by that decision's `superseded_by:` and the other way round, with `state: superseded` exactly where the whole is replaced, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` that git would commit has frontmatter that is a YAML mapping (or no frontmatter block at all) and no link of its body outside code to a path where git holds nothing, each refusal with the file and the line (goals/documents-graph, step 2), that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, and that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI. Needs bash."
+      "Check that `docs/`, `explorations/` and `goals/` are each a conformant Open Knowledge Format v0.2 bundle (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, that a decision `main` holds as answered changes on a branch only in a link's target, a key `main` lacks and the marks `bun run beep decisions supersede` writes (a branch of Markdown alone is compared too), that each entry of a decision's `supersedes:` names a decision file, whole or `#<part>`, and is answered by that decision's `superseded_by:` and the other way round, with `state: superseded` exactly where the whole is replaced, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` that git would commit has frontmatter that is a YAML mapping (or no frontmatter block at all) and no link of its body outside code to a path where git holds nothing, each refusal with the file and the line (goals/documents-graph, step 2), that every numbered rule of a standard (a heading `XX-N` in `docs/standards/`) ends with one closing line, `Check: \`<command>\`` naming the command that holds it (a script of the root's package.json; after `bun run beep`, a command of its help) or `Judged: <who>` naming who judges it, that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, and that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI, and that `docs/map.md` is what `bun run beep docs map --write` writes from the module kinds and the standards, with each kind's file to copy there and of its kind and each of its laws a command of `bun run beep laws`. Needs bash."
     ),
     examples([
       {
@@ -130,6 +165,29 @@ const docsCommandsCommand = (root: () => Command.Command.Any) =>
   )
 
 /**
+ * `docs map [--write]`: the map page against what the module kinds and the standards make of it, written with
+ * `--write`.
+ *
+ * @param root - The root command, read when the command runs, for the names of the laws.
+ * @returns The command.
+ */
+const docsMapCommand = (root: () => Command.Command.Any) =>
+  Command.make("map", { write: writeMap }, (flags) =>
+    Effect.flatMap(docsMap({ laws: lawNamesOf(root()), write: flags.write }), emit(mapSentence))
+  ).pipe(
+    Command.withShortDescription(
+      "docs/map.md is what the module kinds and the standards make of it; --write writes it"
+    ),
+    Command.withDescription(
+      "docs/map.md is what the module kinds' registry, each kind's guide, and the standards' frontmatter and numbered rules make of it; --write writes it. The page has a row for each module kind (its ending, what a file of it declares, the layers that hold it, the one file to copy and the laws that hold it), a row for each standard of `docs/standards/` with its numbered rules counted by how each ends (Check: or Judged:), and a link to the goals' and the explorations' own indexes, which list them. A kind's file to copy must be there and of its kind, and each of its laws a command of `bun run beep laws` (`Laws/KindGuides.data.ts`). Without `--write` it says whether the page is current, and `bun run docs:check` refuses a page that is not (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit the page by hand."
+    ),
+    examples([
+      { does: "Checks that docs/map.md is what the kinds and the standards make of it" },
+      { words: "--write", does: "Writes docs/map.md when it differs" }
+    ])
+  )
+
+/**
  * `docs graph`: the documents of `docs/`, `goals/`, `explorations/` and the root `decisions/` read as one corpus,
  * counted, with each frontmatter block that is no YAML mapping and each link whose target is not there. It fails
  * nothing (goals/documents-graph, step 1); `docs check` refuses the two lists.
@@ -156,5 +214,5 @@ export const docsCommand = (root: () => Command.Command.Any) =>
   Command.make("docs").pipe(
     Command.withDescription("The repository's documents"),
     example({ words: "--help", does: "Lists the documents' commands" }),
-    Command.withSubcommands([docsCheckCommand(root), docsCommandsCommand(root), docsGraphCommand])
+    Command.withSubcommands([docsCheckCommand(root), docsCommandsCommand(root), docsGraphCommand, docsMapCommand(root)])
   )

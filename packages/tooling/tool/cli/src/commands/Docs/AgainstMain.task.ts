@@ -3,7 +3,11 @@
  * the freeze of the decisions makes the same one.
  *
  * The base is the merge base of HEAD and `origin/main`, else `main`, and the changed files are those of the tree as it
- * is on disk against it, tracked or new and not ignored, so a check before a commit sees what the commit holds. On
+ * is on disk against it, tracked or new and not ignored, so a check before a commit sees what the commit holds. When
+ * HEAD and main have two merge bases, the one on main's own line (its first parents) is where the branch left it: a
+ * pull request's run checks out the merge of the branch into main, and once main has merged the branch too, the
+ * branch's last commit is the other merge base, often the newer, which `git merge-base` alone would take. Main's
+ * changes since then would count as the branch's. On
  * `main` itself the base is HEAD and only what is not committed yet is changed. Outside a git checkout, before a first
  * commit, or with no history shared with `main`, nothing is compared. A checkout with no `main`, or a shallow one, is
  * `Uncompared`: there the comparison would pass in silence, so a law refuses it. A rename is read as its old path and
@@ -17,6 +21,8 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -59,9 +65,18 @@ export const againstMain = Effect.fn("AgainstMain.base")(function* (): Effect.fn
   }
   const head = yield* git(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
   if (head.code !== 0) return MainBase.cases.NotCompared.make({ why: "this checkout has no commit yet" })
-  const merged = yield* git(["merge-base", "HEAD", Str.trim(main.value.stdout)])
-  if (merged.code !== 0) return MainBase.cases.NotCompared.make({ why: "HEAD shares no history with main" })
-  const base = Str.trim(merged.stdout)
+  const mainSha = Str.trim(main.value.stdout)
+  const merged = yield* git(["merge-base", "--all", "HEAD", mainSha])
+  const bases = A.filter(A.map(Str.split("\n")(merged.stdout), Str.trim), Str.isNonEmpty)
+  if (merged.code !== 0 || !A.isReadonlyArrayNonEmpty(bases)) {
+    return MainBase.cases.NotCompared.make({ why: "HEAD shares no history with main" })
+  }
+  const line = yield* git(["rev-list", "--first-parent", mainSha])
+  const onLine = HashSet.fromIterable(A.map(Str.split("\n")(line.stdout), Str.trim))
+  const base = pipe(
+    A.findFirst(bases, (candidate) => HashSet.has(onLine, candidate)),
+    O.getOrElse(() => A.headNonEmpty(bases))
+  )
   const tracked = yield* git(["diff", "--name-only", "--no-renames", "-z", base])
   const untracked = yield* git(["ls-files", "--others", "--exclude-standard", "-z"])
   return MainBase.cases.Found.make({

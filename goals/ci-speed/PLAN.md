@@ -31,8 +31,9 @@ the exploration's [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS
 | 15 | Two test workers in the slow job: the app's slow tests ran their 44 files one after another (602 s of tests in a 676 s task, run 47050687871) on one core of four | about 5 of the slow job's 13 to 17 minutes | nothing | done [notes](history/2026-12-03-slow-two-workers.md) |
 | 16 | The fold's three long properties in files of their own, so they run side by side: one file, three properties of 265 to 330 s each in series (928 s, run 47050687871) | about 10 minutes of the fold job, on a change to the catalog's model | nothing | done [notes](history/2026-12-03-fold-side-by-side.md) |
 | 17 | The search of the catalog's model (`Catalog.verify.test.ts`, one test, 746 s in run 47050687871): it cannot be split without changing what it searches | up to 10 minutes on a change to the catalog's model | Benjamin: "Needs Benjamin" in the hand-back of 2026-12-03 | done [notes](history/2026-12-03-search-on-pr.md) |
-| 18 | The longest root laws first: turbo starts the 74 laws in an order of its own, so `promises:check` (182 to 192 s) started up to 55 s in and ended the laws' step alone (193 to 246 s, runs 47092943797, 47096197460, 47096877887); `check laws` starts it and `dual:check` in a turbo run of their own beside the rest | up to about 50 s of the laws job; the job is the longest only on documents-only runs, already under 420 s | nothing | doing |
+| 18 | The longest root laws first: turbo starts the 74 laws in an order of its own, so `promises:check` (182 to 192 s) started up to 55 s in and ended the laws' step alone (193 to 246 s, runs 47092943797, 47096197460, 47096877887); `check laws` starts it and `dual:check` in a turbo run of their own beside the rest | up to about 50 s of the laws job; the job is the longest only on documents-only runs, already under 420 s | nothing | done [notes](history/2026-12-03-seen-after-steps-18-to-20.md) |
 | 19 | The slow job's longest files first: Vitest has no record of a file's time on CI and starts the largest first, so `WriteLimits.slow.test.ts` (160 to 297 s) started sixth and ran alone at the end, 606 s for 869 s of files on two workers (run 47096877887) | about 2 to 3 minutes of the slow job | nothing | doing |
+| 20 | The fold and the sample of the models' mutants each on a runner of their own: on one runner a cold fold beside the catalog's sample (590 to 624 s) loaded four cores 12 to 14 deep, and on a slow runner two of its properties passed their 600 s limit (runs 47098286641, 47104794681) | the job's 650 to 860 s on a cold run, and the fold's timeouts; one more job per run | Benjamin: [decision](decisions/2026-12-03-step-20-the-fold-and-the-mutant-sample-each-on-a-runner.md) | done [notes](history/2026-12-03-seen-after-steps-18-to-20.md) |
 
 Steps 1 to 8 and 10 wait on nothing of Benjamin's. Every estimate is capped by the other job: steps 2 and 3 reach their
 figures together, not apart.
@@ -313,7 +314,7 @@ What the acceptance needs once the cache exists, each read from a run:
 2. A pull request that touches only documents: "N cached" in the log of each of the check's jobs.
 3. A pull request whose commit passed `bun run check` with the workstation's token: its tasks and the proofs replay.
    Not the search (`verify`): its hash holds `CI`, which a runner sets and the workstation does not, so it replays
-   only what a push to main wrote, or a workstation's `CI=true bun run proofs`.
+   only what a push to main wrote, or a workstation's `CI=true bun run beep check proofs`.
 4. The push to main that merges it: "0 cached" in the check's three jobs, and the next pull request replays what it
    wrote.
 

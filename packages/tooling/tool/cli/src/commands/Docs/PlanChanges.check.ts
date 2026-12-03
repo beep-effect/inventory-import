@@ -11,10 +11,11 @@
  *
  * A plan's owner still reshapes it: a branch whose changed files are all Markdown (a closing note, a new blocker, a
  * re-planned step) is not compared. The comparison is with where the branch left `main` (the merge base of HEAD and
- * `origin/main`, else `main`), and the tree as it is on disk, so a check before a commit sees what the commit holds:
- * `AgainstMain.task.ts` finds it, for this law and the freeze of the decisions alike. A plan `main` does not hold (a
- * goal graduating on the branch) comes in whole. Outside a git repository nothing is compared; a checkout with no
- * `main`, or a shallow one, is refused, since the comparison would pass in silence.
+ * `origin/main`, else `main`; of two merge bases, the one on main's own line), and the tree as it is on disk, so a
+ * check before a commit sees what the commit holds: `AgainstMain.task.ts` finds it, for this law and the freeze of the
+ * decisions alike. A plan `main` does not hold (a goal graduating on the branch) comes in whole. Outside a git
+ * repository nothing is compared; a checkout with no `main`, or a shallow one, is refused, since the comparison would
+ * pass in silence.
  *
  * What it does not see: a table is known by its heading, so a table whose heading changed reads as one removed and one
  * added, and is refused as both; a row is known by its first cell, so a row whose first cell changed reads as one
@@ -27,6 +28,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"

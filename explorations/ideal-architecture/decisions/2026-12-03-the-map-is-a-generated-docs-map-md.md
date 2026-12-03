@@ -3,6 +3,8 @@ type: Decision
 title: "the map is a generated docs/map.md, and docs/reference.md links to it"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Docs/Map.check.ts
 ---
 
 Raised by [goals/reference-grade](../../../goals/reference-grade/SPEC.md), step 10 (the map). He was asked by dialog,

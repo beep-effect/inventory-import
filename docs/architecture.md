@@ -413,7 +413,7 @@ alchemy.run.ts          The app's stack, re-exported for `bunx alchemy deploy --
                         starts nothing (goals/infra/PLAN.md).
 vendor/alchemy/         The Alchemy packages as files, one commit of the library's main, with every sibling address
                         inside them rewritten so an install needs the library's registry for nothing. Its README says
-                        why, and how the pin moves. Never edit a file there: `bun run alchemy:check`, part of `bun run check`, fails on a change.
+                        why, and how the pin moves. Never edit a file there: `bun run beep vendor alchemy check`, part of `bun run check`, fails on a change.
 packages/patches/        @inventory/patches: the repository's patches to its dependencies, applied by bun at every
                         install. One file a defect (alchemy-domain/01-computed-instance-id.patch) with a header that
                         says what it applies to, where the defect is reported, why we need it and when it goes; the
@@ -437,7 +437,7 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         Effect, the page's one runtime and `perKey` (goals/ui-grammar, step 7); every family may
                         import it, and it imports only `@beep/identity` and `effect`. Never edit
                         the kit: each vendor.json
-                        records its beep-effect commit and file hashes, and `bun run vendor:check` fails on a change.
+                        records its beep-effect commit and file hashes, and `bun run beep vendor check` fails on a change.
 docs/                   Standards, the kit, patterns, the glossary and sign-in (`docs/index.md` lists them); qa/ is evidence.
 explorations/           Questions being shaped: research, decisions, briefs.
 goals/                  Work with a definition of done: SPEC.md and PLAN.md.
@@ -606,7 +606,7 @@ is the package's `beep.context`: `Catalog.runtime.ts`, `Catalog.data.ts`), and t
 the module that reads it; a file under `test/` that is no `*.test.ts(x)` (support, fixtures, a helper) is no test,
 nor is the drift test `encoded:write` writes at `test/Encoded.types.test.ts`. The client, the kit's house files and
 the form package are flat, `src/<Stem>.<kind>.ts` and `src/values/`, their tests flat in `test/`. Checked by
-`laws module-folders` (`bun run module-folders:check`), whose ledger lists the files that sat out of place on
+`laws module-folders` (`bun run beep laws module-folders`), whose ledger lists the files that sat out of place on
 2026-11-30; they move in their package's step of goals/ui-grammar.
 
 **How an import names a file.** A domain and a contract export by one pattern key for each kind another package

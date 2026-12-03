@@ -11,7 +11,7 @@ You are given the dev server URL, what changed, and the requirements.
 
 Check, in this order:
 
-1. **It starts clean.** `bun run typecheck` and `bun run test` pass. The URL answers.
+1. **It starts clean.** `bun run beep check types` and `bun run test` pass. The URL answers.
 2. **The requirements, one by one**, through the API with `curl` (the contract is in `src/api/v1/`, served under
    `/api/v1`), using the sample files the task came with. Say for each: met, partly met, not met, could not check.
 3. **Row accounting.** Ready + Needs a decision + Cannot import must equal the rows in the file. List every row the
