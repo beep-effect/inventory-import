@@ -23,10 +23,13 @@
  *   not give one of each is read as a function.
  * - A schema's annotation is read from the expression that makes it, outermost last, so a later annotation's field
  *   wins as it does at run time: a composer's call (`annoteSchema`, `annote`, `annoteError`), an `.annotate(…)` or
- *   `S.annotate(…)`, the record a schema class takes after its fields, and the record a block of the domain kit takes
- *   last. A field written as a literal is read; one written as a name or a call is not. An ontology pointer is a spread
- *   of `aboutClass`, `aboutProperty`, `aboutScheme` or `aboutPath`, its argument as written. The annotation of a
- *   struct's field, `annotateKey`, is the field's and not the schema's.
+ *   `S.annotate(…)` given one record, the argument a schema class takes after its fields (second for `Class`, `Error`
+ *   and a `Model.Class`, third for `TaggedClass` and `TaggedError`), and the third argument of a block of the domain kit; each of
+ *   the last two is a record or a composer's call. An argument in any other place, such as a class's fields or the key
+ *   of `.annotate(key, value)`, is not an annotation, and a record that writes none of the fields gives none. A field
+ *   written as a literal is read; one written as a name or a call is not. An ontology pointer is a spread of
+ *   `aboutClass`, `aboutProperty`, `aboutScheme` or `aboutPath`, its argument as written. The annotation of a struct's
+ *   field, `annotateKey`, is the field's and not the schema's.
  *
  * @packageDocumentation
  */
@@ -568,6 +571,29 @@ const stepAnnotation = (step: ts.Expression): O.Option<Written> => {
   )
 }
 
+// The annotation an argument written in an annotation's place gives: a record, or a composer's call.
+const argumentAnnotation =
+  (position: number) =>
+  (call: ts.CallExpression): O.Option<Written> =>
+    O.flatMap(A.get(call.arguments, position), (argument) => {
+      const node = unwrapped(argument)
+      return ts.isObjectLiteralExpression(node) ? O.some(writtenIn(node)) : stepAnnotation(node)
+    })
+
+// Where a schema class of Effect takes its annotation: after its fields, or after its tag and its fields. A model
+// class of `effect/schema/Model` takes it after its fields too.
+const classAnnotationPlaces: ReadonlyArray<readonly [string, string, number]> = [
+  ["effect/Schema", "Class", 1],
+  ["effect/Schema", "Error", 1],
+  ["effect/Schema", "TaggedClass", 2],
+  ["effect/Schema", "TaggedError", 2],
+  ["effect/schema/Model", "Class", 1],
+  ["effect/unstable/schema/Model", "Class", 1]
+]
+
+// A block of the domain kit takes its annotation third: after its name and its definition or fields.
+const domainKitAnnotationPlace = 2
+
 // The annotation records of the expression that makes a schema or a block, innermost first.
 const annotationsIn =
   (imports: Imports) =>
@@ -581,32 +607,46 @@ const annotationsIn =
         return [...annotationsIn(imports)(callee.expression), ...A.getSomes(A.map(node.arguments, stepAnnotation))]
       }
       if (method === "annotate") {
-        return [...annotationsIn(imports)(callee.expression), ...O.toArray(O.map(lastRecord(node), writtenIn))]
+        // `.annotate(key, value)` writes one keyed annotation, not a record of them.
+        const record = node.arguments.length === 1 ? O.map(lastRecord(node), writtenIn) : O.none()
+        return [...annotationsIn(imports)(callee.expression), ...O.toArray(record)]
       }
       const head = importedName(imports)(callee)
-      if (O.exists(head, fromDomainKit)) return O.toArray(O.map(lastRecord(node), writtenIn))
+      if (O.exists(head, fromDomainKit)) return O.toArray(argumentAnnotation(domainKitAnnotationPlace)(node))
       if (O.isNone(head)) return annotationsIn(imports)(callee.expression)
       return A.empty<Written>()
     }
     if (ts.isCallExpression(callee)) {
       // A curried maker: `S.Opaque<X>()(schema)` wraps a schema, `S.Class<X>("X")(fields, record)` takes its record
-      // after the fields.
+      // after the fields; the curried makers of other modules take no annotation.
       const maker = chainHead(imports)(callee)
-      if (O.exists(maker, (head) => head.name === "Opaque")) {
+      if (O.exists(maker, (head) => isModule("effect/Schema")(head) && head.name === "Opaque")) {
         return O.match(A.head(node.arguments), { onNone: () => A.empty<Written>(), onSome: annotationsIn(imports) })
       }
+      const place = O.flatMap(maker, (head) =>
+        O.map(
+          A.findFirst(classAnnotationPlaces, ([module, name]) => module === head.module && name === head.name),
+          ([, , position]) => position
+        )
+      )
       const named = O.flatMap(A.head(callee.arguments), literalText)
-      return node.arguments.length > 1
-        ? O.toArray(
-            O.map(lastRecord(node), (record) => {
-              const written = writtenIn(record)
-              return O.isSome(written.identifier) ? written : { ...written, identifier: named }
-            })
-          )
-        : A.empty<Written>()
+      return O.toArray(
+        O.map(
+          O.flatMap(place, (position) => argumentAnnotation(position)(node)),
+          (written) => (O.isSome(written.identifier) ? written : { ...written, identifier: named })
+        )
+      )
     }
     return A.empty<Written>()
   }
+
+const writesAny = (written: Written): boolean =>
+  O.isSome(written.identifier) ||
+  O.isSome(written.title) ||
+  O.isSome(written.description) ||
+  O.isSome(written.examples) ||
+  O.isSome(written.default) ||
+  O.isSome(written.about)
 
 /**
  * The annotation of a schema or a block, read from the expression that makes it: the `const`'s value, or the class's
@@ -626,8 +666,8 @@ export const annotationsOf =
           )
         : O.none()
     const records = O.match(maker, { onNone: () => A.empty<Written>(), onSome: annotationsIn(imports) })
-    if (A.isReadonlyArrayEmpty(records)) return O.none()
     const written = A.reduce(records, nothingWritten, over)
+    if (!writesAny(written)) return O.none()
     return O.some({
       identifier: O.getOrNull(written.identifier),
       title: O.getOrNull(written.title),

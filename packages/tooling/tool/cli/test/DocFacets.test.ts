@@ -37,12 +37,21 @@ export interface Schema<T> {
   readonly Type: T
   pipe<B>(...steps: ReadonlyArray<(self: any) => any>): B & this
   annotate(annotations: Annotations): this
+  annotate(key: string, value: unknown): this
 }
 export declare const String: Schema<string>
 export declare const Struct: <F>(fields: F) => Schema<{ readonly [K in keyof F]: unknown }>
 export declare const annotate: (annotations: Annotations) => <A>(self: A) => A
 export declare const annotateKey: (annotations: Annotations) => <A>(self: A) => A
 export declare const Opaque: <Self>() => <A extends Schema<unknown>>(schema: A) => A & (new () => object)
+export declare const Class: <Self>(identifier: string) => (fields: object, annotations?: Annotations) => new () => object
+export declare const TaggedError: <Self>(
+  identifier?: string
+) => (tag: string, fields: object, annotations?: Annotations) => new () => object
+`
+
+const fakeModel = `
+export declare const Class: <Self>(identifier: string) => (fields: object, annotations?: object) => new () => object
 `
 
 const fakeFunction = `
@@ -62,7 +71,11 @@ export declare const Service: <Self, Shape>() => (key: string) => new () => { re
 
 const fakeDomain = `
 export declare const Event: (name: string, fields: object, annotations: { readonly description: string }) => new () => object
-export declare const Rejection: (name: string, annotations: { readonly description: string }) => new () => object
+export declare const Rejection: (
+  name: string,
+  fields?: object,
+  annotations?: { readonly description: string }
+) => new () => object
 `
 
 const terms = `/**
@@ -109,6 +122,7 @@ import * as Context from "effect/Context"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
+import * as Model from "effect/schema/Model"
 
 import { aboutClass } from "./Terms.ts"
 
@@ -116,8 +130,15 @@ const $I = {
   annoteSchema:
     (name: string, annotations: S.Annotations) =>
     <A>(self: A): A =>
-      self
+      self,
+  annote: (name: string, annotations: S.Annotations): S.Annotations => ({ identifier: name, ...annotations }),
+  annoteError: (name: string, annotations: S.Annotations): S.Annotations => ({ identifier: name, ...annotations })
 }
+
+const tool =
+  <A>() =>
+  (name: string, options: object): A | string =>
+    name
 
 type Rule = () => boolean
 
@@ -164,7 +185,42 @@ export class Added extends Domain.Event("Added", { name: S.String }, { descripti
 /**
  * An item was refused.
  */
-export class Refused extends Domain.Rejection("Refused", { description: "The item was refused" }) {}
+export class Refused extends Domain.Rejection("Refused", {}, { description: "The item was refused" }) {}
+
+/**
+ * An item was refused, its fields named as annotations are.
+ */
+export class Unsaid extends Domain.Rejection("Unsaid", { description: S.String }) {}
+
+/**
+ * An item was lost.
+ */
+export class Lost extends S.TaggedError<Lost>()("Lost", { id: S.String }, $I.annoteError("Lost", { description: "An item was lost" })) {}
+
+/**
+ * A shelf, its fields named as annotations are.
+ */
+export class Shelf extends S.Class<Shelf>("Shelf")({ default: S.String }, $I.annote("Shelf", { title: "A shelf" })) {}
+
+/**
+ * A stored row, its annotation in the record a model class takes after its fields.
+ */
+export class Row extends Model.Class<Row>("Row")({ id: S.String }, { description: "A stored row", ...aboutClass("inv:Row") }) {}
+
+/**
+ * A fault with fields and no annotation.
+ */
+export class Plain extends S.TaggedError<Plain>()("Plain", { default: S.String, description: S.String }) {}
+
+/**
+ * A string given one keyed annotation.
+ */
+export const Keyed = S.String.annotate("parse", { default: "all", description: "Options, not an annotation" })
+
+/**
+ * A function made by a curried maker that takes options.
+ */
+export const asked = tool<number>()("asked", { default: true, description: "Options, not an annotation" })
 
 /**
  * The store, its tag written wrong.
@@ -256,6 +312,7 @@ const tree = {
   }),
   "packages/fixture/stand-in/effect/Schema.ts": fakeSchema,
   "packages/fixture/stand-in/effect/Function.ts": fakeFunction,
+  "packages/fixture/stand-in/effect/schema/Model.ts": fakeModel,
   "packages/fixture/stand-in/effect/Layer.ts": fakeLayer,
   "packages/fixture/stand-in/effect/Context.ts": fakeContext,
   "packages/fixture/stand-in/domain.ts": fakeDomain,
@@ -457,6 +514,48 @@ describe("docs model, the repository's additions", () => {
         about: null
       })
       expect(api("Refused").annotations?.description).toBe("The item was refused")
+    })
+  )
+
+  it.effect(
+    "reads a schema class's annotation written as a composer's call",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const model = yield* extracted
+      const api = named(model)
+      expect(api("Lost").annotations).toEqual({
+        identifier: "Lost",
+        title: null,
+        description: "An item was lost",
+        examples: [],
+        default: null,
+        about: null
+      })
+      expect([api("Shelf").annotations?.identifier, api("Shelf").annotations?.title]).toEqual(["Shelf", "A shelf"])
+      expect(api("Shelf").annotations?.default).toBeNull()
+      expect(api("Row").annotations).toEqual({
+        identifier: "Row",
+        title: null,
+        description: "A stored row",
+        examples: [],
+        default: null,
+        about: api("Row").annotations?.about ?? null
+      })
+      expect([api("Row").annotations?.about?.via, api("Row").annotations?.about?.term]).toEqual(["class", "inv:Row"])
+    })
+  )
+
+  it.effect(
+    "reads no annotation from a record that is not one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const model = yield* extracted
+      const api = named(model)
+      // A class's fields, a block's fields, a keyed annotation and a curried maker's options are not annotations.
+      expect(A.map(["Plain", "Unsaid", "Keyed", "asked"], (name) => [name, api(name).annotations])).toEqual([
+        ["Plain", null],
+        ["Unsaid", null],
+        ["Keyed", null],
+        ["asked", null]
+      ])
       expect(api("nameOf").annotations).toBeNull()
       expect(api("addTo").annotations).toBeNull()
     })
