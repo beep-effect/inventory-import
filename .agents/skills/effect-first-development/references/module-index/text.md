@@ -1,6 +1,6 @@
 # Effect module index: text, formats & encoding
 
-Generated from effect 4.1.7 by `bun run beep effect-idioms index --write`. Do not edit by hand.
+Generated from effect 4.2.0 by `bun run beep effect-idioms index --write`. Do not edit by hand.
 
 | Module | Summary | Repo home |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ Generated from effect 4.1.7 by `bun run beep effect-idioms index --write`. Do no
 | `effect/encoding/Tar` | Encodes and decodes tar archives as streams in Effect channels. |  |
 | `effect/encoding/Toml` | Parses TOML configuration files. |  |
 | `effect/encoding/Xml` | Decodes and encodes XML 1.0 documents as streams of events in Effect channels. |  |
-| `effect/encoding/Yaml` | Parses YAML configuration files. |  |
+| `effect/encoding/Yaml` | Parses and prints YAML configuration files. |  |
 | `effect/encoding/Zip` | Encodes and decodes zip archives as streams in Effect channels. |  |
 | `effect/http/Mime` | Standard MIME type lookup. |  |
 | `effect/http/Template` | Builds HTTP response text from template literals. |  |

@@ -1,7 +1,7 @@
 # @beep/schema (vendored subset)
 
 The part of beep-effect's `@beep/schema` that inventory-import's format packages use, copied from beep-effect commit
-`c10795d399a9` (`packages/foundation/modeling/schema`). beep-effect publishes none of its kit packages, so the subset lives
+`27cb31276e38` (`packages/foundation/modeling/schema`). beep-effect publishes none of its kit packages, so the subset lives
 here under the same name and the same export subpaths, and is replaced by the published package when one exists.
 
 - **Do not edit** `src/` or the copied tests. Change the code in beep-effect and run
@@ -16,5 +16,7 @@ here under the same name and the same export subpaths, and is replaced by the pu
 - `src/Wire.schema.ts`, exported as `@beep/schema/Wire`, is not copied: it is inventory-import's own file,
   listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
 - `test/Wire.openapi.test.ts`, is not copied: it is inventory-import's own file,
+  listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
+- `test/Wire.test.ts`, is not copied: it is inventory-import's own file,
   listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
 - Licensed under MIT, as the package's own LICENSE file in beep-effect says (`LICENSE`, copied unchanged).

@@ -6,7 +6,7 @@
  *
  * - `ci ledger-base` (ci.yml, `rest`): the base the bans' ledgers are compared with on a push.
  * - `ci tested-main` (ci.yml, `rest`): on a pull request, the `main` the run merged the head with, for the merge gate.
- * - `ci shared-cache` (ci.yml, four jobs): turbo's shared cache for the job, or a sentence when there is none.
+ * - `ci shared-cache` (ci.yml, five jobs): turbo's shared cache for the job, or a sentence when there is none.
  * - `ci robot-pin` (ci.yml, `reason`): the reasoner's pin, for the steps that set up Java and keep the jar.
  * - `ci main-head <commit>` (deploy.yml, `staging`) and `ci release-head <branch> <tag> <commit>` (`production`):
  *   deploy only while the commit CI checked is still the head.
@@ -64,7 +64,7 @@ export const ciSharedCacheCommand = Command.make("shared-cache", {}, () => share
     CommandsRow.make({
       table: "root",
       command: "`bun run beep ci shared-cache`",
-      does: "`ci.yml`, four jobs: turbo's shared cache from `API`, `TEAM`, `TOKEN` and `MODE`, written as `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` for the job's later steps, or the sentence that turbo keeps its local cache when one is empty"
+      does: "`ci.yml`, five jobs (`rest`, `laws`, `web`, `slow`, `model`): turbo's shared cache from `API`, `TEAM`, `TOKEN` and `MODE`, written as `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` for the job's later steps, or the sentence that turbo keeps its local cache when one is empty"
     })
   ])
 )

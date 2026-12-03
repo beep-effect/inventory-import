@@ -1,4 +1,4 @@
 {
-  "packages/access/web/test/Schemas.property.test.ts": 4,
-  "packages/access/web/test/Session.storedKeys.test.ts": 1
+  "packages/access/web/test/Session/Schemas.property.test.ts": 4,
+  "packages/access/web/test/Session/Session.storedKeys.test.ts": 1
 }

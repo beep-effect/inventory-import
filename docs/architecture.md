@@ -289,7 +289,7 @@ sign-in secret into `.dev.vars` the first time).
   it, and the audit trail of uploads, imports, take-backs and changes of role. A confirm or take-back that failed on our
   side is there too, as "Import failed, nothing was written" or "Take-back failed, nothing was changed", with the file's
   name, who tried and the reference (`ImportStore.failed`, written after the failed write: `docs/standards/errors.md`).
-- **People** (`@inventory/access-web/People`): who is in the organization; an admin adds a person by the email they
+- **People** (`@inventory/access-web/People/PeoplePage.screen`): who is in the organization; an admin adds a person by the email they
   signed up with, changes a role or removes someone, and the organization always keeps an admin.
 - **One model service** (`@beep/openrouter`, set up by the app in `src/server/Model.layer.ts` and asked through `@inventory/catalog-host/Model`) with **one daily allowance** (the usage context's `ModelAllowanceGateway`, 40 calls a
   day per organization, taken before each call): every model feature draws on it, and when it is used up the feature
@@ -596,9 +596,12 @@ in a domain or a contract a key that names one file (`"./ItemStore": "./src/Item
 of a kind the registry does not open to that layer. It resolves each import of a context's package, by the key as
 written or by the pattern, to its file, and the file's ending is its kind: a port, a handler, an in-memory twin, a
 policy or a saga is never loaded by a screen. A slice's web package may open screen, component, atoms, runtime,
-rules, data and state the same way (`exportedBy`), each only once the app reads a file of it; `packages/catalog/web`
+rules, data and state the same way (`exportedBy`), and value and browser since step 11 of goals/ui-grammar, each only
+once the app reads a file of it; `packages/catalog/web`
 opens one so far, `"./*.component": "./src/*.component.tsx"`, read as
-`@inventory/catalog-web/Notices/KeptNotices.component`, and keeps a key for each of its other exported files.
+`@inventory/catalog-web/Notices/KeptNotices.component`, and keeps a key for each of its other exported files;
+`packages/access/web` opens seven, screen, component, atoms, runtime, data, value and browser, and since step 11 names
+no file by an exact key and holds no ledger of the law.
 `bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a
 domain's; the exact keys the UI packages keep today (`@inventory/catalog-web/Imports`) are each
 package's `ledgers/pattern-keys.json`, which shrinks package by package (`goals/ui-grammar`, steps 8 to 13). A host, a

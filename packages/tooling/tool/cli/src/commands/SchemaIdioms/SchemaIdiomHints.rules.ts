@@ -342,7 +342,7 @@ const declaredConsts = (statement: Statement): ReadonlyArray<ConstDefinition> =>
   })
 }
 
-const propertyName = (property: ObjectProperty): O.Option<string> =>
+const propertyName = (property: Pick<ObjectProperty, "key">): O.Option<string> =>
   Match.type<ObjectProperty["key"]>().pipe(
     Match.when({ type: "Identifier" }, (key) => O.some(key.name)),
     Match.when({ type: "Literal", value: P.isString }, (key) => O.some(key.value)),

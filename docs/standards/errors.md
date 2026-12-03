@@ -143,7 +143,7 @@ can do about it.
   cause".
 - **A stale page says so before it reloads** (Benjamin, 2026-11-29): a page opened for one member, once the browser's
   session is somebody else's or has ended, shows that sentence over the page with a Reload button and stays as it is
-  until the person presses it (`stalePage` and `reloadStalePage` in `@inventory/access-web/Session`, drawn by
+  until the person presses it (`stalePage` and `reloadStalePage` in `@inventory/access-web/Session/Session.atoms`, drawn by
   `StalePage` in the app's frame). Until then it asks and writes nothing as whoever is signed in now. The person's own
   sign-out, sign-in as another account and switch of organization still go at once. Check:
   `apps/inventory/test/web/session.test.ts`, "says so first, and is left only when the person presses Reload"; change

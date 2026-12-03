@@ -126,7 +126,8 @@ jobs:
   # nothing a document can fail is left out (the format check, the documents' own check, the key scan, the private
   # paths and the rest read them). Most laws read every code file on one core, and in `rest` they took a third of its
   # task time two at a time (goals/ci-speed, step 12); here turbo starts ten at once and the four cores stay busy.
-  # No shared cache yet: the laws with a ledger are never replayed, and the rest take seconds (goals/ci-cache).
+  # The shared cache as `rest` has it (goals/ci-cache, step 5): `rest` ran these laws before, so without it a
+  # documents-only pull request would replay nothing here. The laws with a ledger are never replayed; the rest are.
   laws:
     name: The root laws
     runs-on: ubuntu-latest
@@ -136,6 +137,10 @@ jobs:
     permissions:
       contents: read
       actions: read
+    # A push to main writes the shared cache, through the environment that alone holds the write token and that only
+    # main may use; every other run only reads it. Named only once the repository's stack wrote the cache's settings,
+    # so no run makes the environment before the stack does (packages/infra/src/TurboCache.rules.ts).
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
     steps:
       # The bans' ledgers may only fall, compared with where this commit left main (their merge base): the whole
       # history is fetched so git can find it (packages/tooling/tool/cli/ledgers).
@@ -168,6 +173,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
         run: bun run beep ci ledger-base
+      # The shared turbo cache, as in `rest` above: a push to main reads and writes, a pull request and a release branch
+      # only read, and a fork's run, or any run before the repository's stack wrote the settings, keeps turbo's local
+      # cache.
+      - name: The shared cache
+        env:
+          API: ${{ vars.TURBO_CACHE_API }}
+          TEAM: ${{ vars.TURBO_CACHE_TEAM }}
+          TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
+          MODE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
+        run: bun run beep ci shared-cache
       # A push to main runs every law again with `--force`, as `rest` does its tasks.
       - name: The root laws
         run: bun run beep check laws -- ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
@@ -302,11 +317,14 @@ jobs:
           TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
           MODE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
+      # Two test workers, not one: the app's slow files ran one after another, 602 s of tests in a 676 s task with
+      # three of the four cores idle once the CLI's slow tests ended (run 47050687871). Two tasks with two workers
+      # each is the four cores (goals/ci-speed, step 15).
       - name: The slow tests and the live one
         if: ${{ steps.profile.outputs.run != 'false' }}
         run: bunx turbo run test:slow test:live --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
         env:
-          VITEST_MAX_WORKERS: 1
+          VITEST_MAX_WORKERS: 2
       # The data grid's typing, in a real browser: what is typed on a cell is what is stored. The runner image has
       # Chrome at this path (CHROME_BIN in actions/runner-images; the runs are on Ubuntu 26.04, whose image lists
       # Google Chrome as 24.04's does). The browser says its version first,

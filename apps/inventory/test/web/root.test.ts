@@ -37,7 +37,7 @@ describe("the page's registry", () => {
         [
           Effect.promise(() => import("../../src/web/Root.component.tsx")),
           Effect.promise(() => import("@inventory/client/Member.atoms")),
-          Effect.promise(() => import("@inventory/access-web/Session"))
+          Effect.promise(() => import("@inventory/access-web/Session/Session.atoms"))
         ],
         { concurrency: "unbounded" }
       )

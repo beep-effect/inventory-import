@@ -25,15 +25,16 @@ import * as React from "react"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import {
-  SessionView,
   refreshSession,
   reloadStalePage,
   session,
   sessionView,
-  signOut,
   stalePage
-} from "@inventory/access-web/Session"
-import { CreateOrganization, SignIn } from "@inventory/access-web/SignIn"
+} from "@inventory/access-web/Session/Session.atoms"
+import { sessionEnded, signInWithPassword, signOut, signedOutHere } from "@inventory/access-web/Session/Session.browser"
+import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
+import { CreateOrganization } from "@inventory/access-web/SignIn/CreateOrganization.screen"
+import { SignIn } from "@inventory/access-web/SignIn/SignIn.screen"
 import { memberKey } from "@inventory/client/Member.atoms"
 import { sayError } from "@inventory/client/SayError.rules"
 import { reloadAction } from "@inventory/client/Toast.browser"
@@ -43,9 +44,9 @@ import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/al
 import { Button } from "@inventory/ui/components/button"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
-import { sessionEnded, signInWithPassword, signedOutHere } from "@/lib/Actor.atoms"
-
 import { AppShell } from "./AppShell.component.tsx"
+
+import "@/lib/Actor.atoms"
 
 /** The sign-in card's place, in grey, while the session answer is on its way to a browser that was signed in. */
 const Waiting = () => <Skeleton className="mx-auto h-80 w-full max-w-sm" aria-label="Loading who you are" />

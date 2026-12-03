@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -19,6 +20,7 @@ import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import type { FileMoved } from "@inventory/client/File.browser"
 import { sayError } from "@inventory/client/SayError.rules"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 // Reads real files from test/fixtures/spreadsheet (generated outside the repo; invented fabrication-shop stock) and
 // public/samples through the same entry point the browser uses. Each case is listed in docs/patterns.md section 7.
@@ -661,5 +663,25 @@ it.effect(
         expect(calls).toBe(1)
       }
     }
+  })
+)
+
+it.effect(
+  "a size no browser gives, on a file that is not empty, is a defect named at its place and reads nothing",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
+    const file = textFile("SKU,Name\nB1,Bolt\n", "stock.csv")
+    const read = file.arrayBuffer.bind(file)
+    let calls = 0
+    Object.defineProperty(file, "size", { value: Number.NaN })
+    file.arrayBuffer = () => {
+      calls += 1
+      return read()
+    }
+    const cause = yield* readSpreadsheet({ file, sheet: O.none(), onProgress: () => {} }).pipe(
+      Effect.sandbox,
+      Effect.flip
+    )
+    assertSuccess(Cause.findDefect(cause), Invariant.make({ message: "The browser's file name and size did not read" }))
+    expect(calls).toBe(0)
   })
 )

@@ -1,6 +1,6 @@
 # Effect module index: concurrency & coordination
 
-Generated from effect 4.1.7 by `bun run beep effect-idioms index --write`. Do not edit by hand.
+Generated from effect 4.2.0 by `bun run beep effect-idioms index --write`. Do not edit by hand.
 
 | Module | Summary | Repo home |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ Generated from effect 4.1.7 by `bun run beep effect-idioms index --write`. Do no
 | `effect/Queue` | Passes values asynchronously between fibers. |  |
 | `effect/Scheduler` | Controls how runnable Effect fiber tasks are dispatched. |  |
 | `effect/Semaphore` | Limits how many effects can use a shared resource at the same time. |  |
+| `effect/Supervisor` | Observes the lifecycles of fibers: when each one starts, blocks, unblocks and ends, and what a blocked fiber waits on. |  |
 | `effect/SynchronizedRef` | Stores mutable state whose updates run one at a time. |  |
 | `effect/TxDeferred` | Transactional deferred values for coordinating Effect transactions. |  |
 | `effect/TxPubSub` | Broadcasts values to subscribers inside Effect transactions. |  |

@@ -1,4 +1,4 @@
-// Vendored from beep-effect c10795d399a9:packages/foundation/primitive/types/test/TString.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect 27cb31276e38:packages/foundation/primitive/types/test/TString.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { describe, expectTypeOf, it } from "vitest";
 import type { TString } from "@beep/types";
 

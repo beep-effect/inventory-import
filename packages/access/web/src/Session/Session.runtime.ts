@@ -1,0 +1,160 @@
+/**
+ * The session's runtime: what the app tells it once (`configureSession`), the one read of who is signed in
+ * (`askSession`), decoded by a module of its own (./SessionDecode.rules.ts) asked for beside the first request, and what
+ * a settled answer starts. This module is in the sign-in screen's first download, without the API client or contract.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as HttpClientError from "effect/http/HttpClientError"
+
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
+import { SessionState, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
+import { forgetEarly } from "@inventory/client/Early.browser"
+import { request } from "@inventory/client/Http.browser"
+import { navigate } from "@inventory/ui/Route.browser"
+
+import { $AccessWebId } from "../internal/identity.ts"
+import { rememberSignedIn, takeEnded, wasSignedIn } from "./Session.browser.ts"
+
+const $I = $AccessWebId.create("Session")
+
+const loadDecoder = Effect.tryPromise({
+  try: () => import("./SessionDecode.rules.ts"),
+  catch: (cause) => sessionFailure(cause)
+}).pipe(Effect.withSpan("Session.loadDecoder"))
+
+let decoder: O.Option<Fiber.Fiber<typeof import("./SessionDecode.rules.ts"), SessionFailure>> = O.none()
+
+/** Owned by the first session read, after the app installs its runtime and before the request is made. */
+const startDecoder = () => {
+  if (O.isSome(decoder)) return decoder.value
+  const started = pageRuntime().runFork(loadDecoder)
+  decoder = O.some(started)
+  return started
+}
+
+/** What the app tells the session once, before anything is drawn. */
+type SessionSetup = {
+  /** Where the browser asks who is signed in: the session endpoint under the app's API prefix. */
+  readonly sessionPath: string
+  /**
+   * Started the moment a member is known, or likely, to be signed in: the app's first screen (its code and data),
+   * so it is on its way before the session answer is decoded. Safe to call more than once.
+   */
+  readonly onSignedIn: () => void
+}
+
+let setup: SessionSetup = { sessionPath: "/api/v1/identity/session", onSignedIn: () => {} }
+
+/**
+ * Tells the session where it is asked and what to start for a signed-in member. Called once by the app, as its first
+ * module loads. If this browser was signed in last time, the first screen is started at once.
+ */
+export const configureSession = (options: SessionSetup): void => {
+  setup = options
+  // Someone was signed in here last time, so they most likely still are: the app's first screen is asked for now,
+  // beside the session (which index.html preloads), instead of after its answer.
+  if (wasSignedIn()) options.onSignedIn()
+}
+
+/**
+ * The session answer could not be read (not a 200, or not a session). Said as "Something went wrong" with what to
+ * do; a network failure stays the HTTP client's own error, said as "could not be reached".
+ */
+export class SessionUnreadable extends S.TaggedError<SessionUnreadable, { readonly brand: unique symbol }>()(
+  "SessionUnreadable",
+  {},
+  $I.annote("SessionUnreadable", { description: "The session answer could not be read." })
+) {}
+/** `SessionUnreadable` encoded. */
+export declare namespace SessionUnreadable {
+  export interface Encoded {
+    readonly _tag: "SessionUnreadable"
+  }
+}
+
+/** Why the session is not known: the network, or an answer that is not a session. */
+export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable
+
+/** What a rejected step of the session's read means: the network's error as itself, anything else an unreadable answer. */
+const sessionFailure = (cause: unknown): SessionFailure =>
+  HttpClientError.isHttpClientError(cause) ? cause : SessionUnreadable.make({})
+
+/** Reads the native response body under a lock owned by this session read. */
+const readSessionBody = (body: ReadableStream<Uint8Array>): Effect.Effect<string, SessionFailure> =>
+  Effect.acquireUseRelease(
+    Effect.try({ try: () => body.getReader(), catch: sessionFailure }),
+    Effect.fnUntraced(function* (reader): Effect.fn.Return<string, SessionFailure> {
+      const decoder = new TextDecoder()
+      const read = Effect.fnUntraced(function* (text: string): Effect.fn.Return<string, SessionFailure> {
+        const { done, value } = yield* Effect.tryPromise({ try: () => reader.read(), catch: sessionFailure })
+        if (done) return text + decoder.decode()
+        const chunk = yield* Effect.try({
+          try: () => decoder.decode(value, { stream: true }),
+          catch: sessionFailure
+        })
+        return yield* read(text + chunk)
+      })
+      return yield* read("")
+    }),
+    (reader, exit) => {
+      const release = Effect.sync(() => reader.releaseLock())
+      return Exit.hasInterrupts(exit)
+        ? Effect.tryPromise({ try: () => reader.cancel(), catch: sessionFailure }).pipe(
+            // Start cancellation under the lock, then release it while the source finishes cleanup.
+            Effect.forkScoped({ startImmediately: true }),
+            Effect.ensuring(release),
+            Effect.flatMap(Fiber.join),
+            Effect.ignore({ log: "Debug", message: "The interrupted session response body could not be cancelled" }),
+            Effect.scoped
+          )
+        : release
+    }
+  )
+
+/**
+ * One GET of the session, decoded; remembers whether someone is signed in. Outside this file, for `Session.atoms.ts`
+ * only.
+ */
+// index.html preloads this address, so the answer is usually on its way before this code runs.
+export const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.suspend(() => {
+  const reader = startDecoder()
+  return request(setup.sessionPath, { credentials: "same-origin" }).pipe(
+    Effect.flatMap((response) => {
+      if (response.ok) {
+        return O.match(O.fromNullOr(response.body), { onNone: () => Effect.succeed(""), onSome: readSessionBody })
+      }
+      const cancel = O.match(O.fromNullOr(response.body), {
+        onNone: () => Effect.void,
+        onSome: (body) =>
+          Effect.tryPromise({ try: () => body.cancel(), catch: sessionFailure }).pipe(
+            Effect.ignore({ log: "Debug", message: "The unreadable session response body could not be cancelled" })
+          )
+      })
+      return cancel.pipe(Effect.andThen(Effect.fail(SessionUnreadable.make({}))))
+    }),
+    Effect.flatMap((text) =>
+      Effect.flatMap(Fiber.join(reader), ({ decodeSession }) => Effect.mapError(decodeSession(text), sessionFailure))
+    ),
+    Effect.tap((answer) => Effect.sync(() => rememberSignedIn(!SessionState.guards["signed-out"](answer))))
+  )
+})
+
+/**
+ * The answer is this page's: starts or drops the first screen, and takes the person back to where their session ended.
+ * Outside this file, for `Session.atoms.ts` only.
+ */
+export const settled = (answer: SessionState): void => {
+  // Not signed in: whatever the hint asked for was asked for the wrong person, and no screen may take it.
+  if (!SessionState.guards.ready(answer)) return forgetEarly()
+  O.map(takeEnded(actorOfSession(answer)), (at) => navigate(at, { replace: true }))
+  // Signed in: the workspace's code and the first screen's data, if the hint did not start them.
+  setup.onSignedIn()
+}
