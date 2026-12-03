@@ -424,13 +424,18 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         and write a CSV and an Excel workbook as Effect Schema codecs, and beep-effect's kit, vendored:
                         @beep/types (primitive/), @beep/identity, @beep/schema and @beep/utils (modeling/). Also this repository's own
                         @beep/vocabulary (modeling/vocabulary): the model a vocabulary is written in, its coherence
-                        rules and the makers of the typed helpers; it knows no term of the ERP. And @beep/observability
+                        rules and the makers of the typed helpers; it knows no term of the ERP. And
+                        @beep/agent-record-model (modeling/agent-record-model): the coding-agent record's five layers
+                        (Evidence, Witness, Claim, Outcome, Link) as schemas and its four ports, with no Node code, so
+                        the ingest Worker and the CLI share it. And @beep/observability
                         (primitive/observability): the registry of span attribute keys and metric labels, the three
                         span helpers, and the logging and reporting layer both Workers install. And @beep/cli-help
                         (primitive/cli-help): the help of a CLI as data (`HelpTree`), read from an effect/cli command
                         through effect's `CommandSpec`, the unlisted `help-tree` command that prints it, and the
                         examples bound to a CLI's door; `beep docs check` reads the app's and the ontology's help
-                        through it. `@beep/unsafe-assert` (typing/) holds
+                        through it. And @beep/locale (primitive/locale): the language tags, the Formatters a reader's
+                        full tag builds, typed MessageFormat 2 catalogs, the ReaderLocale, FileLocale and Words
+                        services and the en-XA pseudo-locale. `@beep/unsafe-assert` (typing/) holds
                         the sole explicit compiler claim for approved library typing gaps; `@beep/test-throw`
                         (testing/) the sole `throw`, for a test double that fails as the platform does. And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an

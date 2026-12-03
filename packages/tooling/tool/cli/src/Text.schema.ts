@@ -556,6 +556,8 @@ const fieldsOf = (text: string): Readonly<Record<string, string>> => {
   const lines = Str.split("\n")(text)
   if (!O.exists(A.head(lines), (line) => Str.trim(line) === "---")) return {}
   const block = A.takeWhile(A.drop(lines, 1), (line) => Str.trim(line) !== "---")
+  // A block never closed by `---` is no frontmatter, so no line of the body is read as a field.
+  if (!O.exists(A.get(lines, block.length + 1), (line) => Str.trim(line) === "---")) return {}
   const pairs = A.filterMap(block, (line) =>
     pipe(
       Str.match(/^([A-Za-z_][\w-]*):(.*)$/)(line),
@@ -571,8 +573,8 @@ const fieldsOf = (text: string): Readonly<Record<string, string>> => {
 
 /**
  * The frontmatter of a Markdown file, as the decisions and the documents write it: a block between two `---` lines
- * at the top, one `name: value` a line, a value maybe in quotes. A text with no block has no fields. Encoded, the
- * block alone, each value in quotes: the body is not the schema's.
+ * at the top, one `name: value` a line, a value maybe in quotes. A text with no block, or one never closed, has no
+ * fields. Encoded, the block alone, each value in quotes: the body is not the schema's.
  *
  * @category schemas
  */

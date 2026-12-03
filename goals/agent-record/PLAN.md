@@ -13,7 +13,7 @@ from: explorations/agent-metrics
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | Benjamin's first: the package layout and family. Then the five layers as Effect Schemas and the ports (a source reader, a redactor, a store of evidence, a reader of tables), no implementation; ATIF 1.8 and beep-effect's coverage shapes read first | nothing | todo |
+| 1 | Benjamin's first: the package layout and family. Then the five layers as Effect Schemas and the ports (a source reader, a redactor, a store of evidence, a reader of tables), no implementation; ATIF 1.8 and beep-effect's coverage shapes read first | nothing | done |
 | 2 | Claude Code capture: `bun run beep agents capture` reads the enrolled repositories' sessions under `~/.claude/projects` by byte offset, sub-agent and workflow files included, into a local outbox, and writes a receipt; nothing leaves the machine | 1 | todo |
 | 3 | Redaction: known secret formats, high-entropy strings and the machine's own secret values replaced by typed placeholders and counted; the canary test session comes out clean on every run | 2 | todo |
 | 4 | The ingest Worker and the R2 bucket in the Alchemy stack: a token for each writer, append only, the sender stamped; `bun run beep agents enroll` and `bun run beep agents send`; deployed only when Benjamin asks | 3 | todo |

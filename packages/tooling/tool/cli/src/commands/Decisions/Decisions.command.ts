@@ -1,6 +1,8 @@
 /**
- * `decisions list [packet...]` and `decisions move`: a decision is one file, `decisions/<date>-<slug>.md`, and the
- * logs that came before are frozen (goals/merge-conflicts, step 1). `docs check` holds both.
+ * `decisions list [packet...]`, `decisions move` and `decisions supersede [file...]`: a decision is one file,
+ * `decisions/<date>-<slug>.md`, and the logs that came before are frozen (goals/merge-conflicts, step 1); a decision is
+ * frozen once answered, and a new one that supersedes it is answered on the old file by the command. `docs check`
+ * holds all of it.
  *
  * @packageDocumentation
  */
@@ -16,6 +18,7 @@ import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { PacketFolder } from "./Decisions.schema.ts"
 import { listDecisions, moveDecisions, moveSentence } from "./Decisions.task.ts"
+import { supersedeDecisions, supersedeSentence } from "./Supersede.task.ts"
 
 /** `decisions list`. */
 export const decisionsListCommand = Command.make(
@@ -56,9 +59,37 @@ export const decisionsMoveCommand = Command.make(
   example({ does: "Moves the entries this branch added to a frozen log into decision files, and puts the log back" })
 )
 
+/** `decisions supersede`. */
+export const decisionsSupersedeCommand = Command.make(
+  "supersede",
+  {
+    files: Argument.String("file").pipe(
+      Argument.withDescription(
+        "A new decision whose supersedes: names the decisions it replaces, as a path from the root, with or without .md; every decision when none is named"
+      ),
+      Argument.variadic()
+    )
+  },
+  (args) => Effect.flatMap(supersedeDecisions(args.files), emit(supersedeSentence))
+).pipe(
+  Command.withShortDescription(
+    "Mark each decision a new decision's supersedes: names: superseded_by: names the new one, and state: superseded when the whole is replaced"
+  ),
+  Command.withDescription(
+    "Writes the other end of a new decision's `supersedes:` (goals/decisions-frozen, step 1): for each decision it names, whole (`<path without .md>`) or one part (`<path without .md>#<the part, in your words>`), adds `superseded_by:` with the new decision and the part to the old file, and sets the old file's `state: superseded` only when the whole of it is replaced; one replaced in part stays `answered` (explorations/knowledge-format/decisions/2026-12-03-a-superseded-decisions-state.md). Every other byte of the old file is kept, so the freeze lets the mark through. With no file named it marks every decision a `supersedes:` names; run again it writes nothing. An entry that names no decision file is said and nothing is written. Never write `superseded_by:` by hand: `bun run beep docs check` holds the pair equal both ways."
+  ),
+  examples([
+    {
+      words: "explorations/merge-conflicts/decisions/2026-12-04-a-new-answer.md",
+      does: "Marks each decision this new one supersedes, whole or a part"
+    },
+    { does: "Marks every decision any decision's supersedes: names and that is not marked yet" }
+  ])
+)
+
 /** The `decisions` group. */
 export const decisionsCommand = Command.make("decisions").pipe(
   Command.withDescription("Decisions as one file each, and the logs frozen before them"),
   example({ words: "--help", does: "Lists the decisions commands" }),
-  Command.withSubcommands(A.make(decisionsListCommand, decisionsMoveCommand))
+  Command.withSubcommands(A.make(decisionsListCommand, decisionsMoveCommand, decisionsSupersedeCommand))
 )

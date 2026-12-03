@@ -372,7 +372,7 @@ describe("deps update", () => {
         "README.md"
       ])
       const failed =
-        "err: deps:update FAIL  bun install did not finish, so the 4 files written (the package.json files, what version-sync brought along, bun.lock) are put back as they were. node_modules may be half installed: `bun install` puts it back. Fix what bun said, then run `bun run deps:update` again. bun said:\nerror: lockfile had changes\nline two"
+        "err: deps:update FAIL  bun install did not finish, so the 4 files written (the package.json files, what version-sync brought along, bun.lock) are put back as they were. node_modules may be half installed: `bun install` puts it back. Fix what bun said, then run `bun run beep deps update` again. bun said:\nerror: lockfile had changes\nline two"
       expect(result.first.failed).toBe(true)
       expect(A.last(printed(result.first))).toEqual(O.some(failed))
       expect(result.files).toEqual({
@@ -390,9 +390,9 @@ describe("deps update", () => {
   )
 
   it("reads a held group's label as its reason and, after To move, what moves it", () => {
-    expect(heldBecause("Pinned as one set. To move: `bun run alchemy:repin -- main`")).toEqual({
+    expect(heldBecause("Pinned as one set. To move: `bun run beep vendor alchemy repin main`")).toEqual({
       reason: "Pinned as one set.",
-      move: O.some("`bun run alchemy:repin -- main`")
+      move: O.some("`bun run beep vendor alchemy repin main`")
     })
     expect(heldBecause("Patched at install")).toEqual({ reason: "Patched at install", move: O.none() })
   })
@@ -505,7 +505,7 @@ describe("deps update", () => {
         "out:   move   @effect/vitest 4.1.4 -> 4.1.5 (1 package.json)",
         "out:   move   effect 4.1.4 -> 4.1.5 (2 package.json files)",
         "out:   move   vitest ^5.1.0 -> ^5.2.0 (1 package.json)",
-        'err: deps:update STOP  vitest would move to ^5.2.0, and packages/patches/vitest holds patches made for 5.1.0. Nothing was moved: bun would install vitest unpatched. Re-make each patch for the new version or drop it (docs/patches.md, "When a patched dependency moves"), then run `bun run deps:update` again'
+        'err: deps:update STOP  vitest would move to ^5.2.0, and packages/patches/vitest holds patches made for 5.1.0. Nothing was moved: bun would install vitest unpatched. Re-make each patch for the new version or drop it (docs/patches.md, "When a patched dependency moves"), then run `bun run beep deps update` again'
       ])
       expect(result.first.failed).toBe(true)
       expect(result.files["packages/kernel/package.json"]).toBe(manifest("4.1.4", "^5.1.0", {}))
@@ -532,7 +532,7 @@ describe("deps update", () => {
       const result = yield* run(unfinished, registry(newest, {}), "write", ["packages/kernel/package.json"])
       expect(A.last(printed(result.first))).toEqual(
         O.some(
-          "err: deps:update STOP  packages/patches/vitest: its patches do not say which package and version they are for (a header with a field missing or empty, or two that disagree), so a dependency they patch could move and be installed unpatched. Nothing was moved. Run `bun run beep patches check`, finish the headers, then run `bun run deps:update` again"
+          "err: deps:update STOP  packages/patches/vitest: its patches do not say which package and version they are for (a header with a field missing or empty, or two that disagree), so a dependency they patch could move and be installed unpatched. Nothing was moved. Run `bun run beep patches check`, finish the headers, then run `bun run beep deps update` again"
         )
       )
       expect(result.first.failed).toBe(true)

@@ -3,6 +3,8 @@ type: Decision
 title: "every owned workspace has internal/identity.ts, and a law requires it"
 date: 2026-12-03
 state: answered
+supersedes:
+  - "explorations/ideal-architecture/decisions/2026-12-03-identity-ts-is-the-generators-and-no-law-requires-it"
 ---
 
 Raised by Benjamin's request that the composer's use be enforced across the repository

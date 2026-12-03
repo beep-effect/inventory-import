@@ -52,4 +52,4 @@ Telemetry stack running.
 To send the app's traces, metrics and logs there, add this line to .dev.vars and restart \`bun run dev\`:
   OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:${ports.otlp}
 The browser's telemetry goes through the app's own /api/otlp, so nothing else changes.
-Stop the stack with \`bun run telemetry:down\`.`
+Stop the stack with \`bun run beep app telemetry down\`.`
