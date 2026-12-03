@@ -5,6 +5,11 @@ date: 2026-12-03
 state: answered
 ---
 
+Refined the same day by
+[2026-12-03-a-refused-check-dies-as-the-drivers-d1checkrefused.md](2026-12-03-a-refused-check-dies-as-the-drivers-d1checkrefused.md):
+the defect is the driver's own `D1CheckRefused { table, check }`, not an `Invariant`, which `@beep/d1` may not
+import. The rest stands.
+
 Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md). Every write is decoded by its schema first, and a check is never stricter than its schema, so a refusal means the two layers disagree. `@effect/sql-d1` reports every D1 failure as one error; a named check shows its name in the message. He was asked by dialog, with the recommended option
 first, and chose it.
 

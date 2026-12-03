@@ -366,7 +366,7 @@ ledger part, so a base from before the marker is still a base.
   tests and the kit's vendored folders left out; a `.tsx` of no such ending is not read (its ending is
   `laws block-files`'). A screen declares one component, named for its stem (`ItemsPage.screen.tsx` declares
   `ItemsPage`): every other component it declares at its top, exported or not, is refused, a capitalised function that
-  returns text and a constant it draws as JSX (`lazyScreen(…)`, `React.lazy(…)`, an alias) among them, and so is a screen whose
+  returns text and a constant it draws as JSX (`React.lazy(…)`, a factory's result, an alias) among them, and so is a screen whose
   one component is named otherwise or leaves under another name, and one with none. A screen is read at every depth:
   a function component declared inside one of its functions (a declaration, an arrow or function expression bound to a
   capitalised name, `memo`, `forwardRef`, `memo(Inner)` around another component it draws) is a second one too, and its
@@ -375,8 +375,8 @@ ledger part, so a base from before the marker is still a base.
   of the module only, nor a component bound with `let` or `var` (the finder reads `const`), nor a `memo(Inner)` the
   screen does not draw. Every component a component file
   exports, by its declared name and each name it is exported under, is its stem or starts with it (`PageHeader`,
-  `PageHeaderContent`, `PageHeaderSkeleton`); a component it does not export passes, the app's `lazyScreen` constants
-  among them, and nothing declared inside its functions is read. A component's skeleton is `<Component>Skeleton` in
+  `PageHeaderContent`, `PageHeaderSkeleton`); a component it does not export passes, and nothing declared inside its
+  functions is read. A component's skeleton is `<Component>Skeleton` in
   that component's file; a screen's is its own `<Screen>Skeleton.component.tsx` in the screen's module
   (`ReviewStepSkeleton.component.tsx` exports `ReviewStepSkeleton`). A skeleton's sentence gives both homes, unless it
   is named for the screen it sits in. The stem is the file's name before its ending, never its folder (`Notices/KeptNotices.component.tsx`).
@@ -447,7 +447,8 @@ ledger part, so a base from before the marker is still a base.
   class named `...Words` are a table's shape and pass; a schema or a guard named `...Sentence` passes. Not read: a
   local, a parameter, a re-export, a property and a name with the word in its middle (`sourceWordsFor`). Its ledger
   (`ledgers/words.json` in seven packages) held 48 places in 27 files when it landed, `noticeWords` among them by
-  Benjamin's ruling (renamed with catalog-web). Its tests are `packages/tooling/tool/cli/test/Words.test.ts`.
+  Benjamin's ruling (renamed `noticeSentence` with catalog-web, step 12 of goals/ui-grammar). Its tests are
+  `packages/tooling/tool/cli/test/Words.test.ts`.
 
 **Where a file sits and how it is read**, laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in

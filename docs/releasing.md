@@ -213,8 +213,8 @@ which of the two commits is the newer. A CI run that is run again for an older c
 newer commit's, deploys nothing, so staging never goes backwards. The commit need not still be `main`'s head: until
 2026-12-03 it had to be, and on a day when `main` moved every few minutes no run deployed (staging stayed on
 2026-12-02's commit through all of 2026-12-03). Staging now trails `main` by about one CI run. If the newest
-commit's CI fails, staging stays at the last commit that passed. Not verified on GitHub until a run of `main`
-deploys by it.
+commit's CI fails, staging stays at the last commit that passed. Seen on GitHub on 2026-12-03: run 47104712632
+deployed ada1b2da, the commit that brought the guard, when `main` was already at 942b3b18.
 
 Two things it does not mend. GitHub keeps one waiting run for the `deploy-staging` group, so when an older commit's
 run arrives while a newer one's waits, the newer one's is cancelled and the older one deploys nothing: staging

@@ -10,7 +10,6 @@ import * as Command from "effect/cli/Command"
 
 import { example } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
-import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { patchesBuild, patchesBuildSentence } from "./PatchesBuild.task.ts"
 import { patchesCarry, patchesCarrySentence } from "./PatchesCarry.task.ts"
 import { patchesCheck, patchesCheckSentence } from "./PatchesCheck.check.ts"
@@ -21,19 +20,15 @@ import { patchesProve, patchesProveSentence } from "./PatchesProve.task.ts"
 export const patchesCheckCommand = Command.make("check", {}, () =>
   Effect.flatMap(patchesCheck(), emit(patchesCheckSentence))
 ).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "Every patch has its header and its test, is for what bun.lock holds, applies, and is what is installed"
+  ),
+  Command.withDescription(
+    "Every patch to a dependency has its header and a test of its own, is for what bun.lock holds, applies, and is what is installed (`docs/patches.md`)"
   ),
   example({
     does: "Checks every patch's header and test, that it applies to what bun.lock holds, and that it is installed"
-  }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "check",
-      command: "`patches:check`",
-      does: "Every patch to a dependency with its header and a test of its own, for what is installed (`docs/patches.md`)"
-    })
-  ])
+  })
 )
 
 /** `patches build`: writes the file bun reads for each package from the package's patches. */
@@ -48,32 +43,24 @@ export const patchesBuildCommand = Command.make("build", {}, () =>
 export const patchesInstalledCommand = Command.make("installed", {}, () =>
   Effect.flatMap(patchesInstalled(), emit(patchesInstalledSentence))
 ).pipe(
-  Command.withDescription("What is in node_modules holds what every registered patch writes"),
-  example({ does: "Checks that node_modules holds what every registered patch writes" }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "check",
-      command: "`patches:installed`",
-      does: "Every task that runs code waits until what is installed holds the patches (`docs/patches.md`)"
-    })
-  ])
+  Command.withShortDescription("What is in node_modules holds what every registered patch writes"),
+  Command.withDescription(
+    "What is in node_modules holds what every registered patch writes; every task that runs code waits until it does (`docs/patches.md`)"
+  ),
+  example({ does: "Checks that node_modules holds what every registered patch writes" })
 )
 
 /** `patches prove`: each patch's test fails when it is run with that one patch left out. */
 export const patchesProveCommand = Command.make("prove", {}, () =>
   Effect.flatMap(patchesProve(), emit(patchesProveSentence))
 ).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "Each patch's test fails when it is run beside the package with that one patch left out and the others applied"
   ),
-  example({ does: "Checks that each patch's test fails with that one patch left out" }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "check",
-      command: "`patches:prove`",
-      does: "Every patch needed: its test fails with that one patch left out (`docs/patches.md`)"
-    })
-  ])
+  Command.withDescription(
+    "Every patch is needed: each patch's test fails when it is run beside the package with that one patch left out and the others applied (`docs/patches.md`)"
+  ),
+  example({ does: "Checks that each patch's test fails with that one patch left out" })
 )
 
 /** `patches carry`: after a re-pin's new files, carries each kept package's patches to its new file, or stops. */

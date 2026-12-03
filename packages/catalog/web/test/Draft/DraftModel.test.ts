@@ -29,7 +29,7 @@ import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGr
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
-import { catalogModel } from "@inventory/catalog-web/Catalog"
+import { catalogModel } from "@inventory/catalog-web/Catalog.runtime"
 import { retryQueuedReviewAct } from "@inventory/catalog-web/Draft/RetryQueuedReviewAct.rules"
 import { acknowledgeAct, resumeActs, sendNextAct } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
 import {

@@ -1,15 +1,19 @@
 /**
  * The one error a D1 statement fails with: its request could not be encoded, the SQL failed, or its rows did not
- * decode.
+ * decode. And the defects a statement dies with: a batch answered for the wrong number of statements, a write refused
+ * by one of our named checks.
  *
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { CheckName, refusedCheck } from "./D1Check.schema.ts"
 import { $D1Id } from "./internal/identity.ts"
 
 const $I = $D1Id.create("D1Error")
@@ -138,5 +142,134 @@ export declare namespace D1BatchMismatch {
     readonly _tag: "D1BatchMismatch"
     readonly statements: number
     readonly answers: number
+  }
+}
+
+/**
+ * A write D1 refused by one of our named checks (`<table>_<column>_<rule>`, TB-10). Every write is encoded by its
+ * schema first, and a check is never stricter than its schema, so a refusal means the two disagree: right code rules
+ * it out, and the statement dies with this defect, never a failure a caller handles. Its batch wrote nothing. It keeps
+ * the table and the check's name, never a bound value and never the rest of D1's message. An unnamed check, a
+ * `UNIQUE`, `NOT NULL` or `FOREIGN KEY` failure stays a `D1Error` at `execute`.
+ *
+ * @category errors
+ */
+export class D1CheckRefused extends S.TaggedError<D1CheckRefused, { readonly brand: unique symbol }>(
+  $I`D1CheckRefused`
+)(
+  "D1CheckRefused",
+  {
+    table: S.String.pipe(S.annotateKey({ description: "The table whose check refused the write, as stored" })),
+    check: CheckName.pipe(S.annotateKey({ description: "The refused check's name, <table>_<column>_<rule>" }))
+  },
+  $I.annoteError<D1CheckRefused>("D1CheckRefused", {
+    description: "D1 refused a write by one of our named checks"
+  })
+) {
+  /**
+   * What an SQL failure becomes: a death by `D1CheckRefused` when D1's message names one of our checks, otherwise the
+   * `D1Error` at `execute` it always was.
+   */
+  static readonly orExecution = (failure: unknown): Effect.Effect<never, D1Error> =>
+    O.match(refusedCheck(failure), {
+      onNone: () => Effect.fail(D1Error.atExecution(failure)),
+      onSome: (check) => Effect.die(D1CheckRefused.make({ table: check.table, check }))
+    })
+
+  override get message(): string {
+    return `D1 refused a write by the check ${this.check.table}_${this.check.column}_${this.check.rule} on ${this.table}`
+  }
+}
+
+/**
+ * `D1CheckRefused` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace D1CheckRefused {
+  export interface Encoded {
+    readonly _tag: "D1CheckRefused"
+    readonly table: string
+    readonly check: CheckName.Encoded
+  }
+}
+
+/**
+ * How many values D1 binds in one statement at most. Local workerd refuses one more with "too many SQL variables",
+ * as D1 does; a long list goes as `json_each` pieces instead (TB-15).
+ *
+ * @category constants
+ */
+export const D1BoundValuesLimit = 100
+
+/**
+ * A statement built to bind more values than D1 takes in one statement: refused before it is sent, so nothing of its
+ * batch runs. It keeps the two counts, never a value.
+ *
+ * @category errors
+ */
+export class D1TooManyValues extends S.TaggedError<D1TooManyValues, { readonly brand: unique symbol }>(
+  $I`D1TooManyValues`
+)(
+  "D1TooManyValues",
+  {
+    values: S.Natural.pipe(S.annotateKey({ description: "How many values the statement binds" })),
+    limit: S.Natural.pipe(S.annotateKey({ description: "How many values D1 binds in one statement at most" }))
+  },
+  $I.annoteError<D1TooManyValues>("D1TooManyValues", {
+    description: "A statement binds more values than D1 takes in one statement"
+  })
+) {
+  override get message(): string {
+    return `The statement binds ${this.values} values; D1 binds at most ${this.limit} in one statement`
+  }
+}
+
+/**
+ * `D1TooManyValues` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace D1TooManyValues {
+  export interface Encoded {
+    readonly _tag: "D1TooManyValues"
+    readonly values: number
+    readonly limit: number
+  }
+}
+
+/**
+ * A query built with Drizzle for our batch whose answer names a field D1 would not answer under that name: a field
+ * that is not a column, or a column under another key. The bridge hands `Result` the rows as D1 answers them, keyed
+ * by the stored column name and holding the stored value, so such a field would commit the write and then fail to
+ * decode. It is refused before anything is sent. It keeps the key, never a value.
+ *
+ * @category errors
+ */
+export class DrizzleAnswerRefused extends S.TaggedError<DrizzleAnswerRefused, { readonly brand: unique symbol }>(
+  $I`DrizzleAnswerRefused`
+)(
+  "DrizzleAnswerRefused",
+  {
+    field: S.String.pipe(S.annotateKey({ description: "The key of the answered field, as the selection writes it" }))
+  },
+  $I.annoteError<DrizzleAnswerRefused>("DrizzleAnswerRefused", {
+    description: "A Drizzle-built statement answers a field that is not a column under its own stored name"
+  })
+) {
+  override get message(): string {
+    return `The answered field ${this.field} is not a column under its own stored name; Result decodes D1's rows as stored`
+  }
+}
+
+/**
+ * `DrizzleAnswerRefused` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace DrizzleAnswerRefused {
+  export interface Encoded {
+    readonly _tag: "DrizzleAnswerRefused"
+    readonly field: string
   }
 }

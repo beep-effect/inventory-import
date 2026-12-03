@@ -12,7 +12,7 @@ import * as Str from "effect/String"
 
 import * as React from "react"
 
-import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
+import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 import { loadChunk } from "@inventory/client/Chunk.browser"
 import { location } from "@inventory/ui/Route.atoms"
 import { Skeleton } from "@inventory/ui/components/skeleton"
@@ -26,22 +26,20 @@ import { workspace } from "./Preload.browser.ts"
 // sign-in page. Everything a signed-in member sees (the shell's sidebar, the API client and every page) is the
 // workspace's chunk, fetched once someone is signed in (Preload.browser.ts, started by @/lib/actor on a hint or the answer).
 // A workspace whose code did not load (a deploy replaced it) reads "A newer version is out" in its place.
-const Workspace = lazyScreen(loadChunk(workspace).pipe(Effect.map((module) => module.default)))
+const workspaceScreen = loadChunk(workspace).pipe(Effect.map((module) => module.default))
 
 // Development only: the review region's gallery at /gallery/review. In a production build the condition is a
 // constant false, so the page and its made-up data are not in the bundle.
-const ReviewGallery = import.meta.env.DEV
+const reviewGallery = import.meta.env.DEV
   ? loadChunk(() => import("@/pages/ReviewGallery.screen")).pipe(
       Effect.map((module) => module.default),
-      lazyScreen,
       O.some
     )
   : O.none()
 // Development only too: the data grid's typing page at /gallery/grid, which `bun run grid:keys` drives in a browser.
-const GridGallery = import.meta.env.DEV
+const gridGallery = import.meta.env.DEV
   ? loadChunk(() => import("@/pages/GridGallery.screen")).pipe(
       Effect.map((module) => module.default),
-      lazyScreen,
       O.some
     )
   : O.none()
@@ -49,17 +47,17 @@ const GridGallery = import.meta.env.DEV
 /** The app: the sign-in screen for anyone not signed in, the workspace for a member of an organization. */
 export default function App() {
   const { path } = useAtomValue(location)
-  if (O.isSome(ReviewGallery) && Str.startsWith("/gallery/review")(path)) {
+  if (O.isSome(reviewGallery) && Str.startsWith("/gallery/review")(path)) {
     return (
       <React.Suspense fallback={null}>
-        <ReviewGallery.value />
+        <LazyScreen key="/gallery/review" screen={reviewGallery.value} props={{}} />
       </React.Suspense>
     )
   }
-  if (O.isSome(GridGallery) && Str.startsWith("/gallery/grid")(path)) {
+  if (O.isSome(gridGallery) && Str.startsWith("/gallery/grid")(path)) {
     return (
       <React.Suspense fallback={null}>
-        <GridGallery.value />
+        <LazyScreen key="/gallery/grid" screen={gridGallery.value} props={{}} />
       </React.Suspense>
     )
   }
@@ -75,7 +73,7 @@ export default function App() {
             </AppShell>
           }
         >
-          <Workspace />
+          <LazyScreen screen={workspaceScreen} props={{}} />
         </React.Suspense>
       </SignedIn>
     </>
