@@ -34,8 +34,9 @@ Items example, each step of it in `docs/building.md`, "Adding a feature: follow 
 4. Handler: `packages/catalog/domain/src/Item/Items.handler.ts`; the group Layer is built in
    `src/server/App.handlers.ts`.
 
-A field that is stored also needs its column: a new file in `migrations/`, the next number in filename order
-(`0008_item_checks.sql` is the shape), and the statement that writes it in the host package. A test goes in the
+A field that is stored also needs its column: a new folder in `migrations/`, `<UTC time, 14 digits>_<snake_case
+name>/migration.sql`, sorting after the last one (`20261123060612_0008_item_checks` is the shape), never an edit to
+one already there, and the statement that writes it in the host package. A test goes in the
 `test/` folder of the package whose rule it shows.
 
 Do not start from a handler. When the Schemas and the contract are already

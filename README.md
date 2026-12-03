@@ -72,7 +72,7 @@ AI features are optional. To turn them on, copy `apps/inventory/.dev.vars.exampl
 
 The API reference (Scalar) is at http://localhost:1337/api/v1/docs while `bun run dev` runs; the OpenAPI document is
 at `/api/v1/openapi.json` in development and production. Logs: `LOG_LEVEL` and `LOG_FORMAT` in `.dev.vars` (valid
-values in `.dev.vars.example`). After pulling a change to `apps/inventory/migrations/0001_init.sql`, stop `bun run dev`,
+values in `.dev.vars.example`). After pulling a change to `apps/inventory/migrations/20261118191225_0001_init/migration.sql`, stop `bun run dev`,
 delete `.alchemy/state` and `.alchemy/local` at the root, and start it again.
 
 | Command | What it does |

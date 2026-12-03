@@ -39,7 +39,7 @@ export const authSchemaLines = (plan: AuthPlan): ReadonlyArray<string> =>
   plan.missing === 0
     ? [nothingMissing]
     : [
-        `-- Better Auth needs ${plan.missing} change(s). Review, then save as the next migrations/NNNN_*.sql.`,
+        `-- Better Auth needs ${plan.missing} change(s). Review, then save as the next migrations/<timestamp>_<name>/migration.sql.`,
         ...A.map(plan.unsafeChanges, (change) => `-- UNSAFE, write by hand: ${change}`),
         ...A.map(plan.schemaProblems, (problem) => `-- PROBLEM: ${problem}`),
         plan.sql
