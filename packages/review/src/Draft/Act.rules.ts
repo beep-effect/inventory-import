@@ -136,7 +136,7 @@ const swap: {
 })
 
 /** Which way a step of history goes: back (undo) or forward again (redo). */
-const TravelWay = LiteralKit(["undo", "redo"]).pipe(
+const TravelWay = LiteralKit(["Undo", "Redo"]).pipe(
   $I.annoteSchema("TravelWay", { description: "Which way a step of history goes: undo or redo" })
 )
 type TravelWay = typeof TravelWay.Type
@@ -146,17 +146,17 @@ const travel: {
   (way: TravelWay): (state: ReviewState) => Outcome
   (state: ReviewState, way: TravelWay): Outcome
 } = dual(2, (state: ReviewState, way: TravelWay): Outcome => {
-  const from = TravelWay.match(way, { undo: () => state.undo, redo: () => state.redo })
+  const from = TravelWay.match(way, { Undo: () => state.undo, Redo: () => state.redo })
   return O.match(A.last(from), {
     onNone: () => unchanged(state),
     onSome: (step) => {
       const { decisions, mirror } = swap(state.decisions, step)
       return Outcome.Travelled({
         state: TravelWay.match(way, {
-          undo: (): ReviewState => ({ decisions, undo: A.dropRight(state.undo, 1), redo: [...state.redo, mirror] }),
-          redo: (): ReviewState => ({ decisions, undo: [...state.undo, mirror], redo: A.dropRight(state.redo, 1) })
+          Undo: (): ReviewState => ({ decisions, undo: A.dropRight(state.undo, 1), redo: [...state.redo, mirror] }),
+          Redo: (): ReviewState => ({ decisions, undo: [...state.undo, mirror], redo: A.dropRight(state.redo, 1) })
         }),
-        label: `${TravelWay.match(way, { undo: () => "Undone", redo: () => "Redone" })}: ${step.label}`,
+        label: `${TravelWay.match(way, { Undo: () => "Undone", Redo: () => "Redone" })}: ${step.label}`,
         changed: [...HashMap.keys(step.before)],
         focus: step.focus
       })
@@ -185,7 +185,7 @@ const rivalsLeftOut: {
       rivals,
       (rival) =>
         !ReviewDecision.protectsRival(d.decisionOf(rival)) &&
-        O.exists(d.viewOf(rival), (view) => !RowView.isAnyOf(["out", "stored"])(view))
+        O.exists(d.viewOf(rival), (view) => !RowView.isAnyOf(["Out", "Stored"])(view))
     ).length
 )
 
@@ -240,7 +240,7 @@ const decide: {
     MutableHashMap.set(next, rowId, { row: rowId, decision, patch })
   })
   const accept = (view: RowView): void => {
-    if (!RowView.guards.needs(view)) return
+    if (!RowView.guards.Needs(view)) return
     const proposed = Problem.fixOf(view.problem)
     if (O.isNone(proposed)) return
     const fix = proposed.value
@@ -259,7 +259,7 @@ const decide: {
               })
             : ReviewDecision.make({ ...decision, accepted: [...without(decision.accepted, fix.column), fix.column] })
       }),
-      Patch.cases.accept.make({ kind: "accept", column: fix.column, lift: wasApplied })
+      Patch.cases.Accept.make({ kind: "Accept", column: fix.column, lift: wasApplied })
     )
   }
   const label = write({
@@ -305,23 +305,23 @@ const reverting: {
   })
 )
 
-const leaving = (): Patch => Patch.cases.leaveOut.make({ kind: "leaveOut" })
-const keeping = (): Patch => Patch.cases.keep.make({ kind: "keep" })
+const leaving = (): Patch => Patch.cases.LeaveOut.make({ kind: "LeaveOut" })
+const keeping = (): Patch => Patch.cases.Keep.make({ kind: "Keep" })
 
 /** Applies one action. Unknown rows and rows the action does not fit are skipped, never guessed at. */
 export function act(input: ActInput): Outcome {
   const { state } = input
   return Action.match(input.action, {
-    undo: () => travel(state, TravelWay.Enum.undo),
-    redo: () => travel(state, TravelWay.Enum.redo),
-    accept: ({ rowIds }) =>
+    Undo: () => travel(state, TravelWay.Enum.Undo),
+    Redo: () => travel(state, TravelWay.Enum.Redo),
+    Accept: ({ rowIds }) =>
       decide(input, O.none(), (d) => {
         for (const rowId of rowIds) {
           O.map(d.viewOf(rowId), d.accept)
         }
         return `${plural(d.written(), "fix", "fixes")} accepted`
       }),
-    acceptGroup: ({ groupId, except }) =>
+    AcceptGroup: ({ groupId, except }) =>
       decide(input, O.none(), (d) => {
         const group = A.findFirst(
           waitingGroups({ kind: O.none(), views: d.views }),
@@ -334,9 +334,9 @@ export function act(input: ActInput): Outcome {
         }
         return `${plural(d.written(), "fix", "fixes")} accepted`
       }),
-    keep: ({ rowId }) =>
+    Keep: ({ rowId }) =>
       decide(input, O.some(rowId), (d) => {
-        const foundView = O.filter(d.viewOf(rowId), RowView.guards.needs)
+        const foundView = O.filter(d.viewOf(rowId), RowView.guards.Needs)
         if (O.isNone(foundView)) return ""
         const view = foundView.value
         const rivals = view.problem.rivals
@@ -353,7 +353,7 @@ export function act(input: ActInput): Outcome {
         const left = rivalsLeftOut(rivals.value, d)
         return left === 0 ? "Row kept" : `Row kept, ${plural(left, "other row", "other rows")} left out`
       }),
-    chooseGroup: ({ groupId, value, except }) =>
+    ChooseGroup: ({ groupId, value, except }) =>
       decide(input, O.none(), (d) => {
         const foundGroup = A.findFirst(
           waitingGroups({ kind: O.none(), views: d.views }),
@@ -379,13 +379,13 @@ export function act(input: ActInput): Outcome {
                 onSome: (decision) =>
                   ReviewDecision.make({ ...decision, edits: { ...decision.edits, [column]: value } })
               }),
-              Patch.cases.edit.make({ kind: "edit", column, value })
+              Patch.cases.Edit.make({ kind: "Edit", column, value })
             )
           }
         }
         return `${plural(d.written(), "row", "rows")} set to ${labelValue(value)}`
       }),
-    leaveOut: ({ rowIds }) =>
+    LeaveOut: ({ rowIds }) =>
       decide(input, O.none(), (d) => {
         for (const rowId of rowIds) {
           const foundView = d.viewOf(rowId)
@@ -393,26 +393,26 @@ export function act(input: ActInput): Outcome {
           const view = foundView.value
           // A row already in the system, or one nothing here can fix, is not imported whatever the person does:
           // there is nothing to leave out.
-          if (RowView.isAnyOf(["out", "stored", "cannot"])(view)) continue
+          if (RowView.isAnyOf(["Out", "Stored", "Cannot"])(view)) continue
           d.set(rowId, leaveOut(d.decisionOf(rowId)), leaving())
         }
         return `${plural(d.written(), "row", "rows")} left out`
       }),
-    putBack: ({ rowId }) =>
+    PutBack: ({ rowId }) =>
       decide(input, O.some(rowId), (d) => {
         const decision = d.decisionOf(rowId)
         if (O.isNone(decision) || !isLeftOut(decision.value.place)) return ""
         d.set(
           rowId,
           ReviewDecision.make({ ...decision.value, place: putBack(decision.value.place) }),
-          Patch.cases.putBack.make({ kind: "putBack" })
+          Patch.cases.PutBack.make({ kind: "PutBack" })
         )
         return "Row put back"
       }),
-    edit: ({ rowId, column, value }) =>
+    Edit: ({ rowId, column, value }) =>
       decide(input, O.some(rowId), (d) => {
         const foundView = d.viewOf(rowId)
-        if (O.isNone(foundView) || RowView.isAnyOf(["stored", "cannot"])(foundView.value)) return ""
+        if (O.isNone(foundView) || RowView.isAnyOf(["Stored", "Cannot"])(foundView.value)) return ""
         const decision = d.decisionOf(rowId)
         d.set(
           rowId,
@@ -420,20 +420,20 @@ export function act(input: ActInput): Outcome {
             onNone: () => ReviewDecision.make({ edits: { [column]: value } }),
             onSome: (decision) => ReviewDecision.make({ ...decision, edits: { ...decision.edits, [column]: value } })
           }),
-          Patch.cases.edit.make({ kind: "edit", column, value })
+          Patch.cases.Edit.make({ kind: "Edit", column, value })
         )
         return "Value changed"
       }),
-    revert: ({ rowId, column, how }) =>
+    Revert: ({ rowId, column, how }) =>
       decide(input, O.some(rowId), (d) => {
         const view = d.viewOf(rowId)
         const mark = O.flatMap(view, (view) => R.get(view.marks, column))
         // Only a fix that is in force or waiting, and not a value the person typed themselves.
-        if (O.isNone(view) || O.isNone(mark) || isTypedMark(mark.value) || RowView.guards.stored(view.value)) return ""
-        d.set(rowId, reverting(d.decisionOf(rowId), column), Patch.cases.revert.make({ kind: "revert", column }))
-        return RevertHow.match(how, { undo: () => "Fix undone", reject: () => "Proposal rejected" })
+        if (O.isNone(view) || O.isNone(mark) || isTypedMark(mark.value) || RowView.guards.Stored(view.value)) return ""
+        d.set(rowId, reverting(d.decisionOf(rowId), column), Patch.cases.Revert.make({ kind: "Revert", column }))
+        return RevertHow.match(how, { Undo: () => "Fix undone", Reject: () => "Proposal rejected" })
       }),
-    revertGroup: ({ groupId }) =>
+    RevertGroup: ({ groupId }) =>
       decide(input, O.none(), (d) => {
         const foundGroup = A.findFirst(appliedGroups(d.views), (candidate) => candidate.id === groupId)
         if (O.isNone(foundGroup)) return ""
@@ -442,7 +442,7 @@ export function act(input: ActInput): Outcome {
           d.set(
             rowId,
             reverting(d.decisionOf(rowId), group.column),
-            Patch.cases.revert.make({ kind: "revert", column: group.column })
+            Patch.cases.Revert.make({ kind: "Revert", column: group.column })
           )
         }
         return `${plural(d.written(), "fix", "fixes")} undone`
@@ -459,25 +459,25 @@ export function act(input: ActInput): Outcome {
  * when they wrote more than one row. Every other press is one row's decision, a keep too, which writes the kept row
  * alone; undo and redo are neither.
  *
- * @example isGroupAct({ type: "leaveOut", rowIds: ["a", "b"] }, 2) // true
- * @example isGroupAct({ type: "keep", rowId: "a" }, 1) // false: the kept row is the one row a keep writes
+ * @example isGroupAct({ type: "LeaveOut", rowIds: ["a", "b"] }, 2) // true
+ * @example isGroupAct({ type: "Keep", rowId: "a" }, 1) // false: the kept row is the one row a keep writes
  */
 export const isGroupAct: {
   (rows: number): (action: Action) => boolean
   (action: Action, rows: number): boolean
 } = dual(2, (action: Action, rows: number): boolean =>
   Action.match(action, {
-    acceptGroup: () => true,
-    chooseGroup: () => true,
-    revertGroup: () => true,
-    accept: () => rows > 1,
-    leaveOut: () => rows > 1,
-    keep: () => false,
-    putBack: () => false,
-    edit: () => false,
-    revert: () => false,
-    undo: () => false,
-    redo: () => false
+    AcceptGroup: () => true,
+    ChooseGroup: () => true,
+    RevertGroup: () => true,
+    Accept: () => rows > 1,
+    LeaveOut: () => rows > 1,
+    Keep: () => false,
+    PutBack: () => false,
+    Edit: () => false,
+    Revert: () => false,
+    Undo: () => false,
+    Redo: () => false
   })
 )
 
@@ -510,7 +510,7 @@ export const partsOf = (written: ReadonlyArray<Pick<Written, "row" | "patch">>):
  * act with the row's whole decision for a press on one row, and none for a press that changed nothing, an undo or a
  * redo.
  *
- * @example actsOf({ action, outcome: act({ ...input, action }), step }) // [{ type: "row", step, row, decision, label }]
+ * @example actsOf({ action, outcome: act({ ...input, action }), step }) // [{ type: "Row", step, row, decision, label }]
  */
 export const actsOf = (input: {
   readonly action: Action
@@ -522,6 +522,6 @@ export const actsOf = (input: {
   if (isGroupAct(input.action, written.length))
     return A.isReadonlyArrayNonEmpty(written) ? [Act.group({ step: input.step, parts: partsOf(written), label })] : []
   return A.map(written, (one) =>
-    Act.cases.row.make({ type: "row", step: input.step, row: one.row, decision: one.decision, label })
+    Act.cases.Row.make({ type: "Row", step: input.step, row: one.row, decision: one.decision, label })
   )
 }

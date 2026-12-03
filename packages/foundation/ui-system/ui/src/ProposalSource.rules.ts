@@ -8,7 +8,7 @@
 
 import * as O from "effect/Option"
 
-import { confidenceWords, known, unknownSource } from "./ProposalSource.data.ts"
+import { confidenceInSentence, confidenceWords, known, unknownSource } from "./ProposalSource.data.ts"
 import { Confidence } from "./values/Confidence.value.ts"
 import type { ProposalAttribution } from "./values/ProposalAttribution.value.ts"
 import { ProposalSource } from "./values/ProposalSource.value.ts"
@@ -38,14 +38,14 @@ export const sourceLead = (fix: Attributed): string => {
   const suggestion = (who: string): string =>
     O.match(fix.confidence, {
       onNone: () => who,
-      onSome: (confidence) => `${who}, ${confidence} confidence`
+      onSome: (confidence) => `${who}, ${confidenceInSentence[confidence]} confidence`
     })
   return O.match(fix.by, {
     onNone: () => suggestion("Suggestion"),
     onSome: ProposalSource.match({
-      rule: () => (O.exists(fix.confidence, Confidence.is.low) ? "Rule, low confidence" : "Rule"),
-      person: () => "You",
-      model: () => suggestion("Model's suggestion")
+      Rule: () => (O.exists(fix.confidence, Confidence.is.Low) ? "Rule, low confidence" : "Rule"),
+      Person: () => "You",
+      Model: () => suggestion("Model's suggestion")
     })
   })
 }

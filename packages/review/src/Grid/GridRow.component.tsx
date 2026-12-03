@@ -71,7 +71,7 @@ import { cellText } from "./GridWidths.rules.ts"
 import { reasonColumn } from "./ReviewGrid.data.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
-const isCellMarkApplied = CellMark.guards.applied
+const isCellMarkApplied = CellMark.guards.Applied
 
 const nameOf: {
   (first: O.Option<ReviewColumn>): (view: RowView) => string
@@ -166,10 +166,10 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
   const name = nameOf(view, A.head(columns))
   // The problem the person can answer here, and the one the row shows: a row nothing here can fix shows its problem
   // (its tag, its reason, the cell it is in) and offers no answer.
-  const problem = RowView.guards.needs(view) ? O.some(view.problem) : O.none()
-  const shownProblem = RowView.guards.cannot(view) ? O.some(view.problem) : problem
+  const problem = RowView.guards.Needs(view) ? O.some(view.problem) : O.none()
+  const shownProblem = RowView.guards.Cannot(view) ? O.some(view.problem) : problem
   const kind = O.flatMap(shownProblem, (problem) => HashMap.get(props.kinds, problem.kind))
-  const out = RowView.guards.out(view)
+  const out = RowView.guards.Out(view)
   const decided = decidedOf(view)
   const subject = O.flatMap(shownProblem, Problem.columnOf)
   const fix = O.map(proposedMark(view, subject), (mark) => mark.fix)
@@ -191,7 +191,7 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
         O.flatMap(shownProblem, (problem) => problem.tone),
         () => O.map(kind, (kind) => kind.tone)
       ),
-      "blocker"
+      "Blocker"
     ) && !subjectEmpty
   // A row left out for a kept row still offers that row side by side, and a new value for what the two share.
   const offered = props.readOnly ? O.none() : rivalOf(view)
@@ -320,8 +320,8 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
       const reason = reasonOf({ view, kinds: props.kinds, words: props.words })
       // The whole reason, on as many lines as it takes: it is the sentence the person acts on. A row left out
       // because another row was kept says which row; one the person left out says that they did.
-      const said = RowView.guards.out(view) && O.isNone(view.leftOut) ? leftOutByPerson : reason
-      return Str.isEmpty(said) || RowView.guards.stored(view) ? null : (
+      const said = RowView.guards.Out(view) && O.isNone(view.leftOut) ? leftOutByPerson : reason
+      return Str.isEmpty(said) || RowView.guards.Stored(view) ? null : (
         <span className="block py-1.5 leading-snug whitespace-normal">{said}</span>
       )
     }
@@ -345,7 +345,7 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
               value={text}
               display={(text) => shownWith(column, text, view.cells)}
               mark={out ? O.none() : R.get(view.marks, column.id)}
-              accepted={O.contains(decided, "accepted")}
+              accepted={O.contains(decided, "Accepted")}
               stated={props.banded}
               empty={
                 isSubject ? (
@@ -735,7 +735,7 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
       <StickyTableCell pin="end">
         {/* A row left out because another was kept holds no decision of its own: there is nothing to put back. It
           offers the kept row side by side, and a new value for what the two share, which makes it its own row. */}
-        {props.readOnly || RowView.isAnyOf(["stored", "cannot"])(view) ? null : O.isSome(leftOutReasonOf(view)) ? (
+        {props.readOnly || RowView.isAnyOf(["Stored", "Cannot"])(view) ? null : O.isSome(leftOutReasonOf(view)) ? (
           <span className="flex items-center justify-end gap-1">
             {compare}
             {O.match(O.flatMap(offered, Problem.columnOf), {
@@ -833,7 +833,7 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
                 onNone: () => (
                   <span
                     className={
-                      O.isNone(decided) || O.contains(decided, "auto")
+                      O.isNone(decided) || O.contains(decided, "Auto")
                         ? "opacity-0 group-hover/row:opacity-100 focus-within:opacity-100"
                         : undefined
                     }

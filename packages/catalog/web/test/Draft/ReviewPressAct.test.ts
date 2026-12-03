@@ -39,8 +39,8 @@ const at = {
 it.effect(
   "keeps the row's last seen acts, the matching and its new stored-item answer",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const press = Act.cases.row.make({
-      type: "row",
+    const press = Act.cases.Row.make({
+      type: "Row",
       step: "press-1",
       row: "row-2",
       label: "Replace the item",
@@ -75,10 +75,10 @@ it.effect(
       label: "Review two rows",
       parts: [
         ActPart.make({
-          patch: Patch.cases.edit.make({ kind: "edit", column: storedChoice, value: "keep" }),
+          patch: Patch.cases.Edit.make({ kind: "Edit", column: storedChoice, value: "keep" }),
           rows: ["row-2"]
         }),
-        ActPart.make({ patch: Patch.cases.leaveOut.make({ kind: "leaveOut" }), rows: ["row-3"] })
+        ActPart.make({ patch: Patch.cases.LeaveOut.make({ kind: "LeaveOut" }), rows: ["row-3"] })
       ]
     })
     const queued = yield* queueReviewPress({ ...at, press })
@@ -101,9 +101,9 @@ it.effect(
 it.effect(
   "fails through the schema channel when a press step exceeds the command bound",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, QueuedReviewAct> {
-    const press = Act.cases.row.make(
+    const press = Act.cases.Row.make(
       {
-        type: "row",
+        type: "Row",
         step: Str.repeat(65)("x"),
         row: "row-2",
         label: "Replace the item",

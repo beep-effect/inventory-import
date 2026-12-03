@@ -238,7 +238,7 @@ export const patchesFor = (input: {
   const accept = (view: RowView): O.Option<Patch> =>
     O.map(
       O.flatMap(
-        O.liftPredicate(view, (view) => view.status === "needs"),
+        O.liftPredicate(view, (view) => view.status === "Needs"),
         (view) => O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem))
       ),
       (fix) =>
@@ -262,10 +262,10 @@ export const patchesFor = (input: {
   const waiting = waitingGroups({ kind: O.none(), views: input.views })
   const leaving = Patch.cases.leaveOut.make({ kind: "leaveOut" })
   const candidates = Action.match(input.action, {
-    undo: (): Unit => A.empty(),
-    redo: (): Unit => A.empty(),
-    accept: ({ rowIds }) => each(rowIds, accept),
-    acceptGroup: ({ groupId, except }) =>
+    Undo: (): Unit => A.empty(),
+    Redo: (): Unit => A.empty(),
+    Accept: ({ rowIds }) => each(rowIds, accept),
+    AcceptGroup: ({ groupId, except }) =>
       O.match(
         A.findFirst(waiting, (group) => group.id === groupId),
         {
@@ -273,7 +273,7 @@ export const patchesFor = (input: {
           onSome: (group) => each(groupRows({ rowIds: group.rowIds, except }), accept)
         }
       ),
-    chooseGroup: ({ groupId, value, except }) =>
+    ChooseGroup: ({ groupId, value, except }) =>
       O.match(
         A.findFirst(waiting, (group) => group.id === groupId),
         {
@@ -287,20 +287,20 @@ export const patchesFor = (input: {
             })
         }
       ),
-    keep: ({ rowId }) =>
+    Keep: ({ rowId }) =>
       each([rowId], (view) =>
-        view.status === "needs"
+        view.status === "Needs"
           ? O.map(
               O.flatMap(openProblem(view), (problem) => problem.rivals),
               () => Patch.cases.keep.make({ kind: "keep" })
             )
           : O.none()
       ),
-    leaveOut: ({ rowIds }) =>
+    LeaveOut: ({ rowIds }) =>
       each(rowIds, (view) =>
-        O.liftPredicate(leaving, () => view.status !== "out" && view.status !== "stored" && view.status !== "cannot")
+        O.liftPredicate(leaving, () => view.status !== "Out" && view.status !== "Stored" && view.status !== "Cannot")
       ),
-    putBack: ({ rowId }) =>
+    PutBack: ({ rowId }) =>
       O.toArray(
         O.map(
           O.filter(decisionOf(rowId), (decision) => isLeftOut(decision.place)),
@@ -310,18 +310,18 @@ export const patchesFor = (input: {
           })
         )
       ),
-    edit: ({ rowId, column, value }) =>
+    Edit: ({ rowId, column, value }) =>
       each([rowId], (view) =>
-        view.status === "stored" || view.status === "cannot" ? O.none() : O.some(typedIn(column, value))
+        view.status === "Stored" || view.status === "Cannot" ? O.none() : O.some(typedIn(column, value))
       ),
-    revert: ({ rowId, column }) =>
+    Revert: ({ rowId, column }) =>
       each([rowId], (view) =>
         O.map(
-          O.filter(R.get(view.marks, column), (mark) => !isTypedMark(mark) && view.status !== "stored"),
+          O.filter(R.get(view.marks, column), (mark) => !isTypedMark(mark) && view.status !== "Stored"),
           () => Patch.cases.revert.make({ kind: "revert", column })
         )
       ),
-    revertGroup: ({ groupId }) =>
+    RevertGroup: ({ groupId }) =>
       O.match(
         A.findFirst(appliedGroups(input.views), (group) => group.id === groupId),
         {
@@ -345,17 +345,17 @@ const isGroupAct: {
   (action: Action, rows: number): boolean
 } = dual(2, (action: Action, rows: number): boolean =>
   Action.match(action, {
-    acceptGroup: () => true,
-    chooseGroup: () => true,
-    revertGroup: () => true,
-    accept: () => rows > 1,
-    leaveOut: () => rows > 1,
-    keep: () => false,
-    putBack: () => false,
-    edit: () => false,
-    revert: () => false,
-    undo: () => false,
-    redo: () => false
+    AcceptGroup: () => true,
+    ChooseGroup: () => true,
+    RevertGroup: () => true,
+    Accept: () => rows > 1,
+    LeaveOut: () => rows > 1,
+    Keep: () => false,
+    PutBack: () => false,
+    Edit: () => false,
+    Revert: () => false,
+    Undo: () => false,
+    Redo: () => false
   })
 )
 
@@ -1562,7 +1562,7 @@ export const liveReview = (input: {
         })
       )
       let pressed: Pressed = { kind: "new", sent: Sent.cases.Nothing.make({}), answer: true, undid: "taken", rows: [] }
-      if (action.type === "undo") {
+      if (action.type === "Undo") {
         O.map(O.all([A.last(person.undo), A.last(person.steps.undo)]), ([done, taken]) => {
           const answer = stands(rowsOf(taken), O.some(done.after))
           const undid = input.side.undo(actor, step, done.sent, how.screen)
@@ -1594,7 +1594,7 @@ export const liveReview = (input: {
             })
           }
         })
-      } else if (action.type === "redo") {
+      } else if (action.type === "Redo") {
         yield* O.match(O.all([A.last(person.redo), A.last(person.steps.redo)]), {
           onNone: () => Effect.void,
           onSome: Effect.fnUntraced(function* ([back, mirror]): Effect.fn.Return<void, never> {
@@ -1882,23 +1882,23 @@ const rowPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> =>
     const id = view.row.id
     const column = O.flatMap(openProblem(view), (problem) => Problem.columnOf(problem))
     return [
-      ...(view.status === "needs" || view.status === "ready" ? [{ type: "leaveOut" as const, rowIds: [id] }] : []),
-      ...(view.status === "out" ? [{ type: "putBack" as const, rowId: id }] : []),
+      ...(view.status === "Needs" || view.status === "Ready" ? [{ type: "LeaveOut" as const, rowIds: [id] }] : []),
+      ...(view.status === "Out" ? [{ type: "PutBack" as const, rowId: id }] : []),
       ...O.match(
         O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)),
         {
           onNone: A.empty,
-          onSome: () => (view.status === "needs" ? [{ type: "accept" as const, rowIds: [id] }] : [])
+          onSome: () => (view.status === "Needs" ? [{ type: "Accept" as const, rowIds: [id] }] : [])
         }
       ),
       ...O.match(
         O.flatMap(openProblem(view), (problem) => problem.rivals),
-        { onNone: A.empty, onSome: () => [{ type: "keep" as const, rowId: id }] }
+        { onNone: A.empty, onSome: () => [{ type: "Keep" as const, rowId: id }] }
       ),
       ...O.match(column, {
         onNone: A.empty,
         onSome: (column) =>
-          view.status === "needs"
+          view.status === "Needs"
             ? A.map(
                 A.append(
                   A.map(
@@ -1911,15 +1911,15 @@ const rowPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> =>
                   ),
                   "ZZZ-9999"
                 ),
-                (value) => ({ type: "edit" as const, rowId: id, column, value })
+                (value) => ({ type: "Edit" as const, rowId: id, column, value })
               )
             : []
       }),
       ...A.map(R.keys(view.marks), (marked) => ({
-        type: "revert" as const,
+        type: "Revert" as const,
         rowId: id,
         column: marked,
-        how: "undo" as const
+        how: "Undo" as const
       }))
     ]
   })
@@ -1930,23 +1930,23 @@ const rowPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> =>
  */
 const groupPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> => {
   const busy = A.take(views, BUSY_ROWS)
-  const open = A.filter(busy, (view) => view.status === "needs" || view.status === "ready")
+  const open = A.filter(busy, (view) => view.status === "Needs" || view.status === "Ready")
   const fixable = A.filter(
     busy,
-    (view) => view.status === "needs" && O.isSome(O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)))
+    (view) => view.status === "Needs" && O.isSome(O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)))
   )
   return [
-    ...(open.length > 1 ? [{ type: "leaveOut" as const, rowIds: A.map(A.take(open, 3), (view) => view.row.id) }] : []),
+    ...(open.length > 1 ? [{ type: "LeaveOut" as const, rowIds: A.map(A.take(open, 3), (view) => view.row.id) }] : []),
     ...(fixable.length > 1
-      ? [{ type: "accept" as const, rowIds: A.map(A.take(fixable, 3), (view) => view.row.id) }]
+      ? [{ type: "Accept" as const, rowIds: A.map(A.take(fixable, 3), (view) => view.row.id) }]
       : []),
     ...A.flatMap(waitingGroups({ kind: O.none(), views }), (group): ReadonlyArray<Action> => [
-      { type: "acceptGroup", groupId: group.id, except: [] },
-      { type: "acceptGroup", groupId: group.id, except: A.take(group.rowIds, 1) },
-      { type: "chooseGroup", groupId: group.id, value: group.to, except: [] },
-      { type: "chooseGroup", groupId: group.id, value: "ZZZ-9999", except: [] }
+      { type: "AcceptGroup", groupId: group.id, except: [] },
+      { type: "AcceptGroup", groupId: group.id, except: A.take(group.rowIds, 1) },
+      { type: "ChooseGroup", groupId: group.id, value: group.to, except: [] },
+      { type: "ChooseGroup", groupId: group.id, value: "ZZZ-9999", except: [] }
     ]),
-    ...A.map(appliedGroups(views), (group) => ({ type: "revertGroup" as const, groupId: group.id }))
+    ...A.map(appliedGroups(views), (group) => ({ type: "RevertGroup" as const, groupId: group.id }))
   ]
 }
 
@@ -1976,8 +1976,8 @@ const pressFor: {
     focus: ReadonlyArray<string>
   ): O.Option<Action> => {
     const turn = pick % 100
-    if (turn < 30 && A.isReadonlyArrayNonEmpty(history.undo)) return O.some({ type: "undo" as const })
-    if (turn < 40 && A.isReadonlyArrayNonEmpty(history.redo)) return O.some({ type: "redo" as const })
+    if (turn < 30 && A.isReadonlyArrayNonEmpty(history.undo)) return O.some({ type: "Undo" as const })
+    if (turn < 40 && A.isReadonlyArrayNonEmpty(history.redo)) return O.some({ type: "Redo" as const })
     const onFocus = rowPresses(A.filter(views, (view) => A.contains(focus, view.row.id)))
     const one = A.isReadonlyArrayNonEmpty(onFocus) ? onFocus : rowPresses(views)
     const several = groupPresses(views)

@@ -48,6 +48,7 @@ import { Activity } from "@inventory/review/Region/values/Activity.value"
 import type { Problem } from "@inventory/review/Region/values/Problem.value"
 import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { RuleFixMode as RegionRuleFixMode } from "@inventory/review/Region/values/RuleFixMode.value"
 import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { navigate } from "@inventory/ui/Route.browser"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
@@ -185,7 +186,9 @@ const currentLiveReview = perKey((id: ImportId) => reviewFor({ id, modeled: true
 // What the region is given that never changes, each as the atom it takes.
 const kindsAtom = Atom.make(regionKinds)
 const wordsAtom = Atom.make(reviewStepWords)
-const ruleFixesAtom = Atom.make(ruleFixes)
+// The catalog's own word for how rule fixes come in, in the review region's word: the catalog keeps its word until its
+// own kit is renamed.
+const ruleFixesAtom = Atom.make(ruleFixes === "apply" ? RegionRuleFixMode.Enum.Apply : RegionRuleFixMode.Enum.Propose)
 /** True while the person signed in may look at an import but not decide on it: the page's own rule, as an atom. */
 const lookingOnly = Atom.map(member, (signedIn) => !O.exists(signedIn, (actor) => hasRole(actor.role, "editor")))
 
@@ -430,11 +433,11 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
     )
   const activity: Activity = Activity.make({
     steps: [
-      ...A.map(table.notes, (note, index) => ({ id: `note-${index}`, by: "read" as const, label: note.message })),
+      ...A.map(table.notes, (note, index) => ({ id: `note-${index}`, by: "Read" as const, label: note.message })),
       // A column of the file no field of an item reads: said here, never stored.
       ...A.map(current.unusedColumns, (column) => ({
         id: `unused-${column.index}`,
-        by: "read" as const,
+        by: "Read" as const,
         label: notImportedColumn(column)
       }))
     ],

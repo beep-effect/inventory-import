@@ -12,17 +12,17 @@ import { SourceWords } from "./values/SourceWords.value.ts"
 
 /** The words for each source the caller can name. */
 export const known: Readonly<Record<ProposalSource, SourceWords>> = {
-  rule: SourceWords.make({
+  Rule: SourceWords.make({
     tag: "Rule",
     hidden: "read by a rule",
     tip: "Read by a fixed rule from the file. Check it before you accept"
   }),
-  model: SourceWords.make({
+  Model: SourceWords.make({
     tag: "Model",
     hidden: "suggested by the model",
     tip: "Suggested by the model, not by a fixed rule"
   }),
-  person: SourceWords.make({ tag: "You", hidden: "typed or chosen by you", tip: "Typed or chosen by you" })
+  Person: SourceWords.make({ tag: "You", hidden: "typed or chosen by you", tip: "Typed or chosen by you" })
 }
 
 /** The words when the caller did not say who made the suggestion: true whoever it was. */
@@ -33,4 +33,7 @@ export const unknownSource: SourceWords = SourceWords.make({
 })
 
 /** Each confidence a source can give, as the Why card says it. */
-export const confidenceWords: Readonly<Record<Confidence, string>> = { high: "High", medium: "Medium", low: "Low" }
+export const confidenceWords: Readonly<Record<Confidence, string>> = { High: "High", Medium: "Medium", Low: "Low" }
+
+/** Each confidence as a sentence reads it, after the source ("Model's suggestion, medium confidence"). */
+export const confidenceInSentence: Readonly<Record<Confidence, string>> = { High: "high", Medium: "medium", Low: "low" }

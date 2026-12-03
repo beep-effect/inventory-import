@@ -518,30 +518,34 @@ describe("a value kept by another screen", () => {
 })
 
 describe("the row height kept in this browser", () => {
-  it.effect("is under review-density, as a JSON string of compact or comfortable", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { page, settle } = testPages()
-        yield* fresh
-        const here = yield* page
-        here.set(density, "comfortable")
-        yield* settle
-        expect(browser.items).toEqual({ "review-density": '"comfortable"' })
-        here.set(density, "compact")
-        yield* settle
-        expect(browser.items).toEqual({ "review-density": '"compact"' })
-        browser.items["review-density"] = '"comfortable"'
-        expect((yield* page).get(density)).toBe("comfortable")
-      })
-    )
+  it.effect(
+    "is under review-density, as a JSON string of Compact or Comfortable, and reads the lower-case words kept before",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const { page, settle } = testPages()
+          yield* fresh
+          const here = yield* page
+          here.set(density, "Comfortable")
+          yield* settle
+          expect(browser.items).toEqual({ "review-density": '"Comfortable"' })
+          here.set(density, "Compact")
+          yield* settle
+          expect(browser.items).toEqual({ "review-density": '"Compact"' })
+          browser.items["review-density"] = '"comfortable"'
+          expect((yield* page).get(density)).toBe("Comfortable")
+          browser.items["review-density"] = '"Comfortable"'
+          expect((yield* page).get(density)).toBe("Comfortable")
+        })
+      )
   )
 
   it.effect(
     "accepts only the two words",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const words = new TestSchema.Asserts(Density)
-      yield* words.decoding().succeedEffect("compact")
-      yield* words.decoding().succeedEffect("comfortable")
+      yield* words.decoding().succeedEffect("Compact")
+      yield* words.decoding().succeedEffect("Comfortable")
       const refused = yield* Effect.flip(S.decodeUnknownEffect(Density)("tall"))
       expect(S.isSchemaError(refused)).toBe(true)
     })
@@ -553,13 +557,13 @@ describe("the row height kept in this browser", () => {
     ["a number", "42"],
     ["text that is not JSON", "not json"]
   ] as const)
-    it.effect(`reads ${name} as compact and leaves it as it is`, () =>
+    it.effect(`reads ${name} as Compact and leaves it as it is`, () =>
       Effect.scoped(
         Effect.gen(function* () {
           const { page, settle } = testPages()
           yield* fresh
           browser.items["review-density"] = stale
-          expect((yield* page).get(density)).toBe("compact")
+          expect((yield* page).get(density)).toBe("Compact")
           yield* settle
           expect(browser.items).toEqual({ "review-density": stale })
         })

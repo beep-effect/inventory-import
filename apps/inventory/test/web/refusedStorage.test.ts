@@ -48,9 +48,9 @@ describe.each([
   it("the theme is light, and a theme chosen is held for the page", () => {
     inWindow(storage)
     const registry = AtomRegistry.make()
-    expect(registry.get(theme)).toBe("light")
-    registry.set(theme, "dark")
-    expect(registry.get(theme)).toBe("dark")
+    expect(registry.get(theme)).toBe("Light")
+    registry.set(theme, "Dark")
+    expect(registry.get(theme)).toBe("Dark")
     registry.dispose()
   })
 })

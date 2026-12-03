@@ -149,7 +149,7 @@ const groupedRow: {
       O.some(
         Problem.make({
           kind: "unit",
-          answer: { kind: "fix", column: O.some(fieldProposed), fix: unitFix(fieldProposed, to, { group: "g" }) }
+          answer: { kind: "Fix", column: O.some(fieldProposed), fix: unitFix(fieldProposed, to, { group: "g" }) }
         })
       )
     )
@@ -162,7 +162,7 @@ it.effect(
     // One press of "Set all to EA" over a group: row-1 proposed EA (accepted), row-2 proposed KG (EA typed instead).
     const rows = [groupedRow("row-1", 1, "EA"), groupedRow("row-2", 2, "KG")]
     const state: ReviewState = { decisions: HashMap.empty(), undo: [], redo: [] }
-    const action: Action = { type: "chooseGroup", groupId: "g", value: "EA", except: [] }
+    const action: Action = { type: "ChooseGroup", groupId: "g", value: "EA", except: [] }
     const unit = patchesFor({
       views: viewRows({
         columns: reviewColumns,
@@ -258,13 +258,13 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
     const rows = [plainRow("row-1", 1), plainRow("row-2", 2)]
     const presses: ReadonlyArray<readonly [Actor, Action]> = [
-      [ana, { type: "leaveOut", rowIds: ["row-1"] }],
+      [ana, { type: "LeaveOut", rowIds: ["row-1"] }],
       // row-1 is out already: Dana's press writes row-2 only.
-      [dana, { type: "leaveOut", rowIds: ["row-1", "row-2"] }],
-      [dana, { type: "undo" }],
-      [ana, { type: "undo" }],
+      [dana, { type: "LeaveOut", rowIds: ["row-1", "row-2"] }],
+      [dana, { type: "Undo" }],
+      [ana, { type: "Undo" }],
       // `act`'s redo leaves row-2 out again, and row-1 stays in, as Ana put it back.
-      [dana, { type: "redo" }]
+      [dana, { type: "Redo" }]
     ]
     const again = yield* twoOn(rows, { presses, how: { ...right, redo: "again" }, touching: walkStart.touching })
     expect(again.last).toEqual([`press 4, row-1: the fold {"out":true}, act {}`])
@@ -285,11 +285,11 @@ it.effect(
     const side = modelSide({ rows: table.rows.length, rowIds: A.map(rows, (row) => row.id), first: dana })
     const live = liveReview({ side, rows: () => rows, recheck: O.none(), touching: walkStart.touching })
     yield* live.press(dana, {
-      action: { type: "edit", rowId: "row-1", column: fieldTyped, value: "KG" },
+      action: { type: "Edit", rowId: "row-1", column: fieldTyped, value: "KG" },
       how: right
     })
-    yield* live.press(ana, { action: { type: "leaveOut", rowIds: ["row-1", "row-2"] }, how: right })
-    yield* live.press(ana, { action: { type: "undo" }, how: right })
+    yield* live.press(ana, { action: { type: "LeaveOut", rowIds: ["row-1", "row-2"] }, how: right })
+    yield* live.press(ana, { action: { type: "Undo" }, how: right })
     const apart = yield* verdict(side, live.expected)
     const replay = yield* Effect.scoped(screenReads({ side, table, pick: 2 }))
     expect(apart).toEqual([])
@@ -314,16 +314,16 @@ it.effect(
           O.some(
             Problem.make({
               kind: "unit",
-              answer: { kind: "fix", column: O.some(fieldProposed), fix: unitFix(fieldProposed, "X", { group: "g" }) }
+              answer: { kind: "Fix", column: O.some(fieldProposed), fix: unitFix(fieldProposed, "X", { group: "g" }) }
             })
           )
         )
       })
     ]
     const presses: ReadonlyArray<readonly [Actor, Action]> = [
-      [ana, { type: "acceptGroup", groupId: "g", except: [] }],
-      [dana, { type: "edit", rowId: "row-14", column: fieldTyped, value: "KG" }],
-      [ana, { type: "undo" }]
+      [ana, { type: "AcceptGroup", groupId: "g", except: [] }],
+      [dana, { type: "Edit", rowId: "row-14", column: fieldTyped, value: "KG" }],
+      [ana, { type: "Undo" }]
     ]
     const run = yield* twoOn(rows, { presses, how: right, touching: walkStart.touching })
     // Ana's undo took the group out of force on the model (change 3), and the group's accept stays on row 14,
@@ -348,10 +348,10 @@ it.effect(
     const rows = [groupedRow("row-1", 1, "EA")]
     const side = modelSide({ rows: rows.length, rowIds: A.map(rows, (row) => row.id), first: dana })
     const live = liveReview({ side, rows: () => rows, recheck: O.none(), touching: walkStart.touching })
-    yield* live.press(dana, { action: { type: "edit", rowId: "row-1", column: fieldTyped, value: "KG" }, how: right })
-    yield* live.press(ana, { action: { type: "edit", rowId: "row-1", column: fieldTyped, value: "LB" }, how: right })
-    const anas = yield* live.press(ana, { action: { type: "undo" }, how: right })
-    const danas = yield* live.press(dana, { action: { type: "undo" }, how: { ...right, screen: "behindAll" } })
+    yield* live.press(dana, { action: { type: "Edit", rowId: "row-1", column: fieldTyped, value: "KG" }, how: right })
+    yield* live.press(ana, { action: { type: "Edit", rowId: "row-1", column: fieldTyped, value: "LB" }, how: right })
+    const anas = yield* live.press(ana, { action: { type: "Undo" }, how: right })
+    const danas = yield* live.press(dana, { action: { type: "Undo" }, how: { ...right, screen: "behindAll" } })
     // The story asserts the refusal, UndoneSince naming Ana and the change her undo took back, and nothing new on
     // row-1 or the import, before the same undo sent with what the row holds is taken.
     const apart = yield* verdict(side, live.expected)
@@ -379,13 +379,13 @@ it.effect(
       Sent.match(sent, { Nothing: () => 0, RowAct: ({ change }) => change, GroupAct: ({ change }) => change })
     // Dana types KG in row-1; Ana then sets the whole group to its proposal, row-1 included.
     const typed = yield* live.press(dana, {
-      action: { type: "edit", rowId: "row-1", column: fieldTyped, value: "KG" },
+      action: { type: "Edit", rowId: "row-1", column: fieldTyped, value: "KG" },
       how: right
     })
-    const grouped = yield* live.press(ana, { action: { type: "acceptGroup", groupId: "g", except: [] }, how: right })
-    const refused = yield* live.press(dana, { action: { type: "undo" }, how: right })
-    const groupUndone = yield* live.press(ana, { action: { type: "undo" }, how: right })
-    const taken = yield* live.press(dana, { action: { type: "undo" }, how: right })
+    const grouped = yield* live.press(ana, { action: { type: "AcceptGroup", groupId: "g", except: [] }, how: right })
+    const refused = yield* live.press(dana, { action: { type: "Undo" }, how: right })
+    const groupUndone = yield* live.press(ana, { action: { type: "Undo" }, how: right })
+    const taken = yield* live.press(dana, { action: { type: "Undo" }, how: right })
     // The story asserts the refusal, GroupedAfter naming Ana's group, and nothing new on row-1 or the import.
     const apart = yield* verdict(side, live.expected)
     expect(changeOf(typed.sent)).toBe(1)
@@ -426,19 +426,19 @@ it.effect(
           O.some(
             Problem.make({
               kind: "unit",
-              answer: { kind: "fix", column: O.some(fieldProposed), fix: unitFix(fieldProposed, "X", { group: "g" }) }
+              answer: { kind: "Fix", column: O.some(fieldProposed), fix: unitFix(fieldProposed, "X", { group: "g" }) }
             })
           )
         )
       })
     ]
     const presses: ReadonlyArray<readonly [Actor, Action]> = [
-      [dana, { type: "revert", rowId: "row-1", column: fieldApplied, how: "undo" }],
-      [ana, { type: "acceptGroup", groupId: "g", except: [] }],
+      [dana, { type: "Revert", rowId: "row-1", column: fieldApplied, how: "Undo" }],
+      [ana, { type: "AcceptGroup", groupId: "g", except: [] }],
       // The applied field is undone already: the press leaves row-1 as it is.
-      [dana, { type: "revert", rowId: "row-1", column: fieldApplied, how: "undo" }],
+      [dana, { type: "Revert", rowId: "row-1", column: fieldApplied, how: "Undo" }],
       // `act` puts back what Ana's step held: the applied field undone, nothing accepted.
-      [ana, { type: "undo" }]
+      [ana, { type: "Undo" }]
     ]
     // As C2 was first found: a step counts as naming a row only when it changed it, so Ana's undo has an answer.
     // Dana's second press leaves row-1 reading as it reads through Ana's group: the screen says so (`asItReads`),

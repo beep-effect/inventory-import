@@ -21,7 +21,7 @@ import { ProblemTone } from "./ProblemKind.value.ts"
 
 const $I = $ReviewId.create("ReviewRegion")
 
-const noAnswer: ProblemAnswer = { kind: "none" }
+const noAnswer: ProblemAnswer = { kind: "None" }
 
 /** Why a row needs the person: its kind, its reason in a sentence, and what would settle it. */
 export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }>()(
@@ -30,7 +30,7 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
     tone: ProblemTone.pipe(
       S.annotateKey({
         description:
-          "This problem's own tone, when it differs from its kind's: a `blocker` is a value that must be typed " +
+          "This problem's own tone, when it differs from its kind's: a `Blocker` is a value that must be typed " +
           "before the row can be imported, so the row is counted under `words.cannot` and still offers its answers."
       }),
       S.OptionFromOptionalKey,
@@ -84,19 +84,19 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
   /** The cell the problem is in, when it is in one. */
   static readonly columnOf = (problem: Problem): O.Option<ColumnKey> =>
     ProblemAnswer.match(problem.answer, {
-      fix: (answer) => answer.column,
-      pick: (answer) => O.some(answer.column),
-      type: (answer) => O.some(answer.column),
-      none: () => O.none()
+      Fix: (answer) => answer.column,
+      Pick: (answer) => O.some(answer.column),
+      Type: (answer) => O.some(answer.column),
+      None: () => O.none()
     })
 
   /** The fix that would settle the problem, when it has one. */
   static readonly fixOf = (problem: Problem): O.Option<Fix> =>
-    ProblemAnswer.matchOrElse(problem.answer, { fix: (answer) => O.some(answer.fix) }, () => O.none())
+    ProblemAnswer.matchOrElse(problem.answer, { Fix: (answer) => O.some(answer.fix) }, () => O.none())
 
   /** The values the person picks between, when the problem is a pick. */
   static readonly choicesOf = (problem: Problem): O.Option<ReadonlyArray<Choice>> =>
-    ProblemAnswer.matchOrElse(problem.answer, { pick: (answer) => O.some(answer.choices) }, () => O.none())
+    ProblemAnswer.matchOrElse(problem.answer, { Pick: (answer) => O.some(answer.choices) }, () => O.none())
 
   /**
    * The problem with its proposal taken off: what is left once the person rejected it. The value is typed into the
@@ -106,12 +106,12 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
     ProblemAnswer.matchOrElse(
       problem.answer,
       {
-        fix: (answer) =>
+        Fix: (answer) =>
           Problem.make({
             ...problem,
             answer: O.match(answer.column, {
               onNone: (): ProblemAnswer => noAnswer,
-              onSome: (column): ProblemAnswer => ({ kind: "type", column })
+              onSome: (column): ProblemAnswer => ({ kind: "Type", column })
             })
           })
       },

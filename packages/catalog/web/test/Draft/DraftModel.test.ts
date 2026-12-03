@@ -235,8 +235,8 @@ it.effect(
     yield* world.drain
     const read = yield* reader.ImportReview({ importId }).pipe(Effect.orDie)
     expect(read).toMatchObject({ place: { change: 2 }, own: {}, undone: { "row-2": 1 }, lastGroup: 0, opening: 0 })
-    const pressAgain = Act.cases.row.make({
-      type: "row",
+    const pressAgain = Act.cases.Row.make({
+      type: "Row",
       step: "rename-row-2",
       row: "row-2",
       label: "Rename row 2",
@@ -290,7 +290,7 @@ it.effect(
 
     const client = yield* world.memberAs(ana)
     const history = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
-    expect(history).toMatchObject({ undo: [{ step: press.step, kind: "row", rows: [press.row] }], redo: [] })
+    expect(history).toMatchObject({ undo: [{ step: press.step, kind: "Row", rows: [press.row] }], redo: [] })
     const selected = yield* Effect.fromOption(A.head(history.undo)).pipe(Effect.orDie)
     expect(selected).toMatchObject({ step: press.step, change: 1 })
     const read = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
@@ -300,7 +300,7 @@ it.effect(
       commandId: undoId,
       read,
       selected,
-      direction: "undo"
+      direction: "Undo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
     assertTrue(S.is(UndoRowStep.Command)(undo.command))
     expect(undo.command).toMatchObject({ undo: 1, row: press.row })
@@ -318,7 +318,7 @@ it.effect(
       commandId: redoId,
       read: undone,
       selected: offered,
-      direction: "redo"
+      direction: "Redo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
     assertTrue(S.is(DecideRow.Command)(redo.command))
     expect(redo.command).toMatchObject({ redoes: 1, flags: press.flags, sawUndone: 1 })
@@ -361,7 +361,7 @@ it.effect(
       commandId: redoId,
       read: beforeOther,
       selected: earlier,
-      direction: "redo"
+      direction: "Redo"
     }).pipe(Effect.orDie)
     expect(blocked).toEqual(O.none())
     const present = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
@@ -402,7 +402,7 @@ it.effect(
       commandId: firstId,
       read,
       selected: olderStep,
-      direction: "undo"
+      direction: "Undo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
     const refusal = yield* Effect.flip(sendQueuedReviewAct({ client, act: blocked })).pipe(Effect.orDie)
     assertTrue(S.is(GroupedAfter)(refusal))
@@ -414,13 +414,13 @@ it.effect(
       commandId: undoId,
       read,
       selected: top,
-      direction: "undo"
+      direction: "Undo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
     yield* sendQueuedReviewAct({ client, act: undo }).pipe(Effect.orDie)
     yield* world.drain
     const history = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
     const offered = yield* Effect.fromOption(A.head(history.redo)).pipe(Effect.orDie)
-    expect(history.redo).toMatchObject([{ step: newer.step, change: 2, kind: "group", rows: ["row-2"] }])
+    expect(history.redo).toMatchObject([{ step: newer.step, change: 2, kind: "Group", rows: ["row-2"] }])
     const undone = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
     const redo = yield* queueHistoryPress({
       client,
@@ -428,7 +428,7 @@ it.effect(
       commandId: redoId,
       read: undone,
       selected: offered,
-      direction: "redo"
+      direction: "Redo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
     assertTrue(S.is(DecideGroup.Command)(redo.command))
     expect(redo.command).toMatchObject({
@@ -543,12 +543,12 @@ it.effect(
     yield* AtomRegistry.getResult(registry, read, { suspendOnWaiting: true }).pipe(Effect.orDie)
     registry.set(
       liveReviewPress(importId),
-      Act.cases.row.make({
-        type: "row",
+      Act.cases.Row.make({
+        type: "Row",
         step: "live-edit",
         row: "row-2",
         label: "Leave out row 2",
-        decision: ReviewDecision.make({ place: { kind: "leftOut", wasKept: false } })
+        decision: ReviewDecision.make({ place: { kind: "LeftOut", wasKept: false } })
       })
     )
     yield* world.drain

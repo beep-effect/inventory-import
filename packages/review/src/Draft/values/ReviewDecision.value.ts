@@ -47,7 +47,7 @@ export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: u
 ) {
   /** True when the decision says nothing: open, nothing accepted, undone or typed. */
   static readonly isEmpty = (decision: ReviewDecision): boolean =>
-    RowPlace.guards.open(decision.place) &&
+    RowPlace.guards.Open(decision.place) &&
     A.isReadonlyArrayEmpty(decision.accepted) &&
     A.isReadonlyArrayEmpty(decision.reverted) &&
     R.isEmptyRecord(decision.edits)

@@ -41,8 +41,8 @@ describe("a value over 32,767 characters is refused in the form (answer 3)", () 
 
   it("a typed value and a group's chosen value are refused past the limit", () => {
     const isAction = S.is(Action)
-    assertFalse(isAction({ type: "edit", rowId: "r1", column: "name", value: tooMany }))
-    assertFalse(isAction({ type: "chooseGroup", groupId: "g1", value: tooMany, except: [] }))
-    assertTrue(isAction({ type: "edit", rowId: "r1", column: "name", value: longest }))
+    assertFalse(isAction({ type: "Edit", rowId: "r1", column: "name", value: tooMany }))
+    assertFalse(isAction({ type: "ChooseGroup", groupId: "g1", value: tooMany, except: [] }))
+    assertTrue(isAction({ type: "Edit", rowId: "r1", column: "name", value: longest }))
   })
 })

@@ -82,7 +82,7 @@ export function MatchStep(props: {
       cell: ({ match: entry }) => (
         <span className="inline-flex items-center gap-2">
           {fieldLabels[entry.field]}
-          {A.contains(requiredFields, entry.field) ? <StatusPill tone="outline">Required</StatusPill> : null}
+          {A.contains(requiredFields, entry.field) ? <StatusPill tone="Outline">Required</StatusPill> : null}
         </span>
       )
     },

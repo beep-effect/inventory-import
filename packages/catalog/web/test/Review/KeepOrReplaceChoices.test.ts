@@ -25,7 +25,7 @@ const changed = Problem.make({
 
 const buttonsOf = (stored: ReadonlyArray<StoredDifference>): ReadonlyArray<string> => {
   const { answer } = toRegionProblem(changed, { withoutRivals: false, stored })
-  return answer.kind === "pick" ? A.map(answer.choices, Choice.buttonText) : []
+  return answer.kind === "Pick" ? A.map(answer.choices, Choice.buttonText) : []
 }
 
 describe("the Keep or replace buttons", () => {

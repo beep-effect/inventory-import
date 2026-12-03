@@ -13,6 +13,7 @@ import { ArrowRightIcon, CheckIcon, CircleHelpIcon, SparklesIcon } from "lucide-
 import type * as React from "react"
 
 import { sourceWordsFor } from "./ProposalSource.rules.ts"
+import { changeStateWords } from "./ProposedValue.data.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./components/tooltip.tsx"
 import { ChangeState } from "./values/ChangeState.value.ts"
 import { ProposalSource } from "./values/ProposalSource.value.ts"
@@ -43,9 +44,9 @@ export function ProposedValueSource(props: ProposedValueSourceProps) {
   return O.match(source, {
     onNone: () => shown(<CircleHelpIcon aria-hidden className="size-3" />),
     onSome: ProposalSource.match({
-      rule: () => hidden,
-      person: () => hidden,
-      model: () => shown(<SparklesIcon aria-hidden className="size-3" />)
+      Rule: () => hidden,
+      Person: () => hidden,
+      Model: () => shown(<SparklesIcon aria-hidden className="size-3" />)
     })
   })
 }
@@ -53,16 +54,16 @@ export function ProposedValueSource(props: ProposedValueSourceProps) {
 /** What `ProposedValueChip` takes: the new value, and whether it waits for the person or was taken. */
 export type ProposedValueChipProps = {
   readonly children: React.ReactNode
-  readonly state?: Exclude<ChangeState, "applied">
+  readonly state?: Exclude<ChangeState, "Applied">
 }
 
 /**
- * The new value of a change, in one of its states. `proposed` is not applied yet: an outlined chip, no colour.
- * `accepted` is what the person took: green with a tick. Never colour alone: the outline, the tick and the hidden
+ * The new value of a change, in one of its states. `Proposed` is not applied yet: an outlined chip, no colour.
+ * `Accepted` is what the person took: green with a tick. Never colour alone: the outline, the tick and the hidden
  * word differ too.
  */
 export function ProposedValueChip(props: ProposedValueChipProps) {
-  return O.exists(O.fromUndefinedOr(props.state), ChangeState.is.accepted) ? (
+  return O.exists(O.fromUndefinedOr(props.state), ChangeState.is.Accepted) ? (
     <span className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-chip bg-success px-1.5 font-medium text-success-foreground">
       <span className="truncate">{props.children}</span>
       <CheckIcon aria-hidden className="size-3 shrink-0" />
@@ -84,7 +85,7 @@ export type ProposedValueProps = {
    * source's mark. Left out, nothing is said about who made it.
    */
   readonly source?: ProposalSource
-  /** `proposed` waits for the person, `accepted` is what they took, `applied` is what a rule did by itself. */
+  /** `Proposed` waits for the person, `Accepted` is what they took, `Applied` is what a rule did by itself. */
   readonly state?: ChangeState
   readonly className?: string
 }
@@ -94,17 +95,17 @@ export type ProposedValueProps = {
  * `<del>` and `<ins>`, with hidden "was" and "now" because most screen readers do not announce those elements.
  * It only shows the change; accepting or rejecting happens in a row action or a group heading.
  *
- * `state` picks the look a review table uses: `proposed` waits for the person (an outlined chip after an arrow),
- * `applied` is in force (plain, with a check). With `state`, the value carries its source's mark (`ProposedValueSource`): a
+ * `state` picks the look a review table uses: `Proposed` waits for the person (an outlined chip after an arrow),
+ * `Applied` is in force (plain, with a check). With `state`, the value carries its source's mark (`ProposedValueSource`): a
  * sparkle only when the caller says a model made it.
  */
 export function ProposedValue(props: ProposedValueProps) {
   const mark = props.source === undefined ? null : <ProposedValueSource source={props.source} />
-  const chip = (state: Exclude<ChangeState, "applied">) => (
+  const chip = (state: Exclude<ChangeState, "Applied">) => (
     <>
       <ArrowRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
       <ins className="shrink-0 no-underline">
-        <span className="sr-only">{state} </span>
+        <span className="sr-only">{changeStateWords[state]} </span>
         <ProposedValueChip state={state}>
           {props.to}
           {mark}
@@ -131,7 +132,7 @@ export function ProposedValue(props: ProposedValueProps) {
           </ins>
         ),
         onSome: ChangeState.match({
-          applied: () => (
+          Applied: () => (
             <ins className="inline-flex items-center gap-1 no-underline">
               <span className="sr-only">now </span>
               {props.to}
@@ -139,8 +140,8 @@ export function ProposedValue(props: ProposedValueProps) {
               {mark}
             </ins>
           ),
-          proposed: () => chip("proposed"),
-          accepted: () => chip("accepted")
+          Proposed: () => chip(ChangeState.Enum.Proposed),
+          Accepted: () => chip(ChangeState.Enum.Accepted)
         })
       })}
       {props.source === undefined || props.state !== undefined ? null : (

@@ -24,7 +24,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 it("follows the device in System and writes the selected Light preference as a bare word", () => {
   const scheme = new DeviceScheme()
-  const stored: Record<string, string> = { theme: "system" }
+  const stored: Record<string, string> = { theme: "System" }
   vi.stubGlobal("window", {
     matchMedia: () => scheme,
     localStorage: {
@@ -36,24 +36,27 @@ it("follows the device in System and writes the selected Light preference as a b
   })
   const registry = AtomRegistry.make()
   registry.mount(resolvedTheme)
-  expect(registry.get(resolvedTheme)).toBe("light")
+  expect(registry.get(resolvedTheme)).toBe("Light")
   scheme.dark(true)
-  expect(registry.get(resolvedTheme)).toBe("dark")
-  registry.set(theme, "light")
-  expect(registry.get(resolvedTheme)).toBe("light")
+  expect(registry.get(resolvedTheme)).toBe("Dark")
+  registry.set(theme, "Light")
+  expect(registry.get(resolvedTheme)).toBe("Light")
   scheme.dark(false)
   scheme.dark(true)
-  expect(registry.get(resolvedTheme)).toBe("light")
-  expect(StorageTwin.getItem(stored, "theme")).toBe("light")
+  expect(registry.get(resolvedTheme)).toBe("Light")
+  expect(StorageTwin.getItem(stored, "theme")).toBe("Light")
   registry.dispose()
 })
 
 it.each([
-  [null, "light"],
-  ["unknown", "light"],
-  ["light", "light"],
-  ["dark", "dark"],
-  ["system", "system"]
+  [null, "Light"],
+  ["unknown", "Light"],
+  ["Light", "Light"],
+  ["Dark", "Dark"],
+  ["System", "System"],
+  ["light", "Light"],
+  ["dark", "Dark"],
+  ["system", "System"]
 ])("initializes the preference from %j", (stored, expected) => {
   vi.stubGlobal("window", { localStorage: { getItem: () => stored } })
   const registry = AtomRegistry.make()
@@ -62,7 +65,7 @@ it.each([
 })
 
 // Pinned for goals/ui-grammar: a moved file must keep the key and the bare words a person already has stored.
-it.each(["light", "dark", "system"] as const)("stores %s under the key theme as the bare word", (choice) => {
+it.each(["Light", "Dark", "System"] as const)("stores %s under the key theme as the bare word", (choice) => {
   const stored: Record<string, string> = {}
   vi.stubGlobal("window", {
     matchMedia: () => new DeviceScheme(),
@@ -80,14 +83,17 @@ it.each(["light", "dark", "system"] as const)("stores %s under the key theme as 
 })
 
 it.each([
-  ["light", "light"],
-  ["dark", "dark"],
-  ["system", "system"],
-  ['"dark"', "light"],
-  ["Dark", "light"],
-  ["", "light"]
+  ["Light", "Light"],
+  ["Dark", "Dark"],
+  ["System", "System"],
+  ["light", "Light"],
+  ["dark", "Dark"],
+  ["system", "System"],
+  ['"Dark"', "Light"],
+  ["DARK", "Light"],
+  ["", "Light"]
 ])("reads %j stored under the key theme as %s", (word, expected) => {
-  const stored: Record<string, string> = { theme: word, "inventory:theme": "dark" }
+  const stored: Record<string, string> = { theme: word, "inventory:theme": "Dark" }
   vi.stubGlobal("window", { localStorage: { getItem: (key: string) => StorageTwin.getItem(stored, key) } })
   const registry = AtomRegistry.make()
   onTestFinished(() => registry.dispose())
@@ -100,7 +106,7 @@ it("defaults to Light when storage refuses a read and retains the choice if a wr
   const registry = AtomRegistry.make()
   onTestFinished(() => registry.dispose())
   registry.mount(resolvedTheme)
-  expect(registry.get(resolvedTheme)).toBe("light")
-  registry.set(theme, "dark")
-  expect(registry.get(resolvedTheme)).toBe("dark")
+  expect(registry.get(resolvedTheme)).toBe("Light")
+  registry.set(theme, "Dark")
+  expect(registry.get(resolvedTheme)).toBe("Dark")
 })

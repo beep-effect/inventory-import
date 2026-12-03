@@ -50,7 +50,7 @@ export function entries(input: {
   readonly applied: boolean
 }): ReadonlyArray<Entry> {
   const rows = (views: ReadonlyArray<RowView>): ReadonlyArray<Entry> =>
-    A.map(views, (view): Entry => ({ type: "row", view }))
+    A.map(views, (view): Entry => ({ type: "Row", view }))
   if (A.isReadonlyArrayEmpty(input.groups)) return rows(input.list)
   const owner = MutableHashMap.empty<string, string>()
   for (const group of input.groups) for (const rowId of group.rowIds) MutableHashMap.set(owner, rowId, group.id)
@@ -68,7 +68,7 @@ export function entries(input: {
   }
   return [
     ...A.flatMap(input.groups, (group): ReadonlyArray<Entry> => [
-      { type: "group", group, applied: input.applied === true },
+      { type: "Group", group, applied: input.applied === true },
       ...O.match(MutableHashMap.get(byOwner, group.id), { onNone: A.empty<Entry>, onSome: rows })
     ]),
     ...rows(unowned)
@@ -100,7 +100,7 @@ export function sections(input: {
       ),
       (view) => view.row.id
     )
-    const heading: Entry = { type: "kind", kind, rowIds: A.map(rows, (view) => view.row.id), safe, collapsed }
+    const heading: Entry = { type: "Kind", kind, rowIds: A.map(rows, (view) => view.row.id), safe, collapsed }
     if (collapsed) return [heading]
     const lines = entries({ applied: false, list: rows, groups })
     // The rows of no group come last. Straight after a group's rows they read as part of it ("1 row" over six),
@@ -108,7 +108,7 @@ export function sections(input: {
     const grouped = MutableHashSet.fromIterable(A.flatMap(groups, (group) => group.rowIds))
     const loose = A.length(A.filter(rows, (view) => !MutableHashSet.has(grouped, view.row.id)))
     if (A.isReadonlyArrayEmpty(groups) || loose === 0) return [heading, ...lines]
-    return [heading, ...A.dropRight(lines, loose), { type: "rest", count: loose }, ...A.takeRight(lines, loose)]
+    return [heading, ...A.dropRight(lines, loose), { type: "Rest", count: loose }, ...A.takeRight(lines, loose)]
   })
 }
 
@@ -124,8 +124,8 @@ export function queue(input: {
 }): ReadonlyArray<QueueEntry> {
   if (input.blocked === true) {
     return A.map(
-      A.filter(input.views, (view) => RowView.guards.needs(view) && view.blocked),
-      (view): QueueEntry => ({ type: "row", view })
+      A.filter(input.views, (view) => RowView.guards.Needs(view) && view.blocked),
+      (view): QueueEntry => ({ type: "Row", view })
     )
   }
   const split = HashSet.fromIterable(input.split)
@@ -135,13 +135,13 @@ export function queue(input: {
   )
   const covered = MutableHashSet.fromIterable(A.flatMap(groups, (group) => group.rowIds))
   return [
-    ...A.map(groups, (group): QueueEntry => ({ type: "group", group, applied: false })),
+    ...A.map(groups, (group): QueueEntry => ({ type: "Group", group, applied: false })),
     ...A.map(
       A.filter(
         input.views,
-        (view) => RowView.guards.needs(view) && !view.blocked && !MutableHashSet.has(covered, view.row.id)
+        (view) => RowView.guards.Needs(view) && !view.blocked && !MutableHashSet.has(covered, view.row.id)
       ),
-      (view): QueueEntry => ({ type: "row", view })
+      (view): QueueEntry => ({ type: "Row", view })
     )
   ]
 }
@@ -161,7 +161,7 @@ export function nextProblem(input: {
     const index = input.back === true ? start - step : start + step
     const next = O.filter(
       A.get(list, ((index % list.length) + list.length) % list.length),
-      (view) => RowView.guards.needs(view) && !O.contains(input.afterId, view.row.id)
+      (view) => RowView.guards.Needs(view) && !O.contains(input.afterId, view.row.id)
     )
     if (O.isSome(next)) return O.some(next.value.row.id)
   }

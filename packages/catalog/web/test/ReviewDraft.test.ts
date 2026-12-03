@@ -647,7 +647,7 @@ describe("the region's decisions for one import", () => {
         columns: reviewColumns,
         rows,
         state: before,
-        action: { type: "leaveOut" as const, rowIds: ["row-2"] },
+        action: { type: "LeaveOut" as const, rowIds: ["row-2"] },
         recheck: O.none(),
         fixable: () => false,
         rejects: false
@@ -664,7 +664,7 @@ describe("the region's decisions for one import", () => {
         columns: reviewColumns,
         rows,
         state: left,
-        action: { type: "undo" as const },
+        action: { type: "Undo" as const },
         recheck: O.none(),
         fixable: () => false,
         rejects: false
@@ -712,7 +712,7 @@ describe("the region's decisions for one import", () => {
         columns: reviewColumns,
         rows: rowsOf,
         state: t.registry.get(mine),
-        action: { type: "leaveOut" as const, rowIds: ["row-2"] },
+        action: { type: "LeaveOut" as const, rowIds: ["row-2"] },
         recheck: O.none(),
         fixable: () => false,
         rejects: false

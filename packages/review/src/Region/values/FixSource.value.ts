@@ -12,7 +12,7 @@ import { $ReviewId } from "../../internal/identity.ts"
 const $I = $ReviewId.create("ReviewRegion")
 
 /** Who prepared a fix: a fixed rule or a model. */
-export const FixSource = LiteralKit(["rule", "model"]).pipe(
+export const FixSource = LiteralKit(["Rule", "Model"]).pipe(
   $I.annoteSchema("FixSource", { description: "Who prepared a fix: a fixed rule or a model." })
 )
 
@@ -20,5 +20,5 @@ export const FixSource = LiteralKit(["rule", "model"]).pipe(
 export type FixSource = typeof FixSource.Type
 /** The encoded value of `FixSource`, written out. */
 export declare namespace FixSource {
-  export type Encoded = "rule" | "model"
+  export type Encoded = "Rule" | "Model"
 }

@@ -105,11 +105,11 @@ export const heldBackSentence = (input: {
 }
 
 const outcomeTone = {
-  created: "success",
-  updated: "success",
-  already: "neutral",
-  notImported: "danger",
-  takenBack: "outline"
+  created: "Success",
+  updated: "Success",
+  already: "Neutral",
+  notImported: "Danger",
+  takenBack: "Outline"
 } as const satisfies Record<OutcomeKind, Tone>
 
 /** Where a row stands, in words and colour. */

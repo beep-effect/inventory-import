@@ -113,19 +113,19 @@ const storedRows: ReadonlyArray<ReviewRow> = [
     id: "stored-1",
     line: 180,
     cells: { name: "Hex bolt M8 × 30", sku: "HB-M8-30", unit: "pcs", onHand: "400" },
-    standing: { kind: "stored" }
+    standing: { kind: "Stored" }
   }),
   ReviewRow.make({
     id: "stored-2",
     line: 181,
     cells: { name: "Flat bar 40 × 5", sku: "FB-40-5", unit: "m", onHand: "60" },
-    standing: { kind: "stored" }
+    standing: { kind: "Stored" }
   }),
   ReviewRow.make({
     id: "stored-3",
     line: 182,
     cells: { name: "Weld wire 0.9 mm", sku: "WW-09", unit: "kg", onHand: "15" },
-    standing: { kind: "stored" }
+    standing: { kind: "Stored" }
   })
 ]
 
@@ -136,7 +136,7 @@ const storedRows: ReadonlyArray<ReviewRow> = [
 const newSupplier: ProblemKind = ProblemKind.make({
   id: "supplier",
   label: "New supplier",
-  tone: "blocker",
+  tone: "Blocker",
   help: O.some("Add the supplier to your supplier list, then load the file again."),
   fixable: false
 })
@@ -159,7 +159,7 @@ const elsewhereRows: ReadonlyArray<ReviewRow> = A.map(elsewhereItems, ([name, sk
       O.some(
         Problem.make({
           kind: newSupplier.id,
-          answer: { kind: "type", column: "supplier" },
+          answer: { kind: "Type", column: "supplier" },
           reason: O.some(`Supplier ${supplier} is not in your supplier list yet.`)
         })
       )
@@ -173,7 +173,7 @@ const elsewhereRows: ReadonlyArray<ReviewRow> = A.map(elsewhereItems, ([name, sk
  * 3 · Feb out").
  */
 const monthColumns: ReadonlyArray<ReviewColumn> = [
-  ReviewColumn.make({ display: identity, id: "name", label: "Item", size: "fill", width: O.some(200), core: true }),
+  ReviewColumn.make({ display: identity, id: "name", label: "Item", size: "Fill", width: O.some(200), core: true }),
   ReviewColumn.make({ display: identity, id: "sku", label: "SKU", code: true, search: true, core: true, under: true }),
   ReviewColumn.make({ display: identity, id: "month", label: "Month", core: true, context: true, facet: true }),
   ReviewColumn.make({ display: identity, id: "unit", label: "Unit", core: true }),
@@ -218,7 +218,7 @@ const belowZero: {
   O.exists(readMonthComparison(onHand), Str.startsWith("-"))
     ? Problem.makeOption({
         kind: "below",
-        answer: { kind: "type", column: "onHand" },
+        answer: { kind: "Type", column: "onHand" },
         reason: O.some(`On hand "${onHand}" for ${month} is below zero.`)
       })
     : O.none()

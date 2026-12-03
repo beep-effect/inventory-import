@@ -45,8 +45,8 @@ import { Opened, lineMatch } from "./ReviewGrid.rules.ts"
 import { TanStackVirtual } from "./TanStackVirtual.rules.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
-const isEntryGroup = Entry.guards.group
-const isEntryRow = Entry.guards.row
+const isEntryGroup = Entry.guards.Group
+const isEntryRow = Entry.guards.Row
 
 // The product's own tables run 36px rows. A row with a value under the name needs 44; a group heading has two lines.
 const rowHeight = 36
@@ -207,7 +207,7 @@ const sameSeen: {
 )
 
 /** A group heading whose accept can lead: a rule's fix waiting, taken in one press (no choice to make). */
-const canLeadLine = (line: Line): line is Extract<Line, { readonly type: "group" }> =>
+const canLeadLine = (line: Line): line is Extract<Line, { readonly type: "Group" }> =>
   isEntryGroup(line) && !line.applied && O.isNone(choicesOf(line.group))
 
 /**
@@ -230,16 +230,16 @@ export const makeGrid: {
   const showStatus = Atom.readable((get) => {
     const filter = get(region.filter)
     return (
-      !FilterId.is.auto(filter) &&
-      !FilterId.is.needs(filter) &&
-      A.some(get(table.ordered), (view) => !RowView.guards.ready(view) || O.isSome(view.decided))
+      !FilterId.is.Auto(filter) &&
+      !FilterId.is.Needs(filter) &&
+      A.some(get(table.ordered), (view) => !RowView.guards.Ready(view) || O.isSome(view.decided))
     )
   })
   const statusWidth = Atom.readable((get) =>
     get(showStatus) ? statusFit({ views: get(region.list), kinds: get(region.kinds), words: get(region.words) }) : 0
   )
   const actionsWidth = Atom.readable((get) =>
-    Layout.is.narrow(get(regionLayout))
+    Layout.is.Narrow(get(regionLayout))
       ? 0
       : actionsFit({
           entries: get(table.lines),
@@ -269,7 +269,7 @@ export const makeGrid: {
   const reasons = Atom.readable((get) =>
     A.some(
       get(region.list),
-      (view) => RowView.guards.needs(view) || RowView.guards.cannot(view) || RowView.guards.out(view)
+      (view) => RowView.guards.Needs(view) || RowView.guards.Cannot(view) || RowView.guards.Out(view)
     )
   )
   const shownColumns = Atom.readable((get): ReadonlyArray<ReviewColumn> => {
@@ -315,7 +315,7 @@ export const makeGrid: {
       )
       // Rows with a detail carry a button before their number: a first column sized to its values makes room for it.
       return O.match(
-        O.filter(A.head(sized), (head) => detailed && ColumnSize.is.fit(head.size)),
+        O.filter(A.head(sized), (head) => detailed && ColumnSize.is.Fit(head.size)),
         {
           onNone: () => first,
           onSome: (head) =>
@@ -391,7 +391,7 @@ export const makeGrid: {
   // A value under the name takes a second line: such rows are 44 px whatever the density, so the virtual list's
   // estimate matches what is drawn.
   const rowSize = Atom.readable((get) =>
-    get(keptDensity) === "comfortable" || A.isReadonlyArrayNonEmpty(get(parts).under) ? tallRowHeight : rowHeight
+    get(keptDensity) === "Comfortable" || A.isReadonlyArrayNonEmpty(get(parts).under) ? tallRowHeight : rowHeight
   )
 
   const sizeOf = (index: number): number => {
@@ -480,7 +480,7 @@ export const makeGrid: {
     (before, next) => before.items === next.items && before.total === next.total
   )
   const canLead = Atom.readable(
-    (get) => !get(readOnly) && FilterId.is.needs(get(region.filter)) && !get(region.ui).confirmOpen
+    (get) => !get(readOnly) && FilterId.is.Needs(get(region.filter)) && !get(region.ui).confirmOpen
   )
   const lead = Atom.readable((get): O.Option<string> => {
     if (!get(canLead)) return O.none()
