@@ -456,7 +456,7 @@ active stays open with its owner named.
 | --- | --- | --- | --- | --- |
 | 1 | A weak name guess's panel is never seen on screen; a test covers the rule | The rule `Fix.weakGuess` has its test; nothing tests that a row offers the guess, and no gallery state shows the panel | Fix: a review gallery state with a low-rated guess, looked at, and a test on the row's answer | todo |
 | 2 | Activity, People and past imports keep search, sort and filters only until a refresh; phone cards cannot be sorted | True: only Items passes `urlState`; the phone toolbar has no sort | Fix: `ListTable` takes the address and a phone sort, People first; past imports after ui-grammar step 12, Activity after its step 13 | todo |
-| 3 | "Why flagged?" has no tick box for picking rows one at a time | True: it reads the rows the view narrows to | Put to Benjamin: accept as is, or a tick box after ui-grammar step 12 | todo |
+| 3 | "Why flagged?" has no tick box for picking rows one at a time | True: it reads the rows the view narrows to | Accepted as is by Benjamin, no tick box | done [decision](decisions/2026-12-03-why-flagged-keeps-no-tick-box.md) |
 | 4 | On a phone the result's grey line is cut to one line | True: `PageHeaderLine` truncates | Fix: the line wraps on a narrow screen, looked at at 375 px | todo |
 | 5 | A filter typed on Items, then a click to another page within ⅓ s, is written into that page's address | True by reading: the guard compares the filters, not the page | Fix: the guard compares the page too, with a test of leaving the page, looked at | todo |
 | 6 | A take-back restores at most ten replaces of one item in turn; no test of two rows replacing one SKU | The cap of ten is in D1's take-back; the model's saga has none. Two rows of one SKU now both wait, so the second half no longer happens | Owned: [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) layer 5, the D1 path removed | todo |
@@ -467,10 +467,10 @@ active stays open with its owner named.
 | 11 | A save on its way at a reload lands over a newer decision | True by reading | Owned: alchemy-domain-uptake move 3, the commands' ids and ordered queue | doing |
 | 12 | With rows waiting, Import asks "Import 155 items?" and then says nothing was imported | True: the dialog opens before the waiting rows are known | Fix after ui-grammar step 12: with rows waiting, Import goes to them | todo |
 | 13 | A refusal that arrives before the reopened import is read is dropped without a word | True: still open in `881bd4e7` | Owned: alchemy-domain-uptake move 3 | doing |
-| 14 | A file built to kill the parser still kills `tags:check`, `refs:check` and `try:check` | True; the check fails, never passes | Put to Benjamin: accept, as it fails closed | todo |
-| 15 | `try:check` misses a `try` in a few doc-comment examples | True; `no-try.md` names the shapes | Put to Benjamin: accept, change the standard, or fix | todo |
+| 14 | A file built to kill the parser still kills `tags:check`, `refs:check` and `try:check` | True; the check fails, never passes | Accepted as written by Benjamin: it fails closed | done [decision](decisions/2026-12-03-the-scan-checks-stay-as-written.md) |
+| 15 | `try:check` misses a `try` in a few doc-comment examples | True; `no-try.md` names the shapes | Accepted as written by Benjamin: the code missed never runs | done [decision](decisions/2026-12-03-the-scan-checks-stay-as-written.md) |
 | 16 | No test fails without the browser-storage guard in the review's kept store and the sign-in writes | Partly fixed: one guarded module, `@beep/browser` Storage, with its tests; a refused read of the kept store is tested, a refused write is not | Fix: a kept-store test where the write is refused | todo |
-| 17 | The kept form of a held row is a tagged union built by hand | Mostly moot: `OlderHold` is only read from older pages' saves, and no code builds it | Put to Benjamin: tie to alchemy-domain-uptake web-20, which removes it, or accept | todo |
+| 17 | The kept form of a held row is a tagged union built by hand | Mostly moot: `OlderHold` is only read from older pages' saves, and no code builds it | Owned, by Benjamin's answer: alchemy-domain-uptake web-20 removes it | todo [decision](decisions/2026-12-03-the-old-held-row-form-goes-with-web-20.md) |
 | 18 | Nothing fails when the held-confirm line is removed | True by reading: tests check the atom and the sentence, not that the line is drawn | Fix after ui-grammar step 12: a screen test that renders the line | todo |
 
 ## What waits on other goals
