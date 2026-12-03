@@ -17,6 +17,7 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as HttpServer from "effect/http/HttpServer"
 
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
+import { readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
 import { ReaderLocale } from "@beep/locale/ReaderLocale"
 import { previewHeader, timeZoneHeader } from "@beep/locale/ReaderRequest"
@@ -48,7 +49,11 @@ const probe = HttpApiBuilder.group(Probe, "probe", (handlers) =>
   handlers.handle("reader", () => Effect.map(ReaderLocale, (locale) => locale.reader))
 )
 
-const personal = { language: "es", defaultLanguage: "es-MX", timeZone: "Asia/Tokyo" } satisfies ReaderSettings.Encoded
+const personal = {
+  language: readerTags.spanish,
+  defaultLanguage: readerTags.mexicanSpanish,
+  timeZone: "Asia/Tokyo"
+} satisfies ReaderSettings.Encoded
 const organization = { ...personal, language: null, timeZone: null }
 const browser = { ...organization, defaultLanguage: null }
 const cases = [
@@ -56,48 +61,54 @@ const cases = [
     development: false,
     name: "personal settings win",
     settings: personal,
-    language: "en",
+    language: readerTags.english,
     zone: "Europe/Paris",
-    expected: ["es", "Asia/Tokyo"]
+    expected: [readerTags.spanish, "Asia/Tokyo"]
   },
   {
     name: "organization and browser zone",
     settings: organization,
-    language: "en",
+    language: readerTags.english,
     zone: "Europe/Paris",
-    expected: ["es-MX", "Europe/Paris"]
+    expected: [readerTags.mexicanSpanish, "Europe/Paris"]
   },
   {
     name: "weighted language and invalid zone",
     settings: browser,
     language: "de, en;q=0.4, es-MX;q=0.8",
     zone: "invalid",
-    expected: ["es-MX", "UTC"]
+    expected: [readerTags.mexicanSpanish, "UTC"]
   },
   {
     name: "regional Spanish and numeric offset",
     settings: browser,
-    language: "es-AR",
+    language: "es-AR;q=1",
     zone: "+05:00",
-    expected: ["es", "UTC"]
+    expected: [readerTags.spanish, "UTC"]
   },
   {
     name: "the development preview overrides the stored tag for this request",
     development: true,
     settings: personal,
-    language: "en",
+    language: readerTags.english,
     zone: "Europe/Paris",
-    expected: ["en-XA", "Asia/Tokyo"]
+    expected: [readerTags.preview, "Asia/Tokyo"]
   },
   {
     name: "a zero-weight range excludes English even under a wildcard",
     settings: browser,
     language: "en;q=0, *",
     zone: "UTC",
-    expected: ["es", "UTC"]
+    expected: [readerTags.spanish, "UTC"]
   },
-  { name: "both request headers absent", settings: browser, expected: ["en", "UTC"] },
-  { name: "English and UTC defaults", settings: browser, language: "fr, es;q=0", zone: "", expected: ["en", "UTC"] }
+  { name: "both request headers absent", settings: browser, expected: [readerTags.english, "UTC"] },
+  {
+    name: "English and UTC defaults",
+    settings: browser,
+    language: "fr, es;q=0",
+    zone: "",
+    expected: [readerTags.english, "UTC"]
+  }
 ]
 
 const clientOf = HttpApiTest.groups(Probe, ["probe"])
@@ -124,7 +135,7 @@ for (const example of cases) {
           headers: {
             "accept-language": O.fromUndefinedOr(example.language),
             [timeZoneHeader]: O.fromUndefinedOr(example.zone),
-            [previewHeader]: O.some("en-XA")
+            [previewHeader]: O.some(readerTags.preview)
           }
         })
         expect([reader.tag, reader.zone.id]).toEqual(example.expected)
