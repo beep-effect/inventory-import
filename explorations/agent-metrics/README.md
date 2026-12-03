@@ -2,10 +2,10 @@
 type: Exploration
 title: Agent metrics
 description: A coding-agent metrics and eval system designed from first principles for a team on many harnesses and providers; how agent behaviour is modelled, where the record lives, and how the evidence improves the harness.
-status: active
-stage: shape
-next: Benjamin reads the brief and says whether it matches; then the four goals are seeded.
-goals: []
+status: graduated
+stage: graduated
+next: The four goals are seeded and none is started; Benjamin says when agent-record begins, and its first step asks him the package layout.
+goals: [agent-record, agent-outcomes, agent-briefings, agent-loop]
 ---
 
 # Agent metrics
@@ -19,9 +19,22 @@ Benjamin's request is in [CAPTURE.md](CAPTURE.md). Decisions are one file each i
 | [02 The field](research/02-the-field.md) | Five research lanes on four providers, 54 of their 234 claims checked against primary sources (18 stood, 36 corrected). No product is the team record. The span vocabularies are still at Development status. Open files on object storage, read by DuckDB, with outcomes from git and CI, is what the lanes agree on. |
 | [03 The ADHD run](research/03-the-adhd-run.md) | 36 ideas from six providers, 22 of them traps by two of three judges on three providers. Four directions deepened and attacked against the repository: the raw record with separate witnesses, and "silence is not zero", hold with amendments; outcomes and briefings did not hold as sketched and are amended. |
 
+## Goals
+
+Graduated on 2026-12-03 from [the brief](BRIEF.md), which Benjamin signed that day
+([decision](decisions/2026-12-03-the-brief-matches.md)). All four came from the brief, are built in this order,
+and none is started.
+
+| Goal | What it is | Waits on |
+| --- | --- | --- |
+| [agent-record](../../goals/agent-record/SPEC.md) | The model, Claude Code capture, redaction, the ingest Worker, rebuilt tables, receipts and the watcher | Benjamin's word to start |
+| [agent-outcomes](../../goals/agent-outcomes/SPEC.md) | The merge sweep, the rework rule, units of work, the session-to-merge link and the first number | `agent-record` 5 |
+| [agent-briefings](../../goals/agent-briefings/SPEC.md) | The MCP server of briefings and read-only SQL, and a session exported to a viewer | `agent-outcomes` 5 |
+| [agent-loop](../../goals/agent-loop/SPEC.md) | The scheduled agent that opens pull requests with its evidence | `agent-outcomes` 5, `agent-briefings` 1 |
+
 ## What is decided
 
-Twenty-one answers, 2026-12-03, each a file in `decisions/`:
+Twenty-two answers, 2026-12-03, each a file in `decisions/`:
 
 - Whole sessions are shared with the team after secrets are stripped on the machine.
 - The record is open-format files on Cloudflare R2; DuckDB or any other engine is a reader.
@@ -45,10 +58,12 @@ Twenty-one answers, 2026-12-03, each a file in `decisions/`:
 - The ingest Worker's daily timer tells Benjamin privately when a machine has gone quiet.
 - The record does not expire; a command erases a session or a secret and leaves a tombstone.
 - The work is four goals in order: `agent-record`, `agent-outcomes`, `agent-briefings`, `agent-loop`.
+- The brief matches, and with it two rules it proposed: an outcome never defaults to success, and a session is
+  linked to a merge by evidence with a confidence. The goals are seeded and none is started.
 
 ## Open questions
 
-One blocks graduation: whether the brief matches.
+None blocks the first goal.
 
 Deferred, each asked when its step is reached (the brief's "Deferred" gives the step):
 
@@ -77,3 +92,5 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
 - 2026-12-03: a fourth and a fifth round answered: enrolled repositories only, redaction replaces and counts, a
   generic unit of work, one harness end to end first; a person is a GitHub login, the Worker watches for silence,
   kept and erased by command, four goals in order. The brief written.
+- 2026-12-03: Benjamin signed the brief. Graduated to `agent-record`, `agent-outcomes`, `agent-briefings` and
+  `agent-loop`, seeded and not started.
