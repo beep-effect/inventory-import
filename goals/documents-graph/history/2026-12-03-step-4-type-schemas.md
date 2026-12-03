@@ -101,10 +101,8 @@ docs:check FAIL  explorations/ideal-architecture/decisions/2026-12-03-the-map-na
   takes one text or a list of texts (`TextOrList`). What each entry names is the decisions' own check's, which
   `decisions-frozen` landed on main during this step; this schema holds the shape only.
 
-**`docs retype` stays.** The decision's way back is "add a type back by its schema and one command over the files that
-were folded"; `docs retype` is that command, and it is how the next fold is made. It has its test (`test/Retype.test.ts`:
-the `type:` line only, a body line left alone, quotes and carriage returns, a file outside the four folders not read, a
-second run changing nothing).
+**`docs retype` stays** for forward folds across every file of a source type. To reverse a fold after
+restoring a schema, apply a path-scoped change to the files listed in its fold record.
 
 ## Differences between the accepted table and the files
 
@@ -147,7 +145,7 @@ is on main, and the types part refuses one).
 `docs/standards/honest-reporting.md` names `docs check` as the check of the trust fields. On the tree: `generated` is on
 one Guide, `verified` on no document, and `status: draft|stable|deprecated` on 36 Standards and 3 Guides. The schemas
 hold what is a shape: `generated` is a writer and a time and allowed only on Guide; `status` on a Standard or a Guide is
-one of the three; `verified` is declared by no type, so a document that gives it is refused until a type carries it.
+one of the three. The answered verification decision allows a reviewer and timestamp on Guide and Standard.
 What no shape holds: that `generated.by` names the true writer, that an unreviewed file says `draft`, and that only the
 reviewer added `verified`. The standard's `Check:` line now says so, and nothing else in it changed.
 
@@ -161,8 +159,6 @@ reviewer added `verified`. The standard's `Check:` line now says so, and nothing
 - `docs/laws.md`: the law "A document's frontmatter decodes with the schema of its type, one of fifteen", in name
   order, and step 3's law without its README-status sentence and with the root `index.md` refused.
 - `docs/standards/honest-reporting.md`: the trust fields' `Check:` line (above).
-- `docs/standards/shapes.md`: one line of SH-2 rewrapped so that no body line starts `type: `, which `rg '^type: '`
-  counted as a sixteenth value.
 - `explorations/ideal-architecture/decisions/2026-12-03-an-unsafe-assert-approval-names-its-decision.md`: main met two
   merges (the assertion-approval decisions and `decisions-frozen`'s link check) that left this decision without the
   `superseded_by:` mark its successor's `supersedes:` asks for, so `docs check` failed on main before any part of this
@@ -249,3 +245,24 @@ A fresh `bun run beep docs check`, three runs at 15:02 UTC with a load average o
 available here). `bun run check:changed` passed but for subprocess tests of `Release.test.ts` at their 30 s limit under
 the load on two of its three runs (that file does not touch this step's code); the third, before the history was
 committed, passed whole.
+
+## Round 1 review
+
+The public command now prints schema locations for malformed decisions even when the decisions check fails.
+An empty YAML key prints as `""`. Direct member and union decoding refuse excess keys. Fixtures independent
+of the schemas check required, optional and excluded keys for every type. Optional values default to None in
+constructors. The discriminator keys and both text-or-list alternatives describe their roles.
+
+The verification decision allows a `verified` stamp on Guide and Standard. Writer and reviewer timestamps
+must specify an ISO time with a zone on a real calendar day. The single Glossary carries tags, so the census
+rule makes them required. The OKF check now finds a missing root even when its entire bundle is absent.
+
+Retyping reads the YAML scalar range, preserves comments and line endings, and checks the decoded result.
+It validates the selected files before writing, refuses symbolic links and reports an unrewritable value by path.
+The help and fold record describe the command's type-wide scope. SH-2 has its original wrapping again.
+Use `bun run beep docs graph` for the census. It reads frontmatter and excludes matching words in a document body.
+
+After fetching and merging `origin/main` at `b15a4fabf` (already included), the real-tree check at
+15:26 UTC took 6.62 seconds. It held 1,288 files, including six reserved files and 1,282 typed documents.
+The parsed census was 667 Decision, 166 History, 99 Reference, 101 Research, 66 Plan, 63 Goal, 39 Standard,
+22 Brief, 15 Exploration, 11 Capture, 6 Decisions, 2 Index, 17 Guide, 7 Note and 1 Glossary.

@@ -128,7 +128,7 @@ export const TypeFinding = S.TaggedUnion({
     file: fileKey,
     line: lineKey,
     type: typeKey,
-    key: frontmatterKey,
+    key: S.String.pipe(S.annotateKey({ description: "The undeclared YAML key" })),
     carries: S.NonEmptyArray(S.NonEmptyString).pipe(S.annotateKey({ description: "The keys the type requires" })),
     may: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "The keys the type allows beside them" }))
   },
@@ -267,8 +267,8 @@ export const typeSentence: (finding: TypeFinding) => Line = TypeFinding.match({
     ),
   UndeclaredKey: ({ file, line, type, key, carries, may }) =>
     fail(
-      `${file}:${line} gives ${aType(type)} the key \`${key}\`, which the type does not declare: ${aType(type)} carries\n` +
-        `    ${said(ticked(carries))}${A.isReadonlyArrayNonEmpty(may) ? ` and may carry ${choicesSaid(ticked(may))}` : ", and nothing else"}; take \`${key}\` out, or spell it as one of those (docs/laws.md).`
+      `${file}:${line} gives ${aType(type)} the key \`${key || '""'}\`, which the type does not declare: ${aType(type)} carries\n` +
+        `    ${said(ticked(carries))}${A.isReadonlyArrayNonEmpty(may) ? ` and may carry ${choicesSaid(ticked(may))}` : ", and nothing else"}; take \`${key || '""'}\` out, or spell it as one of those (docs/laws.md).`
     ),
   MissingKey: ({ file, line, type, key, expected }) =>
     fail(
@@ -360,6 +360,7 @@ const documentFindings = (input: {
   return O.match(S.decodeUnknownOption(DocumentTypeName)(written), {
     onNone: () => [TypeFinding.cases.UnknownType.make({ file, line: lineOf("type"), written })],
     onSome: (type) => {
+      if (O.isSome(S.decodeUnknownOption(DocumentFrontmatter.cases[type])(fields))) return []
       const declared = keysOf(type)
       const carries = A.prepend(
         A.map(

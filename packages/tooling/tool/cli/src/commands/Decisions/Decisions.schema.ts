@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -16,7 +17,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { DocumentDay, DocumentText, TextOrList, choicesSaid } from "../Docs/FrontmatterValue.schema.ts"
+import { DocumentDay, DocumentText, TextOrList, choicesSaid, closedFields } from "../Docs/FrontmatterValue.schema.ts"
 import { GovernsLine } from "../Laws/Comments.schema.ts"
 
 const $I = $RepoCliId.create("commands/Decisions/Decisions.schema")
@@ -98,7 +99,7 @@ export declare namespace DecisionState {
  */
 export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("Decision"),
+    type: S.tag("Decision").pipe(S.annotateKey({ description: "The document type" })),
     title: DocumentText.pipe(S.annotateKey({ description: "The decision in one line" })),
     date: DocumentDay.pipe(S.annotateKey({ description: "The day it was asked, written YYYY-MM-DD" })),
     state: DecisionState.pipe(
@@ -107,26 +108,30 @@ export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonl
     ),
     reversal: DocumentText.pipe(
       S.annotateKey({ description: "How it is undone, when the file says so in its frontmatter" }),
-      S.OptionFromOptionalKey
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     supersedes: TextOrList.pipe(
       S.annotateKey({ description: "The decisions, or parts of them, it replaces: a list of pointers, or a sentence" }),
-      S.OptionFromOptionalKey
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     superseded_by: TextOrList.pipe(
       S.annotateKey({
         description: "The decisions that replace it, or a part of it: a list of pointers, or a sentence"
       }),
-      S.OptionFromOptionalKey
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     governs: S.Array(
       GovernsLine.pipe(S.annotateKey({ description: "A file, or a file and a declaration in it" }))
     ).pipe(
       S.annotate({ expected: "a list of files from the repository's root, each maybe with #declaration" }),
       S.annotateKey({ description: "What it governs, which a `decision:` pointer in a comment may name" }),
-      S.OptionFromOptionalKey
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("DecisionFrontmatter", { description: "The frontmatter of a decision file" }))
+  }).pipe(closedFields, $I.annoteSchema("DecisionFrontmatter", { description: "The frontmatter of a decision file" }))
 ) {}
 
 /** The encoded value of `DecisionFrontmatter`, written out. */

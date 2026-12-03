@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
@@ -22,6 +23,10 @@ const tree = {
   "docs/a.md": "---\ntitle: A\ntype: Tooling Guide\ndescription: An a.\n---\n\ntype: Tooling Guide in the body\n",
   "docs/b.md": '---\ntype: "Playbook"\ntitle: B\n---\n',
   "docs/c.md": "---\r\ntype: Playbook\r\ntitle: C\r\n---\r\n",
+  "docs/e.md": "---\ntype: >- # reason\n  Playbook\ntitle: E\n---\n",
+  "docs/f.md": '---\n"type": Playbook\n---\n',
+  "docs/g.md": "---\n{type: Playbook, title: G}\n---\n",
+  "docs/h.md": "---\ntype: Playbook # keep\n---\n",
   "docs/d.md": "---\ntype: Note\n---\n",
   "packages/p/README.md": "---\ntype: Playbook\n---\n"
 }
@@ -38,7 +43,17 @@ const runTwice = inTree(
       once
     )
     const files = yield* Effect.forEach(
-      ["docs/a.md", "docs/b.md", "docs/c.md", "docs/d.md", "packages/p/README.md"],
+      [
+        "docs/a.md",
+        "docs/b.md",
+        "docs/c.md",
+        "docs/d.md",
+        "docs/e.md",
+        "docs/f.md",
+        "docs/g.md",
+        "docs/h.md",
+        "packages/p/README.md"
+      ],
       (file) => repo.text(repo.join(repo.root, file)),
       { concurrency: 1 }
     )
@@ -60,13 +75,21 @@ describe("docs retype", () => {
       expect(printed(first)).toEqual([
         "out: docs retype  docs/a.md:3  Tooling Guide -> Guide",
         "out: docs retype  docs/b.md:2  Playbook -> Guide",
-        "out: docs retype  docs/c.md:2  Playbook -> Guide"
+        "out: docs retype  docs/c.md:2  Playbook -> Guide",
+        "out: docs retype  docs/e.md:2  Playbook -> Guide",
+        "out: docs retype  docs/f.md:2  Playbook -> Guide",
+        "out: docs retype  docs/g.md:2  Playbook -> Guide",
+        "out: docs retype  docs/h.md:2  Playbook -> Guide"
       ])
       expect(files).toEqual([
         "---\ntitle: A\ntype: Guide\ndescription: An a.\n---\n\ntype: Tooling Guide in the body\n",
         "---\ntype: Guide\ntitle: B\n---\n",
         "---\r\ntype: Guide\r\ntitle: C\r\n---\r\n",
         "---\ntype: Note\n---\n",
+        "---\ntype: Guide # reason\ntitle: E\n---\n",
+        '---\n"type": Guide\n---\n',
+        "---\n{type: Guide, title: G}\n---\n",
+        "---\ntype: Guide # keep\n---\n",
         "---\ntype: Playbook\n---\n"
       ])
       expect(printed(second)).toEqual([
@@ -75,9 +98,46 @@ describe("docs retype", () => {
     })
   )
 
+  it.effect("refuses an alias before writing either path", () =>
+    inTree(
+      { "docs/a.md": "---\ntype: Note\n---\n" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const fs = yield* FileSystem.FileSystem
+        yield* fs.symlink(repo.join(repo.root, "docs/a.md"), repo.join(repo.root, "docs/z.md")).pipe(Effect.orDie)
+        yield* onMain()
+        const corpus = yield* Layer.build(CorpusLive)
+        const result = yield* docsRetype({ from: ["Note"], to: "Guide" }).pipe(
+          Effect.provideContext(corpus),
+          Effect.flip
+        )
+        expect(result.message).toContain("docs/z.md: cannot retype through a symbolic link")
+        const preserved = yield* repo.text(repo.join(repo.root, "docs/a.md"))
+        expect(preserved).toBe("---\ntype: Note\n---\n")
+      })
+    )
+  )
+
+  it.effect("reports an alias-valued match that cannot be rewritten", () =>
+    inTree(
+      { "docs/a.md": "---\ntitle: &name Legacy\ntype: *name\n---\n" },
+      Effect.gen(function* () {
+        yield* onMain()
+        const corpus = yield* Layer.build(CorpusLive)
+        const result = yield* docsRetype({ from: ["Legacy"], to: "Guide" }).pipe(
+          Effect.provideContext(corpus),
+          Effect.flip
+        )
+        expect(result.message).toContain("docs/a.md: could not replace")
+      })
+    )
+  )
+
   it("rewrites a line only when it is the type key", () => {
-    expect(retyped({ text: "---\ntitle: T\n---\n", line: 2, to: "Note" })).toEqual(O.none())
-    expect(retyped({ text: "---\ntype: X\n---\n", line: 9, to: "Note" })).toEqual(O.none())
-    expect(retyped({ text: "---\ntype: X\n---\n", line: 2, to: "Note" })).toEqual(O.some("---\ntype: Note\n---\n"))
+    expect(retyped({ text: "---\ntitle: T\n---\n", line: 2, from: "X", to: "Note" })).toEqual(O.none())
+    expect(retyped({ text: "---\ntype: X\n---\n", line: 9, from: "X", to: "Note" })).toEqual(O.none())
+    expect(retyped({ text: "---\ntype: X\n---\n", line: 2, from: "X", to: "Note" })).toEqual(
+      O.some("---\ntype: Note\n---\n")
+    )
   })
 })

@@ -603,14 +603,15 @@ export const okfFindings = (graph: DocumentGraph): ReadonlyArray<OkfFinding> => 
     graph.documents.pipe(HashMap.values, A.fromIterable),
     Order.mapInput(Order.String, (document: Document) => document.path)
   )
-  if (A.isReadonlyArrayEmpty(documents)) return [OkfFinding.cases.NothingRead.make({})]
-  const byDocument = A.flatMap(documents, documentFindings)
+  const byDocument = A.isReadonlyArrayEmpty(documents)
+    ? [OkfFinding.cases.NothingRead.make({})]
+    : A.flatMap(documents, documentFindings)
   const folders = A.filterMap(CorpusFolder.literals, (folder) => {
     const count = A.filter(documents, (document) => document.folder === folder).length
     return count === 0 ? Result.failVoid : Result.succeed(FolderCount.make({ folder, documents: count }))
   })
   const undeclared = A.filter(
-    A.map(folders, ({ folder }) => folder),
+    CorpusFolder.literals,
     (folder) => !O.exists(HashMap.get(graph.documents, `${folder}/index.md`), declares)
   )
   const refused = A.isReadonlyArrayNonEmpty(undeclared)

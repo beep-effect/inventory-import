@@ -75,8 +75,8 @@ Check: `bun run beep laws service-shape`
 ## SH-2. Every generator states its return type
 
 Every `Effect.fn` and `Effect.fnUntraced` generator is written `function* (…): Effect.fn.Return<A, E, R> { … }`,
-with what it returns, how it fails and what it needs. This holds even where `XShape["member"]` already fixes
-the type: the line says it where the body is read.
+with what it returns, how it fails and what it needs. This holds even where `XShape["member"]` already fixes the
+type: the line says it where the body is read.
 
 ```ts
 export const pageOf = Effect.fn("Items.pageOf")(function* (

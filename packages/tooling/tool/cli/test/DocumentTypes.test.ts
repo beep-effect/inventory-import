@@ -10,18 +10,27 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
-import { DocumentTypeName } from "../src/commands/Docs/DocumentType.schema.ts"
+import {
+  DocumentFrontmatter,
+  DocumentTypeName,
+  ReferenceFrontmatter
+} from "../src/commands/Docs/DocumentType.schema.ts"
 import { keysOf, typeSentence, typesCheck, wordsNamed } from "../src/commands/Docs/DocumentTypes.check.ts"
+import { Generated, TextOrList } from "../src/commands/Docs/FrontmatterValue.schema.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
@@ -71,6 +80,106 @@ const refusalOf = (change: Tree) =>
   })
 
 describe("docs check, the schemas of the document types", () => {
+  const common = ["type", "title", "description"]
+  const matrix: Record<DocumentTypeName, readonly [ReadonlyArray<string>, ReadonlyArray<string>]> = {
+    Decision: [
+      ["type", "title", "date", "state"],
+      ["reversal", "supersedes", "superseded_by", "governs"]
+    ],
+    History: [common, ["date", "from"]],
+    Reference: [common, ["tags", "from"]],
+    Research: [common, ["tags", "from"]],
+    Plan: [common, ["from"]],
+    Goal: [[...common, "from", "status"], []],
+    Standard: [common, ["status", "reach", "tags", "verified"]],
+    Brief: [common, []],
+    Exploration: [[...common, "stage", "next", "status"], ["goals"]],
+    Capture: [common, ["from"]],
+    Decisions: [common, []],
+    Index: [common, []],
+    Guide: [common, ["tags", "status", "reach", "generated", "verified"]],
+    Note: [common, ["tags", "from"]],
+    Glossary: [[...common, "tags"], []]
+  }
+
+  it("holds the required and allowed keys independently for every member and the union", () => {
+    for (const type of DocumentTypeName.literals) {
+      const [required, allowed] = matrix[type]
+      const stamp = { by: "reader", at: "2026-11-18T18:30:00Z" }
+      const values: Record<string, unknown> = {
+        type,
+        title: "T",
+        description: "D",
+        date: "2026-12-03",
+        state: "open",
+        reversal: "undo",
+        supersedes: ["a"],
+        superseded_by: ["b"],
+        governs: ["src/a.ts"],
+        from: "goals/g",
+        status: type === "Goal" || type === "Exploration" ? "active" : "draft",
+        reach: "kit",
+        verified: stamp,
+        generated: stamp,
+        tags: ["a"],
+        stage: "capture",
+        next: "ask",
+        goals: ["g"],
+        unknown: "x"
+      }
+      const minimal = R.fromEntries(A.map(required, (key) => [key, values[key]] as const))
+      const member = DocumentFrontmatter.cases[type]
+      expect(A.sort(R.keys<string, S.Top>(member.fields), Order.String)).toEqual(
+        A.sort([...required, ...allowed], Order.String)
+      )
+      for (const decode of [S.decodeUnknownOption(member), S.decodeUnknownOption(DocumentFrontmatter)]) {
+        assertSome(
+          O.map(decode(minimal), (value) => value.type),
+          type
+        )
+        for (const key of required) assertNone(decode(R.remove(minimal, key)))
+        for (const [key, value] of R.toEntries(values)) {
+          const decoded = decode({ ...minimal, [key]: value })
+          if (A.contains([...required, ...allowed], key))
+            assertSome(
+              O.map(decoded, (document) => document.type),
+              type
+            )
+          else assertNone(decoded)
+        }
+      }
+      expect(S.resolveAnnotationsKey(member.fields.type)?.description).toBeDefined()
+    }
+    for (const alternative of TextOrList.members)
+      expect(S.resolveAnnotationsKey(alternative)?.description).toBeDefined()
+    expect(ReferenceFrontmatter.make({ type: "Reference", title: "T", description: "D" }).from).toEqual(O.none())
+  })
+
+  it("requires an ISO time on a real calendar day for writer and reviewer stamps", () => {
+    const values = ["December 3, 2026", "12/03/2026", "42", "2026-12-03", "2026-02-31T00:00:00Z"]
+    for (const at of values) {
+      const stamp = { by: "reader", at }
+      assertNone(S.decodeOption(Generated)(stamp))
+      for (const type of ["Guide", "Standard"]) {
+        assertNone(S.decodeUnknownOption(DocumentFrontmatter)({ type, title: "T", description: "D", verified: stamp }))
+      }
+    }
+  })
+
+  it.effect(
+    "names an empty YAML key and an excluded reviewer stamp with their allowed keys",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const lines = yield* refusalOf({
+        "docs/guide.md": `---\ntype: Guide\n${head}'': x\n---\n`,
+        "docs/note.md": `---\ntype: Note\n${head}verified: {by: reader, at: 2026-11-18T18:30:00Z}\n---\n`
+      })
+      expect(lines).toEqual([
+        'err: docs:check FAIL  docs/guide.md:5 gives a Guide the key `""`, which the type does not declare: a Guide carries\n    `type`, `title` and `description` and may carry `tags`, `status`, `verified`, `generated` or `reach`; take `""` out, or spell it as one of those (docs/laws.md).',
+        "err: docs:check FAIL  docs/note.md:5 gives a Note the key `verified`, which the type does not declare: a Note carries\n    `type`, `title` and `description` and may carry `tags` or `from`; take `verified` out, or spell it as one of those (docs/laws.md)."
+      ])
+    })
+  )
+
   it.effect(
     "passes a document of each of the fifteen types with every key its type allows, and counts each type",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

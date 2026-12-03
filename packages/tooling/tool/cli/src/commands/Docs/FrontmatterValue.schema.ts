@@ -8,13 +8,21 @@
  */
 
 import * as A from "effect/Array"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { CalendarDay } from "@beep/schema/LocalDate"
 
 const $I = $RepoCliId.create("commands/Docs/FrontmatterValue.schema")
+
+/** Rejects unexpected keys before a struct can discard them during decoding. */
+export const closedFields = <const Fields extends S.Struct.Fields>(struct: S.Struct<Fields>) => {
+  const undeclared = S.String.check(S.makeFilter((key) => !R.has(struct.fields, key)))
+  return struct.rebuild(S.StructWithRest(struct, [S.Record(undeclared, S.Never)]).ast)
+}
 
 /**
  * Names in a sentence as choices: `a`, `a or b`, `a, b or c`.
@@ -123,8 +131,10 @@ export declare namespace WordList {
  * @category schemas
  */
 export const TextOrList = S.Union([
-  DocumentText,
-  S.NonEmptyArray(S.NonEmptyString.pipe(S.annotateKey({ description: "One entry" })))
+  DocumentText.pipe(S.annotateKey({ description: "A single entry" })),
+  S.NonEmptyArray(S.NonEmptyString.pipe(S.annotateKey({ description: "One entry" }))).pipe(
+    S.annotateKey({ description: "Several entries" })
+  )
 ]).pipe(
   $I.annoteSchema("TextOrList", {
     description: "Words a frontmatter key holds, as one text or as a list of texts",
@@ -235,8 +245,12 @@ export declare namespace PageStatus {
 export class Generated extends S.Opaque<Generated, { readonly brand: unique symbol }>()(
   S.Struct({
     by: S.NonEmptyString.pipe(S.annotateKey({ description: "The writer: the harness and the model, or a person" })),
-    at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When it was written, an ISO 8601 time" }))
+    at: S.String.check(
+      S.isPattern(/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/),
+      S.makeFilter((value) => S.is(CalendarDay)(Str.slice(0, 10)(value)))
+    ).pipe(S.decodeTo(S.DateTimeUtcFromString), S.annotateKey({ description: "When it was written, an ISO 8601 time" }))
   }).pipe(
+    closedFields,
     $I.annoteSchema("Generated", {
       description: "Who wrote a page and when",
       expected: "a mapping of by (the writer) and at (an ISO 8601 time), as { by: <writer>, at: <time> }"

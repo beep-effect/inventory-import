@@ -83,6 +83,16 @@ describe("docs check, OKF 0.3", () => {
   )
 
   it.effect(
+    "names all three absent bundles when only the docs index exists",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* checked({ "docs/index.md": '---\nokf_version: "0.3"\n---\n# Pages\n' })
+      expect(printed(report)).toEqual([
+        'err: docs:check FAIL  goals/, explorations/ and decisions/ have no index.md at the root declaring okf_version: each folder of\n    the corpus is a bundle whose root index.md says `okf_version: "0.3"`, a heading and a link to what the\n    folder holds, and lists no packet (OKF 0.3, §8.1; docs/laws.md).'
+      ])
+    })
+  )
+
+  it.effect(
     "refuses each folder whose root has no index.md declaring the version, in one line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* checked({
@@ -92,7 +102,7 @@ describe("docs check, OKF 0.3", () => {
       })
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
-        'err: docs:check FAIL  docs/ and decisions/ have no index.md at the root declaring okf_version: each folder of\n    the corpus is a bundle whose root index.md says `okf_version: "0.3"`, a heading and a link to what the\n    folder holds, and lists no packet (OKF 0.3, §8.1; docs/laws.md).'
+        'err: docs:check FAIL  docs/, goals/, explorations/ and decisions/ have no index.md at the root declaring okf_version: each folder of\n    the corpus is a bundle whose root index.md says `okf_version: "0.3"`, a heading and a link to what the\n    folder holds, and lists no packet (OKF 0.3, §8.1; docs/laws.md).'
       ])
     })
   )
@@ -263,7 +273,8 @@ describe("docs check, OKF 0.3", () => {
       const report = yield* checked({ "README.md": "# Not in the corpus\n" })
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
-        "err: docs:check FAIL  no document of docs/, goals/, explorations/ or decisions/ was read, so nothing was held to OKF 0.3: run it\n    in the repository, where git lists them."
+        "err: docs:check FAIL  no document of docs/, goals/, explorations/ or decisions/ was read, so nothing was held to OKF 0.3: run it\n    in the repository, where git lists them.",
+        'err: docs:check FAIL  docs/, goals/, explorations/ and decisions/ have no index.md at the root declaring okf_version: each folder of\n    the corpus is a bundle whose root index.md says `okf_version: "0.3"`, a heading and a link to what the\n    folder holds, and lists no packet (OKF 0.3, §8.1; docs/laws.md).'
       ])
     })
   )

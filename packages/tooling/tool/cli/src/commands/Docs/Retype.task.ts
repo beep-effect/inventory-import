@@ -1,14 +1,12 @@
 /**
- * `docs retype`: the `type:` line of every document of the corpus whose type is one of the names given, rewritten to
- * one of the fifteen types. It changes that one line of each file and nothing else, and prints each change; run again,
- * it finds nothing to change. It is how types fold into one, and how a folded one comes back: the files it changed are
- * the lines it printed.
+ * Folds document types and prints the path and line of each changed YAML value.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -17,12 +15,15 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { CST, isMap, isScalar, parseDocument } from "yaml"
+
 import { $RepoCliId } from "@beep/identity/packages"
 
-import type { RepoError } from "../../Cli.errors.ts"
+import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
+import { frontmatterOf } from "./Corpus.rules.ts"
 import type { Document } from "./Corpus.schema.ts"
 import { FileLine, Frontmatter, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
@@ -77,7 +78,7 @@ export declare namespace RetypeFinding {
 }
 
 /**
- * The line each finding prints, to standard output: the command refuses nothing.
+ * The line printed for a successful edit or a run with no matches.
  *
  * @category rendering
  */
@@ -87,26 +88,30 @@ export const retypeSentence: (finding: RetypeFinding) => Line = RetypeFinding.ma
     out(`docs retype  no document names ${A.join(from, ", ")}; nothing changed (${to} stays as it is)`)
 })
 
-/**
- * The text of a file with its line `line` (from 1) made `type: <to>`, when that line is the `type` key; none otherwise.
- * A line ending in a carriage return keeps it.
- *
- * @category rules
- */
+/** Replaces only the selected YAML scalar, preserving comments and the original line endings. */
 export const retyped = (input: {
   readonly text: string
   readonly line: number
+  readonly from: string
   readonly to: DocumentTypeName
 }): O.Option<string> => {
-  const lines = Str.split("\n")(input.text)
-  return O.flatMap(A.get(lines, input.line - 1), (written) =>
-    Str.startsWith("type:")(written)
-      ? O.map(
-          A.replace(lines, input.line - 1, `type: ${input.to}${Str.endsWith("\r")(written) ? "\r" : ""}`),
-          A.join("\n")
-        )
-      : O.none()
-  )
+  const before = frontmatterOf(input.text)
+  if (!Frontmatter.guards.Mapping(before) || before.keys.type !== input.line || before.fields.type !== input.from)
+    return O.none()
+  const start = O.getOrElse(Str.indexOf("\n")(input.text), () => -1) + 1
+  const remainder = Str.slice(start)(input.text)
+  const end = Str.search(/^---\r?$/m)(remainder)
+  if (O.isNone(end)) return O.none()
+  const parsed = parseDocument(Str.slice(0, end.value)(remainder), { keepSourceTokens: true })
+  if (!isMap(parsed.contents)) return O.none()
+  const value = parsed.contents.get("type", true)
+  if (!isScalar(value) || value.range == null || value.anchor !== undefined) return O.none()
+  const token = value.srcToken
+  const suffix = token?.type === "block-scalar" ? A.join(A.map(A.drop(token.props, 1), CST.stringify), "") : ""
+  const next =
+    Str.slice(0, start + value.range[0])(input.text) + input.to + suffix + Str.slice(start + value.range[1])(input.text)
+  const after = frontmatterOf(next)
+  return Frontmatter.guards.Mapping(after) && after.fields.type === input.to ? O.some(next) : O.none()
 }
 
 /** The documents to retype: those whose `type` is one of `from`, with the line of their `type` key, by path. */
@@ -149,36 +154,50 @@ const toRetype = (input: {
 export const docsRetype = Effect.fn("Docs.retype")(function* (input: {
   readonly from: ReadonlyArray<string>
   readonly to: DocumentTypeName
-}): Effect.fn.Return<ReadonlyArray<RetypeFinding>, RepoError, Corpus | Repo> {
+}): Effect.fn.Return<ReadonlyArray<RetypeFinding>, RepoError, Corpus | Repo | FileSystem.FileSystem> {
   const corpus = yield* Corpus
   const repo = yield* Repo
   const graph = yield* corpus.graph
   const targets = toRetype({ documents: HashMap.toValues(graph.documents), from: input.from, to: input.to })
-  const done = yield* Effect.forEach(
+  const fs = yield* FileSystem.FileSystem
+  const realPath = (path: string) =>
+    fs.realPath(path).pipe(Effect.mapError((cause) => RepoError.make({ path, message: cause.message })))
+  const root = yield* realPath(repo.root)
+  const edits = yield* Effect.forEach(
     targets,
-    Effect.fnUntraced(function* (target): Effect.fn.Return<O.Option<RetypeFinding>, RepoError> {
-      const path = repo.join(repo.root, target.file)
+    Effect.fnUntraced(function* (target): Effect.fn.Return<
+      { readonly path: string; readonly text: string; readonly finding: RetypeFinding },
+      RepoError
+    > {
+      const path = repo.join(root, target.file)
+      if ((yield* realPath(path)) !== path)
+        return yield* RepoError.make({ path, message: `${target.file}: cannot retype through a symbolic link` })
       const text = yield* repo.text(path)
-      return yield* O.match(retyped({ text, line: target.line, to: input.to }), {
-        onNone: () => Effect.succeedNone,
-        onSome: (next) =>
-          Effect.as(
-            repo.write(path, next),
-            O.some(
-              RetypeFinding.cases.Retyped.make({
-                file: target.file,
-                line: target.line,
-                from: target.from,
-                to: input.to
-              })
-            )
-          )
-      })
+      const next = retyped({ ...target, text, to: input.to })
+      if (O.isNone(next))
+        return yield* RepoError.make({
+          path,
+          message: `${target.file}: could not replace the selected YAML type value`
+        })
+      return { path, text: next.value, finding: RetypeFinding.cases.Retyped.make({ ...target, to: input.to }) }
     }),
     { concurrency: 1 }
   )
-  const changed = A.getSomes(done)
-  return A.isReadonlyArrayNonEmpty(changed)
-    ? changed
+  const encoder = new TextEncoder()
+  yield* Effect.forEach(
+    edits,
+    (edit) =>
+      fs.open(edit.path, { flag: "r+", noFollow: true }).pipe(
+        Effect.flatMap((file) => {
+          const bytes = encoder.encode(edit.text)
+          return file.writeAll(bytes).pipe(Effect.andThen(file.truncate(bytes.length)))
+        }),
+        Effect.scoped,
+        Effect.mapError((cause) => RepoError.make({ path: edit.path, message: cause.message }))
+      ),
+    { concurrency: 1, discard: true }
+  )
+  return A.isReadonlyArrayNonEmpty(edits)
+    ? A.map(edits, (edit) => edit.finding)
     : [RetypeFinding.cases.Unchanged.make({ from: input.from, to: input.to })]
 })

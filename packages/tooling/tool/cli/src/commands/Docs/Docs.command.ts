@@ -118,7 +118,11 @@ const pageAndHelp = (root: Command.Command.Any) =>
  */
 const docsCheckCommand = (root: () => Command.Command.Any) =>
   Command.make("check", {}, () =>
-    Effect.flatMap(decisions(), emit(decisionsSentence)).pipe(
+    Effect.flatMap(decisions(), (findings) =>
+      emit(decisionsSentence)(findings).pipe(
+        Effect.tapError(() => withCorpus(Effect.flatMap(typesCheck(), emit(typeSentence))))
+      )
+    ).pipe(
       Effect.andThen(Effect.flatMap(freeze(), emit(freezeSentence))),
       Effect.andThen(Effect.flatMap(planStatus(), emit(planStatusSentence))),
       Effect.andThen(Effect.flatMap(planChanges(), emit(planChangesSentence))),
@@ -233,10 +237,10 @@ const docsRetypeCommand = Command.make(
   (flags) => withCorpus(Effect.flatMap(docsRetype({ from: flags.from, to: flags.to }), emit(retypeSentence)))
 ).pipe(
   Command.withShortDescription(
-    "Rewrite the type: line of every document whose type is one of --from to --to, one of the fifteen; prints each change"
+    "Rewrite the YAML type value in every document matching --from to the declared type --to and print each change"
   ),
   Command.withDescription(
-    "Rewrite the `type:` line of every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` whose `type` is one of the `--from` names to `--to`, which must be one of the fifteen types a schema declares. It changes that one line of each file and nothing else, prints each file and line it changed with the type before and after, and when no document names a `--from` type, says so and changes nothing, so a second run changes nothing. It is how types are folded into one, and how a folded type comes back: its printed lines are the list of the files it changed."
+    "Rewrite the YAML type value of every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` whose `type` is one of the `--from` names to `--to`, which must be one of the fifteen types a schema declares. It replaces the YAML type value, prints each file and line it changed with the type before and after, and when no document names a `--from` type, says so and changes nothing, so a second run changes nothing. It selects every matching document. Reversing a fold for only the recorded paths needs a path-scoped change."
   ),
   examples([
     {

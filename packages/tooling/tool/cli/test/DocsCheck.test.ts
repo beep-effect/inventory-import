@@ -176,6 +176,24 @@ describe("docs check, whole", () => {
   )
 
   it.effect(
+    "reports both schema locations when decisions fail their own check",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const { passed, err } = yield* run({
+        "decisions/2026-12-03-b.md": "---\ntype: Ledger\ntitle: B\ndate: 2026-12-03\nstate: open\n---\n",
+        "decisions/2026-12-03-c.md": "---\ntype: Decision\ntitle: C\ndate: yesterday\nstate: open\n---\n"
+      })
+      expect(passed).toBe(false)
+      const output = A.join(err, "\n")
+      expect(output).toContain('decisions/2026-12-03-b.md:2 gives `type` "Ledger"')
+      expect(output).toContain(
+        "Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note or Glossary"
+      )
+      expect(output).toContain('decisions/2026-12-03-c.md:4 gives `date` "yesterday"')
+      expect(output).toContain("has no usable")
+    })
+  )
+
+  it.effect(
     "refuses a link to nothing through its corpus part",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
       const { passed, err } = yield* run({ "docs/b.md": "---\ntype: Note\n---\n\nSee [gone](gone.md).\n" })

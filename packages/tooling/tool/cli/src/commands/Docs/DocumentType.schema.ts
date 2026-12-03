@@ -12,6 +12,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -31,7 +32,8 @@ import {
   PageStatus,
   Tags,
   WordList,
-  choicesSaid
+  choicesSaid,
+  closedFields
 } from "./FrontmatterValue.schema.ts"
 
 const $I = $RepoCliId.create("commands/Docs/DocumentType.schema")
@@ -82,21 +84,34 @@ export declare namespace DocumentTypeName {
     | "Glossary"
 }
 
+const verified = Generated.pipe(
+  S.annotate({ expected: "a mapping of by (the reviewer) and at (an ISO 8601 time)" }),
+  S.annotateKey({ description: "Who reviewed the page and when" }),
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
+)
 const title = DocumentText.pipe(S.annotateKey({ description: "What the document is, in a line" }))
 const description = DocumentText.pipe(S.annotateKey({ description: "What it holds, in a sentence or two" }))
-const tags = Tags.pipe(S.annotateKey({ description: "Free words that group it" }), S.OptionFromOptionalKey)
+const tags = Tags.pipe(
+  S.annotateKey({ description: "Free words that group it" }),
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
+)
 const from = DocumentPath.pipe(
   S.annotateKey({ description: "The packet or goal it comes from, until links are typed" }),
-  S.OptionFromOptionalKey
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
 )
 const pageStatus = PageStatus.pipe(
   S.annotateKey({ description: "Where the page stands; an unreviewed page is draft" }),
-  S.OptionFromOptionalKey
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
 )
 const reach = Reach.pipe(
   S.annotate({ expected: choicesSaid(Reach.literals) }),
   S.annotateKey({ description: "What another project can take of it: kit, offered to the kit, beep-effect or own" }),
-  S.OptionFromOptionalKey
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
 )
 
 /**
@@ -106,15 +121,19 @@ const reach = Reach.pipe(
  */
 export class HistoryFrontmatter extends S.Opaque<HistoryFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("History"),
+    type: S.tag("History").pipe(S.annotateKey({ description: "The document type" })),
     title,
     description,
     from,
     date: DocumentDay.pipe(
       S.annotateKey({ description: "The day the lane wrote it, when the name does not say" }),
-      S.OptionFromOptionalKey
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("HistoryFrontmatter", { description: "The frontmatter of a goal's history file" }))
+  }).pipe(
+    closedFields,
+    $I.annoteSchema("HistoryFrontmatter", { description: "The frontmatter of a goal's history file" })
+  )
 ) {}
 
 /** The encoded value of `HistoryFrontmatter`, written out. */
@@ -134,9 +153,13 @@ export declare namespace HistoryFrontmatter {
  * @category schemas
  */
 export class ReferenceFrontmatter extends S.Opaque<ReferenceFrontmatter, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("Reference"), title, description, tags, from }).pipe(
-    $I.annoteSchema("ReferenceFrontmatter", { description: "The frontmatter of a reference page" })
-  )
+  S.Struct({
+    type: S.tag("Reference").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    tags,
+    from
+  }).pipe(closedFields, $I.annoteSchema("ReferenceFrontmatter", { description: "The frontmatter of a reference page" }))
 ) {}
 
 /** The encoded value of `ReferenceFrontmatter`, written out. */
@@ -156,9 +179,13 @@ export declare namespace ReferenceFrontmatter {
  * @category schemas
  */
 export class ResearchFrontmatter extends S.Opaque<ResearchFrontmatter, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("Research"), title, description, tags, from }).pipe(
-    $I.annoteSchema("ResearchFrontmatter", { description: "The frontmatter of a research report" })
-  )
+  S.Struct({
+    type: S.tag("Research").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    tags,
+    from
+  }).pipe(closedFields, $I.annoteSchema("ResearchFrontmatter", { description: "The frontmatter of a research report" }))
 ) {}
 
 /** The encoded value of `ResearchFrontmatter`, written out. */
@@ -178,9 +205,12 @@ export declare namespace ResearchFrontmatter {
  * @category schemas
  */
 export class PlanFrontmatter extends S.Opaque<PlanFrontmatter, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("Plan"), title, description, from }).pipe(
-    $I.annoteSchema("PlanFrontmatter", { description: "The frontmatter of a goal's plan" })
-  )
+  S.Struct({
+    type: S.tag("Plan").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    from
+  }).pipe(closedFields, $I.annoteSchema("PlanFrontmatter", { description: "The frontmatter of a goal's plan" }))
 ) {}
 
 /** The encoded value of `PlanFrontmatter`, written out. */
@@ -200,14 +230,14 @@ export declare namespace PlanFrontmatter {
  */
 export class GoalFrontmatter extends S.Opaque<GoalFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("Goal"),
+    type: S.tag("Goal").pipe(S.annotateKey({ description: "The document type" })),
     title,
     description,
     status: GoalStatus.pipe(S.annotateKey({ description: "Where the goal stands: active, done or dropped" })),
     from: DocumentPath.pipe(
       S.annotateKey({ description: "The exploration whose decisions it logs, or the goal it carries on" })
     )
-  }).pipe($I.annoteSchema("GoalFrontmatter", { description: "The frontmatter of a goal's SPEC" }))
+  }).pipe(closedFields, $I.annoteSchema("GoalFrontmatter", { description: "The frontmatter of a goal's SPEC" }))
 ) {}
 
 /** The encoded value of `GoalFrontmatter`, written out. */
@@ -227,9 +257,15 @@ export declare namespace GoalFrontmatter {
  * @category schemas
  */
 export class StandardFrontmatter extends S.Opaque<StandardFrontmatter, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("Standard"), title, description, tags, status: pageStatus, reach }).pipe(
-    $I.annoteSchema("StandardFrontmatter", { description: "The frontmatter of a standard" })
-  )
+  S.Struct({
+    type: S.tag("Standard").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    tags,
+    status: pageStatus,
+    verified,
+    reach
+  }).pipe(closedFields, $I.annoteSchema("StandardFrontmatter", { description: "The frontmatter of a standard" }))
 ) {}
 
 /** The encoded value of `StandardFrontmatter`, written out. */
@@ -240,6 +276,7 @@ export declare namespace StandardFrontmatter {
     readonly description: string
     readonly tags?: ReadonlyArray<string>
     readonly status?: PageStatus.Encoded
+    readonly verified?: Generated.Encoded
     readonly reach?: Reach.Encoded
   }
 }
@@ -250,7 +287,12 @@ export declare namespace StandardFrontmatter {
  * @category schemas
  */
 export class BriefFrontmatter extends S.Opaque<BriefFrontmatter, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("Brief"), title, description }).pipe(
+  S.Struct({
+    type: S.tag("Brief").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description
+  }).pipe(
+    closedFields,
     $I.annoteSchema("BriefFrontmatter", { description: "The frontmatter of an exploration's brief" })
   )
 ) {}
@@ -271,7 +313,7 @@ export declare namespace BriefFrontmatter {
  */
 export class ExplorationFrontmatter extends S.Opaque<ExplorationFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("Exploration"),
+    type: S.tag("Exploration").pipe(S.annotateKey({ description: "The document type" })),
     title,
     description,
     status: ExplorationStatus.pipe(
@@ -283,9 +325,13 @@ export class ExplorationFrontmatter extends S.Opaque<ExplorationFrontmatter, { r
     next: DocumentText.pipe(S.annotateKey({ description: "What comes next, in a sentence" })),
     goals: WordList.pipe(
       S.annotateKey({ description: "The goals it graduated to, until they are printed from the goals" }),
-      S.OptionFromOptionalKey
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("ExplorationFrontmatter", { description: "The frontmatter of an exploration's README" }))
+  }).pipe(
+    closedFields,
+    $I.annoteSchema("ExplorationFrontmatter", { description: "The frontmatter of an exploration's README" })
+  )
 ) {}
 
 /** The encoded value of `ExplorationFrontmatter`, written out. */
@@ -307,7 +353,13 @@ export declare namespace ExplorationFrontmatter {
  * @category schemas
  */
 export class CaptureFrontmatter extends S.Opaque<CaptureFrontmatter, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("Capture"), title, description, from }).pipe(
+  S.Struct({
+    type: S.tag("Capture").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    from
+  }).pipe(
+    closedFields,
     $I.annoteSchema("CaptureFrontmatter", { description: "The frontmatter of an exploration's capture" })
   )
 ) {}
@@ -328,7 +380,12 @@ export declare namespace CaptureFrontmatter {
  * @category schemas
  */
 export class DecisionsFrontmatter extends S.Opaque<DecisionsFrontmatter, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("Decisions"), title, description }).pipe(
+  S.Struct({
+    type: S.tag("Decisions").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description
+  }).pipe(
+    closedFields,
     $I.annoteSchema("DecisionsFrontmatter", { description: "The frontmatter of a frozen log of decisions" })
   )
 ) {}
@@ -348,7 +405,12 @@ export declare namespace DecisionsFrontmatter {
  * @category schemas
  */
 export class IndexFrontmatter extends S.Opaque<IndexFrontmatter, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("Index"), title, description }).pipe(
+  S.Struct({
+    type: S.tag("Index").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description
+  }).pipe(
+    closedFields,
     $I.annoteSchema("IndexFrontmatter", { description: "The frontmatter of a folder's README of type Index" })
   )
 ) {}
@@ -369,17 +431,19 @@ export declare namespace IndexFrontmatter {
  */
 export class GuideFrontmatter extends S.Opaque<GuideFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("Guide"),
+    type: S.tag("Guide").pipe(S.annotateKey({ description: "The document type" })),
     title,
     description,
     tags,
     status: pageStatus,
+    verified,
     generated: Generated.pipe(
       S.annotateKey({ description: "Who wrote the page and when, when a tool or a model wrote it" }),
-      S.OptionFromOptionalKey
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     reach
-  }).pipe($I.annoteSchema("GuideFrontmatter", { description: "The frontmatter of a guide" }))
+  }).pipe(closedFields, $I.annoteSchema("GuideFrontmatter", { description: "The frontmatter of a guide" }))
 ) {}
 
 /** The encoded value of `GuideFrontmatter`, written out. */
@@ -391,6 +455,7 @@ export declare namespace GuideFrontmatter {
     readonly tags?: ReadonlyArray<string>
     readonly status?: PageStatus.Encoded
     readonly generated?: Generated.Encoded
+    readonly verified?: Generated.Encoded
     readonly reach?: Reach.Encoded
   }
 }
@@ -401,9 +466,13 @@ export declare namespace GuideFrontmatter {
  * @category schemas
  */
 export class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("Note"), title, description, tags, from }).pipe(
-    $I.annoteSchema("NoteFrontmatter", { description: "The frontmatter of a note" })
-  )
+  S.Struct({
+    type: S.tag("Note").pipe(S.annotateKey({ description: "The document type" })),
+    title,
+    description,
+    tags,
+    from
+  }).pipe(closedFields, $I.annoteSchema("NoteFrontmatter", { description: "The frontmatter of a note" }))
 ) {}
 
 /** The encoded value of `NoteFrontmatter`, written out. */
@@ -424,11 +493,11 @@ export declare namespace NoteFrontmatter {
  */
 export class GlossaryFrontmatter extends S.Opaque<GlossaryFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("Glossary"),
+    type: S.tag("Glossary").pipe(S.annotateKey({ description: "The document type" })),
     title,
     description,
     tags: Tags.pipe(S.annotateKey({ description: "Free words that group it, which the one glossary gives" }))
-  }).pipe($I.annoteSchema("GlossaryFrontmatter", { description: "The frontmatter of the glossary" }))
+  }).pipe(closedFields, $I.annoteSchema("GlossaryFrontmatter", { description: "The frontmatter of the glossary" }))
 ) {}
 
 /** The encoded value of `GlossaryFrontmatter`, written out. */
