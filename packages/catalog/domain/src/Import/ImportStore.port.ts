@@ -50,6 +50,8 @@ import type { Upload } from "./values/Upload.value.ts"
  * What a save whose rows waited was compared at: the draft's revision and how many saves had named a row of it. Its
  * write lands only while both are still so: a save between that changed nothing moved no revision, and may still be
  * somebody's decision of a row that waited.
+ *
+ * @category models
  */
 export class ComparedAt extends S.Opaque<ComparedAt, { readonly brand: unique symbol }>()(
   S.Struct({ revision: S.Natural, saves: S.Natural }).annotate({
@@ -57,7 +59,6 @@ export class ComparedAt extends S.Opaque<ComparedAt, { readonly brand: unique sy
     description: "The draft revision and save count a waited save was compared at."
   })
 ) {}
-/** The comparison on the wire. */
 export declare namespace ComparedAt {
   export interface Encoded {
     readonly revision: number
@@ -73,10 +74,16 @@ export declare namespace ComparedAt {
  * reads the draft again; a request overtaken
  * this many times running is answered as busy (`DraftBusy`, saying which kept changing), never retried without end and
  * never a server error.
+ *
+ * @category constants
  */
 export const draftTries = 6
 
-/** What the import store does, member by member. */
+/**
+ * What the import store does, member by member.
+ *
+ * @category services
+ */
 export interface ImportStoreShape {
   /**
    * Starts an upload: stores the file's head and how many rows will follow, and answers its id. A begin with a key
@@ -359,7 +366,11 @@ export interface ImportStoreShape {
   readonly items: (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
 }
 
-/** Data access for imports and the items they create. */
+/**
+ * Data access for imports and the items they create.
+ *
+ * @category services
+ */
 export class ImportStore extends Context.Service<ImportStore, ImportStoreShape>()(
   "@inventory/catalog-domain/Import/ImportStore.port/ImportStore"
 ) {}

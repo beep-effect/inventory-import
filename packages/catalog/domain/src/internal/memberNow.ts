@@ -22,6 +22,8 @@ const organizationIdOf = S.decodeOption(OrganizationId)
  * The member record `sessions` holds now for `member`, or none. An event's ids are the actor's, which the model only
  * bounds (the prover does not read a pattern, `ImportKey` says why); an id the kernel's pattern refuses is no
  * member's, so it finds none, as an id of a member since removed does.
+ *
+ * @category programs
  */
 export const memberNow: {
   (member: {

@@ -21,10 +21,8 @@ export const StagedFileName = S.String.pipe(S.decodeTo(S.NonEmptyString, SchemaT
   description: "The staged file's name"
 })
 
-/** The staged file's name as decoded. */
 export type StagedFileName = typeof StagedFileName.Type
 
-/** The staged file's name on the wire. */
 export declare namespace StagedFileName {
   export type Encoded = string
 }

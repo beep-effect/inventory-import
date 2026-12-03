@@ -53,7 +53,7 @@ import * as ItemRestored from "./events/ItemRestored.event.ts"
  * An item is created, replaced, restored and removed, each only on the version its command names. Its id is its
  * organization's id and its SKU's key with a `/` between (`itemKeyOf`).
  *
- * @category aggregates
+ * @category models
  * @since 0.0.0
  */
 export class Item extends Domain.Aggregate(

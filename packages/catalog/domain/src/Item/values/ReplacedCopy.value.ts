@@ -33,12 +33,6 @@ export class ReplacedCopy extends S.Opaque<ReplacedCopy, { readonly brand: uniqu
     restored: S.Boolean.pipe(S.annotateKey({ description: "Whether a take-back has put this record back" }))
   }).annotate({ description: "What one replace of an item put aside, kept so a take-back can put it back" })
 ) {}
-/**
- * The encoded side of `ReplacedCopy`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ReplacedCopy {
   export interface Encoded {
     readonly item: ItemInstance.Encoded

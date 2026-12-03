@@ -24,19 +24,7 @@ import { RowKey } from "../../values/RowKey.id.ts"
 export const ItemKeptReason = LiteralKit(["createdChangedSince", "replacedChangedSince"]).annotate({
   description: "An item the import created, or one it replaced, that someone changed since: the take-back kept it"
 })
-/**
- * The decoded value of `ItemKeptReason`.
- *
- * @category models
- * @since 0.0.0
- */
 export type ItemKeptReason = typeof ItemKeptReason.Type
-/**
- * The encoded side of `ItemKeptReason`: the same words.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ItemKeptReason {
   export type Encoded = "createdChangedSince" | "replacedChangedSince"
 }
@@ -54,12 +42,6 @@ export class ItemKept extends S.Opaque<ItemKept, { readonly brand: unique symbol
     why: ItemKeptReason.annotateKey({ description: "Whether the import created it or replaced it" })
   }).annotate({ description: "An item a take-back kept because someone changed it since" })
 ) {}
-/**
- * The encoded side of `ItemKept`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ItemKept {
   export interface Encoded {
     readonly row: RowKey.Encoded
@@ -85,12 +67,6 @@ export class TakeBackWalk extends S.Opaque<TakeBackWalk, { readonly brand: uniqu
     keptRows: S.Array(ItemKept).annotateKey({ description: "The row of each item the walk kept, and why" })
   }).annotate({ description: "What a take-back's walk of the items did" })
 ) {}
-/**
- * The encoded side of `TakeBackWalk`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace TakeBackWalk {
   export interface Encoded {
     readonly removed: number

@@ -41,7 +41,11 @@ const expiryOrder = Order.combineAll([
   Order.mapInput(Order.String, (key: ExpiringConfirmPlan) => key.commandId)
 ])
 
-/** An empty confirm plan store, keeping each organization's first plan for a command id. */
+/**
+ * An empty confirm plan store, keeping each organization's first plan for a command id.
+ *
+ * @category layers
+ */
 export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effect(
   ConfirmPlanStore,
   Effect.gen(function* () {

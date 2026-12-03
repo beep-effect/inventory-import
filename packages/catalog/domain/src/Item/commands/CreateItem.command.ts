@@ -33,19 +33,7 @@ import type { ItemEvent } from "../events/ItemEvent.union.ts"
 export const Outcome = LiteralKit(["Created", "AlreadyThere"]).annotate({
   description: "Whether the create made the item, or one was stored already"
 })
-/**
- * The decoded value of `Outcome`.
- *
- * @category models
- * @since 0.0.0
- */
 export type Outcome = typeof Outcome.Type
-/**
- * The encoded side of `Outcome`: the same two words.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace Outcome {
   export type Encoded = "Created" | "AlreadyThere"
 }
@@ -57,7 +45,7 @@ export declare namespace Outcome {
  * that is not the sender's. `version` is the id of this create, new for it. A create of a stored SKU is accepted and
  * changes nothing, so a second import of the same file adds nothing; the reply says which happened.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -91,7 +79,7 @@ export class Command extends Domain.Command(
  * `ItemNotFound` for a key that names another organization than the sender's, or an item another organization holds.
  * A removed item is created again.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {
@@ -132,7 +120,7 @@ export const decide: {
 /**
  * What the create answers, from what it recorded: `Created`, or `AlreadyThere` when it recorded nothing.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const reply: {

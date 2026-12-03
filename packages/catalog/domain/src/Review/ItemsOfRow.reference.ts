@@ -15,6 +15,8 @@ import { itemsOfRow } from "./Review.rules.ts"
 /**
  * How a row of a staged file becomes items on the server: `itemsOfRow` unless a test provides another, so the
  * confirm writes exactly the items the review screen showed.
+ *
+ * @category services
  */
 export const ItemsOfRow = Context.Reference<ItemsOfRowShape>("@inventory/catalog-domain/Review/ItemsOfRow", {
   defaultValue: () => itemsOfRow

@@ -94,7 +94,7 @@ import { InputPlace } from "./values/InputPlace.value.ts"
  * Every row's decision of an import, its history and what its matches took back, from the import's events and the
  * group acts' rows, one import at a time.
  *
- * @category projections
+ * @category models
  * @since 0.0.0
  */
 export class DraftRows extends Domain.Projection(
@@ -244,7 +244,11 @@ const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, num
   return R.fromEntries(undone)
 }
 
-/** The inputs to the review fold at the place a reader will resume the stream from. */
+/**
+ * The inputs to the review fold at the place a reader will resume the stream from.
+ *
+ * @category getters
+ */
 export const reviewFoldAt: {
   (change: number): (facts: ReadonlyArray<DraftFact>) => ReturnType<typeof foldAt>
   (facts: ReadonlyArray<DraftFact>, change: number): ReturnType<typeof foldAt>
@@ -540,7 +544,7 @@ const matchedLineOf = (input: {
  * What one import's batch writes: for each input in order, the facts it adds, the touched rows as they read from every
  * fact so far, its act on a row, what the matches whose place it passed took back, Activity, and the place after it.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const writesOf = (input: {

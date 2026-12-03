@@ -6,7 +6,11 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-/** What kind of thing a Note reports. The screen may group or filter by it. */
+/**
+ * What kind of thing a Note reports. The screen may group or filter by it.
+ *
+ * @category models
+ */
 export const NoteKind = LiteralKit([
   "rowsAboveHeader",
   "blankRows",
@@ -37,9 +41,7 @@ export const NoteKind = LiteralKit([
   // Written when a file is staged, not by the reader: more notes than a staged file keeps (`stageTable`).
   "notesNotKept"
 ]).annotate({ description: "What a Note is about, so the screen can group or filter notes." })
-/** One of the `NoteKind` names. */
 export type NoteKind = typeof NoteKind.Type
-/** `NoteKind` on the wire. */
 export declare namespace NoteKind {
   export type Encoded =
     | "rowsAboveHeader"

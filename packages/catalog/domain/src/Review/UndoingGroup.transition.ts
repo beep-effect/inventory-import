@@ -34,7 +34,7 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentAc
 /**
  * A group's undo is taken only on an open import, of a decided group that `undo` recorded and its sender made.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AGroupsUndoTakesBackOnlyItsSendersOwn: Asked = Effect.fn(
@@ -48,7 +48,7 @@ export const AGroupsUndoTakesBackOnlyItsSendersOwn: Asked = Effect.fn(
 /**
  * A group's undo is taken only in the opening it was made in: one made before a confirm is not taken after a reopen.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AGroupsUndoIsOfThisOpening: Rule = ({ before, command }) =>
@@ -58,7 +58,7 @@ export const AGroupsUndoIsOfThisOpening: Rule = ({ before, command }) =>
  * It is an undo of a group of the import it names: the group's key is built from the import's id and the step,
  * and two pairs can build the same key.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AGroupsUndoIsOfAGroupOfTheImportItNames: Rule = ({ before, command }) =>
@@ -67,7 +67,7 @@ export const AGroupsUndoIsOfAGroupOfTheImportItNames: Rule = ({ before, command 
 /**
  * Only the last group still in force is taken back; then the one that was under it is the last in force.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const OnlyTheLastGroupInForceIsTakenBack: Rule = ({ before }) =>
@@ -78,7 +78,7 @@ export const OnlyTheLastGroupInForceIsTakenBack: Rule = ({ before }) =>
 /**
  * Then the group that was under it is the import's last group in force.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const ThenTheOneUnderItIsTheLastInForce: Rule = ({ before, after }) =>
@@ -89,7 +89,7 @@ export const ThenTheOneUnderItIsTheLastInForce: Rule = ({ before, after }) =>
 /**
  * And only from a screen that has every change of the import, as a group is made on one.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AGroupsUndoIsMadeOnEveryChange: Rule = ({ before, command }) =>
@@ -98,7 +98,7 @@ export const AGroupsUndoIsMadeOnEveryChange: Rule = ({ before, command }) =>
 /**
  * A group is taken back once: it is in force when its undo is taken.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AGroupIsTakenBackOnce: Rule = ({ before }) =>
@@ -107,7 +107,7 @@ export const AGroupIsTakenBackOnce: Rule = ({ before }) =>
 /**
  * A group's undo does not reach past a confirm that stands: the group was recorded after it.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AGroupsUndoDoesNotReachPastAConfirm: Rule = ({ before }) =>
@@ -118,7 +118,7 @@ export const AGroupsUndoDoesNotReachPastAConfirm: Rule = ({ before }) =>
 /**
  * It is one change, whatever the number of rows, and the group says when.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AGroupsUndoIsOneChange: Rule = ({ before, after }) =>
@@ -129,7 +129,7 @@ export const AGroupsUndoIsOneChange: Rule = ({ before, after }) =>
 /**
  * The group is undone at that change: the one the import counted last.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AndTheGroupSaysWhen: Rule = ({ after }) =>
@@ -140,7 +140,7 @@ export const AndTheGroupSaysWhen: Rule = ({ after }) =>
 /**
  * The import holds the undo as its last act on a group: `lastGroup` is the change it counted last.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const TheImportHoldsItAsItsLastGroupAct: Rule = ({ after }) =>
@@ -149,7 +149,7 @@ export const TheImportHoldsItAsItsLastGroupAct: Rule = ({ after }) =>
 /**
  * The import's event says how many rows the group covered: its count.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const TheImportsEventSaysHowManyRows: Rule = ({ before, events }) =>
@@ -163,7 +163,7 @@ export const TheImportsEventSaysHowManyRows: Rule = ({ before, events }) =>
  * Who may change a group. The group has no command of its own, so these are rules of the decisions that record
  * on it: only its maker takes it back, only its own organization changes it, and a viewer changes none.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const NobodyUndoesAnotherPersonsGroup: Asked = Effect.fn("UndoingGroup.NobodyUndoesAnotherPersonsGroup")(
@@ -186,7 +186,7 @@ export const NobodyUndoesAnotherPersonsGroup: Asked = Effect.fn("UndoingGroup.No
 /**
  * Once an act was decided for a group, only a member of the group's organization changes it.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const OnlyItsOwnOrganizationChangesTheGroup: Asked = Effect.fn(
@@ -200,7 +200,7 @@ export const OnlyItsOwnOrganizationChangesTheGroup: Asked = Effect.fn(
 /**
  * A viewer changes no group: the member who acts is not a viewer.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AViewerChangesNoGroup: Asked = Effect.fn("UndoingGroup.AViewerChangesNoGroup")(function* () {

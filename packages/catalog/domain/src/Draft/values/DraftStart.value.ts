@@ -30,12 +30,6 @@ export class DraftStart extends S.Opaque<DraftStart, { readonly brand: unique sy
     activity: DraftUploadActivity
   }).annotate({ description: "The draft's starting details and upload Activity" })
 ) {}
-/**
- * The encoded side of `DraftStart`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DraftStart {
   export interface Encoded {
     readonly organizationId: string

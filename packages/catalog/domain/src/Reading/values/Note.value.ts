@@ -9,7 +9,11 @@ import * as S from "effect/Schema"
 
 import { NoteKind } from "./NoteKind.value.ts"
 
-/** Something the reader did, skipped or noticed, in a sentence the person can act on. */
+/**
+ * Something the reader did, skipped or noticed, in a sentence the person can act on.
+ *
+ * @category models
+ */
 export class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: NoteKind,
@@ -23,7 +27,6 @@ export class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
     )
   }).annotate({ description: "Something the reader did, skipped or noticed, in a sentence the person can act on." })
 ) {}
-/** `Note` on the wire. */
 export declare namespace Note {
   export interface Encoded {
     readonly kind: NoteKind.Encoded

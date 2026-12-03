@@ -27,6 +27,7 @@ const named = (item: ItemFields): string => `${item.sku} (${item.name})`
  * then). `rows` is the review the confirm would write, the press's own decisions laid over what is stored, and
  * `storedItems` the items it was worked out with.
  *
+ * @category formatting
  * @example
  * itemsChangedReason({ rows, storedItems })
  * // O.some("SHH-9574 (Oak Foam Insert) changed since this review, so nothing was changed. Look at it again before you confirm.")

@@ -17,19 +17,7 @@ export const DraftStanding = LiteralKit(["open", "imported", "takenBack", "remov
   identifier: "DraftStanding",
   description: "Where an import stands at its place: open, imported, taken back, or removed"
 })
-/**
- * The decoded value of `DraftStanding`.
- *
- * @category models
- * @since 0.0.0
- */
 export type DraftStanding = typeof DraftStanding.Type
-/**
- * The encoded value of `DraftStanding`, written out.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DraftStanding {
   export type Encoded = "open" | "imported" | "takenBack" | "removed"
 }

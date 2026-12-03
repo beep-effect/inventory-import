@@ -44,7 +44,7 @@ import { replyToRow } from "../ReviewReply.rules.ts"
  * The level brought is taken only when its sizes are true and it seals, with the `below` brought under it, to exactly
  * the text the row holds.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class NotWhatWasUnder extends Domain.Rejection(
@@ -59,7 +59,7 @@ export class NotWhatWasUnder extends Domain.Rejection(
  * The level under the row's decision is one that was let go (`letGo`): the history past `MOST_BELOW` characters was
  * cut, and an undo stops there.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class HistoryEnds extends Domain.Rejection(
@@ -77,7 +77,7 @@ export class HistoryEnds extends Domain.Rejection(
  * pressed on; `sawUndone` is the change the row's last undo took back, as the sender's screen has it, or 0 for none;
  * `next`, with `below` under it, goes under the decision put back.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -121,7 +121,6 @@ export class Command extends Domain.Command(
   { description: "Take back the sender's own decision on one row, bringing the level it uncovers" }
 ) {}
 
-/** The undo command stored by a tab and sent to the model. */
 export declare namespace Command {
   export interface Encoded {
     readonly _tag: "UndoRowStep"
@@ -145,12 +144,20 @@ type Reads = {
   readonly row: Domain.Decision.Read<typeof Row>
 }
 
-/** Decisions recorded by `UndoRowStep`. */
+/**
+ * Decisions recorded by `UndoRowStep`.
+ *
+ * @category models
+ */
 export type Decided = ReadonlyArray<
   Domain.Decision.Recorded<StepUndone.Event> | Domain.Decision.Recorded<ActCounted.Event>
 >
 
-/** Refusals returned by `UndoRowStep`. */
+/**
+ * Refusals returned by `UndoRowStep`.
+ *
+ * @category errors
+ */
 export type Refusal =
   | RowReviewRefusal
   | DecidedBeforeTheConfirm
@@ -168,7 +175,7 @@ export type Refusal =
  * command brings only when the row kept a history below; otherwise it is `noLevel`, or `letGo` when the history was
  * cut. The import's event says what the row holds afterwards and whose it is.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {
@@ -260,7 +267,7 @@ export const decide: {
  * A client's receipt holds no events, and names every instance the decision read whether or not it recorded on it,
  * so this is the one place a sender reads that nothing was recorded.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const reply = replyToRow

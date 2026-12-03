@@ -18,7 +18,7 @@ import { TakeBackItems } from "./TakeBackItems.saga.ts"
 /**
  * Every committed take-back starts at most one walk, keyed by the import and the take-back's change.
  *
- * @category policies
+ * @category models
  * @since 0.0.0
  */
 export class TakeBackItemsOnTakenBack extends Domain.Policy(

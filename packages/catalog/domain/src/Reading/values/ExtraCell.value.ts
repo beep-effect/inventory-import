@@ -8,7 +8,11 @@ import * as S from "effect/Schema"
 
 import { Cell } from "./Cell.value.ts"
 
-/** A non-empty cell outside the named columns, kept so nothing in the file disappears. */
+/**
+ * A non-empty cell outside the named columns, kept so nothing in the file disappears.
+ *
+ * @category models
+ */
 export class ExtraCell extends S.Opaque<ExtraCell, { readonly brand: unique symbol }>()(
   S.Struct({
     letter: S.String.annotateKey({
@@ -19,7 +23,6 @@ export class ExtraCell extends S.Opaque<ExtraCell, { readonly brand: unique symb
     description: "A non-empty cell to the right of the named columns, kept so nothing in the file is lost."
   })
 ) {}
-/** `ExtraCell` on the wire. */
 export declare namespace ExtraCell {
   export interface Encoded {
     readonly letter: string

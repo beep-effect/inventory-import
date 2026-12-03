@@ -17,7 +17,11 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { EditOutcome } from "./values/EditOutcome.value.ts"
 
-/** What the item store does, member by member. */
+/**
+ * What the item store does, member by member.
+ *
+ * @category services
+ */
 export interface ItemStoreShape {
   /**
    * One page of the organization's items that hold every search word and pass the filters, and how many pages
@@ -46,6 +50,8 @@ export interface ItemStoreShape {
  * of 50,000 items is never sent to the browser to be sorted there; and the one change a person makes to an item
  * by hand. Every method takes the organization explicitly. A filter the table holds half-typed (an operator that does
  * not suit its column, a value of the wrong shape) is left out, never an error.
+ *
+ * @category services
  */
 export class ItemStore extends Context.Service<ItemStore, ItemStoreShape>()(
   "@inventory/catalog-domain/Item/ItemStore.port/ItemStore"

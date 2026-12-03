@@ -76,7 +76,6 @@ export class Level extends S.Opaque<Level, { readonly brand: unique symbol }>()(
     labelSize: S.Int.pipe(S.annotateKey({ description: "How long `label` is" }))
   }).annotate({ description: "One decision as a row keeps it under the current one" })
 ) {}
-/** `Level` on the wire. */
 export declare namespace Level {
   export interface Encoded {
     readonly change: number
@@ -95,7 +94,7 @@ export declare namespace Level {
 /**
  * No decision: what lies under a row's first one.
  *
- * @category models
+ * @category constructors
  * @since 0.0.0
  */
 export const noLevel: Level = Level.make({
@@ -114,7 +113,7 @@ export const noLevel: Level = Level.make({
 /**
  * A level that was let go: an undo stops here and says so.
  *
- * @category models
+ * @category constructors
  * @since 0.0.0
  */
 export const letGo: Level = Level.make({
@@ -157,7 +156,7 @@ export const letGo: Level = Level.make({
  * Level.sizesAreTrue(Level.noLevel) // => true
  * ```
  *
- * @category behavior
+ * @category predicates
  * @since 0.0.0
  */
 export const sizesAreTrue = (level: Level): boolean =>
@@ -198,7 +197,7 @@ export const sizesAreTrue = (level: Level): boolean =>
  * Level.seal({ level: kept, below: "" }) // => "3:1:3:3:4:2:anas-1Keep{}"
  * ```
  *
- * @category behavior
+ * @category converting
  * @since 0.0.0
  */
 export const seal = (sealed: { readonly level: Level; readonly below: string }): string =>

@@ -24,12 +24,6 @@ export class DraftPlace extends S.Opaque<DraftPlace, { readonly brand: unique sy
     standing: DraftStanding
   }).annotate({ description: "The last change of an import written whole, and where the import stood there" })
 ) {}
-/**
- * The encoded side of `DraftPlace`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DraftPlace {
   export interface Encoded {
     readonly change: number

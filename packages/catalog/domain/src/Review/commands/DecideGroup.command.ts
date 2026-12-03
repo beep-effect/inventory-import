@@ -45,7 +45,7 @@ import { GroupRows } from "../values/GroupRows.value.ts"
  *
  * A step decides one group, once.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class StepTaken extends Domain.Rejection(
@@ -61,7 +61,7 @@ export class StepTaken extends Domain.Rejection(
  * had been confirmed when the act was made. `madeOn`: the import's matching it was made on. `rows` and `patch`: which
  * rows, and what the act does to each; `count`: how many rows that is.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -91,7 +91,6 @@ export class Command extends Domain.Command(
   { description: "Decide a group of rows as one act, from a screen that has every change of the import" }
 ) {}
 
-/** The encoded DecideGroup command, including the optional Redo marker. */
 export declare namespace Command {
   export interface Encoded {
     readonly _tag: "DecideGroup"
@@ -114,12 +113,20 @@ type Reads = {
   readonly group: Domain.Decision.Read<typeof Group>
 }
 
-/** Decisions recorded by `DecideGroup`. */
+/**
+ * Decisions recorded by `DecideGroup`.
+ *
+ * @category models
+ */
 export type Decided = ReadonlyArray<
   Domain.Decision.Recorded<GroupDecided.Event> | Domain.Decision.Recorded<GroupCounted.Event>
 >
 
-/** Refusals returned by `DecideGroup`. */
+/**
+ * Refusals returned by `DecideGroup`.
+ *
+ * @category errors
+ */
 export type Refusal = ReviewRefusal | MatchedSince | ReviewMovedOn | StepTaken
 
 /**
@@ -133,7 +140,7 @@ export type Refusal = ReviewRefusal | MatchedSince | ReviewMovedOn | StepTaken
  * (`MatchedSince`). Otherwise both events carry the import's next change number, and the group keeps the import's last
  * group in force as `under`.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {
@@ -193,7 +200,7 @@ export const decide: {
  * A client's receipt holds no events, and names every instance the decision read whether or not it recorded on it,
  * so this is the one place a sender reads that nothing was recorded.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const reply = replyToGroup

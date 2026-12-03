@@ -23,12 +23,6 @@ export class InputPlace extends S.Opaque<InputPlace, { readonly brand: unique sy
     )
   }).annotate({ description: "Where an event is in its stream: what makes each write happen once" })
 ) {}
-/**
- * The encoded side of `InputPlace`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace InputPlace {
   export interface Encoded {
     readonly stream: string

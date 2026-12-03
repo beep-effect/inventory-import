@@ -15,7 +15,7 @@ import * as ItemState from "../Item.state.ts"
 /**
  * A take-back removed the item its import had created.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -27,7 +27,7 @@ export class Event extends Domain.Event(
 /**
  * Makes a stored item a removed one of the same organization; any other state is left as it was.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {

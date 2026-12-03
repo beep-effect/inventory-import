@@ -24,14 +24,7 @@ export const StoredResultKind = LiteralKit(["notConfirmed", "writing", "written"
   identifier: "StoredResultKind",
   description: "No confirm of the import is stored, its items are being written, or they are written"
 })
-/**
- * The decoded value of `StoredResultKind`.
- *
- * @category models
- * @since 0.0.0
- */
 export type StoredResultKind = typeof StoredResultKind.Type
-/** `StoredResultKind` in memory. */
 export declare namespace StoredResultKind {
   export type Encoded = "notConfirmed" | "writing" | "written"
 }
@@ -57,7 +50,6 @@ export class FixedCounts extends S.Opaque<FixedCounts, { readonly brand: unique 
     description: "The rows and the values the form-only rules changed in the rows a confirm wrote"
   })
 ) {}
-/** `FixedCounts` in memory. */
 export declare namespace FixedCounts {
   export interface Encoded {
     readonly rows: number
@@ -77,7 +69,6 @@ export class NotConfirmedResult extends S.Opaque<NotConfirmedResult, { readonly 
     description: "No confirm of the import is stored for the organization"
   })
 ) {}
-/** `NotConfirmedResult` in memory. */
 export declare namespace NotConfirmedResult {
   export interface Encoded {
     readonly kind: "notConfirmed"
@@ -96,7 +87,6 @@ export class WritingResult extends S.Opaque<WritingResult, { readonly brand: uni
     description: "The latest confirm is stored and its items are being written"
   })
 ) {}
-/** `WritingResult` in memory. */
 export declare namespace WritingResult {
   export interface Encoded {
     readonly kind: "writing"
@@ -123,7 +113,6 @@ export class WrittenResult extends S.Opaque<WrittenResult, { readonly brand: uni
     description: "The latest confirm's items are written, with every row's outcome"
   })
 ) {}
-/** `WrittenResult` in memory. */
 export declare namespace WrittenResult {
   export interface Encoded {
     readonly kind: "written"
@@ -143,14 +132,7 @@ export declare namespace WrittenResult {
 export const StoredResult = StoredResultKind.mapMembers(() =>
   Tuple.make(NotConfirmedResult, WritingResult, WrittenResult)
 ).pipe(S.toTaggedUnion("kind"))
-/**
- * The decoded value of `StoredResult`.
- *
- * @category models
- * @since 0.0.0
- */
 export type StoredResult = typeof StoredResult.Type
-/** `StoredResult` in memory. */
 export declare namespace StoredResult {
   export type Encoded = NotConfirmedResult.Encoded | WritingResult.Encoded | WrittenResult.Encoded
 }

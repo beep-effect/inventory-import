@@ -2,7 +2,7 @@
 type: Goal
 title: "ci-cache"
 description: Turbo's results shared between runs and the workstation on beep-effect's cache Worker, as ci-speed's step 9 built them, seen working once Benjamin's tokens exist and the GitHub stack is deployed.
-status: active
+status: done
 from: goals/ci-speed
 ---
 
@@ -35,12 +35,14 @@ ci-speed's constraints hold, the workstation's conditions above all
 Moved from ci-speed's acceptance as written there:
 
 - [ ] This repository reads and writes its own team on the Worker and no other: a request with this team's token
-      for team `beep` is refused (403), shown once with `curl`.
+      for team `beep` is refused (403), shown once with `curl`. Not as worded: the read token was refused a write to
+      its own team (403); the request for team `beep` was not sent ([PLAN](PLAN.md), closing note).
 - [ ] A pull request that touches only documents replays every cacheable task of the check, and one whose commit
-      passed `bun run check` locally replays those tasks and the proofs: "N cached" in its log.
-- [ ] A push to main shows "0 cached" for the check job's tasks, and its results are what the next pull request
+      passed `bun run check` locally replays those tasks and the proofs: "N cached" in its log. The documents half
+      holds (24 of 28 laws that can be replayed, #826); the local half was not read ([PLAN](PLAN.md), closing note).
+- [x] A push to main shows "0 cached" for the check job's tasks, and its results are what the next pull request
       replays.
-- [ ] `test:slow` replays on CI when the app's closure is unchanged.
+- [x] `test:slow` replays on CI when the app's closure is unchanged.
 
 ## Decisions
 

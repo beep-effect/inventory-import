@@ -32,7 +32,7 @@ type OutcomeWordText = typeof OutcomeWordText.Type
 /**
  * The word an outcome is said by in a span and on the metric.
  *
- * @category rules
+ * @category converting
  */
 export const outcomeWord: (outcome: ReviewOutcome) => OutcomeWordText = ReviewOutcome.match({
   ready: (): OutcomeWordText => "ready",
@@ -45,7 +45,7 @@ export const outcomeWord: (outcome: ReviewOutcome) => OutcomeWordText = ReviewOu
 /**
  * An outcome word read as the review's outcome, and an outcome written as its word.
  *
- * @category schemas
+ * @category models
  */
 export const OutcomeWord = OutcomeWordText.pipe(
   S.decodeTo(ReviewOutcome, {
@@ -66,10 +66,8 @@ export const OutcomeWord = OutcomeWordText.pipe(
   })
 )
 
-/** The decoded value of `OutcomeWord`: the review's outcome. */
 export type OutcomeWord = typeof OutcomeWord.Type
 
-/** `OutcomeWord` on the wire. */
 export declare namespace OutcomeWord {
   export type Encoded = "ready" | "needs_a_decision" | "cannot_import" | "left_out" | "already_there"
 }

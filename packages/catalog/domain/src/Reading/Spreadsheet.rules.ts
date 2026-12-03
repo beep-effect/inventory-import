@@ -15,11 +15,16 @@ import type { Cell } from "./values/Cell.value.ts"
  * structured-clone values (an Option would lose its prototype there), so a cell keeps `shown` as a key left out, and
  * code that reads the cell takes it as an Option here.
  *
+ * @category getters
  * @example shownOf({ type: "number", text: "123", shown: "00123" }) // O.some("00123")
  */
 export const shownOf = (cell: Cell): O.Option<string> => O.fromUndefinedOr(cell.shown)
 
-/** A cell's formula, as an Option: as `shownOf`, for a key the reader leaves out when a cell has none. */
+/**
+ * A cell's formula, as an Option: as `shownOf`, for a key the reader leaves out when a cell has none.
+ *
+ * @category getters
+ */
 export const formulaOf = (cell: Cell): O.Option<string> => O.fromUndefinedOr(cell.formula)
 
 /**
@@ -29,6 +34,8 @@ export const formulaOf = (cell: Cell): O.Option<string> => O.fromUndefinedOr(cel
  * bytes. The workbook limit stays where it was when a workbook cost ten times a CSV to read (decision X5: "Keep
  * 3 MiB, cap 64 MiB inflated"); raising it is its own decision. Over the limit the person is told to split the file
  * (a `FileProblem` of kind `tooLarge`), before anything is parsed.
+ *
+ * @category constants
  */
 export const maxFileBytes = { csv: 10 * 1024 * 1024, xlsx: 3 * 1024 * 1024 } as const
 
@@ -36,5 +43,7 @@ export const maxFileBytes = { csv: 10 * 1024 * 1024, xlsx: 3 * 1024 * 1024 } as 
  * The most a workbook may unpack to. A workbook is a compressed archive, and a small one can be built to unpack
  * without end; an honest file under the size limit is far below this (50,000 rows by 15 columns unpack to 28 MB).
  * Benjamin's decision X5: "Keep 3 MiB, cap 64 MiB inflated".
+ *
+ * @category constants
  */
 export const maxWorkbookInflatedBytes = 64 * 1024 * 1024

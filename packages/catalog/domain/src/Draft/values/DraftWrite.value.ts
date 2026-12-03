@@ -37,14 +37,7 @@ export const DraftWriteKindName = LiteralKit(["staged", "acted", "reopened", "re
   identifier: "DraftWriteKindName",
   description: "Whether a write stages the import, records an act, reopens it or removes it"
 })
-/**
- * The decoded value of `DraftWriteKindName`.
- *
- * @category models
- * @since 0.0.0
- */
 export type DraftWriteKindName = typeof DraftWriteKindName.Type
-/** `DraftWriteKindName` in memory. */
 export declare namespace DraftWriteKindName {
   export type Encoded = "staged" | "acted" | "reopened" | "removed"
 }
@@ -62,7 +55,6 @@ export class StagedWrite extends S.Opaque<StagedWrite, { readonly brand: unique 
     fromUpload: S.Boolean.pipe(S.annotateKey({ description: "Whether staging must consume an unfinished upload" }))
   }).annotate({ identifier: "StagedWrite", description: "A write that stages the import" })
 ) {}
-/** `StagedWrite` in memory. */
 export declare namespace StagedWrite {
   export interface Encoded {
     readonly kind: "staged"
@@ -83,7 +75,6 @@ export class ActedWrite extends S.Opaque<ActedWrite, { readonly brand: unique sy
     description: "A write of an ordinary input of the review"
   })
 ) {}
-/** `ActedWrite` in memory. */
 export declare namespace ActedWrite {
   export interface Encoded {
     readonly kind: "acted"
@@ -102,7 +93,6 @@ export class ReopenedWrite extends S.Opaque<ReopenedWrite, { readonly brand: uni
     activity: DraftActivity
   }).annotate({ identifier: "ReopenedWrite", description: "A write that reopens the import" })
 ) {}
-/** `ReopenedWrite` in memory. */
 export declare namespace ReopenedWrite {
   export interface Encoded {
     readonly kind: "reopened"
@@ -122,7 +112,6 @@ export class RemovedWrite extends S.Opaque<RemovedWrite, { readonly brand: uniqu
     activity: DraftActivity
   }).annotate({ identifier: "RemovedWrite", description: "A write that removes the import's draft rows" })
 ) {}
-/** `RemovedWrite` in memory. */
 export declare namespace RemovedWrite {
   export interface Encoded {
     readonly kind: "removed"
@@ -139,14 +128,7 @@ export declare namespace RemovedWrite {
 export const DraftWriteKind = DraftWriteKindName.mapMembers(() =>
   Tuple.make(StagedWrite, ActedWrite, ReopenedWrite, RemovedWrite)
 ).pipe(S.toTaggedUnion("kind"))
-/**
- * The decoded value of `DraftWriteKind`.
- *
- * @category models
- * @since 0.0.0
- */
 export type DraftWriteKind = typeof DraftWriteKind.Type
-/** `DraftWriteKind` in memory. */
 export declare namespace DraftWriteKind {
   export type Encoded = StagedWrite.Encoded | ActedWrite.Encoded | ReopenedWrite.Encoded | RemovedWrite.Encoded
 }
@@ -203,12 +185,6 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
       removed: ({ activity }) => A.of(activity)
     })
 }
-/**
- * The encoded side of `DraftWrite`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DraftWrite {
   export interface Encoded {
     readonly importId: string

@@ -17,6 +17,8 @@ import { CurrentActor } from "./Actor.context.ts"
 /**
  * The middleware every command of the model names: it provides `CurrentActor`, or fails with the kernel's
  * `NotSignedIn` when nobody is signed in, so no command of the model is taken.
+ *
+ * @category services
  */
 export class Session extends RpcMiddleware.Service<Session, { readonly provides: CurrentActor }>()(
   "@inventory/catalog-domain/Actor/Session",

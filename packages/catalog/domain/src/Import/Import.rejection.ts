@@ -27,7 +27,7 @@ import * as ImportState from "./Import.state.ts"
  * whom to ask, as a refused write on `/api/v1` says it. It is asked before anything stored is read, so it tells
  * nothing of the import.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class NotPermitted extends Domain.Rejection(
@@ -45,7 +45,7 @@ export class NotPermitted extends Domain.Rejection(
 /**
  * What a person reads of an import their organization has none of: the words `/api/v1` says today.
  *
- * @category rejections
+ * @category constants
  * @since 0.0.0
  */
 export const NoImportThere = "No import with that id in your organization."
@@ -57,7 +57,7 @@ export const NoImportThere = "No import with that id in your organization."
  * told, so nothing stored is told to whoever names an id that is not theirs. A row or a group kept under another
  * import's name is answered the same.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class ImportNotFound extends Domain.Rejection(
@@ -76,7 +76,7 @@ export class ImportNotFound extends Domain.Rejection(
  *
  * An import that was never staged, is confirmed, is taken back or was removed gets it.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class NotOpen extends Domain.Rejection("NotOpen", {}, { description: "The import is not open for review" }) {}
@@ -85,7 +85,7 @@ export class NotOpen extends Domain.Rejection("NotOpen", {}, { description: "The
  *
  * `last` is the import's last change, so the screen can catch up to it and send again.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class ReviewMovedOn extends Domain.Rejection(
@@ -98,7 +98,7 @@ export class ReviewMovedOn extends Domain.Rejection(
  *
  * The act names the opening it was made in, as the import's count of confirms; a confirm since then moved it.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class ConfirmedSince extends Domain.Rejection(
@@ -111,7 +111,7 @@ export class ConfirmedSince extends Domain.Rejection(
  *
  * `matching` is the import's matching now, so the screen can read the columns again before it sends.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class MatchedSince extends Domain.Rejection(
@@ -126,7 +126,7 @@ export class MatchedSince extends Domain.Rejection(
  * A take-back stands whose items are not all back yet (`tookBackAt` is not `walkedAt`); `ReopenImport` and
  * `ConfirmImport` wait for its `ItemsTakenBack`.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class StillBeingTakenBack extends Domain.Rejection(
@@ -135,7 +135,11 @@ export class StillBeingTakenBack extends Domain.Rejection(
   { description: "This import is still being taken back. Try again in a moment." }
 ) {}
 
-/** Refusals shared by commands that require an editor and an open import in their organization. */
+/**
+ * Refusals shared by commands that require an editor and an open import in their organization.
+ *
+ * @category errors
+ */
 export type OpenImportRefusal = ImportNotFound | NotOpen | NotPermitted
 
 type ImportAccess = {
@@ -145,7 +149,11 @@ type ImportAccess = {
 type OwnedImport = Exclude<ImportState.State, ImportState.Unstaged>
 type OwnedImportRefusal = ImportNotFound | NotPermitted
 
-/** Require an editor before checking that the import belongs to their organization. */
+/**
+ * Require an editor before checking that the import belongs to their organization.
+ *
+ * @category predicates
+ */
 export const requireOwnedImport = Effect.fn("Import.requireOwnedImport")(function* ({
   state,
   actor
@@ -157,7 +165,11 @@ export const requireOwnedImport = Effect.fn("Import.requireOwnedImport")(functio
   return state
 })
 
-/** Require an owned import that is still open for review. */
+/**
+ * Require an owned import that is still open for review.
+ *
+ * @category predicates
+ */
 export const requireOpenImport = Effect.fn("Import.requireOpenImport")(function* (
   access: ImportAccess
 ): Effect.fn.Return<ImportState.Open, OpenImportRefusal> {
@@ -169,7 +181,11 @@ export const requireOpenImport = Effect.fn("Import.requireOpenImport")(function*
 /** The sender, and the open import a command of the import requires of them. */
 type OpenedImport = { readonly actor: Actor; readonly state: ImportState.Open }
 
-/** The sender, read from `CurrentActor`, and the open import a command of the import requires of them. */
+/**
+ * The sender, read from `CurrentActor`, and the open import a command of the import requires of them.
+ *
+ * @category predicates
+ */
 export const openImport = Effect.fn("Import.openImport")(function* (
   state: ImportState.State
 ): Effect.fn.Return<OpenedImport, OpenImportRefusal, CurrentActor> {
@@ -177,7 +193,11 @@ export const openImport = Effect.fn("Import.openImport")(function* (
   return { actor, state: yield* requireOpenImport({ state, actor }) }
 })
 
-/** `openImport`, then `ReviewMovedOn` unless the sender's screen has received the import's last change, `seen`. */
+/**
+ * `openImport`, then `ReviewMovedOn` unless the sender's screen has received the import's last change, `seen`.
+ *
+ * @category predicates
+ */
 export const openSeenImport: {
   (cmd: {
     readonly seen: number

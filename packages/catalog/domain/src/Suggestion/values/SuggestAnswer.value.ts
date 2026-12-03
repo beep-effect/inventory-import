@@ -6,7 +6,11 @@
 
 import * as S from "effect/Schema"
 
-/** What a model answers with: a value per row it was shown, and a heading per field. No rating: the guard rates. */
+/**
+ * What a model answers with: a value per row it was shown, and a heading per field. No rating: the guard rates.
+ *
+ * @category models
+ */
 export class SuggestAnswer extends S.Opaque<SuggestAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
     names: S.Array(
@@ -31,7 +35,6 @@ export class SuggestAnswer extends S.Opaque<SuggestAnswer, { readonly brand: uni
     )
   }).annotate({ description: "A model's suggestions for an import: names, categories and columns, with no rating" })
 ) {}
-/** `SuggestAnswer` on the wire. */
 export declare namespace SuggestAnswer {
   export interface Encoded {
     readonly names: ReadonlyArray<{ readonly rowNumber: number; readonly name: string }>

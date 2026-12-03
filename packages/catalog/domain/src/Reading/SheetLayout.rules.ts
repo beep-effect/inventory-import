@@ -36,14 +36,22 @@ import { SheetChoice } from "./values/SheetChoice.value.ts"
 import { SheetChoiceReason } from "./values/SheetChoiceReason.value.ts"
 import { SheetSummary } from "./values/SheetSummary.value.ts"
 import { WorkbookFormat } from "./values/WorkbookFormat.value.ts"
-/** One row of the grid as read, before the header is known. `cells[i]` is spreadsheet column `i` (0 = A). */
+/**
+ * One row of the grid as read, before the header is known. `cells[i]` is spreadsheet column `i` (0 = A).
+ *
+ * @category models
+ */
 export interface GridRow {
   readonly rowNumber: number
   readonly cells: ReadonlyArray<Cell>
   readonly hidden: boolean
 }
 
-/** A block of merged cells. Rows are 1-based as in Excel, columns 0-based. */
+/**
+ * A block of merged cells. Rows are 1-based as in Excel, columns 0-based.
+ *
+ * @category models
+ */
 export interface MergedRange {
   readonly firstRow: number
   readonly lastRow: number
@@ -51,14 +59,22 @@ export interface MergedRange {
   readonly lastColumn: number
 }
 
-/** One sheet's cells in file order, plus what Excel knows about them that the cells do not say. */
+/**
+ * One sheet's cells in file order, plus what Excel knows about them that the cells do not say.
+ *
+ * @category models
+ */
 export interface SheetGrid {
   readonly rows: ReadonlyArray<GridRow>
   readonly merges: ReadonlyArray<MergedRange>
   readonly hiddenColumns: ReadonlyArray<number>
 }
 
-/** A workbook sheet handed to `describeWorkbook`. */
+/**
+ * A workbook sheet handed to `describeWorkbook`.
+ *
+ * @category models
+ */
 export interface WorkbookSheet {
   readonly name: string
   readonly visibility: SheetSummary["visibility"]
@@ -68,10 +84,16 @@ export interface WorkbookSheet {
 /**
  * How far down a sheet the column names are looked for: the first 20 rows that hold anything. Title blocks above a
  * table are rarely longer; a header further down is reported (`fileProblem.noHeaderRow`) rather than guessed.
+ *
+ * @category constants
  */
 export const headerSearchRows = 20
 
-/** The empty cell, shared by every blank position: a 50,000-row sheet has many, and one object serves them all. */
+/**
+ * The empty cell, shared by every blank position: a 50,000-row sheet has many, and one object serves them all.
+ *
+ * @category constructors
+ */
 export const emptyCell: Cell = Cell.make({ type: "empty", text: "" })
 
 const plainNumber = new Intl.NumberFormat("en-US", { useGrouping: false, maximumSignificantDigits: 15 })
@@ -79,6 +101,7 @@ const plainNumber = new Intl.NumberFormat("en-US", { useGrouping: false, maximum
 /**
  * A stored number as plain decimal text at the 15 significant digits Excel keeps and shows: no exponent and no
  * floating-point noise, so money can be read as cents from the digits.
+ * @category converting
  * @example numberText(0.30000000000000004) // "0.3"
  * @example numberText(123456789012345680) // "123456789012346000"
  */
@@ -89,6 +112,7 @@ const two = (n: number): string => Str.padStart(2, "0")(String(n))
 /**
  * A spreadsheet date as ISO 8601 text, from its stored parts, so day and month are never guessed from a display
  * format. A whole day is `2026-03-04`; with a time `2026-03-04T14:30:00`; a time alone (day 0) is `14:30:00`.
+ * @category converting
  * @example dateText({ day: 46085, y: 2026, m: 3, d: 4, H: 0, M: 0, S: 0 }) // "2026-03-04"
  * @example dateText({ day: 0, y: 1899, m: 12, d: 30, H: 14, M: 30, S: 0 }) // "14:30:00"
  */
@@ -109,6 +133,7 @@ export const dateText = (parts: {
 
 /**
  * The spreadsheet's column letter for a zero-based index.
+ * @category formatting
  * @example columnLetter(0) // "A"
  * @example columnLetter(27) // "AB"
  */
@@ -126,6 +151,7 @@ const totalWord = /^\s*(grand\s+|sub-?)?totals?\b/i
 
 /**
  * Row numbers as words for a message, at most three of them named, so a long list stays one readable sentence.
+ * @category formatting
  * @example describeRows([9]) // "row 9"
  * @example describeRows([9, 12]) // "rows 9 and 12"
  * @example describeRows([9, 12, 15, 21, 30, 31, 40]) // "rows 9, 12, 15 and 4 more"
@@ -588,6 +614,8 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
 /**
  * A CSV read into a table. The adapter has decoded the bytes and split the items; this finds the header and
  * explains the rest. `notes` are the adapter's own (encoding, delimiter, stray quotes) and come first.
+ *
+ * @category converting
  */
 export const describeCsv = Effect.fn("SheetLayout.describeCsv")(function* (input: {
   readonly fileName: string
@@ -610,7 +638,11 @@ export const describeCsv = Effect.fn("SheetLayout.describeCsv")(function* (input
 
 const filledCells = (grid: SheetGrid): number => A.reduce(grid.rows, 0, (n, row) => n + filledCount(row))
 
-/** What is known of one sheet before its cells are laid out: enough to list it and to choose among the sheets. */
+/**
+ * What is known of one sheet before its cells are laid out: enough to list it and to choose among the sheets.
+ *
+ * @category models
+ */
 export interface SheetCount {
   readonly name: string
   readonly visibility: SheetSummary["visibility"]
@@ -624,6 +656,8 @@ export interface SheetCount {
  * A workbook as the table of one of its sheets, from what is known of every sheet and the grid of the one that is
  * read. `sheet` is the person's choice; without it the visible sheet with the most data is read. Only the chosen
  * sheet's grid is asked for, so a reader need not hold the others.
+ *
+ * @category converting
  */
 export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* <E>(input: {
   readonly fileName: string
@@ -720,6 +754,8 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
 /**
  * A workbook read into a table from one sheet: the one the person chose, otherwise the visible sheet holding the
  * most data. Notes name hidden sheets that hold data, because they were not read.
+ *
+ * @category converting
  */
 export const describeWorkbook = Effect.fn("SheetLayout.describeWorkbook")(function* (input: {
   readonly fileName: string
