@@ -63,6 +63,8 @@ import {
   nativeArrays,
   nativeArraysSentence
 } from "./IdiomRules.check.ts"
+import { internals } from "./Internals.check.ts"
+import { InternalsRule, internalsSentence } from "./Internals.schema.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import {
   literalAliases,
@@ -506,6 +508,33 @@ export const importsCommand = Command.make("imports", { write, check, files }, (
       does: "The Effect imports (`imports:fix` repairs code)"
     })
   ])
+)
+
+/**
+ * `laws internals`: each place a workspace breaks a rule of docs/standards/internals.md. The reader of
+ * goals/public-surface: it reports and refuses nothing until that goal's step 13.
+ */
+export const internalsCommand = Command.make(
+  "internals",
+  {
+    rule: Flag.Literals("rule", InternalsRule.literals).pipe(
+      Flag.withDescription("One rule's breaks only"),
+      Flag.optional
+    ),
+    workspaces: Flag.Boolean("workspaces").pipe(
+      Flag.withDescription("Also a line for each workspace: its keys and its files by what they are"),
+      Flag.withDefault(false)
+    ),
+    files: Flag.Boolean("files").pipe(
+      Flag.withDescription("Also a line for each file: public, internal, test, vendored or generated"),
+      Flag.withDefault(false)
+    )
+  },
+  (flags) => Effect.flatMap(internals(flags), emit(internalsSentence))
+).pipe(
+  Command.withDescription(
+    "Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report"
+  )
 )
 
 /** `laws keys`: no key-shaped string in any file git would commit. */
@@ -1196,6 +1225,7 @@ export const lawsCommand = Command.make("laws").pipe(
     fnReturnCommand,
     formatHookCommand,
     importsCommand,
+    internalsCommand,
     keysCommand,
     literalAliasesCommand,
     loggersCommand,

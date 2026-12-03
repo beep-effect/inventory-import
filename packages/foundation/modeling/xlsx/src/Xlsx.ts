@@ -216,40 +216,31 @@ const readWorkbook: {
       const read = A.contains(wanted, entry) ? MutableHashMap.get(reads, entry.path) : O.none()
       const layout = O.flatMap(read, (found) => found.layout.current)
       if (O.isSome(read)) for (const warning of read.value.reader.warnings) warnings.push(warning)
-      return XlsxWorksheet.make(
-        {
-          info: infoOf(entry, layout),
-          rows: O.match(read, {
-            onNone: A.empty,
-            onSome: (found) =>
-              A.map(
-                settled(
-                  MutableList.toArray(found.rows),
-                  O.exists(found.layout.current, (l) => l.unordered)
-                ),
-                toRow
-              )
-          }),
-          merges: O.match(layout, { onNone: A.empty, onSome: (found) => found.merges }),
-          hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => found.hiddenColumns })
-        },
-        { disableChecks: true }
-      )
+      return XlsxWorksheet.make({
+        info: infoOf(entry, layout),
+        rows: O.match(read, {
+          onNone: A.empty,
+          onSome: (found) =>
+            A.map(
+              settled(
+                MutableList.toArray(found.rows),
+                O.exists(found.layout.current, (l) => l.unordered)
+              ),
+              toRow
+            )
+        }),
+        merges: O.match(layout, { onNone: A.empty, onSome: (found) => found.merges }),
+        hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => found.hiddenColumns })
+      })
     })
-    return XlsxRead.make(
-      {
-        workbook: XlsxWorkbook.make(
-          {
-            dateSystem: opened.dateSystem,
-            sheets,
-            dropped: opened.dropped
-          },
-          { disableChecks: true }
-        ),
-        warnings
-      },
-      { disableChecks: true }
-    )
+    return XlsxRead.make({
+      workbook: XlsxWorkbook.make({
+        dateSystem: opened.dateSystem,
+        sheets,
+        dropped: opened.dropped
+      }),
+      warnings
+    })
   })
 )
 
