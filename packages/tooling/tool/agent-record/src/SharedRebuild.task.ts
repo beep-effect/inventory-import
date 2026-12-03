@@ -1,0 +1,105 @@
+/**
+ * Rebuild shared evidence in a private temporary directory and publish only after every partition has arrived.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Config from "effect/Config"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as HashMap from "effect/HashMap"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import type * as Digest from "effect/crypto/Digest"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import type * as HttpClient from "effect/http/HttpClient"
+
+import { GitHubLogin, MachineName } from "@beep/agent-record-model/Common"
+import { EvidenceFile, RunName } from "@beep/agent-record-model/Ingest"
+import { WitnessTable } from "@beep/agent-record-model/Witness"
+
+import { RebuildStopped } from "./AgentRecordTool.errors.ts"
+import { rebuild } from "./Rebuild.task.ts"
+import { remote } from "./Transfer.task.ts"
+
+type Services =
+  | SecureRandom.SecureRandom
+  | FileSystem.FileSystem
+  | Path.Path
+  | Scope.Scope
+  | Digest.Digest
+  | HttpClient.HttpClient
+type Failure = Config.ConfigError | PlatformError.PlatformError | S.SchemaError | RebuildStopped
+// literal-case: the bucket key starts with the existing evidence prefix.
+const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunName, EvidenceFile])
+const stopped = (reason: string) => () => RebuildStopped.make({ reason })
+
+/** Use the stamped object key for each sender and publish a compare-and-swap generation pointer. */
+export const sharedRebuild = Effect.fn("agents.sharedRebuild")(function* (
+  url: string
+): Effect.fn.Return<string, Failure, Services> {
+  const credential = yield* Config.Redacted("AGENT_RECORD_REBUILD")
+  const client = (yield* remote({ url, credential })).rebuild
+  const previous = yield* client
+    .current()
+    .pipe(
+      Effect.mapError(
+        stopped("Could not read the current Witness generation. Check the Worker and rebuild credential.")
+      )
+    )
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const data = yield* fs.makeTempDirectoryScoped()
+  let senders = HashMap.empty<string, { readonly person: GitHubLogin; readonly machine: MachineName }>()
+  let cursor: string | undefined
+  do {
+    const page = yield* client
+      .list({ query: cursor === undefined ? {} : { cursor } })
+      .pipe(Effect.mapError(stopped("Could not list shared evidence.")))
+    for (const key of page.keys) {
+      const [prefix, personPart, machinePart, runPart, ...rest] = Str.split(key, "/")
+      const [, person, machine, run, file] = yield* S.decodeUnknownEffect(location)([
+        prefix,
+        personPart,
+        machinePart,
+        runPart,
+        A.join(rest, "/")
+      ])
+      const bytes = yield* client
+        .read({ query: { person, machine, run, file } })
+        .pipe(Effect.mapError(stopped("A listed evidence object could not be retrieved. Retry the rebuild.")))
+      const folder = `${person}.${machine}.${run}`
+      senders = HashMap.set(senders, folder, { person, machine })
+      const target = path.join(data, "sent", folder, file)
+      yield* fs.makeDirectory(path.dirname(target), { recursive: true })
+      yield* fs.writeFile(target, bytes)
+    }
+    cursor = page.cursor
+  } while (cursor !== undefined)
+  const summary = yield* rebuild({ data, senders })
+  const generation = yield* SecureRandom.SecureRandom.use((random) => random.uuidV4())
+  for (const table of WitnessTable.literals) {
+    const root = path.join(data, "tables", table)
+    if (!(yield* fs.exists(root))) continue
+    for (const day of yield* fs.readDirectory(root)) {
+      for (const part of yield* fs.readDirectory(path.join(root, day))) {
+        const payload = yield* fs.readFile(path.join(root, day, part))
+        yield* client
+          .partition({ query: { generation, table, partition: `${day}/${part}` }, payload })
+          .pipe(
+            Effect.mapError(stopped("Could not write a Witness partition. The previous generation is still current."))
+          )
+      }
+    }
+  }
+  yield* client
+    .publish({ query: { generation, ...(previous.generation === undefined ? {} : { previous: previous.generation }) } })
+    .pipe(
+      Effect.mapError(stopped("Could not confirm publication of the Witness generation. Check the Worker and retry."))
+    )
+  return summary
+})

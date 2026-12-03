@@ -507,8 +507,9 @@ describe("the corpus reader, the graph", () => {
     )
   })
 
-  it("decodes and encodes the four kinds and validates decision file placement", () => {
+  it("decodes and encodes the identifier kinds and validates decision file placement", () => {
     const cases = [
+      ["terms/goal", identifierCases.Term.make({ slug: "goal" })],
       ["goals/forms", identifierCases.Goal.make({ slug: "forms" })],
       ["explorations/forms", identifierCases.Exploration.make({ slug: "forms" })],
       ["goals/forms#7", identifierCases.Step.make({ slug: "forms", number: "7" })],
@@ -624,11 +625,14 @@ describe("the corpus reader, the graph", () => {
     expect(
       A.map(linkFields, (field) => [field.name, field.kind, field.targets, field.inverse, field.property])
     ).toEqual([
-      ["from", "OpenedFrom", ["Goal", "Exploration"], "Goals", O.some("prov:wasDerivedFrom")],
+      ["from", "OpenedFrom", ["Exploration"], "Goals", O.some("prov:wasDerivedFrom")],
+      ["about", "About", ["Goal", "Exploration"], "SubjectOf", O.none()],
+      ["carriedFrom", "CarriedFrom", ["Goal"], "ContinuedBy", O.some("prov:wasDerivedFrom")],
       ["goals", "Goals", ["Goal"], "OpenedFrom", O.none()],
       ["supersedes", "Supersedes", ["Decision"], "SupersededBy", O.some("dcterms:replaces")],
       ["superseded_by", "SupersededBy", ["Decision"], "Supersedes", O.none()],
-      ["confirms", "Confirms", ["Decision"], "ConfirmedBy", O.none()]
+      ["confirms", "Confirms", ["Decision"], "ConfirmedBy", O.none()],
+      ["broader", "Broader", ["Term"], "Narrower", O.some("skos:broader")]
     ])
   })
 
@@ -666,7 +670,7 @@ describe("the corpus reader, the graph", () => {
     })
     expect(A.map(graphFindings(graph), (finding) => graphSentence(finding).text)).toEqual([
       "docs graph  1 document in docs/, goals/, explorations/, decisions/ read as one corpus\n" +
-        "docs graph  1 type, 0 of them of the fifteen a schema declares; 0 documents name none\n" +
+        "docs graph  1 type, 0 of them of the sixteen a schema declares; 0 documents name none\n" +
         "    Upstream Note: 1 (no schema declares it)\n" +
         "docs graph  1 link outside code: 0 to a file or folder that is there (0 of them to a document), 1 to a path where nothing is, 0 outside the repository\n" +
         "docs graph  0 frontmatter blocks are no YAML mapping; 1 link names a path where nothing is",
@@ -704,7 +708,7 @@ describe("docs graph", () => {
       expect(report.failed).toBe(false)
       expect(ourWords(printed(report))).toEqual([
         "out: docs graph  8 documents in docs/, goals/, explorations/, decisions/ read as one corpus\n" +
-          "docs graph  3 types, 3 of them of the fifteen a schema declares; 4 documents name none\n" +
+          "docs graph  3 types, 3 of them of the sixteen a schema declares; 4 documents name none\n" +
           "    Note: 2\n" +
           "    Decision: 1\n" +
           "    Goal: 1\n" +

@@ -28,9 +28,14 @@ const $I = $FormId.create("test/fixtures/Supplier.form")
 /** The longest name a supplier may have. */
 export const maxNameLength = 40
 
+/** The supplier-name filter's empty-value message. */
+export const emptySupplierName = { message: "Name is empty. Every supplier needs a name." }
+/** The supplier-name filter's length message. */
+export const longSupplierName = { message: `Name is longer than ${maxNameLength} characters. Shorten it.` }
+
 const SupplierName = S.String.check(
-  S.isMinLength(1, { message: "Name is empty. Every supplier needs a name." }),
-  S.isMaxLength(maxNameLength, { message: `Name is longer than ${maxNameLength} characters. Shorten it.` })
+  S.isMinLength(1, emptySupplierName),
+  S.isMaxLength(maxNameLength, longSupplierName)
 ).pipe($I.annoteSchema("SupplierName", { description: "A supplier name of one to forty characters" }))
 
 const LeadDaysText = S.String.check(S.isPattern(/^\d+$/)).pipe(

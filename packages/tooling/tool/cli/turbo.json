@@ -504,6 +504,15 @@
       ],
       "outputs": []
     },
+    "identity:check": {
+      "inputs": [
+        "src/**",
+        "$TURBO_ROOT$/apps/**/src/**/*.{ts,tsx,mts,cts}",
+        "$TURBO_ROOT$/packages/**/src/**/*.{ts,tsx,mts,cts}",
+        "$TURBO_ROOT$/{apps,packages}/**/{package,vendor}.json"
+      ],
+      "outputs": []
+    },
     // Every Effect import from its own path under its own name, and every path and React import as
     // docs/standards/imports.md writes it (`beep laws imports`, docs/standards/effect-imports.md): code, the examples
     // in its comments, and the standing documents. A package's exports decide which name a test writes (IM-4).

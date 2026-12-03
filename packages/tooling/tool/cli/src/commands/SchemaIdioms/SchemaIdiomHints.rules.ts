@@ -15,7 +15,7 @@
  * optional wrappers, `.check` / `.annotate` / `.annotateKey`, or a `.pipe`
  * whose every argument is a type-preserving combinator (`S.check`,
  * `S.brand`, `S.annotate`, `S.annotateKey`, the constructor and decoding
- * defaults, an optional wrapper, or an `annoteSchema` / `annote` call on a
+ * defaults, an optional wrapper, or an `annotate`, `annoteSchema` or `annote` call on a
  * `$`-prefixed identity composer such as `$I`). It may name a top-level
  * `const` once (one hop; an imported identifier is not followed). Anything
  * else, a conversion or collection combinator included, is not a primitive
@@ -95,7 +95,7 @@ const PIPE_PRESERVING = HashSet.make(
 
 const METHOD_PRESERVING = HashSet.make("check", "annotate", "annotateKey")
 
-const ANNOTATION_HELPERS = HashSet.make("annoteSchema", "annote")
+const ANNOTATION_HELPERS = HashSet.make("annoteSchema", "annote", "annotate")
 
 const DIRECT_CONTAINERS: HashMap.HashMap<string, number> = HashMap.make(["Struct", 0], ["TaggedStruct", 1])
 
@@ -232,6 +232,16 @@ const methodPreserves: {
   name === "pipe" ? A.every(args, preservesType(scope)) : HashSet.has(METHOD_PRESERVING, name)
 )
 
+const annotatedSubject: {
+  (scope: ScanScope): (call: CallExpression) => O.Option<Expression>
+  (call: CallExpression, scope: ScanScope): O.Option<Expression>
+} = dual(2, (call: CallExpression, scope: ScanScope): O.Option<Expression> =>
+  call.arguments.length === 3 &&
+  O.exists(calleeMember(call), ([object, name]) => name === "annotate" && isIdentityComposer(object, scope))
+    ? O.flatMap(A.head(call.arguments), argumentExpression)
+    : O.none()
+)
+
 const primitiveOf: {
   (scope: ScanScope, hop: boolean): (expression: Expression) => O.Option<Primitive>
   (expression: Expression, scope: ScanScope, hop: boolean): O.Option<Primitive>
@@ -252,8 +262,10 @@ const primitiveOf: {
           O.flatMap((name) => HashMap.get(PRIMITIVE_HEADS, name)),
           O.map((head): Primitive => ({ head, via: O.none() }))
         ),
-      CallExpression: (node) =>
-        O.flatMap(calleeMember(node), ([object, name]) =>
+      CallExpression: (node) => {
+        const subject = annotatedSubject(node, scope)
+        if (O.isSome(subject)) return primitiveOf(subject.value, scope, hop)
+        return O.flatMap(calleeMember(node), ([object, name]) =>
           isAlias(object, scope)
             ? HashSet.has(OPTIONAL_WRAPPERS, name) && A.length(node.arguments) === 1
               ? pipe(
@@ -266,6 +278,7 @@ const primitiveOf: {
               ? primitiveOf(object, scope, hop)
               : O.none()
         )
+      }
     }),
     Match.orElse(() => O.none())
   )(unwrap(expression))
@@ -400,6 +413,8 @@ const carrierOf =
   (scope: ScanScope) =>
   (call: CallExpression): O.Option<readonly [inner: string, carrier: Carrier]> => {
     const outer = spanKey(call)
+    const subject = O.filter(O.map(annotatedSubject(call, scope), unwrap), isCallExpression)
+    if (O.isSome(subject)) return O.some([spanKey(subject.value), { outer, preserving: true }])
     const asReceiver = O.flatMap(calleeMember(call), ([object, name]) =>
       pipe(
         O.some(unwrap(object)),

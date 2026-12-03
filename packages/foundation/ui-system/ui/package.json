@@ -142,6 +142,7 @@
   "dependencies": {
     "@base-ui/react": "catalog:",
     "@beep/browser": "workspace:*",
+    "@beep/identity-next": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/unsafe-assert": "workspace:*",
     "@dnd-kit/core": "catalog:",

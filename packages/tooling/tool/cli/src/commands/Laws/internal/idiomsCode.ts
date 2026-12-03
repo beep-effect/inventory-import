@@ -262,7 +262,8 @@ const isToolDirective = (comment: Comment): boolean =>
   (comment.type === "Line" && /^\/\s*<(?:reference|amd-module)\b/.test(comment.value))
 
 /** A JSDoc block: `/** … *\/`. */
-const isJsDoc = (comment: Comment): boolean => comment.type === "Block" && Str.startsWith("*")(comment.value)
+const isJsDoc = (comment: Comment): boolean =>
+  comment.type === syntaxNodeTypes.Block && Str.startsWith("*")(comment.value)
 
 /** A JSDoc block in I3's form, closed by `@packageDocumentation`. */
 const isHeader = (comment: Comment): boolean => isJsDoc(comment) && /@packageDocumentation\b/.test(comment.value)

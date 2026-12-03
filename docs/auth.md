@@ -116,27 +116,15 @@ Better Auth's performance guide, item by item:
 - **The cookie cache is off**: every request reads the session row, so a revoked session ends at once. A cookie
   cache would save that one D1 read per request and keep a revoked session working until it expires;
   `{ enabled: true, maxAge: 60 }` accepts up to a minute of that. A production choice, written beside the setting.
-- **`better-auth/minimal` is not used**: it cannot take a direct D1 connection and has no migration planner. The
-  reason is beside the import in `@beep/better-auth` (`BetterAuth.service.ts`).
+- **Database joins** are enabled in both Workers. The site uses `better-auth/minimal` with the relations-v2 Drizzle adapter.
+  The model Worker uses Alchemy's Better Auth Drizzle layer to read the same cookie on the same D1 database.
 
-## Coming: Better Auth on Drizzle
+## Better Auth on Drizzle
 
-None of this is built yet. [goals/drizzle](../goals/drizzle/PLAN.md) moves Better Auth off its Kysely D1 dialect, as
-Benjamin decided on 2026-12-03; the rules are in [the tables standard](standards/tables.md) (TB-17). Until it lands,
-everything above holds as written.
-
-- **Our tables, its adapter.** Better Auth's six tables, `organization` and `member` become Drizzle tables in
-  `access-host`, written by us with the checks the table can hold, and Better Auth reads and writes them through
-  `@better-auth/drizzle-adapter` (pinned in the root catalog at better-auth's version; no package uses it yet).
-  Stored names and rows do not change.
-- **Both Workers.** The site Worker gives `drizzleAdapter` a plain `drizzle-orm/d1` instance and moves to
-  `better-auth/minimal`, which the adapter makes possible; full better-auth stays only in the `auth schema` command
-  and its test. The model Worker uses `@alchemy.run/better-auth/Drizzle`.
-- **Faster sign-in.** Better Auth's joins are turned on, with an index `member(userId, createdAt)`, each proved by
-  the query-plan test.
-- **Changing the schema** becomes a table change and a migration drizzle-kit generates (`db make-migrations`), and a
-  `diffSchema` test compares our tables with what Better Auth expects. The steps under "Changing the schema" below
-  hold until then.
+Both adapters use the eight tables and relations declared in `access-host` over a Promise-based `drizzle-orm/d1`
+connection. The schema command uses full Better Auth for its migration planner. The schema diff test compares the
+declarations with Better Auth's expected columns. The index on `member(userId, createdAt)` and its query-plan test
+belong to step 12 of the [Drizzle plan](../goals/drizzle/PLAN.md).
 
 ## Agents act for a person
 

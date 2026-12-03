@@ -44,7 +44,7 @@ export class TypeCount extends S.Opaque<TypeCount, { readonly brand: unique symb
   S.Struct({
     type: S.NonEmptyString.pipe(S.annotateKey({ description: "The value of `type`" })),
     documents: countKey("How many documents name it"),
-    declared: S.Boolean.pipe(S.annotateKey({ description: "Whether it is one of the fifteen types a schema declares" }))
+    declared: S.Boolean.pipe(S.annotateKey({ description: "Whether it is one of the sixteen types a schema declares" }))
   }).pipe($I.annoteSchema("TypeCount", { description: "How many documents name one type" }))
 ) {}
 
@@ -232,7 +232,7 @@ export const graphSentence: (finding: GraphFinding) => Line = GraphFinding.match
       A.join(
         [
           `docs graph  ${counted({ count: documents, one: "document", many: "documents" })} in ${foldersSaid} read as one corpus`,
-          `docs graph  ${counted({ count: A.length(types), one: "type", many: "types" })}, ${A.length(A.filter(types, (count) => count.declared))} of them of the fifteen a schema declares; ${counted({ count: untyped, one: "document names", many: "documents name" })} none`,
+          `docs graph  ${counted({ count: A.length(types), one: "type", many: "types" })}, ${A.length(A.filter(types, (count) => count.declared))} of them of the sixteen a schema declares; ${counted({ count: untyped, one: "document names", many: "documents name" })} none`,
           ...A.map(
             types,
             (count) => `    ${count.type}: ${count.documents}${count.declared ? "" : " (no schema declares it)"}`

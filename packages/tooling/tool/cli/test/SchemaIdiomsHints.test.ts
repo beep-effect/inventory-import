@@ -544,6 +544,29 @@ describe("schema idiom hints", () => {
     ).toEqual(["L3 timeoutMs Duration number"])
   })
 
+  it("keeps a primitive annotated by the imported package composer", () => {
+    expect(
+      hintsOf(
+        lines(
+          'import { $I } from "./internal/identity.ts";',
+          'export const Wire = S.Struct({ timeoutMs: S.Number.pipe($I.annotate("Timeout", {description: "A timeout"})) });'
+        )
+      )
+    ).toEqual(["L3 timeoutMs duration number"])
+  })
+
+  it("reads the primitive of a data-first annotation and follows a later rewrite of an annotated struct", () => {
+    expect(
+      hintsOf(
+        lines(
+          'import { $I } from "./internal/identity.ts";',
+          'export const Wire = S.Struct({ timeoutMs: $I.annotate(S.Number, "Timeout", {description: "A timeout"}) });',
+          'export const Other = $I.annotate(S.Struct({ sizeBytes: S.Number }), "Other", {description: "A size"}).mapFields(rewrite);'
+        )
+      )
+    ).toEqual(["L3 timeoutMs duration number"])
+  })
+
   it("a field overridden later in its object literal is not hinted", () => {
     expect(
       hintsOf(

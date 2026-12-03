@@ -1,6 +1,6 @@
 /**
  * Each document held to the schema of its type by `typesCheck`: a fixture tree with one document of each of the
- * fifteen types (two of Index, the two READMEs), every key the type allows given, that passes; and a fixture for each refusal, each built so the check
+ * sixteen types (two of Index, the two READMEs), every key the type allows given, that passes; and a fixture for each refusal, each built so the check
  * would pass it if the rule were missing: a type no schema declares, a key the type does not declare, a required key
  * missing, a value of the wrong shape, a value outside each literal set (a goal's and an exploration's `status`, an
  * exploration's `stage`, a page's `status`, a decision's `state`), and a README whose words differ from a schema's.
@@ -36,26 +36,27 @@ import { inTree, onMain, printed } from "./support/tree.ts"
 
 const head = "title: T\ndescription: D.\n"
 
-/** One document of each of the fifteen types, each with every key its type allows, and the two READMEs. */
+/** One document of each of the sixteen types, each with every key its type allows, and the two READMEs. */
 const every: Tree = {
   "decisions/2026-12-03-a.md":
     '---\ntype: Decision\ntitle: A\ndate: 2026-12-03\nstate: answered\nchose: benjamin\nasked: dialog\noptions: [A, B]\nrecommended: A\nanswer: B\nconfirms: ["decisions/2026-12-03-b"]\nreversal: Undo it.\nsupersedes: 2026-12-01-b.md\ngoverns:\n  - src/a.ts\n  - src/b.ts#make\n---\n',
   "decisions/2026-12-03-b.md":
     '---\ntype: Decision\ntitle: B\ndate: 2026-12-03\nstate: superseded\nsupersedes:\n  - "decisions/2026-12-01-c#its second part"\nsuperseded_by: The registry clause of 2026-12-03-a.md\n---\n',
-  "goals/g/history/2026-12-03-a.md": `---\ntype: History\n${head}from: goals/g\ndate: 2026-12-03\n---\n`,
-  "docs/reference.md": `---\ntype: Reference\n${head}tags: [a, b]\nfrom: explorations/e\n---\n`,
-  "explorations/e/research/01-a.md": `---\ntype: Research\n${head}tags: [a]\nfrom: explorations/e\n---\n`,
-  "goals/g/PLAN.md": `---\ntype: Plan\n${head}from: explorations/e\n---\n`,
+  "goals/g/history/2026-12-03-a.md": `---\ntype: History\n${head}date: 2026-12-03\n---\n`,
+  "docs/reference.md": `---\ntype: Reference\n${head}tags: [a, b]\nabout: explorations/e\n---\n`,
+  "explorations/e/research/01-a.md": `---\ntype: Research\n${head}tags: [a]\n---\n`,
+  "goals/g/PLAN.md": `---\ntype: Plan\n${head}---\n`,
   "goals/g/SPEC.md": `---\ntype: Goal\n${head}status: active\nfrom: explorations/e\n---\n`,
   "docs/standards/s.md": `---\ntype: Standard\n${head}tags: [a]\nstatus: stable\nreach: own\n---\n`,
   "explorations/e/BRIEF.md": `---\ntype: Brief\n${head}---\n`,
   "explorations/e/README.md": `---\ntype: Exploration\n${head}status: graduated\nstage: graduated\nnext: Nothing.\ngoals: [g]\n---\n`,
-  "explorations/e/CAPTURE.md": `---\ntype: Capture\n${head}from: explorations/e\n---\n`,
+  "explorations/e/CAPTURE.md": `---\ntype: Capture\n${head}---\n`,
   "explorations/e/DECISIONS.md": `---\ntype: Decisions\n${head}---\n`,
   "goals/README.md": `---\ntype: Index\n${head}---\n\n- \`status\` (\`active\`, \`done\` or\n  \`dropped\`).\n`,
   "explorations/README.md": `---\ntype: Index\n${head}---\n\n- \`status\` (\`active\`, \`parked\`, \`graduated\` or \`dropped\`), \`stage\` (\`capture\`, \`research\`, \`shape\` or \`graduated\`).\n`,
   "docs/guide.md": `---\ntype: Guide\n${head}tags: [a]\nstatus: draft\ngenerated: { by: claude-code/a-model, at: 2026-11-18T18:30:00Z }\nreach: kit\n---\n`,
-  "docs/note.md": `---\ntype: Note\n${head}tags: [a]\nfrom: goals/g\n---\n`,
+  "docs/note.md": `---\ntype: Note\n${head}tags: [a]\nabout: goals/g\n---\n`,
+  "docs/terms/work.md": `---\ntype: Term\n${head}section: Work\naliases: [job]\nbroader: terms/task\nmistake: Example.\n---\n`,
   "docs/glossary.md": `---\ntype: Glossary\n${head}tags: [a]\n---\n`,
   "docs/index.md": '---\nokf_version: "0.3"\n---\n\n# Pages\n',
   "goals/g/log.md": "# Log\n\n## 2026-12-03\n"
@@ -97,20 +98,24 @@ describe("docs check, the schemas of the document types", () => {
         "answer"
       ]
     ],
-    History: [common, ["date", "from"]],
-    Reference: [common, ["tags", "from"]],
-    Research: [common, ["tags", "from"]],
-    Plan: [common, ["from"]],
-    Goal: [[...common, "from", "status"], []],
+    History: [common, ["date"]],
+    Reference: [common, ["tags", "about"]],
+    Research: [common, ["tags"]],
+    Plan: [common, []],
+    Goal: [[...common, "from", "status"], ["carriedFrom"]],
     Standard: [common, ["status", "reach", "tags", "verified"]],
     Brief: [common, []],
     Exploration: [[...common, "stage", "next", "status"], ["goals"]],
-    Capture: [common, ["from"]],
+    Capture: [common, []],
     Decisions: [common, []],
     Index: [common, []],
     Guide: [common, ["tags", "status", "reach", "generated", "verified"]],
-    Note: [common, ["tags", "from"]],
-    Glossary: [[...common, "tags"], []]
+    Note: [common, ["tags", "about"]],
+    Glossary: [[...common, "tags"], []],
+    Term: [
+      [...common, "section"],
+      ["aliases", "mistake", "broader"]
+    ]
   }
 
   it("holds the required and allowed keys independently for every member and the union", () => {
@@ -133,7 +138,13 @@ describe("docs check, the schemas of the document types", () => {
         supersedes: ["a"],
         superseded_by: ["b"],
         governs: ["src/a.ts"],
-        from: "goals/g",
+        from: "explorations/e",
+        about: "goals/g",
+        carriedFrom: "goals/g",
+        section: "How we work",
+        aliases: ["task"],
+        mistake: "Example.",
+        broader: "terms/work",
         status: type === "Goal" || type === "Exploration" ? "active" : "draft",
         reach: "kit",
         verified: stamp,
@@ -169,7 +180,7 @@ describe("docs check, the schemas of the document types", () => {
     }
     for (const alternative of TextOrList.members)
       expect(S.resolveAnnotationsKey(alternative)?.description).toBeDefined()
-    expect(ReferenceFrontmatter.make({ type: "Reference", title: "T", description: "D" }).from).toEqual(O.none())
+    expect(ReferenceFrontmatter.make({ type: "Reference", title: "T", description: "D" }).about).toEqual(O.none())
   })
 
   it("rejects blank stamp names and undeclared stamp keys", () => {
@@ -218,18 +229,18 @@ describe("docs check, the schemas of the document types", () => {
       })
       expect(lines).toEqual([
         'err: docs:check FAIL  docs/guide.md:5 gives a Guide the key `""`, which the type does not declare: a Guide carries\n    `type`, `title` and `description` and may carry `tags`, `status`, `verified`, `generated` or `reach`; take `""` out, or spell it as one of those (docs/laws.md).',
-        "err: docs:check FAIL  docs/note.md:5 gives a Note the key `verified`, which the type does not declare: a Note carries\n    `type`, `title` and `description` and may carry `tags` or `from`; take `verified` out, or spell it as one of those (docs/laws.md)."
+        "err: docs:check FAIL  docs/note.md:5 gives a Note the key `verified`, which the type does not declare: a Note carries\n    `type`, `title` and `description` and may carry `tags` or `about`; take `verified` out, or spell it as one of those (docs/laws.md)."
       ])
     })
   )
 
   it.effect(
-    "passes a document of each of the fifteen types with every key its type allows, and counts each type",
+    "passes a document of each of the sixteen types with every key its type allows, and counts each type",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* checked(every)
       expect(report.failed).toBe(false)
       expect(printed(report)).toEqual([
-        "out: docs:check OK  17 documents held to the schema of their type: 2 Decision, 1 History, 1 Reference, 1 Research, 1 Plan, 1 Goal, 1 Standard, 1 Brief, 1 Exploration, 1 Capture, 1 Decisions, 2 Index, 1 Guide, 1 Note, 1 Glossary"
+        "out: docs:check OK  18 documents held to the schema of their type: 2 Decision, 1 History, 1 Reference, 1 Research, 1 Plan, 1 Goal, 1 Standard, 1 Brief, 1 Exploration, 1 Capture, 1 Decisions, 2 Index, 1 Guide, 1 Note, 1 Glossary, 1 Term"
       ])
     })
   )
@@ -251,12 +262,12 @@ describe("docs check, the schemas of the document types", () => {
   )
 
   it.effect(
-    "refuses a type no schema declares, at its line, listing the fifteen",
+    "refuses a type no schema declares, at its line, listing the sixteen",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* refusalOf({ "docs/a.md": `---\n${head}type: Tooling Guide\n---\n` })
       expect(lines).toEqual([
         'err: docs:check FAIL  docs/a.md:4 gives `type` "Tooling Guide", which no schema declares. A document\'s type is one of\n' +
-          "    Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note or Glossary; a new one needs its schema and the owner's word (docs/laws.md)."
+          "    Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note, Glossary or Term; a new one needs its schema and the owner's word (docs/laws.md)."
       ])
     })
   )
@@ -265,14 +276,14 @@ describe("docs check, the schemas of the document types", () => {
     "refuses a key its type does not declare, at its line, listing what the type carries and may carry",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* refusalOf({
-        "goals/g/PLAN.md": `---\ntype: Plan\n${head}from: explorations/e\nstatus: doing\n---\n`,
+        "goals/g/PLAN.md": `---\ntype: Plan\n${head}status: doing\n---\n`,
         "explorations/e/BRIEF.md": `---\ntype: Brief\nauthor: B\n${head}---\n`
       })
       expect(lines).toEqual([
         "err: docs:check FAIL  explorations/e/BRIEF.md:3 gives a Brief the key `author`, which the type does not declare: a Brief carries\n" +
           "    `type`, `title` and `description`, and nothing else; take `author` out, or spell it as one of those (docs/laws.md).",
-        "err: docs:check FAIL  goals/g/PLAN.md:6 gives a Plan the key `status`, which the type does not declare: a Plan carries\n" +
-          "    `type`, `title` and `description` and may carry `from`; take `status` out, or spell it as one of those (docs/laws.md)."
+        "err: docs:check FAIL  goals/g/PLAN.md:5 gives a Plan the key `status`, which the type does not declare: a Plan carries\n" +
+          "    `type`, `title` and `description`, and nothing else; take `status` out, or spell it as one of those (docs/laws.md)."
       ])
     })
   )
@@ -284,6 +295,7 @@ describe("docs check, the schemas of the document types", () => {
         "goals/g/SPEC.md": "---\ntitle: G\ntype: Goal\ndescription: D.\nfrom: explorations/e\n---\n",
         "decisions/2026-12-03-a.md": "---\ntype: Decision\ntitle: A\nstate: answered\n---\n",
         "docs/note.md": "---\ntype: Note\ntitle: N\n---\n",
+        "docs/terms/work.md": `---\ntype: Term\n${head}section: Work\naliases: [job]\nbroader: terms/task\nmistake: Example.\n---\n`,
         "docs/glossary.md": `---\ntype: Glossary\n${head}---\n`
       })
       expect(lines).toEqual([
@@ -302,7 +314,7 @@ describe("docs check, the schemas of the document types", () => {
     "refuses a value of the wrong shape, at the line of its key, saying what the key takes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* refusalOf({
-        "docs/reference.md": "---\ntype: Reference\ntitle: [T]\ndescription: ''\ntags: one\nfrom: 3\n---\n",
+        "docs/reference.md": "---\ntype: Reference\ntitle: [T]\ndescription: ''\ntags: one\nabout: 3\n---\n",
         "decisions/2026-12-03-a.md":
           "---\ntype: Decision\ntitle: A\ndate: 3 December\nstate: answered\ngoverns: src/a.ts\n---\n",
         "decisions/2026-12-03-b.md":
@@ -318,7 +330,7 @@ describe("docs check, the schemas of the document types", () => {
         "err: docs:check FAIL  docs/reference.md:3 gives `title` a list, which a Reference does not take: its `title` is\n    text (docs/laws.md).",
         "err: docs:check FAIL  docs/reference.md:4 gives `description` nothing, which a Reference does not take: its `description` is\n    text (docs/laws.md).",
         'err: docs:check FAIL  docs/reference.md:5 gives `tags` "one", which a Reference does not take: its `tags` is\n    a list of words, as [a, b] (docs/laws.md).',
-        "err: docs:check FAIL  docs/reference.md:6 gives `from` 3 (a number), which a Reference does not take: its `from` is\n    a path from the repository's root, as text (docs/laws.md)."
+        "err: docs:check FAIL  docs/reference.md:6 gives `about` 3 (a number), which a Reference does not take: its `about` is\n    a path from the repository's root, as text (docs/laws.md)."
       ])
     })
   )

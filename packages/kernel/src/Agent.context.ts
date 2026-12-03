@@ -13,9 +13,7 @@ import { dual } from "effect/Function"
 import * as Span from "@beep/observability/Span"
 
 import { AgentRun } from "./AgentRun.schema.ts"
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("Agent")
+import { $I } from "./internal/identity.ts"
 
 /**
  * What `CurrentAgent` holds: the agent run, every field of `AgentRun` as it is.
@@ -29,7 +27,7 @@ export interface CurrentAgentShape extends AgentRun {}
  *
  * @category services
  */
-export class CurrentAgent extends Context.Service<CurrentAgent, CurrentAgentShape>()($I`CurrentAgent`) {}
+export class CurrentAgent extends Context.Service<CurrentAgent, CurrentAgentShape>()($I.id("CurrentAgent")) {}
 
 /**
  * Runs `effect` as the agent in `run`, for the current actor, with its own span.

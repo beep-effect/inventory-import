@@ -559,6 +559,19 @@ const calleeName = (callee: ts.Expression): O.Option<string> => {
   return O.none()
 }
 
+const composerMember: {
+  (name: string): (expression: ts.Expression) => boolean
+  (expression: ts.Expression, name: string): boolean
+} = dual(2, (expression: ts.Expression, name: string): boolean => {
+  const node = unwrapped(expression)
+  return (
+    ts.isPropertyAccessExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === "$I" &&
+    node.name.text === name
+  )
+})
+
 const lastRecord = (call: ts.CallExpression): O.Option<ts.ObjectLiteralExpression> =>
   O.flatMap(A.last(call.arguments), (argument) => {
     const node = unwrapped(argument)
@@ -570,17 +583,20 @@ const lastRecord = (call: ts.CallExpression): O.Option<ts.ObjectLiteralExpressio
 const stepAnnotation = (step: ts.Expression): O.Option<Written> => {
   const node = unwrapped(step)
   if (!ts.isCallExpression(node)) return O.none()
-  return O.flatMap(
-    O.filter(calleeName(node.expression), (name) => A.contains(annotationCalls, name)),
-    () =>
-      O.map(lastRecord(node), (record) => {
-        const written = writtenIn(record)
-        const named = O.flatMap(A.head(node.arguments), (first) =>
-          node.arguments.length > 1 ? literalText(first) : O.none()
-        )
-        return O.isSome(written.identifier) ? written : { ...written, identifier: named }
-      })
+  const callee = unwrapped(node.expression)
+  const curried = ts.isCallExpression(callee) && composerMember("named")(callee.expression)
+  if (
+    !curried &&
+    !composerMember("named")(callee) &&
+    !O.exists(calleeName(callee), (name) => A.contains(annotationCalls, name))
   )
+    return O.none()
+  return O.map(lastRecord(curried ? callee : node), (record) => {
+    const written = writtenIn(record)
+    const position = composerMember("annotate")(callee) && node.arguments.length === 3 ? 1 : 0
+    const identifier = O.flatMap(A.get(node.arguments, position), literalText)
+    return O.isSome(written.identifier) ? written : { ...written, identifier }
+  })
 }
 
 // The annotation an argument written in an annotation's place gives: a record, or a composer's call.
@@ -618,6 +634,12 @@ const annotationsIn =
       if (method === "pipe") {
         return [...annotationsIn(imports)(callee.expression), ...A.getSomes(A.map(node.arguments, stepAnnotation))]
       }
+      if (composerMember("annotate")(callee) && node.arguments.length === 3) {
+        return [
+          ...A.flatMap(O.toArray(A.head(node.arguments)), annotationsIn(imports)),
+          ...O.toArray(stepAnnotation(node))
+        ]
+      }
       if (method === "annotate") {
         // `.annotate(key, value)` writes one keyed annotation, not a record of them.
         const record = node.arguments.length === 1 ? O.map(lastRecord(node), writtenIn) : O.none()
@@ -641,7 +663,12 @@ const annotationsIn =
           ([, , position]) => position
         )
       )
-      const named = O.flatMap(A.head(callee.arguments), literalText)
+      const named = O.flatMap(A.head(callee.arguments), (first) => {
+        const name = unwrapped(first)
+        return ts.isCallExpression(name) && composerMember("id")(name.expression)
+          ? O.flatMap(A.head(name.arguments), literalText)
+          : literalText(first)
+      })
       return O.toArray(
         O.map(
           O.flatMap(place, (position) => argumentAnnotation(position)(node)),

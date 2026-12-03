@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Stdio from "effect/Stdio"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { makeEnding } from "@beep/cli-help/Ending"
@@ -27,6 +28,6 @@ Stdio.Stdio.use((stdio) => stdio.args).pipe(
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
   Effect.scoped,
   Effect.tapCause(sayEnding),
-  Effect.provide([BunServices.layer, Digest.layerWebCrypto, FetchHttpClient.layer]),
+  Effect.provide([BunServices.layer, Digest.layerWebCrypto, SecureRandom.layerWebCrypto, FetchHttpClient.layer]),
   BunRuntime.runMain({ disableErrorReporting: true })
 )

@@ -14,9 +14,7 @@ import { MemberId, OrganizationId } from "./Ids.id.ts"
 import { Role, hasRole } from "./Role.schema.ts"
 import { aboutClass, aboutPath, aboutProperty } from "./Terms.rules.ts"
 import { DisplayName } from "./Text.schema.ts"
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("Member")
+import { $I } from "./internal/identity.ts"
 
 /**
  * One member as the key a page and its reads are kept under, and the text a page names its member in: the member's id
@@ -30,7 +28,7 @@ export const MemberKey = S.String.check(
   S.isPattern(/^[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9_-]{1,64}$/, { expected: "a member's id and organization id" })
 ).pipe(
   S.brand("MemberKey"),
-  $I.annoteSchema("MemberKey", {
+  $I.annotate("MemberKey", {
     description: "One member as a key: the member's id and their organization's, joined by a slash."
   })
 )
@@ -60,7 +58,7 @@ export declare namespace MemberKey {
  */
 export const MemberKeyOrEmpty = MemberKey.pipe(
   emptyAsNone({ description: "The member's key; empty for nobody" }),
-  $I.annoteSchema("MemberKeyOrEmpty", { description: "The member's key, or an empty text for nobody." })
+  $I.annotate("MemberKeyOrEmpty", { description: "The member's key, or an empty text for nobody." })
 )
 
 /**
@@ -144,7 +142,7 @@ export class Member extends S.Opaque<Member, { readonly brand: unique symbol }>(
       })
     )
   }).pipe(
-    $I.annoteSchema("Member", {
+    $I.annotate("Member", {
       description: "A person acting inside one organization: who they are, their role, and their tenant.",
       ...aboutClass("inv:Member")
     })

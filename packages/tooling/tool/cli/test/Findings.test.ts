@@ -1059,10 +1059,14 @@ members<OkfFinding>("docs check, OKF 0.3", OkfFinding, okfSentence, {
 })
 
 members<TypeFinding>("docs check, the schemas of the document types", TypeFinding, typeSentence, {
+  MisplacedTerm: [
+    TypeFinding.cases.MisplacedTerm.make({ file: "docs/task.md", line: 2 }),
+    "err: docs:check FAIL  docs/task.md:2 declares a Term. Give it an address of the form docs/terms/<slug>.md."
+  ],
   UnknownType: [
     TypeFinding.cases.UnknownType.make({ file: "docs/a.md", line: 2, written: "Tooling Guide" }),
     'err: docs:check FAIL  docs/a.md:2 gives `type` "Tooling Guide", which no schema declares. A document\'s type is one of\n' +
-      "    Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note or Glossary; a new one needs its schema and the owner's word (docs/laws.md)."
+      "    Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note, Glossary or Term; a new one needs its schema and the owner's word (docs/laws.md)."
   ],
   UndeclaredKey: [
     TypeFinding.cases.UndeclaredKey.make({

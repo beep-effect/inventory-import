@@ -60,47 +60,43 @@ Source: `packages/foundation/modeling/schema/src/{SchemaUtils,LiteralKit,MappedL
 ### Identity & errors — no bare-string identifiers, no `new Error`
 
 ```ts
-import { $SchemaId } from "@beep/identity/packages";          // package-scoped identity composer
+import { $I } from "./internal/identity.ts";
 import * as S from "effect/Schema";
 import { LiteralKit } from "@beep/schema";
 
-const $I = $SchemaId.create("relative/path/from/pkg/src");    // file-scoped child composer
 
 // pipeable schema annotation
-export const HeadingLevel = LiteralKit([1,2,3,4,5,6]).pipe($I.annoteSchema("HeadingLevel", { description: "Heading level." }));
+export const HeadingLevel = LiteralKit([1,2,3,4,5,6]).pipe($I.annotate("HeadingLevel", { description: "Heading level." }));
 
 // plain tagged data: branded Opaque over an annotated TaggedStruct
 export class Heading extends S.Opaque<Heading, { readonly brand: unique symbol }>()(
-  S.TaggedStruct("heading", { level: HeadingLevel }).pipe($I.annoteSchema("Heading", { description: "…" }))
+  S.TaggedStruct("heading", { level: HeadingLevel }).pipe($I.annotate("Heading", { description: "…" }))
 ) { static readonly is = S.is(Heading); }
 
 // per-key annotation
 const fields = { level: HeadingLevel.annotateKey({ description: "…" }) };
 
 // typed error (identifier from $I, never a bare string)
-class ParseError extends S.TaggedError<ParseError, { readonly brand: unique symbol }>($I`ParseError`)(
-  "ParseError", { operation: S.String }, $I.annote("ParseError", { description: "…" })
+class ParseError extends S.TaggedError<ParseError, { readonly brand: unique symbol }>($I.id("ParseError"))(
+  "ParseError", { operation: S.String }, { description: "…" }
 ) {}
 
 // boundary-translation error (always declares message + cause explicitly)
-class DomainError extends S.TaggedError<DomainError, { readonly brand: unique symbol }>($I`DomainError`)(
+class DomainError extends S.TaggedError<DomainError, { readonly brand: unique symbol }>($I.id("DomainError"))(
   "DomainError",
   { message: S.String, cause: S.Defect({ includeStack: true }) },
-  $I.annote("DomainError", { description: "…" })
+  { description: "…" }
 ) {}
 // Effect.fail(raw).pipe(Effect.mapError((cause) =>
 //   new DomainError({ message: "Domain operation failed", cause })
 // ))
 ```
 
-Use the package `$I` composer for a distinct namespaced identifier. When no
-distinct identifier is needed, use
-`S.TaggedError<ParseError, { readonly brand: unique symbol }>()("ParseError", fields)`.
-Never pass a bare identifier equal to the tag.
+Use `$I.id("Name")` for the identifier and keep the error's short tag. Give a plain schema
+`$I.annotate("Name", { description })` in its pipe. A block's record and a wire-side annotation
+take `$I.named("Name", { description })`.
 
-`$I` API: `` $I`Name` `` (schema identifier), `$I.annote(name, extras)` (annotation record),
-`$I.annoteSchema(name, extras)` / `$I.annoteKey(name, extras)` (pipeable), `$XId.create(seg)`
-(child composer). One segment per template tag — interpolation throws.
+A package not yet swept still uses the old composer.
 
 ### Terse behavior & tests
 
@@ -123,10 +119,10 @@ Distilled from `packages/foundation/modeling/md/src/` and `.../lexical/src/`.
 ```ts skip-type-checking
 // before: H1..H6 as six tagged nodes, six render arms, two lookup tables
 // after:
-export const HeadingLevel = LiteralKit([1,2,3,4,5,6]).pipe($I.annoteSchema("HeadingLevel", { … }));
+export const HeadingLevel = LiteralKit([1,2,3,4,5,6]).pipe($I.annotate("HeadingLevel", { description: "A heading level from one to six" }));
 export class Heading extends S.Opaque<Heading, { readonly brand: unique symbol }>()(
   S.TaggedStruct("heading", { level: HeadingLevel.annotateKey({ … }), children: … })
-    .pipe($I.annoteSchema("Heading", { … }))
+    .pipe($I.annotate("Heading", { description: "A heading in the document" }))
 ) {
   static readonly is = S.is(Heading);
 }
