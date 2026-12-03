@@ -139,10 +139,10 @@ Each finding prints the file, the line, the rule and the line to write instead.
       new API and on `@beep/utils/Defect`, each with its reason.
 - [ ] `docs/standards/identity.md` states the three verbs, the eight rules and the list of what the composer does
       not name, and no document or skill reference under `docs/`, `README.md` or `.agents/skills/` shows the old
-      composer or a literal key as the way to name a thing: `bun run docs:check`, and the search above over
+      composer or a literal key as the way to name a thing: `bun run beep docs check`, and the search above over
       `docs README.md .agents/skills`.
 - [ ] The scratchpad experiment is removed, as Benjamin asked: `scratchpad/experiments/identity/` does not exist,
-      and `bun run scratch:list` lists `identity` as graduated, not as open.
+      and `bun run beep scratch list` lists `identity` as graduated, not as open.
 
 ## Benjamin's
 

@@ -9,7 +9,8 @@ description: "The one compiler profile, its one recorded exception, and what fai
 Moved here from `CLAUDE.md` word for word on 2026-11-26 (goals/focus-and-friction, step 4); `CLAUDE.md` keeps a line that links each section.
 
 Each law's command and what it refuses are in [Commands](commands.md), the table of the laws of `bun run check`,
-whose row for a law is written beside the law's command (`docs/standards/commands-only.md`).
+whose row for a law is written beside the law's command (`docs/standards/commands-only.md`). What another project can
+take of each law and each standard, its reach, is a column of [the map](map.md#laws).
 
 ## What the type-check enforces
 
@@ -39,6 +40,19 @@ copied tests included, with no override.
   in a comment or a string are no place; the kit's hashed files and every test are left out. What it does not see is
   in the header of `Laws/internal/orDieCode.ts`. Its ledger (`ledgers/or-die.json`, in each package) held 158 places
   in 56 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
+- **A document names its type, and an index or a log keeps the format's rule** (Benjamin, 2026-12-03,
+  explorations/knowledge-format/decisions/2026-12-03-the-bundles-move-to-okf-0-3-with-plain-key-names.md;
+  goals/documents-graph, step 3; `docs:check`): every Markdown file git would commit under `docs/`, `goals/`,
+  `explorations/` and the root `decisions/`, each folder an Open Knowledge Format 0.3 bundle, opens with frontmatter
+  whose `type` is words, fenced by lines that are exactly `---`. An `index.md` or a `log.md`, which the format
+  reserves, needs no `type`: an `index.md` has a section under a heading and frontmatter only at its folder's root,
+  where it may hold `okf_version: "0.3"`, `title`, `description`, `license` and keys of our own, never a key the
+  format gives a concept; a `log.md` has no frontmatter, and its level-two headings are days written `YYYY-MM-DD`,
+  newest first. A goal's or an exploration's `status`, in any document of `goals/` or `explorations/` that has the key (empty too),
+  is one its folder's README names in backticks after `status`, and a README that names none is refused once a
+  document there gives one. Each refusal names the file and the line. Otherwise an unknown type, key or status is not
+  refused (the format leaves them to readers; the types are step 4's), and a folder whose root declares no
+  `okf_version` is printed as a note. The check is TypeScript and runs no Bash.
 - **A document's frontmatter is a YAML mapping, and its links lead somewhere** (Benjamin, 2026-12-03,
   explorations/knowledge-format/decisions/2026-12-03-the-bundles-move-to-okf-0-3-with-plain-key-names.md;
   goals/documents-graph, step 2; `docs:check`): every Markdown file git would commit under `docs/`, `goals/`,

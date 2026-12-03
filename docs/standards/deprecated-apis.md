@@ -4,6 +4,7 @@ title: Deprecated APIs
 description: No API marked deprecated is used, whether a library's or one of our own packages', and a check that reads every file's types holds it; with what that check cannot see.
 tags: [effect, engineering]
 status: draft
+reach: offered to beep-effect
 ---
 
 An API its author marked `@deprecated` is not used: an export, a type, a deprecated overload of a function, a property,
@@ -16,7 +17,7 @@ uncalled (`words.map(ask)`) is refused whichever overload fits: call it in a fun
 
 ## The check
 
-`bun run deprecated:check` (`bun run beep laws deprecated-apis`), part of `bun run check`. It is beep-effect's rule as
+`bun run beep laws deprecated-apis`, part of `bun run check`. It is beep-effect's rule as
 it stands there: oxlint's `typescript/no-deprecated`, an error, with every other category off
 (`.oxlintrc.deprecated-apis.jsonc`), on the same engine, `tsrs-lint`. It reads every code file git would commit,
 wherever it is: sources, tests, scripts and configuration files, a file in a new folder too. Built files are
@@ -57,7 +58,7 @@ It also fails when the rule could be off, or a file unread:
 - **A file oxlint passed over**: it read fewer files than it was handed.
 
 A project only this check reads is type-checked as well, so an import that stops resolving there is an error and not
-a type nobody knows, which would hide every deprecated call behind it: `bun run configs:check` for
+a type nobody knows, which would hide every deprecated call behind it: `bun run beep laws configs` for
 `tsconfig.config.json` (part of `bun run check`), and the app's own `check` for its scripts and `public/`. Those last
 two projects are looser than the rest, by the agent's judgement: no Effect rule applies to them, and in the scripts an
 untyped parameter or a package that ships no types is `any` without an error, so a deprecated call behind one is not

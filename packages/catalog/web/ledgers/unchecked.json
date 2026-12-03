@@ -1,4 +1,5 @@
 {
+  "packages/catalog/web/src/Assistant/TableAssistant.component.tsx": 5,
   "packages/catalog/web/src/Draft/Draft.rules.ts": 3,
   "packages/catalog/web/src/Draft/Draft.state.ts": 5,
   "packages/catalog/web/src/Draft/DraftConfirm.rules.ts": 9,
@@ -18,7 +19,6 @@
   "packages/catalog/web/src/Reading/SpreadsheetReader.rules.ts": 1,
   "packages/catalog/web/src/Reading/Xlsx.rules.ts": 3,
   "packages/catalog/web/src/ReviewDraft.atoms.ts": 5,
-  "packages/catalog/web/src/TableAssistant.screen.tsx": 5,
   "packages/catalog/web/src/Upload.atoms.ts": 5,
   "packages/catalog/web/src/internal/cellDrafts.ts": 1
 }

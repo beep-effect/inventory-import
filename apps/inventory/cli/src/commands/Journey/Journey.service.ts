@@ -136,7 +136,7 @@ const make = Effect.gen(function* () {
   const servedCatalog: JourneyShape["servedCatalog"] = Effect.gen(function* () {
     const server = yield* app.running({
       command: "bun",
-      args: ["run", "--cwd", app.file("..", ".."), "dev:alchemy"],
+      args: ["run", "--cwd", app.file("..", ".."), "beep", "infra", "dev"],
       env: { NO_COLOR: "1", FORCE_COLOR: "0" }
     })
     return yield* waitForServer({ server, port: 1337, originFrom: catalogOrigin })

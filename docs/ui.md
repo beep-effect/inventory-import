@@ -22,7 +22,7 @@ only where it means something.
   are the brand's forest green; ticks, links and progress are ink. Nothing decorative: no glow, gradient or
   decorative colour.
 - Class names are in Tailwind's order, read from the theme (`sortTailwindcss` in `.oxfmtrc.json`, also inside `cn(...)`
-  and `cva(...)`). `bun run format:check` refuses a class string out of order and `bun run format -- <files>` repairs
+  and `cva(...)`). `bun run beep laws format` refuses a class string out of order and `bun run format -- <files>` repairs
   it; the copied components in `packages/foundation/ui-system/ui/src/components` keep the order they came with.
 - **Type** is IBM Plex Sans for text, names, quantities and money. Codes are set in a monospace face (JetBrains Mono)
   whose 0 and O, and 1, l and I, cannot be confused, and numbers keep plain figures that line up.
@@ -87,7 +87,7 @@ only where it means something.
   (explorations/module-taxonomy, decisions of 2026-11-29 on where atoms are built, refined after the dry run, and on
   `perKey`, and of 2026-11-30 on tests and on a runtime file's registry functions): a factory that makes a kit of atoms, and a function or an Effect that works through the registry, go to
   the module's `.runtime.ts`; `Atom.family` is called only in the package that holds `perKey`. A test may build the
-  atoms its case is handed. Check: `bun run atom-builds:check` (`bun run beep laws atom-builds`) reads the source of
+  atoms its case is handed. Check: `bun run beep laws atom-builds` reads the source of
   the UI packages and refuses a build outside those two files and `Atom.family` outside that package; review holds a
   build it cannot see, made through a helper of another file (`perKey`, `ofMember`, a kit's `query` or `write`).
 - **An atom is named for what it is**, never for being one (explorations/module-taxonomy, decisions of 2026-11-29 on
@@ -102,7 +102,7 @@ only where it means something.
   2026-11-30): a slice's web package keeps a screen's machine in `<Stem>.state.ts`, which exports `State`, `Message`,
   `Intent`, `initial` and `update`, the state's own cases and guards beside them, and every file reads it whole,
   tests too: `import * as DraftState from "./Draft.state.ts"`, then `DraftState.State`, `DraftState.update`, never
-  `import { Draft } from "./Draft.state.ts"`. Check: `bun run block-files:check` (`bun run beep laws block-files`, its
+  `import { Draft } from "./Draft.state.ts"`. Check: `bun run beep laws block-files` (its
   rule `state`) refuses a missing name, a name picked out of the file, a namespace of another name, a name handed on
   by `export { … } from` and every name handed on flat by `export * from`, each hand-on counted as a named pick
   (decision of 2026-11-30, "a hand-on of a web state file counts as a named pick"); its ledger (`ledgers/block-files.json`, in

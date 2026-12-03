@@ -1,6 +1,6 @@
 /**
- * What the map page is written from and what `docs map` finds: a row for each module kind, each standard and each goal
- * and exploration folder, and the findings of the page against them.
+ * What the map page is written from and what `docs map` finds: a row for each module kind, each law and each standard,
+ * and the findings of the page against them.
  *
  * @packageDocumentation
  */
@@ -8,7 +8,8 @@
 import * as S from "effect/Schema"
 
 import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { Reach } from "../Laws/Reach.schema.ts"
 
 const $I = $RepoCliId.create("commands/Docs/Map.schema")
 
@@ -43,8 +44,31 @@ export declare namespace KindRow {
 }
 
 /**
- * One document's row: the file, from the repository's root, its title and description, and the status its
- * frontmatter gives, when it gives one.
+ * One law's row: its name, what it checks and its reach, none when its command carries no `LawReach`.
+ *
+ * @category schemas
+ */
+export class LawRow extends S.Opaque<LawRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.NonEmptyString.pipe(S.annotateKey({ description: "The law's name, as bun run beep laws <name> runs it" })),
+    checks: S.String.pipe(
+      S.annotateKey({ description: "What it checks: its command's short description, or its description" })
+    ),
+    reach: Reach.pipe(S.annotateKey({ description: "What another project can take of it" }), S.OptionFromOptionalKey)
+  }).pipe($I.annoteSchema("LawRow", { description: "One law's row of docs/map.md" }))
+) {}
+
+/** The encoded value of `LawRow`, written out. */
+export declare namespace LawRow {
+  export interface Encoded {
+    readonly name: string
+    readonly checks: string
+    readonly reach?: Reach.Encoded
+  }
+}
+
+/**
+ * One document's row: the file, from the repository's root, and its title and description.
  *
  * @category schemas
  */
@@ -52,9 +76,8 @@ export class DocumentRow extends S.Opaque<DocumentRow, { readonly brand: unique 
   S.Struct({
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The document, from the repository's root" })),
     title: S.String.pipe(S.annotateKey({ description: "Its frontmatter's title; the file's name when it has none" })),
-    description: S.String.pipe(S.annotateKey({ description: "Its frontmatter's description; empty for none" })),
-    status: S.String.pipe(S.annotateKey({ description: "Its frontmatter's status; empty for none" }))
-  }).pipe($I.annoteSchema("DocumentRow", { description: "One standard, goal or exploration on docs/map.md" }))
+    description: S.String.pipe(S.annotateKey({ description: "Its frontmatter's description; empty for none" }))
+  }).pipe($I.annoteSchema("DocumentRow", { description: "One standard's document on docs/map.md" }))
 ) {}
 
 /** The encoded value of `DocumentRow`, written out. */
@@ -63,19 +86,19 @@ export declare namespace DocumentRow {
     readonly file: string
     readonly title: string
     readonly description: string
-    readonly status: string
   }
 }
 
 /**
- * One standard's row: its document's row, and how many numbered rules it holds, with how many end with a `Check:` and
- * how many with a `Judged:`.
+ * One standard's row: its document's row, its reach (none when its frontmatter names none of the four), and how many
+ * numbered rules it holds, with how many end with a `Check:` and how many with a `Judged:`.
  *
  * @category schemas
  */
 export class StandardRow extends S.Opaque<StandardRow, { readonly brand: unique symbol }>()(
   S.Struct({
     document: DocumentRow.pipe(S.annotateKey({ description: "The standard's file, title and description" })),
+    reach: Reach.pipe(S.annotateKey({ description: "Its frontmatter's reach:" }), S.OptionFromOptionalKey),
     rules: S.Int.pipe(S.annotateKey({ description: "How many numbered rules (## XX-N.) it holds" })),
     checked: S.Int.pipe(S.annotateKey({ description: "How many of them end with a Check: line" })),
     judged: S.Int.pipe(S.annotateKey({ description: "How many of them end with a Judged: line" }))
@@ -86,6 +109,7 @@ export class StandardRow extends S.Opaque<StandardRow, { readonly brand: unique 
 export declare namespace StandardRow {
   export interface Encoded {
     readonly document: DocumentRow.Encoded
+    readonly reach?: Reach.Encoded
     readonly rules: number
     readonly checked: number
     readonly judged: number
@@ -93,26 +117,8 @@ export declare namespace StandardRow {
 }
 
 /**
- * The status of a goal or exploration that makes its folder archive: a goal done or dropped, an exploration graduated
- * or dropped. Its research and decisions stay where they are and stay binding; no work is taken from it.
- *
- * @category schemas
- */
-export const ArchiveStatus = LiteralKit(["done", "dropped", "graduated"]).pipe(
-  $I.annoteSchema("ArchiveStatus", { description: "A status that makes a goal's or an exploration's folder archive" })
-)
-
-/** The decoded value of `ArchiveStatus`. */
-export type ArchiveStatus = typeof ArchiveStatus.Type
-
-/** The encoded value of `ArchiveStatus`, written out. */
-export declare namespace ArchiveStatus {
-  export type Encoded = "done" | "dropped" | "graduated"
-}
-
-/**
  * What `docs map` finds: a kind's file to copy that is not there or is of another kind, a law name `bun run beep laws`
- * does not have, then the page stale, written or current.
+ * does not have, a law or a standard with no reach, then the page stale, written or current.
  *
  * @category schemas
  */
@@ -129,6 +135,12 @@ export const MapFinding = S.TaggedUnion({
   LawUnknown: {
     kind: S.NonEmptyString.pipe(S.annotateKey({ description: "The kind whose guide names the law" })),
     law: S.NonEmptyString.pipe(S.annotateKey({ description: "The name no command of bun run beep laws has" }))
+  },
+  LawReachMissing: {
+    law: S.NonEmptyString.pipe(S.annotateKey({ description: "The law whose command carries no LawReach" }))
+  },
+  StandardReachMissing: {
+    file: S.NonEmptyString.pipe(S.annotateKey({ description: "The standard, from the repository's root" }))
   },
   Stale: {
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The page, from the repository's root" })),
@@ -174,6 +186,20 @@ export declare namespace MapFinding {
       readonly law: string
     }
   }
+  export type LawReachMissing = Extract<MapFinding, { readonly _tag: "LawReachMissing" }>
+  export namespace LawReachMissing {
+    export interface Encoded {
+      readonly _tag: "LawReachMissing"
+      readonly law: string
+    }
+  }
+  export type StandardReachMissing = Extract<MapFinding, { readonly _tag: "StandardReachMissing" }>
+  export namespace StandardReachMissing {
+    export interface Encoded {
+      readonly _tag: "StandardReachMissing"
+      readonly file: string
+    }
+  }
   export type Stale = Extract<MapFinding, { readonly _tag: "Stale" }>
   export namespace Stale {
     export interface Encoded {
@@ -202,6 +228,8 @@ export declare namespace MapFinding {
     | CopyMissing.Encoded
     | CopyOtherKind.Encoded
     | LawUnknown.Encoded
+    | LawReachMissing.Encoded
+    | StandardReachMissing.Encoded
     | Stale.Encoded
     | Written.Encoded
     | Current.Encoded

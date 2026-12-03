@@ -1,7 +1,7 @@
 /**
  * The words of the map page that no registry holds: its frontmatter and opening, and the words before each section.
- * The rows are the module kinds' registry and guides, the standards' frontmatter and numbered rules, and the goals' and
- * explorations' frontmatter.
+ * The rows are the module kinds' registry and guides, the laws with their reach, and the standards' frontmatter and
+ * numbered rules.
  *
  * @packageDocumentation
  */
@@ -25,12 +25,12 @@ export const mapStart: string = A.join(
     "---",
     "type: Reference",
     'title: "The map"',
-    'description: "Generated from the structure: every module kind with what it holds, the layers that hold it, the one file to copy and the laws that hold it; every standard; and which goal and exploration folders are active and which are archive."',
+    'description: "Generated from the structure: every module kind with what it holds, the layers that hold it, the one file to copy and the laws that hold it; every law with its reach; and every standard with its numbered rules counted and its reach; goals and explorations are described in their own indexes."',
     "---",
     "",
     "# The map",
     "",
-    "Written by `bun run beep docs map --write` from the module kinds' registry (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`), each kind's guide beside it (`KindGuides.data.ts`), the laws of `bun run beep laws`, the standards' frontmatter and numbered rules, and the goals' and explorations' frontmatter (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit this page by hand: change the registry, a guide or a document, then run the command. `bun run docs:check` refuses a page that is behind them, a file to copy that is not there or is of another kind, and a law that `bun run beep laws` does not have. [The reference point](reference.md) says which commit to read it at."
+    "Written by `bun run beep docs map --write` from the module kinds' registry (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`), each kind's guide beside it (`KindGuides.data.ts`), the laws of `bun run beep laws` with the reach each carries, the standards' frontmatter and numbered rules (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit this page by hand: change the registry, a guide or a document, then run the command. `bun run docs:check` refuses a page that is behind them, a file to copy that is not there or is of another kind, a law that `bun run beep laws` does not have, and a law or a standard that names no reach. [The reference point](reference.md) says which commit to read it at."
   ],
   "\n"
 )
@@ -50,6 +50,20 @@ export const kindsBefore: string = A.join(
 )
 
 /**
+ * The laws' section: its heading and the words before its table, with what each reach means.
+ *
+ * @category data
+ */
+export const lawsBefore: string = A.join(
+  [
+    "## Laws",
+    "",
+    "Each law of `bun run beep laws`, what it checks and its reach: what another project can take of it. `kit` means `create-beep-app` carries it today; `offered to the kit`, that it fits any repository the kit makes and is not there yet; `offered to beep-effect`, that it fits every Effect codebase; `own`, that it is this app's alone (explorations/ideal-architecture/decisions/2026-12-03-a-reach-is-kit-offered-to-the-kit-beep-effect-or-own.md). A law carries its reach on its own command, as the `LawReach` annotation in `packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts`, and a standard as the `reach:` key of its frontmatter (explorations/ideal-architecture/decisions/2026-12-03-each-law-and-standard-names-its-reach-on-itself.md)."
+  ],
+  "\n"
+)
+
+/**
  * The standards' section: its heading and the words before its table.
  *
  * @category data
@@ -58,21 +72,22 @@ export const standardsBefore: string = A.join(
   [
     "## Standards",
     "",
-    "The rules in `docs/standards/`, one file a subject, each with what it covers. A numbered rule (`## XX-N.`) ends with one line: `Check:` and the command that holds it, or `Judged:` and who judges it; `bun run docs:check` refuses a rule with neither (explorations/ideal-architecture/decisions/2026-12-03-every-numbered-rule-ends-with-its-check-or-who-judges-it.md). A standard with none numbered yet waits for its ids."
+    "The rules in `docs/standards/`, one file a subject, each with what it covers. A numbered rule (`## XX-N.`) ends with one line: `Check:` and the command that holds it, or `Judged:` and who judges it; `bun run docs:check` refuses a rule with neither (explorations/ideal-architecture/decisions/2026-12-03-every-numbered-rule-ends-with-its-check-or-who-judges-it.md). A standard with none numbered yet waits for its ids. Its reach is the `reach:` of its frontmatter, in the words of the laws above."
   ],
   "\n"
 )
 
 /**
- * The folders' section: its heading and the words on what is active and what is archive.
+ * Where the goals and explorations are described: their own indexes, linked, never listed here, so a new goal or
+ * exploration leaves the map as it is.
  *
  * @category data
  */
-export const foldersBefore: string = A.join(
+export const foldersSection: string = A.join(
   [
     "## Goals and explorations",
     "",
-    "A goal is work with a definition of done (`goals/README.md`); an exploration is a question being shaped (`explorations/README.md`). A folder is **archive** when its goal is done or dropped, or its exploration graduated or dropped: it stays where it is, its research and decisions stay binding, and no work is taken from it. Every other folder is **active**."
+    "Not listed here: a goal or an exploration changes the map in no way. [Goals](../goals/README.md) says how a goal packet is laid out and what its statuses mean; [Explorations](../explorations/README.md) says the same of an exploration, and how one graduates into goals. A folder whose goal is done or dropped, or whose exploration graduated or dropped, stays where it is, and its research and decisions stay binding."
   ],
   "\n"
 )

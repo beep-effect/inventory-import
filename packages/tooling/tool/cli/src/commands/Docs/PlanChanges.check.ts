@@ -2,16 +2,19 @@
  * The part of `docs check` that holds a plan against `main`: a `goals/<goal>/PLAN.md` already on `main` changes, on a
  * branch, only in its status cells and in rows added to its tables. A row's other cells, a table's heading and every
  * line of prose stay as `main` has them, and no line of prose is added. A lane's counts, totals and notes go in a file
- * of the goal's `history/` folder, which a status cell may link to
- * (explorations/merge-conflicts/decisions/2026-12-03-plan-law-against-main.md).
+ * of the goal's `history/` folder, which a status cell may link to.
  *
  * Two lanes that each wrote their count into a row, or their paragraph under a step, conflicted on the plan every
- * time: `goals/reference-grade/PLAN.md` 15 times and `goals/schema-and-unions/PLAN.md` three in the 300 merges after
- * step 10 of goals/merge-conflicts. A status cell is one word (`PlanStatus.check.ts`); this holds the rest of the plan.
+ * time. A status cell is one word (`PlanStatus.check.ts`); this holds the rest of the plan.
  *
  * A plan's owner still reshapes it: a branch whose changed files are all Markdown (a closing note, a new blocker, a
  * re-planned step) is not compared. The comparison is with where the branch left `main` (the merge base of HEAD and
  * `origin/main`, else `main`), and the tree as it is on disk, so a check before a commit sees what the commit holds.
+ * When HEAD and main have two merge bases, the one on main's own line (its first parents) is where the branch left
+ * it: a pull request's run checks out GitHub's merge of the branch into main, and once main has merged the branch
+ * too, the branch's last commit is the other merge base, often the newer, which `git merge-base` alone would take.
+ * Main's changes since then would count as the branch's, and a branch of Markdown alone would be refused another
+ * goal's plan lines.
  * A plan `main` does not hold (a goal graduating on the branch) comes in whole. Outside a git repository nothing is
  * compared; a checkout with no `main`, or a shallow one, is refused, since the comparison would pass in silence.
  *
@@ -26,6 +29,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
@@ -448,11 +452,18 @@ export const planChanges = Effect.fn("PlanChanges.check")(function* (): Effect.f
   if (head.code !== 0) {
     return [PlanChangesFinding.cases.NotCompared.make({ why: "this checkout has no commit yet" })]
   }
-  const merged = yield* git(["merge-base", "HEAD", Str.trim(main.value.stdout)])
-  if (merged.code !== 0) {
+  const mainSha = Str.trim(main.value.stdout)
+  const merged = yield* git(["merge-base", "--all", "HEAD", mainSha])
+  const bases = A.filter(A.map(Str.split("\n")(merged.stdout), Str.trim), Str.isNonEmpty)
+  if (merged.code !== 0 || !A.isReadonlyArrayNonEmpty(bases)) {
     return [PlanChangesFinding.cases.NotCompared.make({ why: "HEAD shares no history with main" })]
   }
-  const base = Str.trim(merged.stdout)
+  const line = yield* git(["rev-list", "--first-parent", mainSha])
+  const onLine = HashSet.fromIterable(A.map(Str.split("\n")(line.stdout), Str.trim))
+  const base = pipe(
+    A.findFirst(bases, (candidate) => HashSet.has(onLine, candidate)),
+    O.getOrElse(() => A.headNonEmpty(bases))
+  )
   const tracked = yield* git(["diff", "--name-only", "-z", base])
   const untracked = yield* git(["ls-files", "--others", "--exclude-standard", "-z"])
   const changed = A.dedupe(A.appendAll(pathsOf(tracked.stdout), pathsOf(untracked.stdout)))

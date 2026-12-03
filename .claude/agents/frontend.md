@@ -43,7 +43,7 @@ The app's own parts are in `src/web/components/app`: `AppShell` and `AppSidebar`
 `appPages`, in `AppSidebar.component.tsx`, and one branch in `src/web/Workspace.component.tsx`, and the sidebar lists
 only pages that exist) and `ThemeToggle`. The shared screen pieces are in `packages/foundation/ui-system/ui/src`, each its own export of
 `@inventory/ui`: `PageHeader` (a page's title row), `StatusPill` (status as words and colour), `TableSearch` and
-`Code`. `TableAssistant` is the catalog's (`packages/catalog/web/src/TableAssistant.screen.tsx`). The pages to copy
+`Code`. `TableAssistant` is the catalog's (`packages/catalog/web/src/Assistant/TableAssistant.component.tsx`). The pages to copy
 from: in `packages/catalog/web/src`, `ItemsPage.screen.tsx` (a list the server pages, with search and the assistant),
 `ItemEditor.screen.tsx` (an optimistic edit) and the import's four steps (`UploadStep.screen.tsx`,
 `MatchStep.screen.tsx`, `ReviewStep.screen.tsx`, `ResultStep.screen.tsx`, put together by `ImportPage.screen.tsx`);
@@ -84,6 +84,9 @@ something is already `NonEmptyReadonlyArray` and is tested for nothing. Every mo
 a lead on what it is for and the one thing a reader must not break, then `@packageDocumentation`; a vendored component
 may go without one, but a header it has is JSDoc, and its `"use client"` comes after it. `empty-checks:check`,
 `module-headers:check` and `native-arrays:check` refuse a new break, and the edit hook says so at once with the line.
+Every doc block and comment you write follows `docs/standards/documentation.md`, which the `documentation` skill
+teaches: a component's lead is one line on what the person does with it, and no comment carries a date, name, path or
+step.
 
 ## Cases, unions and words a screen branches on
 

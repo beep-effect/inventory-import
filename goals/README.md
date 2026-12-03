@@ -48,4 +48,6 @@ Claude Code's cap of nine ends it ("A hook blocked the turn from ending 9 consec
 this on step 9 while it waited on the cache variable and the GitHub stack's deploy. So a plan names every step that is
 Benjamin's as his, and when only those are left the agent says which step, what it unblocks, and stops.
 
-`bun run docs:check` validates every file here as an Open Knowledge Format document.
+`bun run docs:check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
+that is a YAML mapping and names its `type`, links that lead somewhere, and an `index.md` or `log.md` held to the
+format's rule for one (goals/documents-graph, step 3).

@@ -1,0 +1,60 @@
+/**
+ * One request to the assistant and what came of it, as the conversation keeps it in this browser.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+import type { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+
+import { overtaken, takeBack } from "../ViewPatch.rules.ts"
+import { Applied } from "./Applied.value.ts"
+import type { ViewState } from "./ViewState.value.ts"
+
+/** One request and what came of it. */
+export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String,
+    prompt: S.String,
+    outcome: S.Literals(["applied", "refused", "failed"]),
+    // Who answered, kept as its case: the rules are told from a model by the case, never by a name a model could have.
+    answeredBy: S.OptionFromNullOr(AnsweredBy),
+    note: S.OptionFromNullOr(S.String),
+    reason: S.OptionFromNullOr(S.String),
+    applied: S.Array(Applied).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    undone: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false)))
+  }).annotate({ description: "A request and its recorded outcome" })
+) {
+  /** Take back a request's changes while keeping any later changes still in force. */
+  static undo(input: {
+    readonly entry: Entry
+    readonly now: ViewState
+    readonly before: ReadonlyArray<Applied>
+    readonly after: ReadonlyArray<ViewChange>
+  }): { readonly entry: Entry; readonly next: ViewState } {
+    const { entry, now, before, after } = input
+    const next = A.reduceRight(entry.applied, now, (view, one, index) =>
+      one.removed || overtaken(one.change, after)
+        ? view
+        : takeBack(view, one, [...before, ...A.take(entry.applied, index)])
+    )
+    const applied = A.map(entry.applied, (one) => (one.removed ? one : Applied.make({ ...one, removed: true })))
+    return { entry: Entry.make({ ...entry, undone: true, applied }), next }
+  }
+}
+export declare namespace Entry {
+  export interface Encoded {
+    readonly id: string
+    readonly prompt: string
+    readonly outcome: "applied" | "refused" | "failed"
+    readonly answeredBy: AnsweredBy.Encoded | null
+    readonly note: string | null
+    readonly reason: string | null
+    readonly applied: ReadonlyArray<Applied.Encoded>
+    readonly undone: boolean
+  }
+}

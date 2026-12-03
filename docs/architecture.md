@@ -302,7 +302,7 @@ sign-in secret into `.dev.vars` the first time).
 - **The Items page** (`packages/catalog/web/src/ItemsPage.screen.tsx`): the data table paged, sorted and filtered by the server
   (`packages/catalog/host/src/ItemStore.adapter.ts`), one search box that finds every word in any order and forgives one wrong letter (a
   full-text index in the migration, `packages/catalog/domain/src/Item/ItemSearch.rules.ts`), the table assistant (a request in words becomes a
-  checked change to the view: `packages/catalog/web/src/TableAssistant.screen.tsx`, `packages/catalog/domain/src/Assistant/Assistant.handler.ts`), and an
+  checked change to the view: `packages/catalog/web/src/Assistant/TableAssistant.component.tsx`, `packages/catalog/domain/src/Assistant/Assistant.handler.ts`), and an
   editor for one item (`ItemEditor.screen.tsx`, editors and admins). With no key the assistant's fixed rules answer and
   it says so.
 - **Activity** (`src/web/pages/ActivityPage.screen.tsx`): every value an import wrote that differs from its file, who decided
@@ -413,7 +413,7 @@ alchemy.run.ts          The app's stack, re-exported for `bunx alchemy deploy --
                         starts nothing (goals/infra/PLAN.md).
 vendor/alchemy/         The Alchemy packages as files, one commit of the library's main, with every sibling address
                         inside them rewritten so an install needs the library's registry for nothing. Its README says
-                        why, and how the pin moves. Never edit a file there: `bun run alchemy:check`, part of `bun run check`, fails on a change.
+                        why, and how the pin moves. Never edit a file there: `bun run beep vendor alchemy check`, part of `bun run check`, fails on a change.
 packages/patches/        @inventory/patches: the repository's patches to its dependencies, applied by bun at every
                         install. One file a defect (alchemy-domain/01-computed-instance-id.patch) with a header that
                         says what it applies to, where the defect is reported, why we need it and when it goes; the
@@ -437,7 +437,7 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         Effect, the page's one runtime and `perKey` (goals/ui-grammar, step 7); every family may
                         import it, and it imports only `@beep/identity` and `effect`. Never edit
                         the kit: each vendor.json
-                        records its beep-effect commit and file hashes, and `bun run vendor:check` fails on a change.
+                        records its beep-effect commit and file hashes, and `bun run beep vendor check` fails on a change.
 docs/                   Standards, the kit, patterns, the glossary and sign-in (`docs/index.md` lists them); qa/ is evidence.
 explorations/           Questions being shaped: research, decisions, briefs.
 goals/                  Work with a definition of done: SPEC.md and PLAN.md.
@@ -606,7 +606,7 @@ is the package's `beep.context`: `Catalog.runtime.ts`, `Catalog.data.ts`), and t
 the module that reads it; a file under `test/` that is no `*.test.ts(x)` (support, fixtures, a helper) is no test,
 nor is the drift test `encoded:write` writes at `test/Encoded.types.test.ts`. The client, the kit's house files and
 the form package are flat, `src/<Stem>.<kind>.ts` and `src/values/`, their tests flat in `test/`. Checked by
-`laws module-folders` (`bun run module-folders:check`), whose ledger lists the files that sat out of place on
+`laws module-folders` (`bun run beep laws module-folders`), whose ledger lists the files that sat out of place on
 2026-11-30; they move in their package's step of goals/ui-grammar.
 
 **How an import names a file.** A domain and a contract export by one pattern key for each kind another package

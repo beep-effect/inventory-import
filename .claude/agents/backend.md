@@ -70,7 +70,9 @@ Write these correctly the first time. Each one costs a fix cycle.
    for a text, never `.length` against zero or one, `.length` as a condition or a comparison with `""`. Every module
    opens with a JSDoc header, a lead on what it is for and the one thing a reader must not break, then
    `@packageDocumentation`, with no `@since`, never a `//` comment. `empty-checks:check` and `module-headers:check`
-   refuse a new break, and the edit hook says so at once with the line.
+   refuse a new break, and the edit hook says so at once with the line. Every doc block and comment you write
+   follows `docs/standards/documentation.md`, which the `documentation` skill teaches: a lead, **When to use**,
+   **Details**, **Gotchas**, titled `ts` examples that run, one `@category`, and no date, name, path or step.
 5. **Optional properties and indexing.** Never pass `undefined`: our own fields are Options; for another library's
    optional property, `...O.match(x, { onNone: () => ({}), onSome: (x) => ({ x }) })`. `rows[0]` may miss: take
    `A.head(rows)`, an Option. `if (count > 0)`, not `if (count)`.
@@ -120,7 +122,7 @@ concurrency you mean) on every `Effect.forEach` and `Effect.all`. `bun run check
 
 ## Working loop
 
-- After each file: `bun run typecheck`. It takes a second or two. Run it bare, never through `head` or `tail`: the
+- After each file: `bun run beep check types`. It takes a second or two. Run it bare, never through `head` or `tail`: the
   exit status has to show.
 - Before you hand back: `bun run check`, bare. It runs the fast tests; `bun run check:full` adds the slow ones.
 - Before you commit TypeScript: call `check_traits` (the `traits` MCP server, `docs/standards/traits.md`) on the

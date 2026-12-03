@@ -4,6 +4,7 @@ title: Settings, logs and traces
 description: Settings and secrets come through Effect Config on the server, a missing setting turns its feature off, and logs, failures and spans are useful without leaking anything.
 tags: [effect, cloudflare, security]
 status: stable
+reach: kit
 ---
 
 ## Settings
@@ -36,7 +37,7 @@ status: stable
   carries neither. Check: a test for each Worker and one for each format
   (`packages/foundation/primitive/observability/test/Logging.test.ts`).
 - **A log line stays an event on its span.** `Logger.layer` replaces the whole set of loggers, so a server layer
-  lists `Logger.tracerLogger` or passes `mergeWithExisting: true`. Check: `bun run loggers:check`.
+  lists `Logger.tracerLogger` or passes `mergeWithExisting: true`. Check: `bun run beep laws loggers`.
 - **A log names who acted and what failed, never what is secret**: no key, cookie, token or row content beyond ids.
   Check: a server test reads the app's logs through `TestConsole` (the shared harness, `TestFetch`, hands the app the
   test's `Console`) and holds that a refused request's log names who acted and what failed, and holds no secret
@@ -89,7 +90,7 @@ status: stable
   command it sent starts, `namesFlow` in `src/server/Models.service.ts`). Check: `test/Span.test.ts` of the package
   reads each from a recorded span.
 - **No attribute is written by hand**: never `Effect.annotateCurrentSpan`, `Effect.annotateSpans` or an
-  `attributes` among a span's options, which take any key. Check: `bun run span-keys:check`.
+  `attributes` among a span's options, which take any key. Check: `bun run beep laws span-keys`.
 - **The spans of an import say ids, counts, sizes and how the work ended**: an upload its rows, pieces and
   characters; a confirm the import, its revision and its rows by the five outcome words, adding up to
   `import.rows`; the write what it stored for each row (`.created`, `.updated`, `.already_there`,
@@ -110,7 +111,7 @@ status: stable
 
 - **A span on every service call and on every sign-in call** (`Effect.fn("Service.method")`). Browser telemetry goes
   through our own origin, never straight to a third party. Check: one request shows its service spans in the log.
-- **The telemetry stack is an optional module** (`bun run telemetry`: Grafana's LGTM image, which needs Docker), never
+- **The telemetry stack is an optional module** (`bun run beep app telemetry up`: Grafana's LGTM image, which needs Docker), never
   part of `bun run dev`. With `OTEL_EXPORTER_OTLP_ENDPOINT` set it receives the browser's and the server's traces,
   metrics and logs, the Worker's built per request and sent after the answer; unset, nothing is built or sent. Check:
   `bun run dev` starts with Docker stopped, and a request is no slower with the endpoint unset.
@@ -137,10 +138,10 @@ status: stable
   `packages/catalog/domain/src/Import/Import.metrics.ts` (rows by outcome),
   `packages/catalog/host/src/Upload.metrics.ts` (a piece's size and time) and
   `packages/foundation/primitive/observability/src/Refusals.metrics.ts` (refusals by name). Check:
-  `bun run metrics:check` refuses `Metric.counter`, `Metric.histogram` and Effect's other makers anywhere else.
+  `bun run beep laws metrics` refuses `Metric.counter`, `Metric.histogram` and Effect's other makers anywhere else.
 - **A metric is written through `Meter.put`** of `@beep/observability/Meter`, whose labels are the allowed subset
   (`MetricLabel`): a bounded set of words, never an organization, an import or a member. `Meter.read` reads one.
-  Check: `bun run metrics:check` refuses `Metric.withAttributes` outside that module, and a label outside the
+  Check: `bun run beep laws metrics` refuses `Metric.withAttributes` outside that module, and a label outside the
   subset is a type error (a `@ts-expect-error` in `test/Meter.test.ts` of the package holds it).
 - **Four groups of numbers are metrics** (Benjamin, 2026-11-29): a model call's end, tokens and cost by the model
   asked and whether a fallback answered; a confirmed import's rows by the five outcome words; each piece of an
@@ -156,7 +157,7 @@ status: stable
   `waitUntil` after the answer) and the browser's (`apps/inventory/src/web/lib/Otlp.layer.ts`, for the life of the
   page). Each closes its scope if what is built into it fails, dies or is interrupted, and the Worker's entry hands
   a request's tracing on whatever the request's exit (`toTracedServe`, `Effect.acquireUseRelease`). Check:
-  `bun run scopes:check` refuses a `Scope.make` of `effect/Scope` in a file with no `Effect.onError`, `onExit`,
+  `bun run beep laws scopes` refuses a `Scope.make` of `effect/Scope` in a file with no `Effect.onError`, `onExit`,
   `ensuring`, `acquireRelease` or `acquireUseRelease` that holds a `Scope.close`; a test builds exporters that die
   and reads the scope closed (`apps/inventory/test/server/RequestTelemetry.test.ts`).
 - **A read stops when its client leaves; a write runs to its end.** The HTTP layer interrupts a request's fiber when

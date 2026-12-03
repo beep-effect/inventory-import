@@ -1,10 +1,9 @@
 /**
  * A screen declares one component, named for its stem, and every component a component file exports starts with its
- * stem (Benjamin, 2026-11-29 and 2026-11-30, explorations/module-taxonomy/decisions: "a screen file holds one
- * component", "a house compound component is spelled flat", "a lazyScreen constant is a second component", "every
- * capitalised function at the top of a UI .tsx is a component", "a skeleton is held by its name, not a slot", "a
- * component declared inside a screen's component is a second component", "a screen's skeleton is a component file
- * named for the screen"; goals/ui-grammar, step 6; `docs/standards/building-screens.md`). `ItemsPage.screen.tsx`
+ * stem (`docs/standards/building-screens.md`): a screen file holds one component; a house compound component is
+ * spelled flat; a lazyScreen constant, and a component declared inside a screen's component, is a second component;
+ * every capitalised function at the top of a UI .tsx is a component; a skeleton is held by its name, not a slot, and
+ * a screen's skeleton is a component file named for the screen. `ItemsPage.screen.tsx`
  * declares `ItemsPage` and nothing else, at any depth; `PageHeader.component.tsx` exports `PageHeader`,
  * `PageHeaderContent` and `PageHeaderSkeleton`. A component's skeleton is `<Component>Skeleton` in that component's
  * file; a screen's is `<Screen>Skeleton.component.tsx` in the screen's module, exporting `<Screen>Skeleton`.
@@ -17,9 +16,9 @@
  * at every depth too, where only a declared function component counts; what one file breaks, and what that reading
  * does not see, is in `internal/componentNamesCode.ts`.
  *
- * `ledgers/component-names.json` in each package lists the files that broke the rule on 2026-11-30, each with how many
- * components, which only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not
- * listed is refused for its first place. A file's line comes off in the commit that moves or renames its last one.
+ * `ledgers/component-names.json` in each package lists the files that broke the rule when the law came, each with how
+ * many components, which only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file
+ * not listed is refused for its first place. A file's line comes off in the commit that moves or renames its last one.
  *
  * @packageDocumentation
  */

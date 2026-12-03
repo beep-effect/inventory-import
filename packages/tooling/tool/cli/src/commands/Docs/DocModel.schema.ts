@@ -18,7 +18,9 @@
  *
  * Departures from Effect's model: Effect's record `kind` is `scope` here, since `kind` is the file's kind; the
  * description's `short` is `lead`; `@since` and `@stability` are not read, since both tags are refused until a
- * package is versioned; the files list is the modules list; and an absent value is `null` in the JSON throughout.
+ * package is versioned; the files list is the modules list; an example keeps its fence's language and info string,
+ * where Effect allows only a TypeScript fence; the prose keeps each inline link as written, where Effect renders it as
+ * code, since the links are listed beside it; and an absent value is `null` in the JSON throughout.
  *
  * @packageDocumentation
  */
@@ -26,6 +28,8 @@
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -466,19 +470,34 @@ export declare namespace DocSections {
 }
 
 /**
- * One titled example of a doc block: **Example (Title)**, the prose under it, and its `ts` fence.
+ * One titled example of a doc block: **Example** (Title), the prose under it, and its fence with the fence's language
+ * and info string (`ts`, or `ts check` for a fence that is type-checked and not run).
  *
  * @category models
  */
 export class DocExample extends S.Opaque<DocExample, { readonly brand: unique symbol }>()(
   S.Struct({
-    title: S.NonEmptyString.pipe(S.annotateKey({ description: "The title in **Example (Title)**" })),
+    title: S.NonEmptyString.pipe(S.annotateKey({ description: "The title in **Example** (Title)" })),
     body: S.NonEmptyString.pipe(
       S.annotateKey({ description: "The prose between the title and the fence, when there is some" }),
       S.OptionFromNullOr
     ),
-    code: S.NonEmptyString.pipe(S.annotateKey({ description: "The code of the ts fence, without the fence lines" }))
-  }).pipe($I.annoteSchema("DocExample", { description: "One titled example: its title, its prose and its code" }))
+    language: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The fence's language, the first word of its info string; absent on a bare fence" }),
+      S.OptionFromNullOr
+    ),
+    info: S.NonEmptyString.pipe(
+      S.annotateKey({
+        description: "The fence's info string as written, such as ts or ts check; absent on a bare fence"
+      }),
+      S.OptionFromNullOr
+    ),
+    code: S.NonEmptyString.pipe(S.annotateKey({ description: "The code of the fence, without the fence lines" }))
+  }).pipe(
+    $I.annoteSchema("DocExample", {
+      description: "One titled example: its title, its prose, its fence's language and info string, and its code"
+    })
+  )
 ) {}
 
 /**
@@ -490,6 +509,8 @@ export declare namespace DocExample {
   export interface Encoded {
     readonly title: string
     readonly body: string | null
+    readonly language: string | null
+    readonly info: string | null
     readonly code: string
   }
 }
@@ -1243,9 +1264,24 @@ const allLinks = (model: DocModelFields): ReadonlyArray<DocLink> => [
   ...A.flatMap(model.apis, linksOf)
 ]
 
-// The first value that is held twice.
-const repeated = (values: ReadonlyArray<string>): O.Option<string> =>
-  A.findFirst(values, (value, index) => A.some(A.take(values, index), (earlier) => earlier === value))
+// The first value that is held twice, in one pass.
+const repeated = (values: ReadonlyArray<string>): O.Option<string> => {
+  const seen = MutableHashSet.empty<string>()
+  return A.findFirst(values, (value) => {
+    if (MutableHashSet.has(seen, value)) return true
+    MutableHashSet.add(seen, value)
+    return false
+  })
+}
+
+// How many records hold each fully qualified name.
+const fqnCounts = (apis: ReadonlyArray<DocApi>): MutableHashMap.MutableHashMap<string, number> => {
+  const counts = MutableHashMap.empty<string, number>()
+  A.forEach(apis, (api) =>
+    MutableHashMap.set(counts, api.apiFqn, O.getOrElse(MutableHashMap.get(counts, api.apiFqn), () => 0) + 1)
+  )
+  return counts
+}
 
 // The fully qualified name of each record, by its id.
 const fqnById = (apis: ReadonlyArray<DocApi>): HashMap.HashMap<string, string> =>
@@ -1288,14 +1324,16 @@ const moduleOfApiRule = S.makeFilter(
 )
 
 const collisionRule = S.makeFilter(
-  (model: DocModelFields) =>
-    O.match(
+  (model: DocModelFields) => {
+    const counts = fqnCounts(model.apis)
+    return O.match(
       A.findFirst(
         model.apis,
-        (api) => api.hasFqnCollision !== A.some(model.apis, (other) => other !== api && other.apiFqn === api.apiFqn)
+        (api) => api.hasFqnCollision !== O.exists(MutableHashMap.get(counts, api.apiFqn), (count) => count > 1)
       ),
       { onNone: () => true, onSome: (api) => `the collision flag of ${api.id} does not match the other records` }
-    ),
+    )
+  },
   { expected: "hasFqnCollision true exactly when another record has the same fully qualified name" }
 )
 
@@ -1332,9 +1370,10 @@ const keepModelRules = (model: DocModelFields): DocModelFields => {
     })
   )
   const unique = A.dedupeWith(placed, (self: DocApi, that: DocApi) => self.id === that.id)
+  const counts = fqnCounts(unique)
   const apis = A.map(unique, (api): DocApi => ({
     ...api,
-    hasFqnCollision: A.some(unique, (other) => other !== api && other.apiFqn === api.apiFqn)
+    hasFqnCollision: O.exists(MutableHashMap.get(counts, api.apiFqn), (count) => count > 1)
   }))
   const fqns = fqnById(apis)
   const first = A.head(apis)
@@ -1424,11 +1463,11 @@ export declare namespace DocModel {
 }
 
 /**
- * The model as the JSON text of its file.
+ * The model as the JSON text of its file, indented by two spaces so a change reads line by line.
  *
  * @category converting
  */
-export const DocModelJson = S.fromJsonString(DocModel).pipe(
+export const DocModelJson = S.fromJsonString(DocModel, { space: 2 }).pipe(
   $I.annoteSchema("DocModelJson", { description: "The documentation model as the JSON text of its file" })
 )
 

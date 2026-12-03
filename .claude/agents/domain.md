@@ -78,8 +78,9 @@ and its decisions, and `packages/catalog/domain/src` is the worked example. One 
 returns; each read as a namespace named for its stem (`ImportStaged.Event`, `StageImport.decide`), never by a named
 import of `Event` or `Command`. A state in `<Noun>.state.ts`, the rules of a step in `<Noun>.transition.ts`, a
 tagged union in `<Union>.union.ts`, so an aggregate's or a decision's file is a listing. More than five commands or
-events in a module go in `commands/` or `events/`; no `index.ts`. Every export of a block file carries `@category`
-and `@since`. An inventory item or a sketch of the brief that says otherwise is rewritten to these homes in your
+events in a module go in `commands/` or `events/`; no `index.ts`. Every export carries one `@category` of the
+thirteen and no `@since`, and a block's doc lead is its annotation's `description`: the `documentation` skill and
+`docs/standards/documentation.md` say how. An inventory item or a sketch of the brief that says otherwise is rewritten to these homes in your
 brief, and you say so in your hand-back. You build new blocks; a file that exists is moved by the goal
 `module-kinds-everywhere`, not by you.
 
@@ -315,7 +316,7 @@ not installed until move 2).
 | `Draft.state.ts` (`flight`, `unsent`, `strays`, `Send { delta }`, `deltaOf`, a `revision` in `SaveAnswered`); `Waited.rules.ts`, `SaveRequest.over` | One ordered queue of acts, each with a step and a `commandId`; the stream `ImportActs` brings the rest; the refusals become Rejections (`DecidedSince`, `PutBackSince`, `UndoneSince`, `MatchedSince`) | The brief's table "What becomes of `Draft.state.ts` and the atoms" says which parts stay: the machine stays, smaller |
 | `Tab.atoms.ts`, `Draft/StoredWaiting.rules.ts`, `Notices.atoms.ts`, `Kept.atoms.ts` | Stay: what is kept is the queue, one per tab | His answers "Each tab keeps its own" and "Keep them and send them" |
 | The review region's undo and redo stacks and `act` (`packages/review/src/Draft/Act.rules.ts`) | `UndoRowStep` and `UndoGroup` as commands; each action carries a step and names its rows; the stacks are filled from the person's steps on the server | Decisions 8, 10, 11, 12; `Action` stays as it is (A6); where the model's reading of a row through its groups differs from `act`, the model's is chosen ("Row 14 stays whole") |
-| `Conversation.state.ts` (the assistant's requests with what takes each back) | A command tool's `commandId`: the payload's own and optional through `toToolkit`, the tool call's only through a Mention | Decision 50 |
+| `Assistant/Conversation.browser.ts` and its values (the assistant's requests with what takes each back) | A command tool's `commandId`: the payload's own and optional through `toToolkit`, the tool call's only through a Mention | Decision 50 |
 | `Upload.state.ts`, `Upload.atoms.ts`, the reader worker | Stay; `Upload` records begun, finished and expired | The four upload endpoints stay HTTP |
 | A follow-up after a write: a mail, a notice, a second write | Policy | It is not atomic with the write |
 | A process with steps a person waits for (suggestions, many items) | Saga | Decisions 43, 44; which host has the engine |

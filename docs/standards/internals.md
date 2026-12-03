@@ -4,6 +4,7 @@ title: Public surface and internals
 description: What a package offers and what it keeps under internal/, as Benjamin answered it on 2026-12-03; each rule beside Effect's form, with the command that checks it and whether that command refuses yet.
 tags: [engineering, packages]
 status: stable
+reach: offered to beep-effect
 ---
 
 My rules, 2026-12-03 (the work is [goals/public-surface](../../goals/public-surface/PLAN.md); the answers are the
@@ -144,7 +145,7 @@ names a path its `exports` opens, and no relative path leaves its package ([impo
 `laws boundaries` holds the relative path; the type-check a specifier `exports` does not open; `laws internals`, rule
 `unexported-import`, a specifier a tsconfig `paths` entry lets through.
 
-Check: `bun run beep laws boundaries`, `bun run typecheck`, `bun run beep laws internals`
+Check: `bun run beep laws boundaries`, `bun run beep check types`, `bun run beep laws internals`
 
 ### PS-10. Inside a package, a relative path
 

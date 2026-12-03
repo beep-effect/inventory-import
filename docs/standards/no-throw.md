@@ -4,6 +4,7 @@ title: No throw statement
 description: Code that can fail is an Effect, or a Result or an Option outside one, never a throw statement, in every code file and in the examples of doc comments; a test double that must fail as the platform does calls the one helper; a check that reads every file's syntax tree holds it, with what it does not read and why.
 tags: [effect, engineering]
 status: draft
+reach: offered to beep-effect
 ---
 
 No `throw` statement is written, whatever it throws: a global `Error`, a tagged error, a squashed cause. My rule,
@@ -50,7 +51,7 @@ Building an `Error` without throwing it passes: a test's `Effect.die(new Error("
 
 ## The check
 
-`bun run throw:check` (`bun run beep laws throw`), part of `bun run check` and `bun run check:full`. It reads the
+`bun run beep laws throw`, part of `bun run check` and `bun run check:full`. It reads the
 syntax tree of every code file git would commit (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`),
 wherever it is, a file in a new folder too, and the code examples of doc comments, read as `try:check` reads them
 (the reading is shared, `internal/tryCode.ts`), and refuses each `throw` statement at its line, with what to write

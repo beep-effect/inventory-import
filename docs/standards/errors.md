@@ -4,6 +4,7 @@ title: An error says what to do next
 description: An error says what went wrong and what to do instead, in the person's words, every problem at once, and never shows technical detail.
 tags: [ui, import]
 status: draft
+reach: kit
 ---
 
 An error is a step in the person's job, not the app's diary. It names what went wrong in their words and what they
@@ -45,7 +46,7 @@ can do about it.
 - **An interrupt says nothing** (Benjamin, 2026-11-29): Cancel on an upload, or leaving a page mid-request, is not a
   failure. No words, no toast, no error log line. A screen reads a cause through `failureOf(cause)` (what there is to
   say, none for an interrupt), `sayCause(cause, { fields })` (its words) both from `@inventory/client/SayError.rules`, or `toastCause(cause, { lead })`, from
-  `@inventory/client/Toast.browser`. Check: `bun run squash:check` refuses `Cause.squash` outside a test; press Cancel on an
+  `@inventory/client/Toast.browser`. Check: `bun run beep laws squash` refuses `Cause.squash` outside a test; press Cancel on an
   upload and read no error words.
 - **A defect reads as a server error does**: "Something went wrong on our side. It may not have gone through. Reload
   the page to see what is stored before trying again." A defect in the browser may also mean the action did not go
@@ -72,15 +73,15 @@ can do about it.
   `runSync` or their kin on Effect's default runtime, where a log line meets no logger of ours and a defect no
   reporter. An atom's runtime, `appRuntime`, or `pageRuntime()` (`@beep/browser/PageRuntime.runtime`, the one holder
   every package reads, installed once by `web.main.tsx`). The one exception is the reader worker, which has no page.
-  Check: `bun run runs:check`, which reads `@beep/browser` too.
+  Check: `bun run beep laws runs`, which reads `@beep/browser` too.
 - **A cause is made text by `Formatter.format`** (`effect/Formatter`), never `String(cause)` or `${cause}`: an object
   would read "[object Object]" and a nested cause would be lost. For an Effect `Cause`, `Cause.pretty(cause)`, or pass
-  the cause itself to `Effect.logError`. Check: `bun run cause-string:check`.
+  the cause itself to `Effect.logError`. Check: `bun run beep laws cause-string`.
 - **Nothing is dropped in silence** (Benjamin, 2026-11-29): a failure the code lets go on purpose names its log level,
   `Effect.ignore({ log: "Warn", message: "what was dropped" })`: Warn where the person loses something, Debug where
   nothing is lost. Where the person should know, it is said on the screen instead: a chosen file the browser would
   not keep is said in the Upload step beside the file's name for as long as it is true, in `sayError`'s words
-  (`fileNotKept`), and logged at Warn. Check: `bun run swallow:check` refuses a bare `Effect.ignore`,
+  (`fileNotKept`), and logged at Warn. Check: `bun run beep laws swallow` refuses a bare `Effect.ignore`,
   `Effect.ignoreCause` and `.catch(() => {})`; with IndexedDB refused, choose a file and read the line.
 - **A crash leaves one record, with its stack**: a reader-worker crash, `worker.onerror`, a request to an app whose
   layer did not build and a CLI failure at its root each write one record holding the whole cause, `Cause.pretty` with
@@ -116,12 +117,12 @@ can do about it.
   Warn for a 409 and a 429, Info for the rest. The server's reporter (`apps/inventory/src/server/Observability.layer.ts`,
   `logReporter`) writes it as "Refused POST /api/v1/people: Forbidden", with `error.type` and the actor and
   organization ids, never its `reason` (which can name a person) and never a stack; only a defect carries one. Check:
-  `bun run reporting:check` refuses a 4xx class that does not declare it; `apps/inventory/test/server/RefusalLines.test.ts`
+  `bun run beep laws reporting` refuses a 4xx class that does not declare it; `apps/inventory/test/server/RefusalLines.test.ts`
   sends a 403 and a 409 and reads one line each.
 - **A defect is a broken invariant, and `Effect.die` takes an `Invariant`** (`@inventory/kernel/Invariant`), never a
   text: `Effect.die(Invariant.make({ message: "item count returned no row" }))`. Its line has a tag to search by, and
   its message says what broke, never row content or a secret. Anything the person is meant to read is a typed failure
-  instead. Check: `bun run die:check` refuses `Effect.die` given a string or a template, tests included.
+  instead. Check: `bun run beep laws die` refuses `Effect.die` given a string or a template, tests included.
 - **A failure is a defect only where right code or a good deploy rules it out** (decided for Benjamin by the
   orchestrator, 2026-12-01; goals/reference-grade, step 6): a broken invariant, encoding or decoding a value our own
   code made, or a setting missing at start. Every other failure a person can meet is a typed failure the screen words
@@ -130,7 +131,7 @@ can do about it.
   named at its place: the error caught by its tag and answered with
   `Effect.die(Invariant.make({ message: "the import's own columns did not encode" }))`, never `Effect.orDie` or
   `Effect.orDieWith`, which make every failure of an effect a defect without saying which. The message says what
-  broke, never the caught error's text, which can hold a row's content. Check: `bun run or-die:check` refuses both in
+  broke, never the caught error's text, which can hold a row's content. Check: `bun run beep laws or-die` refuses both in
   code that is not a test; its ledger (`ledgers/or-die.json`, in each package) held 158 places in 56 files on
   2026-12-01 and only falls.
 - **A write not sent after a switch of organization is a refusal** (Benjamin, 2026-11-29): `NotSentElsewhere` is in

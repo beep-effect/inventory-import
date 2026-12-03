@@ -4,6 +4,7 @@ title: Commands only
 description: Every runnable thing is a command on a CLI's one bin.main.ts, never a .mjs, .sh or .py script, a scripts folder, a .ts file run directly or inline code in a package.json or a workflow; a check refuses every one outside two named exceptions, and an edit hook refuses a new script as it is written.
 tags: [effect, engineering]
 status: draft
+reach: offered to beep-effect
 ---
 
 Nothing here is run as a loose script. My rule, 2026-11-29: "As we do in beep-effect I want no `.mjs` or `.sh`
@@ -44,7 +45,7 @@ what the command it runs does, and a law's row says what the command its line ru
 beside the command (`Command.withDescription`, `Command.withShortDescription` for the listing's one line, and an
 example from the CLI's `Door.data.ts`); what a line that runs a tool does, and the page's own prose, are in
 `packages/tooling/tool/cli/src/commands/Docs/CommandsPage.data.ts`. Then `bun run beep docs commands --write` writes
-the page; `bun run docs:check` refuses a page that is out of date, a law whose line runs no command of a CLI, and a
+the page; `bun run beep docs check` refuses a page that is out of date, a law whose line runs no command of a CLI, and a
 command, flag or argument with no description or a command with no example (Benjamin, 2026-12-01:
 [the page is generated](../../explorations/merge-conflicts/decisions/2026-12-01-commands-page-generated.md); 2026-12-03:
 [from the help](../../explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md)).
@@ -57,7 +58,7 @@ that, or any JavaScript or Python, is a `beep ci <step>` command, so the step al
 
 ## The check
 
-`bun run scripts:check` (`bun run beep laws scripts`), part of `bun run check`, `bun run check:full` and CI. It
+`bun run beep laws scripts`, part of `bun run check`, `bun run check:full` and CI. It
 refuses three kinds of place:
 
 1. **A script file**, among the files git would commit: a name ending `.mjs`, `.cjs`, `.js`, `.sh`, `.bash`, `.zsh`,

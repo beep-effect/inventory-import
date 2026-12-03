@@ -1,5 +1,5 @@
 /**
- * The allowance's gateway as the site's Worker composes it under `dev:alchemy` and deployed (usage-03): the gateway's
+ * The allowance's gateway as the site's Worker composes it under `bun run beep infra dev` and deployed (usage-03): the gateway's
  * Layer (`ModelAllowanceOverUsage`) over the models reached by a binding (`Models.overBinding`), whose `fetch` is the
  * model Worker's own, in this process, on the memory host, behind the model Worker's own session over a lookup that
  * reads the cookie. What it holds: a take carries the person, the cookie and the page's member header of the request

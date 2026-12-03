@@ -4,6 +4,7 @@ title: Sign-in
 description: Better Auth on D1 with organizations, one-click test accounts and a signed-in start in development, its security settings, and the settings that keep it fast.
 tags: [security]
 status: draft
+reach: kit
 ---
 
 Sign-in is installed: accounts, organizations, roles and sessions. In development the app opens already signed in

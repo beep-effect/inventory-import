@@ -1,6 +1,5 @@
 /**
- * A union is told apart by its own `.match`, never by hand (Benjamin, 2026-11-30, "unions:check holds SF-6 and the
- * census closes the rest"; `docs/standards/schema-first.md`, SF-6; goals/schema-and-unions, step 3). The law refuses,
+ * A union is told apart by its own `.match`, never by hand (`docs/standards/schema-first.md`, SF-6). The law refuses,
  * in every code file git would commit under `apps/` and `packages/` that is not a test, three forms: a `switch`
  * statement (but one on a `_tag`, which `tags:check` holds), a discriminator (`kind`, `type`, `status`, `state`,
  * `mode`, `variant`, `step`, `outcome`) compared by hand with a word, and an `S.Union` of structs that no
@@ -10,9 +9,9 @@
  * see, is in `internal/unionsCode.ts`. Not read: the vendored ui components and hooks (`uiPackages.ts`), and the
  * files of beep-effect's kit that `vendor:check` holds by their hashes (`kit.ts`).
  *
- * `ledgers/unions.json`, in each package: the files that held places on 2026-12-01, each with how many, which only
+ * `ledgers/unions.json`, in each package: the files that held places when the law came, each with how many, which only
  * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
- * its first place. A file's line comes off in the commit of its package's lane (goals/schema-and-unions, step 6).
+ * its first place. A file's line comes off in the commit that moves its package to the rule.
  *
  * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
  *

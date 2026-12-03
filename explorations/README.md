@@ -85,6 +85,13 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
   in git, words as Effect Schema data, codes on the wire and in D1. Graduated to the goal `locale-foundations`
   (2026-12-03), not yet begun.
 
+- [agent-metrics](agent-metrics/README.md): a coding-agent metrics and eval system designed from first principles
+  for a team on many harnesses and providers. Three reports (what exists, the field checked on 54 claims from five
+  research lanes, an ADHD run on six providers) and twenty-two decisions: each harness's own files kept on R2 as
+  the record, tables rebuilt from them, outcomes swept from the repository, an MCP server of briefings and
+  read-only SQL, a loop that only opens pull requests. Graduated to the goals `agent-record`, `agent-outcomes`,
+  `agent-briefings` and `agent-loop` (2026-12-03), not yet begun.
+
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
 
@@ -106,4 +113,6 @@ goal whose `from:` names it, and its README says which came from a brief (ideal-
 without a brief", 2026-11-29). A brief Benjamin signed stands as signed: a later correction is a dated status line
 at its top ("the briefs signed as written").
 
-`bun run docs:check` validates every file here as an Open Knowledge Format document.
+`bun run docs:check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
+that is a YAML mapping and names its `type`, links that lead somewhere, and an `index.md` or `log.md` held to the
+format's rule for one (goals/documents-graph, step 3).

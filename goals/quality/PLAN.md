@@ -108,7 +108,7 @@ its status has no case. The edit was rolled back. The rule "with the status writ
 
 **Do.** A fourth patch, `packages/patches/alchemy-domain/04-<name>.patch`, beside the third, which taught the prover
 `.make`, `guards`, `isAnyOf` and `match`: a `make` of a case of a `S.toTaggedUnion` union is read with the tag that
-case's `S.tag` gives. Start in the scratchpad (`bun run scratch:new <name> --template verify`) with a small aggregate
+case's `S.tag` gives. Start in the scratchpad (`bun run beep scratch new <name> --template verify`) with a small aggregate
 that fails as above. Then the header, the test that fails without the patch and the mutant, as `docs/patches.md`
 says; then the statuses come out of every `make` in the model, the proofs pass with the path counts their tests
 state, and the rule leaves `CLAUDE.md`, the two aggregates' headers and `docs/verify.md`.
@@ -125,7 +125,7 @@ searched, so Verify runs it and does not read its code. A transition is proved: 
 **Do.** An experiment first: does the prover read a call to a function of the same file in a transition, and in a
 rule of a decision? One aggregate in the scratchpad, one transition written both ways, `prove`. If it reads it:
 `Group`, then `Row`, then `Import`, one commit each, the lock written again on purpose, the path counts in the proof
-tests as they were or stated anew with the reason. If it does not: `bun run scratch:drop` with the line learned, and
+tests as they were or stated anew with the reason. If it does not: `bun run beep scratch drop` with the line learned, and
 this step is done as "no".
 
 ### 6. The five longest files
@@ -238,7 +238,7 @@ there was the other 21. Nothing was left to fix.
   `Okf.rules.ts` reads its warning. In `explorations/` and `goals/` it reads the words in backticks after `status`
   in the folder's `README.md`: a status named there is not printed, one not named there fails the check with the
   file and the names, and a README that names none fails it too. `docs/` keeps the format's three statuses and the
-  validator's warning. The warnings were 25 by then (4 explorations, 21 goals), not 14; `bun run docs:check` now
+  validator's warning. The warnings were 25 by then (4 explorations, 21 goals), not 14; `bun run beep docs check` now
   prints three lines and no warning.
 - **Not done:** a status is not checked against the file's `type`. A research report with `status: done` in
   `explorations/` would be refused only because the explorations' README does not name `done`.
