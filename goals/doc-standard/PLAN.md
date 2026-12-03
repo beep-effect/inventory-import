@@ -25,5 +25,5 @@ Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
 
 ## Blockers
 
-None. Step 9 holds a question for Benjamin: what a fence that needs a service does. Step 3's probe stops the goal if
-ts-morph cannot read the project.
+None. Step 9's question is answered: [a fence that needs a service is type-checked only](../../explorations/documentation/decisions/2026-12-03-a-fence-that-needs-a-service-is-type-checked-only.md).
+Step 3's probe stops the goal if ts-morph cannot read the project.
