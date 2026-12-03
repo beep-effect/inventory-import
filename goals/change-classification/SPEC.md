@@ -121,3 +121,5 @@ files named `2026-11-29-change-classification-round-…`. In short:
 11. Each job asks for itself and ends `success`; the gates are untouched.
 12. Unreadable runs everything; a crash is red.
 13. One shared table for the three commands; the local rules stay.
+
+Opened from his request of 2026-11-29, the decision "change classification, round two". [Opening record](../../explorations/ideal-architecture/decisions/2026-11-29-change-classification-round-two-what-a-document-is-what-it.md).

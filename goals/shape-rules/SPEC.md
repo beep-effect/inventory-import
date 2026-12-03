@@ -189,3 +189,5 @@ Round three, the same day, on gaps found while writing the standards (step 2); h
 ## Decisions
 
 - [2026-11-29 — shape rules: services, generators, dual and schema types](../../explorations/ideal-architecture/DECISIONS.md)
+
+Opened from his six rules of 2026-11-29. [Opening record](../../explorations/ideal-architecture/DECISIONS.md).

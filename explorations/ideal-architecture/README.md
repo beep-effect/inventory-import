@@ -4,8 +4,7 @@ title: Ideal architecture
 description: What inventory-import becomes as a model-first Turborepo of deep packages, shipped with Alchemy.
 status: graduated
 stage: graduated
-next: its goals carry the work (the table "Goals" below); DECISIONS.md stays the binding architecture log
-goals: [workspace-and-strictness, beep-csv, kernel-drivers, ui-packages, contexts, beep-xlsx, infra, atoms, tooling-cli, defaults-at-boundaries, defaults-closeout, focus-and-friction, person-session, alchemy-uptake, ci-speed, ci-cache, shape-rules, idiom-rules, import-organization, change-classification, create-package, commands-only, drizzle, dual-everywhere, endpoint-services, fn-gen-everywhere, forms, promise-ledger, public-surface, reference-grade, root-scripts, schema-and-unions]
+next: its goals carry the work (see Goals below); DECISIONS.md stays the binding architecture log
 ---
 
 # Ideal architecture
@@ -29,33 +28,7 @@ repository-wide rules keep being logged.
 
 ## Goals
 
-Eighteen goals name this packet in their `from:`. Eight came from a brief Benjamin said matches; the other ten were
-opened by a request of his or by a logged decision, which their SPEC cites (DECISIONS.md, "goals without a brief").
-Status as of 2026-11-29; each goal's SPEC is the current word.
-
-| Goal | Opened from | Status |
-| --- | --- | --- |
-| [workspace-and-strictness](../../goals/workspace-and-strictness/SPEC.md) | steps 0 to 2; accepted as opened ("packets") | done |
-| [beep-csv](../../goals/beep-csv/SPEC.md) | step 4, [BRIEF.md](BRIEF.md) | done |
-| [kernel-drivers](../../goals/kernel-drivers/SPEC.md) | step 5, [BRIEF-kernel-drivers.md](BRIEF-kernel-drivers.md) | done |
-| [ui-packages](../../goals/ui-packages/SPEC.md) | step 6, [BRIEF-ui-packages.md](BRIEF-ui-packages.md) | done |
-| [contexts](../../goals/contexts/SPEC.md) | step 7, [BRIEF-contexts.md](BRIEF-contexts.md) | done |
-| [beep-xlsx](../../goals/beep-xlsx/SPEC.md) | step 8, [BRIEF-xlsx.md](BRIEF-xlsx.md) | done |
-| [infra](../../goals/infra/SPEC.md) | step 9, [BRIEF-infra.md](BRIEF-infra.md) | done |
-| [atoms](../../goals/atoms/SPEC.md) | [BRIEF-atoms.md](BRIEF-atoms.md), after infra | done |
-| [tooling-cli](../../goals/tooling-cli/SPEC.md) | [BRIEF-tooling-cli.md](BRIEF-tooling-cli.md) | done |
-| [defaults-at-boundaries](../../goals/defaults-at-boundaries/SPEC.md) | decision "the defaults law" (2026-11-23) | done |
-| [defaults-closeout](../../goals/defaults-closeout/SPEC.md) | the work defaults-at-boundaries left | done |
-| [focus-and-friction](../../goals/focus-and-friction/SPEC.md) | his request of 2026-11-26 | done |
-| [person-session](../../goals/person-session/SPEC.md) | step 3 of focus-and-friction, on his answer | active; step 1 is his |
-| [alchemy-uptake](../../goals/alchemy-uptake/SPEC.md) | his request, from [research 05](research/05-alchemy-unused.md) | done |
-| [ci-speed](../../goals/ci-speed/SPEC.md) | his request of 2026-11-26 for an audit | active |
-| [ci-cache](../../goals/ci-cache/SPEC.md) | ci-speed's step 9, moved by his decision of 2026-11-29 | active |
-| [change-classification](../../goals/change-classification/SPEC.md) | his request of 2026-11-29, the decision "change classification, round two" | done |
-| [shape-rules](../../goals/shape-rules/SPEC.md) | his six rules of 2026-11-29 | active |
-| [idiom-rules](../../goals/idiom-rules/SPEC.md) | his three rules of 2026-11-29 | active |
-| [import-organization](../../goals/import-organization/SPEC.md) | his rules of 2026-11-29, IM-1 to IM-8 | active |
-| [create-package](../../goals/create-package/SPEC.md) | his request of 2026-11-29, the decisions "`beep create-package`, rounds one to three" | done |
+List this packet’s goals and their status with `bun run beep docs links explorations/ideal-architecture`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/ideal-architecture[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.
 
 ## Where the research disagrees with the request
 

@@ -5,7 +5,6 @@ description: Where the repository should use Effect's Cause, Exit, S.Defect, Err
 status: graduated
 stage: graduated
 next: the goal `failures-said` builds step 1 (sayCause and its two laws)
-goals: [failures-said, rich-telemetry]
 ---
 
 # Observability
@@ -43,3 +42,7 @@ The brief is [BRIEF.md](BRIEF.md). Each decision is one file in [decisions/](dec
   browser console. Thirty-one decisions, each as recommended. Only the collector's vendor and retention are open.
 - 2026-11-29: where a screen whose code did not load is caught: `lazyScreen`, in a package that already imports the
   client and the UI. Thirty-two decisions, each as recommended.
+
+## Goals
+
+List this packet’s goals and their status with `bun run beep docs links explorations/observability`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/observability[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.

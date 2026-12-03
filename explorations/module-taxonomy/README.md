@@ -5,7 +5,6 @@ description: "Whether the per-unit module shape tried on RPCs in beep-effect (on
 status: graduated
 stage: graduated
 next: the goal `ui-grammar` takes the same grammar to the UI and client packages, its stored keys pinned first, then a pilot Benjamin reads; `module-kinds` and `module-kinds-everywhere` are done
-goals: [module-kinds, module-kinds-everywhere, ui-grammar]
 ---
 
 # Module taxonomy
@@ -422,3 +421,7 @@ rest of 6, and 7, are open.
   laws, then each package in its turn. Nothing of it is built until he has read it.
 - 2026-11-29: he read the goal and said it is what he decided; its first step, the tests that pin what is stored,
   may begin.
+
+## Goals
+
+List this packet’s goals and their status with `bun run beep docs links explorations/module-taxonomy`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/module-taxonomy[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.

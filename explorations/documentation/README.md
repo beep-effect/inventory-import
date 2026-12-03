@@ -5,7 +5,6 @@ description: What a doc comment and a code comment may hold here, how the standa
 status: graduated
 stage: graduated
 next: doc-standard is started when Benjamin says so; its first step places the thirteen categories on catalog-domain
-goals: [doc-standard, doc-loop, doc-migration, doc-site]
 ---
 
 # Documentation
@@ -61,3 +60,7 @@ The trial of report 09 is in `scratchpad/experiments/documentation-site/`. The p
 - 2026-12-03: he said the brief matches. Graduated to `doc-standard`, `doc-loop`, `doc-migration` and `doc-site`.
 - 2026-12-03: `doc-standard` step 1. The list placed on catalog-domain by hand (report 12); the tests of
   `getters`, `converting` and `constructors` rewritten from it; no value added or split.
+
+## Goals
+
+List this packet’s goals and their status with `bun run beep docs links explorations/documentation`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/documentation[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.
