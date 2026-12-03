@@ -44,6 +44,9 @@ import { ExamplesFinding, FenceMode } from "./Examples.schema.ts"
 /** The folder of a package the generated examples are written in, from the package's folder. */
 export const examplesFolder = "test/doc-examples"
 
+/** The generated output of a configured workspace with no doc examples. */
+export const emptyExamplesFile = `${examplesFolder}/empty.txt`
+
 /**
  * Each package's `examples:write` script: its turbo task, which its check, tests and build wait for. `config-sync`
  * writes it into a package that has none.
@@ -161,6 +164,12 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
     return [ExamplesFinding.cases.NoPackage.make({ folder: only.value })]
   }
   const packages = O.match(only, { onNone: () => everyPackage, onSome: A.of })
+  // Only workspaces that run the Turbo task need an output when they have no examples.
+  const workspaces = yield* repo.workspaces
+  const configured = A.map(
+    A.filter(workspaces, ({ manifest }) => R.has(manifest.scripts, "examples:write")),
+    ({ dir }) => repo.relative(dir, repo.root)
+  )
   // A file belongs to the deepest package whose folder holds it.
   const ownerOf = (file: string): O.Option<string> =>
     A.last(A.filter(everyPackage, (folder) => Str.startsWith(`${folder}/`)(file)))
@@ -242,7 +251,9 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
       if (O.isSome(lacking))
         return [...all.refused, ExamplesFinding.cases.Untested.make({ folder, why: lacking.value })]
       const files: Readonly<Record<string, string>> = R.isEmptyRecord(all.files)
-        ? all.files
+        ? A.contains(configured, folder)
+          ? { [repo.join(repo.root, folder, emptyExamplesFile)]: "No doc examples to generate.\n" }
+          : all.files
         : R.set(all.files, helper, assertionModule)
       const there = yield* repo.files(target)
       const changes = yield* Effect.forEach(
@@ -268,7 +279,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
         }),
         { concurrency: 1 }
       )
-      // A package with nothing to write keeps no folder of examples, not even an empty one.
+      // Remove an obsolete output folder when the workspace no longer runs the task.
       if (run.write && R.isEmptyRecord(files) && (yield* repo.exists(target))) yield* repo.remove(target)
       const counted =
         all.run + all.checked + all.broken === 0
