@@ -21,6 +21,8 @@
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
     "encoded:write": "beep-cli laws encoded --write --package .",
     "lint": "oxlint --quiet src test; lint=$?; oxlint --disable-nested-config --deny-warnings -c ../../.oxlintrc.shadcn.jsonc src && exit $lint",
+    "mutants": "beep-cli mutants . --all",
+    "mutants:sample": "beep-cli mutants . --sample",
     "test": "vitest run"
   },
   "dependencies": {

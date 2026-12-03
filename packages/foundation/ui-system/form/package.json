@@ -12,7 +12,8 @@
     "./*.value": "./src/*.value.ts",
     "./*.runtime": "./src/*.runtime.ts",
     "./*.atoms": "./src/*.atoms.ts",
-    "./*.browser": "./src/*.browser.ts"
+    "./*.browser": "./src/*.browser.ts",
+    "./internal/*": null
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

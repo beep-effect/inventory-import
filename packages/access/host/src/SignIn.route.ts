@@ -1,5 +1,5 @@
 /**
- * SIGN-IN. Better Auth through @beep/better-auth, with this app's options (internal/authOptions.ts) and settings (Auth.config.ts),
+ * SIGN-IN. Better Auth through @beep/better-auth, with this app's options (AuthOptions.config.ts) and settings (Auth.config.ts),
  * and its routes at /api/auth/* beside the HttpApi (never versioned: it is Better Auth's contract, and its browser
  * client's base path). Handlers never call it: they read `CurrentActor`, which SessionIdentity.adapter.ts resolves from the
  * session it looks up. A write another site asked the browser to send is refused here first, by the same rule as the
@@ -33,8 +33,8 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { authSettings } from "./Auth.config.ts"
-import { testAccountPassword } from "./internal/TestAccounts.ts"
-import { authOptions } from "./internal/authOptions.ts"
+import { authOptions } from "./AuthOptions.config.ts"
+import { testAccountPassword } from "./TestAccounts.config.ts"
 
 /**
  * Better Auth for this Worker, on the D1 binding, from the sign-in settings. In production a missing or short

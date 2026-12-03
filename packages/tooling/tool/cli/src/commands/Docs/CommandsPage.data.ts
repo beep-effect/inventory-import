@@ -95,10 +95,10 @@ export const pageTables: ReadonlyArray<CommandsPageTable> = [
   CommandsPageTable.make({ table: "root", heading: ["Root command", "What it does"], before: "" }),
   CommandsPageTable.make({
     table: "check",
-    heading: ["Root task of `bun run check`", "What it holds"],
+    heading: ["Law of `bun run check`", "What it holds"],
     before: A.join(
       [
-        "The root tasks of `bun run check`, each a row of its own. A law with a ledger holds today's files, whose numbers only",
+        "The laws of `bun run check`, each a row of its own and a task of the tooling package's `turbo.json`. A law with a ledger holds today's files, whose numbers only",
         "fall, compared with the ledger at the branch's base: where it left main, or on a push the last push whose run passed",
         "(`ledgers/<law>.json` in each package, the root's own for a file of no package), rising only once, in the change that",
         'adds a rule to a law of several, whose `ledgers/<law>.reads.json` names the rules it counts (`docs/laws.md`, "How a',

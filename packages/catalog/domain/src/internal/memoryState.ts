@@ -23,8 +23,8 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
 import type { CatalogState } from "../Catalog.memory.ts"
+import type { MemConfirm, MemDraft } from "../CatalogRows.memory.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
-import type { MemConfirm, MemDraft } from "./memoryRows.ts"
 
 /** What each part of the import store in memory is built on: the state the twins share, and where an id comes from. */
 export type TwinParts = {

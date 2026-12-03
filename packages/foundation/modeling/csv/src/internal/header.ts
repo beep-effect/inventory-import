@@ -15,7 +15,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { CsvFatal, DuplicateHeader, EmptyHeader } from "../CsvDiagnostic.schema.ts"
-import type { CsvRecord } from "../CsvTable.schema.ts"
+import type { CsvHeaderRow, CsvRecord } from "../CsvTable.schema.ts"
 import { $CsvId } from "./identity.ts"
 
 const $I = $CsvId.create("internal/header")
@@ -42,13 +42,10 @@ export const headerSchemas = { Heading, CsvWrittenCell }
 /** The schema's text for an omitted cell in either header projection. */
 export const emptyHeaderCell = CsvWrittenCell.make({}).text
 
-/** One row of the header view. */
-export type HeaderRow = { readonly [name: string]: string }
-
 /** The table as objects keyed by its first record, or the fatal findings about the header. */
 export const toHeaderRows = (table: {
   readonly records: ReadonlyArray<CsvRecord>
-}): Result.Result<ReadonlyArray<HeaderRow>, A.NonEmptyReadonlyArray<CsvFatal>> =>
+}): Result.Result<ReadonlyArray<CsvHeaderRow>, A.NonEmptyReadonlyArray<CsvFatal>> =>
   O.match(A.head(table.records), {
     onNone: () => Result.succeed([]),
     onSome: (header) => {

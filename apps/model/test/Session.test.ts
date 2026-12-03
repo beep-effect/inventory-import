@@ -30,8 +30,9 @@ import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
-import { asCatalogMember, asSessionMember, verdictOn } from "@inventory/model-app/Session"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+
+import { asCatalogMember, asSessionMember, verdictOn } from "../src/Session.layer.ts"
 
 const ana = Member.make({
   id: MemberId.make("mem_ana"),

@@ -38,7 +38,7 @@ describe("laws registry-order", () => {
         report
       )
       expect(printed(found)).toEqual([
-        "out: registry-order:check OK  the root's scripts and turbo.json's tasks are in name order"
+        "out: registry-order:check OK  the scripts and turbo tasks of the root and of the tooling package are in name order"
       ])
     })
   )
@@ -55,9 +55,32 @@ describe("laws registry-order", () => {
       )
       expect(found.failed).toBe(true)
       expect(printed(found)).toEqual([
-        "err: registry-order:check FAIL  the root's scripts and turbo.json's tasks are kept in name order, so two lanes' new lines meet nowhere:",
+        "err: registry-order:check FAIL  the scripts and turbo tasks of the root and of the tooling package are kept in name order, so two lanes' new lines meet nowhere:",
         "err:   package.json: check comes after test: move it up to where its name sorts",
         "err:   turbo.json: //#docs:check comes after //#keys:check: move it up to where its name sorts"
+      ])
+    })
+  )
+  it.effect(
+    "holds the tooling package's scripts and tasks in name order too, where the laws are written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
+      const found = yield* inTree(
+        {
+          "package.json": json({ name: "root", workspaces: ["packages/*"], scripts: { check: "x" } }),
+          "turbo.json": turbo(["check", "test"]),
+          "packages/tooling/tool/cli/package.json": json({
+            name: "@beep/repo-cli",
+            scripts: { "words:check": "w", "docs:check": "d" }
+          }),
+          "packages/tooling/tool/cli/turbo.json": turbo(["keys:check", "docs:check", "test"])
+        },
+        report
+      )
+      expect(found.failed).toBe(true)
+      expect(printed(found)).toEqual([
+        "err: registry-order:check FAIL  the scripts and turbo tasks of the root and of the tooling package are kept in name order, so two lanes' new lines meet nowhere:",
+        "err:   packages/tooling/tool/cli/package.json: docs:check comes after words:check: move it up to where its name sorts",
+        "err:   packages/tooling/tool/cli/turbo.json: docs:check comes after keys:check: move it up to where its name sorts"
       ])
     })
   )

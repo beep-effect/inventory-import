@@ -9,7 +9,8 @@
   "exports": {
     "./package.json": "./package.json",
     "./*.browser": "./src/*.browser.ts",
-    "./*.runtime": "./src/*.runtime.ts"
+    "./*.runtime": "./src/*.runtime.ts",
+    "./internal/*": null
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

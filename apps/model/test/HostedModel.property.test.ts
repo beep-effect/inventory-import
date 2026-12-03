@@ -4,9 +4,7 @@ import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { HostedModel, ModelAddress, ModelAddressParts } from "@inventory/model-app/HostedModel"
-
-import { ApiSegment } from "../src/internal/ApiSegment.schema.ts"
+import { ApiSegment, HostedModel, ModelAddress, ModelAddressParts } from "@inventory/model-app/HostedModel"
 
 it("generates only hosted model names", () => {
   new TestSchema.Asserts(HostedModel).arbitrary().verifyGeneration()

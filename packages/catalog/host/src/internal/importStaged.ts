@@ -17,7 +17,7 @@ import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 
-import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
 import { storageRefused } from "./storage.ts"
 

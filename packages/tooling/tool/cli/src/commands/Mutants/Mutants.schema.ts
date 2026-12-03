@@ -128,7 +128,13 @@ export class Mutant extends S.Class<Mutant, { readonly brand: unique symbol }>($
     ),
     old: S.NonEmptyString.pipe(S.annotateKey({ description: "The exact text replaced, line ends included" })),
     new: S.String.pipe(S.annotateKey({ description: "What it becomes; empty removes it" })),
-    proof: PackageFile.pipe(S.annotateKey({ description: "The proof file of its target, from the package" })),
+    proof: PackageFile.pipe(
+      S.annotateKey({
+        description:
+          "The proof file of its target, from the package; left out where no proof reads the code, and then only a story can hold it"
+      }),
+      S.OptionFromOptionalKey
+    ),
     expect: Holder.pipe(S.annotateKey({ description: "What held it in its first run, and must go on holding it" })),
     trialRules: S.Array(S.String).pipe(
       S.annotateKey({ description: "The rules seen violated in that run, each of which must stay named" })
@@ -149,7 +155,7 @@ export declare namespace Mutant {
     readonly until?: string
     readonly old: string
     readonly new: string
-    readonly proof: PackageFile.Encoded
+    readonly proof?: PackageFile.Encoded
     readonly expect: Holder.Encoded
     readonly trialRules: ReadonlyArray<string>
     readonly trialStories: ReadonlyArray<string>
