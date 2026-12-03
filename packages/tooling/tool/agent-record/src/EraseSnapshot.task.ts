@@ -25,11 +25,22 @@ import { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import type { StoredCapture } from "./Erase.rules.ts"
 import { remote } from "./Transfer.task.ts"
 
+/**
+ * A copied evidence object paired with its Worker key and the digest of the bytes read.
+ *
+ * @category models
+ */
 export interface LocalEvidence {
   readonly key: string
   readonly path: string
   readonly digest: Sha256
 }
+
+/**
+ * The downloaded evidence inventory and decoded capture manifests used to plan an erase.
+ *
+ * @category models
+ */
 export interface EraseSnapshot {
   readonly objects: HashMap.HashMap<string, LocalEvidence>
   readonly captures: ReadonlyArray<StoredCapture>

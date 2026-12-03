@@ -459,6 +459,11 @@ export class EvidenceSender extends S.Opaque<EvidenceSender, { readonly brand: u
 ) {}
 
 export declare namespace EvidenceSender {
+  /**
+   * The person and machine names recorded for an evidence sender in stored data.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly person: string
     readonly machine: string
