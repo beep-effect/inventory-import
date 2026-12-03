@@ -31,6 +31,7 @@ import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -90,10 +91,20 @@ export declare namespace DocPackage {
 export interface DocExtractorShape {
   /** Every package the extractor can read, in the order of their folders. */
   readonly packages: Effect.Effect<ReadonlyArray<DocPackage>, RepoError>
-  /** The sha256 of what a model of these packages reads: each file's path and hash, and each manifest and config. */
+  /**
+   * The sha256 of what a model of these packages may read: the root's configs, and for every package of the workspace
+   * (a signature or a link may reach into any of them) its manifest, its configs with those they extend, and each of
+   * its files, each by its path and hash.
+   */
   readonly inputHash: (packages: ReadonlyArray<DocPackage>) => Effect.Effect<string, RepoError>
-  /** The model of these packages, decoded against its schema. */
-  readonly model: (packages: ReadonlyArray<DocPackage>) => Effect.Effect<DocModel, RepoError>
+  /**
+   * The model of these packages, decoded against its schema, stamped with the time given, or the clock's when none
+   * is: a model of unchanged inputs keeps the time it was first taken, so writing it again writes the same bytes.
+   */
+  readonly model: (input: {
+    readonly packages: ReadonlyArray<DocPackage>
+    readonly generatedAt: O.Option<DateTime.Utc>
+  }) => Effect.Effect<DocModel, RepoError>
 }
 
 /**
@@ -144,6 +155,29 @@ const configsOf = (first: string): ReadonlyArray<string> => {
         const target = ts.sys.resolvePath(`${Str.replace(/\/[^/]*$/, "")(config)}/${path}`)
         visit(Str.endsWith(".json")(target) ? target : `${target}/tsconfig.json`)
       })
+    })
+  }
+  visit(first)
+  return seen
+}
+
+// The configs a config extends, nearest first, each once: those written as a path (a package's config is in the
+// lockfile's keeping).
+const extendedOf = (first: string): ReadonlyArray<string> => {
+  let seen = A.empty<string>()
+  const visit = (config: string): void => {
+    const read = ts.readConfigFile(config, ts.sys.readFile)
+    const written: unknown = read.config?.extends
+    const named = A.filter(A.isArray(written) ? written : [written], P.isString)
+    A.forEach(named, (path) => {
+      if (!(Str.startsWith(".")(path) || Str.startsWith("/")(path))) return
+      const resolved = ts.sys.resolvePath(
+        Str.startsWith("/")(path) ? path : `${Str.replace(/\/[^/]*$/, "")(config)}/${path}`
+      )
+      const target = Str.endsWith(".json")(resolved) ? resolved : `${resolved}.json`
+      if (A.contains(seen, target) || !ts.sys.fileExists(target)) return
+      seen = A.append(seen, target)
+      visit(target)
     })
   }
   visit(first)
@@ -348,22 +382,34 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
     const inputHash: DocExtractorShape["inputHash"] = Effect.fn("DocExtractor.inputHash")(function* (
       chosen: ReadonlyArray<DocPackage>
     ): Effect.fn.Return<string, RepoError> {
-      const read = A.flatMap(chosen, (pkg) => [
-        `${pkg.dir}/package.json`,
-        ...A.filter(configsFromRoot(repo.root)(pkg), (config) => Str.isNonEmpty(config)),
-        ...pkg.files
-      ])
+      // Every package, not only those chosen: a package's signatures and links read the types of those it imports.
+      const workspace = yield* packages
+      const rootConfigs = yield* listPresentFiles({
+        keep: (file) => /^tsconfig[^/]*\.json$/.test(file) || file === "bun.lock",
+        concurrency: 16
+      }).pipe(Effect.map(Result.getOrElse(() => A.empty<string>())), Effect.provideService(Repo, repo))
+      const read = [
+        ...A.sort(rootConfigs, Order.String),
+        ...A.flatMap(workspace, (pkg) => [
+          `${pkg.dir}/package.json`,
+          ...A.filter(configsFromRoot(repo.root)(pkg), (config) => Str.isNonEmpty(config)),
+          ...pkg.files
+        ])
+      ]
       const lines = yield* Effect.forEach(
         A.dedupe(read),
         (file) => Effect.map(hashOf(file), (hash) => `${file}\u0000${hash}`),
         { concurrency: 16 }
       )
-      return yield* repo.sha256(encoder.encode(A.join([hashVersion, ...lines], "\n")))
+      const asked = A.map(chosen, (pkg) => `package\u0000${pkg.dir}`)
+      return yield* repo.sha256(encoder.encode(A.join([hashVersion, ...asked, ...lines], "\n")))
     })
 
-    const model: DocExtractorShape["model"] = Effect.fn("DocExtractor.model")(function* (
-      chosen: ReadonlyArray<DocPackage>
-    ): Effect.fn.Return<DocModel, RepoError> {
+    const model: DocExtractorShape["model"] = Effect.fn("DocExtractor.model")(function* (input: {
+      readonly packages: ReadonlyArray<DocPackage>
+      readonly generatedAt: O.Option<DateTime.Utc>
+    }): Effect.fn.Return<DocModel, RepoError> {
+      const chosen = input.packages
       const read = yield* Effect.forEach(
         chosen,
         Effect.fnUntraced(function* (pkg): Effect.fn.Return<ReadonlyArray<ReadModule>, RepoError> {
@@ -380,7 +426,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         { concurrency: 1 }
       )
       const hash = yield* inputHash(chosen)
-      const now = yield* DateTime.now
+      const now = O.isSome(input.generatedAt) ? input.generatedAt.value : yield* DateTime.now
       const encoded = modelOf({ modules: A.flatten(read), generatedAt: DateTime.formatIso(now), inputHash: hash })
       return yield* S.decodeEffect(DocModel)(encoded).pipe(
         Effect.mapError((cause) =>
@@ -396,10 +442,13 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
   })
 )
 
-// The project configs of a package, from the root: its tsconfig.json and those it references.
+// The project configs of a package, from the root: its tsconfig.json, those it references and those they extend,
+// each once; a config outside the repository is left out.
 const configsFromRoot =
   (root: string) =>
-  (pkg: DocPackage): ReadonlyArray<string> =>
-    A.map(configsOf(`${root}/${pkg.dir}/tsconfig.json`), (config) =>
-      Str.startsWith(`${root}/`)(config) ? Str.slice(root.length + 1)(config) : config
+  (pkg: DocPackage): ReadonlyArray<string> => {
+    const projects = configsOf(`${root}/${pkg.dir}/tsconfig.json`)
+    return A.filterMap(A.dedupe([...projects, ...A.flatMap(projects, extendedOf)]), (config) =>
+      Str.startsWith(`${root}/`)(config) ? Result.succeed(Str.slice(root.length + 1)(config)) : Result.failVoid
     )
+  }

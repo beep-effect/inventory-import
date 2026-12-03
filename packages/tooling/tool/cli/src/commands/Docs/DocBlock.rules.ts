@@ -9,9 +9,10 @@
  *
  * Effect's parser keeps nothing of a block that breaks the layout; this one keeps what it can read and lists the rest
  * as problems, since most blocks here were written before the layout: the lead is the first paragraph whatever
- * follows it, a section is kept the first time it appears, an example is kept when its title reads, and a paragraph
- * under no heading is named and left out. An example's title is written `**Example (Title)**` (the standard here),
- * where Effect writes `**Example** (Title)`, and its fence may be of any language, which the model records.
+ * follows it, a section is kept the first time it appears (also when the block opens with it, or when no blank line
+ * parts it from the lead), an example is kept when its title reads, and a paragraph under no heading is named and left
+ * out. An example's title is written `**Example (Title)**` (the standard here), where Effect writes `**Example**
+ * (Title)`, and its fence may be of any language, which the model records.
  *
  * @packageDocumentation
  */
@@ -339,7 +340,17 @@ const descriptionOf = (
   let order = -1
   let examplesStarted = false
   while (index < lines.length) {
-    if (!blankAt(lines)(index)) {
+    if (blankAt(lines)(index)) {
+      if (blankAt(lines)(index + 1)) {
+        problems = A.append(
+          problems,
+          problem("invalid-spacing")("JSDoc sections must be separated by exactly one blank line")
+        )
+        while (blankAt(lines)(index + 1)) index += 1
+      }
+      index += 1
+      if (index >= lines.length) break
+    } else if (!isHeadingLine(line(index))) {
       // A paragraph under no heading: named, then passed over to the next blank line.
       problems = A.append(
         problems,
@@ -347,16 +358,13 @@ const descriptionOf = (
       )
       while (index < lines.length && !blankAt(lines)(index)) index += 1
       continue
-    }
-    if (blankAt(lines)(index + 1)) {
+    } else if (index > 0) {
+      // A heading straight after the lead, with no blank line between them: named, and its section still read.
       problems = A.append(
         problems,
         problem("invalid-spacing")("JSDoc sections must be separated by exactly one blank line")
       )
-      while (blankAt(lines)(index + 1)) index += 1
     }
-    index += 1
-    if (index >= lines.length) break
     const trimmed = O.getOrElse(O.map(line(index), Str.trim), () => "")
     if (isExampleLine(trimmed)) {
       examplesStarted = true

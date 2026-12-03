@@ -12,6 +12,7 @@ import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Digest from "effect/crypto/Digest"
 
@@ -37,7 +38,7 @@ layer(real, { timeout: "120 seconds" })("docs model of catalog-domain", (it) => 
         const packages = yield* extractor.packages
         const domain = A.filter(packages, (pkg) => pkg.dir === "packages/catalog/domain")
         expect(A.map(domain, (pkg) => pkg.name)).toEqual(["@inventory/catalog-domain"])
-        const model = yield* extractor.model(domain)
+        const model = yield* extractor.model({ packages: domain, generatedAt: O.none() })
         expect(A.length(model.modules)).toBe(A.length(A.flatMap(domain, (pkg) => pkg.files)))
         expect(A.length(model.apis)).toBeGreaterThan(1000)
         const hash = yield* extractor.inputHash(domain)

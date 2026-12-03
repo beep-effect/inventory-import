@@ -4,7 +4,8 @@
  * whose inputs are unchanged is not written again unless `--force` asks.
  *
  * The one thing not to break: a second run over the same sources writes the same bytes. The records are in the order
- * of the packages' folders and their files, and the time the model was taken is the clock's.
+ * of the packages' folders and their files, and the time the model was taken is the clock's when its inputs changed,
+ * and the time already written when they did not.
  *
  * @packageDocumentation
  */
@@ -124,7 +125,9 @@ export const modelOutput = (packages: O.Option<DocPackage>): string =>
     onSome: (pkg) => `.data/docs/${Str.replaceAll("/", "-")(pkg.dir)}.json`
   })
 
-const StoredHash = S.fromJsonString(S.Struct({ inputHash: S.NullOr(S.String) }))
+const Stored = S.fromJsonString(
+  S.Struct({ inputHash: S.NullOr(S.String), generatedAt: S.optionalKey(S.DateTimeUtcFromString) })
+)
 
 // Every link of a record, with the file it is written in.
 const linksOf = (api: DocApi.Encoded): ReadonlyArray<readonly [string, DocLink.Encoded]> =>
@@ -212,14 +215,14 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   const path = repo.join(repo.root, output)
   const hash = yield* extractor.inputHash(chosen)
   const present = yield* repo.exists(path)
-  if (present && !options.force) {
-    const text = yield* repo.text(path)
-    const stored = S.decodeOption(StoredHash)(text)
-    if (O.exists(stored, ({ inputHash }) => inputHash === hash)) {
-      return [ModelFinding.cases.Current.make({ output })]
-    }
+  const written = present ? yield* Effect.asSome(repo.text(path)) : O.none<string>()
+  const stored = O.filter(O.flatMap(written, S.decodeOption(Stored)), ({ inputHash }) => inputHash === hash)
+  if (O.isSome(stored) && !options.force) {
+    return [ModelFinding.cases.Current.make({ output })]
   }
-  const model = yield* extractor.model(chosen)
+  // A model of unchanged inputs written again keeps the time it was first taken, so its bytes are the same.
+  const generatedAt = O.flatMap(stored, ({ generatedAt }) => O.fromUndefinedOr(generatedAt))
+  const model = yield* extractor.model({ packages: chosen, generatedAt })
   const unwritable = (cause: S.SchemaError) =>
     RepoError.make({ path: output, message: `the model could not be written: ${cause.message}` })
   const encoded = yield* S.encodeEffect(DocModel)(model).pipe(Effect.mapError(unwritable))

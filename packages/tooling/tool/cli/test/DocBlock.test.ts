@@ -74,6 +74,25 @@ describe("a doc block", () => {
     expect(readBlock(raw).examples).toEqual([])
   })
 
+  it("reads a section the block opens with, and one with no blank line after the lead", () => {
+    const opening = block(["**Details**", "", "Body text.", "", "@category models"])
+    expect(readBlock(opening).description).toEqual({
+      lead: null,
+      whenToUse: null,
+      details: "Body text.",
+      gotchas: null
+    })
+    expect(codes(opening)).toEqual(["missing-description"])
+    const tight = block(["The lead.", "**Gotchas**", "", "Mind the gap."])
+    expect(readBlock(tight).description).toEqual({
+      lead: "The lead.",
+      whenToUse: null,
+      details: null,
+      gotchas: "Mind the gap."
+    })
+    expect(codes(tight)).toEqual(["invalid-spacing"])
+  })
+
   it("finds the stretch of each fence, so a link inside one is no link", () => {
     const raw = block(["Lead.", "", "```ts", "{@link X}", "```"])
     const stretches = fenceStretches(raw)

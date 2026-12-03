@@ -180,23 +180,84 @@ const symbolOf =
 const declarationOf = (symbol: ts.Symbol): O.Option<ts.Declaration> =>
   O.orElse(O.fromNullishOr(symbol.valueDeclaration), () => A.head(symbol.getDeclarations() ?? []))
 
+// The symbol a name means: an exported declaration's own symbol for the local one a lookup finds, and an import
+// alias followed to the declaration it names.
+const unaliased =
+  (checker: ts.TypeChecker) =>
+  (found: ts.Symbol): ts.Symbol => {
+    const symbol = checker.getExportSymbolOfSymbol(found)
+    return (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol)
+  }
+
+// A name of a symbol's exports or members: a namespace's or a module's export, a class's static or instance member.
+const memberOf =
+  (checker: ts.TypeChecker) =>
+  (symbol: ts.Symbol) =>
+  (name: string): O.Option<ts.Symbol> => {
+    const key = ts.escapeLeadingUnderscores(name)
+    return O.firstSomeOf([
+      O.fromNullishOr(symbol.exports?.get(key)),
+      O.fromNullishOr(symbol.members?.get(key)),
+      (symbol.flags & ts.SymbolFlags.Module) === 0
+        ? O.none()
+        : A.findFirst(checker.getExportsOfModule(symbol), (found) => found.name === name)
+    ])
+  }
+
+// The symbol a link's written target names, looked up from where the link is written: the checker gives a link no
+// name when its target is on the next line of the comment, so it is found by its text, part by part.
+const symbolByTarget =
+  (checker: ts.TypeChecker) =>
+  (location: ts.Node) =>
+  (target: string): O.Option<ts.Symbol> => {
+    const parts = A.filter(Str.split(Str.replace(/:[A-Za-z]+$/, "")(target), /[.#]/), Str.isNonEmpty)
+    return O.flatMap(
+      A.matchLeft(parts, { onEmpty: () => O.none(), onNonEmpty: (head, rest) => O.some({ head, rest }) }),
+      ({ head, rest }) =>
+        A.reduce(
+          rest,
+          O.map(O.fromNullishOr(checker.resolveName(head, location, ts.SymbolFlags.All, false)), unaliased(checker)),
+          (found, part) =>
+            O.map(
+              O.flatMap(found, (symbol) => memberOf(checker)(symbol)(part)),
+              unaliased(checker)
+            )
+        )
+    )
+  }
+
 interface LinkContext {
   readonly context: SourceContext
   readonly sourceFile: ts.SourceFile
 }
 
-// The declaration a link node's name resolves to, its file from the root and its stretch.
+// The declaration a link node's name resolves to, its file from the root and its stretch; a link the checker read no
+// name for is looked up by its written target.
 const linkSymbol =
   (link: LinkContext) =>
-  (node: LinkNode): O.Option<DocLinkSymbol.Encoded> =>
-    O.flatMap(O.fromNullishOr(node.name), (name) =>
-      O.flatMap(symbolOf(link.context.checker)(name), (symbol) =>
+  (found: { readonly node: LinkNode; readonly target: string }): O.Option<DocLinkSymbol.Encoded> =>
+    O.flatMap(
+      O.match(O.fromNullishOr(found.node.name), {
+        onNone: () => symbolByTarget(link.context.checker)(found.node)(found.target),
+        onSome: symbolOf(link.context.checker)
+      }),
+      (symbol) =>
         O.map(declarationOf(symbol), (declaration) => ({
           file: fromRoot(link.context.root)(declaration.getSourceFile().fileName),
           range: rangeOf(declaration)
         }))
-      )
     )
+
+/**
+ * A link's text as the source holds it, read as its block's text reads: each line's leading `*` of the comment and the
+ * one space after it taken off, as Effect reads a link from the block's description.
+ *
+ * @category converting
+ */
+export const linkSource = (source: string): string => Str.replace(/[ \t]*\r?\n[ \t]*\*?[ \t]?/g, "\n")(source)
+
+// A link's writing with its spacing made alike: a `@see` tag's text trims each line, the source does not.
+const linkKey = (written: string): string => Str.replace(/\s+/g, " ")(written)
 
 const diagnostic =
   (code: string) =>
@@ -235,7 +296,7 @@ const blockOf =
       A.map(
         A.filter(linkNodesOf(doc), (found) => !inFence(found.node)),
         (found) => {
-          const written = writtenLink(Str.slice(found.node.pos, found.node.end)(text))
+          const written = writtenLink(linkSource(Str.slice(found.node.pos, found.node.end)(text)))
           const range: DocRange.Encoded = [found.node.pos, found.node.end]
           if (Str.isEmpty(written.target)) {
             diagnostics = A.append(
@@ -251,7 +312,7 @@ const blockOf =
             )
             return O.none()
           }
-          const symbol = linkSymbol(link)(found.node)
+          const symbol = linkSymbol(link)({ node: found.node, target: written.target })
           if (O.isNone(symbol)) {
             diagnostics = A.append(
               diagnostics,
@@ -278,7 +339,9 @@ const blockOf =
             O.map(
               A.findFirst(
                 seeRead,
-                (entry) => entry.read.written.raw === written.raw && !MutableHashSet.has(used, entry.read.node.pos)
+                (entry) =>
+                  linkKey(entry.read.written.raw) === linkKey(written.raw) &&
+                  !MutableHashSet.has(used, entry.read.node.pos)
               ),
               (entry) => {
                 MutableHashSet.add(used, entry.read.node.pos)
@@ -641,7 +704,9 @@ export const readSource = (input: {
     })
   }
   let declarationIndex = 0
-  const addRoot = (root: Root & { readonly signature: string | null }): void => {
+  const addRoot = (
+    root: Root & { readonly signature: string | null; readonly statementBlock: O.Option<Block> }
+  ): void => {
     const sourcePath = ["declarations", declarationIndex]
     declarationIndex += 1
     apis = A.append(
@@ -657,7 +722,7 @@ export const readSource = (input: {
         memberPath: [],
         sourcePath,
         range: rangeOf(root.rangeNode),
-        block: read(jsDocOf(root.docHost))
+        block: O.orElse(read(jsDocOf(root.docHost)), () => root.statementBlock)
       })
     )
     addMembers({
@@ -694,6 +759,8 @@ export const readSource = (input: {
         namespaceIndex += 1
         return
       }
+      // A name's block is written in the braces, or above the statement for every name it lists: read once.
+      const statementBlock = read(jsDocOf(statement))
       A.forEach(clause.elements, (specifier) => {
         const target = O.map(O.fromNullishOr(context.checker.getSymbolAtLocation(specifier.name)), (symbol) =>
           (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : context.checker.getAliasedSymbol(symbol)
@@ -710,7 +777,8 @@ export const readSource = (input: {
           docHost: specifier,
           rangeNode: specifier,
           membersHost: specifier,
-          signature: typeOnly ? null : signature({ name, node: specifier.name })
+          signature: typeOnly ? null : signature({ name, node: specifier.name }),
+          statementBlock
         })
       })
       return
@@ -733,6 +801,7 @@ export const readSource = (input: {
     A.forEach(rootsOf(statement), (root) =>
       addRoot({
         ...root,
+        statementBlock: O.none(),
         signature: root.bucket === "value" ? signature({ name: root.name, node: root.nameNode }) : null
       })
     )

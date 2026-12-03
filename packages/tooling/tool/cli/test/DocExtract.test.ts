@@ -1,9 +1,11 @@
 /**
  * The documentation extractor on a fixture package written to a temporary repository: each form of export gets its
  * record (a const, an overloaded function, a class and its documented members, an interface, a type, a namespace and
- * its declarations, a re-export and `export * as`), a block is split into its sections, titled examples and tags, and
- * each link resolves through an import alias, a re-export and a member, or is listed as unresolved. The model decodes
- * against its schema, and a second run writes the same bytes.
+ * its declarations, a re-export with its block above the statement and `export * as`), a block is split into its
+ * sections, titled examples and tags (`@deprecated`, a member's `@default`), and each link resolves through an import
+ * alias, a barrel's re-export and a member, also when it is written over two lines, or is listed as unresolved. A kit
+ * file is no module. The model decodes against its schema, a second forced run an hour later writes the same bytes,
+ * and a change to a config the package extends or to another package's file makes the model stale.
  *
  * @packageDocumentation
  */
@@ -14,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -29,6 +32,7 @@ const shapes = `/**
  * @packageDocumentation
  */
 
+import { Passed } from "./Barrel.ts"
 import { Hidden as Renamed } from "./internal.ts"
 
 /**
@@ -117,9 +121,105 @@ export declare namespace Geometry {
   export type Length = number
 }
 
+/**
+ * Opens with its section.
+ *
+ * **Details**
+ *
+ * Links {@link
+ * Box.area} over a line, and {@link Passed} through a barrel.
+ *
+ * @see {@link
+ * Size} the sizes
+ * @category models
+ */
+export type Wide = Size
+
+/**
+ * **Details**
+ *
+ * A block that opens with its section.
+ *
+ * @category models
+ */
+export type Bare = Size
+
+/**
+ * Old options.
+ *
+ * @deprecated Use Point instead.
+ * @category models
+ */
+export interface OldOptions {
+  /**
+   * The size.
+   *
+   * @default "m"
+   */
+  readonly size?: Size
+}
+
+/**
+ * The hidden value, passed on.
+ *
+ * @category constants
+ */
 export { Hidden } from "./internal.ts"
 export * as Internal from "./internal.ts"
 `
+
+const barrel = `/**
+ * A barrel.
+ *
+ * @packageDocumentation
+ */
+
+/**
+ * The names the barrel passes on.
+ *
+ * @category constants
+ */
+export { Hidden as Passed } from "./internal.ts"
+`
+
+const kitFile = `/**
+ * A file of the kit.
+ *
+ * @packageDocumentation
+ */
+
+/**
+ * Held by its hash.
+ *
+ * @category constants
+ */
+export const held = 1
+`
+
+const localFile = `/**
+ * A file of the kit's package written here.
+ *
+ * @packageDocumentation
+ */
+
+/**
+ * Written here.
+ *
+ * @category constants
+ */
+export const local = 1
+`
+
+const compilerOptions = {
+  strict: true,
+  target: "es2022",
+  lib: ["es2022"],
+  module: "preserve",
+  moduleResolution: "bundler",
+  allowImportingTsExtensions: true,
+  noEmit: true,
+  types: []
+}
 
 const internal = `/**
  * What Shapes re-exports.
@@ -137,21 +237,20 @@ export const Hidden = "hidden"
 
 const tree = {
   "packages/fixture/package.json": json({ name: "@fixture/docs", type: "module", exports: { "./*": "./src/*.ts" } }),
-  "packages/fixture/tsconfig.json": json({
-    compilerOptions: {
-      strict: true,
-      target: "es2022",
-      lib: ["es2022"],
-      module: "preserve",
-      moduleResolution: "bundler",
-      allowImportingTsExtensions: true,
-      noEmit: true,
-      types: []
-    },
-    include: ["src"]
-  }),
+  "tsconfig.base.json": json({ compilerOptions }),
+  "packages/fixture/tsconfig.json": json({ extends: "../../tsconfig.base.json", include: ["src"] }),
   "packages/fixture/src/Shapes.ts": shapes,
-  "packages/fixture/src/internal.ts": internal
+  "packages/fixture/src/Barrel.ts": barrel,
+  "packages/fixture/src/internal.ts": internal,
+  "packages/foundation/kit/package.json": json({
+    name: "@fixture/kit",
+    type: "module",
+    exports: { "./*": "./src/*.ts" }
+  }),
+  "packages/foundation/kit/tsconfig.json": json({ compilerOptions, include: ["src"] }),
+  "packages/foundation/kit/vendor.json": json({ files: [{ path: "src/Kit.ts", sha256: "0" }] }),
+  "packages/foundation/kit/src/Kit.ts": kitFile,
+  "packages/foundation/kit/src/Local.ts": localFile
 }
 
 const extract = Effect.gen(function* () {
@@ -160,9 +259,25 @@ const extract = Effect.gen(function* () {
   const repo = yield* Repo
   const text = yield* repo.text(repo.join(repo.root, ".data/docs/packages-fixture.json"))
   const again = yield* docsModel({ package: O.some("@fixture/docs"), force: false })
+  // An hour on, the inputs unchanged: the model written again keeps the time it was first taken.
+  yield* TestClock.adjust("1 hour")
   const forced = yield* docsModel({ package: O.some("packages/fixture"), force: true })
   const second = yield* repo.text(repo.join(repo.root, ".data/docs/packages-fixture.json"))
-  return { findings, text, again, forced, second }
+  yield* docsModel({ package: O.some("packages/foundation/kit"), force: false })
+  const kit = yield* repo.text(repo.join(repo.root, ".data/docs/packages-foundation-kit.json"))
+  // A config the package extends changes, then another package's file: each time the model is stale.
+  yield* repo.write(
+    repo.join(repo.root, "tsconfig.base.json"),
+    json({ compilerOptions: { ...compilerOptions, target: "es2023" } })
+  )
+  const afterBase = yield* docsModel({ package: O.some("packages/fixture"), force: false })
+  yield* repo.write(
+    repo.join(repo.root, "packages/foundation/kit/src/Local.ts"),
+    `${localFile}\nexport const more = 2\n`
+  )
+  const afterOther = yield* docsModel({ package: O.some("packages/fixture"), force: false })
+  const third = yield* repo.text(repo.join(repo.root, ".data/docs/packages-fixture.json"))
+  return { findings, text, again, forced, second, kit, afterBase, afterOther, third }
 })
 
 const extracted = inTree(
@@ -179,12 +294,13 @@ describe("docs model", () => {
   it.effect(
     "reads each form of export of a fixture package into a model that decodes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
-      const { findings, text } = yield* extracted
+      const { findings, text, kit } = yield* extracted
       const model = yield* S.decodeEffect(S.fromJsonString(DocModel))(text)
       const encoded = yield* S.encodeEffect(DocModel)(model)
       const api = byName(encoded.apis)
 
       expect(A.map(encoded.modules, (module) => module.moduleName)).toEqual([
+        "@fixture/docs/Barrel",
         "@fixture/docs/Shapes",
         "@fixture/docs/internal"
       ])
@@ -204,6 +320,10 @@ describe("docs model", () => {
         "namespace none Geometry",
         "namespace-declaration type Geometry.Unit",
         "namespace-declaration type Geometry.Length",
+        "root-declaration type Wide",
+        "root-declaration type Bare",
+        "root-declaration type OldOptions",
+        "member none OldOptions.size",
         "root-declaration value Hidden",
         "namespace none Internal"
       ])
@@ -249,13 +369,68 @@ describe("docs model", () => {
       // A link to a name nothing declares is listed, with its line.
       expect(api("origin").links[0]?.resolution).toEqual(Unresolved.make({ reason: "not-found", candidates: [] }))
       expect(A.map(A.drop(findings, 1), (finding) => modelSentence(finding).text)).toEqual([
-        "  link resolves to no record  packages/fixture/src/Shapes.ts:45  {@link Missing}  no record of that name"
+        "  link resolves to no record  packages/fixture/src/Shapes.ts:46  {@link Missing}  no record of that name"
       ])
 
       // A function's overloads are one record with each signature; a re-export is importable from its own module.
       expect(api("add").signature).toBe(
         "declare function add(a: number): (b: number) => number\ndeclare function add(a: number, b: number): number"
       )
+      // A link written over two lines reads as on one, and resolves by its name; so does its `@see`. A link through a
+      // barrel's re-export reaches the declaration.
+      const wide = api("Wide")
+      expect(A.map(wide.links, (link) => [link.raw, link.target, link.symbol === null, link.resolution])).toEqual([
+        [
+          "{@link\nBox.area}",
+          "Box.area",
+          false,
+          Resolved.make({ apiId: "member:none:@fixture/docs/Shapes.Box.area", apiFqn: "@fixture/docs/Shapes.Box.area" })
+        ],
+        [
+          "{@link Passed}",
+          "Passed",
+          false,
+          Resolved.make({
+            apiId: "root-declaration:value:@fixture/docs/internal.Hidden",
+            apiFqn: "@fixture/docs/internal.Hidden"
+          })
+        ]
+      ])
+      expect(
+        A.map(wide.see, (see) => [see.text, A.map(see.links, (link) => [link.raw, link.target, link.resolution])])
+      ).toEqual([
+        [
+          "{@link\nSize} the sizes",
+          [
+            [
+              "{@link\nSize}",
+              "Size",
+              Resolved.make({
+                apiId: "root-declaration:type:@fixture/docs/Shapes.Size",
+                apiFqn: "@fixture/docs/Shapes.Size"
+              })
+            ]
+          ]
+        ]
+      ])
+
+      // A block that opens with a section keeps it; @deprecated and a member's @default are read.
+      expect(api("Bare").description).toEqual({
+        lead: null,
+        whenToUse: null,
+        details: "A block that opens with its section.",
+        gotchas: null
+      })
+      expect(api("OldOptions").tags).toEqual({ category: "models", deprecated: "Use Point instead.", default: null })
+      expect(api("OldOptions.size").tags).toEqual({ category: null, deprecated: null, default: '"m"' })
+
+      // A block above `export { ... } from` belongs to each name it lists.
+      expect(api("Hidden").description.lead).toBe("The hidden value, passed on.")
+
+      // A kit file held by its hash is no module of the model; the kit package's own file is.
+      const kitModel = yield* S.decodeEffect(S.fromJsonString(DocModel))(kit)
+      expect(A.map(kitModel.modules, (module) => module.moduleName)).toEqual(["@fixture/kit/Local"])
+
       expect(api("Hidden").importable).toBe(true)
       expect(api("Hidden").importGuidance?.importDeclaration).toBe('import { Hidden } from "@fixture/docs/Shapes"')
       expect(api("Size").importGuidance).toBeNull()
@@ -267,17 +442,20 @@ describe("docs model", () => {
           ),
           (diagnostic: DocDiagnostic.Encoded) => diagnostic.code
         )
-      ).toEqual(["when-to-use-format", "url-link", "unresolved-link"])
+      ).toEqual(["when-to-use-format", "url-link", "unresolved-link", "missing-description"])
     })
   )
 
   it.effect(
-    "writes the same bytes again, and does not write a model whose sources are unchanged",
+    "writes the same bytes again an hour on, does not write a model whose sources are unchanged, and is stale when an extended config or another package changes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const { again, forced, text, second } = yield* extracted
+      const { again, forced, text, second, afterBase, afterOther, third } = yield* extracted
       expect(A.map(again, ModelFinding.guards.Current)).toEqual([true])
       expect(A.map(A.take(forced, 1), ModelFinding.guards.Written)).toEqual([true])
       expect(second).toBe(text)
+      expect(A.map(A.take(afterBase, 1), ModelFinding.guards.Written)).toEqual([true])
+      expect(A.map(A.take(afterOther, 1), ModelFinding.guards.Written)).toEqual([true])
+      expect(third).not.toBe(text)
     })
   )
 })
