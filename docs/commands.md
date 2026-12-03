@@ -95,7 +95,7 @@ says the same, with its flags and an example.
 | `bun run patches:installed` | `bun run beep patches installed`: What is in node_modules holds what every registered patch writes; every task that runs code waits until it does (`docs/patches.md`) |
 | `bun run patches:prove` | `bun run beep patches prove`: Every patch is needed: each patch's test fails when it is run beside the package with that one patch left out and the others applied (`docs/patches.md`) |
 | `bun run pattern-keys:check` | `bun run beep laws pattern-keys`: Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
-| `bun run prepare` | Runs `effect-tsgo patch --typescript --oxlint --tsrs` |
+| `bun run prepare` | Runs `effect-tsgo patch --typescript --oxlint --tsrs && bun run beep conflicts install` |
 | `bun run preview` | Runs `bun run --cwd apps/inventory preview` |
 | `bun run private-paths:check` | `bun run beep laws private-paths`: No home path or private folder is named in any file of the scratchpad |
 | `bun run promises:check` | `bun run beep laws promises`: No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain |
@@ -320,6 +320,8 @@ Where merges conflict, measured from git
 | Command | What it does |
 | --- | --- |
 | `bun run beep conflicts census` | Replay every merge reachable from `origin/main` (or `--at <rev>`) with `git merge-tree` and count its conflicted files by kind: logs, status documents, generated files, root registries, source (goals/merge-conflicts, step 7). `--after <rev> [--limit 50]` is the goal's count: it fails on each of the first 50 merges after that commit that conflicted in bookkeeping only. Writes nothing. |
+| `bun run beep conflicts install` | Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, which every worktree of the clone shares. `bun install` runs it through the root's `prepare` line, so a clone registers it once; it writes the same values each time, and outside a git clone it says so and writes nothing. |
+| `bun run beep conflicts merge` | The merge driver the attributes file names (`merge=beep`) and `conflicts install` registers. For a plan, each table is merged row by row, a row known by its first cell: a row one side changed is taken, rows both sides add at a table's end are both kept in the order of their steps, a row both sides changed is merged cell by cell, and a cell both sides changed differently leaves the row between git's markers; the prose around the tables is merged as `git merge-file` merges it, and a plan whose tables differ in number, or repeat a first cell, is merged whole by `git merge-file`. A generated page (`docs/commands.md`, `docs/map.md`) is never merged as text: this side's page is kept, and the note names the command that writes it again, which `docs:check` asks for until it is run. It writes the merge into the second file and says everything on standard error; exit 1 is a conflict to git. Git gives it the four values; a person runs `conflicts install` instead. |
 
 ### `bun run beep decisions`
 
