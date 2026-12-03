@@ -1,8 +1,7 @@
 /**
  * What a model call is for. The usage model's `TakeCall` is sent with it, and the `ModelAllowance` gateway asks with it.
  *
- * The one thing not to break: the three purposes are the notations of `inv:ModelCallPurposeScheme`'s concepts and the
- * words the `modelCall` table's check allows. One added here is added to neither: add it to the scheme, the table's
+ * The one thing not to break: each purpose points to a notation in `inv:ModelCallPurposeScheme` and is a word the `modelCall` table's check allows. One added here is added to neither: add it to the scheme, the table's
  * check as well.
  *
  * @packageDocumentation
@@ -16,19 +15,28 @@ import { $UsageContractId } from "../../internal/identity.ts"
 
 // The identifier keeps the subject it had in ModelCall.payload.ts: the annotation reads "Allowance/ModelCall".
 const $I = $UsageContractId.create("Allowance/ModelCall")
+const purposeLiterals = ["View", "Check", "Suggest"] as const
+
+/** Each app purpose's stable concept notation in the inventory vocabulary. */
+export const modelCallPurposeNotation = {
+  View: "view",
+  Check: "check",
+  Suggest: "suggest"
+} satisfies Record<(typeof purposeLiterals)[number], string>
 
 /**
  * What a model call is for: the table assistant reading a request (`view`), the check that the key works (`check`),
- * or suggestions for an import's rows the rules cannot fix (`suggest`). Each is the notation of a concept of
+ * or suggestions for an import's rows the rules cannot fix (`suggest`). Each maps to a concept in
  * `inv:ModelCallPurposeScheme` (report 18 section 5).
  *
  * @category schemas
  */
-export const ModelCallPurpose = LiteralKit(["view", "check", "suggest"]).pipe(
+export const ModelCallPurpose = LiteralKit(purposeLiterals).pipe(
   $I.annoteSchema("ModelCallPurpose", {
     description:
       "What a model call is for: the table assistant reading a request, the check that the key works, or suggestions for an import",
-    ...aboutScheme("inv:ModelCallPurposeScheme")
+    ...aboutScheme("inv:ModelCallPurposeScheme"),
+    conceptNotations: modelCallPurposeNotation
   })
 )
 
@@ -40,5 +48,5 @@ export const ModelCallPurpose = LiteralKit(["view", "check", "suggest"]).pipe(
 export type ModelCallPurpose = typeof ModelCallPurpose.Type
 /** The encoded value of `ModelCallPurpose`, written out. */
 export declare namespace ModelCallPurpose {
-  export type Encoded = "view" | "check" | "suggest"
+  export type Encoded = "View" | "Check" | "Suggest"
 }

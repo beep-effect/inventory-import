@@ -12,10 +12,10 @@ import { $ReviewId } from "../../internal/identity.ts"
 
 const $I = $ReviewId.create("ReviewRegion")
 
-/** A fix's source as the screen says it: `unknown` when the caller did not name one. */
-export const MarkSource = LiteralKit([...FixSource.literals, "unknown"]).pipe(
+/** A fix's source as the screen says it: `Unknown` when the caller did not name one. */
+export const MarkSource = LiteralKit([...FixSource.literals, "Unknown"]).pipe(
   $I.annoteSchema("MarkSource", {
-    description: "A fix's source as the screen says it: `unknown` when the caller did not name one."
+    description: "A fix's source as the screen says it: `Unknown` when the caller did not name one."
   })
 )
 
@@ -23,5 +23,5 @@ export const MarkSource = LiteralKit([...FixSource.literals, "unknown"]).pipe(
 export type MarkSource = typeof MarkSource.Type
 /** The encoded value of `MarkSource`, written out. */
 export declare namespace MarkSource {
-  export type Encoded = "rule" | "model" | "unknown"
+  export type Encoded = "Rule" | "Model" | "Unknown"
 }

@@ -32,7 +32,7 @@ import {
   shapeOf
 } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 
 /** The string under one key. */
 const text: {
@@ -77,13 +77,13 @@ const boundNames = (program: Node): ReadonlyArray<string> => {
           return A.flatMap(nodes(found["declarations"]), (declarator) =>
             O.match(child(declarator, "id"), {
               onNone: () => A.empty<string>(),
-              onSome: (id) => (id.type === "Identifier" ? [nameOf(id)] : [])
+              onSome: (id) => (id.type === syntaxNodeTypes.Identifier ? [nameOf(id)] : [])
             })
           )
         }
         return O.match(child(found, "id"), {
           onNone: () => A.empty<string>(),
-          onSome: (id) => (id.type === "Identifier" ? [nameOf(id)] : [])
+          onSome: (id) => (id.type === syntaxNodeTypes.Identifier ? [nameOf(id)] : [])
         })
       }
     })
@@ -145,19 +145,19 @@ export const judgeCode =
           inComment: false
         }))
       }
-      return !ModuleShape.is.leaf(shape(from.value))
+      return !ModuleShape.is.Leaf(shape(from.value))
         ? [{ offset: node.start, fault: ImportFault.cases.ReExport.make({ source: from.value }), inComment: false }]
         : []
     })
     let dynamic: ReadonlyArray<Hit> = []
     walk(program, O.none(), (node) => {
       if (node.type !== "ImportExpression") return
-      const literal = O.filter(child(node, "source"), (inner) => inner.type === "Literal")
+      const literal = O.filter(child(node, "source"), (inner) => inner.type === syntaxNodeTypes.Literal)
       const from = O.flatMap(literal, (inner) => text(inner, "value"))
       if (
         O.isSome(from) &&
         isEffect(from.value) &&
-        !ModuleShape.is.leaf(shape(from.value)) &&
+        !ModuleShape.is.Leaf(shape(from.value)) &&
         !A.contains(namedRoots, from.value)
       ) {
         dynamic = A.append(dynamic, {
@@ -286,18 +286,18 @@ export const repairCode =
       const from = O.getOrElse(sourceOf(declaration), () => "")
       const specifiers = specifiersOf(declaration)
       return ModuleShape.match(shape(from), {
-        leaf: (): ReadonlyArray<Plan> => {
+        Leaf: (): ReadonlyArray<Plan> => {
           const only = specifiers[0]
           return specifiers.length === 1 && only !== undefined && BoundName.guards.Namespace(only)
             ? [{ declaration, uses: [Use.Module({ path: from, local: only.local, type: only.type })] }]
             : []
         },
-        barrel: (): ReadonlyArray<Plan> => {
+        Barrel: (): ReadonlyArray<Plan> => {
           if (A.contains(namedRoots, from) || !A.isReadonlyArrayNonEmpty(specifiers)) return []
           const uses = A.map(specifiers, (specifier): O.Option<Use> => {
             if (!BoundName.guards.Named(specifier)) return O.none()
             const leaf = `${from}/${specifier.imported}`
-            if (ModuleShape.is.leaf(shape(leaf)))
+            if (ModuleShape.is.Leaf(shape(leaf)))
               return O.some(Use.Module({ path: leaf, local: specifier.local, type: specifier.type }))
             if (from === "effect" && isFunctionExport(installed)(specifier.imported)) {
               return O.some(Use.Function({ imported: specifier.imported, local: specifier.local }))
@@ -306,7 +306,7 @@ export const repairCode =
           })
           return A.every(uses, O.isSome) ? [{ declaration, uses: A.getSomes(uses) }] : []
         },
-        missing: (): ReadonlyArray<Plan> => []
+        Missing: (): ReadonlyArray<Plan> => []
       })
     })
     // Every namespace this file ends up with, in the order first met.
@@ -404,7 +404,10 @@ export const repairCode =
       const name = nameOf(node)
       if (A.contains(shadowed, name)) return []
       const next = renames[name] ?? name
-      const shorthand = O.exists(parent, (above) => above.type === "Property" && above["shorthand"] === true)
+      const shorthand = O.exists(
+        parent,
+        (above) => above.type === syntaxNodeTypes.Property && above["shorthand"] === true
+      )
       return [{ start: node.start, end: node.end, replacement: shorthand ? `${name}: ${next}` : next }]
     })
     const left = A.map(A.dedupe(shadowed), (name): RepairLeft =>

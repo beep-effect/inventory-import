@@ -63,7 +63,7 @@ const world = Effect.gen(function* () {
     return RowServer.of({ rows })
   })
   const api = makeApiAtoms(RowServer)
-  const rows = api.query((server) => server.rows, { keep: "unwatched", reactivityKeys: O.some(["rows"]) })
+  const rows = api.query((server) => server.rows, { keep: "Unwatched", reactivityKeys: O.some(["rows"]) })
   const registry = yield* registryOnTestClock({
     api: layer,
     initialValues: [provideMember(signedIn)],

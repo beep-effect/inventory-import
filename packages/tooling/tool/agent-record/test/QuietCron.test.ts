@@ -70,10 +70,10 @@ it.effect(
     const plant = (machine: string) => (receivedAt: string) =>
       json([
         {
-          writer: { person, machine: "invented", account: { kind: "unknown" } },
+          writer: { person, machine: "invented", account: { kind: "Unknown" } },
           ranAt: old,
-          source: { repository, harness: "claude-code", root: "/tmp/example", capture: { kind: "appendOnly" } },
-          coverage: { kind: "idle" }
+          source: { repository, harness: "ClaudeCode", root: "/tmp/example", capture: { kind: "AppendOnly" } },
+          coverage: { kind: "Idle" }
         }
       ]).pipe(
         Effect.flatMap((text) =>

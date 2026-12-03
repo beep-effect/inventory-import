@@ -40,15 +40,15 @@ export const cycle = <Finding>(options: {
     Effect.gen(function* () {
       const repo = yield* Repo
       const say = render(options.sentence)
-      const before = yield* Effect.map(options.command("check"), say)
-      const written = yield* Effect.map(options.command("write"), say)
+      const before = yield* Effect.map(options.command("Check"), say)
+      const written = yield* Effect.map(options.command("Write"), say)
       const texts = yield* Effect.forEach(
         options.files ?? [],
         (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => [file, text] as const),
         { concurrency: 1 }
       )
-      const after = yield* Effect.map(options.command("check"), say)
-      const again = yield* Effect.map(options.command("write"), say)
+      const after = yield* Effect.map(options.command("Check"), say)
+      const again = yield* Effect.map(options.command("Write"), say)
       return {
         before: printed(before),
         failed: before.failed,

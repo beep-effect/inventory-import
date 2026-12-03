@@ -70,7 +70,7 @@ describe("a workbook written and read back", () => {
       void,
       XlsxParseError | XlsxStringifyError | S.SchemaError
     > {
-      const stored = yield* Xlsx.stringify(workbook, XlsxWriteOptions.make({ compression: "store" }))
+      const stored = yield* Xlsx.stringify(workbook, XlsxWriteOptions.make({ compression: "Store" }))
       const read = yield* Xlsx.parse(stored, XlsxReadOptions.default)
       expect(read.workbook).toEqual(XlsxWorkbook.canonical(workbook))
     }),
@@ -100,7 +100,7 @@ describe("a workbook written and read back", () => {
     "writes the selected ZIP method in the local entry header",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, XlsxStringifyError> {
       const tiny = XlsxWorkbook.make({ sheets: [XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name: "S" }) })] })
-      const stored = yield* Xlsx.stringify(tiny, XlsxWriteOptions.make({ compression: "store" }))
+      const stored = yield* Xlsx.stringify(tiny, XlsxWriteOptions.make({ compression: "Store" }))
       const deflated = yield* Xlsx.stringify(tiny, XlsxWriteOptions.default)
       for (const [bytes, method] of [
         [stored, 0],
@@ -129,7 +129,7 @@ describe("a workbook written and read back", () => {
       const numbers = [0, -0, 0.1 + 0.2, 1e21, -1.5e-7, 5e-324, Number.MAX_VALUE, 123_456_789_012_345_680]
       const format = XlsxNumberFormat.make({ id: 7, code: '"a ""quoted"" <code>"0.00\n' })
       const workbook = XlsxWorkbook.make({
-        dateSystem: "1904",
+        dateSystem: "Date1904",
         sheets: [
           XlsxWorksheet.make({
             info: XlsxSheetInfo.make({
@@ -248,7 +248,7 @@ describe("the codecs", () => {
       const sku = XlsxText.make({ text: "BRK-040" })
       const records = [{ SKU: sku }]
       const recordCodec = Xlsx.bind(
-        Xlsx.recordsFromBytes({ sheet: "Items", header: "first" }, XlsxCodecOptions.default)
+        Xlsx.recordsFromBytes({ sheet: "Items", header: "First" }, XlsxCodecOptions.default)
       )
       const workbookCodec = Xlsx.bind(Xlsx.XlsxFromBytes)
 
@@ -296,7 +296,7 @@ describe("the codecs", () => {
         Xlsx.fromBytes(
           XlsxCodecOptions.make({
             read: XlsxReadOptions.make({ sheets: XlsxFirstSheet.make({}) }),
-            write: XlsxWriteOptions.make({ compression: "store" })
+            write: XlsxWriteOptions.make({ compression: "Store" })
           })
         )
       )
@@ -315,13 +315,13 @@ describe("the codecs", () => {
   it.effect(
     "uses the record codec's supplied read and write options",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const input = { sheet: "Items", header: "first" } as const
+      const input = { sheet: "Items", header: "First" } as const
       const limited = Xlsx.bind(
         Xlsx.recordsFromBytes(
           input,
           XlsxCodecOptions.make({
             read: XlsxReadOptions.make({ limits: XlsxLimits.make({ maxRows: 1 }) }),
-            write: XlsxWriteOptions.make({ compression: "store" })
+            write: XlsxWriteOptions.make({ compression: "Store" })
           })
         )
       )
@@ -363,7 +363,7 @@ describe("the codecs", () => {
   it.effect(
     "one sheet's rows under its first row's headings, through a row schema",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
-      const codec = Xlsx.bind(Xlsx.sheetFromBytes(Item, { sheet: "Items", header: "first" }, XlsxCodecOptions.default))
+      const codec = Xlsx.bind(Xlsx.sheetFromBytes(Item, { sheet: "Items", header: "First" }, XlsxCodecOptions.default))
       const items = [
         Item.make({
           SKU: XlsxText.make({ text: "BRK-040" }),
@@ -407,7 +407,7 @@ describe("the codecs", () => {
           readonly Counted: XlsxDate
         }[]
     > {
-      const input = { sheet: "Items", header: "first" } as const
+      const input = { sheet: "Items", header: "First" } as const
       const options = XlsxCodecOptions.default
       const records = Xlsx.bind(Xlsx.recordsFromBytes(input, options))
       const items = Xlsx.bind(Xlsx.sheetFromBytes(Item, input, options))
@@ -431,7 +431,7 @@ describe("the codecs", () => {
   it.effect(
     "reads numeric and whitespace headings and distinguishes invalid, duplicate, empty and missing sheets",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly XlsxRecord[]> {
-      const codec = Xlsx.bind(Xlsx.recordsFromBytes({ sheet: "S", header: "first" }, XlsxCodecOptions.default))
+      const codec = Xlsx.bind(Xlsx.recordsFromBytes({ sheet: "S", header: "First" }, XlsxCodecOptions.default))
       const build = (headingCells: string) =>
         workbook({
           styles: styles(["0.00"]),
@@ -471,7 +471,7 @@ describe("the codecs", () => {
         '<row r="1"><c r="A1" t="inlineStr"><is><t>SKU</t></is></c><c r="C1" t="inlineStr"><is><t>Quantity</t></is></c></row>' +
         '<row r="2"><c r="B2"><v>12</v></c><c r="C2"><v>37</v></c></row>'
       const bytes = yield* workbook({ sheets: [{ name: "S", xml: sheet(rows) }] })
-      const codec = Xlsx.bind(Xlsx.recordsFromBytes({ sheet: "S", header: "first" }, XlsxCodecOptions.default))
+      const codec = Xlsx.bind(Xlsx.recordsFromBytes({ sheet: "S", header: "First" }, XlsxCodecOptions.default))
       const actual = yield* codec.decode(bytes)
       expect(A.map(actual, R.keys)).toEqual([["SKU", "Quantity"]])
       expect(actual).toEqual([{ SKU: XlsxBlank.make({}), Quantity: XlsxNumber.make({ value: 37 }) }])
@@ -481,7 +481,7 @@ describe("the codecs", () => {
   it.effect(
     "writes new headings from later records in encounter order and fills missing values with Blank",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
-      const codec = Xlsx.bind(Xlsx.recordsFromBytes({ sheet: "S", header: "first" }, XlsxCodecOptions.default))
+      const codec = Xlsx.bind(Xlsx.recordsFromBytes({ sheet: "S", header: "First" }, XlsxCodecOptions.default))
       const first = XlsxText.make({ text: "first" })
       const second = XlsxText.make({ text: "second" })
       const blank = XlsxBlank.make({})
@@ -510,7 +510,7 @@ describe("the codecs", () => {
   it.effect(
     "records keep a heading that would be a property of every object as an own property",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const codec = Xlsx.bind(Xlsx.recordsFromBytes({ sheet: "S", header: "first" }, XlsxCodecOptions.default))
+      const codec = Xlsx.bind(Xlsx.recordsFromBytes({ sheet: "S", header: "First" }, XlsxCodecOptions.default))
       const record: XlsxRecord = { constructor: XlsxText.make({ text: "a" }), toString: XlsxNumber.make({ value: 1 }) }
       const bytes = yield* codec.encode([record])
       const back = yield* codec.decode(bytes)

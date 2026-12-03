@@ -44,6 +44,7 @@ class Repository extends S.Opaque<Repository, { readonly brand: unique symbol }>
 ) {}
 class Blank extends S.Opaque<Blank, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Blank", {
+    // literal-case: whitespace accepted in environment input.
     spaces: S.Array(S.Literals(["", " ", "\t", "\n", "\r\n"])).pipe(
       S.annotateKey({ description: "Whitespace pieces that form a blank setting" })
     )
@@ -85,17 +86,23 @@ const read: {
  */
 class AddressParts extends S.Opaque<AddressParts, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: URL schemes.
     scheme: S.Literals(["http", "https", "file", "ftp", "ws"]).pipe(
       S.annotateKey({ description: "The scheme the address names" })
     ),
+    // literal-case: URL user information.
     credentials: S.Literals(["", "user@", ":pass@", "user:pass@"]).pipe(
       S.annotateKey({ description: "The account details preceding the host" })
     ),
+    // literal-case: URL hosts and ports.
     host: S.Literals(["example.com", "localhost:5173", "inventory.example.workers.dev"]).pipe(
       S.annotateKey({ description: "The host and optional port" })
     ),
+    // literal-case: URL paths.
     path: S.Literals(["", "/", "/app", "/a/b"]).pipe(S.annotateKey({ description: "The path after the host" })),
+    // literal-case: URL query string.
     query: S.Literals(["", "?next=1"]).pipe(S.annotateKey({ description: "The address query" })),
+    // literal-case: URL fragment.
     fragment: S.Literals(["", "#top"]).pipe(S.annotateKey({ description: "The address fragment" }))
   }).pipe(
     $I.annoteSchema("AddressParts", { description: "Independent parts that may make an address more than an origin" })

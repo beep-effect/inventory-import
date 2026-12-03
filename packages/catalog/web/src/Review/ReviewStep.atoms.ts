@@ -124,7 +124,7 @@ export const recheckOf = perKey((id: ImportId) =>
         // The check knows the typed values and not the keep-or-replace answer: once that is given, what is still open
         // is what the review of every decision says (the row's own problem).
         const answered = O.exists(R.get(asked.cells, storedChoice), isStoredAnswer)
-        if (O.exists(problem, (open) => ProblemKindId.is.changed(open.kind)) && answered)
+        if (O.exists(problem, (open) => ProblemKindId.is.Changed(open.kind)) && answered)
           return ReviewRow.problemOf(asked.row)
         // The check never asks keep-or-replace (`recheckRow`), so no stored values are named here.
         return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))

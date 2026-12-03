@@ -61,13 +61,13 @@ export const modelColumnPick = Effect.fnUntraced(function* (input: {
   const held = choicesFor({ head, state, columns: before })
   const choices = [
     ...A.filter(held, (choice) => choice.field !== field),
-    MappingChoice.make({ field, column, by: "person", at: state.matching + 1 })
+    MappingChoice.make({ field, column, by: "Person", at: state.matching + 1 })
   ]
   // Heading matches can move when someone picks one of their columns. Examples are only needed when drawing the
   // result, so there is no reason to scan the file's rows while preparing the command.
   const mapping = matchColumns({ table: StagedTable.make({ ...head, rows: [] }), choices })
   const cleared = A.flatMap(choices, (choice): ReadonlyArray<ColumnMatch> =>
-    O.isNone(choice.column) ? [ColumnMatch.cases.person.make({ field: choice.field, column: O.none() })] : []
+    O.isNone(choice.column) ? [ColumnMatch.cases.Person.make({ field: choice.field, column: O.none() })] : []
   )
   const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf([...mapping, ...cleared]))
   return MatchColumn.Command.make({ importId, columns, saw: state.matching, opening: state.confirms })

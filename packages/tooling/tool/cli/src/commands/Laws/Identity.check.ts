@@ -189,9 +189,9 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
     for (const unread of read.unread) lines.push(err(unread.file + ": " + unread.complaint))
     if (flags.census) {
       const declarations = A.filter(read.declarations, (one) => one.covered)
-      const nominal = A.filter(declarations, (one) => !DeclarationKind.is.block(one.kind) && one.persistedKey !== true)
+      const nominal = A.filter(declarations, (one) => !DeclarationKind.is.Block(one.kind) && one.persistedKey !== true)
       const counts = A.map(
-        ["literal", "none", "old-composer"],
+        ["Literal", "None", "OldComposer"],
         (kind) => A.filter(nominal, (one) => one.naming === kind).length
       )
       const blocks = A.filter(declarations, (one) => one.bareRecord === true).length

@@ -89,9 +89,9 @@ const skosPath = "generated/inventory.skos.ttl"
 const graphPath = "generated/fixtures/CQ-P06.graph.ttl"
 
 const committed: Readonly<Record<string, { readonly kind: FileKind; readonly text: string }>> = {
-  [owlPath]: { kind: "owl", text: committedOwl },
-  [skosPath]: { kind: "skos", text: committedSkos },
-  [graphPath]: { kind: "graph", text: committedGraph }
+  [owlPath]: { kind: "Owl", text: committedOwl },
+  [skosPath]: { kind: "Skos", text: committedSkos },
+  [graphPath]: { kind: "Graph", text: committedGraph }
 }
 
 const committedAt = (path: string) => {
@@ -133,7 +133,7 @@ const refusedAsOwl = Effect.fn("refusedAsOwl")(function* (
   text: string
 ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError | TurtleRefused> {
   const { vocabulary } = yield* threadContext
-  return yield* refusedIn("owl", text, vocabulary)
+  return yield* refusedIn("Owl", text, vocabulary)
 })
 
 const $I = $OntologyId.create("GeneratedTest")
@@ -196,9 +196,9 @@ describe("gate 1, byte-compare", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | WriteRefused> {
       const files = yield* generatedFiles()
       expect(A.map(files, ({ path, kind }) => [path, kind])).toStrictEqual([
-        [owlPath, "owl"],
-        [skosPath, "skos"],
-        [graphPath, "graph"]
+        [owlPath, "Owl"],
+        [skosPath, "Skos"],
+        [graphPath, "Graph"]
       ])
       for (const file of files) {
         const difference = firstDifference(file.text, committedAt(file.path).text)
@@ -250,7 +250,7 @@ describe("gate 1, byte-compare", () => {
           Grant: { ...classes.Grant, storesId: false },
           Member: { ...classes.Member, identity: { ...classes.Member.identity, restsOn: ["membershipIn"] } }
         },
-        datatypeProperties: { ...datatypeProperties, action: { ...datatypeProperties.action, designation: "name" } }
+        datatypeProperties: { ...datatypeProperties, action: { ...datatypeProperties.action, designation: "Name" } }
       })
       const varied = ProjectContext.make({ ...context, vocabulary: variant })
       const owl = yield* writeTurtle(owlProjection(context, source))
@@ -297,7 +297,7 @@ describe("gate 1, byte-compare", () => {
     "refuses an OWL file with the SKOS destination",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, GeneratedFile> {
       const failure = yield* S.decodeUnknownEffect(GeneratedFile)({
-        kind: "owl",
+        kind: "Owl",
         path: skosPath,
         triples: [],
         text: ""
@@ -387,7 +387,7 @@ describe("gate 2, re-parse", () => {
       expect(malformed.reason).toContain("the text states something no graph here holds:")
       const blank = "<s> <p> [] ."
       const parsed = yield* parseTurtle(base, blank)
-      expect(A.map(parsed, ({ subject, object }) => [subject.kind, object.kind])).toEqual([["iri", "blank"]])
+      expect(A.map(parsed, ({ subject, object }) => [subject.kind, object.kind])).toEqual([["Iri", "Blank"]])
       const refused = yield* Effect.flip(readTurtle(base, blank)).pipe(Effect.orDie)
       expect(refused.reason).toBe("the text holds a blank node, which a graph here never has")
     })
@@ -440,7 +440,7 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     "planted, and ban 5: sameness between two terms is refused by the predicate list",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const found = yield* refusedAsOwl(sameAs)
-      expect(found).toStrictEqual([["predicate", `${RdfVocab.owl.iri}${"sameAs"}`]])
+      expect(found).toStrictEqual([["Predicate", `${RdfVocab.owl.iri}${"sameAs"}`]])
     })
   )
 
@@ -448,7 +448,7 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     "a restriction as a type is refused by the type list",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const found = yield* refusedAsOwl(restriction)
-      expect(found).toStrictEqual([["type", `${RdfVocab.owl.iri}${"Restriction"}`]])
+      expect(found).toStrictEqual([["Type", `${RdfVocab.owl.iri}${"Restriction"}`]])
     })
   )
 
@@ -458,8 +458,8 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
       const subject = "https://example.com/ontology/Member"
       const found = yield* refusedAsOwl(host)
       expect(found).toStrictEqual([
-        ["namespace", subject],
-        ["namespace", subject]
+        ["Namespace", subject],
+        ["Namespace", subject]
       ])
     })
   )
@@ -471,9 +471,9 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
       const { namespace } = vocabulary
       const declaration = (subject: Iri) => `<${subject}> ${at("rdf", "type")} ${at("owl", "Class")} .`
       const missing = `${namespace}AbsentLocalClass`
-      const unknown = yield* refusedIn("owl", declaration(missing), vocabulary)
-      const member = yield* refusedIn("owl", declaration(`${namespace}Member`), vocabulary)
-      expect(unknown).toStrictEqual([["namespace", missing]])
+      const unknown = yield* refusedIn("Owl", declaration(missing), vocabulary)
+      const member = yield* refusedIn("Owl", declaration(`${namespace}Member`), vocabulary)
+      expect(unknown).toStrictEqual([["Namespace", missing]])
       expect(member).toStrictEqual([])
     })
   )
@@ -485,9 +485,9 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
       const datatype = "https://example.org/ontology/custom"
       const statement = (iri: Iri): string =>
         `<${vocabulary.namespace}Member> <${term("skos", "definition")}> "A member"^^<${iri}> .`
-      const foreign = yield* refusedIn("owl", statement(datatype), vocabulary)
-      const standard = yield* refusedIn("owl", statement(term("xsd", "string")), vocabulary)
-      expect(foreign).toStrictEqual([["namespace", datatype]])
+      const foreign = yield* refusedIn("Owl", statement(datatype), vocabulary)
+      const standard = yield* refusedIn("Owl", statement(term("xsd", "string")), vocabulary)
+      expect(foreign).toStrictEqual([["Namespace", datatype]])
       expect(standard).toStrictEqual([])
     })
   )
@@ -496,7 +496,7 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     "ban 5: membershipOf made inverse functional is refused by the type list",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const found = yield* refusedAsOwl(inverseFunctional)
-      expect(found).toStrictEqual([["type", `${RdfVocab.owl.iri}${"InverseFunctionalProperty"}`]])
+      expect(found).toStrictEqual([["Type", `${RdfVocab.owl.iri}${"InverseFunctionalProperty"}`]])
     })
   )
 
@@ -504,8 +504,8 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     "ban 5: a key on Tenant is refused by the predicate list",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const findings = yield* refusedAsOwl(hasKey)
-      expect(A.filter(findings, ([rule]) => rule === "predicate")).toContainEqual([
-        "predicate",
+      expect(A.filter(findings, ([rule]) => rule === "Predicate")).toContainEqual([
+        "Predicate",
         `${RdfVocab.owl.iri}${"hasKey"}`
       ])
     })
@@ -523,9 +523,9 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
         object: position === "object" ? blank : node
       })
       expect(
-        constructFindings(ConstructInput.make({ kind: "owl", vocabulary, statements: [statement] }))
+        constructFindings(ConstructInput.make({ kind: "Owl", vocabulary, statements: [statement] }))
       ).toStrictEqual([
-        ConstructFinding.make({ rule: "blank", about: "_:isolated", detail: "the file holds a blank node" })
+        ConstructFinding.make({ rule: "Blank", about: "_:isolated", detail: "the file holds a blank node" })
       ])
     })
   )
@@ -559,7 +559,7 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
           predicate: string,
           object: string
         ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused> =>
-          refusedIn("owl", `<${subject}> <${predicate}> <${object}> .\n`, vocabulary)
+          refusedIn("Owl", `<${subject}> <${predicate}> <${object}> .\n`, vocabulary)
       )
       const sameness = `${RdfVocab.owl.iri}${"sameAs"}`
       const restricted = `${RdfVocab.owl.iri}${"Restriction"}`
@@ -578,8 +578,8 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
         `${RdfVocab.rdfs.iri}range`,
         `${RdfVocab.xsd.iri}dateTime`
       )
-      expect(underSameness).toStrictEqual([["namespace", sameness]])
-      expect(underRestriction).toStrictEqual([["namespace", restricted]])
+      expect(underSameness).toStrictEqual([["Namespace", sameness]])
+      expect(underRestriction).toStrictEqual([["Namespace", restricted]])
       expect(ranged).toStrictEqual([])
     })
   )
@@ -589,12 +589,12 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const { vocabulary } = yield* threadContext
       const sourced = (object: string) =>
-        refusedIn("owl", `<${vocabulary.base}/ontology> <${RdfVocab.dcterms.iri}source> <${object}> .\n`, vocabulary)
+        refusedIn("Owl", `<${vocabulary.base}/ontology> <${RdfVocab.dcterms.iri}source> <${object}> .\n`, vocabulary)
       const other = "https://acme.example/gist"
       const fromGist = yield* sourced(vocabulary.gist.versionIri)
       const fromElsewhere = yield* sourced(other)
       expect(fromGist).toStrictEqual([])
-      expect(fromElsewhere).toStrictEqual([["namespace", other]])
+      expect(fromElsewhere).toStrictEqual([["Namespace", other]])
     })
   )
 
@@ -603,11 +603,11 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const { vocabulary } = yield* threadContext
       const statements = yield* parseTurtle(vocabulary.base, committedOwl)
-      const asSkos = constructFindings(ConstructInput.make({ kind: "skos", vocabulary, statements }))
-      const asGraph = constructFindings(ConstructInput.make({ kind: "graph", vocabulary, statements }))
-      expect(A.some(asSkos, (found) => found.rule === "predicate")).toBe(true)
-      expect(A.some(asSkos, (found) => found.rule === "namespace")).toBe(true)
-      expect(A.some(asGraph, (found) => found.rule === "type")).toBe(true)
+      const asSkos = constructFindings(ConstructInput.make({ kind: "Skos", vocabulary, statements }))
+      const asGraph = constructFindings(ConstructInput.make({ kind: "Graph", vocabulary, statements }))
+      expect(A.some(asSkos, (found) => found.rule === "Predicate")).toBe(true)
+      expect(A.some(asSkos, (found) => found.rule === "Namespace")).toBe(true)
+      expect(A.some(asGraph, (found) => found.rule === "Type")).toBe(true)
     })
   )
 })
@@ -682,11 +682,11 @@ describe("the writer", () => {
     const words = S.decodeUnknownOption(TextNode)
     expect(O.isNone(iri("https://example.org/a\u0001b"))).toBe(true)
     expect(O.isSome(iri("https://example.org/a-b"))).toBe(true)
-    expect(O.map(words({ kind: "text", value: "Hi", language: "en-US" }), (text) => text.language)).toStrictEqual(
+    expect(O.map(words({ kind: "Text", value: "Hi", language: "en-US" }), (text) => text.language)).toStrictEqual(
       O.some("en-us")
     )
-    expect(O.isSome(words({ kind: "text", value: "Hi", language: "en-us" }))).toBe(true)
-    expect(O.isNone(words({ kind: "text", value: "Hi", language: "english_us" }))).toBe(true)
+    expect(O.isSome(words({ kind: "Text", value: "Hi", language: "en-us" }))).toBe(true)
+    expect(O.isNone(words({ kind: "Text", value: "Hi", language: "english_us" }))).toBe(true)
   })
 
   it.effect(
@@ -697,7 +697,7 @@ describe("the writer", () => {
         '<a> <http://www.w3.org/2000/01/rdf-schema#label> "Hi"@EN-us .'
       )
       expect(A.map(read, (triple) => triple.object)).toStrictEqual([
-        TextNode.make({ kind: "text", value: "Hi", language: "en-us" })
+        TextNode.make({ kind: "Text", value: "Hi", language: "en-us" })
       ])
     })
   )
@@ -1047,7 +1047,7 @@ describe("the projector, for the party slice's constructs", () => {
       const criteria = A.getSomes(
         A.map(R.values(vocabulary.classes), (entry) =>
           O.flatMap(entry.identity, (identity) =>
-            IdentityCriterion.guards.stated(identity) ? O.some(identity.criterion) : O.none()
+            IdentityCriterion.guards.Stated(identity) ? O.some(identity.criterion) : O.none()
           )
         )
       )
@@ -1063,7 +1063,14 @@ describe("the projector, for the party slice's constructs", () => {
       expect(A.filter(values, (line) => A.some(criteria, (criterion) => Str.includes(criterion)(line)))).toStrictEqual(
         []
       )
-      expect(A.filter(values, (line) => A.some(tags, (tag) => Str.endsWith(`/${tag}>`)(line)))).toStrictEqual([])
+      // A tag is a PascalCase word, and Role is also a class with that label and Event a gist class: a tag written out
+      // would be a literal or an IRI in the vocabulary's namespace, for a tag that names no class here.
+      const written = (line: string) =>
+        A.some(
+          A.filter(tags, (tag) => !R.has(vocabulary.classes, tag)),
+          (tag) => Str.includes(`"${tag}"`)(line) || Str.endsWith(`<${vocabulary.namespace}${tag}>`)(line)
+        )
+      expect(A.filter(values, written)).toStrictEqual([])
       expect(A.filter(values, Str.includes("atification"))).toStrictEqual([])
     })
   )
@@ -1074,8 +1081,8 @@ describe("the projector, for the party slice's constructs", () => {
       const context = yield* constructsContext
       const { vocabulary } = context
       for (const [kind, projection] of [
-        ["owl", owlProjection(context, source)],
-        ["skos", skosProjection(context, source)]
+        ["Owl", owlProjection(context, source)],
+        ["Skos", skosProjection(context, source)]
       ] as const) {
         const written = yield* writeTurtle(projection)
         const readBack = yield* readTurtle(vocabulary.base, written)
@@ -1117,7 +1124,7 @@ describe("the projector, for the party slice's constructs", () => {
       const result = reparse(graph, readBack)
       expect([result.missing, result.extra]).toStrictEqual([[], []])
       const statements = yield* parseTurtle(vocabulary.base, written)
-      expect(named(constructFindings(ConstructInput.make({ kind: "graph", vocabulary, statements })))).toStrictEqual([])
+      expect(named(constructFindings(ConstructInput.make({ kind: "Graph", vocabulary, statements })))).toStrictEqual([])
     })
   )
 
@@ -1263,13 +1270,13 @@ describe("gate 3, for the party slice's constructs", () => {
         ],
         "\n"
       )
-      const asGraph = yield* refusedIn("graph", retirement, copy)
-      const asOwl = yield* refusedIn("owl", retirement, copy)
-      const asSkos = yield* refusedIn("skos", retirement, copy)
+      const asGraph = yield* refusedIn("Graph", retirement, copy)
+      const asOwl = yield* refusedIn("Owl", retirement, copy)
+      const asSkos = yield* refusedIn("Skos", retirement, copy)
       expect(asGraph).toStrictEqual([
-        ["predicate", `${RdfVocab.owl.iri}deprecated`],
-        ["predicate", `${RdfVocab.dcterms.iri}isReplacedBy`],
-        ["predicate", `${RdfVocab.skos.iri}historyNote`]
+        ["Predicate", `${RdfVocab.owl.iri}deprecated`],
+        ["Predicate", `${RdfVocab.dcterms.iri}isReplacedBy`],
+        ["Predicate", `${RdfVocab.skos.iri}historyNote`]
       ])
       // The near miss: the OWL file and the SKOS file each hold all three.
       expect([asOwl, asSkos]).toStrictEqual([[], []])
@@ -1292,18 +1299,18 @@ describe("gate 3, for the party slice's constructs", () => {
       const relation = `${gist.namespace}isCategorizedBy`
       const attribute = `${gist.namespace}plantedAttribute`
       // The kernel's list holds `isCategorizedBy` and `isAbout` (decision 176), not the copy's planted attribute.
-      const unlisted = yield* refusedIn("owl", typed("plantedAttribute", "DatatypeProperty"), kernel)
-      const asAttribute = yield* refusedIn("owl", typed("isCategorizedBy", "DatatypeProperty"), copy)
-      const asRelation = yield* refusedIn("owl", typed("plantedAttribute", "ObjectProperty"), copy)
+      const unlisted = yield* refusedIn("Owl", typed("plantedAttribute", "DatatypeProperty"), kernel)
+      const asAttribute = yield* refusedIn("Owl", typed("isCategorizedBy", "DatatypeProperty"), copy)
+      const asRelation = yield* refusedIn("Owl", typed("plantedAttribute", "ObjectProperty"), copy)
       expect([unlisted, asAttribute, asRelation]).toStrictEqual([
-        [["namespace", attribute]],
-        [["namespace", relation]],
-        [["namespace", attribute]]
+        [["Namespace", attribute]],
+        [["Namespace", relation]],
+        [["Namespace", attribute]]
       ])
       // The near miss: each declared as the kind the copy's list gives it, and the kernel's relation as the kernel's.
-      const relationDeclared = yield* refusedIn("owl", typed("isCategorizedBy", "ObjectProperty"), copy)
-      const attributeDeclared = yield* refusedIn("owl", typed("plantedAttribute", "DatatypeProperty"), copy)
-      const kernelDeclared = yield* refusedIn("owl", typed("isCategorizedBy", "ObjectProperty"), kernel)
+      const relationDeclared = yield* refusedIn("Owl", typed("isCategorizedBy", "ObjectProperty"), copy)
+      const attributeDeclared = yield* refusedIn("Owl", typed("plantedAttribute", "DatatypeProperty"), copy)
+      const kernelDeclared = yield* refusedIn("Owl", typed("isCategorizedBy", "ObjectProperty"), kernel)
       expect([relationDeclared, attributeDeclared, kernelDeclared]).toStrictEqual([[], [], []])
     })
   )
@@ -1318,23 +1325,23 @@ describe("gate 3, for the party slice's constructs", () => {
       // Decision 16 copies a gist property's own gist parent, but the metamodel has no field for one yet, so the
       // projector writes none and the gate refuses one until the step that builds the field (PLAN, step 2).
       const parented = `<${attribute}> ${at("rdfs", "subPropertyOf")} <${copy.gist.namespace}atDateTime> .\n`
-      const range = yield* refusedIn("owl", ranged, copy)
-      const domain = yield* refusedIn("owl", domained, copy)
-      const parent = yield* refusedIn("owl", parented, copy)
+      const range = yield* refusedIn("Owl", ranged, copy)
+      const domain = yield* refusedIn("Owl", domained, copy)
+      const parent = yield* refusedIn("Owl", parented, copy)
       // Each is refused twice: the gist name is no class on the list, and a gist subject carries no domain, range or
       // property parent.
       expect([range, domain, parent]).toStrictEqual([
         [
-          ["namespace", attribute],
-          ["namespace", attribute]
+          ["Namespace", attribute],
+          ["Namespace", attribute]
         ],
         [
-          ["namespace", attribute],
-          ["namespace", attribute]
+          ["Namespace", attribute],
+          ["Namespace", attribute]
         ],
         [
-          ["namespace", attribute],
-          ["namespace", attribute]
+          ["Namespace", attribute],
+          ["Namespace", attribute]
         ]
       ])
     })
@@ -1362,8 +1369,8 @@ describe("ParsedTriple subjects on the wire", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ParsedTriple> {
       const decode = S.decodeUnknownEffect(ParsedTriple)
       const subjects = [
-        { kind: "literal", value: "words", datatype: term("xsd", "string") },
-        { kind: "text", value: "words", language: "en" }
+        { kind: "Literal", value: "words", datatype: term("xsd", "string") },
+        { kind: "Text", value: "words", language: "en" }
       ]
       for (const subject of subjects) {
         const failure = yield* decode({ subject, predicate, object }).pipe(Effect.flip)

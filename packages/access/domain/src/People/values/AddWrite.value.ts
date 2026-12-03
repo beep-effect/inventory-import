@@ -21,8 +21,8 @@ const $I = $AccessDomainId.create("People/PeopleStore")
  * @category schemas
  */
 export const AddWrite = S.TaggedUnion({
-  added: { person: Person },
-  alreadyMember: { existing: S.Option(Person) }
+  Added: { person: Person },
+  AlreadyMember: { existing: S.Option(Person) }
 }).pipe($I.annoteSchema("AddWrite", { description: "What an add wrote: the person, or that they were already there" }))
 
 /**
@@ -34,18 +34,18 @@ export type AddWrite = typeof AddWrite.Type
 /** Each case of `AddWrite`, and its encoded value written out. */
 export declare namespace AddWrite {
   /** The person was added. */
-  export type added = Extract<AddWrite, { readonly _tag: "added" }>
+  export type added = Extract<AddWrite, { readonly _tag: "Added" }>
   export namespace added {
     export interface Encoded {
-      readonly _tag: "added"
+      readonly _tag: "Added"
       readonly person: Person.Encoded
     }
   }
   /** The account was already a member. */
-  export type alreadyMember = Extract<AddWrite, { readonly _tag: "alreadyMember" }>
+  export type alreadyMember = Extract<AddWrite, { readonly _tag: "AlreadyMember" }>
   export namespace alreadyMember {
     export interface Encoded {
-      readonly _tag: "alreadyMember"
+      readonly _tag: "AlreadyMember"
       readonly existing: O.Option<Person.Encoded>
     }
   }

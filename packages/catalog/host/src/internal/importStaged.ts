@@ -39,7 +39,7 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
         const rows = A.flatMap(chunks, (chunk) => chunk.rowsJson)
         return StagedTable.make({ ...head, rows })
       },
-      storageRefused({ step: "Imports.table", during: "read" })
+      storageRefused({ step: "Imports.table", during: "Read" })
     )
   )
 
@@ -54,7 +54,7 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
         const rows = yield* findDecisions(Scope.make({ org: organizationId, id: importId }))
         return StoredDecisions.fromRows({ rows, saves: O.map(A.head(saves), (row) => row.saves) })
       },
-      storageRefused({ step: "Imports.decisions", during: "read" })
+      storageRefused({ step: "Imports.decisions", during: "Read" })
     )
   )
 

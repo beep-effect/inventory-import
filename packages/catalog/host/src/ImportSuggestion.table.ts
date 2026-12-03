@@ -46,8 +46,8 @@ export const importSuggestion = sqliteTable(
     }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     unique().on(t.organizationId, t.importId, t.rowId, t.field),
-    check("importSuggestion_kind_known", sql`${t.kind} IN ('name', 'category', 'column')`),
-    check("importSuggestion_madeBy_known", sql`${t.madeBy} IN ('model', 'rule')`),
-    check("importSuggestion_confidence_known", sql`${t.confidence} IN ('medium', 'low')`)
+    check("importSuggestion_kind_known", sql`${t.kind} IN ('Name', 'Category', 'Column')`),
+    check("importSuggestion_madeBy_known", sql`${t.madeBy} IN ('Model', 'Rule')`),
+    check("importSuggestion_confidence_known", sql`${t.confidence} IN ('Medium', 'Low')`)
   ]
 )

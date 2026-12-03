@@ -71,6 +71,7 @@ export const upload = Effect.fn("upload")(function* (input: {
 }): Effect.fn.Return<
   ImportView,
   | Effect.Error<ReturnType<typeof beginUpload>>
+  // literal-case: HttpApi endpoint names.
   | Effect.Error<ReturnType<Client["imports"]["putChunk" | "finishUpload"]>>
   | FileProblem
 > {

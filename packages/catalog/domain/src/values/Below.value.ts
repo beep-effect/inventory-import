@@ -5,8 +5,10 @@
  * @packageDocumentation
  */
 
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -26,7 +28,61 @@ export const MOST_BELOW = 1_000_000
  * @category constants
  * @since 0.0.0
  */
-export const CUT = "cut"
+export const CUT = "Cut"
+
+// literal-case: Earlier row snapshots and undo events use the lowercase sentinel.
+const CutText = S.Literals([CUT, "cut"])
+
+/**
+ * Whether the row's retained history was let go, including rows written before the sentinel changed.
+ *
+ * @category predicates
+ */
+export const isCut = S.is(CutText)
+
+const earlierCut = "cut"
+
+const canonicalHistory = (text: string): string => {
+  if (!Str.endsWith(earlierCut)(text)) return text
+  const cutAt = text.length - CUT.length
+  const header = /-?[0-9]+:-?[0-9]+:([0-9]+):([0-9]+):([0-9]+):([0-9]+):/y
+  let at = 0
+  while (at < cutAt) {
+    header.lastIndex = at
+    const parts = O.fromNullOr(header.exec(text))
+    if (O.isNone(parts)) return text
+    const [, by, step, label, flags] = parts.value
+    const next = header.lastIndex + Number(by) + Number(step) + Number(label) + Number(flags)
+    if (!Number.isSafeInteger(next) || next > cutAt) return text
+    at = next
+  }
+  return at === cutAt ? Str.slice(0, cutAt)(text) + CUT : text
+}
+
+/**
+ * History text as read from a row, an undo, or an earlier snapshot.
+ *
+ * **Details**
+ *
+ * A length-prefixed frame is copied byte for byte. Only a lowercase terminal sentinel after all complete frames
+ * is rewritten, so the lock compares the same text if the two sides were written with different sentinel spellings.
+ *
+ * @category models
+ */
+export const SealedHistoryText = S.String.pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform(canonicalHistory),
+    encode: SchemaGetter.transform(canonicalHistory)
+  }),
+  S.annotate({
+    identifier: "SealedHistoryText",
+    description: "History text as read from a row, an undo, or an earlier snapshot."
+  })
+)
+export type SealedHistoryText = typeof SealedHistoryText.Type
+export declare namespace SealedHistoryText {
+  export type Encoded = string
+}
 
 /**
  * **Details**
@@ -37,7 +93,7 @@ export const CUT = "cut"
  * @category models
  * @since 0.0.0
  */
-export const Below = S.String.check(S.isMaxLength(MOST_BELOW)).annotate({
+export const Below = SealedHistoryText.check(S.isMaxLength(MOST_BELOW)).annotate({
   description: "A sealed history as a command brings it: at most MOST_BELOW characters"
 })
 export type Below = typeof Below.Type
@@ -52,13 +108,13 @@ export declare namespace Below {
  * @category models
  * @since 0.0.0
  */
-export const BelowKind = LiteralKit(["nothing", "cut", "sealed"]).annotate({
+export const BelowKind = LiteralKit(["Nothing", "Cut", "Sealed"]).annotate({
   identifier: "BelowKind",
   description: "What a row keeps below its decisions: nothing, a history let go, or a sealed history"
 })
 export type BelowKind = typeof BelowKind.Type
 export declare namespace BelowKind {
-  export type Encoded = "nothing" | "cut" | "sealed"
+  export type Encoded = "Nothing" | "Cut" | "Sealed"
 }
 
 /**
@@ -68,14 +124,14 @@ export declare namespace BelowKind {
  * @since 0.0.0
  */
 export class NothingBelow extends S.Opaque<NothingBelow, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("nothing") }).annotate({
+  S.Struct({ kind: S.tag("Nothing") }).annotate({
     identifier: "NothingBelow",
     description: "Nothing below a row's decisions"
   })
 ) {}
 export declare namespace NothingBelow {
   export interface Encoded {
-    readonly kind: "nothing"
+    readonly kind: "Nothing"
   }
 }
 
@@ -86,14 +142,14 @@ export declare namespace NothingBelow {
  * @since 0.0.0
  */
 export class CutBelow extends S.Opaque<CutBelow, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("cut") }).annotate({
+  S.Struct({ kind: S.tag("Cut") }).annotate({
     identifier: "CutBelow",
     description: "A history below a row that was let go"
   })
 ) {}
 export declare namespace CutBelow {
   export interface Encoded {
-    readonly kind: "cut"
+    readonly kind: "Cut"
   }
 }
 
@@ -105,7 +161,7 @@ export declare namespace CutBelow {
  */
 export class SealedBelow extends S.Opaque<SealedBelow, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("sealed"),
+    kind: S.tag("Sealed"),
     seal: S.String.check(S.isPattern(/^-?[0-9]/, { expected: "a seal, which starts with a number" })).pipe(
       S.annotateKey({ description: "The sealed history, as `seal` wrote it" })
     )
@@ -113,7 +169,7 @@ export class SealedBelow extends S.Opaque<SealedBelow, { readonly brand: unique 
 ) {}
 export declare namespace SealedBelow {
   export interface Encoded {
-    readonly kind: "sealed"
+    readonly kind: "Sealed"
     readonly seal: string
   }
 }
@@ -133,13 +189,8 @@ export declare namespace BelowState {
 }
 
 /**
- * A row's `below` text read as what it keeps, and written back as the same text: `""` is nothing, `CUT` a history
- * let go, any text that starts with a number a seal. Any other text is refused.
- *
- * **Details**
- *
- * The stored and sent `below` keeps its text: the model's lock reads `below` and `CUT` as written (step 9 of
- * schema-and-unions moves those bodies to this union).
+ * A row's `below` text read as what it keeps. An empty string is nothing, either sentinel is history let go,
+ * and a text that starts with a number is a seal. Encoding uses `CUT` for history let go.
  *
  * @category models
  * @since 0.0.0
@@ -147,19 +198,19 @@ export declare namespace BelowState {
 export const BelowStateFromText = S.Union([
   S.Literal("").pipe(
     S.decodeTo(NothingBelow, {
-      decode: SchemaGetter.transform(() => ({ kind: "nothing" as const })),
+      decode: SchemaGetter.transform(() => ({ kind: "Nothing" as const })),
       encode: SchemaGetter.transform((): "" => "")
     })
   ),
-  S.Literal(CUT).pipe(
+  CutText.pipe(
     S.decodeTo(CutBelow, {
-      decode: SchemaGetter.transform(() => ({ kind: "cut" as const })),
+      decode: SchemaGetter.transform(() => ({ kind: "Cut" as const })),
       encode: SchemaGetter.transform((): typeof CUT => CUT)
     })
   ),
-  S.String.check(S.isPattern(/^-?[0-9]/, { expected: "a seal, which starts with a number" })).pipe(
+  SealedHistoryText.check(S.isPattern(/^-?[0-9]/, { expected: "a seal, which starts with a number" })).pipe(
     S.decodeTo(SealedBelow, {
-      decode: SchemaGetter.transform((seal: string) => ({ kind: "sealed" as const, seal })),
+      decode: SchemaGetter.transform((seal: string) => ({ kind: "Sealed" as const, seal })),
       encode: SchemaGetter.transform(({ seal }: SealedBelow.Encoded) => seal)
     })
   )

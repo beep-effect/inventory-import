@@ -38,7 +38,7 @@ it.effect(
     const view = viewAt({ revision: 1 })
     const table = StagedTable.make({
       ...emptyTable,
-      notes: [{ kind: "blankRows", level: "warning", message: "Check the skipped rows.", rows: [] }]
+      notes: [{ kind: "BlankRows", level: "Warning", message: "Check the skipped rows.", rows: [] }]
     })
     const registry = yield* registryOnTestClock({
       ...registryStart,

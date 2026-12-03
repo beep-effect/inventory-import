@@ -17,7 +17,7 @@ const $I = $ReviewId.create("ReviewRegion")
  * How a group of fixes is named in its heading and on its button: by the one value its rows end in, by the caller's
  * label for the change, or, when its rows end in different values and no label was given, by no value at all.
  */
-export const GroupHeadingKind = LiteralKit(["value", "labelled", "mixed"]).pipe(
+export const GroupHeadingKind = LiteralKit(["Value", "Labelled", "Mixed"]).pipe(
   $I.annoteSchema("GroupHeadingKind", {
     description:
       "A group named by its one value, by the caller's label, or by none when its rows end in different values"
@@ -28,21 +28,21 @@ export const GroupHeadingKind = LiteralKit(["value", "labelled", "mixed"]).pipe(
 export type GroupHeadingKind = typeof GroupHeadingKind.Type
 /** The encoded value of `GroupHeadingKind`, written out. */
 export declare namespace GroupHeadingKind {
-  export type Encoded = "value" | "labelled" | "mixed"
+  export type Encoded = "Value" | "Labelled" | "Mixed"
 }
 
 /**
- * How a group of fixes is named in its heading and on its button. `value`: by the one value its rows end in (the
- * group's `to`). `labelled`: by the fix's `label`, when its rows end in different values. `mixed`: its rows end in
+ * How a group of fixes is named in its heading and on its button. `Value`: by the one value its rows end in (the
+ * group's `to`). `Labelled`: by the fix's `label`, when its rows end in different values. `Mixed`: its rows end in
  * different values and the caller gave no label, so the heading and its button name no value at all ("Accept for the
  * 2 ticked"), and each row shows its own old and new value. Branch with `GroupHeading.match`.
  */
 export const GroupHeading = GroupHeadingKind.toTaggedUnion("kind")({
-  value: {},
-  labelled: {
+  Value: {},
+  Labelled: {
     label: S.String.pipe(S.annotateKey({ description: "The fix's `label`: what the change is called" }))
   },
-  mixed: {}
+  Mixed: {}
 }).pipe($I.annoteSchema("GroupHeading", { description: "How a group of fixes is named in its heading" }))
 
 /** The decoded value of `GroupHeading`. */
@@ -50,26 +50,26 @@ export type GroupHeading = typeof GroupHeading.Type
 /** Each case of `GroupHeading`, and `GroupHeading` as it is encoded. */
 export declare namespace GroupHeading {
   /** Named by its one value. */
-  export type Value = Extract<GroupHeading, { readonly kind: "value" }>
+  export type Value = Extract<GroupHeading, { readonly kind: "Value" }>
   /** Named by the caller's label. */
-  export type Labelled = Extract<GroupHeading, { readonly kind: "labelled" }>
+  export type Labelled = Extract<GroupHeading, { readonly kind: "Labelled" }>
   /** Named by no value. */
-  export type Mixed = Extract<GroupHeading, { readonly kind: "mixed" }>
+  export type Mixed = Extract<GroupHeading, { readonly kind: "Mixed" }>
   export type Encoded = Value.Encoded | Labelled.Encoded | Mixed.Encoded
   export namespace Value {
     export interface Encoded {
-      readonly kind: "value"
+      readonly kind: "Value"
     }
   }
   export namespace Labelled {
     export interface Encoded {
-      readonly kind: "labelled"
+      readonly kind: "Labelled"
       readonly label: string
     }
   }
   export namespace Mixed {
     export interface Encoded {
-      readonly kind: "mixed"
+      readonly kind: "Mixed"
     }
   }
 }

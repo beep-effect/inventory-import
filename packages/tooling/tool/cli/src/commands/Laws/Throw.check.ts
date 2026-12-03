@@ -162,8 +162,8 @@ export const throwStatements = statementLawOf<ThrowFinding, ThrowForm>({
   // The helper is a test double's: a test names it, and any other file is refused.
   found: ({ file, statement: { form, inExample, line } }): ReadonlyArray<ThrowFinding> =>
     ThrowForm.match(form, {
-      throw: () => A.of(ThrowFinding.cases.At.make({ place: `${file}:${line}`, inExample })),
-      helper: () => (isTestFile(file) ? A.empty() : A.of(ThrowFinding.cases.Helper.make({ place: `${file}:${line}` })))
+      Throw: () => A.of(ThrowFinding.cases.At.make({ place: `${file}:${line}`, inExample })),
+      Helper: () => (isTestFile(file) ? A.empty() : A.of(ThrowFinding.cases.Helper.make({ place: `${file}:${line}` })))
     }),
   make: {
     clean: () => ThrowFinding.cases.Clean.make({}),

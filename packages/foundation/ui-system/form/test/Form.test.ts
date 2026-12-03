@@ -122,6 +122,8 @@ const forms = makeForms({
   issues: (error) => (S.is(BadRequest)(error) ? O.some(error.issues) : O.none())
 })
 
+const supplierStandingWords = { Active: "active", Inactive: "inactive", Closed: "Closed" } as const
+
 const supplierForm = forms.make({
   schema: SupplierForm,
   across: supplierAcross,
@@ -148,7 +150,7 @@ const supplierForm = forms.make({
             : values.name === "Down"
               ? Effect.fail(Down.make({ reference: downReference }))
               : Effect.succeed(
-                  `${supplier.name}: ${supplier.leadDays} days, ${supplier.standing}, at revision ${supplier.revision}`
+                  `${supplier.name}: ${supplier.leadDays} days, ${supplierStandingWords[supplier.standing]}, at revision ${supplier.revision}`
                 )
   ),
   refused: { NameTaken: (error) => [{ path: "name", message: `${error.taken} is another supplier's name.` }] }
@@ -207,12 +209,12 @@ describe("what was typed, read", () => {
   })
 
   it("reads boxes with nothing wrong into the record that is sent", () => {
-    assertSuccess(supplierForm.read(good), Supplier.cases.active.make(supplierDetails))
+    assertSuccess(supplierForm.read(good), Supplier.cases.Active.make(supplierDetails))
     assertSuccess(
       supplierForm.read(supplierForm.blank({ ...base, active: false, closedOn: "2026-03-04" })),
-      Supplier.cases.closed.make({
+      Supplier.cases.Closed.make({
         ...supplierDetails,
-        closedOn: Supplier.cases.closed.fields.closedOn.make(O.some(DateTime.makeUnsafe("2026-03-04")))
+        closedOn: Supplier.cases.Closed.fields.closedOn.make(O.some(DateTime.makeUnsafe("2026-03-04")))
       })
     )
   })
@@ -223,7 +225,7 @@ describe("the definition as a Standard Schema", () => {
 
   it("gives the record when nothing is wrong", () => {
     expect(validate(good)).toEqual({
-      value: Supplier.cases.active.make(supplierDetails)
+      value: Supplier.cases.Active.make(supplierDetails)
     })
   })
 
@@ -250,9 +252,9 @@ describe("the definition as a Standard Schema", () => {
 
   it("uses underlying types at the paths of wrong fields and unmatched choices", () => {
     const name = S.String.annotate({ identifier: "@inventory/form/Name" })
-    const standing = S.Literals(["open", "closed"]).annotate({ identifier: "@inventory/form/Standing" })
+    const standing = S.Literals(["Open", "Closed"]).annotate({ identifier: "@inventory/form/Standing" })
     const readStanding = S.decodeUnknownResult(standing.annotate(emptySupplierName))
-    const tag = S.Literal("open").annotate({ identifier: "@inventory/form/Tag" })
+    const tag = S.Literal("Open").annotate({ identifier: "@inventory/form/Tag" })
     const validateFields = forms.make({
       schema: S.Struct({
         name,
@@ -286,7 +288,7 @@ describe("the definition as a Standard Schema", () => {
         standing: "x",
         choice: true,
         nested: { standing: "x" },
-        list: ["open", "x"],
+        list: ["Open", "x"],
         record: true,
         tuple: true,
         lazy: true,
@@ -300,13 +302,13 @@ describe("the definition as a Standard Schema", () => {
       issues: [
         { path: ["name"], message: "Expected string" },
         { path: ["count"], message: "Expected number" },
-        { path: ["tag"], message: 'Expected "open"' },
-        { path: ["standing"], message: 'Expected "open" | "closed"' },
+        { path: ["tag"], message: 'Expected "Open"' },
+        { path: ["standing"], message: 'Expected "Open" | "Closed"' },
         { path: ["choice"], message: "Expected string | number" },
-        { path: ["nested", "standing"], message: 'Expected "open" | "closed"' },
-        { path: ["list", 1], message: 'Expected "open" | "closed"' },
-        { path: ["record"], message: 'Expected { readonly "tag": "open", ... } | number' },
-        { path: ["tuple"], message: 'Expected readonly [ "open", ... ] | number' },
+        { path: ["nested", "standing"], message: 'Expected "Open" | "Closed"' },
+        { path: ["list", 1], message: 'Expected "Open" | "Closed"' },
+        { path: ["record"], message: 'Expected { readonly "tag": "Open", ... } | number' },
+        { path: ["tuple"], message: 'Expected readonly [ "Open", ... ] | number' },
         { path: ["lazy"], message: "Expected string" },
         { path: ["plain"], message: "Expected string" },
         { path: ["explained"], message: emptySupplierName.message },
@@ -451,10 +453,10 @@ describe("TanStack Form with the definition as its validator", () => {
       yield* Effect.promise(() => form.handleSubmit())
       expect(form.state.isSubmitSuccessful).toBe(true)
       expect(submit).toHaveBeenCalledExactlyOnceWith(
-        Supplier.cases.closed.make({
+        Supplier.cases.Closed.make({
           ...supplierDetails,
           country: "CA",
-          closedOn: Supplier.cases.closed.fields.closedOn.make(O.some(DateTime.makeUnsafe(date)))
+          closedOn: Supplier.cases.Closed.fields.closedOn.make(O.some(DateTime.makeUnsafe(date)))
         }),
         { values }
       )
@@ -1018,12 +1020,12 @@ describe("form schemas", () => {
   })
 
   it.prop("generates a closure date exactly when the supplier is closed", [Supplier], ([supplier]) => {
-    expect(O.isSome(supplier.closedOn)).toBe(supplier.standing === "closed")
+    expect(O.isSome(supplier.closedOn)).toBe(supplier.standing === "Closed")
   })
 
   it.effect.prop(
     "encodes generated closed suppliers with a date-only draft",
-    [Supplier.cases.closed],
+    [Supplier.cases.Closed],
     Effect.fnUntraced(function* ([supplier]): Effect.fn.Return<void, S.SchemaError> {
       const draft = yield* S.encodeEffect(SupplierForm)(supplier)
       expect(draft.closedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -1062,20 +1064,20 @@ describe("form schemas", () => {
   })
 
   it("rejects contradictory standing and date pairs", () => {
-    const closed = { ...supplierDetails, standing: "closed", closedOn: O.none() } as const
+    const closed = { ...supplierDetails, standing: "Closed", closedOn: O.none() } as const
     const date = O.some(DateTime.makeUnsafe("2026-03-04"))
     assertNone(S.decodeOption(Supplier)(closed))
-    assertNone(Supplier.cases.closed.fields.closedOn.makeOption(closed.closedOn))
-    assertNone(S.decodeUnknownOption(Supplier.cases.active)({ ...supplierDetails, standing: "active" }))
-    assertNone(S.decodeUnknownOption(Supplier.cases.inactive)({ ...supplierDetails, standing: "inactive" }))
-    assertNone(S.decodeOption(Supplier.cases.active)({ ...supplierDetails, standing: "active", closedOn: date }))
-    assertNone(S.decodeOption(Supplier.cases.inactive)({ ...supplierDetails, standing: "inactive", closedOn: date }))
-    expect(Supplier.cases.active.make(supplierDetails).closedOn).toEqual(O.none())
-    expect(Supplier.cases.inactive.make(supplierDetails).closedOn).toEqual(O.none())
+    assertNone(Supplier.cases.Closed.fields.closedOn.makeOption(closed.closedOn))
+    assertNone(S.decodeUnknownOption(Supplier.cases.Active)({ ...supplierDetails, standing: "Active" }))
+    assertNone(S.decodeUnknownOption(Supplier.cases.Inactive)({ ...supplierDetails, standing: "Inactive" }))
+    assertNone(S.decodeOption(Supplier.cases.Active)({ ...supplierDetails, standing: "Active", closedOn: date }))
+    assertNone(S.decodeOption(Supplier.cases.Inactive)({ ...supplierDetails, standing: "Inactive", closedOn: date }))
+    expect(Supplier.cases.Active.make(supplierDetails).closedOn).toEqual(O.none())
+    expect(Supplier.cases.Inactive.make(supplierDetails).closedOn).toEqual(O.none())
   })
 
   it("rejects negative lead time in a supplier payload", () => {
-    assertNone(S.decodeOption(Supplier)({ ...supplierDetails, standing: "active", leadDays: -1, closedOn: O.none() }))
+    assertNone(S.decodeOption(Supplier)({ ...supplierDetails, standing: "Active", leadDays: -1, closedOn: O.none() }))
   })
 
   it.effect("round-trips whole lead days through the text field", () =>
@@ -1090,11 +1092,11 @@ describe("form schemas", () => {
     "encodes each supplier standing as a complete draft and preserves the closure date",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const asserts = new TestSchema.Asserts(SupplierForm)
-      const active = Supplier.cases.active.make(supplierDetails)
-      const inactive = Supplier.cases.inactive.make(supplierDetails)
-      const closed = Supplier.cases.closed.make({
+      const active = Supplier.cases.Active.make(supplierDetails)
+      const inactive = Supplier.cases.Inactive.make(supplierDetails)
+      const closed = Supplier.cases.Closed.make({
         ...supplierDetails,
-        closedOn: Supplier.cases.closed.fields.closedOn.make(O.some(DateTime.makeUnsafe("2026-03-04")))
+        closedOn: Supplier.cases.Closed.fields.closedOn.make(O.some(DateTime.makeUnsafe("2026-03-04")))
       })
       const closedDraft = { ...base, active: false, closedOn: "2026-03-04" }
       yield* asserts.encoding().succeedEffect(active, { ...base, active: true, closedOn: "" })

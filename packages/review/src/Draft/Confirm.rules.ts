@@ -56,7 +56,7 @@ export function primary(input: {
 }): Primary {
   const words = input.words
   return O.match(
-    A.findFirst(input.columns, (column) => O.exists(column.match, ColumnMatch.guards.unmatched)),
+    A.findFirst(input.columns, (column) => O.exists(column.match, ColumnMatch.guards.Unmatched)),
     {
       onSome: (unmatched) => Primary.Blocked({ label: `Match ${unmatched.label} to import`, columnId: unmatched.id }),
       onNone: () => {
@@ -126,7 +126,7 @@ export function result(input: {
   const ready: Array<ReadyRow> = []
   const held: Array<HeldRow> = []
   for (const view of input.views) {
-    if (RowView.guards.ready(view)) {
+    if (RowView.guards.Ready(view)) {
       const changes = A.getSomes(A.map(R.toEntries(view.marks), ([column, mark]) => changeFromMark(column, mark)))
       ready.push(
         ReadyRow.make({
@@ -134,7 +134,7 @@ export function result(input: {
           line: view.row.line,
           cells: view.written,
           changes,
-          kept: O.contains(view.decided, "kept")
+          kept: O.contains(view.decided, "Kept")
         })
       )
     } else {
@@ -144,7 +144,7 @@ export function result(input: {
           id: view.row.id,
           line: view.row.line,
           reason,
-          decidedBy: RowView.guards.out(view) ? "person" : RowView.guards.stored(view) ? "stored" : "nobody"
+          decidedBy: RowView.guards.Out(view) ? "Person" : RowView.guards.Stored(view) ? "Stored" : "Nobody"
         })
       )
     }

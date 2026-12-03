@@ -40,6 +40,7 @@ export const patchesFolder = "packages/patches"
  */
 export const notYetReported = "not yet reported"
 
+// literal-case: the header keys people write in a patch file
 const HeaderField = LiteralKit(["Package", "Applies-to", "Upstream", "Why", "Remove-when", "Test"]).pipe(
   $I.annoteSchema("HeaderField", { description: "One recognized field of a patch header" })
 )

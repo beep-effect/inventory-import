@@ -92,6 +92,7 @@ const Release = S.String.check(
  */
 export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbol }>($I`RobotLock`)(
   {
+    // literal-case: the tool name identified in the reasoner's pin file
     tool: S.tag("ROBOT").pipe(S.annotateKey({ description: "The tool the pin is of" })),
     release: Release.pipe(S.annotateKey({ description: "The release, as its tag is written" })),
     file: S.String.check(S.isPattern(/^[A-Za-z0-9._-]{1,64}$/)).pipe(
@@ -118,6 +119,7 @@ export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbo
 /** `RobotLock` on the wire. */
 export declare namespace RobotLock {
   export interface Encoded {
+    // literal-case: the tool name identified in the reasoner's pin file
     readonly tool: "ROBOT"
     readonly release: string
     readonly file: string
@@ -399,14 +401,14 @@ export declare namespace CacheFolderUnset {
 }
 
 /** The step of a run that writes a file before ROBOT is started. */
-export const WorkStep = LiteralKit(["make the work folder", "write the document"]).pipe(
+export const WorkStep = LiteralKit(["MakeWorkFolder", "WriteDocument"]).pipe(
   $I.annoteSchema("WorkStep", { description: "A step of a run that writes to the temporary folder" })
 )
 /** Runtime type of {@link WorkStep}. */
 export type WorkStep = typeof WorkStep.Type
 /** `WorkStep` on the wire. */
 export declare namespace WorkStep {
-  export type Encoded = "make the work folder" | "write the document"
+  export type Encoded = "MakeWorkFolder" | "WriteDocument"
 }
 
 /**
@@ -437,14 +439,14 @@ export declare namespace WorkFileNotWritten {
 }
 
 /** A read of the machine's own files that gate 9 makes before ROBOT runs. */
-export const MachineRead = LiteralKit(["read the jar", "list the Java installations", "read the profile report"]).pipe(
+export const MachineRead = LiteralKit(["ReadJar", "ListJavaInstallations", "ReadProfileReport"]).pipe(
   $I.annoteSchema("MachineRead", { description: "A read of the machine's files the gate makes" })
 )
 /** Runtime type of {@link MachineRead}. */
 export type MachineRead = typeof MachineRead.Type
 /** `MachineRead` on the wire. */
 export declare namespace MachineRead {
-  export type Encoded = "read the jar" | "list the Java installations" | "read the profile report"
+  export type Encoded = "ReadJar" | "ListJavaInstallations" | "ReadProfileReport"
 }
 
 /**
@@ -475,6 +477,7 @@ export declare namespace MachineNotRead {
 }
 
 /** The two commands gate 9 runs in order. */
+// literal-case: ROBOT subcommands passed as command-line arguments
 export const RobotCommand = LiteralKit(["validate-profile", "reason"]).pipe(
   $I.annoteSchema("RobotCommand", { description: "The profile validation or reasoning command" })
 )
@@ -482,6 +485,7 @@ export const RobotCommand = LiteralKit(["validate-profile", "reason"]).pipe(
 export type RobotCommand = typeof RobotCommand.Type
 /** `RobotCommand` on the wire. */
 export declare namespace RobotCommand {
+  // literal-case: ROBOT subcommands passed as command-line arguments
   export type Encoded = "validate-profile" | "reason"
 }
 
@@ -528,25 +532,25 @@ export interface MachineShape {
 export class Machine extends Context.Service<Machine, MachineShape>()($I`Machine`) {}
 
 /** What a reasoner run must come to. */
-export const Verdict = LiteralKit(["consistent", "inconsistent"]).pipe(
+export const Verdict = LiteralKit(["Consistent", "Inconsistent"]).pipe(
   $I.annoteSchema("Verdict", { description: "What the reasoner must find: consistent, or inconsistent" })
 )
 /** Runtime type of {@link Verdict}. */
 export type Verdict = typeof Verdict.Type
 /** `Verdict` on the wire. */
 export declare namespace Verdict {
-  export type Encoded = "consistent" | "inconsistent"
+  export type Encoded = "Consistent" | "Inconsistent"
 }
 
 /** What the reasoner came to: the files consistent, an inconsistency reported, or a stop for another reason. */
-export const ReasonOutcome = LiteralKit(["consistent", "inconsistent", "stopped"]).pipe(
+export const ReasonOutcome = LiteralKit(["Consistent", "Inconsistent", "Stopped"]).pipe(
   $I.annoteSchema("ReasonOutcome", { description: "What one run of the reasoner came to" })
 )
 /** Runtime type of {@link ReasonOutcome}. */
 export type ReasonOutcome = typeof ReasonOutcome.Type
 /** `ReasonOutcome` on the wire. */
 export declare namespace ReasonOutcome {
-  export type Encoded = "consistent" | "inconsistent" | "stopped"
+  export type Encoded = "Consistent" | "Inconsistent" | "Stopped"
 }
 
 /**
@@ -560,11 +564,11 @@ export const ReasonOutcomeFromResult = RobotResult.pipe(
       RobotResult.match({
         Exited: ({ code, output }) =>
           code === 0
-            ? ReasonOutcome.Enum.consistent
+            ? ReasonOutcome.Enum.Consistent
             : Str.includes("The ontology is inconsistent")(output)
-              ? ReasonOutcome.Enum.inconsistent
-              : ReasonOutcome.Enum.stopped,
-        Stopped: () => ReasonOutcome.Enum.stopped
+              ? ReasonOutcome.Enum.Inconsistent
+              : ReasonOutcome.Enum.Stopped,
+        Stopped: () => ReasonOutcome.Enum.Stopped
       })
     ),
     encode: SchemaGetter.forbidden(() => "an outcome is not written back as the reasoner's output")
@@ -636,97 +640,97 @@ export const runs: ReadonlyArray<Run> = [
     name: "the thread's graph",
     ban: "ban 1, the near miss: the same person is a member of two tenants",
     files: thread,
-    must: "consistent"
+    must: "Consistent"
   }),
   Run.make({
     name: "fixtures/reason/entry-names-member.ttl",
     ban: "ban 2, the near miss: an audit entry names a member of the person, in the tenant",
     files: [...thread, entryNamesMember],
-    must: "consistent"
+    must: "Consistent"
   }),
   Run.make({
     name: "fixtures/reason/person-is-tenant.ttl",
     ban: "ban 1, refused: a person is a tenant",
     files: [...thread, personIsTenant],
-    must: "inconsistent"
+    must: "Inconsistent"
   }),
   Run.make({
     name: "fixtures/reason/entry-is-person.ttl",
     ban: "ban 2, refused: an audit entry is the person it is about",
     files: [...thread, entryIsPerson],
-    must: "inconsistent"
+    must: "Inconsistent"
   }),
   Run.make({
     name: "fixtures/reason/entry-is-tenant.ttl",
     ban: "ban 2, refused: an audit entry is the organization it is about",
     files: [...thread, entryIsTenant],
-    must: "inconsistent"
+    must: "Inconsistent"
   }),
   Run.make({
     name: `${packetFolder}bare-type.fixture.ttl`,
     ban: "slice 1, step 5's fixture: a node typed only a tenant",
     files: [ontology, bareTypeFixture],
-    must: "consistent"
+    must: "Consistent"
   }),
   Run.make({
     name: `${packetFolder}CQ-P01.fixture.ttl`,
     ban: "decision 34, the near miss: each tenant's record of an organization is of it, and is not it",
     files: [ontology, tradingFixture],
-    must: "consistent"
+    must: "Consistent"
   }),
   Run.make({
     name: `${packetFolder}CQ-P02.fixture.ttl`,
     ban: "slice 1, CQ-P02's fixture: records that state no trading role, and the open reading, which states no flag",
     files: [ontology, rolelessFixture],
-    must: "consistent"
+    must: "Consistent"
   }),
   Run.make({
     name: `${packetFolder}CQ-P09.fixture.ttl`,
     ban: "slice 1, CQ-P09's fixture: a record held by one tenant, one held by none and one held by two",
     files: [ontology, tenancyFixture],
-    must: "consistent"
+    must: "Consistent"
   }),
   Run.make({
     name: `${packetFolder}CQ-P04.fixture.ttl`,
     ban: "slice 1, CQ-P04's fixture: a tenant's decisions on its records, each at its date-time",
     files: [ontology, identityFixture],
-    must: "consistent"
+    must: "Consistent"
   }),
   Run.make({
     name: `${packetFolder}CQ-P05.fixture.ttl`,
     ban: "slice 1, CQ-P05's fixture beside CQ-P04's: two records stated the same, the way identity is never stated",
     files: [ontology, identityFixture, samenessFixture],
-    must: "consistent"
+    must: "Consistent"
   }),
   Run.make({
     name: `${packetFolder}model-call.ttl`,
     ban: "slice 1, model-call.ttl: one model call of each purpose",
     files: [ontology, modelCallFixture],
-    must: "consistent"
+    must: "Consistent"
   }),
   Run.make({
     name: `${packetFolder}CQ-P07.fixture.ttl`,
     ban: "slice 1, CQ-P07's fixture: a tenant with an active admin, one whose only admin is revoked, one with no members",
     files: [ontology, stewardshipFixture],
-    must: "consistent"
+    must: "Consistent"
   }),
   Run.make({
     name: `${packetFolder}CQ-P03.fixture.ttl`,
     ban: "slice 1, CQ-P03's fixture: contacts at two accounts, each for its purpose",
     files: [ontology, contactsFixture],
-    must: "consistent"
+    must: "Consistent"
   }),
   Run.make({
     name: `${packetFolder}sutton-party.ttl`,
     ban: "slice 1, sutton-party.ttl: one record of each Sutton type the coverage table places",
     files: [ontology, suttonPartyFixture],
-    must: "consistent"
+    must: "Consistent"
   }),
   Run.make({
     name: "fixtures/reason/record-is-organization.ttl",
     ban: "decision 34, refused: a tenant's record of an organization is that organization",
     files: [ontology, tradingFixture, recordIsOrganization],
-    must: "inconsistent"
+    must: "Inconsistent"
   })
 ]
 
@@ -808,22 +812,22 @@ const reasonOne: {
     )
     const refuse = (reason: string) => RunRefused.make({ run: run.name, reason, output: reasoned.output })
     yield* Verdict.match(run.must, {
-      consistent: () =>
+      Consistent: () =>
         ReasonOutcome.match(outcome, {
-          consistent: () => Effect.void,
-          inconsistent: () => refuse("it must be consistent, and the reasoner reports an inconsistency"),
-          stopped: () => refuse("it must be consistent, and the reasoner stopped for another reason")
+          Consistent: () => Effect.void,
+          Inconsistent: () => refuse("it must be consistent, and the reasoner reports an inconsistency"),
+          Stopped: () => refuse("it must be consistent, and the reasoner stopped for another reason")
         }),
-      inconsistent: () =>
+      Inconsistent: () =>
         ReasonOutcome.match(outcome, {
-          consistent: () => refuse("the reasoner must report an inconsistency, and it found the files consistent"),
-          inconsistent: () => Effect.void,
-          stopped: () => refuse("the reasoner must report an inconsistency, and it stopped for another reason")
+          Consistent: () => refuse("the reasoner must report an inconsistency, and it found the files consistent"),
+          Inconsistent: () => Effect.void,
+          Stopped: () => refuse("the reasoner must report an inconsistency, and it stopped for another reason")
         })
     })
     return `${run.ban}: ${run.name} is ${Verdict.match(run.must, {
-      consistent: () => "in the DL profile and consistent",
-      inconsistent: () => "in the DL profile and reported inconsistent"
+      Consistent: () => "in the DL profile and consistent",
+      Inconsistent: () => "in the DL profile and reported inconsistent"
     })}`
   })
 )
@@ -864,6 +868,17 @@ export const reason = Effect.fn("ontology.reason")(function* (): Effect.fn.Retur
   ]
 })
 
+const machineReadWords = {
+  ReadJar: "read the jar",
+  ListJavaInstallations: "list the Java installations",
+  ReadProfileReport: "read the profile report"
+} satisfies Readonly<Record<MachineRead, string>>
+
+const workStepWords = {
+  MakeWorkFolder: "make the work folder",
+  WriteDocument: "write the document"
+} satisfies Readonly<Record<WorkStep, string>>
+
 /**
  * A refusal of gate 9 as a sentence for whoever ran it: what was looked for, what was found, and what to do.
  *
@@ -880,9 +895,9 @@ export const refusalSentence = Match.typeTags<ReasonRefusal, string>()({
   CacheFolderUnset: () =>
     "The reasoner's jar is kept under the cache folder, and neither XDG_CACHE_HOME nor HOME is set. Set one of them and run again.",
   MachineNotRead: (refusal) =>
-    `The reasoner did not start: the machine could not ${refusal.step}: ${Formatter.format(refusal.cause)}. Check that it may be read, then run again.`,
+    `The reasoner did not start: the machine could not ${machineReadWords[refusal.step]}: ${Formatter.format(refusal.cause)}. Check that it may be read, then run again.`,
   WorkFileNotWritten: (refusal) =>
-    `The reasoner was not started: its temporary files could not be written (${refusal.step}): ${Formatter.format(refusal.cause)}. Check that the temporary folder has room and may be written to, then run again.`,
+    `The reasoner was not started: its temporary files could not be written (${workStepWords[refusal.step]}): ${Formatter.format(refusal.cause)}. Check that the temporary folder has room and may be written to, then run again.`,
   SchemaError: (refusal) =>
     `robot.lock.json is not a pin, or the gate stopped for a reason of its own: ${String(refusal)}`
 })

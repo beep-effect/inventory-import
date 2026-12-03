@@ -137,6 +137,7 @@ export const releaseLineOf = (branch: string): O.Option<ReleaseLine> => S.decode
 export const pickedTitle = "Picked with changes"
 
 /** The commit kinds the notes name, in the order they are listed. */
+// literal-case: the Conventional Commits types, as commit subjects write them
 const CommitType = LiteralKit(["feat", "fix", "perf", "refactor", "docs", "test", "chore"]).pipe(
   $I.annoteSchema("CommitType", { description: "A conventional commit kind the release notes name" })
 )

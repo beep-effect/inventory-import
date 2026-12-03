@@ -50,7 +50,7 @@ const Database = D1Test.layer(
  * What a statement of a drawn batch does: a write that answers nothing, a write that answers the id it wrote, or a read
  * of how many of the batch's notes there are so far. Each answers through a result Schema of its own.
  */
-const Step = LiteralKit(["write", "returning", "count"]).pipe(
+const Step = LiteralKit(["Write", "Returning", "Count"]).pipe(
   $I.annoteSchema("Step", { description: "The kind of statement to run at one position in a drawn batch" })
 )
 type Step = typeof Step.Type
@@ -107,7 +107,7 @@ layer(Database, { buildPerTest: true })("D1 migrations and seeds", (it) => {
       )
       const error = yield* Layer.build(seed).pipe(Effect.scoped, Effect.flip)
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "execute", statement: 0 })
+      expect(error).toMatchObject({ stage: "Execute", statement: 0 })
       expect(error.cause).toHaveProperty(
         "message",
         expect.stringContaining("CHECK constraint failed: length(body) > 0")
@@ -180,7 +180,7 @@ layer(Database)("D1 run and batch", (it) => {
       const make = yield* insert
       const error = yield* Effect.flip(d1.run(make({ id: NoteId.make("over-limit"), body: Str.repeat(201)("x") })))
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "encode", statement: 0 })
+      expect(error).toMatchObject({ stage: "Encode", statement: 0 })
       const rows = yield* (yield* all)(undefined)
       expect(A.some(rows, (row) => row.id === "over-limit")).toBe(false)
     })
@@ -197,7 +197,7 @@ layer(Database)("D1 run and batch", (it) => {
       const make = yield* insert
       const error = yield* Effect.flip(d1.run(make({ id: NoteId.make("empty-body"), body: "" })))
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "execute", statement: 0 })
+      expect(error).toMatchObject({ stage: "Execute", statement: 0 })
       const rows = yield* (yield* all)(undefined)
       expect(A.some(rows, (row) => row.id === "empty-body")).toBe(false)
     })
@@ -280,7 +280,7 @@ layer(Database)("D1 run and batch", (it) => {
         ])
       )
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "decode", statement: 1 })
+      expect(error).toMatchObject({ stage: "Decode", statement: 1 })
       const rows = yield* (yield* all)(undefined)
       expect(rows).toContainEqual({ id: "batch-valid-result", body: "First", tag: "none" })
       expect(rows).toContainEqual({ id: "batch-invalid-result", body: "Second", tag: "none" })
@@ -298,7 +298,7 @@ layer(Database)("D1 run and batch", (it) => {
       const make = yield* insertReturning
       const error = yield* Effect.flip(d1.run(make({ id: NoteId.make("two"), body: "Second" })))
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "decode", statement: 0 })
+      expect(error).toMatchObject({ stage: "Decode", statement: 0 })
       const rows = yield* (yield* all)(undefined)
       expect(rows).toContainEqual({ id: "two", body: "Second", tag: "none" })
     })
@@ -319,7 +319,7 @@ layer(Database)("D1 run and batch", (it) => {
         d1.batch([make({ id: NoteId.make("three"), body: "Third" }), make({ id: NoteId.make("four"), body: "" })])
       )
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "execute", statement: 0 })
+      expect(error).toMatchObject({ stage: "Execute", statement: 0 })
       expect(SqlError.isSqlError(error.cause)).toBe(true)
       expect(error.cause).toHaveProperty(
         "reason.cause.message",
@@ -373,18 +373,18 @@ layer(Database)("D1 run and batch", (it) => {
       yield* Effect.gen(function* () {
         const queries = A.map(steps, (step: Step, index) =>
           Step.match(step, {
-            write: () => write(NoteKey.make({ id: idOf(index) })),
-            returning: () => returning(NoteKey.make({ id: idOf(index) })),
-            count: () => count(undefined)
+            Write: () => write(NoteKey.make({ id: idOf(index) })),
+            Returning: () => returning(NoteKey.make({ id: idOf(index) })),
+            Count: () => count(undefined)
           })
         )
         const answers = yield* d1.batch(queries)
         // What each statement answers, from the steps alone: a count sees the writes before it in the batch.
         const expected = A.map(steps, (step: Step, index) =>
           Step.match(step, {
-            write: () => [],
-            returning: () => [{ id: idOf(index) }],
-            count: () => [{ notes: A.countBy(A.take(steps, index), P.not(Step.is.count)) }]
+            Write: () => [],
+            Returning: () => [{ id: idOf(index) }],
+            Count: () => [{ notes: A.countBy(A.take(steps, index), P.not(Step.is.Count)) }]
           })
         )
         expect(answers).toEqual(expected)
@@ -395,7 +395,7 @@ layer(Database)("D1 run and batch", (it) => {
         })
         const stored = yield* read(undefined)
         const expectedIds = A.filterMap(steps, (step, index) =>
-          Step.is.count(step) ? Result.failVoid : Result.succeed(idOf(index))
+          Step.is.Count(step) ? Result.failVoid : Result.succeed(idOf(index))
         )
         expect(A.map(stored, ({ id }) => id)).toEqual(expectedIds)
       }).pipe(Effect.ensuring(Effect.orDie(reset)))
@@ -419,7 +419,7 @@ layer(Database)("D1 run and batch", (it) => {
         ])
       )
       expect(S.is(D1Error)(error)).toBe(true)
-      expect(error).toMatchObject({ stage: "encode", statement: 1 })
+      expect(error).toMatchObject({ stage: "Encode", statement: 1 })
       const after = yield* (yield* all)(undefined)
       expect(A.some(after, (row) => row.id === "five")).toBe(false)
     })

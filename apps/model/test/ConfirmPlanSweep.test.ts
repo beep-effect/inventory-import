@@ -52,6 +52,7 @@ const Hosted = modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, ca
 
 /** One store call: what was asked, and of which generation (empty for a page). */
 interface Asked {
+  // literal-case: names of ConfirmPlanStore methods recorded by the fake
   readonly operation: "expired" | "removeExpired"
   readonly generation: string
 }
@@ -71,7 +72,7 @@ const attemptsAt =
 const noFault = (_call: StoreCall): O.Option<StorageUnavailable | Invariant> => O.none()
 
 /** D1 failing in SQL, as the D1 store refuses it. */
-const inSql = StorageUnavailable.make({ during: "write" })
+const inSql = StorageUnavailable.make({ during: "Write" })
 const isRefused = S.is(StorageUnavailable)
 
 /** The sweep and the observations collected at its boundaries. */

@@ -76,7 +76,7 @@ describe("Better Auth's browser client requests", () => {
       expect(new URL(request.url).pathname).toBe(`/api/auth${path}`)
       const body = yield* Effect.tryPromise({
         try: () => request.text(),
-        catch: (cause) => BetterAuthError.make({ operation: "handle", cause })
+        catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
       })
       const sent = yield* decode(body)
       expect(Redacted.value(sent.password)).toBe("  a-long-password  ")

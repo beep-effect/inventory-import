@@ -34,7 +34,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode } from "./tryCode.ts"
+import { child, children, isNode, syntaxNodeTypes } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/blocksCode")
 
@@ -43,6 +43,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/blocksCode")
  * library (a model, an aggregate, a decision, a command, an event, a rejection, a request context, a relation), and a
  * hand-written `Context.Service` port (which takes `.port.ts`).
  */
+// literal-case: each is the file ending that holds the block (`X.view.ts`), compared with KindEnding as written
 export const BlockKind = LiteralKit([
   "view",
   "query",
@@ -223,7 +224,7 @@ const unwrapped = (node: Node): Node => {
 
 /** The text a node writes out: a string, or a template with nothing put into it (`\`View\``). */
 const textOf = (node: Node): O.Option<string> =>
-  node.type === "Literal"
+  node.type === syntaxNodeTypes.Literal
     ? O.liftPredicate(node["value"], P.isString)
     : node.type === "TemplateLiteral" && A.isReadonlyArrayEmpty(nodesOf(node, "expressions"))
       ? O.flatMap(A.head(nodesOf(node, "quasis")), (quasi) =>
@@ -328,7 +329,7 @@ const memberOf = (callee: Node): O.Option<string> =>
 /** The name an expression is, once unwrapped: `Domain` of `(Domain satisfies object)`. */
 const identifierOf = (node: Node): O.Option<string> =>
   O.flatMap(
-    O.liftPredicate(unwrapped(node), (inner) => inner.type === "Identifier"),
+    O.liftPredicate(unwrapped(node), (inner) => inner.type === syntaxNodeTypes.Identifier),
     (inner) => O.liftPredicate(inner["name"], P.isString)
   )
 
@@ -338,7 +339,7 @@ const kindOfCall: {
   (call: Node, bindings: Bindings): O.Option<BlockKind>
 } = dual(2, (call: Node, bindings: Bindings): O.Option<BlockKind> =>
   O.flatMap(O.map(child(call, "callee"), unwrapped), (callee) =>
-    callee.type === "Identifier"
+    callee.type === syntaxNodeTypes.Identifier
       ? O.flatMap(identifierOf(callee), (name) => R.get(bindings.names, name))
       : callee.type === "MemberExpression"
         ? O.flatMap(O.flatMap(child(callee, "object"), identifierOf), (space) =>
@@ -353,7 +354,7 @@ const kindOfCall: {
 /** A call's first argument when it is a string written out: the name a block gives itself (`Domain.View("Inline")`). */
 const firstText = (call: Node): O.Option<string> =>
   O.flatMap(A.head(A.filter(A.isArray(call["arguments"]) ? call["arguments"] : [], isNode)), (first) =>
-    first.type === "Literal" ? O.liftPredicate(first["value"], P.isString) : O.none()
+    first.type === syntaxNodeTypes.Literal ? O.liftPredicate(first["value"], P.isString) : O.none()
   )
 
 /** The name a node declares for what is under it: a class's own, or a constant's. */

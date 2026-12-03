@@ -152,7 +152,7 @@ export const membershipOf = ({
       organizationId: member.organizationId,
       organizationName
     }),
-    link: MembershipLink.cases.linked.make({ userId: UserId.make(userId) }),
+    link: MembershipLink.cases.Linked.make({ userId: UserId.make(userId) }),
     joinedAt: O.none()
   })
 
@@ -210,7 +210,7 @@ export const stageRequest = Effect.fnUntraced(function* (
   importId: ImportId
 ): Effect.fn.Return<StageImport.Command, S.SchemaError> {
   const columns = yield* S.encodeEffect(ColumnsText)(
-    fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.none.make({ field })))
+    fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
   )
   return yield* StageImport.Command.makeEffect({ importId, fileName: "items.csv", rows: 3, columns }).pipe(
     Effect.mapError((issue) => new S.SchemaError(issue))

@@ -51,7 +51,7 @@ export declare namespace SourceUnreadable {
  *
  * @category models
  */
-export const RefusalReason = LiteralKit(["exists", "forbidden"]).pipe(
+export const RefusalReason = LiteralKit(["Exists", "Forbidden"]).pipe(
   $I.annoteSchema("RefusalReason", { description: "Why the store of evidence refused a write" })
 )
 export type RefusalReason = typeof RefusalReason.Type
@@ -77,8 +77,8 @@ export class EvidenceRefused extends S.TaggedError<EvidenceRefused, { readonly b
   /** The key and the reason, in one sentence. */
   override get message(): string {
     return RefusalReason.match(this.reason, {
-      exists: () => `${this.key} is already stored, and the record is never overwritten`,
-      forbidden: () => `${this.key} may not be changed under this token`
+      Exists: () => `${this.key} is already stored, and the record is never overwritten`,
+      Forbidden: () => `${this.key} may not be changed under this token`
     })
   }
 }

@@ -50,23 +50,23 @@ describe("review refuses empty rivals and choices, and a blank reason falls back
 
   it("a pick with no choices is refused, so no picker is drawn with nothing to press", () => {
     const isAnswer = S.is(ProblemAnswer)
-    assertFalse(isAnswer({ kind: "pick", column: "unit", choices: [] }))
-    assertTrue(isAnswer({ kind: "pick", column: "unit", choices: [Choice.make({ value: "m", label: "m" })] }))
+    assertFalse(isAnswer({ kind: "Pick", column: "unit", choices: [] }))
+    assertTrue(isAnswer({ kind: "Pick", column: "unit", choices: [Choice.make({ value: "m", label: "m" })] }))
   })
 
   it("a blank left-out reason is absent: the Reason cell says the status word", () => {
-    const kind = ProblemKind.make({ id: "copy", label: "Copy", tone: "decision", fixable: true })
-    expect(reasonFor({ standing: { kind: "leftOut", reason: "  ", problem: O.none() }, kind })).toBe(
+    const kind = ProblemKind.make({ id: "copy", label: "Copy", tone: "Decision", fixable: true })
+    expect(reasonFor({ standing: { kind: "LeftOut", reason: "  ", problem: O.none() }, kind })).toBe(
       defaultReviewWords.out
     )
-    expect(reasonFor({ standing: { kind: "leftOut", reason: "Copy of row 3", problem: O.none() }, kind })).toBe(
+    expect(reasonFor({ standing: { kind: "LeftOut", reason: "Copy of row 3", problem: O.none() }, kind })).toBe(
       "Copy of row 3"
     )
   })
 
   it("a blank help is absent: the Reason cell says the kind's label", () => {
-    const kind = ProblemKind.make({ id: "cost", label: "Cost is missing", tone: "decision", fixable: true })
-    const problem = Problem.make({ kind: "cost", answer: { kind: "type", column: "unitCost" } })
+    const kind = ProblemKind.make({ id: "cost", label: "Cost is missing", tone: "Decision", fixable: true })
+    const problem = Problem.make({ kind: "cost", answer: { kind: "Type", column: "unitCost" } })
     const standing = ReviewRow.standingOf(O.some(problem))
     expect(reasonFor({ standing, kind: ProblemKind.make({ ...kind, help: O.some("") }) })).toBe("Cost is missing")
     expect(reasonFor({ standing, kind: ProblemKind.make({ ...kind, help: O.some(" ") }) })).toBe("Cost is missing")

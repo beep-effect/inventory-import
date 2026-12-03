@@ -13,7 +13,7 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -45,6 +45,7 @@ import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value
 import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { TypedNumberText } from "@inventory/catalog-contract/Item/values/TypedNumberText.value"
+import { categoryFromWord } from "@inventory/catalog-contract/values/Category.value"
 import { WordMatch } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 import { phrase, plan, searchWords, wordsToCheck } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
@@ -180,7 +181,12 @@ const readOperand = S.decodeUnknownOption(FilterOperand)
 const emptyOperand = FilterOperand.isAnyOf(["isEmpty", "isNotEmpty"])
 const equalOperand = FilterOperand.isAnyOf(["eq", "ne"])
 const arrayOperand = FilterOperand.isAnyOf(["inArray", "notInArray"])
-const FlagOperand = S.Union([S.Literal("true").transform(1), S.Literal("false").transform(0)])
+const FlagOperand = S.Union([
+  // literal-case: data-table URL filters send the boolean text "true"
+  S.Literal("true").transform(1),
+  // literal-case: data-table URL filters send the boolean text "false"
+  S.Literal("false").transform(0)
+])
 const readFlag = S.decodeUnknownOption(FlagOperand)
 
 const StringList = S.String.pipe(S.Array, S.fromJsonString).annotate({
@@ -375,16 +381,19 @@ export const ItemStoreD1 = Layer.effect(
     // value, so a word with forty near spellings is still one of D1's hundred bound parameters.
     const anyLike: {
       (
+        // literal-case: names of searchable D1 columns
         columns: ReadonlyArray<"name" | "sku" | "description">
       ): (patterns: ReadonlyArray<string>) => Effect.Effect<Statement.Fragment>
       (
         patterns: ReadonlyArray<string>,
+        // literal-case: names of searchable D1 columns
         columns: ReadonlyArray<"name" | "sku" | "description">
       ): Effect.Effect<Statement.Fragment>
     } = dual(
       2,
       Effect.fn("Items.anyLike")(function* (
         patterns: ReadonlyArray<string>,
+        // literal-case: names of searchable D1 columns
         columns: ReadonlyArray<"name" | "sku" | "description">
       ): Effect.fn.Return<Statement.Fragment, never> {
         const json = yield* S.encodeEffect(StringList)(patterns).pipe(
@@ -403,6 +412,7 @@ export const ItemStoreD1 = Layer.effect(
       (org: string, query: string): Statement.Fragment =>
         sql`rowid IN (SELECT rowid FROM itemSearch WHERE itemSearch MATCH ${query} AND organizationId = ${org})`
     )
+    // literal-case: names of searchable D1 columns
     const everywhere = ["name", "sku", "description"] as const
 
     // Every word must be found (word order does not matter); the indexed ones are one MATCH of all of them.
@@ -438,16 +448,19 @@ export const ItemStoreD1 = Layer.effect(
     const hitsIn: {
       (options: {
         readonly org: OrganizationId
+        // literal-case: names of D1 columns used to rank search results
         readonly column: "name" | "sku"
       }): (words: ReadonlyArray<WordMatch>) => Effect.Effect<Statement.Fragment>
       (
         words: ReadonlyArray<WordMatch>,
+        // literal-case: names of D1 columns used to rank search results
         options: { readonly org: OrganizationId; readonly column: "name" | "sku" }
       ): Effect.Effect<Statement.Fragment>
     } = dual(
       2,
       Effect.fn("Items.hitsIn")(function* (
         words: ReadonlyArray<WordMatch>,
+        // literal-case: names of D1 columns used to rank search results
         options: { readonly org: OrganizationId; readonly column: "name" | "sku" }
       ): Effect.fn.Return<Statement.Fragment, never> {
         const { org, column } = options
@@ -464,6 +477,7 @@ export const ItemStoreD1 = Layer.effect(
         return sql.join(" + ", true, "0")(hits)
       })
     )
+    // literal-case: names of the D1 columns whose options are counted
     const countsOf = (column: "category" | "uom") =>
       D1.statement({
         Request: OrganizationId,
@@ -472,6 +486,7 @@ export const ItemStoreD1 = Layer.effect(
           GROUP BY ${sql(column)} ORDER BY ${sql(column)}`
       })
     // Active and lot tracked are stored as 1 and 0 and offered as "true" and "false", the words a filter sends back.
+    // literal-case: names of the D1 flag columns whose options are counted
     const flagCountsOf = (column: "isActive" | "lotTracked") =>
       D1.statement({
         Request: OrganizationId,
@@ -519,23 +534,32 @@ export const ItemStoreD1 = Layer.effect(
       )
     )
 
+    const categoryFilterValue = (value: string): string => {
+      const category = categoryFromWord(value)
+      return O.isSome(category) ? category.value : value
+    }
+
     // A list is one JSON parameter read with json_each, so fifty units are one bound value of D1's hundred.
     const selectCondition = Effect.fn("Items.selectCondition")(function* ({
       column,
-      operand
+      operand,
+      valueOf
     }: {
       readonly column: Statement.Fragment
       readonly operand: FilterOperand
+      readonly valueOf: (value: string) => string
     }): Effect.fn.Return<O.Option<Statement.Fragment>> {
       const { operator } = operand
       if (emptyOperand(operand)) return emptyCondition(column, operator)
       if (equalOperand(operand)) {
         return O.some(
-          FilterOperator.is.eq(operator) ? sql`(${column} = ${operand.value})` : sql`(${column} <> ${operand.value})`
+          FilterOperator.is.eq(operator)
+            ? sql`(${column} = ${valueOf(operand.value)})`
+            : sql`(${column} <> ${valueOf(operand.value)})`
         )
       }
       if (!arrayOperand(operand)) return O.none()
-      const json = yield* S.encodeEffect(StringList)(operand.value).pipe(
+      const json = yield* S.encodeEffect(StringList)(A.map(operand.value, valueOf)).pipe(
         ownValue("Items.page: a filter's list of values did not encode as a JSON list")
       )
       return O.some(
@@ -613,7 +637,11 @@ export const ItemStoreD1 = Layer.effect(
         select: () =>
           filter.id === "isActive" || filter.id === "lotTracked"
             ? Effect.succeed(flagCondition(column, operand.value))
-            : selectCondition({ column, operand: operand.value }),
+            : selectCondition({
+                column,
+                operand: operand.value,
+                valueOf: filter.id === "category" ? categoryFilterValue : identity
+              }),
         number: () =>
           Effect.succeed(numberCondition(column, operand.value, filter.id === "unitCost" ? costFilter : quantityFilter))
       })
@@ -682,7 +710,7 @@ export const ItemStoreD1 = Layer.effect(
         query: ItemQuery
       ): Effect.Effect<ItemPage, StorageUnavailable, R> =>
         effect.pipe(
-          storageRefused({ step: "Items.page", during: "read" }),
+          storageRefused({ step: "Items.page", during: "Read" }),
           Span.before({
             "items.filters": query.filters.length,
             "items.sorts": query.sorting.length,
@@ -749,7 +777,7 @@ export const ItemStoreD1 = Layer.effect(
         if (O.isNone(answered)) return yield* Effect.die(Invariant.make({ message: "the totals answered no row" }))
         return { ...answered.value, category, uom, isActive, lotTracked }
       },
-      storageRefused({ step: "Items.facets", during: "read" })
+      storageRefused({ step: "Items.facets", during: "Read" })
     )
 
     const findItem = SqlSchema.findOneOption({
@@ -766,7 +794,7 @@ export const ItemStoreD1 = Layer.effect(
       Request: EditRequest,
       Result: NoRows,
       execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Edited an item', sku || ' ' || ${r.edit.columns.name},
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'EditedAnItem', sku || ' ' || ${r.edit.columns.name},
           ${r.at}
         FROM item WHERE organizationId = ${r.org} AND id = ${r.id} AND ${editable(r)}`
     })
@@ -812,7 +840,7 @@ export const ItemStoreD1 = Layer.effect(
             ? EditOutcome.cases.Same.make({ item: stored })
             : EditOutcome.cases.Changed.make({ item: stored })
         },
-        storageRefused({ step: "Items.edit", during: "write" })
+        storageRefused({ step: "Items.edit", during: "Write" })
       )
     )
 

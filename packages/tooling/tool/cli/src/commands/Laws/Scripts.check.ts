@@ -166,18 +166,18 @@ const writeACommand = `write a command: a *.command.ts on the owning CLI's bin.m
 
 /** What each kind of place is, and what to write instead. */
 const insteadOf: (kind: ScriptsKind) => string = ScriptsKind.match({
-  "script-file": () => `a script file: ${writeACommand}`,
-  "scripts-folder": () =>
+  ScriptFile: () => `a script file: ${writeACommand}`,
+  ScriptsFolder: () =>
     `a file in a scripts folder: ${writeACommand}; a module other code imports goes in the package's src/`,
-  "package-script": () =>
+  PackageScript: () =>
     `a package.json line may name only a command (bun <path>/bin.main.ts <command>), another line (bun run <name>) or a tool's own binary: ${writeACommand}`,
-  "github-script": () =>
+  GitHubScript: () =>
     `a step that uses actions/github-script: let the step run a command (bun run beep ci <step>); ${writeACommand}`,
-  "inline-eval": () =>
+  InlineEval: () =>
     `a run: with inline code for an interpreter: let the step run a command (bun run beep ci <step>); ${writeACommand}`,
-  "long-run": () =>
+  LongRun: () =>
     `a run: block of more than ${runLinesAllowed} lines, blank lines and comments not counted: keep at most ${runLinesAllowed} lines of glue and let them run a command (bun run beep ci <step>); ${writeACommand}`,
-  "root-script": () =>
+  RootScript: () =>
     `the root package.json keeps only the ${KeptScript.literals.length} names of its closed list (${A.join(KeptScript.literals, ", ")}); reach any other command as bun run beep <group> <command>. A new root name needs a decision of Benjamin's first, as ${closedListDecision} says`
 })
 
@@ -228,7 +228,7 @@ const placesIn = Effect.fn("Scripts.placesIn")(function* (
     const atRoot = A.appendAll(
       named,
       A.map(extras, ({ line, name }) =>
-        ScriptsFinding.cases.At.make({ place: `${file}:${line}`, kind: "root-script", what: `"${name}"` })
+        ScriptsFinding.cases.At.make({ place: `${file}:${line}`, kind: "RootScript", what: `"${name}"` })
       )
     )
     return O.match(scriptLines(text), {
@@ -243,7 +243,7 @@ const placesIn = Effect.fn("Scripts.placesIn")(function* (
           A.map(lines, ({ line, name, runs }) =>
             ScriptsFinding.cases.At.make({
               place: `${file}:${line}`,
-              kind: "package-script",
+              kind: ScriptsKind.Enum.PackageScript,
               what: `"${name}" runs ${runs}`
             })
           )

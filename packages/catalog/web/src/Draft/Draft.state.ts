@@ -141,7 +141,7 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
      * Where the person's confirm is: not pressed; `waiting` for their save that is out to be answered; or `out`, sent
      * with the rows in `flight`. While it waits, a picture that arrives from anywhere but that save holds it back.
      */
-    confirm: ConfirmPhase.pipe(S.withConstructorDefault(Effect.succeed(ConfirmPhase.Enum.idle))),
+    confirm: ConfirmPhase.pipe(S.withConstructorDefault(Effect.succeed(ConfirmPhase.Enum.Idle))),
     /**
      * The last confirm was not made because the import had changed since the picture it was pressed on: said on the
      * screen until the person confirms again (`HeldBack`).

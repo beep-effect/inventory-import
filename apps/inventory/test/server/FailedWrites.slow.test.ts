@@ -1,6 +1,6 @@
 /**
- * A confirm or take-back whose D1 batch fails part-way leaves its audit line, "Import failed, nothing was written" or
- * "Take-back failed, nothing was changed", with the file's name, who tried and the reference, and the stored items
+ * A confirm or take-back whose D1 batch fails part-way leaves its audit line, "ImportFailed" or
+ * "TakeBackFailed", with the file's name, who tried and the reference, and the stored items
  * are as they were (decisions "failed-confirm-in-activity" and "failed-activity-words" of the observability packet).
  * The one thing not to break: the line is written only when nothing was, so a batch that landed and then lost its
  * answer leaves no such line, and a refusal leaves none. On the real handlers and SQL, a fresh D1, with a D1 that
@@ -70,12 +70,12 @@ declare namespace AnswerLost {
 }
 
 /** How the next confirm's or take-back's batch breaks: part-way inside D1, or after it landed. */
-const Break = LiteralKit(["midway", "afterward"]).annotate({
+const Break = LiteralKit(["Midway", "Afterward"]).annotate({
   description: "How the next batch breaks: part-way inside D1, or after it landed"
 })
 type Break = typeof Break.Type
 /** Which write's batch breaks: a confirm's or a take-back's. */
-const BatchAt = LiteralKit(["commit", "takeBack"]).annotate({ description: "Which write's batch breaks" })
+const BatchAt = LiteralKit(["Commit", "TakeBack"]).annotate({ description: "Which write's batch breaks" })
 type BatchAt = typeof BatchAt.Type
 /** What a test asked for, waiting for the store's next confirm or take-back. */
 class Armed extends S.Opaque<Armed, { readonly brand: unique symbol }>()(
@@ -137,7 +137,7 @@ const BreakingD1 = Layer.effect(
         return O.match(how, {
           onNone: () => d1.batch(queries),
           onSome: (how) =>
-            Break.is.midway(how)
+            Break.is.Midway(how)
               ? Effect.andThen(
                   d1.batch(failingBeforeLast({ queries, failing })),
                   Effect.die(AnswerLost.make({ message: "the batch with a failing statement answered" }))
@@ -198,8 +198,8 @@ const Around = Layer.effect(
     const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
     const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
     const items: ImportStoreShape["items"] = inner.items
-    const commit: ImportStoreShape["commit"] = (write) => Effect.andThen(begin("commit"), inner.commit(write))
-    const takeBack: ImportStoreShape["takeBack"] = (write) => Effect.andThen(begin("takeBack"), inner.takeBack(write))
+    const commit: ImportStoreShape["commit"] = (write) => Effect.andThen(begin("Commit"), inner.commit(write))
+    const takeBack: ImportStoreShape["takeBack"] = (write) => Effect.andThen(begin("TakeBack"), inner.takeBack(write))
     return ImportStore.of({
       beginUpload,
       findUpload,
@@ -249,7 +249,7 @@ const confirmOf: {
 
 layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
   it.effect(
-    "a confirm that fails part-way leaves 'Import failed, nothing was written' with the file, who and the reference, and nothing else",
+    "a confirm that fails part-way leaves 'ImportFailed' with the file, who and the reference, and nothing else",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | S.SchemaError
@@ -269,6 +269,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -276,15 +277,15 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
       const params = { id: staged.id }
       const itemsBefore = yield* client.items.list().pipe(marcus)
-      yield* arm({ at: "commit", how: "midway" })
+      yield* arm({ at: "Commit", how: "Midway" })
       const exit = yield* client.imports
         .commit({ params, payload: confirmOf(staged, staged.revision) })
         .pipe(marcus, Effect.exit)
       // The person still gets the failure: the write's refusal, nothing in its place.
-      expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "write" })))
+      expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
       expect(MutableRef.get(nextBatch)).toEqual(O.none())
       const trail = yield* client.activity.recent().pipe(marcus)
-      const failed = A.filter(trail, (line) => line.action === "Import failed, nothing was written")
+      const failed = A.filter(trail, (line) => line.action === "ImportFailed")
       expect(A.map(failed, (line) => [line.detail, line.actorName, line.actorId])).toEqual([
         ["items_clean.csv", "Marcus Oyelaran", "mem_marcus"]
       ])
@@ -296,15 +297,15 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       expect([
         itemsAfter.length,
         itemsBefore.length,
-        A.filter(trail, (line) => line.action === "Imported items").length,
+        A.filter(trail, (line) => line.action === "ImportedItems").length,
         still.status,
         still.revision
-      ]).toEqual([0, 0, 0, "open", staged.revision])
+      ]).toEqual([0, 0, 0, "Open", staged.revision])
       // Confirmed again with nothing broken, it imports: the failed one held nothing back.
       const confirmed = yield* client.imports
         .commit({ params, payload: confirmOf(staged, staged.revision) })
         .pipe(marcus)
-      expect(confirmed.status).toBe("imported")
+      expect(confirmed.status).toBe("Imported")
     })
   )
 
@@ -325,13 +326,14 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "landed.csv")) }).pipe(marcus)
       const before = yield* client.activity.recent().pipe(marcus)
-      yield* arm({ at: "commit", how: "afterward" })
+      yield* arm({ at: "Commit", how: "Afterward" })
       const exit = yield* client.imports
         .commit({ params: { id: staged.id }, payload: confirmOf(staged, staged.revision) })
         .pipe(marcus, Effect.exit)
@@ -346,15 +348,15 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const failedCount = (lines: typeof trail) => A.filter(lines, (line) => Str.includes("failed")(line.action)).length
       expect(failedCount(trail)).toBe(failedCount(before))
       expect(
-        A.filter(trail, (line) => line.action === "Imported items" && Str.includes("landed.csv")(line.detail)).length
+        A.filter(trail, (line) => line.action === "ImportedItems" && Str.includes("landed.csv")(line.detail)).length
       ).toBe(1)
       const still = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
-      expect(still.status).toBe("imported")
+      expect(still.status).toBe("Imported")
     })
   )
 
   it.effect(
-    "a take-back that fails part-way leaves 'Take-back failed, nothing was changed' and every item stays",
+    "a take-back that fails part-way leaves 'TakeBackFailed' and every item stays",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | S.SchemaError
@@ -374,6 +376,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -384,18 +387,18 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
         .commit({ params, payload: confirmOf(staged, staged.revision) })
         .pipe(marcus)
       const itemsBefore = yield* client.items.list().pipe(marcus)
-      yield* arm({ at: "takeBack", how: "midway" })
+      yield* arm({ at: "TakeBack", how: "Midway" })
       const exit = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus, Effect.exit)
-      expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "write" })))
+      expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
       const trail = yield* client.activity.recent().pipe(marcus)
-      const failed = A.filter(trail, (line) => line.action === "Take-back failed, nothing was changed")
+      const failed = A.filter(trail, (line) => line.action === "TakeBackFailed")
       expect(A.map(failed, (line) => [line.detail, line.actorName, O.isSome(line.reference)])).toEqual([
         ["taken.csv", "Marcus Oyelaran", true]
       ])
-      expect(A.filter(trail, (line) => line.action === "Took back an import").length).toBe(0)
+      expect(A.filter(trail, (line) => line.action === "TookBackAnImport").length).toBe(0)
       const itemsAfter = yield* client.items.list().pipe(marcus)
       const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "imported"])
+      expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "Imported"])
     })
   )
 
@@ -419,6 +422,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])

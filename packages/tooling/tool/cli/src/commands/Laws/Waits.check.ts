@@ -137,11 +137,11 @@ export declare namespace WaitsFinding {
 
 /** What each kind of place is, and what to write instead. */
 const insteadOf: (kind: WaitKind) => string = WaitKind.match({
-  sleep: () =>
+  Sleep: () =>
     `a real wait in a test (Effect.sleep): put the test on TestClock instead. Fork the work (Effect.forkChild), move the clock with TestClock.adjust, then Fiber.join it; see ${standard}`,
-  timer: () =>
+  Timer: () =>
     `a real timer in a test (setTimeout): let the code under test wait on Effect's clock and move it with TestClock.adjust (fork, adjust, join); where a library reads the real clock, scope vi.useFakeTimers to the test and say which library in a comment; see ${standard}`,
-  "wall-clock": () =>
+  WallClock: () =>
     `a read of the wall clock in source (DateTime.nowUnsafe), which TestClock cannot move: yield* DateTime.now or Clock.currentTimeMillis in an Effect, so a test can set the time; see ${standard}`
 })
 

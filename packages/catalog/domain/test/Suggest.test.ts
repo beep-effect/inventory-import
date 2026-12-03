@@ -118,7 +118,7 @@ describe("Suggest fixes is offered", () => {
     expect(offersSuggestions({ cannot: 0, mapping: current.mapping, unusedColumns: current.unusedColumns })).toBe(true)
     // With every field filled, the notes column is all that is left over, and nothing can be suggested for it.
     const everyField = A.map(fields, (field, index) =>
-      ColumnMatch.cases.heading.make({ field, column: ColumnPick.make({ index, header: field, examples: [] }) })
+      ColumnMatch.cases.Heading.make({ field, column: ColumnPick.make({ index, header: field, examples: [] }) })
     )
     expect(offersSuggestions({ cannot: 0, mapping: everyField, unusedColumns: current.unusedColumns })).toBe(false)
   })
@@ -151,7 +151,7 @@ it("keeps a valid name beside an empty trimmed name and an overlong name", () =>
     answer: O.getOrThrow(answer),
     by: suggestedByRule
   })
-  expect(checked.suggestions).toMatchObject([{ kind: "name", rowNumber: 2, to: "Oak crate" }])
+  expect(checked.suggestions).toMatchObject([{ kind: "Name", rowNumber: 2, to: "Oak crate" }])
   expect(A.map(checked.refused, (entry) => entry.why)).toEqual([
     "It is empty.",
     `It is ${maxNameLength + 1} characters long. A name has at most ${maxNameLength}.`
@@ -163,14 +163,14 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const lines = A.map(fiveLines, (line, index) => (index === 0 ? { ...line, category: "Other" } : line))
     const table = renamed(tableOf({ fileName: "questions.csv", lines }), "quantity_on_hand", "Stock now")
-    const earlier = Suggestion.cases.category.make({
+    const earlier = Suggestion.cases.Category.make({
       id: SuggestionId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
       rowId: RowId.make("row-2"),
       rowNumber: 2,
       from: "Other",
       to: "components",
       by: suggestedByRule,
-      confidence: "low",
+      confidence: "Low",
       basis: ProposalEvidence.cases.Legacy.make({ text: "Earlier suggestion" })
     })
     const current = review({
@@ -181,13 +181,13 @@ it.effect(
       decisions: {},
       storedItems: []
     })
-    const pendingColumn = Suggestion.cases.column.make({
+    const pendingColumn = Suggestion.cases.Column.make({
       id: SuggestionId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56"),
       field: "reorderPoint",
       column: 6,
       heading: "Stock now",
       by: suggestedByRule,
-      confidence: "low",
+      confidence: "Low",
       basis: ProposalEvidence.cases.Legacy.make({ text: "Earlier column suggestion" })
     })
     const source = { table, review: current, suggestions: [earlier, pendingColumn] }
@@ -204,8 +204,8 @@ it.effect(
     })
     const checked = guard({ source, answer, by: suggestedByRule })
     expect(checked.suggestions).toMatchObject([
-      { kind: "category", rowNumber: 6, to: "components" },
-      { kind: "column", field: "quantityOnHand", heading: "Stock now" }
+      { kind: "Category", rowNumber: 6, to: "Components" },
+      { kind: "Column", field: "quantityOnHand", heading: "Stock now" }
     ])
     expect(checked.refused).toEqual([
       { what: 'Category "packaging" for row 2', why: "It is not a row whose category is off the list." },
@@ -218,7 +218,7 @@ it.effect(
         { rowNumber: 5, sku: "AAA-0004", description: "Copper plate for general use.", category: "raw-materials" }
       ],
       rowsWithoutCategory: [{ rowNumber: 6, written: "Misc", name: "Brass Hook", description: "" }],
-      categories: ["raw-materials", "components", "finished-goods", "packaging", "supplies"],
+      categories: ["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"],
       fieldsWithoutColumn: [
         { field: "quantityOnHand", label: "Quantity on hand" },
         { field: "isActive", label: "Active" },
@@ -270,7 +270,7 @@ it("takes column examples only from the data rows of their exact heading", () =>
   const checked = guard({ source, answer, by: suggestedByRule })
   expect(checked.suggestions).toMatchObject([
     {
-      kind: "column",
+      kind: "Column",
       heading: second,
       basis: ProposalEvidence.cases.ColumnExamples.make({
         fieldLabel: "quantityOnHand",

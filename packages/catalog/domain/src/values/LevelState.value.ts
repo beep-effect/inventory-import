@@ -1,7 +1,7 @@
 /**
  * What lies under a row's decision: nothing, a level that was let go, or a decision kept in full. The one thing not to
  * break: the stored and sent level keeps its fields, with the change 0 for nothing and -1 for a level let go, as
- * `noLevel` and `letGo` write them.
+ * `noLevel` and `LetGo` write them.
  *
  * @packageDocumentation
  */
@@ -20,13 +20,13 @@ import { Level, letGo, noLevel } from "./Level.value.ts"
  * @category models
  * @since 0.0.0
  */
-export const LevelKind = LiteralKit(["none", "letGo", "kept"]).annotate({
+export const LevelKind = LiteralKit(["None", "LetGo", "Kept"]).annotate({
   identifier: "LevelKind",
   description: "What lies under a row's decision: nothing, a level let go, or a decision kept in full"
 })
 export type LevelKind = typeof LevelKind.Type
 export declare namespace LevelKind {
-  export type Encoded = "none" | "letGo" | "kept"
+  export type Encoded = "None" | "LetGo" | "Kept"
 }
 
 /**
@@ -36,14 +36,14 @@ export declare namespace LevelKind {
  * @since 0.0.0
  */
 export class NoLevel extends S.Opaque<NoLevel, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("none") }).annotate({
+  S.Struct({ kind: S.tag("None") }).annotate({
     identifier: "NoLevel",
     description: "Nothing under a row's decision"
   })
 ) {}
 export declare namespace NoLevel {
   export interface Encoded {
-    readonly kind: "none"
+    readonly kind: "None"
   }
 }
 
@@ -54,14 +54,14 @@ export declare namespace NoLevel {
  * @since 0.0.0
  */
 export class LetGo extends S.Opaque<LetGo, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("letGo") }).annotate({
+  S.Struct({ kind: S.tag("LetGo") }).annotate({
     identifier: "LetGo",
     description: "A level under a row's decision that was let go"
   })
 ) {}
 export declare namespace LetGo {
   export interface Encoded {
-    readonly kind: "letGo"
+    readonly kind: "LetGo"
   }
 }
 
@@ -77,14 +77,14 @@ const ChangeFromOne = Level.fields.change.check(S.isGreaterThanOrEqualTo(1))
  */
 export class KeptLevel extends S.Opaque<KeptLevel, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("kept"),
+    kind: S.tag("Kept"),
     ...Level.fields,
     change: ChangeFromOne.pipe(S.annotateKey({ description: "The change that recorded it, from 1" }))
   }).annotate({ identifier: "KeptLevel", description: "A decision kept in full under the current one" })
 ) {}
 export declare namespace KeptLevel {
   export interface Encoded {
-    readonly kind: "kept"
+    readonly kind: "Kept"
     readonly change: number
     readonly by: string
     readonly step: string
@@ -143,7 +143,7 @@ declare namespace NoLevelFields {
   }
 }
 
-/** The level `letGo` writes, field by field: nothing else reads as a level let go. */
+/** The level `LetGo` writes, field by field: nothing else reads as a level let go. */
 class LetGoFields extends S.Opaque<LetGoFields, { readonly brand: unique symbol }>()(
   S.Struct({
     change: S.Literal(letGo.change),
@@ -199,7 +199,7 @@ declare namespace KeptFields {
 
 /**
  * A level as a row keeps it, read as what lies under the decision, and written back as the same fields: `noLevel` is
- * nothing, `letGo` a level let go, and a level whose change is from 1 a decision kept in full. Any other level (a
+ * nothing, `LetGo` a level let go, and a level whose change is from 1 a decision kept in full. Any other level (a
  * change of 0 or -1 with texts, a change below -1) is refused.
  *
  * **Details**

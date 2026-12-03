@@ -25,7 +25,7 @@ import { Step } from "./Step.value.ts"
 const $I = $ReviewId.create("ReviewRegion")
 
 /** A press is handed on as one row's decision, or as one act on a group of rows. */
-export const ActType = LiteralKit(["row", "group"]).pipe(
+export const ActType = LiteralKit(["Row", "Group"]).pipe(
   $I.annoteSchema("ActType", { description: "Whether a press is handed on as one row's decision or as a group's" })
 )
 
@@ -33,7 +33,7 @@ export const ActType = LiteralKit(["row", "group"]).pipe(
 export type ActType = typeof ActType.Type
 /** The encoded value of `ActType`, written out. */
 export declare namespace ActType {
-  export type Encoded = "row" | "group"
+  export type Encoded = "Row" | "Group"
 }
 
 const actStep = Step.pipe(S.annotateKey({ description: "The press this act is: one step, made once" }))
@@ -69,18 +69,18 @@ const firstPartEach = (parts: ReadonlyArray<ActPart>): ReadonlyArray<ActPart> =>
 }
 
 const ActShape = ActType.toTaggedUnion("type")({
-  row: {
+  Row: {
     step: actStep,
     row: RowKey.pipe(S.annotateKey({ description: "The row decided" })),
     decision: ReviewDecision,
     label: actLabel
   },
-  group: {
+  Group: {
     ...groupActFields,
     count: Count.pipe(S.annotateKey({ description: "How many rows the press wrote" }))
   }
 })
-const GroupActData = ActShape.cases.group.check(
+const GroupActData = ActShape.cases.Group.check(
   S.makeFilter(({ count, parts }) => count === groupRowCount(parts), {
     identifier: "GroupActCount",
     title: "Group act row count",
@@ -97,9 +97,9 @@ type GroupActData = typeof GroupActData.Type
 const GroupAct = GroupActData.pipe(
   S.decodeTo(
     S.declare(S.is(GroupActData), {
-      "~sentinels": [{ key: "type", literal: ActType.Enum.group }],
+      "~sentinels": [{ key: "type", literal: ActType.Enum.Group }],
       toCodecArbitrary: () =>
-        S.link<GroupActData>()(S.Struct({ type: S.tag(ActType.Enum.group), ...groupActFields }), {
+        S.link<GroupActData>()(S.Struct({ type: S.tag(ActType.Enum.Group), ...groupActFields }), {
           decode: SchemaGetter.transform((group) => {
             const parts = firstPartEach(group.parts)
             return { ...group, parts, count: groupRowCount(parts) }
@@ -111,19 +111,19 @@ const GroupAct = GroupActData.pipe(
 )
 
 /**
- * One press as it is handed to the caller, by `type`. `row`: one row's whole decision after the press (an accept or a
+ * One press as it is handed to the caller, by `type`. `Row`: one row's whole decision after the press (an accept or a
  * leave-out of one row, a keep, a put-back, a typed value, one fix taken out of force).
  * `group`: one act on several rows, split by the exact patch each row got (a group accepted, set to a value or taken
  * back, and an accept or a leave-out that wrote more than one row). Undo and redo hand on no act. Branch with
  * `Act.match`.
  */
-export const Act = S.Union([ActShape.cases.row, GroupAct]).pipe(
+export const Act = S.Union([ActShape.cases.Row, GroupAct]).pipe(
   S.toTaggedUnion("type"),
   $I.annoteSchema("Act", { description: "One press on the review, as it is handed to the caller" }),
   withStatics((schema) => ({
     /** Builds one group act with the count derived from its ordered parts. */
     group: (input: Pick<GroupActData, "step" | "label" | "parts">): GroupActData =>
-      schema.cases.group.make({ type: ActType.Enum.group, ...input, count: groupRowCount(input.parts) })
+      schema.cases.Group.make({ type: ActType.Enum.Group, ...input, count: groupRowCount(input.parts) })
   }))
 )
 
@@ -132,13 +132,13 @@ export type Act = typeof Act.Type
 /** Each case of `Act`, and `Act` as it is encoded. */
 export declare namespace Act {
   /** One row's whole decision after the press. */
-  export type Row = Extract<Act, { readonly type: "row" }>
+  export type Row = Extract<Act, { readonly type: "Row" }>
   /** One act on several rows, split by the exact patch each got. */
-  export type Group = Extract<Act, { readonly type: "group" }>
+  export type Group = Extract<Act, { readonly type: "Group" }>
   export type Encoded = Row.Encoded | Group.Encoded
   export namespace Row {
     export interface Encoded {
-      readonly type: "row"
+      readonly type: "Row"
       readonly step: Step.Encoded
       readonly row: RowKey.Encoded
       readonly decision: ReviewDecision.Encoded
@@ -147,7 +147,7 @@ export declare namespace Act {
   }
   export namespace Group {
     export interface Encoded {
-      readonly type: "group"
+      readonly type: "Group"
       readonly step: Step.Encoded
       readonly parts: ReadonlyArray<ActPart.Encoded>
       readonly count: number

@@ -29,7 +29,7 @@ const stored: ItemRow.Encoded = {
   sku: "AAT-7076",
   name: "Brass Washer M6",
   description: "Brass washer m6 for general use.",
-  category: "components",
+  category: "Components",
   uom: "BX",
   unitCost: "12.5",
   quantityOnHand: 2455,
@@ -55,7 +55,7 @@ const read = ItemRow.make({
   sku: "AAT-7076",
   name: "Brass Washer M6",
   description: O.some("Brass washer m6 for general use."),
-  category: "components",
+  category: "Components",
   uom: "BX",
   unitCost: BigDecimal.fromStringUnsafe("12.5"),
   quantityOnHand: 2455,
@@ -88,7 +88,7 @@ describe("an item row", () => {
         "Brass Washer M6",
         "12.5",
         ["rohs"],
-        { kind: "active" },
+        { kind: "Active" },
         2
       ])
       assertNone(item.reorderPoint)
@@ -96,9 +96,9 @@ describe("an item row", () => {
       assertSome(item.dimensions, dimensions.value)
       expect(DateTime.formatIso(item.createdAt)).toBe("2026-11-19T05:06:15.445Z")
       const gone = yield* S.decodeEffect(ItemRow)({ ...stored, isActive: 0, discontinuedOn: "2025-02-26" })
-      expect(storedItem(gone).stocking).toEqual({ kind: "discontinued", on: "2025-02-26" })
+      expect(storedItem(gone).stocking).toEqual({ kind: "Discontinued", on: "2025-02-26" })
       const paused = yield* S.decodeEffect(ItemRow)({ ...stored, isActive: 0 })
-      expect(storedItem(paused).stocking).toEqual({ kind: "inactive" })
+      expect(storedItem(paused).stocking).toEqual({ kind: "Inactive" })
     })
   )
 

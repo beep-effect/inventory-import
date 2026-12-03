@@ -266,7 +266,7 @@ export const viewAt = (parts: Partial<ImportView> & { readonly revision: number 
   ImportView.make({
     id: importId,
     fileName: "items.csv",
-    status: "open",
+    status: "Open",
     decisions: {},
     suggestions: [],
     choices: [],
@@ -291,7 +291,7 @@ export const viewAt = (parts: Partial<ImportView> & { readonly revision: number 
 /** A complete empty staged CSV for tests whose concern is the surrounding page state. */
 export const emptyTable = StagedTable.make({
   fileName: "items.csv",
-  kind: "csv",
+  kind: "Csv",
   sheet: O.none(),
   headerRowNumber: 1,
   columns: [{ index: 0, letter: "A", label: "SKU" }],

@@ -77,6 +77,7 @@ import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import { activityActionWord } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -118,7 +119,7 @@ const refusedAs: {
 const lines = Effect.gen(function* () {
   const ref = yield* CatalogMemoryRef
   const state = yield* Ref.get(ref)
-  return A.map(state.activity, (line) => `${line.actorName}: ${line.action}: ${line.detail}`)
+  return A.map(state.activity, (line) => `${line.actorName}: ${activityActionWord(line.action)}: ${line.detail}`)
 })
 const said = (word: string) => Effect.map(lines, A.filter(Str.includes(word)))
 const none = { set: {}, clear: [] }
@@ -134,7 +135,7 @@ describe("an import, over the twins", () => {
       > {
         yield* refusedAs(stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(priya)), Forbidden)
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-        expect([view.status, view.rowCount, view.progress.ready, view.progress.needs]).toEqual(["open", 5, 3, 2])
+        expect([view.status, view.rowCount, view.progress.ready, view.progress.needs]).toEqual(["Open", 5, 3, 2])
         const got6 = yield* lines
         expect(got6).toEqual(["Marcus Oyelaran: Uploaded a file: five.csv: 5 rows staged, nothing imported yet"])
       })
@@ -173,7 +174,7 @@ describe("an import, over the twins", () => {
           .pipe(as(marcus))
         const result = O.getOrThrow(confirmed.result)
         expect([confirmed.status, result.created, result.updated, result.already, result.notImported]).toEqual([
-          "imported",
+          "Imported",
           3,
           0,
           0,
@@ -278,7 +279,7 @@ describe("an import, over the twins", () => {
         const payload = takeBackPress()
         const back = yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
         expect([back.status, O.map(back.result, (result) => result.takenBack), back.takeBack.keptCount]).toEqual([
-          "takenBack",
+          "TakenBack",
           O.some(2),
           1
         ])
@@ -346,7 +347,7 @@ describe("an import, over the twins", () => {
                 ...confirmPress(),
                 revision: second.revision,
                 madeOn: { "row-2": second.revision },
-                set: { "row-2": decisionFromFlags({ stored: "replace" }) },
+                set: { "row-2": decisionFromFlags({ stored: "Replace" }) },
                 clear: []
               },
               { disableChecks: true }
@@ -511,7 +512,7 @@ describe("an import, over the twins", () => {
         const got1 = yield* items.list().pipe(as(marcus))
         expect(got1.length).toBe(0)
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", theirs.revision, ["row-2"]])
+        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", theirs.revision, ["row-2"]])
         const got2 = yield* said("Imported items")
         expect(got2).toEqual([])
         // On the picture he has now, the confirm writes: one ready row is left, hers and his are left out, and each
@@ -533,7 +534,7 @@ describe("an import, over the twins", () => {
           .pipe(as(marcus))
         const result = O.getOrThrow(confirmed.result)
         expect([confirmed.status, confirmed.revision, result.created, result.notImported]).toEqual([
-          "imported",
+          "Imported",
           still.revision + 1,
           1,
           4
@@ -542,7 +543,7 @@ describe("an import, over the twins", () => {
           O.flatMap(
             A.findFirst(result.rows, (row) => row.rowNumber === n),
             (row) =>
-              RowOutcome.guards.notImported(row) && DecidedBy.guards.person(row.decidedBy)
+              RowOutcome.guards.NotImported(row) && DecidedBy.guards.Person(row.decidedBy)
                 ? row.decidedBy.name
                 : O.none()
           )
@@ -659,7 +660,7 @@ describe("suggestions, over the twins", () => {
         answerer: Answerer.scripted({
           model: "twin/model",
           answers: [
-            ScriptedAnswer.cases.answer.make({
+            ScriptedAnswer.cases.Answer.make({
               value: { names: [{ rowNumber: 5, name: "Copper Sheet" }], categories: [], columns: [] }
             })
           ]
@@ -689,15 +690,15 @@ describe("suggestions, over the twins", () => {
         const ask = imports.suggest({ params }).pipe(as(marcus))
         const first = yield* ask
         expect(first.answeredBy).toEqual(
-          AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
+          AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
         )
         expect(A.map(first.lines, englishSuggestionLine)).toEqual(["Suggested 1 name"])
         expect(first.made).toMatchObject([
           {
             rowId: "row-5",
-            kind: "name",
+            kind: "Name",
             to: "Copper Sheet",
-            by: { kind: "model", model: "twin/model" }
+            by: { kind: "Model", model: "twin/model" }
           }
         ])
         const second = yield* ask
@@ -741,8 +742,8 @@ describe("suggestions, over the twins", () => {
         const first = yield* imports.suggest({ params }).pipe(as(marcus))
         expect(SuggestionAnswer.guards.Rules(first.answeredBy)).toBe(true)
         expect(
-          A.map(first.made, (s) => (Suggestion.guards.column(s) ? [] : [s.rowId, s.kind, s.to, s.by.kind]))
-        ).toEqual([["row-5", "name", "Copper Plate", "rule"]])
+          A.map(first.made, (s) => (Suggestion.guards.Column(s) ? [] : [s.rowId, s.kind, s.to, s.by.kind]))
+        ).toEqual([["row-5", "Name", "Copper Plate", "Rule"]])
         const second = yield* imports.suggest({ params }).pipe(as(marcus))
         expect([second.made.length, second.suggestions.length]).toEqual([0, 1])
         const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
@@ -758,7 +759,7 @@ const columns: ColumnCatalog = [
   CatalogColumn.make({
     id: "name",
     label: "Name",
-    type: "text",
+    type: "Text",
     sortable: true,
     hideable: false,
     operators: ["iLike"],
@@ -767,7 +768,7 @@ const columns: ColumnCatalog = [
   CatalogColumn.make({
     id: "unit",
     label: "Unit",
-    type: "select",
+    type: "Select",
     sortable: true,
     hideable: true,
     operators: ["inArray"],
@@ -785,7 +786,7 @@ const wideColumns: ColumnCatalog = [
     CatalogColumn.make({
       id: `extra${i}`,
       label: `Extra ${i}`,
-      type: "select",
+      type: "Select",
       sortable: false,
       hideable: true,
       operators: ["inArray"],
@@ -798,11 +799,11 @@ const wideRequest = (prompt: string) => ({
 })
 
 // A model that counts how often it is asked, and answers one sort.
-const sortChanges = [{ kind: "sort", column: "name", direction: "desc" }]
+const sortChanges = [{ kind: "Sort", column: "name", direction: "Desc" }]
 const sortByName: unknown = { changes: sortChanges, cannot: "" }
 const asked = Ref.makeUnsafe(0)
 const Counting = Layer.sync(Answerer, () => {
-  const status: AnswererShape["status"] = "on"
+  const status: AnswererShape["status"] = "On"
   const ask: AnswererShape["ask"] = dual(
     2,
     Effect.fnUntraced(function* <Sc extends AnswerSchema>(
@@ -811,13 +812,13 @@ const Counting = Layer.sync(Answerer, () => {
     ): Effect.fn.Return<ModelAnswered<Sc["Type"]>> {
       yield* Ref.update(asked, (n) => n + 1)
       expect(self.prompt).toBe(
-        'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
+        'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"Text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"Select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
       )
       yield* Effect.annotateCurrentSpan("ai.question", self.name)
       const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(sortByName).pipe(Effect.orDie)
       const answered: ModelAnswered<Sc["Type"]> = {
         value,
-        answeredBy: AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
+        answeredBy: AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
       }
       return answered
     })
@@ -1000,8 +1001,8 @@ layer(Layer.fresh(App))("item facets", (it) => {
       const facets = yield* items.facets().pipe(as(marcus))
       expect(facets.total).toBe(3)
       expect(facets.category).toEqual([
-        { value: "components", count: 1 },
-        { value: "packaging", count: 2 }
+        { value: "Components", count: 1 },
+        { value: "Packaging", count: 2 }
       ])
       expect(facets.quantityOnHand).toEqual({ min: O.some(10), max: O.some(200) })
       expect(facets.unitCost).toEqual({ min: O.some(3), max: O.some(12.5) })
@@ -1092,7 +1093,7 @@ describe("the table assistant, over the twins", () => {
       catalogMemoryWith({
         answerer: Answerer.scripted({
           model: "twin/model",
-          answers: [ScriptedAnswer.cases.trouble.make({ trouble: "busy", retryable: true })]
+          answers: [ScriptedAnswer.cases.Trouble.make({ trouble: "Busy", retryable: true })]
         }),
         calls: 1
       })
@@ -1135,8 +1136,8 @@ describe("the table assistant, over the twins", () => {
         answerer: Answerer.scripted({
           model: "twin/model",
           answers: [
-            ScriptedAnswer.cases.answer.make({ value: { changes: [], cannot: "That view has no stock column." } }),
-            ScriptedAnswer.cases.answer.make({ value: { changes: [], cannot: "" } })
+            ScriptedAnswer.cases.Answer.make({ value: { changes: [], cannot: "That view has no stock column." } }),
+            ScriptedAnswer.cases.Answer.make({ value: { changes: [], cannot: "" } })
           ]
         }),
         calls: 2
@@ -1151,7 +1152,7 @@ describe("the table assistant, over the twins", () => {
         Effect.Services<typeof assistantEndpoints>
       > {
         const assistant = yield* assistantEndpoints
-        const answeredBy = AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
+        const answeredBy = AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
         for (const reason of [
           "That view has no stock column.",
           "The model found nothing in that request to change in the view."
@@ -1323,7 +1324,7 @@ describe("a confirm another save overtakes after the handler checked its revisio
         const imported = yield* said("Imported items")
         expect([stored.length, still.status, still.revision, R.keys(still.decisions), imported]).toEqual([
           0,
-          "open",
+          "Open",
           view.revision + 1,
           ["row-2"],
           []
@@ -1382,7 +1383,7 @@ describe("a revision the draft has not reached", () => {
         )
         expect([S.is(RevisionAhead)(save), S.is(RevisionAhead)(confirm)]).toEqual([true, true])
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", view.revision, []])
+        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", view.revision, []])
       })
     )
   })
@@ -1427,7 +1428,7 @@ describe("an accept made before its column was matched again, over the twins", (
             )
           })
           .pipe(as(marcus))
-        expect(saved.notApplied).toEqual([{ rowId: "row-2", field: "unitCost", kind: "accept" }])
+        expect(saved.notApplied).toEqual([{ rowId: "row-2", field: "unitCost", kind: "Accept" }])
         const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
         const refused = yield* Effect.flip(
@@ -1449,7 +1450,7 @@ describe("an accept made before its column was matched again, over the twins", (
         )
         expect([S.is(AcceptsTakenBack)(refused), S.is(AcceptsTakenBack)(refused) ? refused.accepts : []]).toEqual([
           true,
-          [{ rowId: "row-2", field: "unitCost", kind: "accept" }]
+          [{ rowId: "row-2", field: "unitCost", kind: "Accept" }]
         ])
         expect((yield* items.list().pipe(as(marcus))).length).toBe(0)
       })

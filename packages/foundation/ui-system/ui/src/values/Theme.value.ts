@@ -8,7 +8,7 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** What the person chose: light, dark, or whatever their device is set to. */
-export const Theme = LiteralKit(["light", "dark", "system"]).annotate({
+export const Theme = LiteralKit(["Light", "Dark", "System"]).annotate({
   identifier: "Theme",
   description: "The bare-word theme choice shared with the pre-paint script."
 })
@@ -18,5 +18,5 @@ export type Theme = typeof Theme.Type
 
 export declare namespace Theme {
   /** A theme preference as stored by the browser. */
-  export type Encoded = "light" | "dark" | "system"
+  export type Encoded = "Light" | "Dark" | "System"
 }

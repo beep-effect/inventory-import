@@ -370,6 +370,7 @@ const PatchFileName = S.String.check(S.isPattern(/^\d{2}-[a-z0-9]+(?:-[a-z0-9]+)
 // no issue and no pull request.
 const address = /^https:\/\/[^\s/]+\.[^\s/]+\/\S+$/
 /** What `Upstream` may say: not reported yet, or the address of the issue or pull request. */
+// literal-case: the Upstream value people write in a patch file's header
 const UpstreamSaid = S.Union([S.Literal(notYetReported), S.String.check(S.isPattern(address))])
 const one = (finding: PatchesCheckFinding) => A.of(finding)
 const none = A.empty<PatchesCheckFinding>()

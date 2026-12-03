@@ -92,8 +92,8 @@ const world = Effect.fnUntraced(function* (
     return RowServer.of({ rows })
   })
   const api = makeApiAtoms(RowServer)
-  const rows = api.query((server) => server.rows, { keep: "unwatched", reactivityKeys: O.none() })
-  const forever = api.query((server) => server.rows, { keep: "page", reactivityKeys: O.none() })
+  const rows = api.query((server) => server.rows, { keep: "Unwatched", reactivityKeys: O.none() })
+  const forever = api.query((server) => server.rows, { keep: "Page", reactivityKeys: O.none() })
   // The idle sweep is on the library's wall clock: `idle` is its millis, faked where a test crosses it. A test that
   // counts what the registry still holds once the screen has gone takes a registry that does not hold the API's
   // runtime for the test, so the runtime is swept with the rest, as `registryOnTestClock` would not let it be.
@@ -313,7 +313,7 @@ describe("what a read shows besides the answer a screen gave", () => {
         return GoneServer.of({ rows })
       })
       const api = makeApiAtoms(GoneServer)
-      const rows = api.query((server) => server.rows, { keep: "unwatched", reactivityKeys: O.none() })
+      const rows = api.query((server) => server.rows, { keep: "Unwatched", reactivityKeys: O.none() })
       const registry = yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.some(50) })
       registry.mount(rows)
       yield* settle

@@ -236,17 +236,17 @@ export const renderNumber = (input: {
 /** How many letters a date token ran to ("yyyy" is 4). */
 const run = { n: S.Finite.annotateKey({ description: "Number of consecutive letters in the date token" }) }
 
-/** One piece of a date format: literal text, a field of the date by its letter (`m` month, `M` minute), or AM/PM. */
-const DateToken = LiteralKit(["text", "y", "m", "d", "h", "M", "s", "ampm"])
+/** One piece of a date format: literal text, a field of the date (`m` is a month, or a minute after an hour), or AM/PM. */
+const DateToken = LiteralKit(["Text", "Year", "Month", "Day", "Hour", "Minute", "Second", "AmPm"])
   .toTaggedUnion("t")({
-    text: { v: S.String.annotateKey({ description: "Literal text copied into the display" }) },
-    y: run,
-    m: run,
-    d: run,
-    h: run,
-    M: run,
-    s: run,
-    ampm: {
+    Text: { v: S.String.annotateKey({ description: "Literal text copied into the display" }) },
+    Year: run,
+    Month: run,
+    Day: run,
+    Hour: run,
+    Minute: run,
+    Second: run,
+    AmPm: {
       short: S.Boolean.annotateKey({ description: "Whether the token uses one letter for each meridiem" }),
       am: S.String.annotateKey({ description: "Text shown before noon" }),
       pm: S.String.annotateKey({ description: "Text shown from noon onward" })
@@ -319,41 +319,36 @@ const meridiemFrom: {
   (section: string, at: number, c: string): readonly [token: DateToken, next: number]
 } = dual(3, (section: string, at: number, c: string): readonly [token: DateToken, next: number] => {
   const upper = Str.toUpperCase(Str.slice(at, at + 5)(section))
-  if (upper === "AM/PM") return [DateToken.cases.ampm.make({ short: false, am: "AM", pm: "PM" }), at + 5]
+  if (upper === "AM/PM") return [DateToken.cases.AmPm.make({ short: false, am: "AM", pm: "PM" }), at + 5]
   if (Str.startsWith("A/P")(upper)) {
-    return [DateToken.cases.ampm.make({ short: true, am: c, pm: section[at + 2] ?? "P" }), at + 3]
+    return [DateToken.cases.AmPm.make({ short: true, am: c, pm: section[at + 2] ?? "P" }), at + 3]
   }
-  return [DateToken.cases.text.make({ v: c }), at + 1]
+  return [DateToken.cases.Text.make({ v: c }), at + 1]
 })
 
-const isDateTokenLetter = (letter: string): letter is "a" | "y" | "m" | "d" | "h" | "s" =>
-  letter === "a" || letter === "y" || letter === "m" || letter === "d" || letter === "h" || letter === "s"
+/** A letter of a date format: a meridiem or a calendar field. */
+// literal-case: the letters of an Excel number-format code
+const DateLetter = LiteralKit(["a", "y", "m", "d", "h", "s"]).pipe(
+  $XlsxId.annoteSchema("DateLetter", { description: "A letter of a date format: a meridiem or a calendar field" })
+)
+type DateLetter = typeof DateLetter.Type
+
+const isDateTokenLetter = S.is(DateLetter)
+
+/** The date field each format letter names: `m` is a month unless it follows an hour. */
+const fieldOfLetter = { y: "Year", m: "Month", d: "Day", h: "Hour", s: "Second" } as const
 
 /** Reads a meridiem or a run of one calendar letter, treating a month after an hour as minutes. */
 const dateLetterFrom: {
-  (
-    at: number,
-    letter: "a" | "y" | "m" | "d" | "h" | "s",
-    last: string
-  ): (section: string) => readonly [token: DateToken, next: number]
-  (
-    section: string,
-    at: number,
-    letter: "a" | "y" | "m" | "d" | "h" | "s",
-    last: string
-  ): readonly [token: DateToken, next: number]
+  (at: number, letter: DateLetter, last: string): (section: string) => readonly [token: DateToken, next: number]
+  (section: string, at: number, letter: DateLetter, last: string): readonly [token: DateToken, next: number]
 } = dual(
   4,
-  (
-    section: string,
-    at: number,
-    letter: "a" | "y" | "m" | "d" | "h" | "s",
-    last: string
-  ): readonly [token: DateToken, next: number] => {
+  (section: string, at: number, letter: DateLetter, last: string): readonly [token: DateToken, next: number] => {
     if (letter === "a") return meridiemFrom(section, at, Str.slice(at, at + 1)(section))
     let end = at + 1
     while (end < section.length && Str.toLowerCase(section[end] ?? "") === letter) end += 1
-    const field = letter === "m" && last === "h" ? "M" : letter
+    const field = letter === "m" && last === "h" ? "Minute" : fieldOfLetter[letter]
     return [DateToken.cases[field].make({ n: end - at }), end]
   }
 )
@@ -363,8 +358,8 @@ const resolveMinutes = (tokens: Array<DateToken>): void => {
   let after = ""
   for (let k = tokens.length - 1; k >= 0; k -= 1) {
     const token = tokens[k]
-    if (token === undefined || DateToken.isAnyOf(["text", "ampm"])(token)) continue
-    if (DateToken.guards.m(token) && after === "s") tokens[k] = DateToken.cases.M.make({ n: token.n })
+    if (token === undefined || DateToken.isAnyOf(["Text", "AmPm"])(token)) continue
+    if (DateToken.guards.Month(token) && after === "Second") tokens[k] = DateToken.cases.Minute.make({ n: token.n })
     else after = token.t
   }
 }
@@ -397,7 +392,7 @@ const dateTokens = (section: string): O.Option<ReadonlyArray<DateToken>> => {
     const literal = dateTextFrom(section, i, c)
     if (O.isNone(literal)) return O.none()
     const [v, next] = literal.value
-    tokens.push(DateToken.cases.text.make({ v }))
+    tokens.push(DateToken.cases.Text.make({ v }))
     i = next
   }
   resolveMinutes(tokens)
@@ -424,28 +419,28 @@ export const renderDate = (input: {
   const parsed = dateTokens(section)
   if (O.isNone(parsed)) return O.none()
   const tokens = parsed.value
-  const timed = A.some(tokens, DateToken.isAnyOf(["h", "M", "s"]))
-  const twelve = A.some(tokens, DateToken.guards.ampm)
+  const timed = A.some(tokens, DateToken.isAnyOf(["Hour", "Minute", "Second"]))
+  const twelve = A.some(tokens, DateToken.guards.AmPm)
   const exact = partsOf({ serial, date1904 })
   const parts = timed ? roundedParts({ parts: exact, date1904 }) : exact
   // What one token shows, or None for a run this package does not render (three or more of h, m or s).
   const shown = DateToken.match({
-    text: ({ v }) => O.some(v),
-    ampm: ({ am, pm }) => O.some(parts.hour >= 12 ? pm : am),
-    y: ({ n }) => O.some(n <= 2 ? padded(parts.year % 100, 2) : padded(parts.year % 10_000, 4)),
-    m: ({ n }) => {
+    Text: ({ v }) => O.some(v),
+    AmPm: ({ am, pm }) => O.some(parts.hour >= 12 ? pm : am),
+    Year: ({ n }) => O.some(n <= 2 ? padded(parts.year % 100, 2) : padded(parts.year % 10_000, 4)),
+    Month: ({ n }) => {
       const name = months[parts.month - 1] ?? ""
       return O.some(
         n <= 2 ? padded(parts.month, n) : n === 3 ? Str.slice(0, 3)(name) : n === 5 ? Str.slice(0, 1)(name) : name
       )
     },
-    d: ({ n }) => {
+    Day: ({ n }) => {
       const name = weekdays[parts.weekday] ?? ""
       return O.some(n <= 2 ? padded(parts.day, n) : n === 3 ? Str.slice(0, 3)(name) : name)
     },
-    h: ({ n }) => (n > 2 ? O.none() : O.some(padded(twelve ? 1 + ((parts.hour + 11) % 12) : parts.hour, n))),
-    M: ({ n }) => (n > 2 ? O.none() : O.some(padded(parts.minute, n))),
-    s: ({ n }) => (n > 2 ? O.none() : O.some(padded(parts.second, n)))
+    Hour: ({ n }) => (n > 2 ? O.none() : O.some(padded(twelve ? 1 + ((parts.hour + 11) % 12) : parts.hour, n))),
+    Minute: ({ n }) => (n > 2 ? O.none() : O.some(padded(parts.minute, n))),
+    Second: ({ n }) => (n > 2 ? O.none() : O.some(padded(parts.second, n)))
   })
   let text = ""
   for (const token of tokens) {

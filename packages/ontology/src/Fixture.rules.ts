@@ -37,7 +37,7 @@ export const overreach: {
 })
 
 /**
- * Guard 3: the keys of the properties that state `evidence: "fixture"` and are the predicate of no hand-written
+ * Guard 3: the keys of the properties that state `evidence: "Fixture"` and are the predicate of no hand-written
  * triple. Gate 5's rule P11 lets such a property go unfilled by any record because the fixture uses it; a key here
  * is a property nothing uses.
  *
@@ -50,7 +50,7 @@ export const unshown: {
   const stated = A.map(handWritten, (triple) => triple.predicate)
   const claiming = A.filter(
     [...R.toEntries(vocabulary.objectProperties), ...R.toEntries(vocabulary.datatypeProperties)],
-    ([, property]) => O.contains(property.evidence, "fixture")
+    ([, property]) => O.contains(property.evidence, "Fixture")
   )
   return A.filter(
     A.map(claiming, ([key]) => key),

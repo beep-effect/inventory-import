@@ -122,11 +122,11 @@ export declare namespace AtomNamesFinding {
 /** What is wrong with one name, and what to write instead. */
 const insteadOf = (at: { readonly name: string; readonly fault: AtomNameFault; readonly instead: string }): string =>
   AtomNameFault.match(at.fault, {
-    keyed: () =>
+    Keyed: () =>
       `\`${at.name}\` is a keyed atom (made by perKey or Atom.family) and does not end in Of: name it \`${at.instead}\`, so a reader sees it takes a key; see ${standard}`,
-    scoped: () =>
+    Scoped: () =>
       `\`${at.name}\` is a scoped atom (made by ScopedAtom.make) and does not end in Scope: name it \`${at.instead}\`; see ${standard}`,
-    suffix: () =>
+    Suffix: () =>
       `\`${at.name}\` ends in Atom, which the file's ending already says: name it \`${at.instead}\`, a noun for what it reads or a verb for what it writes; see ${standard}`
   })
 

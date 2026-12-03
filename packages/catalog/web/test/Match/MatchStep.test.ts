@@ -39,12 +39,12 @@ it.effect(
     const view = viewAt({
       revision: 1,
       mapping: [
-        ColumnMatch.cases.heading.make({
+        ColumnMatch.cases.Heading.make({
           field: "sku",
           column: ColumnPick.make({ index: 0, header: "SKU", examples: ["A-1"] })
         }),
-        ColumnMatch.cases.person.make({ field: "name", column: O.none() }),
-        ColumnMatch.cases.none.make({ field: "description" })
+        ColumnMatch.cases.Person.make({ field: "name", column: O.none() }),
+        ColumnMatch.cases.None.make({ field: "description" })
       ]
     })
     const html = yield* rendered(

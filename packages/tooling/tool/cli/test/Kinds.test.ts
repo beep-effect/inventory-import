@@ -234,18 +234,18 @@ describe("the registry of kinds", () => {
 
   // goals/ui-grammar, step 6, rule holds: what each UI row's file holds, as a word the law reads (`uiHolds`).
   const uiRows = {
-    value: "shape",
-    state: "machine",
-    rules: "functions",
-    screen: "components",
-    atoms: "atoms",
-    runtime: "runtime",
-    form: "form",
-    main: "entry",
-    data: "constants",
-    component: "components",
-    hook: "hooks",
-    browser: "browser"
+    value: "Shape",
+    state: "Machine",
+    rules: "Functions",
+    screen: "Components",
+    atoms: "Atoms",
+    runtime: "Runtime",
+    form: "Form",
+    main: "Entry",
+    data: "Constants",
+    component: "Components",
+    hook: "Hooks",
+    browser: "Browser"
   } as const
 
   it("says what each UI row's file holds, on every UI row and on no other", () => {

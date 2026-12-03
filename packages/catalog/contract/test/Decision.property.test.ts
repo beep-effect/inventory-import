@@ -57,9 +57,9 @@ describe("a row's decision", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const asserts = new TestSchema.Asserts(RowDecision)
       for (const [wire, stored] of [
-        [{}, StoredChoice.cases.undecided.make({})],
-        [{ stored: "keep" }, StoredChoice.cases.keep.make({})],
-        [{ stored: "replace" }, StoredChoice.cases.replace.make({})]
+        [{}, StoredChoice.cases.Undecided.make({})],
+        [{ stored: "Keep" }, StoredChoice.cases.Keep.make({})],
+        [{ stored: "Replace" }, StoredChoice.cases.Replace.make({})]
       ] as const) {
         const decision = decisionOf({ stored })
         yield* asserts.decoding().succeedEffect(wire, decision)
@@ -102,10 +102,10 @@ describe("a row's decision", () => {
     "encodes the keep whether or not the row was left out",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       for (const [out, kept, kind] of [
-        [false, false, "open"],
-        [false, true, "kept"],
-        [true, false, "leftOut"],
-        [true, true, "leftOut"]
+        [false, false, "Open"],
+        [false, true, "Kept"],
+        [true, false, "LeftOut"],
+        [true, true, "LeftOut"]
       ] as const) {
         const decision = decisionFromFlags(RowDecisionFlags.make({ out, kept }))
         expect(decision.place.kind).toBe(kind)

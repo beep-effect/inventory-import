@@ -115,11 +115,11 @@ export declare namespace UnionsFinding {
 
 /** What each form of place is, and what to write instead. */
 const instead: (form: UnionsForm) => string = UnionsForm.match({
-  switch: () =>
+  Switch: () =>
     `a switch statement: tell the cases with the union's .match (or a LiteralKit's .match), which names each case and is checked for all of them; see ${standard}, SF-6`,
-  compare: () =>
+  Compare: () =>
     `a discriminator compared by hand with a word: write the union's .match, .matchOrElse, .guards.<case>(x) or .isAnyOf([...])(x), or a LiteralKit's .is.<word>(x); see ${standard}, SF-6`,
-  union: () =>
+  Union: () =>
     `an S.Union of structs with no S.toTaggedUnion: close it with .pipe(S.toTaggedUnion("<tag>")) so it has .match, .guards and .cases; see ${standard}, SF-6`
 })
 

@@ -24,13 +24,13 @@ import { InputPlace } from "./InputPlace.value.ts"
  * @category models
  * @since 0.0.0
  */
-export const BatchPlanKind = LiteralKit(["confirm", "story"]).annotate({
+export const BatchPlanKind = LiteralKit(["Confirm", "Story"]).annotate({
   identifier: "BatchPlanKind",
   description: "Whether the written items' plan is a confirm's, staged under its id, or a story's own"
 })
 export type BatchPlanKind = typeof BatchPlanKind.Type
 export declare namespace BatchPlanKind {
-  export type Encoded = "confirm" | "story"
+  export type Encoded = "Confirm" | "Story"
 }
 
 /**
@@ -41,13 +41,13 @@ export declare namespace BatchPlanKind {
  */
 export class ConfirmedPlan extends S.Opaque<ConfirmedPlan, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("confirm"),
+    kind: S.tag("Confirm"),
     id: ConfirmId.pipe(S.annotateKey({ description: "The confirm's command id: the key its plan was staged under" }))
   }).annotate({ identifier: "ConfirmedPlan", description: "A confirm's plan, staged under its command id" })
 ) {}
 export declare namespace ConfirmedPlan {
   export interface Encoded {
-    readonly kind: "confirm"
+    readonly kind: "Confirm"
     readonly id: string
   }
 }
@@ -60,13 +60,13 @@ export declare namespace ConfirmedPlan {
  */
 export class StoryPlan extends S.Opaque<StoryPlan, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("story"),
+    kind: S.tag("Story"),
     id: S.String.check(S.isMinLength(1)).pipe(S.annotateKey({ description: "The story's own id for the plan" }))
   }).annotate({ identifier: "StoryPlan", description: "A plan a story wrote under its own id, never staged" })
 ) {}
 export declare namespace StoryPlan {
   export interface Encoded {
-    readonly kind: "story"
+    readonly kind: "Story"
     readonly id: string
   }
 }

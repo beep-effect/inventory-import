@@ -110,6 +110,7 @@ export declare namespace NfcText {
 const isNfc = S.is(NfcText)
 
 /** The one spelling of each boolean the files write; XSD's `1` and `0` are refused, so a value has one text. */
+// literal-case: XML Schema lexical forms for xsd:boolean, written as Turtle
 export const BooleanLexical = LiteralKit(["true", "false"]).pipe(
   $I.annoteSchema("BooleanLexical", { description: "The two Boolean spellings written as Turtle keywords" })
 )
@@ -117,6 +118,7 @@ export const BooleanLexical = LiteralKit(["true", "false"]).pipe(
 export type BooleanLexical = typeof BooleanLexical.Type
 /** `BooleanLexical` on the wire. */
 export declare namespace BooleanLexical {
+  // literal-case: XML Schema lexical forms for xsd:boolean, written as Turtle
   export type Encoded = "true" | "false"
 }
 
@@ -228,8 +230,8 @@ export const writeTurtle = Effect.fnUntraced(function* (
   }
   const object = (node: ObjectNode): string =>
     ObjectNode.match(node, {
-      iri: (thing) => iri(thing.iri),
-      literal: (value) => {
+      Iri: (thing) => iri(thing.iri),
+      Literal: (value) => {
         if (value.datatype === plain) {
           return `"${quoted(value.value)}"`
         }
@@ -239,7 +241,7 @@ export const writeTurtle = Effect.fnUntraced(function* (
         }
         return `"${quoted(value.value)}"^^${iri(value.datatype)}`
       },
-      text: (words) => `"${quoted(words.value)}"@${words.language}`
+      Text: (words) => `"${quoted(words.value)}"@${words.language}`
     })
   if (O.isSome(A.findFirst(projection.header, (line) => !S.is(HeaderLine)(line)))) {
     return yield* WriteRefused.make({ reason: "a header line holds a line break" })
@@ -258,10 +260,10 @@ export const writeTurtle = Effect.fnUntraced(function* (
         if (!A.contains(projection.predicates, triple.predicate)) {
           return O.some(`${triple.predicate} is not a predicate this file writes`)
         }
-        if (!ObjectNode.guards.iri(triple.object) && !isNfc(triple.object.value)) {
+        if (!ObjectNode.guards.Iri(triple.object) && !isNfc(triple.object.value)) {
           return O.some(`a value of ${triple.subject} is not NFC`)
         }
-        return ObjectNode.guards.literal(triple.object)
+        return ObjectNode.guards.Literal(triple.object)
           ? O.map(
               misread(triple.object.value, triple.object.datatype),
               (reason) => `a value of ${triple.subject} ${reason}`

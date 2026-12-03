@@ -17,7 +17,7 @@ import { $AccessDomainId } from "./identity.ts"
 const $I = $AccessDomainId.create("People/People")
 
 /** The action recorded for a People audit line. */
-export const PeopleAction = LiteralKit(["Added a person", "Changed a role", "Removed a person"]).pipe(
+export const PeopleAction = LiteralKit(["AddedPerson", "ChangedRole", "RemovedPerson"]).pipe(
   $I.annoteSchema("PeopleAction", { description: "The action recorded for a change to an organization's people" })
 )
 
@@ -25,7 +25,7 @@ export const PeopleAction = LiteralKit(["Added a person", "Changed a role", "Rem
 export type PeopleAction = typeof PeopleAction.Type
 /** The encoded text of a People audit action. */
 export declare namespace PeopleAction {
-  export type Encoded = "Added a person" | "Changed a role" | "Removed a person"
+  export type Encoded = "AddedPerson" | "ChangedRole" | "RemovedPerson"
 }
 
 /** The action and detail displayed for a People audit line. */
@@ -47,18 +47,18 @@ export declare namespace Said {
  * A change to an organization's people, as its audit line records it: whom it was, and their role before and after.
  * Each kind is said in one sentence of its own (`saidOf`).
  */
-export const PeopleChange = LiteralKit(["added", "roleChanged", "removed"])
+export const PeopleChange = LiteralKit(["Added", "RoleChanged", "Removed"])
   .toTaggedUnion("kind")({
-    added: {
+    Added: {
       name: DisplayName.pipe(S.annotateKey({ description: "Who was added" })),
       role: Role.pipe(S.annotateKey({ description: "The role they were added as" }))
     },
-    roleChanged: {
+    RoleChanged: {
       name: DisplayName.pipe(S.annotateKey({ description: "Whose role changed" })),
       from: Role.pipe(S.annotateKey({ description: "Their role before" })),
       to: Role.pipe(S.annotateKey({ description: "Their role after" }))
     },
-    removed: {
+    Removed: {
       name: DisplayName.pipe(S.annotateKey({ description: "Who was removed" })),
       role: Role.pipe(S.annotateKey({ description: "The role they had" }))
     }
@@ -71,19 +71,19 @@ export type PeopleChange = typeof PeopleChange.Type
 /** A change to an organization's people, written out. */
 export declare namespace PeopleChange {
   export type Encoded =
-    | { readonly kind: "added"; readonly name: DisplayName.Encoded; readonly role: Role.Encoded }
+    | { readonly kind: "Added"; readonly name: DisplayName.Encoded; readonly role: Role.Encoded }
     | {
-        readonly kind: "roleChanged"
+        readonly kind: "RoleChanged"
         readonly name: DisplayName.Encoded
         readonly from: Role.Encoded
         readonly to: Role.Encoded
       }
-    | { readonly kind: "removed"; readonly name: DisplayName.Encoded; readonly role: Role.Encoded }
+    | { readonly kind: "Removed"; readonly name: DisplayName.Encoded; readonly role: Role.Encoded }
 }
 
 /** What the audit line says of a change: its action, and its detail in the words each kind has always had. */
 export const saidOf = PeopleChange.match({
-  added: ({ name, role }) => Said.make({ action: "Added a person", detail: `${name} as ${role}` }),
-  roleChanged: ({ name, from, to }) => Said.make({ action: "Changed a role", detail: `${name}: ${from} to ${to}` }),
-  removed: ({ name, role }) => Said.make({ action: "Removed a person", detail: `${name} (${role})` })
+  Added: ({ name, role }) => Said.make({ action: "AddedPerson", detail: `${name} as ${role}` }),
+  RoleChanged: ({ name, from, to }) => Said.make({ action: "ChangedRole", detail: `${name}: ${from} to ${to}` }),
+  Removed: ({ name, role }) => Said.make({ action: "RemovedPerson", detail: `${name} (${role})` })
 })

@@ -24,6 +24,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category schemas
  */
+// literal-case: the model's first URL path segment
 export const HostedModel = LiteralKit(["usage", "catalog"]).annotate({
   identifier: "@inventory/model-app/HostedModel/HostedModel",
   description: "A model the model's Worker hosts, by the name its addresses carry",
@@ -43,6 +44,7 @@ export type HostedModel = typeof HostedModel.Type
  * @category models
  */
 export declare namespace HostedModel {
+  // literal-case: the model's first URL path segment
   export type Encoded = "usage" | "catalog"
 }
 
@@ -51,6 +53,7 @@ export declare namespace HostedModel {
  *
  * @category schemas
  */
+// literal-case: the model's second URL path segment
 export const ApiSegment = LiteralKit(["member", "server"]).annotate({
   description: "The member or server segment of a hosted model's address"
 })
@@ -68,6 +71,7 @@ export type ApiSegment = typeof ApiSegment.Type
  * @category models
  */
 export declare namespace ApiSegment {
+  // literal-case: the model's second URL path segment
   export type Encoded = "member" | "server"
 }
 

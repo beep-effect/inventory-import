@@ -38,14 +38,14 @@ export const importDraft = sqliteTable(
     saves: integer("saves").notNull().default(0),
     draftUploadJson: text("draftUploadJson"),
     draftChange: integer("draftChange").notNull().default(0),
-    draftStanding: text("draftStanding").notNull().default("open")
+    draftStanding: text("draftStanding").notNull().default("Open")
   },
   (t) => [
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId, t.actorId], foreignColumns: [member.organizationId, member.id] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     index("importDraft_org").on(t.organizationId, t.status, desc(t.createdAt)),
-    check("importDraft_status_known", sql`${t.status} IN ('open', 'imported', 'takenBack')`),
-    check("importDraft_draftStanding_known", sql`${t.draftStanding} IN ('open', 'imported', 'takenBack', 'removed')`)
+    check("importDraft_status_known", sql`${t.status} IN ('Open', 'Imported', 'TakenBack')`),
+    check("importDraft_draftStanding_known", sql`${t.draftStanding} IN ('Open', 'Imported', 'TakenBack', 'Removed')`)
   ]
 )

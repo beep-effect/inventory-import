@@ -58,7 +58,7 @@ describe("a reserved name counts like any other (answer 14)", () => {
     const { state } = act({
       ...input,
       state: emptyState,
-      action: Action.cases.edit.make({ rowId: "r1", column: "__proto__", value: "typed" })
+      action: Action.cases.Edit.make({ rowId: "r1", column: "__proto__", value: "typed" })
     })
     const [view] = viewRows({ ...input, state })
     assertDefined(view)

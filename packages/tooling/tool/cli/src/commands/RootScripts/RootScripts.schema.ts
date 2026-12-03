@@ -19,6 +19,7 @@ const $I = $RepoCliId.create("commands/RootScripts/RootScripts.schema")
  *
  * @category schemas
  */
+// literal-case: script names in package.json, typed on the command line
 export const KeptScript = LiteralKit([
   "beep",
   "build",

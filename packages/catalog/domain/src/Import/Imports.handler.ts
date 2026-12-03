@@ -80,7 +80,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
-import { Activity } from "@inventory/kernel/Activity"
+import { Activity, activityActionWord } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, TraceId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -141,25 +141,25 @@ type ConfirmSendRefused = AlreadyImported | DraftBusy | DraftMoved | Forbidden |
  * it is refused with say which, so the person knows whether to look at the import or at the items.
  */
 type Overtaken = Data.TaggedEnum<{
-  readonly nothing: {}
-  readonly draft: {}
-  readonly items: {}
-  readonly both: {}
+  readonly Nothing: {}
+  readonly Draft: {}
+  readonly Items: {}
+  readonly Both: {}
 }>
 const Overtaken = Data.taggedEnum<Overtaken>()
 
 // What kept changing, once the import changed under the request once more, or items it would change did.
 const draftOvertook = Overtaken.$match({
-  nothing: () => Overtaken.draft(),
-  draft: () => Overtaken.draft(),
-  items: () => Overtaken.both(),
-  both: () => Overtaken.both()
+  Nothing: () => Overtaken.Draft(),
+  Draft: () => Overtaken.Draft(),
+  Items: () => Overtaken.Both(),
+  Both: () => Overtaken.Both()
 })
 const itemsOvertook = Overtaken.$match({
-  nothing: () => Overtaken.items(),
-  draft: () => Overtaken.both(),
-  items: () => Overtaken.items(),
-  both: () => Overtaken.both()
+  Nothing: () => Overtaken.Items(),
+  Draft: () => Overtaken.Both(),
+  Items: () => Overtaken.Items(),
+  Both: () => Overtaken.Both()
 })
 
 const failure = ReviewFailure.cases
@@ -225,11 +225,11 @@ const rowsWith =
   (counts: Review["counts"]) =>
   (outcome: ReviewOutcome): number =>
     ReviewOutcome.match(outcome, {
-      ready: () => counts.ready,
-      decision: () => counts.decision,
-      cannot: () => counts.cannot,
-      out: () => counts.out,
-      already: () => counts.already
+      Ready: () => counts.ready,
+      Decision: () => counts.decision,
+      Cannot: () => counts.cannot,
+      Out: () => counts.out,
+      Already: () => counts.already
     })
 
 /** A review's rows by the five outcome words, as a span says them: they add up to `import.rows`. */
@@ -382,7 +382,7 @@ export const importsEndpoints = Effect.gen(function* () {
     })
   )
 
-  // A confirm or take-back that fails on our side leaves its audit line ("Import failed, nothing was written"), so the
+  // A confirm or take-back that fails on our side leaves its audit line ("ImportFailed"), so the
   // person and their colleagues see in Activity that it was tried and that nothing changed. A defect does, and so does
   // the records not being reached (`StorageUnavailable`), which was a defect until it was typed: the other typed
   // failures are refusals the person reads (not allowed, the import gone or no longer open, busy, a row the review
@@ -406,7 +406,9 @@ export const importsEndpoints = Effect.gen(function* () {
         Effect.flatMap((written) =>
           written
             ? // The line's reference on a log line too, so what a person quotes from Activity is found in the logs.
-              Effect.logInfo(failedAction[failure.kind]).pipe(Effect.annotateLogs(R.getSomes({ reference })))
+              Effect.logInfo(activityActionWord(failedAction[failure.kind])).pipe(
+                Effect.annotateLogs(R.getSomes({ reference }))
+              )
             : Effect.logDebug("A write died after it was stored, or its import is gone: no failure line")
         ),
         Effect.ignoreCause({ log: "Warn", message: "The audit line of a failed write could not be written" })
@@ -548,7 +550,7 @@ export const importsEndpoints = Effect.gen(function* () {
         itemsOf,
         questions: asked.questions
       })
-      const read = ItemsAsRead.cases.performed.make({
+      const read = ItemsAsRead.cases.Performed.make({
         keys,
         items: A.map(found, (item) => ({ id: item.id, revision: item.revision })),
         created: A.map(created, (row) => ({ rowNumber: row.rowNumber, part: row.part })),
@@ -766,7 +768,7 @@ export const importsEndpoints = Effect.gen(function* () {
       table,
       O.none()
     )
-    const confirmed = !DraftStatus.is.open(draft.status)
+    const confirmed = !DraftStatus.is.Open(draft.status)
     const outcomes = confirmed ? yield* imports.outcomes(draft.id, actor.organizationId) : []
     const history = yield* imports.history(draft.id, actor.organizationId)
     const takeBack = yield* imports.takeBackState(draft.id, actor.organizationId)
@@ -813,11 +815,11 @@ export const importsEndpoints = Effect.gen(function* () {
       result: O.map(draft.confirmed, (stamp) => ({
         importedBy: stamp.by,
         importedAt: stamp.at,
-        created: A.countBy(outcomes, RowOutcome.guards.created),
-        updated: A.countBy(outcomes, RowOutcome.guards.updated),
-        already: A.countBy(outcomes, RowOutcome.guards.already),
-        notImported: A.countBy(outcomes, RowOutcome.guards.notImported),
-        takenBack: A.countBy(outcomes, RowOutcome.guards.takenBack),
+        created: A.countBy(outcomes, RowOutcome.guards.Created),
+        updated: A.countBy(outcomes, RowOutcome.guards.Updated),
+        already: A.countBy(outcomes, RowOutcome.guards.Already),
+        notImported: A.countBy(outcomes, RowOutcome.guards.NotImported),
+        takenBack: A.countBy(outcomes, RowOutcome.guards.TakenBack),
         fixed,
         rows: outcomes
       })),
@@ -874,7 +876,7 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly payload: SaveAsked
     readonly latest: number
   }): Effect.fn.Return<Saved, AlreadyImported | ImportNotFound | RevisionAhead | DraftBusy | StorageUnavailable> {
-    let overtaken: Overtaken = Overtaken.nothing()
+    let overtaken: Overtaken = Overtaken.Nothing()
     let earlier: O.Option<HeldTries> = O.none()
     const attempt = Effect.gen(function* (): Effect.fn.Return<
       Saved,
@@ -914,17 +916,17 @@ export const importsEndpoints = Effect.gen(function* () {
         return Effect.fail(DraftContention.make({}))
       }
       return yield* Decided.match(done, {
-        saved: (saved) =>
+        Saved: (saved) =>
           Effect.succeed({
             revision: saved.revision,
             changed: saved.changed,
             notApplied: A.filter(notApplied, (taken) => !HashSet.has(notWritten, taken.rowId)),
             decidedSince
           }),
-        closed: () => Effect.fail(closed(draft)),
-        rematched: () => contended(draftOvertook),
-        moved: () => contended(draftOvertook),
-        itemsChanged: () => contended(itemsOvertook)
+        Closed: () => Effect.fail(closed(draft)),
+        Rematched: () => contended(draftOvertook),
+        Moved: () => contended(draftOvertook),
+        ItemsChanged: () => contended(itemsOvertook)
       })
     })
     return yield* attempt.pipe(
@@ -986,7 +988,7 @@ export const importsEndpoints = Effect.gen(function* () {
         | StorageUnavailable
       > {
         const draft = yield* find(actor, id)
-        if (!DraftStatus.is.open(draft.status)) return yield* closed(draft)
+        if (!DraftStatus.is.Open(draft.status)) return yield* closed(draft)
         // A revision the draft has not reached is not taken on the client's word.
         const madeOn = madeOnRead({ ...payload, over: {} })
         if (latestNamed(madeOn, payload.revision) > draft.revision) return yield* ahead(draft)
@@ -1015,11 +1017,11 @@ export const importsEndpoints = Effect.gen(function* () {
         // made here, so the store only writes.
         const confirmId = payload.commandId
         const itemIds = yield* Effect.forEach(
-          A.filter(plannedItems(plan), PlannedRow.guards.ready),
+          A.filter(plannedItems(plan), PlannedRow.guards.Ready),
           () => Effect.map(random.uuidV4(), (id) => ItemId.make(id)),
           { concurrency: 1 }
         )
-        const audit = yield* auditLine(actor, "Imported items")
+        const audit = yield* auditLine(actor, "ImportedItems")
         // Recorded in the catalog's model first, once every check of today's write has passed: refused there, nothing
         // is written here. Sent again on a later try, it is answered with the first receipt.
         yield* beforeWrite(itemsChangedFailure({ rows: current.rows, storedItems }))
@@ -1040,11 +1042,11 @@ export const importsEndpoints = Effect.gen(function* () {
         )
         return yield* Confirmed.match(done, {
           // Counted once the store has written, by the five words: a retry that wrote nothing counts nothing.
-          confirmed: () => Effect.as(countRows(current.counts), draft),
-          closed: () => Effect.fail(closed(draft)),
-          moved: (now) => Effect.fail(moved(now.revision)),
+          Confirmed: () => Effect.as(countRows(current.counts), draft),
+          Closed: () => Effect.fail(closed(draft)),
+          Moved: (now) => Effect.fail(moved(now.revision)),
           // Only what the judgement read beside the import changed: the draft is still the one the screen showed.
-          itemsChanged: () => {
+          ItemsChanged: () => {
             earlier = held
             return Effect.fail(DraftContention.make({}))
           }
@@ -1059,7 +1061,7 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* Ref.get(tried).pipe(
       Effect.flatMap((ids) => attempt(draftTries - ids.length)),
       Effect.retry(contentionRetry),
-      Effect.catchTag("DraftContention", () => Effect.fail(busy(Overtaken.items())))
+      Effect.catchTag("DraftContention", () => Effect.fail(busy(Overtaken.Items())))
     )
   })
 
@@ -1096,7 +1098,7 @@ export const importsEndpoints = Effect.gen(function* () {
   > {
     const actor = yield* requireRole("editor")
     const draft = yield* find(actor, id)
-    if (!DraftStatus.is.open(draft.status)) return yield* closed(draft)
+    if (!DraftStatus.is.Open(draft.status)) return yield* closed(draft)
     const table = yield* imports.table(draft, actor.organizationId)
     return { actor, draft, table }
   })
@@ -1114,10 +1116,10 @@ export const importsEndpoints = Effect.gen(function* () {
   const busy = (overtaken: Overtaken) =>
     DraftBusy.make({
       detail: Overtaken.$match(overtaken, {
-        both: () => failure.BusyBoth.make({}),
-        items: () => failure.BusyItems.make({}),
-        draft: () => importKeptChanging,
-        nothing: () => importKeptChanging
+        Both: () => failure.BusyBoth.make({}),
+        Items: () => failure.BusyItems.make({}),
+        Draft: () => importKeptChanging,
+        Nothing: () => importKeptChanging
       })
     })
 
@@ -1129,7 +1131,7 @@ export const importsEndpoints = Effect.gen(function* () {
 
   const kept = (draft: Draft) =>
     ImportKept.make({
-      detail: DraftStatus.is.open(draft.status)
+      detail: DraftStatus.is.Open(draft.status)
         ? failure.KeptOpen.make({ fileName: draft.fileName })
         : failure.KeptConfirmed.make({ fileName: draft.fileName })
     })
@@ -1167,7 +1169,7 @@ export const importsEndpoints = Effect.gen(function* () {
     const actor = yield* requireRole("editor")
     const upload = yield* findUpload(actor, params.id)
     if (payload.seq >= upload.chunkCount) {
-      return Result.fail(fileProblem.incomplete({ fileName: upload.fileName, how: "unsent" }))
+      return Result.fail(fileProblem.Incomplete({ fileName: upload.fileName, how: "Unsent" }))
     }
     const stored = yield* imports.putChunk(upload, actor, payload.seq, payload.rows)
     return Result.map(stored, () => ({ seq: payload.seq, rows: payload.rows.length }))
@@ -1278,9 +1280,9 @@ export const importsEndpoints = Effect.gen(function* () {
       }),
       compare
     )
-    if (ChoicesSaved.is.closed(saved)) return yield* closed(draft)
+    if (ChoicesSaved.is.Closed(saved)) return yield* closed(draft)
     // The store does not say whether the import or what its review read kept changing: the words name both.
-    if (ChoicesSaved.is.busy(saved)) return yield* busy(Overtaken.both())
+    if (ChoicesSaved.is.Busy(saved)) return yield* busy(Overtaken.Both())
     const after = yield* find(actor, draft.id)
     return yield* viewOf(actor, after)
   })
@@ -1316,7 +1318,7 @@ export const importsEndpoints = Effect.gen(function* () {
     })
     return yield* attempt().pipe(
       Effect.retry(contentionRetry),
-      Effect.catchTag("DraftContention", () => Effect.fail(busy(Overtaken.draft())))
+      Effect.catchTag("DraftContention", () => Effect.fail(busy(Overtaken.Draft())))
     )
   })
 
@@ -1448,7 +1450,7 @@ export const importsEndpoints = Effect.gen(function* () {
       draft: Draft,
       commandId: ConfirmId
     ): Effect.fn.Return<boolean, StorageUnavailable> {
-      if (DraftStatus.is.open(draft.status)) return false
+      if (DraftStatus.is.Open(draft.status)) return false
       const history = yield* imports.history(draft.id, actor.organizationId)
       return A.some(history, (event) => ImportEvent.guards.Confirmed(event) && event.batchId === commandId)
     })
@@ -1478,7 +1480,7 @@ export const importsEndpoints = Effect.gen(function* () {
     // written (Benjamin, 2026-11-30: a press after a known failure is written; one beside a press in flight is not).
     const failedConfirm = (line: Activity): Effect.Effect<FailedWrite> =>
       Effect.map(Ref.get(tried), (confirms) =>
-        FailedWrite.cases.confirm.make({
+        FailedWrite.cases.Confirm.make({
           draft: params.id,
           confirms,
           line: Activity.make({ ...line, id: ActivityId.make(payload.commandId) })
@@ -1513,7 +1515,7 @@ export const importsEndpoints = Effect.gen(function* () {
             // took (Benjamin, 2026-11-30). A standing confirm of this press's own, or one whose write failed, is not
             // refused (`ImportCommands.confirm`).
             NotOpen: () => Effect.fail(closed(draft)),
-            ConfirmStillSaving: () => Effect.fail(busy(Overtaken.draft())),
+            ConfirmStillSaving: () => Effect.fail(busy(Overtaken.Draft())),
             StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
             ConfirmPlanExpired: () => Effect.fail(moved(draft.revision)),
             // The import is at the revision the screen showed (checked before this is sent), so what changed is a
@@ -1547,14 +1549,14 @@ export const importsEndpoints = Effect.gen(function* () {
         Effect.tapError((refused) =>
           Effect.flatMap(Ref.get(tried), (confirms) =>
             A.isReadonlyArrayNonEmpty(confirms) && (S.is(DraftMoved)(refused) || S.is(DraftBusy)(refused))
-              ? sayFailed({ actor, kind: "confirm", write: failedConfirm })
+              ? sayFailed({ actor, kind: "Confirm", write: failedConfirm })
               : Effect.void
           )
         )
       )
       const after = yield* find(actor, draft.id)
       return yield* viewOf(actor, after)
-    }).pipe(saidWhenDies({ actor, kind: "confirm", write: failedConfirm }))
+    }).pipe(saidWhenDies({ actor, kind: "Confirm", write: failedConfirm }))
   })
 
   // Takes back everything the import has in force. Where the server runs the catalog's model, the take-back is
@@ -1620,7 +1622,7 @@ export const importsEndpoints = Effect.gen(function* () {
             })
           )
       }
-      const audit = yield* auditLine(actor, "Took back an import")
+      const audit = yield* auditLine(actor, "TookBackAnImport")
       yield* imports.takeBack(
         TakeBackWrite.make({ draft: draft.id, fileName: draft.fileName, takeBack, confirms: standing.confirms, audit })
       )
@@ -1629,8 +1631,8 @@ export const importsEndpoints = Effect.gen(function* () {
     }).pipe(
       saidWhenDies({
         actor,
-        kind: "takeBack",
-        write: (line) => Effect.succeed(FailedWrite.cases.takeBack.make({ draft: params.id, takeBack, line }))
+        kind: "TakeBack",
+        write: (line) => Effect.succeed(FailedWrite.cases.TakeBack.make({ draft: params.id, takeBack, line }))
       })
     )
   })
@@ -1641,7 +1643,7 @@ export const importsEndpoints = Effect.gen(function* () {
   }): Effect.fn.Return<ImportView, DraftBusy | Forbidden | ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* requireRole("editor")
     const draft = yield* find(actor, params.id)
-    if (!DraftStatus.is.open(draft.status)) {
+    if (!DraftStatus.is.Open(draft.status)) {
       if (O.isSome(commands)) {
         // Recorded in the catalog's model first, whose rows write the audit line; an import it holds open already is
         // reopened here as well, with no second line.
@@ -1688,7 +1690,7 @@ export const importsEndpoints = Effect.gen(function* () {
   }): Effect.fn.Return<void, DraftMoved | Forbidden | ImportKept | ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* requireRole("editor")
     const draft = yield* find(actor, params.id)
-    if (!DraftStatus.is.open(draft.status)) return yield* kept(draft)
+    if (!DraftStatus.is.Open(draft.status)) return yield* kept(draft)
     if (O.isSome(commands)) {
       // Asked of D1 first: a confirm still standing, or an item it created still stored, keeps the import.
       const standing = yield* imports.takeBackState(draft.id, actor.organizationId)

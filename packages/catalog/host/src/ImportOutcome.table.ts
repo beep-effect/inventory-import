@@ -39,8 +39,8 @@ export const importOutcome = sqliteTable(
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     check(
       "importOutcome_outcome_known",
-      sql`${t.outcome} IN ('created', 'updated', 'already', 'notImported', 'takenBack')`
+      sql`${t.outcome} IN ('Created', 'Updated', 'Already', 'NotImported', 'TakenBack')`
     ),
-    check("importOutcome_decidedBy_known", sql`${t.decidedBy} IN ('person', 'nobody')`)
+    check("importOutcome_decidedBy_known", sql`${t.decidedBy} IN ('Person', 'Nobody')`)
   ]
 )

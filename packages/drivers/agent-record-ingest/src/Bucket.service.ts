@@ -87,7 +87,7 @@ export const bucketLayer = (env: IngestBindings) =>
         const digest = yield* digestOf(token)
         const issuedAt = yield* DateTime.now
         const text = yield* S.encodeEffect(grantJson)(
-          WriterGrant.make({ enrollment, issuedAt, harnesses: [Harness.Enum["claude-code"]] })
+          WriterGrant.make({ enrollment, issuedAt, harnesses: [Harness.Enum.ClaudeCode] })
         ).pipe(Effect.mapError(failed))
         const stored = yield* Effect.tryPromise({
           try: () => env.EVIDENCE.put(grantKey(digest), text, { onlyIf: { etagDoesNotMatch: "*" } }),

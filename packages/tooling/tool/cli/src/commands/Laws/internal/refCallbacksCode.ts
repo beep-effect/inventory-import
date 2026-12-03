@@ -28,7 +28,7 @@ import type { Stopped } from "./budget.ts"
 import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, scanSpent, scanStopped, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/refCallbacksCode")
 
@@ -101,7 +101,7 @@ type Scope = Readonly<Record<string, Binding>>
 const namesIn = (pattern: Node): ReadonlyArray<{ readonly name: string; readonly prop: O.Option<string> }> =>
   nestedIn(pattern, [], () => namesInNow(pattern))
 const namesInNow = (pattern: Node): ReadonlyArray<{ readonly name: string; readonly prop: O.Option<string> }> => {
-  if (pattern.type === "Identifier") return [{ name: nameOf(pattern), prop: O.none() }]
+  if (pattern.type === syntaxNodeTypes.Identifier) return [{ name: nameOf(pattern), prop: O.none() }]
   if (pattern.type === "AssignmentPattern")
     return O.match(child(pattern, "left"), { onNone: () => [], onSome: namesIn })
   if (pattern.type === "RestElement") {
@@ -164,7 +164,7 @@ const scopeOf: {
         body,
         (node) =>
           node.type === "AssignmentExpression" &&
-          O.exists(O.map(child(node, "left"), unwrapped), (left) => left.type === "Identifier")
+          O.exists(O.map(child(node, "left"), unwrapped), (left) => left.type === syntaxNodeTypes.Identifier)
       )
   })
   const assignedTo = (name: string): ReadonlyArray<Node> =>
@@ -324,7 +324,7 @@ const isHookCall: {
       return O.exists(
         root,
         (name) =>
-          name.type === "Identifier" &&
+          name.type === syntaxNodeTypes.Identifier &&
           O.exists(lookUp(scopes, nameOf(name)), (binding) => isModule(binding) && binding.hooks)
       )
     })
@@ -332,9 +332,9 @@ const isHookCall: {
 
 /** What a value handed to a ref (or to a subscription) is: steady, a prop the caller decides, or refused with why. */
 export const Verdict = S.Union([
-  S.Struct({ kind: S.tag("steady") }),
-  S.Struct({ kind: S.tag("prop"), name: S.String }),
-  S.Struct({ kind: S.tag("refused"), why: S.String })
+  S.Struct({ kind: S.tag("Steady") }),
+  S.Struct({ kind: S.tag("Prop"), name: S.String }),
+  S.Struct({ kind: S.tag("Refused"), why: S.String })
 ]).pipe(
   S.toTaggedUnion("kind"),
   $I.annoteSchema("Verdict", { description: "Whether a handed value is steady, a prop, or refused" })
@@ -344,13 +344,13 @@ export type Verdict = typeof Verdict.Type
 /** The encoded value of `Verdict`, written out. */
 export declare namespace Verdict {
   export type Encoded =
-    | { readonly kind: "steady" }
-    | { readonly kind: "prop"; readonly name: string }
-    | { readonly kind: "refused"; readonly why: string }
+    | { readonly kind: "Steady" }
+    | { readonly kind: "Prop"; readonly name: string }
+    | { readonly kind: "Refused"; readonly why: string }
 }
 
-const steady: Verdict = Verdict.cases.steady.make({})
-const refused = (why: string): Verdict => Verdict.cases.refused.make({ why })
+const steady: Verdict = Verdict.cases.Steady.make({})
+const refused = (why: string): Verdict => Verdict.cases.Refused.make({ why })
 
 /** How many names deep a value is followed; past it, nothing is shown steady, so it is refused. */
 const maxDepth = 8
@@ -407,7 +407,11 @@ const judgeNow: {
     return refused("a ref switched on and off by a condition is an effect on that condition under another name")
   }
   if (node.type === "CallExpression") return judgeCall(node, scopes, depth)
-  if (node.type === "Literal" || (node.type === "Identifier" && nameOf(node) === "undefined")) return steady
+  if (
+    node.type === syntaxNodeTypes.Literal ||
+    (node.type === syntaxNodeTypes.Identifier && nameOf(node) === "undefined")
+  )
+    return steady
   if (node.type === "ThisExpression") return steady
   // The place read under its name, as far as its keys are written out: `["lead"]` in `b.lead`, `[]` in `refs[id]`.
   const readPath = O.getOrElse(
@@ -438,14 +442,14 @@ const judgeNow: {
           // What a caller hands down is the caller's to keep steady, at any depth: every place that hands it is judged.
           const prop = O.getOrElse(binding.prop, () => path[0] ?? "")
           return O.isSome(binding.prop) || A.isReadonlyArrayNonEmpty(path)
-            ? Verdict.cases.prop.make({ name: prop })
+            ? Verdict.cases.Prop.make({ name: prop })
             : steady
         }
         if (depth > maxDepth) return tooDeep
         if (Binding.$is("Element")(binding)) {
           // One element of a list is as steady as the list: a list made in the draw makes what it holds in the draw.
           const from = judge(binding.list, binding.listScopes, { depth: depth + 1 })
-          return Verdict.guards.refused(from) ? refused(`${name} is an element of a list: ${from.why}`) : from
+          return Verdict.guards.Refused(from) ? refused(`${name} is an element of a list: ${from.why}`) : from
         }
         if (O.isNone(binding.init)) return refused(`${name} is declared inside the component with no value`)
         const init = unwrapped(binding.init.value)
@@ -463,8 +467,8 @@ const judgeNow: {
         if (typeIs(init, ["Identifier", "MemberExpression"])) {
           const from = judge(init, where, { depth: depth + 1 })
           // Taken out of the props: the prop's own name is the one a caller writes.
-          return Verdict.guards.prop(from) && O.isSome(binding.prop) && init.type === "Identifier"
-            ? Verdict.cases.prop.make({ name: binding.prop.value })
+          return Verdict.guards.Prop(from) && O.isSome(binding.prop) && init.type === syntaxNodeTypes.Identifier
+            ? Verdict.cases.Prop.make({ name: binding.prop.value })
             : from
         }
         if (typeIs(init, ["ArrowFunctionExpression", "FunctionExpression"])) {
@@ -475,17 +479,17 @@ const judgeNow: {
         }
         if (init.type === "CallExpression" && isLocalHelperCall(init, where)) {
           const from = judgeCall(init, where, depth + 1)
-          return Verdict.guards.refused(from) ? refused(`${name} is given ${from.why}`) : from
+          return Verdict.guards.Refused(from) ? refused(`${name} is given ${from.why}`) : from
         }
         return refused(`${name} is made inside the component from a call or an expression, again on every draw`)
       }
     })
   )
-  if (node.type === "Identifier") return named(nameOf(node), [])
+  if (node.type === syntaxNodeTypes.Identifier) return named(nameOf(node), [])
   return O.match(memberOf(node), {
     onNone: () => refused("not a name: give the ref a module-level function, or one an atom or a hook holds"),
     onSome: ({ path, root }) =>
-      root.type === "Identifier"
+      root.type === syntaxNodeTypes.Identifier
         ? named(nameOf(root), path)
         : root.type === "ThisExpression"
           ? steady
@@ -500,7 +504,7 @@ const localFunction: {
 } = dual(2, (call: Node, scopes: ReadonlyArray<Scope>): O.Option<Node> =>
   O.flatMap(child(call, "callee"), (called) => {
     const callee = unwrapped(called)
-    if (callee.type !== "Identifier") return O.none()
+    if (callee.type !== syntaxNodeTypes.Identifier) return O.none()
     return O.flatMap(lookUp(scopes, nameOf(callee)), (binding) => (isModule(binding) ? binding.fn : O.none()))
   })
 )
@@ -545,7 +549,7 @@ const judgeCallNow: {
       ),
     onSome: (fn) => {
       const from = depth > maxDepth ? tooDeep : judgeReturns(fn, scopes, depth + 1)
-      return Verdict.guards.refused(from) ? refused(`${name} is not a hook, and what it returns: ${from.why}`) : from
+      return Verdict.guards.Refused(from) ? refused(`${name} is not a hook, and what it returns: ${from.why}`) : from
     }
   })
 })
@@ -574,10 +578,10 @@ const judgeReturnsNow: {
   })
   const verdicts = A.map(answers, (answer) => judge(answer, own, { depth: depth }))
   const first = O.getOrElse(
-    A.findFirst(verdicts, (verdict) => !Verdict.guards.steady(verdict)),
+    A.findFirst(verdicts, (verdict) => !Verdict.guards.Steady(verdict)),
     () => steady
   )
-  return Verdict.guards.prop(first) ? refused("it hands back what it is given") : first
+  return Verdict.guards.Prop(first) ? refused("it hands back what it is given") : first
 })
 
 /**
@@ -673,7 +677,7 @@ interface Place {
 const writtenKey = (member: Node): O.Option<string> =>
   member["computed"] === true
     ? O.flatMap(child(member, "property"), (key) =>
-        key.type === "Literal" && (P.isString(key["value"]) || P.isNumber(key["value"]))
+        key.type === syntaxNodeTypes.Literal && (P.isString(key["value"]) || P.isNumber(key["value"]))
           ? O.some(`${key["value"]}`)
           : O.none()
       )
@@ -700,7 +704,7 @@ const placesOf = (value: Node): ReadonlyArray<Place> => {
       for (const key of A.reverse(keys))
         for (const next of O.toArray(child(bare, key))) pending.push({ node: next, after })
     }
-    if (bare.type === "Identifier") found.push(keyed(nameOf(bare), after))
+    if (bare.type === syntaxNodeTypes.Identifier) found.push(keyed(nameOf(bare), after))
     else if (bare.type === "LogicalExpression") push("left", "right")
     else if (bare.type === "ConditionalExpression") push("consequent", "alternate")
     else if (bare.type === "MemberExpression") {
@@ -900,7 +904,7 @@ const writtenInFunctions: {
           if (!atTop(name)) continue
           if (here.length > 1) reassigned.push(name)
           // `r = refs`, wherever it is written, makes `r` another name for `refs`.
-          const simple = O.exists(O.map(target, unwrapped), (left) => left.type === "Identifier")
+          const simple = O.exists(O.map(target, unwrapped), (left) => left.type === syntaxNodeTypes.Identifier)
           if (simple)
             for (const value of O.toArray(child(node, "right"))) topAssigned.push({ name, value, scopes: here })
         }
@@ -1012,7 +1016,7 @@ export type { Handed }
  * `hookModules` names, each by its exact specifier, the modules of the repository whose `use…` exports are hooks
  * besides React's and the atoms' (`@inventory/ui/hooks/use-data-table`).
  *
- * @example readScreen({ file: "List.tsx", source: "const List = () => <p ref={(node) => node?.focus()} />" }) // Read { refs: [{ as: "ref", verdict: { kind: "refused", ... } }], ... }
+ * @example readScreen({ file: "List.tsx", source: "const List = () => <p ref={(node) => node?.focus()} />" }) // Read { refs: [{ as: "ref", verdict: { kind: "Refused", ... } }], ... }
  */
 export const readScreen = (input: {
   readonly file: string

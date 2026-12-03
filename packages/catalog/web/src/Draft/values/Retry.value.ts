@@ -12,46 +12,46 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { QueuedReviewAct } from "./QueuedReviewAct.value.ts"
 
 /** What a retry does with a held act. */
-export const RetryKind = LiteralKit(["hold", "drop", "send"]).annotate({
+export const RetryKind = LiteralKit(["Hold", "Drop", "Send"]).annotate({
   description: "Keep the act held, drop it, or send it again"
 })
 export type RetryKind = typeof RetryKind.Type
 export declare namespace RetryKind {
-  export type Encoded = "hold" | "drop" | "send"
+  export type Encoded = "Hold" | "Drop" | "Send"
 }
 
 /** The newer read does not yet say what happened to the act's targets: it stays held. */
 export class RetryHold extends S.Opaque<RetryHold, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(RetryKind.Enum.hold) }).annotate({ description: "The act stays held" })
+  S.Struct({ kind: S.tag(RetryKind.Enum.Hold) }).annotate({ description: "The act stays held" })
 ) {}
 export declare namespace RetryHold {
   export interface Encoded {
-    readonly kind: "hold"
+    readonly kind: "Hold"
   }
 }
 
 /** The act was superseded: it leaves the queue. */
 export class RetryDrop extends S.Opaque<RetryDrop, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(RetryKind.Enum.drop) }).annotate({
+  S.Struct({ kind: S.tag(RetryKind.Enum.Drop) }).annotate({
     description: "The act was superseded and leaves the queue"
   })
 ) {}
 export declare namespace RetryDrop {
   export interface Encoded {
-    readonly kind: "drop"
+    readonly kind: "Drop"
   }
 }
 
 /** A command that can be sent against the newer read, in the act's place. */
 export class RetrySend extends S.Opaque<RetrySend, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(RetryKind.Enum.send),
+    kind: S.tag(RetryKind.Enum.Send),
     act: QueuedReviewAct
   }).annotate({ description: "A command to send against the newer read" })
 ) {}
 export declare namespace RetrySend {
   export interface Encoded {
-    readonly kind: "send"
+    readonly kind: "Send"
     readonly act: QueuedReviewAct.Encoded
   }
 }

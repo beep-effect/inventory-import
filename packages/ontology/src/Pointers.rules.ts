@@ -44,7 +44,16 @@ import {
 
 import { projectFields } from "./Project.rules.ts"
 import { $OntologyId } from "./internal/identity.ts"
-import { Property, classOf, localOf, propertyOf, schemaTermOf, schemeOf, storesNoId } from "./internal/terms.ts"
+import {
+  Property,
+  classOf,
+  localOf,
+  notationOf,
+  propertyOf,
+  schemaTermOf,
+  schemeOf,
+  storesNoId
+} from "./internal/terms.ts"
 
 const $I = $OntologyId.create("Pointers")
 
@@ -52,6 +61,7 @@ const $I = $OntologyId.create("Pointers")
 // The enrolment list
 // ---------------------------------------------------------------------------------------------------------------
 
+// literal-case: entry names people write in ontology enrolment.json
 const EntryKind = LiteralKit(["record", "scheme", "collection", "noTerm"]).pipe(
   $I.annoteSchema("EntryKind", { description: "A record, scheme, collection, or deliberately unplaced schema" })
 )
@@ -67,30 +77,36 @@ const entryFields = {
 
 /** An enrolled record: a struct, or a class over one, that points at a class of the vocabulary. */
 export class RecordEntry extends S.Opaque<RecordEntry, { readonly brand: unique symbol }>()(
-  S.Struct({ ...entryFields, as: S.tag("record") }).pipe(
-    $I.annoteSchema("RecordEntry", { description: "An enrolled record that points at one class" })
-  )
+  S.Struct({
+    ...entryFields,
+    // literal-case: the entry name people write in ontology enrolment.json
+    as: S.tag("record")
+  }).pipe($I.annoteSchema("RecordEntry", { description: "An enrolled record that points at one class" }))
 ) {}
 /** `RecordEntry` on the wire. */
 export declare namespace RecordEntry {
   export interface Encoded {
     readonly file: string
     readonly export: string
+    // literal-case: the entry name people write in ontology enrolment.json
     readonly as: "record"
   }
 }
 
 /** An enrolled union of literals that points at a concept scheme. */
 export class SchemeEntry extends S.Opaque<SchemeEntry, { readonly brand: unique symbol }>()(
-  S.Struct({ ...entryFields, as: S.tag("scheme") }).pipe(
-    $I.annoteSchema("SchemeEntry", { description: "An enrolled union of literals that points at one scheme" })
-  )
+  S.Struct({
+    ...entryFields,
+    // literal-case: the entry name people write in ontology enrolment.json
+    as: S.tag("scheme")
+  }).pipe($I.annoteSchema("SchemeEntry", { description: "An enrolled union of literals that points at one scheme" }))
 ) {}
 /** `SchemeEntry` on the wire. */
 export declare namespace SchemeEntry {
   export interface Encoded {
     readonly file: string
     readonly export: string
+    // literal-case: the entry name people write in ontology enrolment.json
     readonly as: "scheme"
   }
 }
@@ -106,6 +122,7 @@ class CollectionTarget extends S.Opaque<CollectionTarget, { readonly brand: uniq
   }).pipe($I.annoteSchema("CollectionTarget", { description: "The two parts of a collection's variant reference" }))
 ) {}
 
+// literal-case: picks property keys on CollectionTarget
 const encodeCollectionReference = ({ entry, variant }: Pick<CollectionTarget, "entry" | "variant">): string =>
   `${entry}.${variant}`
 
@@ -128,6 +145,7 @@ const CollectionReference = S.String.check(S.isPattern(/^[^#]+#[A-Z][A-Za-z0-9]{
 export class CollectionEntry extends S.Opaque<CollectionEntry, { readonly brand: unique symbol }>()(
   S.Struct({
     ...entryFields,
+    // literal-case: the entry name people write in ontology enrolment.json
     as: S.tag("collection"),
     of: CollectionReference
   }).pipe($I.annoteSchema("CollectionEntry", { description: "An enrolled array of one record's variant" }))
@@ -137,6 +155,7 @@ export declare namespace CollectionEntry {
   export interface Encoded {
     readonly file: string
     readonly export: string
+    // literal-case: the entry name people write in ontology enrolment.json
     readonly as: "collection"
     readonly of: string
   }
@@ -148,15 +167,18 @@ export declare namespace CollectionEntry {
  * it is read by a gate; none of its fields carries one (P15).
  */
 export class NoTermEntry extends S.Opaque<NoTermEntry, { readonly brand: unique symbol }>()(
-  S.Struct({ ...entryFields, as: S.tag("noTerm") }).pipe(
-    $I.annoteSchema("NoTermEntry", { description: "An enrolled export that stands for no term, and says why" })
-  )
+  S.Struct({
+    ...entryFields,
+    // literal-case: the entry name people write in ontology enrolment.json
+    as: S.tag("noTerm")
+  }).pipe($I.annoteSchema("NoTermEntry", { description: "An enrolled export that stands for no term, and says why" }))
 ) {}
 /** `NoTermEntry` on the wire. */
 export declare namespace NoTermEntry {
   export interface Encoded {
     readonly file: string
     readonly export: string
+    // literal-case: the entry name people write in ontology enrolment.json
     readonly as: "noTerm"
   }
 }
@@ -340,7 +362,7 @@ const lineage: {
     onNone: () => next,
     onSome: (term) =>
       A.reduce(
-        [...(ParentLink.guards.local(term.parent) ? [term.parent.key] : []), ...term.categoryParents],
+        [...(ParentLink.guards.Local(term.parent) ? [term.parent.key] : []), ...term.categoryParents],
         next,
         (walked, above) => lineage(vocabulary, above, walked)
       )
@@ -491,6 +513,7 @@ type Context = PointerInput & {
 const schemeNotationFindings: {
   (
     local: string,
+    ast: SchemaAST.AST,
     literals: O.Option<ReadonlyArray<string>>,
     entry: string,
     field: O.Option<string>
@@ -498,15 +521,17 @@ const schemeNotationFindings: {
   (
     scheme: ConceptScheme,
     local: string,
+    ast: SchemaAST.AST,
     literals: O.Option<ReadonlyArray<string>>,
     entry: string,
     field: O.Option<string>
   ): ReadonlyArray<PointerFinding>
 } = dual(
-  5,
+  6,
   (
     scheme: ConceptScheme,
     local: string,
+    ast: SchemaAST.AST,
     literals: O.Option<ReadonlyArray<string>>,
     entry: string,
     field: O.Option<string>
@@ -516,7 +541,7 @@ const schemeNotationFindings: {
       onNone: () => [finding(entry, "P8", field, `${local} is pointed at by a schema that is no union of literals`)],
       onSome: (values) =>
         A.map(
-          A.filter(values, (literal) => !R.has(scheme.concepts, literal)),
+          A.filter(values, (literal) => !R.has(scheme.concepts, notationOf(literal, ast))),
           (literal) => finding(entry, "P8", field, `"${literal}" is no notation of ${local}`)
         )
     })
@@ -534,7 +559,7 @@ const notationFindings: {
       onSome: (local) =>
         O.match(R.get(context.vocabulary.schemes, local), {
           onNone: () => [],
-          onSome: (scheme) => schemeNotationFindings(scheme, local, literalsOf(ast), entry, field)
+          onSome: (scheme) => schemeNotationFindings(scheme, local, ast, literalsOf(ast), entry, field)
         })
     })
 )
@@ -570,22 +595,22 @@ const pathFindings: {
         if (O.isNone(node)) {
           return [parent, [bad(`${step.node} is no class`)]]
         }
-        if (O.isNone(property) || !Property.guards.object(property.value)) {
+        if (O.isNone(property) || !Property.guards.Object(property.value)) {
           return [node.value, [bad(`${step.property} is no object property`)]]
         }
         // Section 4.3: the side of the triple that is the created node names its class exactly and is declared; only the
         // parent's side may name an ancestor. With `reverse` the node is the subject: the domain is the node's class and
         // the range the parent's class or an ancestor. Forward, the node is the object, the same rule turned round.
         const linking = property.value
-        const rangeClass = RangeTarget.guards.class(linking.range) ? O.some(linking.range.key) : O.none<string>()
+        const rangeClass = RangeTarget.guards.Class(linking.range) ? O.some(linking.range.key) : O.none<string>()
         const { nodeSide, parentSide, nodeSideName, parentSideName } = Direction.match(step.direction, {
-          forward: () => ({
+          Forward: () => ({
             nodeSide: rangeClass,
             parentSide: linking.domain,
             nodeSideName: "range",
             parentSideName: "domain"
           }),
-          reverse: () => ({
+          Reverse: () => ({
             nodeSide: linking.domain,
             parentSide: rangeClass,
             nodeSideName: "domain",
@@ -604,7 +629,7 @@ const pathFindings: {
           if (O.isNone(concept)) {
             return [bad(`${fix.concept} is no concept of the vocabulary`)]
           }
-          if (O.isNone(fixProperty) || !Property.guards.object(fixProperty.value)) {
+          if (O.isNone(fixProperty) || !Property.guards.Object(fixProperty.value)) {
             return [bad(`${fix.property} is no object property`)]
           }
           const fixing = fixProperty.value
@@ -612,7 +637,7 @@ const pathFindings: {
             ...(O.contains(fixing.domain, node.value)
               ? []
               : [bad(`${fix.property}'s domain is not ${node.value}, the class of the node it fixes`)]),
-            ...(RangeTarget.guards.scheme(fixing.range) && fixing.range.key === concept.value.scheme
+            ...(RangeTarget.guards.Scheme(fixing.range) && fixing.range.key === concept.value.scheme
               ? []
               : [bad(`${fix.property}'s range is not ${concept.value.scheme}`)])
           ]
@@ -632,7 +657,7 @@ const pathFindings: {
       : [bad(`${last.property}'s domain does not fit ${parent}`)]
     const literals = literalsOf(field.ast)
     const pointed = O.flatMap(O.flatMap(schemaTermOf(field.ast), context.local), (local) => schemeOf(vocabulary, local))
-    if (Property.guards.datatype(property)) {
+    if (Property.guards.Datatype(property)) {
       // Case (a): a literal of the datatype, from a field that is no union of literals.
       const valueFindings = O.isSome(literals)
         ? [bad(`${last.property} is a datatype property, fed by a union of literals`)]
@@ -641,14 +666,16 @@ const pathFindings: {
     }
     const caseHolds = RangeTarget.match(property.range, {
       // Case (b): the field points at the property's scheme.
-      scheme: (range) => O.isSome(pointed) && pointed.value === range.key,
+      Scheme: (range) => O.isSome(pointed) && pointed.value === range.key,
       // Case (c): the field points at a scheme whose concept for every literal it allows is also a C.
-      class: (range) =>
+      Class: (range) =>
         O.isSome(pointed) &&
         O.isSome(literals) &&
         A.every(literals.value, (literal) =>
           O.match(
-            O.flatMap(R.get(vocabulary.schemes, pointed.value), (scheme) => R.get(scheme.concepts, literal)),
+            O.flatMap(R.get(vocabulary.schemes, pointed.value), (scheme) =>
+              R.get(scheme.concepts, notationOf(literal, field.ast))
+            ),
             {
               onNone: () => false,
               onSome: (concept) => O.isSome(concept.alsoInstanceOf) && concept.alsoInstanceOf.value === range.key
@@ -711,26 +738,26 @@ const recordFindings: {
     const at = O.some(field.name)
     const notation = notationFindings(field.ast, context, entry, at)
     const marked = MarkReading.match(readKeyMark(field.ast), {
-      none: () => ({ findings: [finding(entry, "P3", at, "the field carries no mark")], subject: none, tenant: none }),
-      several: (several) => ({
+      None: () => ({ findings: [finding(entry, "P3", at, "the field carries no mark")], subject: none, tenant: none }),
+      Several: (several) => ({
         findings: [finding(entry, "P3", at, `the field carries ${several.keys.length} marks`)],
         subject: none,
         tenant: none
       }),
-      malformed: (malformed) => ({
+      Malformed: (malformed) => ({
         findings: [finding(entry, MarkKeyRule[malformed.key], at, `the ${malformed.key} mark is not well formed`)],
         subject: none,
         tenant: none
       }),
-      noTerm: ({ noTerm }) => ({
+      NoTerm: ({ noTerm }) => ({
         findings:
-          NoTermRead.guards.deferred(noTerm) && !A.contains(context.slices, noTerm.slice)
+          NoTermRead.guards.Deferred(noTerm) && !A.contains(context.slices, noTerm.slice)
             ? [finding(entry, "P9", at, `deferred to ${noTerm.slice}, which is no slice`)]
             : [],
         subject: none,
         tenant: none
       }),
-      path: ({ path }) => ({
+      Path: ({ path }) => ({
         findings: [
           ...pathFindings(path, context, entry, record, field),
           ...retiredInPath(path, context, entry, field.name)
@@ -738,7 +765,7 @@ const recordFindings: {
         subject: none,
         tenant: none
       }),
-      term: (term) => {
+      Term: (term) => {
         const local = context.local(term.term)
         if (O.contains(local, record)) {
           return { findings: [], subject: at, tenant: none }
@@ -805,16 +832,16 @@ const noTermFindings: {
   const none = O.none<string>()
   const refused = (detail: string) => [finding(entry, "P2", none, detail)]
   const own = MarkReading.match(readSchemaMark(schema.ast), {
-    none: () => refused("the schema's annotations carry no noTerm mark"),
-    several: (several) => refused(`the schema's annotations carry ${several.keys.length} marks`),
-    term: (term) => refused(`the schema points at ${term.term}: enrol it as a record or a scheme`),
-    path: () => refused("the schema's annotations carry a path, which only a field may"),
-    malformed: (malformed) =>
+    None: () => refused("the schema's annotations carry no noTerm mark"),
+    Several: (several) => refused(`the schema's annotations carry ${several.keys.length} marks`),
+    Term: (term) => refused(`the schema points at ${term.term}: enrol it as a record or a scheme`),
+    Path: () => refused("the schema's annotations carry a path, which only a field may"),
+    Malformed: (malformed) =>
       malformed.key === "noTerm"
         ? [finding(entry, "P9", none, "the noTerm mark is not well formed")]
         : refused(`the schema's ${malformed.key} mark is not well formed`),
-    noTerm: (noTerm) =>
-      NoTermRead.guards.deferred(noTerm.noTerm)
+    NoTerm: (noTerm) =>
+      NoTermRead.guards.Deferred(noTerm.noTerm)
         ? refused(`deferred to ${noTerm.noTerm.slice}: the slice that places a schema enrols it (decision 99)`)
         : []
   })
@@ -822,7 +849,7 @@ const noTermFindings: {
     const at = O.some(field.name)
     return [
       ...notationFindings(field.ast, context, entry, at),
-      ...(MarkReading.guards.none(readKeyMark(field.ast))
+      ...(MarkReading.guards.None(readKeyMark(field.ast))
         ? []
         : [finding(entry, "P15", at, "a field of a schema that stands for no term carries a mark")])
     ]
@@ -831,6 +858,7 @@ const noTermFindings: {
 })
 
 /** The six variants of a `Model.Class`, by the names `Model` gives them. */
+// literal-case: these names are members of Effect's Model.Class
 export const ModelVariant = LiteralKit(["select", "insert", "update", "json", "jsonCreate", "jsonUpdate"]).pipe(
   $I.annoteSchema("ModelVariant", { description: "The variants supplied by a Model.Class" })
 )
@@ -838,6 +866,7 @@ export const ModelVariant = LiteralKit(["select", "insert", "update", "json", "j
 export type ModelVariant = typeof ModelVariant.Type
 /** A model variant name on the wire. */
 export declare namespace ModelVariant {
+  // literal-case: these names are members of Effect's Model.Class
   export type Encoded = "select" | "insert" | "update" | "json" | "jsonCreate" | "jsonUpdate"
 }
 
@@ -960,12 +989,12 @@ const placementFindings: {
 const marksNamed = (schema: S.Top): ReadonlyArray<string> =>
   A.flatMap(fieldMarks(schema.ast), (field) =>
     MarkReading.match(field.mark, {
-      none: () => [],
-      several: () => [],
-      malformed: () => [],
-      noTerm: () => [],
-      term: (term) => [term.term],
-      path: ({ path }) => [
+      None: () => [],
+      Several: () => [],
+      Malformed: () => [],
+      NoTerm: () => [],
+      Term: (term) => [term.term],
+      Path: ({ path }) => [
         ...A.flatMap(path.nodes, (step) => [...A.map(step.fixed, (fix) => fix.property), step.property]),
         path.value.property
       ]
@@ -1066,7 +1095,7 @@ export const pointerFindings: {
                 return [finding(key, "P2", O.none(), "the schema is no union of literals pointing at a scheme")]
               }
               const [name, scheme] = pointed.value
-              return schemeNotationFindings(scheme, name, literals, key, O.none())
+              return schemeNotationFindings(scheme, name, schema.ast, literals, key, O.none())
             },
             collection: (collection) => collectionFindings(schema, context, collection),
             noTerm: () => noTermFindings(schema, context, key)

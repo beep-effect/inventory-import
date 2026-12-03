@@ -59,8 +59,8 @@ const membership: {
         organizationName: organization[1]
       }),
       link: O.match(user, {
-        onNone: () => MembershipLink.cases.unlinked.make({}),
-        onSome: (userId) => MembershipLink.cases.linked.make({ userId: UserId.make(userId) })
+        onNone: () => MembershipLink.cases.Unlinked.make({}),
+        onSome: (userId) => MembershipLink.cases.Linked.make({ userId: UserId.make(userId) })
       }),
       joinedAt: O.some(joined)
     })

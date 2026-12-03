@@ -373,7 +373,7 @@ for (const { name, env, defect } of [
   {
     name: "no list of who may open a preview",
     env: { ...withoutAccess, DEPLOY_WITHOUT_MODEL_KEY: "true" },
-    defect: MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "unset" })
+    defect: MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "Unset" })
   },
   {
     name: "no Cloudflare token for previews",
@@ -394,12 +394,12 @@ for (const { name, env, defect } of [
     // Read as the preview's own deploy reads it: a blank list is no list, in the same words.
     name: "a blank list of who may open a preview",
     env: { ...repoSettings, DEPLOY_WITHOUT_MODEL_KEY: "true", PREVIEW_ACCESS: " \t " },
-    defect: MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "unset" })
+    defect: MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "Unset" })
   },
   {
     name: "a list of who may open a preview that is no list of emails",
     env: { ...repoSettings, DEPLOY_WITHOUT_MODEL_KEY: "true", PREVIEW_ACCESS: "everyone" },
-    defect: MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "unreadable" })
+    defect: MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "Unreadable" })
   }
 ]) {
   layer(declarationLayer({ stage: "prod", env }))(`GitHub declarations with ${name}`, (it) => {
@@ -672,7 +672,7 @@ for (const { stage, env, defect } of [
   {
     stage: "pr-42",
     env: { PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword },
-    defect: MissingPreviewAccess.make({ stage: "pr-42", variable: "PREVIEW_ACCESS", reason: "unset" })
+    defect: MissingPreviewAccess.make({ stage: "pr-42", variable: "PREVIEW_ACCESS", reason: "Unset" })
   },
   { stage: "prod", env: {}, defect: MissingModelKey.make({ stage: "prod", variable: "OPENROUTER_API_KEY" }) }
 ]) {

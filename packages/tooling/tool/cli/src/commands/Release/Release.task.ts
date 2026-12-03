@@ -96,6 +96,7 @@ const originMain = "refs/remotes/origin/main"
  *
  * @category schemas
  */
+// literal-case: typed on the command line (`beep release cut <kind>`)
 export const ReleaseKind = LiteralKit(["major", "minor", "patch"]).pipe(
   $I.annoteSchema("ReleaseKind", { description: "Which part of the version a release moves" })
 )
@@ -1130,9 +1131,11 @@ const notReleaseCommit =
     TagFinding.cases.NotAReleaseCommit.make({ tag, why })
 
 /** A change a release commit may make to a file: a plain file (mode 100644) edited, its status `M`. */
+// literal-case: git's file mode and name-status letter
 const isPlainEdit = S.is(S.Struct({ mode: S.Literal("100644"), status: S.Literal("M") }))
 
 /** The other change a release commit may make: the notes file added as a plain file, its status `A`. */
+// literal-case: git's file mode and name-status letter, and the notes file's own name
 const isNotesAdded = S.is(S.Struct({ mode: S.Literal("100644"), status: S.Literal("A"), path: S.Literal(notesFile) }))
 
 const tagPathProblem = Effect.fnUntraced(function* ({

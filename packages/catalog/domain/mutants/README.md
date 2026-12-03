@@ -257,13 +257,13 @@ an object to `mutants` in `mutants.json`:
 {
   "key": "confirm-sum",
   "target": "import",
-  "kind": "check",
+  "kind": "Check",
   "file": "src/Import/commands/ConfirmImport.command.ts",
   "anchors": ["Effect.fn(\"Import.ConfirmImport\")"],
   "old": "  if (cmd.created + cmd.updated + cmd.already + cmd.notImported !== s.rows) {\n    return yield* CountsDoNotAddUp.make({})\n  }\n",
   "new": "",
   "proof": "test/Import.prove.test.ts",
-  "expect": "rule",
+  "expect": "Rule",
   "trialRules": ["OutcomesAddUpToTheRows"],
   "trialStories": []
 }
@@ -273,8 +273,8 @@ an object to `mutants` in `mutants.json`:
   `<...>-<event>-<field>` for a field (`group-groupdecided-count`). Unique, and only letters, digits, `-` and `_`,
   since its copy's folder is named after it. `file`, `proof` and each of `stories` are paths from the package's folder
   with no `.` or `..` segment, so nothing is read or written outside a copy.
-- `target`: `import`, `item`, `DecideRow`, `UndoRowStep`, `DecideGroup` or `UndoGroup`. `kind`: `check`, `field` or
-  `nothing`.
+- `target`: `import`, `item`, `DecideRow`, `UndoRowStep`, `DecideGroup` or `UndoGroup`. `kind`: `Check`, `Field` or
+  `Nothing`.
 - `anchors`: texts found in order; the change lands after the last. For the import, the handler
   (`Effect.fn("Import.ConfirmImport")`); for a decision, its `decide` (`Effect.fn("Deciding.decide")`); for a field,
   that, then the event (`RowDecided.Event.make({`).
@@ -285,8 +285,8 @@ an object to `mutants` in `mutants.json`:
   ending with `\n`, and `new` is `""`. `old` must occur exactly once between the anchors and `until`, or the runner
   refuses the mutant.
 - `proof`: the proof file of the target. Left out where no proof reads the code (a contract's schemas, a package of
-  rules with no model): the mutant then runs the stories alone, only a story can hold it, and one kept as `rule` is not
-  run. `expect`: `rule` or `story`, what must go on holding it; `rule` for a new
+  rules with no model): the mutant then runs the stories alone, only a story can hold it, and one kept as `Rule` is not
+  run. `expect`: `Rule` or `Story`, what must go on holding it; `Rule` for a new
   check (a check with no rule under it is what this catches: the count of paths moving is class `proof`, and is not
   enough). `trialRules`: the rules seen to break, each of which must stay named (`"Violated <rule>"` or the bare
   name; only the name is compared). `trialStories`: the stories seen to fail.

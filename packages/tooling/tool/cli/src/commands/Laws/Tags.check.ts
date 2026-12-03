@@ -106,7 +106,7 @@ export const TagsFinding = S.TaggedUnion({
     how: HowKind.pipe(
       S.annotateKey({
         description:
-          'How: "===" and its kin, "switch", "argument" (a tag handed to a call), "method" (a method of a tag), "key" (a record read by a tag), "literal" (an object built with a _tag key) or "isTagged" (P.isTagged with a tag as a string)'
+          'How: "===" and its kin, "Switch", "Argument" (a tag handed to a call), "Method" (a method of a tag), "Key" (a record read by a tag), "ObjectLiteral" (an object built with a _tag key) or "IsTagged" (P.isTagged with a tag as a string)'
       })
     )
   },
@@ -173,12 +173,12 @@ const sayHow: (how: HowKind) => string = HowKind.match({
   "!==": (how) => `_tag ${how}`,
   "==": (how) => `_tag ${how}`,
   "!=": (how) => `_tag ${how}`,
-  switch: () => "switch over a _tag",
-  argument: () => "a _tag handed to a call",
-  method: () => "a method called on a _tag",
-  key: () => "a record read by a _tag",
-  literal: () => "an object built with a _tag key: use the case's own constructor or .make",
-  isTagged: () =>
+  Switch: () => "switch over a _tag",
+  Argument: () => "a _tag handed to a call",
+  Method: () => "a method called on a _tag",
+  Key: () => "a record read by a _tag",
+  ObjectLiteral: () => "an object built with a _tag key: use the case's own constructor or .make",
+  IsTagged: () =>
     "P.isTagged with a tag as a string: it takes any value, so a misspelled tag compiles. Use the type's guards, match or Match.valueTags"
 })
 

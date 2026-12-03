@@ -27,7 +27,7 @@ export class StagedHead extends S.Opaque<StagedHead, { readonly brand: unique sy
 export declare namespace StagedHead {
   export interface Encoded {
     readonly fileName: string
-    readonly kind: "csv" | "xlsx"
+    readonly kind: "Csv" | "Xlsx"
     readonly sheet: string | null
     readonly headerRowNumber: number
     readonly columns: ReadonlyArray<StagedColumn.Encoded>

@@ -17,7 +17,7 @@ import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { costText, countText, totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
 import { leftToDecide } from "@inventory/catalog-web/Import/ImportWords.rules"
-import { dimensionsCellText, vendorsCellText, vendorsText } from "@inventory/catalog-web/ItemText"
+import { dimensionsCellText, vendorsCellText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
 import { vendorsDraft } from "@inventory/catalog-web/Review/CellDrafts.rules"
 import {
   reasonShown,
@@ -63,7 +63,7 @@ const sampleRows: {
   (name: string, storedItems: ReadonlyArray<ItemFields>): Effect.Effect<SampleRows>
 } = dual(2, (name: string, storedItems: ReadonlyArray<ItemFields>): Effect.Effect<SampleRows> =>
   Effect.map(stage(sample(name)), (table) => {
-    const decisions = firstDecisions({ table, choices: [], mode: "propose", itemsOf: itemsOfRow })
+    const decisions = firstDecisions({ table, choices: [], mode: "Propose", itemsOf: itemsOfRow })
     const current = review({
       formatters: englishReviewFormatters,
       ...noHistory,
@@ -78,13 +78,13 @@ const sampleRows: {
 
 describe("who is behind a suggestion", () => {
   it("names the model only when the caller says a model made it", () => {
-    expect(sourceWordsFor(O.some("model")).tip).toContain("model")
-    for (const source of ["rule", "person", undefined] as const) {
+    expect(sourceWordsFor(O.some("Model")).tip).toContain("model")
+    for (const source of ["Rule", "Person", undefined] as const) {
       const words = sourceWordsFor(O.fromUndefinedOr(source))
       expect(`${words.tag} ${words.hidden} ${words.tip}`).not.toMatch(/model/i)
     }
-    expect(sourceLead({ by: O.some("rule"), confidence: O.some("low") })).toBe("Rule, low confidence")
-    expect(sourceLead({ by: O.none(), confidence: O.some("low") })).toBe("Suggestion, low confidence")
+    expect(sourceLead({ by: O.some("Rule"), confidence: O.some("Low") })).toBe("Rule, low confidence")
+    expect(sourceLead({ by: O.none(), confidence: O.some("Low") })).toBe("Suggestion, low confidence")
   })
 
   it.effect("calls the sample's low-confidence date reading a rule's, never a model's", () =>
@@ -93,9 +93,9 @@ describe("who is behind a suggestion", () => {
         ...row.applied,
         ...O.toArray(O.flatMap(ReviewRow.problemOf(row), (problem) => Problem.fixOf(problem)))
       ])
-      const questions = A.filter(fixes, (fix) => O.contains(fix.confidence, "low"))
+      const questions = A.filter(fixes, (fix) => O.contains(fix.confidence, "Low"))
       expect(questions.length).toBeGreaterThan(0)
-      for (const fix of fixes) expect(fix.by).toEqual(O.some("rule"))
+      for (const fix of fixes) expect(fix.by).toEqual(O.some("Rule"))
       for (const fix of questions) expect(sourceLead({ by: fix.by, confidence: fix.confidence })).not.toMatch(/model/i)
     })
   )
@@ -145,9 +145,9 @@ describe("a second load after a confirm that took accepted proposals", () => {
           A.filter(current.rows, (each) => each.rowNumber === rowNumber),
           (each) => each.status
         )
-      expect(A.flatMap([55, 85, 135, 172, 186, 191], statusOf)).toEqual(A.replicate("already", 6))
+      expect(A.flatMap([55, 85, 135, 172, 186, 191], statusOf)).toEqual(A.replicate("Already", 6))
       // A SKU that does not read yet as written keeps its row waiting, stored or not.
-      expect(A.flatMap([148, 195], statusOf)).toEqual(["needs", "needs"])
+      expect(A.flatMap([148, 195], statusOf)).toEqual(["Needs", "Needs"])
       const counts = count(
         viewRows({
           columns,
@@ -195,7 +195,7 @@ describe("every row says why", () => {
         state: restored(toRegionDecisions(decisions))
       })
       const kinds = kindsOf(regionKinds)
-      const open = A.filter(views, (view) => view.status === "needs")
+      const open = A.filter(views, (view) => view.status === "Needs")
       expect(open.length).toBe(current.counts.needs)
       // A row with an empty SKU has no fix, only a refusal: it still says why, in the domain's own sentence.
       const noFix = A.filter(open, (view) =>
@@ -219,8 +219,8 @@ describe("every row says why", () => {
 
 // A kind nothing on the screen can settle: the item the row names is not in the system yet.
 const kinds: ReadonlyArray<ProblemKind> = [
-  ProblemKind.make({ id: "unit", label: "Unit", tone: "decision", fixable: true }),
-  ProblemKind.make({ id: "unknown", label: "Not in system", tone: "blocker", fixable: false })
+  ProblemKind.make({ id: "unit", label: "Unit", tone: "Decision", fixable: true }),
+  ProblemKind.make({ id: "unknown", label: "Not in system", tone: "Blocker", fixable: false })
 ]
 const columns: ReadonlyArray<ReviewColumn> = [ReviewColumn.make({ display: identity, id: "name", label: "Name" })]
 const row: {
@@ -247,7 +247,7 @@ describe("rows that cannot be fixed here", () => {
     unknownItem(3),
     unknownItem(4),
     row(5, {
-      standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "unit", answer: { kind: "type", column: "name" } })))
+      standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "unit", answer: { kind: "Type", column: "name" } })))
     })
   ]
   const fixable = fixableBy(kinds)
@@ -258,8 +258,8 @@ describe("rows that cannot be fixed here", () => {
     expect([counts.ready, counts.needs, counts.cannot, counts.out]).toEqual([1, 1, 2, 0])
     expect(counts.needs + counts.cannot + counts.ready + counts.out + counts.stored).toBe(counts.total)
     expect(decisionsLeft(views, [])).toBe(1)
-    expect(A.map(visible({ kind: O.none(), views, filter: "cannot" }), (view) => view.row.line)).toEqual([3, 4])
-    expect(A.map(visible({ kind: O.none(), views, filter: "needs" }), (view) => view.row.line)).toEqual([5])
+    expect(A.map(visible({ kind: O.none(), views, filter: "Cannot" }), (view) => view.row.line)).toEqual([3, 4])
+    expect(A.map(visible({ kind: O.none(), views, filter: "Needs" }), (view) => view.row.line)).toEqual([5])
     const cannot = A.findFirst(views, (view) => view.row.line === 3)
     expect(O.map(cannot, (view) => reasonOf({ words: defaultReviewWords, view, kinds: kindsOf(kinds) }))).toEqual(
       O.some("Item 3 is not in the system yet.")
@@ -272,7 +272,7 @@ describe("rows that cannot be fixed here", () => {
           rejects: false,
           rows,
           state: emptyState,
-          action: { type: "leaveOut" as const, rowIds: ["row-3"] },
+          action: { type: "LeaveOut" as const, rowIds: ["row-3"] },
           fixable
         })
       )
@@ -300,7 +300,7 @@ describe("a button that could do nothing is never offered", () => {
         rows: [
           row(2, {
             standing: ReviewRow.standingOf(
-              O.some(Problem.make({ kind: "unit", answer: { kind: "type", column: "name" } }))
+              O.some(Problem.make({ kind: "unit", answer: { kind: "Type", column: "name" } }))
             )
           })
         ],
@@ -352,10 +352,10 @@ describe("status words", () => {
     const words = ReviewWords.make({ out: "Skipped", stored: "In stock already", needs: "Waiting on you" })
     const rows = [
       row(2, {
-        standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "unit", answer: { kind: "type", column: "name" } })))
+        standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "unit", answer: { kind: "Type", column: "name" } })))
       }),
       row(3, {}),
-      row(4, { standing: { kind: "stored" } })
+      row(4, { standing: { kind: "Stored" } })
     ]
     const left = act({
       columns,
@@ -364,7 +364,7 @@ describe("status words", () => {
       rejects: false,
       rows,
       state: emptyState,
-      action: { type: "leaveOut" as const, rowIds: ["row-3"] }
+      action: { type: "LeaveOut" as const, rowIds: ["row-3"] }
     }).state
     const views = viewRows({ columns, recheck: O.none(), fixable: fixableBy([]), rejects: false, rows, state: left })
     const csv = heldCsv({ views, columns, problemKinds: kinds, words })

@@ -37,7 +37,7 @@ import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, nodes, parsedAs } from "./tryCode.ts"
+import { isNode, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 /** What reading one file gives: the lines of its places, or where and why the law stopped. */
 export interface UncheckedRead {
@@ -48,7 +48,9 @@ export interface UncheckedRead {
 }
 
 const nameOf = (node: unknown): O.Option<string> =>
-  isNode(node) && (node.type === "Identifier" || node.type === "IdentifierName") && P.isString(node["name"])
+  isNode(node) &&
+  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
+  P.isString(node["name"])
     ? O.some(node["name"])
     : O.none()
 
@@ -56,12 +58,14 @@ const nameOf = (node: unknown): O.Option<string> =>
 const keyOf = (property: Node): O.Option<string> => {
   if (property["computed"] === true) return O.none()
   const key = property["key"]
-  return isNode(key) && key.type === "Literal" && P.isString(key["value"]) ? O.some(key["value"]) : nameOf(key)
+  return isNode(key) && key.type === syntaxNodeTypes.Literal && P.isString(key["value"])
+    ? O.some(key["value"])
+    : nameOf(key)
 }
 
 /** Whether a node is an object literal's property with this key. */
 const isPropertyNamed = (input: { readonly node: Node; readonly key: string }): boolean =>
-  input.node.type === "Property" && O.exists(keyOf(input.node), (name) => name === input.key)
+  input.node.type === syntaxNodeTypes.Property && O.exists(keyOf(input.node), (name) => name === input.key)
 
 /** Whether a call decodes through a schema: any of `SchemaTransformation`'s, `S.decodeTo` or `S.decode`. */
 const isDecodeCall = (call: Node): boolean => {

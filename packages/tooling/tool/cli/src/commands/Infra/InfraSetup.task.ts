@@ -79,7 +79,15 @@ import {
   withReference
 } from "./InfraSetup.rules.ts"
 import type { Call, Found, ReferenceState, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
-import { BunEnv, PreviewAccount, initialFound, previewChosen, takenState, toolCall } from "./InfraSetup.schema.ts"
+import {
+  BunEnv,
+  PreviewAccount,
+  initialFound,
+  previewChosen,
+  roleWords,
+  takenState,
+  toolCall
+} from "./InfraSetup.schema.ts"
 import {
   Account,
   CloudflareId,
@@ -341,14 +349,14 @@ const pick = Effect.fn("InfraSetup.pick")(function* (input: {
   const workstation = yield* Workstation
   const { role, wanted, accounts } = input
   const holds = (account: Account) => O.exists(input.holder, (holder) => holder.id === account.id)
-  const shared = (account: Account) => Role.is.preview(role) && holds(account)
+  const shared = (account: Account) => Role.is.Preview(role) && holds(account)
   const note = ` It holds the zone ${productionZone}, so it is production's account: a test stage here shares it.`
   const [only, ...others] = accounts
   if (O.isNone(wanted) && !A.isReadonlyArrayNonEmpty(others)) {
     const yes = yield* workstation.confirm(
-      `Use the Cloudflare account "${only.name}" for ${role}?${shared(only) ? note : ""}`
+      `Use the Cloudflare account "${only.name}" for ${roleWords(role)}?${shared(only) ? note : ""}`
     )
-    if (!yes) return yield* stop(`Stopped: no Cloudflare account for ${role}.`)
+    if (!yes) return yield* stop(`Stopped: no Cloudflare account for ${roleWords(role)}.`)
     return only
   }
   const chosen = yield* O.match(wanted, {
@@ -356,14 +364,15 @@ const pick = Effect.fn("InfraSetup.pick")(function* (input: {
       O.match(
         A.findFirst(accounts, (account) => account.id === name || account.name === name),
         {
-          onNone: () => stop(`No Cloudflare account named "${name}" for ${role}: cf sees ${named(accounts)}.`),
+          onNone: () =>
+            stop(`No Cloudflare account named "${name}" for ${roleWords(role)}: cf sees ${named(accounts)}.`),
           onSome: (account) => Effect.succeed(account)
         }
       ),
     onNone: () =>
       workstation
         .choose(
-          `Which Cloudflare account is for ${role}?`,
+          `Which Cloudflare account is for ${roleWords(role)}?`,
           A.map(accounts, (account) =>
             promptChoice({
               title: holds(account) ? `${account.name} (holds ${productionZone})` : account.name,
@@ -381,8 +390,8 @@ const pick = Effect.fn("InfraSetup.pick")(function* (input: {
         )
   })
   if (shared(chosen)) {
-    const yes = yield* workstation.confirm(`Use the Cloudflare account "${chosen.name}" for ${role}?${note}`)
-    if (!yes) return yield* stop(`Stopped: no Cloudflare account for ${role}.`)
+    const yes = yield* workstation.confirm(`Use the Cloudflare account "${chosen.name}" for ${roleWords(role)}?${note}`)
+    if (!yes) return yield* stop(`Stopped: no Cloudflare account for ${roleWords(role)}.`)
   }
   return chosen
 })
@@ -411,7 +420,7 @@ const cloudflare: {
         `Cloudflare: the previews' account is the one ${localEnvFile} names a token and an id for. No login to it is needed: cf is asked only, if it is logged in, which account holds the zone ${productionZone}.`
       )
     }
-    const roles = byToken ? A.filter(wantedRoles, (role) => !Role.is.preview(role)) : wantedRoles
+    const roles = byToken ? A.filter(wantedRoles, (role) => !Role.is.Preview(role)) : wantedRoles
     // cf logged out answers with an error, so any failure here is read as not logged in, and a login is started.
     const whoAmI = heard(WhoAmI, {
       call: toolCall({ command: "cf", args: ["auth", "whoami"] }),
@@ -477,12 +486,12 @@ const cloudflare: {
     // Production's address is on the zone, so production's account is the one that holds it. When cf cannot name that
     // account (logged in to another one, or the zone is active in none it sees), nothing here can tell production's
     // account from the previews', and decision I4 rests on telling them apart: the run stops instead of guessing.
-    if (A.contains(roles, "production") && O.isNone(holder)) {
+    if (A.contains(roles, "Production") && O.isNone(holder)) {
       return yield* stop(
         `cf cannot name the account that holds the zone ${productionZone} (\`${shown(zoneCall)}\` found it active in none of the accounts it sees, or did not answer${unheard(asked)}). That account is production's, and the setup of production or of the repository's stack does not go on without it: log cf in to the account that holds the zone (\`cf auth login\`), then run this again. Nothing was made.`
       )
     }
-    const both = A.contains(roles, "preview") && A.contains(roles, "production")
+    const both = A.contains(roles, "Preview") && A.contains(roles, "Production")
     const sameAccount =
       "Production and the previews are two Cloudflare accounts (decision I4): a preview's deploy token covers its whole account, so in one account every pull request's run could change or remove production."
     if (both && accounts.length === 1) {
@@ -497,7 +506,7 @@ const cloudflare: {
     })
     // The zone settles production's account; the previews' is the other one, or his pick among the others.
     if (both && unnamed && O.isSome(holder) && A.isReadonlyArrayNonEmpty(rest)) {
-      const previews = yield* pick({ role: "preview", wanted: O.none(), accounts: rest, holder })
+      const previews = yield* pick({ role: "Preview", wanted: O.none(), accounts: rest, holder })
       yield* workstation.say(
         `Cloudflare: production is "${holder.value.name}"; previews, test stages and staging are "${previews.name}".`
       )
@@ -516,11 +525,11 @@ const cloudflare: {
         zoneHolder: holder
       }
     }
-    const preview = A.contains(roles, "preview")
-      ? yield* pick({ role: "preview", wanted: options.previewAccount, accounts, holder }).pipe(Effect.asSome)
+    const preview = A.contains(roles, "Preview")
+      ? yield* pick({ role: "Preview", wanted: options.previewAccount, accounts, holder }).pipe(Effect.asSome)
       : previewChosen(found.preview)
-    const production = A.contains(roles, "production")
-      ? yield* pick({ role: "production", wanted: options.productionAccount, accounts, holder }).pipe(Effect.asSome)
+    const production = A.contains(roles, "Production")
+      ? yield* pick({ role: "Production", wanted: options.productionAccount, accounts, holder }).pipe(Effect.asSome)
       : found.production
     if (both && O.isSome(preview) && O.isSome(production) && preview.value.id === production.value.id) {
       return yield* stop(`Both roles were given the account "${preview.value.name}". ${sameAccount}`)
@@ -559,12 +568,14 @@ class Verified extends S.Opaque<Verified, { readonly brand: unique symbol }>()(
  * A token's status, as Cloudflare writes it. The answer is decoded as any string and asked with this kit, so a word
  * Cloudflare adds later is said as it is, not as a refusal of the whole answer.
  */
+// literal-case: Cloudflare's token verify answer writes these statuses
 const TokenStatus = LiteralKit(["active", "disabled", "expired"])
 
 /**
  * What a token's policy does with its permission groups, as Cloudflare writes it. The answer is decoded as any string
  * and asked with this kit, so a word Cloudflare adds later allows nothing instead of refusing the whole answer.
  */
+// literal-case: Cloudflare's token policy effects
 const PolicyEffect = LiteralKit(["allow", "deny"])
 
 class Permitted extends S.Opaque<Permitted, { readonly brand: unique symbol }>()(
@@ -903,7 +914,7 @@ const deployModelKey = Effect.fnUntraced(function* (
 ): Effect.fn.Return<ReferenceState, RepoError | SetupStopped, Workstation | Repo> {
   const workstation = yield* Workstation
   const repo = yield* Repo
-  const onStage = Target.is["test-stage"](target)
+  const onStage = Target.is.TestStage(target)
   const committed = onStage ? "" : yield* repo.text(repo.join(repo.root, opEnvFile))
   const own = onStage ? "" : yield* ownText
   const key = referenceGiven({ committed, own, name: modelKeyName })
@@ -914,7 +925,7 @@ const deployModelKey = Effect.fnUntraced(function* (
         : `Model key: ${fileSaid(key)} names none, so this deploys with DEPLOY_WITHOUT_MODEL_KEY=true: production runs without a model and its rules answer. To use a model, write a reference for ${modelKeyName} there and run this again.`
     )
     const password = referenceGiven({ committed, own, name: previewPasswordName })
-    if (Target.is.repository(target) && !TakenLine.guards.Reference(password)) {
+    if (Target.is.Repository(target) && !TakenLine.guards.Reference(password)) {
       return yield* stop(`${fileSaid(password)} names no reference for ${previewPasswordName}.`)
     }
   }
@@ -943,20 +954,20 @@ const deploy: {
     const modelKey = yield* deployModelKey(target)
     const given = givenFor({ target, found, options, modelKey })
     const what = Target.match(target, {
-      "test-stage": () => `your test stage ${stage}`,
-      repository: () =>
+      TestStage: () => `your test stage ${stage}`,
+      Repository: () =>
         "the repository's stack (GitHub's environments, their secrets and rules; two Cloudflare tokens)",
-      production: () => "production"
+      Production: () => "production"
     })
     const plan = deployCall(options, target, "plan")
     yield* workstation.say(`Plan for ${what}: \`${shown(plan)}\`. It changes nothing. Read it.`)
     const planned = yield* workstation.hand(plan.command, plan.args, given)
     if (planned !== 0) return yield* stop(`The plan for ${what} failed; what it said is above. Nothing was deployed.`)
     const into = Target.match(target, {
-      "test-stage": () => ` into ${accountSaid(found, "preview")}`,
-      repository: () =>
-        ` (to ${gitHubRepository} on GitHub, and one token in ${accountSaid(found, "production")}; previews and staging then deploy into ${accountSaid(found, "preview")} with your token)`,
-      production: () => ` into ${accountSaid(found, "production")}`
+      TestStage: () => ` into ${accountSaid(found, "Preview")}`,
+      Repository: () =>
+        ` (to ${gitHubRepository} on GitHub, and one token in ${accountSaid(found, "Production")}; previews and staging then deploy into ${accountSaid(found, "Preview")} with your token)`,
+      Production: () => ` into ${accountSaid(found, "Production")}`
     })
     const yes = yield* workstation.confirm(`Deploy ${what}${into} as that plan says?`)
     if (!yes) return yield* stop(`Stopped: ${what} was not deployed.`)
@@ -966,11 +977,11 @@ const deploy: {
     if (deployed !== 0) return yield* stop(`The deploy of ${what} failed; what it said is above.`)
     yield* workstation.say(
       Target.match(target, {
-        "test-stage": () =>
+        TestStage: () =>
           `Deployed ${stage}. Its address is in Alchemy's output above. Its password was left out of this run on purpose. To read it, run \`bunx alchemy deploy --stage ${stage} --profile ${options.previewProfile}\` yourself: it should change nothing, and its output shows testAccountPassword. Sign in as dana@example-works.test with it. To remove the stage: \`bunx alchemy destroy --stage ${stage} --profile ${options.previewProfile}\`, yours to run too.`,
-        repository: () =>
+        Repository: () =>
           "Deployed the repository's stack. The next push to main that passes CI deploys staging; a pull request gets a preview. Both deploy with your own token: to rotate it, make a new one in the previews' account, put it in your 1Password item, and run this again.",
-        production: () =>
+        Production: () =>
           `Deployed production. Open its address: an email on the sign-up list (your 1Password item for ${signUpName}) can open an account there; with \`closed\` in it, nobody can, you included.`
       })
     )

@@ -61,6 +61,7 @@ const vendorFolder = "/usr/lib/jvm"
  */
 class LaunchRefused extends S.Opaque<LaunchRefused, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: the syscall reported by Node's subprocess error
     syscall: S.Literal("spawn").pipe(S.annotateKey({ description: "The system call that refused" })),
     code: S.String.pipe(S.annotateKey({ description: "The system's error code, as ENOTDIR" }))
   }).pipe($I.annoteSchema("LaunchRefused", { description: "A spawn the system refused to start" }))
@@ -174,7 +175,7 @@ const machine = Effect.gen(function* () {
     // A machine with no such folder has no Java installed there; one whose folder cannot be listed is refused.
     const installed = yield* fs.readDirectory(vendorFolder).pipe(
       Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed<ReadonlyArray<string>>([])),
-      Effect.mapError((cause) => MachineNotRead.make({ step: "list the Java installations", cause }))
+      Effect.mapError((cause) => MachineNotRead.make({ step: "ListJavaInstallations", cause }))
     )
     const places = [
       // Resolved where the command runs: ROBOT runs this Java from its temporary folder.
@@ -189,7 +190,7 @@ const machine = Effect.gen(function* () {
   const kept = fs.readFile(jarFile).pipe(
     Effect.asSome,
     Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
-    Effect.mapError((cause) => MachineNotRead.make({ step: "read the jar", cause }))
+    Effect.mapError((cause) => MachineNotRead.make({ step: "ReadJar", cause }))
   )
   const jar: MachineShape["jar"] = Effect.flatMap(kept, (read) =>
     O.match(read, {
@@ -246,12 +247,12 @@ const machine = Effect.gen(function* () {
       Effect.gen(function* () {
         const work = yield* fs
           .makeTempDirectoryScoped({ prefix: "reason-" })
-          .pipe(Effect.mapError((cause) => WorkFileNotWritten.make({ step: "make the work folder", cause })))
+          .pipe(Effect.mapError((cause) => WorkFileNotWritten.make({ step: "MakeWorkFolder", cause })))
         const document = path.join(work, "run.ttl")
         const report = path.join(work, "profile.txt")
         yield* fs
           .writeFileString(document, input.document)
-          .pipe(Effect.mapError((cause) => WorkFileNotWritten.make({ step: "write the document", cause })))
+          .pipe(Effect.mapError((cause) => WorkFileNotWritten.make({ step: "WriteDocument", cause })))
         const flags = RobotCommand.match(input.command, {
           "validate-profile": () => ["--profile", "DL", "--output", report],
           reason: () => ["--reasoner", "hermit"]
@@ -263,7 +264,7 @@ const machine = Effect.gen(function* () {
           "validate-profile": () =>
             fs.readFileString(report).pipe(
               Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("")),
-              Effect.mapError((cause) => MachineNotRead.make({ step: "read the profile report", cause }))
+              Effect.mapError((cause) => MachineNotRead.make({ step: "ReadProfileReport", cause }))
             ),
           reason: () => Effect.succeed("")
         })

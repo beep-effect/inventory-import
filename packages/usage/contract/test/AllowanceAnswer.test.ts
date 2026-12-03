@@ -36,10 +36,10 @@ describe("AllowanceAnswer", () => {
   })
 
   it("describes both union members with key annotations", () => {
-    expect(S.resolveAnnotationsKey(AllowanceAnswer.cases.taken)?.description).toBe(
+    expect(S.resolveAnnotationsKey(AllowanceAnswer.cases.Taken)?.description).toBe(
       "One call was taken from the day's allowance: make the call"
     )
-    expect(S.resolveAnnotationsKey(AllowanceAnswer.cases.usedUp)?.description).toBe(
+    expect(S.resolveAnnotationsKey(AllowanceAnswer.cases.UsedUp)?.description).toBe(
       "The day's calls are used: the model must not be asked"
     )
   })
@@ -54,7 +54,7 @@ describe("AllowanceAnswer", () => {
   it.effect(
     "decodes and encodes a taken call",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const wire = { kind: "taken" } satisfies Taken.Encoded
+      const wire = { kind: "Taken" } satisfies Taken.Encoded
       yield* codec.decoding().succeedEffect(wire, taken)
       yield* codec.encoding().succeedEffect(taken, wire)
     })
@@ -63,7 +63,7 @@ describe("AllowanceAnswer", () => {
   it.effect(
     "decodes and encodes a used-up allowance with its reason",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const wire = { kind: "usedUp", reason: usedUpSentence } satisfies UsedUp.Encoded
+      const wire = { kind: "UsedUp", reason: usedUpSentence } satisfies UsedUp.Encoded
       const answer = usedUp(usedUpSentence)
       yield* codec.decoding().succeedEffect(wire, answer)
       yield* codec.encoding().succeedEffect(answer, wire)
@@ -74,27 +74,27 @@ describe("AllowanceAnswer", () => {
   it.effect(
     "decodes and encodes calls that could not be counted, with their reason",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const wire = { kind: "uncounted", reason: uncountedSentence } satisfies Uncounted.Encoded
+      const wire = { kind: "Uncounted", reason: uncountedSentence } satisfies Uncounted.Encoded
       const answer = uncounted(uncountedSentence)
       yield* codec.decoding().succeedEffect(wire, answer)
       yield* codec.encoding().succeedEffect(answer, wire)
     })
   )
 
-  it.effect("refuses a missing reason on a used-up allowance", () => Effect.flip(decode({ kind: "usedUp" })))
+  it.effect("refuses a missing reason on a used-up allowance", () => Effect.flip(decode({ kind: "UsedUp" })))
 
   it.effect("refuses a whitespace-only reason on a used-up allowance", () =>
-    Effect.flip(decode({ kind: "usedUp", reason: "   " }))
+    Effect.flip(decode({ kind: "UsedUp", reason: "   " }))
   )
 
   it.effect("decodes a used-up allowance with a 1,000-character reason", () => {
     const reason = Str.repeat(1_000)("x")
-    const wire = { kind: "usedUp", reason } satisfies UsedUp.Encoded
+    const wire = { kind: "UsedUp", reason } satisfies UsedUp.Encoded
     return codec.decoding().succeedEffect(wire, usedUp(reason))
   })
 
   it.effect("refuses a 1,001-character reason on a used-up allowance", () =>
-    Effect.flip(decode({ kind: "usedUp", reason: Str.repeat(1_001)("x") }))
+    Effect.flip(decode({ kind: "UsedUp", reason: Str.repeat(1_001)("x") }))
   )
 
   it.effect("refuses an unknown allowance answer kind", () =>

@@ -11,7 +11,7 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Who made a suggestion: a language model, or a fixed rule. */
-export const SuggestionByKind = LiteralKit(["model", "rule"]).annotate({
+export const SuggestionByKind = LiteralKit(["Model", "Rule"]).annotate({
   identifier: "SuggestionByKind",
   description: "Who suggested it: a language model, or a rule"
 })
@@ -19,7 +19,7 @@ export const SuggestionByKind = LiteralKit(["model", "rule"]).annotate({
 export type SuggestionByKind = typeof SuggestionByKind.Type
 /** The encoded value of `SuggestionByKind`, written out. */
 export declare namespace SuggestionByKind {
-  export type Encoded = "model" | "rule"
+  export type Encoded = "Model" | "Rule"
 }
 
 /** The longest model name a suggestion keeps, as the provider reported it. */
@@ -27,7 +27,7 @@ export const maxModelLength = 200
 
 class SuggestedByModel extends S.Opaque<SuggestedByModel, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("model"),
+    kind: S.tag("Model"),
     model: S.String.check(S.isMinLength(1), S.isMaxLength(maxModelLength)).pipe(
       S.annotateKey({ description: "The model that suggested it, as the provider reported it" })
     )
@@ -35,7 +35,7 @@ class SuggestedByModel extends S.Opaque<SuggestedByModel, { readonly brand: uniq
 ) {}
 
 class SuggestedByRule extends S.Opaque<SuggestedByRule, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("rule") }).annotate({
+  S.Struct({ kind: S.tag("Rule") }).annotate({
     identifier: "SuggestedByRule",
     description: "A fixed rule suggested it"
   })
@@ -49,7 +49,7 @@ export const SuggestionBy = SuggestionByKind.mapMembers(() => Tuple.make(Suggest
 export type SuggestionBy = typeof SuggestionBy.Type
 /** `SuggestionBy` on the wire. */
 export declare namespace SuggestionBy {
-  export type Encoded = { readonly kind: "model"; readonly model: string } | { readonly kind: "rule" }
+  export type Encoded = { readonly kind: "Model"; readonly model: string } | { readonly kind: "Rule" }
 }
 
 /** Suggested by `model`. */

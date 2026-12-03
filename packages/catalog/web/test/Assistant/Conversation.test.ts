@@ -29,7 +29,7 @@ const entry = (answeredBy: AnsweredBy | null): Entry =>
   Entry.make({
     id: "ask-1",
     prompt: "only Box",
-    outcome: "applied",
+    outcome: "Applied",
     answeredBy: O.fromNullOr(answeredBy),
     note: O.none(),
     reason: O.none(),
@@ -38,8 +38,8 @@ const entry = (answeredBy: AnsweredBy | null): Entry =>
   })
 
 const rules = AnsweredBy.cases.Rules.make({ reason: "No AI key is set up." })
-const namedRules = AnsweredBy.cases.Model.make({ provider: "openrouter", model: "Rules", fallback: false })
-const haiku = AnsweredBy.cases.Model.make({ provider: "openrouter", model: "anthropic/claude-haiku", fallback: false })
+const namedRules = AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "Rules", fallback: false })
+const haiku = AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "anthropic/claude-haiku", fallback: false })
 
 describe("who answered the assistant", () => {
   it("reads the rules by the case, and a model named Rules as a model", () => {
@@ -101,14 +101,14 @@ describe("a conversation kept as version 1", () => {
     expect(found.visibility).toEqual({ cost: false, name: true })
     expect(A.map(found.entries, (each) => each.answeredBy)).toEqual([
       O.some(AnsweredBy.cases.Rules.make({ reason: "No AI key is set up." })),
-      O.some(AnsweredBy.cases.Model.make({ provider: "openrouter", model: "anthropic/claude-haiku", fallback: false })),
+      O.some(AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "anthropic/claude-haiku", fallback: false })),
       O.none(),
       // Kept with no line under it: the rules, with no reason to say.
       O.some(AnsweredBy.cases.Rules.make({ reason: "" }))
     ])
     // Each comes back with what its Undo reads: the change it made and the column state that takes it back.
     const undo = [
-      [HideChange.make({ kind: "hide", column: "cost" }), Patch.make({ visibility: O.some({ cost: true }) })]
+      [HideChange.make({ kind: "Hide", column: "cost" }), Patch.make({ visibility: O.some({ cost: true }) })]
     ]
     expect(A.map(found.entries, (each) => A.map(each.applied, (applied) => [applied.change, applied.patch]))).toEqual([
       undo,
@@ -127,11 +127,11 @@ describe("who answered, in a line", () => {
       "Answered by the rules: No AI key is set up."
     )
     expect(
-      answeredByLine(AnsweredBy.cases.Model.make({ provider: "openrouter", model: "anthropic/claude", fallback: true }))
+      answeredByLine(AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "anthropic/claude", fallback: true }))
     ).toBe("Answered by a fallback model, anthropic/claude through OpenRouter")
     expect(
       answeredByLine(
-        AnsweredBy.cases.Model.make({ provider: "openrouter", model: "anthropic/claude", fallback: false })
+        AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "anthropic/claude", fallback: false })
       )
     ).toBe("Answered by anthropic/claude through OpenRouter")
   })
@@ -140,8 +140,8 @@ describe("who answered, in a line", () => {
 // Undoing a request takes back only what still shows: a change the person removed is not taken back a second time.
 describe("undoing a request", () => {
   it("leaves alone a change the person removed, and marks every change removed", () => {
-    const byName = SortChange.make({ kind: "sort", column: "name", direction: "asc" })
-    const hideCode = HideChange.make({ kind: "hide", column: "code" })
+    const byName = SortChange.make({ kind: "Sort", column: "name", direction: "Asc" })
+    const hideCode = HideChange.make({ kind: "Hide", column: "code" })
     const asked = Entry.make({
       ...entry(rules),
       applied: [
