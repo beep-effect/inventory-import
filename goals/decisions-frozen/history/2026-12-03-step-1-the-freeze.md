@@ -303,3 +303,16 @@ Benjamin's, so the step stays `doing`. The open section of the SPEC and the sent
   fails the other.
 - `endsOf` read every decision's frontmatter twice. It now reads it once. Two doc comments said "the one value" is
   kept. They now say a value stays only where `legacyValues` names it.
+
+### The third review
+
+The open question about the two sentences under `supersedes:` is still Benjamin's, and the step stays `doing`. Three
+small findings are fixed:
+
+- An open decision whose `supersedes:` was an empty list, no value, a sentence, its own file or a file that is no
+  decision was said twice: once for the value and once for being open, and `decisions supersede` refused it twice.
+  The `supersedes:` of an open decision is no longer read, so the check says only that the decision is open, and the
+  command refuses it once. A test holds each of the five values.
+- The rule names the key by `LinkKey.Enum` and not by a bare string.
+- The doc comment of `docs check` now names `governs:` among what the freeze lets change, and two doc comments are
+  rewrapped at 120 columns.

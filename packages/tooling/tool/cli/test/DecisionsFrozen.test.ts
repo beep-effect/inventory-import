@@ -664,6 +664,36 @@ describe("supersedes: and superseded_by:", () => {
     expect(wantedMarks({ files, from: [old] })).toEqual(Result.succeed([]))
   })
 
+  it.each([
+    ["an empty list", "supersedes: []"],
+    ["no value", "supersedes:"],
+    ["a sentence", 'supersedes: "the registry clause"'],
+    ["its own file", 'supersedes: ["explorations/a/decisions/2026-12-04-new"]'],
+    ["a file that is no decision", 'supersedes: ["explorations/a/decisions/2026-12-09-nowhere"]']
+  ])("says a supersedes: of %s on an open decision once, that the decision is open", (_, line) => {
+    const opened = text(["state: open", line])
+    expect(checked({ [old]: text(["state: answered"]), [fresh]: opened })).toEqual([
+      DecisionsFinding.cases.OpenSupersedes.make({ file: fresh, line: 6 })
+    ])
+    expect(
+      wantedMarks({
+        files: [
+          { file: old, text: text(["state: answered"]) },
+          { file: fresh, text: opened }
+        ],
+        from: [fresh]
+      })
+    ).toEqual(
+      Result.fail([
+        SupersedeFinding.cases.Refused.make({
+          file: fresh,
+          line: 6,
+          said: "this decision is open, and an open decision supersedes nothing until it is answered"
+        })
+      ])
+    )
+  })
+
   it("keeps the one value written before the freeze, by its file and value, and refuses it anywhere else", () => {
     expect(A.map(legacyValues, (value) => value.key)).toEqual(["supersedes"])
     const kept = A.map(legacyValues, (value) => ({

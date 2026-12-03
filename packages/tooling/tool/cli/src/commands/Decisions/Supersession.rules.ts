@@ -158,10 +158,14 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
   const decisions = HashSet.fromIterable(
     A.filterMap(linked, (one) => (O.contains(one.type, "Decision") ? Result.succeed(one.file) : Result.failVoid))
   )
+  const isOpen = (one: Linked): boolean => O.exists(stateOf(one.fields), DecisionState.is.open)
+  // An open decision's supersedes: is not read, so its one finding is that the decision is open.
   const read = A.map(linked, (one) => ({
     linked: one,
-    claims: entriesOf({ linked: one, key: "supersedes" }),
-    marks: entriesOf({ linked: one, key: "superseded_by" })
+    claims: isOpen(one)
+      ? Result.succeed(A.empty<LinkEntry>())
+      : entriesOf({ linked: one, key: LinkKey.Enum.supersedes }),
+    marks: entriesOf({ linked: one, key: LinkKey.Enum.superseded_by })
   }))
   const unread = A.flatMap(read, ({ claims, marks }) =>
     A.flatMap([claims, marks], (said) => (Result.isFailure(said) ? [said.failure] : []))
@@ -169,20 +173,19 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
   const claimed = A.flatMap(read, ({ linked: one, claims }) =>
     Result.isSuccess(claims) ? A.map(claims.success, ({ reference, line }) => ({ one, reference, line })) : A.empty()
   )
-  const isOpen = (one: Linked): boolean => O.exists(stateOf(one.fields), DecisionState.is.open)
   // An open decision has no answer, so its supersedes: replaces nothing: said once, at the key's line, and no end.
   const opened = A.flatMap(linked, (one): ReadonlyArray<DecisionsFinding> =>
-    isOpen(one) && R.has(one.fields, "supersedes")
+    isOpen(one) && R.has(one.fields, LinkKey.Enum.supersedes)
       ? [
           DecisionsFinding.cases.OpenSupersedes.make({
             file: one.file,
-            line: lineOf({ linked: one, key: "supersedes" })
+            line: lineOf({ linked: one, key: LinkKey.Enum.supersedes })
           })
         ]
       : []
   )
   const isEnd = ({ one, reference }: (typeof claimed)[number]): boolean =>
-    HashSet.has(decisions, `${reference.decision}.md`) && reference.decision !== idOf(one.file) && !isOpen(one)
+    HashSet.has(decisions, `${reference.decision}.md`) && reference.decision !== idOf(one.file)
   const named = A.flatMap(claimed, ({ one, reference, line }): ReadonlyArray<DecisionsFinding> =>
     reference.decision === idOf(one.file)
       ? [DecisionsFinding.cases.SelfNamed.make({ file: one.file, line })]
@@ -242,9 +245,9 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
 
 /**
  * What the check finds of supersession across every decision file: each entry of `supersedes:` that is no list, names
- * no decision, names its own file or closes a ring of whole supersessions, and each `supersedes:` of an open decision; each one the old decision's
- * `superseded_by:` does not answer, each mark no `supersedes:` answers, and each `state:` that disagrees with the
- * marks; with the count of entries answered at both ends.
+ * no decision, names its own file or closes a ring of whole supersessions, and each `supersedes:` of an open decision;
+ * each one the old decision's `superseded_by:` does not answer, each mark no `supersedes:` answers, and each `state:`
+ * that disagrees with the marks; with the count of entries answered at both ends.
  *
  * @category rules
  */

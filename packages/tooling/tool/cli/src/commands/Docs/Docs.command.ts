@@ -99,9 +99,9 @@ const pageAndHelp = (root: Command.Command.Any) =>
 
 /**
  * `docs check`: the frozen logs are unchanged and each decision file is whole, its `supersedes:` and the old file's
- * `superseded_by:` agree, a decision main holds as answered is unchanged but for a link's target, a new key and the
- * marks of `decisions supersede`, a plan's status cells are one word
- * and a plan main holds changes only in them and new rows, `docs/commands.md` is current, every command, flag and
+ * `superseded_by:` agree, a decision main holds as answered is unchanged but for a link's target, a new key,
+ * `governs:` and the marks of `decisions supersede`, a plan's status cells are one word and a plan main holds changes
+ * only in them and new rows, `docs/commands.md` is current, every command, flag and
  * argument of the three CLIs has a description and every command an example, `docs/laws.md`'s lists are in name
  * order, every numbered rule of a standard ends with its one `Check:` or `Judged:` line, the map page is current,
  * every document of the corpus has frontmatter that is a YAML mapping, or none, and no body link to a path where
