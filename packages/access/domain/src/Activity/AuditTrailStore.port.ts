@@ -19,10 +19,7 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { AccessMemoryRef } from "../AccessState.memory.ts"
-import { $AccessDomainId } from "../internal/identity.ts"
-
-// Spans of this port are named `Activities.<method>`, in memory as on D1: the names the traces have always carried.
-const $I = $AccessDomainId.create("Activity/AuditTrailStore")
+import { $I } from "../internal/identity.ts"
 
 /**
  * What the audit trail's read side does: an organization's recent lines, and how many it has.
@@ -43,7 +40,9 @@ const newestFirst = Order.flip(Order.mapInput(DateTime.Order, (line: Activity) =
  *
  * @category ports
  */
-export class AuditTrailStore extends Context.Service<AuditTrailStore, AuditTrailStoreShape>()($I`AuditTrailStore`) {
+export class AuditTrailStore extends Context.Service<AuditTrailStore, AuditTrailStoreShape>()(
+  $I.id("AuditTrailStore")
+) {
   /** The audit trail over the shared in-memory state. */
   static readonly memory: Layer.Layer<AuditTrailStore, never, AccessMemoryRef> = Layer.effect(
     AuditTrailStore,
