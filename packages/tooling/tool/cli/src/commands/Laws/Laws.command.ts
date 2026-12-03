@@ -70,6 +70,7 @@ import {
 import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { formatHookMain } from "./FormatHook.task.ts"
+import { identityLaw } from "./Identity.check.ts"
 import {
   emptyChecks,
   emptyChecksSentence,
@@ -131,6 +132,7 @@ import { trackedIgnored, trackedIgnoredSentence } from "./TrackedIgnored.check.t
 import { trySentence, tryStatements } from "./Try.check.ts"
 import { unchecked, uncheckedSentence } from "./Unchecked.check.ts"
 import { unions, unionsSentence } from "./Unions.check.ts"
+import { exampleLedger, unrunExamples } from "./UnrunExamples.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
 import { words, wordsSentence } from "./Words.check.ts"
 import type { ListedSpec } from "./internal/listed.ts"
@@ -453,6 +455,35 @@ export const formatHookCommand = Command.make("format-hook", {}, () => formatHoo
   })
 )
 
+/** Checks package identities, repairs mechanical cases or prints a workspace census. */
+export const identityCommand = Command.make(
+  "identity",
+  {
+    write,
+    tests: Flag.Boolean("tests").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Convert old composer calls in tests")
+    ),
+    census: Flag.Boolean("census").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Count declarations in all owned workspaces")
+    )
+  },
+  (flags) =>
+    Effect.flatMap(
+      identityLaw(flags),
+      emit((line: Line) => line)
+    )
+).pipe(
+  Command.withDescription("Checks that each declaration takes its name from its package composer"),
+  examples([
+    { does: "Checks source declarations in covered packages" },
+    { words: "--write", does: "Repairs mechanical naming changes" },
+    { words: "--write --tests", does: "Converts test calls of the old composer" },
+    { words: "--census", does: "Counts names and missing composers across workspaces" }
+  ])
+)
+
 /**
  * `laws imports [--write] [files]`: every Effect import from its own path under its own name, and every path and React
  * import as `docs/standards/imports.md` writes it.
@@ -650,6 +681,33 @@ export const commentLedgersCommand = Command.make("comment-ledgers", {}, () =>
     "Writes the ledger of each comment law (provenance, comment-paths, decision-pointers, hazards) from what it finds, again on each run until main holds it; a ledger on main only falls (`docs/laws.md`)"
   ),
   example({ does: "Writes each comment law's ledger from the tree, or leaves one main holds as it is" })
+)
+
+/** `laws unrun-examples`: every `ts` fence of a doc block runs as a test, but in the files its ledger lists. */
+export const unrunExamplesCommand = Command.make("unrun-examples", {}, () =>
+  Effect.flatMap(
+    unrunExamples,
+    emit((line: Line) => line)
+  )
+).pipe(
+  Command.withShortDescription(
+    "Every ts fence of a doc block runs as a test: one opened ts check or ts broken only where its ledger lists it"
+  ),
+  Command.withDescription(
+    "Every `ts` fence of a doc block runs as a test (`docs examples`); a fence opened `ts check` (type-checked only, for one that needs a service) or `ts broken` (failing today, neither type-checked nor run) only in the files its ledger lists (`docs/laws.md`)"
+  ),
+  example({ does: "Checks that no fence of a doc block is left out of the tests but where its ledger lists it" })
+)
+
+/** `laws example-ledger`: the ledger of the fences not run, written from the tree until main holds it. */
+export const exampleLedgerCommand = Command.make("example-ledger", {}, () =>
+  Effect.flatMap(exampleLedger, emit(ledgerWrittenSentence))
+).pipe(
+  Command.withShortDescription("Writes separate ledgers for type-check-only and broken fences until main holds them"),
+  Command.withDescription(
+    "Writes separate per-file counts for `ts check` and `ts broken` fences. Once main holds a ledger its counts can only fall (`docs/laws.md`)"
+  ),
+  example({ does: "Writes the ledger of the fences not run from the tree, or leaves one main holds as it is" })
 )
 
 /** `laws or-die`: no failure is made a defect unnamed (`Effect.orDie`), but in the files its ledger names. */
@@ -1124,6 +1182,7 @@ export const lawsCommand = Command.make("laws").pipe(
     emptyChecksCommand.pipe(withReach("offered to beep-effect")),
     encodedCommand.pipe(withReach("offered to beep-effect")),
     eventPropsCommand.pipe(withReach("own")),
+    exampleLedgerCommand.pipe(withReach("offered to beep-effect")),
     exportsCommand.pipe(withReach("offered to beep-effect")),
     fallowProjectsCommand.pipe(withReach("own")),
     fastRefreshCommand.pipe(withReach("offered to the kit")),
@@ -1131,6 +1190,7 @@ export const lawsCommand = Command.make("laws").pipe(
     formatCommand.pipe(withReach("kit")),
     formatHookCommand.pipe(withReach("offered to the kit")),
     hazardsCommand.pipe(withReach("offered to beep-effect")),
+    identityCommand.pipe(withReach("offered to beep-effect")),
     importsCommand.pipe(withReach("offered to beep-effect")),
     internalsCommand.pipe(withReach("offered to beep-effect")),
     keysCommand.pipe(withReach("offered to the kit")),
@@ -1181,6 +1241,7 @@ export const lawsCommand = Command.make("laws").pipe(
     typeImportsCommand.pipe(withReach("offered to beep-effect")),
     uncheckedCommand.pipe(withReach("offered to beep-effect")),
     unionsCommand.pipe(withReach("offered to beep-effect")),
+    unrunExamplesCommand.pipe(withReach("offered to beep-effect")),
     waitsCommand.pipe(withReach("offered to beep-effect")),
     wordsCommand.pipe(withReach("own"))
   ])

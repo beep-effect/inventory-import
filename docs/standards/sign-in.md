@@ -13,9 +13,9 @@ page, where nobody has an account yet. How it is wired is in [sign-in](../auth.m
 
 ## What it is
 
-- **Better Auth on D1 through its built-in D1 support**: the D1 binding is passed as the database. Its SQLite adapter
-  page does not apply (that adapter cannot run inside a Worker), and `better-auth/minimal` is not used (it cannot
-  take a direct D1 connection). Check: `packages/access/host/src/AuthOptions.config.ts` passes the binding.
+- **Better Auth on D1 through Drizzle.** The site runs `better-auth/minimal` with the relations-v2 adapter. The model
+  Worker uses Alchemy's Drizzle layer over the same tables. The model Worker's `SignInDrizzle.slow.test.ts` reads a
+  site-issued cookie on migrated D1 and checks that the session ends when the person signs out on the site.
 - **Organizations through its organization plugin** on the app's own organization and member tables: that is the
   tenancy ([security](security.md)). Check: a new account gets its own organization.
 - **Email and password for now.** The write-up says why it is not what production should use (phishing, reuse,

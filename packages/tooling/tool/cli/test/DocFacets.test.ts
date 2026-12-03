@@ -129,6 +129,9 @@ import * as Model from "effect/schema/Model"
 import { aboutClass } from "./Terms.ts"
 
 const $I = {
+  annotate: <A>(schema: A, name: string, annotations: S.Annotations): A => schema,
+  id: (name: string) => name,
+  named: (name: string, annotations: S.Annotations) => ({ identifier: name, ...annotations }),
   annoteSchema:
     (name: string, annotations: S.Annotations) =>
     <A>(self: A): A =>
@@ -173,7 +176,7 @@ export declare namespace Item {
 /**
  * A box.
  */
-export class Box extends S.Opaque<Box>()(S.Struct({}).annotate({ description: "A box of items" })) {}
+export class Box extends S.Opaque<Box>()($I.annotate(S.Struct({}), "Box", { description: "A box of items" })) {}
 
 export interface Box {
   readonly extra: number
@@ -182,7 +185,7 @@ export interface Box {
 /**
  * An item was added.
  */
-export class Added extends Domain.Event("Added", { name: S.String }, { description: "An item was added" }) {}
+export class Added extends Domain.Event("Added", { name: S.String }, $I.named("Added", { description: "An item was added" })) {}
 
 /**
  * An item was refused.
@@ -207,7 +210,7 @@ export class Shelf extends S.Class<Shelf>("Shelf")({ default: S.String }, $I.ann
 /**
  * A stored row, its annotation in the record a model class takes after its fields.
  */
-export class Row extends Model.Class<Row>("Row")({ id: S.String }, { description: "A stored row", ...aboutClass("inv:Row") }) {}
+export class Row extends Model.Class<Row>($I.id("Row"))({ id: S.String }, { description: "A stored row", ...aboutClass("inv:Row") }) {}
 
 /**
  * A fault with fields and no annotation.
@@ -524,9 +527,12 @@ describe("docs model, the repository's additions", () => {
       })
       // The pointer: the helper and its argument as written.
       expect([api("Item").annotations?.about?.via, api("Item").annotations?.about?.term]).toEqual(["class", "inv:Item"])
-      expect(api("Box").annotations?.description).toBe("A box of items")
+      expect([api("Box").annotations?.identifier, api("Box").annotations?.description]).toEqual([
+        "Box",
+        "A box of items"
+      ])
       expect(api("Added").annotations).toEqual({
-        identifier: null,
+        identifier: "Added",
         title: null,
         description: "An item was added",
         examples: [],

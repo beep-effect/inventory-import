@@ -373,6 +373,12 @@ export const read = (row: Row): Sku => row.sku
     expect(lines(source, schemaTypesBroken)).toEqual([])
   })
 
+  it("reads a schema annotated in a pipe on an imported value", () => {
+    expect(
+      lines('export const Code = Base.pipe($I.annotate("Code", { description: "A code" }))', schemaTypesBroken)
+    ).toEqual([1])
+  })
+
   it("refuses a schema with no namespace, an Encoded that is a typeof, a class with none, and typeof X.Type in use", () => {
     const source = `import * as S from "effect/Schema"
 export const Sku = S.String
@@ -399,6 +405,7 @@ export class Good extends S.Opaque<Good, { readonly brand: unique symbol }>()(S.
 export const Nested = S.Array(S.Struct({ a: S.String }))
 `
     expect(lines(source, namedStructs)).toEqual([2, 3])
+    expect(opaqueStructsSpec.instead).toContain('$I.annotate("X", { description })')
   })
 })
 

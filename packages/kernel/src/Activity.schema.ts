@@ -15,6 +15,7 @@ import * as Model from "effect/schema/Model"
 import { ActivityId, MemberId, OrganizationId, TraceId } from "./Ids.id.ts"
 import { aboutClass, aboutPath, aboutProperty, noTerm } from "./Terms.rules.ts"
 import { DisplayName } from "./Text.schema.ts"
+import { $I } from "./internal/identity.ts"
 
 // The marks of the four fields built as a `Model` `Field` (report 14 section 3.5). A `Field` is marked on each variant
 // it has with `Model.fieldEvolve`, each function written in place as `(s) => s.annotateKey(mark)` so that it keeps the
@@ -48,7 +49,7 @@ const referenceMark = {
  *
  * @category schemas
  */
-export class Activity extends Model.Class<Activity>("Activity")(
+export class Activity extends Model.Class<Activity>($I.id("Activity"))(
   {
     id: Model.fieldEvolve(Model.UuidV4Insert(ActivityId), {
       select: (s) => s.annotateKey(subjectMark),
@@ -103,7 +104,10 @@ export class Activity extends Model.Class<Activity>("Activity")(
     })
   },
   {
-    description: "One line of the audit trail: who did what, in words a person can read",
-    ...aboutClass("inv:AuditEntry")
+    ...aboutClass("inv:AuditEntry"),
+    description: "One line of the audit trail: who did what, in words a person can read"
   }
-) {}
+) {
+  /** Keep the public title of the audit-trail item when the model identifier changes. */
+  static override readonly json = super.json.annotate({ title: "Activity.json" })
+}

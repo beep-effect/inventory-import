@@ -16,6 +16,7 @@
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
     "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
     "lint": "oxlint --quiet src test",
     "test": "vitest run --project fast",
     "test:slow": "vitest run --project slow"
@@ -26,6 +27,7 @@
     "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
     "@beep/better-auth": "workspace:*",
     "@beep/d1": "workspace:*",
+    "@beep/identity-next": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
     "@cloudflare/workers-types": "catalog:",

@@ -1,0 +1,118 @@
+/**
+ * Decode only the harness fields used by the Witness parser. Unrecognized records must remain visible as unread.
+ *
+ * @packageDocumentation
+ */
+
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $AgentRecordId } from "./internal/identity.ts"
+
+const $I = $AgentRecordId.create("ClaudeTranscript")
+const text = S.optionalKey(S.String).pipe(
+  S.decodeTo(S.optionalKey(S.NonEmptyString), {
+    decode: SchemaGetter.transformOptional(O.filter(Str.isNonEmpty)),
+    encode: SchemaGetter.passthrough()
+  })
+)
+const flag = S.optionalKey(S.Boolean)
+class RecordedUsage extends S.Opaque<RecordedUsage, { readonly brand: unique symbol }>()(
+  S.Struct({
+    input_tokens: S.Natural,
+    output_tokens: S.Natural,
+    cache_read_input_tokens: S.Natural,
+    cache_creation_input_tokens: S.Natural
+  }).pipe($I.annoteSchema("RecordedUsage", { description: "The token counters on a Claude Code reply" }))
+) {}
+class ToolInput extends S.Opaque<ToolInput, { readonly brand: unique symbol }>()(
+  S.Struct({ skill: text, subagent_type: text }).pipe(
+    $I.annoteSchema("ToolInput", { description: "The recorded skill or agent type" })
+  )
+) {}
+class ContentBlock extends S.Opaque<ContentBlock, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.NonEmptyString,
+    id: text,
+    tool_use_id: text,
+    name: text,
+    is_error: flag,
+    input: S.optionalKey(ToolInput)
+  }).pipe($I.annoteSchema("ContentBlock", { description: "A message block with tool use and result identifiers" }))
+) {}
+class Message extends S.Opaque<Message, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: text,
+    model: text,
+    usage: S.optionalKey(S.Unknown),
+    content: S.optionalKey(S.Union([S.String, S.Array(ContentBlock)]))
+  }).pipe($I.annoteSchema("Message", { description: "The recorded model and message blocks" }))
+) {}
+class SpawnResult extends S.Opaque<SpawnResult, { readonly brand: unique symbol }>()(
+  S.Struct({ agentId: S.NonEmptyString }).pipe(
+    $I.annoteSchema("SpawnResult", { description: "A tool result that names its child" })
+  )
+) {}
+class ChildProgress extends S.Opaque<ChildProgress, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.Literals(["workflow_agent", "agent_progress"]),
+    agentId: S.NonEmptyString,
+    agentType: text,
+    cached: flag
+  }).pipe($I.annoteSchema("ChildProgress", { description: "An identified child in a tool progress update" }))
+) {}
+class ProgressLine extends S.Opaque<ProgressLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.Literal("progress"),
+    parentToolUseID: S.NonEmptyString,
+    timestamp: S.DateTimeUtcFromString,
+    data: ChildProgress
+  }).pipe($I.annoteSchema("ProgressLine", { description: "Child activity tied to its parent tool call" }))
+) {}
+const decodeProgress = S.decodeOption(S.fromJsonString(ProgressLine))
+/** Read a child update separately from the conversation's turns. */
+export const readProgress = (input: string) => decodeProgress(input)
+export type { ProgressLine }
+const Role = LiteralKit(["user", "assistant", "system"])
+class TranscriptLine extends S.Opaque<TranscriptLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: Role,
+    timestamp: S.DateTimeUtcFromString,
+    sessionId: text,
+    subtype: text,
+    cwd: text,
+    gitBranch: text,
+    version: text,
+    requestedModel: text,
+    effort: text,
+    fastMode: flag,
+    ultracode: flag,
+    route: text,
+    message: S.optionalKey(Message),
+    toolUseResult: S.optionalKey(S.Unknown)
+  }).pipe($I.annoteSchema("TranscriptLine", { description: "One dated record of a Claude Code transcript" }))
+) {}
+/** The sender the harness recorded on a transcript line. */
+export const roleOf = (line: TranscriptLine) =>
+  Role.match(line.type, {
+    user: () => "person" as const,
+    assistant: () => "agent" as const,
+    system: () => "system" as const
+  })
+/** An assistant message can carry a model call. */
+export const isAssistant = (line: TranscriptLine) => Role.is.assistant(line.type)
+
+export type { TranscriptLine }
+const decodeLine = S.decodeOption(S.fromJsonString(TranscriptLine))
+const decodeUsage = S.decodeUnknownOption(RecordedUsage)
+const decodeSpawn = S.decodeUnknownOption(SpawnResult)
+/** Read a dated transcript record without retaining unrelated fields. */
+export const readTranscriptLine = (input: string) => decodeLine(input)
+/** A partial usage record leaves the call unread while its tool events remain usable. */
+export const readUsage = (input: unknown) => decodeUsage(input)
+/** The tool result names the actual agent, whose ID can differ from the tool use ID. */
+export const readSpawn = (input: unknown) => decodeSpawn(input)
