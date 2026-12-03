@@ -16,7 +16,6 @@ import * as S from "effect/Schema"
 
 import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
 import { BetterAuthClientNotLoaded, BetterAuthRefused, ClientAnswer } from "./BetterAuthClient.schema.ts"
-import type { BrowserClient } from "./internal/browserClient.ts"
 
 /** No answer came, or one that could not be read: nothing to say but that it failed. */
 const unanswered = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
@@ -25,6 +24,32 @@ const decodeAnswer = S.decodeUnknownEffect(ClientAnswer)
 
 /** A call of Better Auth's client, as `Effect.promise` takes one: the type is the library's, so none is named here. */
 type ClientCall = Parameters<typeof Effect.promise>[0]
+
+/** What one call of the client gives back: its answer is decoded here (`ClientAnswer`), so none is typed. */
+type ClientReply = ReturnType<ClientCall>
+
+/**
+ * The part of Better Auth's browser client (with its organization plugin) this driver calls: Better Auth's own
+ * client fits it. Only a type, so this module never loads the client.
+ *
+ * @category models
+ */
+export interface BrowserClient {
+  readonly signIn: {
+    readonly email: (body: { readonly email: string; readonly password: string }) => ClientReply
+  }
+  readonly signUp: {
+    readonly email: (body: { readonly name: string; readonly email: string; readonly password: string }) => ClientReply
+  }
+  readonly signOut: () => ClientReply
+  readonly organization: {
+    readonly create: (body: { readonly name: string; readonly slug: string }) => ClientReply
+    readonly setActive: (body: {
+      readonly organizationId: string
+      readonly fetchOptions: { readonly signal: AbortSignal }
+    }) => ClientReply
+  }
+}
 
 /** One call of the client: its Promise taken in here, its answer decoded, an error in it a `BetterAuthRefused`. */
 const asked = Effect.fnUntraced(function* (call: ClientCall): Effect.fn.Return<void, BetterAuthRefused> {
