@@ -80,7 +80,7 @@ use here" with a reason that still holds.
       table and the stored rows agree, seen on screen after moves 3, 4 and 5.
 - [ ] Every block the library exports at the pinned commit, Foldkit and `EffectUI` apart, is imported somewhere in `packages/` or
       `apps/`, or listed under "Blocks with no use here" with a reason that still holds.
-- [ ] `bun run docs:check` passes.
+- [ ] `bun run beep docs check` passes.
 
 ## Decisions
 

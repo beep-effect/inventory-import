@@ -47,3 +47,16 @@ export const TakeBackPreviewStoreMemory: Layer.Layer<TakeBackPreviewStore, never
     return TakeBackPreviewStore.of({ preview })
   })
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
+
+/**
+ * `TakeBackPreviewStoreMemory` on a state of `CatalogMemoryRef.layer`: what a test that hosts the catalog's model gives
+ * for `TakeBackPreviewStore` beside the other twins of its ports. A test that writes today's tables through the
+ * endpoints and asks the preview gives `TakeBackPreviewStoreMemory` the very state those twins write instead, as
+ * `TakeBackPreview.test.ts` does.
+ *
+ * @category layers
+ * @since 0.0.0
+ */
+export const takeBackPreviewMemory: Layer.Layer<TakeBackPreviewStore> = TakeBackPreviewStoreMemory.pipe(
+  Layer.provide(CatalogMemoryRef.layer)
+)

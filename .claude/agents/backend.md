@@ -120,7 +120,7 @@ concurrency you mean) on every `Effect.forEach` and `Effect.all`. `bun run check
 
 ## Working loop
 
-- After each file: `bun run typecheck`. It takes a second or two. Run it bare, never through `head` or `tail`: the
+- After each file: `bun run beep check types`. It takes a second or two. Run it bare, never through `head` or `tail`: the
   exit status has to show.
 - Before you hand back: `bun run check`, bare. It runs the fast tests; `bun run check:full` adds the slow ones.
 - Before you commit TypeScript: call `check_traits` (the `traits` MCP server, `docs/standards/traits.md`) on the

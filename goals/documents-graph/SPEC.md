@@ -17,7 +17,7 @@ the three sketches this goal builds, with what a sceptic found wrong in each,
 
 ## Objective
 
-`bun run docs:check` holds what a document of each type must carry and what each of its links may point at, a
+`bun run beep docs check` holds what a document of each type must carry and what each of its links may point at, a
 relation is written in one place, and a person or an agent can ask a question of all the documents with one
 command.
 
@@ -47,20 +47,20 @@ The 582 citations in code and an address for a ruling inside a frozen log are la
       and of links, and lists frontmatter that does not parse as YAML and links whose target is missing; a link
       inside a code span or a fence is not counted.
 - [x] A document whose frontmatter is not a YAML mapping, and a body link to a file that is not there, each fail
-      `bun run docs:check` with the file and the line.
-- [x] `bun run docs:check` holds every document of the four folders, the root `decisions/` included, to OKF 0.3 in
+      `bun run beep docs check` with the file and the line.
+- [x] `bun run beep docs check` holds every document of the four folders, the root `decisions/` included, to OKF 0.3 in
       TypeScript, and runs no Bash file.
 - [ ] A document whose `type` no schema declares, and a frontmatter key its type does not declare, each fail
-      `bun run docs:check` with the list of what is allowed.
+      `bun run beep docs check` with the list of what is allowed.
 - [ ] A link field that names a document that does not exist, or one of a kind the field does not take (a goal's
-      `from:` naming a decision), fails `bun run docs:check` with the kinds it takes.
+      `from:` naming a decision), fails `bun run beep docs check` with the kinds it takes.
 - [ ] `from:` is on goals only; `rg -l '^from:' goals explorations docs` lists SPEC files and nothing else.
 - [ ] `bun run beep docs links explorations/ideal-architecture` prints every goal whose `from:` names the packet,
       with its status; no exploration's frontmatter has `goals:`, and a hand-written one fails the check.
 - [ ] `bun run beep docs packet goals/forms` prints the goal's own files and every decision that decides it,
       wherever it is filed.
 - [ ] Each question of the graph has a fixture in the package's tests that it fails on, and
-      `bun run docs:check` fails when "no active goal rests on a superseded decision" is not empty.
+      `bun run beep docs check` fails when "no active goal rests on a superseded decision" is not empty.
 - [ ] The time of a fresh run of the whole documents check is measured after step 5 and after step 8 and written
       in that step's history (research 05 timed the bare read at about a quarter of a second; no limit is set
       here, since a limit is Benjamin's).

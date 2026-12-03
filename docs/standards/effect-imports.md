@@ -133,7 +133,7 @@ Judged: the reviewer (`.claude/agents/reviewer.md`)
 
 ## The check
 
-`bun run imports:check` (`bun run beep laws imports`, which holds [imports.md](imports.md)'s paths too), part of
+`bun run beep laws imports` (which holds [imports.md](imports.md)'s paths too), part of
 `bun run check`. It parses every `.ts`, `.tsx` and `.mjs` file under `apps`, `packages` and `scripts`, reads the
 examples in their comments, and reads the import
 lines in `CLAUDE.md`, `AGENTS.md`, `README.md`, `DECISIONS.md`, `docs/` and `.claude/agents/` (this page excepted:
@@ -150,7 +150,7 @@ src/Rows.ts:4  named-import: some from "effect/Option". Write: import * as O fro
 src/Rows.ts:5  unknown-path: "effect/Strings" is not a path of the installed effect
 ```
 
-`bun run imports:fix` (`--write`) repairs code: it splits a barrel import into its modules, gives each namespace its
+`bun run beep laws imports --write` (`--write`) repairs code: it splits a barrel import into its modules, gives each namespace its
 name, and renames the identifiers that follow from a changed name, in code and in the file's comments. It leaves what
 it cannot be sure of (a name declared again inside the file, a value picked by name) and says so. Documents are
 checked, never rewritten. Run `bun run format -- <files>` after it.

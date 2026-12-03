@@ -11,16 +11,15 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { KindGuide } from "../Laws/KindGuides.schema.ts"
 import { endingOf } from "../Laws/Kinds.schema.ts"
 import { frontmatterOf } from "./Corpus.rules.ts"
 import { Frontmatter } from "./Corpus.schema.ts"
-import { foldersBefore, kindsBefore, mapStart, standardsBefore } from "./Map.data.ts"
+import { foldersSection, kindsBefore, mapStart, standardsBefore } from "./Map.data.ts"
 import type { KindRow } from "./Map.schema.ts"
-import { ArchiveStatus, DocumentRow, MapFinding, StandardRow } from "./Map.schema.ts"
+import { DocumentRow, MapFinding, StandardRow } from "./Map.schema.ts"
 import { closingOf, numberedRules } from "./RuleChecks.rules.ts"
 import { RuleClosing } from "./RuleChecks.schema.ts"
 
@@ -68,10 +67,9 @@ const fieldOf: {
 )
 
 /**
- * A document's row from its file and frontmatter: its title, or the file's name when it has none, its description and
- * its status.
+ * A document's row from its file and frontmatter: its title, or the file's name when it has none, and its description.
  *
- * @example documentRow({ file: "goals/x/SPEC.md", frontmatter }) // DocumentRow { file, title, description, status }
+ * @example documentRow({ file: "docs/standards/shapes.md", frontmatter }) // DocumentRow { file, title, description }
  * @category rules
  */
 export const documentRow = (input: { readonly file: string; readonly frontmatter: Frontmatter }): DocumentRow =>
@@ -80,8 +78,7 @@ export const documentRow = (input: { readonly file: string; readonly frontmatter
     title: pipe(fieldOf(input.frontmatter, "title"), (title) =>
       Str.isEmpty(title) ? O.getOrElse(A.last(Str.split(input.file, "/")), () => input.file) : title
     ),
-    description: fieldOf(input.frontmatter, "description"),
-    status: fieldOf(input.frontmatter, "status")
+    description: fieldOf(input.frontmatter, "description")
   })
 
 /**
@@ -104,14 +101,6 @@ export const standardRow = (input: { readonly file: string; readonly text: strin
   })
 }
 
-/**
- * Whether a goal's or an exploration's folder is archive: its status is done, dropped or graduated.
- *
- * @example isArchive(DocumentRow.make({ file, title, description, status: "done" })) // true
- * @category rules
- */
-export const isArchive = (row: DocumentRow): boolean => S.is(ArchiveStatus)(row.status)
-
 /** A table cell's text: one line, its pipes escaped. */
 const cellOf = (text: string): string =>
   pipe(text, Str.replaceAll(/\s*\n\s*/g, " "), Str.replaceAll("|", "\\|"), Str.trim)
@@ -127,13 +116,6 @@ const tableOf: {
 
 /** A link from `docs/` to a file from the repository's root, its text the path in code. */
 const linkFromDocs = (file: string): string => `[\`${file}\`](../${file})`
-
-/** A document's link from the documents' folder, its text the document's own folder, ending in a slash. */
-const folderLink = (file: string): string =>
-  O.match(A.init(Str.split(file, "/")), {
-    onNone: () => linkFromDocs(file),
-    onSome: (parts) => `[\`${A.join(parts, "/")}/\`](../${file})`
-  })
 
 /** The module kinds' table. */
 const kindsTable = (rows: ReadonlyArray<KindRow>): string =>
@@ -166,50 +148,17 @@ const standardsTable = (rows: ReadonlyArray<StandardRow>): string =>
     ])
   )
 
-/** The goals' and explorations' tables: the active, then the archive with each status. */
-const foldersTables = (rows: ReadonlyArray<DocumentRow>): string => {
-  const archive = A.filter(rows, isArchive)
-  const active = A.filter(rows, (row) => !isArchive(row))
-  return A.join(
-    [
-      "### Active",
-      "",
-      tableOf(
-        ["Folder", "Status", "What it is"],
-        A.map(active, (row) => [folderLink(row.file), row.status, cellOf(row.description)])
-      ),
-      "",
-      "### Archive",
-      "",
-      tableOf(
-        ["Folder", "Status", "What it is"],
-        A.map(archive, (row) => [folderLink(row.file), row.status, cellOf(row.description)])
-      )
-    ],
-    "\n"
-  )
-}
-
 /**
- * The page: its opening, the module kinds, the standards, then the goals and explorations, active and archive.
+ * The page: its opening, the module kinds, the standards, then where the goals and explorations are described.
  *
- * @example renderMap({ kinds, standards, folders }) // "---\ntype: Reference\n..."
+ * @example renderMap({ kinds, standards }) // "---\ntype: Reference\n..."
  * @category rules
  */
 export const renderMap = (input: {
   readonly kinds: ReadonlyArray<KindRow>
   readonly standards: ReadonlyArray<StandardRow>
-  readonly folders: ReadonlyArray<DocumentRow>
 }): string =>
   A.join(
-    [
-      mapStart,
-      kindsBefore,
-      kindsTable(input.kinds),
-      standardsBefore,
-      standardsTable(input.standards),
-      foldersBefore,
-      foldersTables(input.folders)
-    ],
+    [mapStart, kindsBefore, kindsTable(input.kinds), standardsBefore, standardsTable(input.standards), foldersSection],
     "\n\n"
   ) + "\n"

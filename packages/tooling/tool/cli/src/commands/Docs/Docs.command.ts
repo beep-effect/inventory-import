@@ -1,8 +1,8 @@
 /**
  * `docs`: the repository's documents, their decisions each a file, a plan's status cells each one word, the three
  * CLIs' help whole, `docs/commands.md` what that help and the `package.json` lines make of it (`docs commands
- * --write` writes it), the map page what the module kinds, the standards and the goals make of it (`docs map --write`
- * writes it), and every document of the four folders of documents has frontmatter that is a YAML mapping, or none, no
+ * --write` writes it), the map page what the module kinds and the standards make of it (`docs map --write` writes
+ * it), and every document of the four folders of documents has frontmatter that is a YAML mapping, or none, no
  * link to a path where nothing is, and holds to Open Knowledge Format 0.3 with a `type` (our own check, no Bash);
  * `docs graph` reads those folders as one corpus and reports on it, failing nothing.
  *
@@ -46,7 +46,7 @@ const write = Flag.Boolean("write").pipe(
 )
 
 const writeMap = Flag.Boolean("write").pipe(
-  Flag.withDescription("Write docs/map.md when it differs from what the kinds, the standards and the goals make"),
+  Flag.withDescription("Write docs/map.md when it differs from what the kinds and the standards make"),
   Flag.withDefault(false)
 )
 
@@ -127,7 +127,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
       "Every document of docs/, goals/, explorations/ and decisions/ has frontmatter that is a YAML mapping, links that lead somewhere and a type (OKF 0.3, our own check), the standards' rules end with their check, the CLIs' help is whole, and docs/commands.md and docs/map.md are current"
     ),
     Command.withDescription(
-      "Check that the frozen decision logs are unchanged and each decision file is named and says its state, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every numbered rule of a standard (a heading `XX-N` in `docs/standards/`) ends with one closing line, `Check: \`<command>\`` naming the command that holds it (a script of the root's package.json; after `bun run beep`, a command of its help) or `Judged: <who>` naming who judges it, that every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` that git would commit has frontmatter that is a YAML mapping (or no frontmatter block at all) and no link of its body outside code to a path where git holds nothing, each refusal with the file and the line (goals/documents-graph, step 2), that each of those documents holds to Open Knowledge Format 0.3 by this repository's own check, every folder a bundle: a document has frontmatter naming its `type`, an `index.md` has a section under a heading and frontmatter only at its folder's root (there `okf_version: \"0.3\"`, `title`, `description`, `license` and keys of our own, no key OKF gives a concept), and a `log.md` has no frontmatter and its level-two headings are days written YYYY-MM-DD, newest first (an unknown type, key or status is not refused, and a folder whose root declares no `okf_version` is printed as a note), that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI, and that `docs/map.md` is what `bun run beep docs map --write` writes from the module kinds, the standards and the goals, with each kind's file to copy there and of its kind and each of its laws a command of `bun run beep laws`. Runs no Bash."
+      "Check that the frozen decision logs are unchanged and each decision file is named and says its state, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every numbered rule of a standard (a heading `XX-N` in `docs/standards/`) ends with one closing line, `Check: \`<command>\`` naming the command that holds it (a script of the root's package.json; after `bun run beep`, a command of its help) or `Judged: <who>` naming who judges it, that every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` that git would commit has frontmatter that is a YAML mapping (or no frontmatter block at all) and no link of its body outside code to a path where git holds nothing, each refusal with the file and the line (goals/documents-graph, step 2), that each of those documents holds to Open Knowledge Format 0.3 by this repository's own check, every folder a bundle: a document has frontmatter naming its `type`, an `index.md` has a section under a heading and frontmatter only at its folder's root (there `okf_version: \"0.3\"`, `title`, `description`, `license` and keys of our own, no key OKF gives a concept), and a `log.md` has no frontmatter and its level-two headings are days written YYYY-MM-DD, newest first (an unknown type, key or status is not refused, and a folder whose root declares no `okf_version` is printed as a note), that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI, and that `docs/map.md` is what `bun run beep docs map --write` writes from the module kinds and the standards, with each kind's file to copy there and of its kind and each of its laws a command of `bun run beep laws`. Runs no Bash."
     ),
     examples([
       {
@@ -161,8 +161,8 @@ const docsCommandsCommand = (root: () => Command.Command.Any) =>
   )
 
 /**
- * `docs map [--write]`: the map page against what the module kinds, the standards and the goals make of it, written
- * with `--write`.
+ * `docs map [--write]`: the map page against what the module kinds and the standards make of it, written with
+ * `--write`.
  *
  * @param root - The root command, read when the command runs, for the names of the laws.
  * @returns The command.
@@ -172,13 +172,13 @@ const docsMapCommand = (root: () => Command.Command.Any) =>
     Effect.flatMap(docsMap({ laws: lawNamesOf(root()), write: flags.write }), emit(mapSentence))
   ).pipe(
     Command.withShortDescription(
-      "docs/map.md is what the module kinds, the standards and the goals make of it; --write writes it"
+      "docs/map.md is what the module kinds and the standards make of it; --write writes it"
     ),
     Command.withDescription(
-      "docs/map.md is what the module kinds' registry, each kind's guide, the standards' frontmatter and numbered rules, and the goals' and explorations' frontmatter make of it; --write writes it. The page has a row for each module kind (its ending, what a file of it declares, the layers that hold it, the one file to copy and the laws that hold it), a row for each standard of `docs/standards/` with its numbered rules counted by how each ends (Check: or Judged:), and each goal and exploration folder, active or archive (done, dropped or graduated). A kind's file to copy must be there and of its kind, and each of its laws a command of `bun run beep laws` (`Laws/KindGuides.data.ts`). Without `--write` it says whether the page is current, and `bun run docs:check` refuses a page that is not (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit the page by hand."
+      "docs/map.md is what the module kinds' registry, each kind's guide, and the standards' frontmatter and numbered rules make of it; --write writes it. The page has a row for each module kind (its ending, what a file of it declares, the layers that hold it, the one file to copy and the laws that hold it), a row for each standard of `docs/standards/` with its numbered rules counted by how each ends (Check: or Judged:), and a link to the goals' and the explorations' own indexes, which list them. A kind's file to copy must be there and of its kind, and each of its laws a command of `bun run beep laws` (`Laws/KindGuides.data.ts`). Without `--write` it says whether the page is current, and `bun run docs:check` refuses a page that is not (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit the page by hand."
     ),
     examples([
-      { does: "Checks that docs/map.md is what the kinds, the standards and the goals make of it" },
+      { does: "Checks that docs/map.md is what the kinds and the standards make of it" },
       { words: "--write", does: "Writes docs/map.md when it differs" }
     ])
   )

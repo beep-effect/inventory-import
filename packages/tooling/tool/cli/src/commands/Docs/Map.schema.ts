@@ -1,6 +1,6 @@
 /**
- * What the map page is written from and what `docs map` finds: a row for each module kind, each standard and each goal
- * and exploration folder, and the findings of the page against them.
+ * What the map page is written from and what `docs map` finds: a row for each module kind and each standard, and the
+ * findings of the page against them.
  *
  * @packageDocumentation
  */
@@ -8,7 +8,6 @@
 import * as S from "effect/Schema"
 
 import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 const $I = $RepoCliId.create("commands/Docs/Map.schema")
 
@@ -43,8 +42,7 @@ export declare namespace KindRow {
 }
 
 /**
- * One document's row: the file, from the repository's root, its title and description, and the status its
- * frontmatter gives, when it gives one.
+ * One document's row: the file, from the repository's root, and its title and description.
  *
  * @category schemas
  */
@@ -52,9 +50,8 @@ export class DocumentRow extends S.Opaque<DocumentRow, { readonly brand: unique 
   S.Struct({
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The document, from the repository's root" })),
     title: S.String.pipe(S.annotateKey({ description: "Its frontmatter's title; the file's name when it has none" })),
-    description: S.String.pipe(S.annotateKey({ description: "Its frontmatter's description; empty for none" })),
-    status: S.String.pipe(S.annotateKey({ description: "Its frontmatter's status; empty for none" }))
-  }).pipe($I.annoteSchema("DocumentRow", { description: "One standard, goal or exploration on docs/map.md" }))
+    description: S.String.pipe(S.annotateKey({ description: "Its frontmatter's description; empty for none" }))
+  }).pipe($I.annoteSchema("DocumentRow", { description: "One standard's document on docs/map.md" }))
 ) {}
 
 /** The encoded value of `DocumentRow`, written out. */
@@ -63,7 +60,6 @@ export declare namespace DocumentRow {
     readonly file: string
     readonly title: string
     readonly description: string
-    readonly status: string
   }
 }
 
@@ -90,24 +86,6 @@ export declare namespace StandardRow {
     readonly checked: number
     readonly judged: number
   }
-}
-
-/**
- * The status of a goal or exploration that makes its folder archive: a goal done or dropped, an exploration graduated
- * or dropped. Its research and decisions stay where they are and stay binding; no work is taken from it.
- *
- * @category schemas
- */
-export const ArchiveStatus = LiteralKit(["done", "dropped", "graduated"]).pipe(
-  $I.annoteSchema("ArchiveStatus", { description: "A status that makes a goal's or an exploration's folder archive" })
-)
-
-/** The decoded value of `ArchiveStatus`. */
-export type ArchiveStatus = typeof ArchiveStatus.Type
-
-/** The encoded value of `ArchiveStatus`, written out. */
-export declare namespace ArchiveStatus {
-  export type Encoded = "done" | "dropped" | "graduated"
 }
 
 /**

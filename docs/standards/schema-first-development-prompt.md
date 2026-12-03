@@ -852,14 +852,14 @@ At minimum:
 
 1. inspect the final diff and run `git diff --check`;
 2. run focused formatting and lint checks. Use
-   `bun run format:check -- <files>` to check formatting and
+   `bun run beep laws format <files>` to check formatting and
    `bun run format -- <files>` to repair it within the file fence;
 3. run the target package's TypeScript check with Effect diagnostics;
 4. run focused unit and property tests as described in `docs/building.md`;
 5. review against SF-1 to SF-10 and run the relevant law checks. Run
    `bun run beep laws defaults` for defaults, absence, and normalization.
-   The Effect import check is `bun run imports:check`. Repair imports in
-   authorized files with `bun run imports:fix -- <files>`;
+   The Effect import check is `bun run beep laws imports`. Repair imports in
+   authorized files with `bun run beep laws imports --write <files>`;
 6. type-check changed public API examples and test the behavior they show;
 7. perform the scaled adversarial review and close its findings;
 8. run `bun run check:changed` before a commit and `bun run check` before a
