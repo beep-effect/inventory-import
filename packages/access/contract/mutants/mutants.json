@@ -157,8 +157,8 @@
       "kind": "Check",
       "file": "src/People/values/AddPersonProblem.value.ts",
       "anchors": ["export const AddPersonProblemKind = "],
-      "old": "LiteralKit([\"noAccount\", \"alreadyMember\"])",
-      "new": "LiteralKit([\"noAccount\"])",
+      "old": "LiteralKit([\"NoAccount\", \"AlreadyMember\"])",
+      "new": "LiteralKit([\"NoAccount\"])",
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: decodes alreadyMember"]
@@ -292,8 +292,8 @@
       "kind": "Field",
       "file": "src/Session/values/SignInFeatures.value.ts",
       "anchors": ["const defaultSignUp = "],
-      "old": "Effect.succeed(SignUpOffer.Enum.closed)",
-      "new": "Effect.succeed(SignUpOffer.Enum.open)",
+      "old": "Effect.succeed(SignUpOffer.Enum.Closed)",
+      "new": "Effect.succeed(SignUpOffer.Enum.Open)",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
@@ -310,8 +310,8 @@
       "kind": "Check",
       "file": "src/Session/values/SignInFeatures.value.ts",
       "anchors": ["export const SignUpOffer = "],
-      "old": "LiteralKit([\"open\", \"invited\", \"closed\"])",
-      "new": "LiteralKit([\"open\", \"closed\"])",
+      "old": "LiteralKit([\"Open\", \"Invited\", \"Closed\"])",
+      "new": "LiteralKit([\"Open\", \"Closed\"])",
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: keeps an explicit invited offer"]
@@ -335,8 +335,8 @@
       "kind": "Field",
       "file": "src/Session/SessionState.read.ts",
       "anchors": ["export const SessionState = "],
-      "old": "ready: ({ actor }) => O.some(actor)",
-      "new": "ready: O.none<Member>",
+      "old": "Ready: ({ actor }) => O.some(actor)",
+      "new": "Ready: O.none<Member>",
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: selects the original member only when the session is ready"]

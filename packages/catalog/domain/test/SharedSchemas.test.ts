@@ -38,10 +38,10 @@ import {
   BelowStateFromText,
   CUT,
   CutBelow,
-  isCut,
-  sameSealedHistory,
   NothingBelow,
-  SealedBelow
+  SealedBelow,
+  SealedHistoryText,
+  isCut
 } from "@inventory/catalog-domain/values/Below.value"
 import { HeldChange } from "@inventory/catalog-domain/values/Change.value"
 import { Level, letGo, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
@@ -81,17 +81,19 @@ describe("a row's below text", () => {
     })
   )
 
-  it("matches nested seals across sentinel spellings and preserves payload text", () => {
+  it("canonicalizes the old terminal sentinel before the lock reads it and preserves payload text", () => {
     const history = (below: string): string => seal({ level: noLevel, below: seal({ level: letGo, below }) })
-    expect(sameSealedHistory({ left: history("cut"), right: history("Cut") })).toBe(true)
-    expect(sameSealedHistory({ left: history("Cut"), right: history("cut") })).toBe(true)
-    expect(sameSealedHistory({ left: history(""), right: history("Cut") })).toBe(false)
+    const read = S.decodeUnknownOption(SealedHistoryText)
+    expect(read(history("cut"))).toEqual(O.some(history("Cut")))
+    expect(S.encodeOption(SealedHistoryText)(history("cut"))).toEqual(O.some(history("Cut")))
+    expect(read(history("Cut"))).toEqual(O.some(history("Cut")))
+    expect(read(history(""))).toEqual(O.some(history("")))
     const flags = (text: string): string =>
       seal({
         level: Level.make({ ...noLevel, flags: text, flagsSize: text.length }),
         below: ""
       })
-    expect(sameSealedHistory({ left: flags("cut"), right: flags("Cut") })).toBe(false)
+    expect(read(flags("cut"))).toEqual(O.some(flags("cut")))
   })
 
   it("is a union read with its own match", () => {
