@@ -35,9 +35,9 @@ export declare namespace AnswerKind {
 }
 
 /**
- * What would settle a problem, as the caller offers it. `fix`: a change to accept (`column` is the cell the problem is
- * in, when it is in one). `pick`: equal buttons for the values in `choices`, none proposed in the cell; picking one is
- * the person's own value for `column`. `type`: a value to type into `column`. `none`: nothing on this screen; the
+ * What would settle a problem, as the caller offers it. `Fix`: a change to accept (`column` is the cell the problem is
+ * in, when it is in one). `Pick`: equal buttons for the values in `choices`, none proposed in the cell; picking one is
+ * the person's own value for `column`. `Type`: a value to type into `column`. `None`: nothing on this screen; the
  * person leaves the row out. Branch with `ProblemAnswer.match`.
  */
 export const ProblemAnswer = AnswerKind.toTaggedUnion("kind")({

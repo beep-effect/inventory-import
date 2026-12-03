@@ -99,7 +99,7 @@ export interface RegionInput {
   /** The caller's recorded history and the presses it handles. */
   readonly history: O.Option<HistoryBinding>
   readonly problemKinds: Atom.Atom<ReadonlyArray<ProblemKind>>
-  /** "apply" where the rules' fixes arrive in force: one the person undid or turned down stays turned down. */
+  /** "Apply" where the rules' fixes arrive in force: one the person undid or turned down stays turned down. */
   readonly ruleFixes: Atom.Atom<RuleFixMode>
   /** The caller's words over the defaults: every tab, tag and count says these. */
   readonly words: Atom.Atom<Partial<ReviewWords>>

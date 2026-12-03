@@ -25,7 +25,7 @@ import { TotalCells } from "./TotalCells.value.ts"
 
 const $I = $ReviewId.create("ReviewRegion")
 
-/** `cannot`: the row's problem is of a kind nothing on this screen can settle (`ProblemKind.fixable: false`). */
+/** `Cannot`: the row's problem is of a kind nothing on this screen can settle (`ProblemKind.fixable: false`). */
 export const RowStatus = LiteralKit(["Needs", "Cannot", "Ready", "Out", "Stored"]).pipe(
   $I.annoteSchema("RowStatus", {
     description: "Where a row stands: it needs the person, cannot be fixed here, is ready, left out or already stored."
@@ -54,10 +54,10 @@ const viewFields = {
 
 /**
  * A row as it stands after the person's decisions: the values that would be imported and what is still open, by
- * where it stands now. `needs`: the person can settle its problem here; `blocked` counts it under `words.cannot`
- * (it cannot be imported as written) while it still offers its answers. `cannot`: nothing here can settle its
- * problem. `ready`: it will be imported, and `decided` says why when something happened to it. `out`: left out, by
- * the person or by a kept row. `stored`: already in the system. Branch with `RowView.match`, test with
+ * where it stands now. `Needs`: the person can settle its problem here; `blocked` counts it under `words.cannot`
+ * (it cannot be imported as written) while it still offers its answers. `Cannot`: nothing here can settle its
+ * problem. `Ready`: it will be imported, and `decided` says why when something happened to it. `Out`: left out, by
+ * the person or by a kept row. `Stored`: already in the system. Branch with `RowView.match`, test with
  * `RowView.guards` and `RowView.isAnyOf`.
  *
  * The members are plain structs, written as objects: a view is worked out again on every press, and the grid redraws

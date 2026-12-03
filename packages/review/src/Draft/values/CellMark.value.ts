@@ -47,7 +47,7 @@ const AppliedMark = S.Struct({
 }).pipe($I.annoteSchema("AppliedMark", { description: "A change in force" }))
 
 /**
- * How one cell differs from the file. `proposed` waits for the person; `applied` is in force. Branch with
+ * How one cell differs from the file. `Proposed` waits for the person; `Applied` is in force. Branch with
  * `CellMark.match`.
  */
 export const CellMark = CellMarkState.mapMembers(() => Tuple.make(ProposedMark, AppliedMark)).pipe(

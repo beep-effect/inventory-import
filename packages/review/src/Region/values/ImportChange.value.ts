@@ -86,7 +86,7 @@ const byPerson = ChangeDecider.pick(["Person"]).pipe(S.annotateKey({ description
  * the person's on both; a proposal the person accepted came from a rule, the model or an unnamed caller and was put
  * in force by the person; a value a rule applied by itself came from where its fix did and was put in force by the
  * rule. `basis` and `confidence` are the fix's `why.basis` and `confidence`, under the names the agent-decisions
- * standard uses. The encoded fields are the ones written before the cases, so a stored change still reads.
+ * standard uses. `changeHowWords` gives the sentence a person reads for each `how`.
  */
 export const ImportChange = ChangeHow.toTaggedUnion("how")({
   Typed: {

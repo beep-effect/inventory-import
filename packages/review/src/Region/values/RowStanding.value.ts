@@ -33,9 +33,9 @@ export declare namespace RowStandingKind {
 }
 
 /**
- * What the caller says of a row before the person decides anything. `open`: nothing is wrong, the row is ready.
- * `problem`: why it needs the person, and where it is counted. `leftOut`: the caller's own rule leaves it out, with
- * the sentence that says why. `stored`: its record is already in the system. Branch with `RowStanding.match`.
+ * What the caller says of a row before the person decides anything. `Open`: nothing is wrong, the row is ready.
+ * `Problem`: why it needs the person, and where it is counted. `LeftOut`: the caller's own rule leaves it out, with
+ * the sentence that says why. `Stored`: its record is already in the system. Branch with `RowStanding.match`.
  */
 export const RowStanding = RowStandingKind.toTaggedUnion("kind")({
   Open: {},

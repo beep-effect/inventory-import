@@ -34,7 +34,7 @@ export class Fix extends S.Opaque<Fix, { readonly brand: unique symbol }>()(
     confidence: S.Option(Confidence).pipe(
       S.annotateKey({
         description:
-          "How sure the source is, in a word, never a percentage. A `low` fix, and one with none, is a question: the " +
+          "How sure the source is, in a word, never a percentage. A `Low` fix, and one with none, is a question: the " +
           "person picks between `to` and `why.alternatives`, and it is never accepted for a group in one press."
       })
     ),

@@ -30,7 +30,7 @@ export declare namespace PatchKind {
 const patchColumn = ColumnKey.pipe(S.annotateKey({ description: "The column of the fix or of the typed value" }))
 
 /**
- * What one press did to one row, read from the press and never from the row's later state: an `accept` says whether
+ * What one press did to one row, read from the press and never from the row's later state: an `Accept` says whether
  * it also put an undone rule fix back in force (`lift`), because the rows a screen draws change with the decisions
  * and would answer that differently later. Branch with `Patch.match`.
  */

@@ -111,7 +111,7 @@ const GroupAct = GroupActData.pipe(
 )
 
 /**
- * One press as it is handed to the caller, by `type`. `row`: one row's whole decision after the press (an accept or a
+ * One press as it is handed to the caller, by `type`. `Row`: one row's whole decision after the press (an accept or a
  * leave-out of one row, a keep, a put-back, a typed value, one fix taken out of force).
  * `group`: one act on several rows, split by the exact patch each row got (a group accepted, set to a value or taken
  * back, and an accept or a leave-out that wrote more than one row). Undo and redo hand on no act. Branch with

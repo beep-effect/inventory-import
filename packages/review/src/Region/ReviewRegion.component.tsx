@@ -206,8 +206,8 @@ export type ReviewRegionProps = {
    */
   readonly summaryAction?: React.ReactNode
   /**
-   * What happens to the rules' own lossless fixes (`row.applied`). "propose" (the default) asks first: they are
-   * proposals the person takes in one click, counted under Needs you until then. "apply" puts them in force on
+   * What happens to the rules' own lossless fixes (`row.applied`). "Propose" (the default) asks first: they are
+   * proposals the person takes in one click, counted under Needs you until then. "Apply" puts them in force on
    * arrival, shown with a tick and an Undo per group. An atom, as everything the region works from is.
    */
   readonly ruleFixes?: Atom.Atom<RuleFixMode>

@@ -36,7 +36,7 @@ export type WorkListProps = {
 
 /**
  * The problem kinds as a work list: the person picks the kind to work on, sees how many of each are left, and a tick
- * once a kind is done. One component in two shapes: a narrow `rail` beside the table where there is room for it, one
+ * once a kind is done. One component in two shapes: a narrow `Rail` beside the table where there is room for it, one
  * row of toggle chips above the table where there is not. The arrow keys move along it (a toggle group).
  */
 export function WorkList(props: WorkListProps) {

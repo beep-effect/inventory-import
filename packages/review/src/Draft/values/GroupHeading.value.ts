@@ -32,8 +32,8 @@ export declare namespace GroupHeadingKind {
 }
 
 /**
- * How a group of fixes is named in its heading and on its button. `value`: by the one value its rows end in (the
- * group's `to`). `labelled`: by the fix's `label`, when its rows end in different values. `mixed`: its rows end in
+ * How a group of fixes is named in its heading and on its button. `Value`: by the one value its rows end in (the
+ * group's `to`). `Labelled`: by the fix's `label`, when its rows end in different values. `Mixed`: its rows end in
  * different values and the caller gave no label, so the heading and its button name no value at all ("Accept for the
  * 2 ticked"), and each row shows its own old and new value. Branch with `GroupHeading.match`.
  */

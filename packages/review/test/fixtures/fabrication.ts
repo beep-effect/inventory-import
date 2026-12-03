@@ -474,21 +474,21 @@ const rankOf = (position: number): number => (position * 7) % block
 
 /** What a row of the block is: clean, or the one kind of mess it carries. */
 const $I = $ReviewId.create("fabricationFixture")
-const Role = LiteralKit(["each", "length", "cost", "copyA", "copyB", "below", "name", "kg", "pcs", "clean"]).pipe(
+const Role = LiteralKit(["Each", "Length", "Cost", "CopyA", "CopyB", "Below", "Name", "Kg", "Pcs", "Clean"]).pipe(
   $I.annoteSchema("Role", { description: "The row roles used to assign examples of clean stock, fixes, and problems" })
 )
 type Role = typeof Role.Type
 
 const roleOf = (rank: number): Role => {
-  if (rank < 9) return "each"
-  if (rank < 12) return "length"
-  if (rank < 21) return "cost"
-  if (rank < 29) return rank % 2 === 1 ? "copyA" : "copyB"
-  if (rank < 36) return "below"
-  if (rank < 42) return "name"
-  if (rank < 50) return "kg"
-  if (rank < 59) return "pcs"
-  return "clean"
+  if (rank < 9) return "Each"
+  if (rank < 12) return "Length"
+  if (rank < 21) return "Cost"
+  if (rank < 29) return rank % 2 === 1 ? "CopyA" : "CopyB"
+  if (rank < 36) return "Below"
+  if (rank < 42) return "Name"
+  if (rank < 50) return "Kg"
+  if (rank < 59) return "Pcs"
+  return "Clean"
 }
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
@@ -549,14 +549,14 @@ export function makeRows(input: {
   for (let position = 0; position < input.size; position += 1) {
     const rank = rankOf(position % block)
     const lot = Math.floor(position / block)
-    const role: Role = input.clean === true ? "clean" : roleOf(rank)
+    const role: Role = input.clean === true ? "Clean" : roleOf(rank)
     // The role picks the kind of item so the mess is believable: bolts counted "each", bar bought in "lengths".
     const pool =
-      role === "each" || role === "pcs"
+      role === "Each" || role === "Pcs"
         ? A.filter(cycling, (family) => family.unit === "pcs")
-        : role === "length"
+        : role === "Length"
           ? A.filter(cycling, (family) => family.unit === "m")
-          : role === "kg"
+          : role === "Kg"
             ? A.filter(cycling, (family) => family.unit === "kg")
             : cycling
     const family = A.match(pool, {
@@ -589,7 +589,7 @@ export function makeRows(input: {
     let applied: ReadonlyArray<Fix> = []
     // Ranks pair up (21 with 22, 23 with 24, ...): the later row repeats the earlier row's SKU.
     const copy = (): void => {
-      const otherRank = role === "copyA" ? rank + 1 : rank - 1
+      const otherRank = role === "CopyA" ? rank + 1 : rank - 1
       const otherPosition = lot * block + ((otherRank * 51) % block)
       if (otherPosition >= input.size) return
       problem = Problem.makeOption({
@@ -600,18 +600,18 @@ export function makeRows(input: {
       })
     }
     Role.match(role, {
-      each: () => {
+      Each: () => {
         cells.unit = rank < 6 ? "ea" : "each"
         problem = Problem.makeOption({
           kind: "unit",
           answer: { kind: "Fix", column: O.some("unit"), fix: eachFix(cells.unit) }
         })
       },
-      length: () => {
+      Length: () => {
         cells.unit = "length"
         problem = Problem.makeOption({ kind: "unit", answer: { kind: "Fix", column: O.some("unit"), fix: lengthFix } })
       },
-      cost: () => {
+      Cost: () => {
         cells.cost = ""
         problem = Problem.makeOption({
           kind: "cost",
@@ -619,9 +619,9 @@ export function makeRows(input: {
           ask: O.some("Type a cost")
         })
       },
-      copyA: copy,
-      copyB: copy,
-      below: () => {
+      CopyA: copy,
+      CopyB: copy,
+      Below: () => {
         cells.onHand = `-${(position % 9) + 3}`
         problem = Problem.makeOption({
           kind: "below",
@@ -629,7 +629,7 @@ export function makeRows(input: {
           ask: O.some("Type the count")
         })
       },
-      name: () => {
+      Name: () => {
         cells.name = ""
         problem = Problem.makeOption({
           kind: "name",
@@ -650,15 +650,15 @@ export function makeRows(input: {
           }
         })
       },
-      kg: () => {
+      Kg: () => {
         cells.unit = rank < 47 ? "KG" : "Kgs"
         applied = [caseFix("kg")]
       },
-      pcs: () => {
+      Pcs: () => {
         cells.unit = rank < 56 ? "PCS" : "Pcs."
         applied = [caseFix("pcs")]
       },
-      clean: () => undefined
+      Clean: () => undefined
     })
     if (input.withoutUnit === true) {
       cells.unit = ""

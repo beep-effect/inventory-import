@@ -34,8 +34,8 @@ export declare namespace AppliedHowKind {
 }
 
 /**
- * How a value in force came there. `typed`: the person typed or picked it. `accepted`: the person took a fix.
- * `ruled`: a rule put its fix in force by itself. Branch with `AppliedHow.match`.
+ * How a value in force came there. `Typed`: the person typed or picked it. `Accepted`: the person took a fix.
+ * `Ruled`: a rule put its fix in force by itself. Branch with `AppliedHow.match`.
  */
 export const AppliedHow = AppliedHowKind.toTaggedUnion("kind")({
   Typed: {},

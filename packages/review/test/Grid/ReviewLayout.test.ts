@@ -171,7 +171,7 @@ describe("column sizing", () => {
 describe("undo and redo", () => {
   const ready = A.filter(rows, (row) => O.isNone(ReviewRow.problemOf(row)))
   const needing = A.filter(rows, (row) => O.isSome(ReviewRow.problemOf(row)))
-  const PickKind = LiteralKit(["leaveOut", "edit", "accept", "undo", "redo"])
+  const PickKind = LiteralKit(["LeaveOut", "Edit", "Accept", "Undo", "Redo"])
   class Pick extends S.Opaque<Pick, { readonly brand: unique symbol }>()(
     S.Struct({
       kind: PickKind,
@@ -187,11 +187,11 @@ describe("undo and redo", () => {
     assertTrue(O.isSome(subject), "expected a present test value")
     const column = subject.value
     return PickKind.match(pick.kind, {
-      leaveOut: (): Action => Action.cases.LeaveOut.make({ rowIds: [one.id] }),
-      edit: (): Action => Action.cases.Edit.make({ rowId: open.id, column, value: `v${pick.at}` }),
-      accept: (): Action => Action.cases.Accept.make({ rowIds: [open.id] }),
-      undo: (): Action => Action.cases.Undo.make({}),
-      redo: (): Action => Action.cases.Redo.make({})
+      LeaveOut: (): Action => Action.cases.LeaveOut.make({ rowIds: [one.id] }),
+      Edit: (): Action => Action.cases.Edit.make({ rowId: open.id, column, value: `v${pick.at}` }),
+      Accept: (): Action => Action.cases.Accept.make({ rowIds: [open.id] }),
+      Undo: (): Action => Action.cases.Undo.make({}),
+      Redo: (): Action => Action.cases.Redo.make({})
     })
   }
   const press = ({ state, action }: { readonly state: ReviewState; readonly action: Action }) =>

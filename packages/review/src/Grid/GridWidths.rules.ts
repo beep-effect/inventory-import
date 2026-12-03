@@ -40,7 +40,7 @@ const isEntryRow = Entry.guards.Row
 const isNeeds = RowView.guards.Needs
 const isOut = RowView.guards.Out
 
-/** The Status column's most: it is measured from the tags in view, like a `fit` column. */
+/** The Status column's most: it is measured from the tags in view, like a `Fit` column. */
 const statusMost = 200
 /** The actions column's least width; it grows to what the rows' answers need (`actionsFit`), up to the most. */
 const actionsLeast = 240
@@ -62,7 +62,7 @@ const arrowGap = 6 + 12 + 6
 const chipChrome = 12 + 2 + 4 + 12
 const sparkle = 4 + 12
 const whyButton = 6 + 44
-/** A `fit` column never grows past this for one value: past it the value is cut, and the row's detail shows it whole. */
+/** A `Fit` column never grows past this for one value: past it the value is cut, and the row's detail shows it whole. */
 const fitMost = 480
 // The first cell's own space: its gutter (36 px on a desk), the row number and its gap, and the cell's end padding.
 const firstChrome = 36 + 28 + 10 + 8
@@ -145,8 +145,8 @@ const longest: {
 })
 
 /**
- * What each column needs: a `fit` column as wide as its header and the widest value it shows in any loaded row,
- * a proposed change included ("empty", an arrow and the new value in a chip, and its "Why?"); a `fill` column its
+ * What each column needs: a `Fit` column as wide as its header and the widest value it shows in any loaded row,
+ * a proposed change included ("empty", an arrow and the new value in a chip, and its "Why?"); a `Fill` column its
  * least width. Measured on a canvas (`@/lib/text-width`), never on an element.
  */
 export const measureNeeds = (input: {

@@ -113,9 +113,9 @@ const Closure = S.Option(ClosedDate).pipe(
 
 /** The supplier as sent, with the closure date governed by its standing. */
 export const Supplier = S.Union([
-  S.Struct({ ...supplierDetails, standing: S.tag("active"), closedOn: NoClosure }),
-  S.Struct({ ...supplierDetails, standing: S.tag("inactive"), closedOn: NoClosure }),
-  S.Struct({ ...supplierDetails, standing: S.tag("closed"), closedOn: Closure })
+  S.Struct({ ...supplierDetails, standing: S.tag("Active"), closedOn: NoClosure }),
+  S.Struct({ ...supplierDetails, standing: S.tag("Inactive"), closedOn: NoClosure }),
+  S.Struct({ ...supplierDetails, standing: S.tag("Closed"), closedOn: Closure })
 ]).pipe(
   $I.annoteSchema("Supplier", { description: "A supplier and its standing as sent from the form" }),
   S.toTaggedUnion("standing")
@@ -148,11 +148,11 @@ export const SupplierForm = SupplierFields.pipe(
     SchemaTransformation.transform({
       decode: ({ active, closedOn, ...read }: SupplierFields): Supplier =>
         O.match(closedOn, {
-          onNone: () => (active ? Supplier.cases.active.make(read) : Supplier.cases.inactive.make(read)),
-          onSome: (date) => Supplier.cases.closed.make({ ...read, closedOn: Closure.make(O.some(date)) })
+          onNone: () => (active ? Supplier.cases.Active.make(read) : Supplier.cases.Inactive.make(read)),
+          onSome: (date) => Supplier.cases.Closed.make({ ...read, closedOn: Closure.make(O.some(date)) })
         }),
       encode: ({ standing, ...sent }: Supplier): SupplierFields =>
-        SupplierFields.make({ ...sent, active: standing === "active" })
+        SupplierFields.make({ ...sent, active: standing === "Active" })
     })
   ),
   $I.annoteSchema("SupplierForm", {
@@ -186,7 +186,7 @@ export declare namespace Supplier {
         readonly name: string
         readonly country: "US" | "CA"
         readonly leadDays: number
-        readonly standing: "active"
+        readonly standing: "Active"
         readonly closedOn: O.Option<DateTime.Utc>
       }
     | {
@@ -194,7 +194,7 @@ export declare namespace Supplier {
         readonly name: string
         readonly country: "US" | "CA"
         readonly leadDays: number
-        readonly standing: "inactive"
+        readonly standing: "Inactive"
         readonly closedOn: O.Option<DateTime.Utc>
       }
     | {
@@ -202,7 +202,7 @@ export declare namespace Supplier {
         readonly name: string
         readonly country: "US" | "CA"
         readonly leadDays: number
-        readonly standing: "closed"
+        readonly standing: "Closed"
         readonly closedOn: O.Option<DateTime.Utc>
       }
 }

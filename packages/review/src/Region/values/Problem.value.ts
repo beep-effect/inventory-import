@@ -30,7 +30,7 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
     tone: ProblemTone.pipe(
       S.annotateKey({
         description:
-          "This problem's own tone, when it differs from its kind's: a `blocker` is a value that must be typed " +
+          "This problem's own tone, when it differs from its kind's: a `Blocker` is a value that must be typed " +
           "before the row can be imported, so the row is counted under `words.cannot` and still offers its answers."
       }),
       S.OptionFromOptionalKey,

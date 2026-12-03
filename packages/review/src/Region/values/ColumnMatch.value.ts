@@ -58,7 +58,7 @@ class UnmatchedColumn extends S.Opaque<UnmatchedColumn, { readonly brand: unique
 ) {}
 
 /**
- * How a column of ours was found in the file. `unmatched` blocks the import until the person picks a source. Branch
+ * How a column of ours was found in the file. `Unmatched` blocks the import until the person picks a source. Branch
  * with `ColumnMatch.match`.
  */
 export const ColumnMatch = ColumnMatchState.mapMembers(() => Tuple.make(MatchedColumn, UnmatchedColumn)).pipe(

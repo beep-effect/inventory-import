@@ -376,20 +376,20 @@ export function recheckLine(input: { readonly cells: Readonly<Record<string, str
 
 /** Whether the person's decision settles a line's question, and how: the page counts from this, not the region. */
 const answerOf: {
-  (decision: O.Option<ReviewDecision>): (entry: Line) => "open" | "answered" | "out"
-  (entry: Line, decision: O.Option<ReviewDecision>): "open" | "answered" | "out"
-} = dual(2, (entry: Line, decision: O.Option<ReviewDecision>): "open" | "answered" | "out" =>
+  (decision: O.Option<ReviewDecision>): (entry: Line) => "Open" | "Answered" | "Out"
+  (entry: Line, decision: O.Option<ReviewDecision>): "Open" | "Answered" | "Out"
+} = dual(2, (entry: Line, decision: O.Option<ReviewDecision>): "Open" | "Answered" | "Out" =>
   O.match(entry.problem, {
-    onNone: () => "answered",
+    onNone: () => "Answered",
     onSome: (problem) =>
       O.match(decision, {
-        onNone: () => "open",
+        onNone: () => "Open",
         onSome: (decision) => {
-          if (decision.place.kind === "LeftOut") return "out"
+          if (decision.place.kind === "LeftOut") return "Out"
           const column = O.match(Problem.columnOf(problem), { onNone: () => "", onSome: identity })
-          if (A.contains(decision.accepted, column)) return "answered"
+          if (A.contains(decision.accepted, column)) return "Answered"
           return O.match(R.get(decision.edits, column), {
-            onNone: () => "open",
+            onNone: () => "Open",
             onSome: (typed) => {
               const cells = {
                 material: entry.material,
@@ -399,7 +399,7 @@ const answerOf: {
                 unit: entry.unit,
                 [column]: typed
               }
-              return O.match(recheckLine({ cells }), { onNone: () => "answered", onSome: () => "open" })
+              return O.match(recheckLine({ cells }), { onNone: () => "Answered", onSome: () => "Open" })
             }
           })
         }
@@ -453,8 +453,8 @@ export function reviewJobs(input: {
       entry,
       answer: answerOf(entry, R.get(input.decisions, `line-${entry.line}`))
     }))
-    const open = A.filter(answers, (item) => item.answer === "open")
-    const out = A.filter(answers, (item) => item.answer === "out").length
+    const open = A.filter(answers, (item) => item.answer === "Open")
+    const out = A.filter(answers, (item) => item.answer === "Out").length
     const importing = answers.length - out - open.length
     if (A.isReadonlyArrayNonEmpty(open)) {
       const what = A.map(open, ({ entry }, index) =>
@@ -494,7 +494,7 @@ export function reviewJobs(input: {
         waiting: open.length
       })
     }
-    const answered = A.filter(answers, (item) => O.isSome(item.entry.problem) && item.answer === "answered").length
+    const answered = A.filter(answers, (item) => O.isSome(item.entry.problem) && item.answer === "Answered").length
     const reason =
       answered === 0 && out === 0
         ? `All ${lines(job.lines.length)} match an item on your list, in the unit it is stocked in.`

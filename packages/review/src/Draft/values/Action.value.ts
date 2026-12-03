@@ -14,7 +14,7 @@ import { CellText } from "./CellText.value.ts"
 
 const $I = $ReviewId.create("ReviewDraft")
 
-/** Whether a fix taken out of force was one made for the person (`undo`) or a proposal they turned down (`reject`). */
+/** Whether a fix taken out of force was one made for the person (`Undo`) or a proposal they turned down (`Reject`). */
 export const RevertHow = LiteralKit(["Undo", "Reject"]).pipe(
   $I.annoteSchema("RevertHow", {
     description: "How a fix left force: undone after it was made, or rejected while it was proposed."
@@ -66,9 +66,9 @@ const except = S.Array(S.String).pipe(
 
 /**
  * One thing the person did, by `type`: an object written as it is (`{ type: "Keep", rowId }`). Branch with
- * `Action.match`. `chooseGroup` is the person's own value for every row of a group: it accepts where that is the
- * proposed value and types it elsewhere. `revert` takes one fix on one row out of force: a fix made for the person
- * undone, or a proposal rejected. `redo` puts the last step taken back in force again.
+ * `Action.match`. `ChooseGroup` is the person's own value for every row of a group: it accepts where that is the
+ * proposed value and types it elsewhere. `Revert` takes one fix on one row out of force: a fix made for the person
+ * undone, or a proposal rejected. `Redo` puts the last step taken back in force again.
  */
 export const Action = ActionType.toTaggedUnion("type")({
   Accept: { rowIds },
