@@ -26,9 +26,6 @@
     "./TableAssistant": "./src/TableAssistant.screen.tsx",
     "./Imports": "./src/Imports.atoms.ts",
     "./Upload": "./src/Upload.atoms.ts",
-    "./Spreadsheet": "./src/internal/spreadsheet/index.ts",
-    "./SpreadsheetCsv": "./src/internal/spreadsheet/csv.ts",
-    "./SpreadsheetXlsx": "./src/internal/spreadsheet/xlsx.ts",
     "./CsvCorpus": "./test/csvCorpus.ts",
     "./XlsxParityCases": "./test/xlsxParityCases.ts",
     "./Conversation": "./src/Conversation.state.ts",
@@ -95,6 +92,7 @@
     "modules": [
       "Items",
       "Notices",
+      "Reading",
       "Review",
       "Upload"
     ]

@@ -188,7 +188,7 @@ A route beside the HttpApi (a frame document, a stream):
 The reader exists; do not write another. A file the person chooses is read by setting the `startUpload` atom to it
 (`@inventory/catalog-web/Upload`, [the kit](kit.md) "Steps and upload"): a module worker runs the reader, so the page never freezes, and
 the screen shows its progress and Cancel. Inside the worker and in tests, `readSpreadsheet({ file, sheet?,
-onProgress? })` from `@inventory/catalog-web/Spreadsheet` returns an `Effect<SpreadsheetTable, FileProblem>` (shapes in
+onProgress? })` from `@inventory/catalog-web/Reading/Spreadsheet.rules` returns an `Effect<SpreadsheetTable, FileProblem>` (shapes in
 `packages/catalog/domain/src/Reading/Spreadsheet.rules.ts` and `packages/catalog/contract/src/Staging/values/FileProblem.value.ts`): `columns` (header as found, a
 unique `label`, the file's column `letter`), `rows` (each with `rowNumber` as Excel shows it, and one `Cell` per column:
 `type` text, number, date, boolean, empty or error, and `text` with nothing coerced), `headerRowNumber`, `format`

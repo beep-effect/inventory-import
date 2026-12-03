@@ -29,12 +29,14 @@ import { throwInTest } from "@beep/test-throw"
 
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { ReadMessage, isLast, throttleProgress } from "@inventory/catalog-web/Reading/Reader.rules"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
 
-import type { ReadRequest } from "../src/internal/protocol.ts"
-import { ReadMessage, ReaderCause, StagedRows, isLast } from "../src/internal/protocol.ts"
-import { ModuleNotLoaded, notLoaded } from "./support/promised.ts"
+import type { ReadRequest } from "../../src/Reading/values/ReadRequest.value.ts"
+import { ReaderCause } from "../../src/Reading/values/ReaderCause.value.ts"
+import { StagedRows } from "../../src/Reading/values/StagedRows.value.ts"
+import { ModuleNotLoaded, notLoaded } from "../support/promised.ts"
 
 // The worker's global scope: what it posts is what the page would receive, and each handler its module sets is kept.
 const scope = vi.hoisted(() => {
@@ -78,21 +80,20 @@ const readIn = Effect.fn("test.readIn")(function* (input: {
 }): Effect.fn.Return<ReadonlyArray<ReadMessage>, ModuleNotLoaded> {
   scope.posted.length = 0
   vi.resetModules()
-  if (CsvChunk.is.built(input.csv)) vi.doUnmock("../src/internal/spreadsheet/csv.ts")
-  // The CSV chunk as the worker meets it when it did not load or breaks: `read.ts` takes `readCsv` and `pieceChars`.
+  if (CsvChunk.is.built(input.csv)) vi.doUnmock("../../src/Reading/Csv.rules.ts")
+  // The CSV chunk as the worker meets it when it did not load or breaks: `SpreadsheetReader.rules.ts` takes `readCsv`.
   else if (CsvChunk.is.missing(input.csv))
     // Asking for the chunk rejects, as a failed fetch does.
-    vi.doMock("../src/internal/spreadsheet/csv.ts", () =>
+    vi.doMock("../../src/Reading/Csv.rules.ts", () =>
       throwInTest(new DOMException("Failed to fetch dynamically imported module", "NetworkError"))
     )
   else
-    vi.doMock("../src/internal/spreadsheet/csv.ts", () => ({
-      pieceChars: 256 * 1024,
+    vi.doMock("../../src/Reading/Csv.rules.ts", () => ({
       readCsv: () => Effect.die(new DOMException("The reader broke on a cell", "InvalidStateError"))
     }))
   yield* Effect.tryPromise({
-    try: () => import("../src/internal/reader.worker.ts"),
-    catch: notLoaded("../src/internal/reader.worker.ts")
+    try: () => import("../../src/Reading/Reader.main.ts"),
+    catch: notLoaded("../../src/Reading/Reader.main.ts")
   })
   const request: ReadRequest.Encoded = { file: input.file, sheet: null }
   const onmessage = A.last(scope.handlers).pipe(O.filter(P.isFunction))
@@ -128,6 +129,8 @@ describe("the reader worker", () => {
       assertTrue(ReadMessage.$is("Chunk")(chunkMessage), "expected a staged chunk")
       expect(ReadMessage.$is("Done")(done)).toBe(true)
       expect(said).toHaveLength(3)
+      // Its progress reaches the page too, posted by the same worker before the head.
+      expect(ReadMessage.$is("Progress")(scope.posted[0])).toBe(true)
       const head = yield* S.decodeEffect(StagedHead)(headMessage.head)
       const rows = yield* S.decodeEffect(StagedRows)(chunkMessage.rows)
       expect(head.fileName).toBe("items.csv")
@@ -215,21 +218,20 @@ describe("the reader worker", () => {
 
 it.effect(
   "posts progress immediately, every fifty milliseconds, and whenever the count is exact",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded> {
-    const { throttleProgress } = yield* Effect.tryPromise({
-      try: () => import("../src/internal/reader.worker.ts"),
-      catch: notLoaded("../src/internal/reader.worker.ts")
-    })
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const clock = yield* Clock.Clock
-    const report = throttleProgress(() => clock.monotonicTimeNanosUnsafe())
-    scope.posted.length = 0
+    const posted: Array<ReadMessage> = []
+    const report = throttleProgress({
+      sample: () => clock.monotonicTimeNanosUnsafe(),
+      post: (message) => posted.push(message)
+    })
     report({ rowsRead: 1, rowsAbout: 4, exact: false })
     yield* TestClock.adjust(Duration.millis(49))
     report({ rowsRead: 2, rowsAbout: 4, exact: false })
     yield* TestClock.adjust(Duration.millis(1))
     report({ rowsRead: 3, rowsAbout: 4, exact: false })
     report({ rowsRead: 4, rowsAbout: 4, exact: true })
-    expect(scope.posted).toEqual([
+    expect(posted).toEqual([
       ReadMessage.Progress({ rowsRead: 1, rowsAbout: 4, exact: false }),
       ReadMessage.Progress({ rowsRead: 3, rowsAbout: 4, exact: false }),
       ReadMessage.Progress({ rowsRead: 4, rowsAbout: 4, exact: true })

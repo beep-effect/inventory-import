@@ -1,6 +1,6 @@
 /**
  * CSV bytes -> a grid of text cells, with @beep/csv. The upload screen runs this inside its own module worker
- * (packages/catalog/web/src/Upload.atoms.ts). A CSV has no types, so every cell is text or empty; the app decides what "12" or
+ * (packages/catalog/web/src/Reading/Reader.main.ts). A CSV has no types, so every cell is text or empty; the app decides what "12" or
  * "03/04/2026" means. The reader's findings become the same Notes and problems the person saw before.
  *
  * @packageDocumentation
@@ -26,15 +26,12 @@ import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import { rowsAbout } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 
-import type { ReadProgress } from "./read.ts"
+import type { ReadProgress } from "./SpreadsheetReader.rules.ts"
 
 const textCell = (text: string): Cell =>
   Str.isEmpty(text)
     ? Cell.make({ type: "empty", text: "" }, { disableChecks: true })
     : Cell.make({ type: "text", text }, { disableChecks: true })
-
-/** Characters of text read at a time: about 3,000 rows of a usual item list, a few milliseconds each. */
-export const pieceChars = 256 * 1024
 
 /** Reads a CSV the person chose into a table. `bytes` are the whole file. */
 export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {

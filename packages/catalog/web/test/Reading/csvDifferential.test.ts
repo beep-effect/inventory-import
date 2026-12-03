@@ -14,13 +14,13 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { readCsv } from "@inventory/catalog-web/SpreadsheetCsv"
+import { readCsv } from "@inventory/catalog-web/Reading/Csv.rules"
 
-import { csvCorpus } from "./csvCorpus.ts"
-import { Json, asRecorded, readBytes, readText } from "./support/fixture.ts"
+import { csvCorpus } from "../csvCorpus.ts"
+import { Json, asRecorded, readBytes, readText } from "../support/fixture.ts"
 
 const pieces = [5, 37, 64, 255, 1000, 4096, 256 * 1024]
-const expectedUrl = (name: string) => new URL(`./fixtures/csv-expected/${name}.json`, import.meta.url)
+const expectedUrl = (name: string) => new URL(`../fixtures/csv-expected/${name}.json`, import.meta.url)
 
 describe("@beep/csv reads every CSV as the papaparse reader did", () => {
   for (const { name, bytes } of csvCorpus(readBytes)) {

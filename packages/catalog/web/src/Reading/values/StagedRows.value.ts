@@ -1,0 +1,17 @@
+/**
+ * One chunk of staged rows as it crosses from the reader worker to the page, in the wire's form: a cell's `shown` is
+ * an `Option`, which the copy between threads would not keep.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+
+/** The staged rows copied between the worker and the page. */
+export const StagedRows = S.Array(StagedRow).annotate({ description: "One chunk of staged rows on the reader wire" })
+export type StagedRows = typeof StagedRows.Type
+export declare namespace StagedRows {
+  export type Encoded = ReadonlyArray<StagedRow.Encoded>
+}

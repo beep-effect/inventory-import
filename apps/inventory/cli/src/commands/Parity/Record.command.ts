@@ -23,8 +23,8 @@ import * as Command from "effect/cli/Command"
 
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { csvCorpus } from "@inventory/catalog-web/CsvCorpus"
-import { readCsv } from "@inventory/catalog-web/SpreadsheetCsv"
-import { readXlsx } from "@inventory/catalog-web/SpreadsheetXlsx"
+import { readCsv } from "@inventory/catalog-web/Reading/Csv.rules"
+import { readXlsx } from "@inventory/catalog-web/Reading/Xlsx.rules"
 import { xlsxParityCases } from "@inventory/catalog-web/XlsxParityCases"
 
 import { CommandFailed } from "../../Cli.errors.ts"

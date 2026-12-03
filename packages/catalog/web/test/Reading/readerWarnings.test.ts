@@ -13,11 +13,11 @@ import * as O from "effect/Option"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { readerWarnings, stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
-import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+import { readSpreadsheet } from "@inventory/catalog-web/Reading/Spreadsheet.rules"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import type { FileMoved } from "@inventory/client/File.browser"
 
-import { built, workbookStart } from "./xlsxCorpus.ts"
+import { built, workbookStart } from "../xlsxCorpus.ts"
 
 const text = (ref: string) => (value: string) => `<c r="${ref}" t="inlineStr"><is><t>${value}</t></is></c>`
 const row: {

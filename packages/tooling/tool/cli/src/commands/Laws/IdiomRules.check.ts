@@ -80,7 +80,7 @@ export const nativeArraysSpec: ListedSpec = {
   offsets: nativeArrayCalls,
   exceptions: [
     {
-      file: "packages/catalog/web/src/internal/spreadsheet/read.ts",
+      file: "packages/catalog/web/src/Reading/SpreadsheetReader.rules.ts",
       places: 3,
       reason:
         "a Uint8Array of a file's bytes, which effect/Array does not cover; copying it into a list would slow every read (Benjamin, 2026-11-29)"

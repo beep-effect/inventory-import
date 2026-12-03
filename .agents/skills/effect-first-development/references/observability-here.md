@@ -90,7 +90,7 @@ program.pipe(Effect.tapCause(sayEnding), BunRuntime.runMain({ disableErrorReport
   its own message) and for an interrupt, a `RepoError`'s sentence alone, and `Cause.pretty` for anything else.
 - A Web Worker cannot hand the page a live `Error`: it posts the cause encoded with
   `S.toCodecJson(S.Cause(S.Defect({ includeStack: true }), S.Defect({ includeStack: true })))` (`ReaderCause` in
-  `packages/catalog/web/src/internal/protocol.ts`), and the page decodes it and logs it once. `worker.onerror` makes the
+  `packages/catalog/web/src/Reading/values/ReaderCause.value.ts`), and the page decodes it and logs it once. `worker.onerror` makes the
   same record from the event: its `error` when it is an `Error`, else its message and where.
 
 ## A stack between our own ends

@@ -15,8 +15,8 @@ import type { NoteKind } from "@inventory/catalog-domain/Reading/values/NoteKind
 import type { Row } from "@inventory/catalog-domain/Reading/values/Row.value"
 import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/WorkbookFormat.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
-import type { ReadSpreadsheetInput } from "@inventory/catalog-web/Spreadsheet"
-import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+import type { ReadSpreadsheetInput } from "@inventory/catalog-web/Reading/Spreadsheet.rules"
+import { readSpreadsheet } from "@inventory/catalog-web/Reading/Spreadsheet.rules"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import type { FileMoved } from "@inventory/client/File.browser"
 import { sayError } from "@inventory/client/SayError.rules"
@@ -24,9 +24,9 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 // Reads real files from test/fixtures/spreadsheet (generated outside the repo; invented fabrication-shop stock) and
 // public/samples through the same entry point the browser uses. Each case is listed in docs/patterns.md section 7.
-import { readBytes } from "./support/fixture.ts"
+import { readBytes } from "../support/fixture.ts"
 
-const bytesOf = (path: string): Uint8Array<ArrayBuffer> => readBytes(new URL(`./${path}`, import.meta.url))
+const bytesOf = (path: string): Uint8Array<ArrayBuffer> => readBytes(new URL(`../${path}`, import.meta.url))
 const fixture: {
   (as: string): (name: string) => File
   (name: string, as: string): File

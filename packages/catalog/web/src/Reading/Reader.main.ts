@@ -8,7 +8,6 @@
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
-import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as Match from "effect/Match"
@@ -28,15 +27,13 @@ import { FileMoved } from "@inventory/client/File.browser"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { stringify } from "@inventory/ui/Json.rules"
 
-import { ReadMessage, ReadRequest, ReaderCause, StagedRows } from "./protocol.ts"
-import type { ReadProgress } from "./spreadsheet/read.ts"
-import { readSpreadsheet } from "./spreadsheet/read.ts"
+import { ReadMessage, crashedSentence, throttleProgress } from "./Reader.rules.ts"
+import { readSpreadsheet } from "./SpreadsheetReader.rules.ts"
+import { ReadRequest } from "./values/ReadRequest.value.ts"
+import { ReaderCause } from "./values/ReaderCause.value.ts"
+import { StagedRows } from "./values/StagedRows.value.ts"
 
 const post = (message: ReadMessage) => self.postMessage(message)
-
-/** What the person reads when the reader itself failed: a sentence about the page, not a problem with the file. */
-const crashedSentence = (fileName: string) =>
-  `"${fileName}" could not be read. Try again, and reload the page if it keeps happening.`
 
 /**
  * The reader failed: its whole cause crosses to the page, every reason with its stack, where it is written to the log
@@ -57,18 +54,6 @@ const refuse = (problem: FileProblem) =>
       problem: { kind: problem.kind, fileName: problem.fileName, problem: problem.problem, todo: problem.todo }
     })
   )
-
-/** At most one progress message every 50 ms: the page redraws on each. */
-const progressWindow = Duration.toNanosUnsafe(Duration.millis(50))
-export const throttleProgress = (sample: () => bigint) => {
-  let last = O.none<bigint>()
-  return (progress: ReadProgress) => {
-    const now = sample()
-    if (!progress.exact && O.exists(last, (previous) => now - previous < progressWindow)) return
-    last = O.some(now)
-    post(ReadMessage.Progress(progress))
-  }
-}
 
 // Staging schemas have only named fields and array indexes. Report the schema path and issue, without input.
 const stagingIssue = SchemaIssue.makeFormatterStandardSchemaV1({
@@ -148,7 +133,11 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
  */
 const read = Effect.fnUntraced(function* ({ file, sheet }: ReadRequest): Effect.fn.Return<void> {
   const clock = yield* Clock.Clock
-  yield* readSpreadsheet({ file, sheet, onProgress: throttleProgress(() => clock.monotonicTimeNanosUnsafe()) }).pipe(
+  yield* readSpreadsheet({
+    file,
+    sheet,
+    onProgress: throttleProgress({ sample: () => clock.monotonicTimeNanosUnsafe(), post })
+  }).pipe(
     Effect.flatMap(staged),
     Effect.catchTags({
       FileProblem: (problem) => Effect.sync(() => refuse(problem)),

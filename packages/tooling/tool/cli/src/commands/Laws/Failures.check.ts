@@ -150,7 +150,7 @@ export const runsSpec: ListedSpec = {
   offsets: globalRuns,
   exceptions: [
     {
-      file: "packages/catalog/web/src/internal/reader.worker.ts",
+      file: "packages/catalog/web/src/Reading/Reader.main.ts",
       places: 1,
       reason:
         'the file reader\'s Web Worker entry: a worker has no page runtime to run on, and this is where its one Effect starts, as a main is (Benjamin, 2026-11-29, decision "run-law-one-exception")'

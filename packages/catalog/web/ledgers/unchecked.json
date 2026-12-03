@@ -16,9 +16,9 @@
   "packages/catalog/web/src/internal/draftPresses.ts": 2,
   "packages/catalog/web/src/internal/draftSaves.ts": 11,
   "packages/catalog/web/src/internal/draftSends.ts": 7,
-  "packages/catalog/web/src/internal/reader.worker.ts": 2,
-  "packages/catalog/web/src/internal/spreadsheet/csv.ts": 5,
-  "packages/catalog/web/src/internal/spreadsheet/read.ts": 1,
-  "packages/catalog/web/src/internal/spreadsheet/xlsx.ts": 3,
+  "packages/catalog/web/src/Reading/Reader.main.ts": 2,
+  "packages/catalog/web/src/Reading/Csv.rules.ts": 5,
+  "packages/catalog/web/src/Reading/SpreadsheetReader.rules.ts": 1,
+  "packages/catalog/web/src/Reading/Xlsx.rules.ts": 3,
   "packages/catalog/web/src/internal/storedWaiting.ts": 3
 }

@@ -16,14 +16,14 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { readXlsx } from "@inventory/catalog-web/SpreadsheetXlsx"
+import { readXlsx } from "@inventory/catalog-web/Reading/Xlsx.rules"
 
-import { Json, asRecorded, readBytes, readText } from "./support/fixture.ts"
-import { lyingExtent } from "./xlsxCorpus.ts"
-import { xlsxParityCases } from "./xlsxParityCases.ts"
+import { Json, asRecorded, readBytes, readText } from "../support/fixture.ts"
+import { lyingExtent } from "../xlsxCorpus.ts"
+import { xlsxParityCases } from "../xlsxParityCases.ts"
 
-const bytesOf = (name: string): Uint8Array => readBytes(new URL(`./fixtures/spreadsheet/${name}`, import.meta.url))
-const expectedUrl = (name: string) => new URL(`./fixtures/xlsx-expected/${name}.json`, import.meta.url)
+const bytesOf = (name: string): Uint8Array => readBytes(new URL(`../fixtures/spreadsheet/${name}`, import.meta.url))
+const expectedUrl = (name: string) => new URL(`../fixtures/xlsx-expected/${name}.json`, import.meta.url)
 
 const cases = xlsxParityCases(bytesOf)
 

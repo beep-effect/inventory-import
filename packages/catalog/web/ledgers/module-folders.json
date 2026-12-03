@@ -34,7 +34,6 @@
   "packages/catalog/web/src/Vendors.form.ts": 1,
   "packages/catalog/web/test/CatalogUnbound.test.ts": 1,
   "packages/catalog/web/test/CellFormsFocus.test.ts": 1,
-  "packages/catalog/web/test/ChunkCrossing.test.ts": 1,
   "packages/catalog/web/test/ConfirmDraft.test.ts": 1,
   "packages/catalog/web/test/Conversation.test.ts": 1,
   "packages/catalog/web/test/Dimensions.form.test.ts": 1,
@@ -57,7 +56,6 @@
   "packages/catalog/web/test/LeftOver.test.ts": 1,
   "packages/catalog/web/test/ModelColumnMatch.test.ts": 1,
   "packages/catalog/web/test/QueuedReviewAct.test.ts": 1,
-  "packages/catalog/web/test/ReaderWorker.test.ts": 1,
   "packages/catalog/web/test/RefusedStorage.test.ts": 1,
   "packages/catalog/web/test/RemoveImport.test.ts": 1,
   "packages/catalog/web/test/RemoveImportAddress.test.ts": 1,
@@ -83,13 +81,7 @@
   "packages/catalog/web/test/UploadOwner.test.ts": 1,
   "packages/catalog/web/test/UploadRetries.test.ts": 1,
   "packages/catalog/web/test/Vendors.form.test.ts": 1,
-  "packages/catalog/web/test/csvDifferential.test.ts": 1,
-  "packages/catalog/web/test/fixtureLoader.test.ts": 1,
-  "packages/catalog/web/test/readInPieces.test.ts": 1,
-  "packages/catalog/web/test/readSpreadsheet.test.ts": 1,
-  "packages/catalog/web/test/readerWarnings.test.ts": 1,
   "packages/catalog/web/test/reviewHonesty.test.ts": 1,
   "packages/catalog/web/test/reviewParity.test.ts": 1,
-  "packages/catalog/web/test/tableView.test.ts": 1,
-  "packages/catalog/web/test/xlsxParity.test.ts": 1
+  "packages/catalog/web/test/tableView.test.ts": 1
 }

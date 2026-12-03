@@ -39,11 +39,13 @@ import { throwInTest } from "@beep/test-throw"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
 import { importTable, openWorkbook } from "@inventory/catalog-web/Imports"
+import { ReadMessage } from "@inventory/catalog-web/Reading/Reader.rules"
 import { UploadEnd, cancelUpload, startUpload, uploadState } from "@inventory/catalog-web/Upload"
 import { UploadState } from "@inventory/catalog-web/UploadMachine"
 import { makeApi } from "@inventory/client/Call.runtime"
@@ -53,8 +55,9 @@ import { settledBeforeOwnSwitch } from "@inventory/client/Member.runtime"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { leavingApp } from "@inventory/ui/Route.data"
 
-import type { PlainHead } from "../src/internal/protocol.ts"
-import { ReadMessage, ReaderCause, StagedRows, WorkbookDetails } from "../src/internal/protocol.ts"
+import { ReaderCause } from "../src/Reading/values/ReaderCause.value.ts"
+import { StagedRows } from "../src/Reading/values/StagedRows.value.ts"
+import { WorkbookDetails } from "../src/Reading/values/WorkbookDetails.value.ts"
 import { catalogClientWith, catalogLayer, importId, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 
@@ -137,7 +140,7 @@ const head = {
   sheet: null,
   columns: [{ index: 0, letter: "A", label: "SKU" }],
   notes: []
-} satisfies PlainHead
+} satisfies StagedHead.Encoded
 
 /**
  * A page on which Dana has chosen a file: the server takes each step, or not until the test says. With `holdDelete`,
@@ -528,7 +531,7 @@ describe("an upload whose reader failed", () => {
       const t = yield* world
       const stopped = Object.assign(new Event("error"), {
         message: "Uncaught TypeError: a cell was not text",
-        filename: "reader.worker.js",
+        filename: "Reader.main.js",
         lineno: 42
       })
       const lines = yield* logged(
@@ -536,8 +539,14 @@ describe("an upload whose reader failed", () => {
       )
       const records = A.filter(lines, Str.includes("The file reader stopped"))
       expect(records.length).toBe(1)
-      expect(records[0]).toContain("a cell was not text (reader.worker.js:42)")
-      expect(UploadState.guards.Failed(t.state())).toBe(true)
+      expect(records[0]).toContain("a cell was not text (Reader.main.js:42)")
+      expect(t.state()).toEqual(
+        UploadState.cases.Failed.make({
+          fileName: "items.csv",
+          step: "read",
+          message: '"items.csv" could not be read. Reload the page and choose it again.'
+        })
+      )
     })
   )
 

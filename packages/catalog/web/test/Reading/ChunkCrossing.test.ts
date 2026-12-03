@@ -19,15 +19,12 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 
-import {
-  BrowserFile,
-  ReadRequest,
-  ReaderCause,
-  ReaderProgress,
-  ReaderWorkbook,
-  StagedRows,
-  WorkbookDetails
-} from "../src/internal/protocol.ts"
+import { BrowserFile } from "../../src/Reading/values/BrowserFile.value.ts"
+import { ReadRequest } from "../../src/Reading/values/ReadRequest.value.ts"
+import { ReaderCause } from "../../src/Reading/values/ReaderCause.value.ts"
+import { ReaderProgress } from "../../src/Reading/values/ReaderProgress.value.ts"
+import { StagedRows } from "../../src/Reading/values/StagedRows.value.ts"
+import { ReaderWorkbook, WorkbookDetails } from "../../src/Reading/values/WorkbookDetails.value.ts"
 
 // Row 2 of an Excel file whose date cell shows a formatted day, and row 3 of plain cells.
 const rows: ReadonlyArray<StagedRow> = [

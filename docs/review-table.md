@@ -51,7 +51,7 @@ month its own row of the region, labelled "3 · Feb").
 
 ## From the spreadsheet reader to the review
 
-`readSpreadsheet({ file })` (`packages/catalog/web/src/internal/spreadsheet`, pattern 7) returns a `SpreadsheetTable`: columns with the
+`readSpreadsheet({ file })` (`packages/catalog/web/src/Reading/Spreadsheet.rules.ts`, pattern 7) returns a `SpreadsheetTable`: columns with the
 header as found, rows with the row number the person sees in Excel, and notes. The review takes it from there:
 
 ```tsx
