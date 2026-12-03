@@ -74,10 +74,10 @@ import {
   isNode,
   nameOf,
   nodes,
-  objectPropertyNodeType,
   parsedAs,
   sourceOf,
-  specifierName
+  specifierName,
+  syntaxNodeTypes
 } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/atomBuildsCode")
@@ -274,7 +274,8 @@ const bare = (value: unknown): unknown =>
     : value
 
 /** An identifier's name, or "" for any other node. */
-const identifier = (value: unknown): string => (isNode(value) && value.type === "Identifier" ? nameOf(value) : "")
+const identifier = (value: unknown): string =>
+  isNode(value) && value.type === syntaxNodeTypes.Identifier ? nameOf(value) : ""
 
 /** A plain member `object.property`, as the two names, when it is one. */
 const memberOf = (value: unknown): O.Option<{ readonly object: string; readonly property: string }> => {
@@ -376,7 +377,7 @@ const defaultsIn = (binding: Node): ReadonlyArray<Node> => {
       ]
     case "ObjectPattern":
       return A.flatMap(nodes(binding["properties"]), (property) =>
-        property.type === objectPropertyNodeType
+        property.type === syntaxNodeTypes.Property
           ? [
               ...(property["computed"] === true ? A.getSomes([child(property, "key")]) : []),
               ...O.match(child(property, "value"), { onNone: () => [], onSome: defaultsIn })
@@ -402,7 +403,7 @@ const readChildren = (node: Node): ReadonlyArray<Node> => {
       part === node["object"] && O.isSome(memberOf(part)) ? A.getSomes([child(part, "object")]) : [part]
     )
   }
-  if (A.contains([objectPropertyNodeType, "MethodDefinition", "PropertyDefinition", "AccessorProperty"], node.type)) {
+  if (A.contains([syntaxNodeTypes, "MethodDefinition", "PropertyDefinition", "AccessorProperty"], node.type)) {
     return A.getSomes([
       node["computed"] === true ? child(node, "key") : O.none(),
       child(node, "value"),

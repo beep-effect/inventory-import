@@ -2,7 +2,7 @@
   "table": {
     "fileName": "quoted.csv",
     "kind": "Csv",
-    "format": { "_tag": "csv", "delimiter": ",", "encoding": "utf-8" },
+    "format": { "_tag": "Csv", "delimiter": ",", "encoding": "utf-8" },
     "headerRowNumber": 1,
     "columns": [
       { "index": 0, "letter": "A", "header": "SKU", "label": "SKU" },
@@ -15,41 +15,41 @@
       {
         "rowNumber": 2,
         "cells": [
-          { "type": "text", "text": "AI-40-4" },
-          { "type": "text", "text": "Angle iron 40 x 40 x 4, galvanised" },
-          { "type": "text", "text": "m" },
-          { "type": "text", "text": "24" },
-          { "type": "text", "text": "Cut to 6 m" }
+          { "type": "Text", "text": "AI-40-4" },
+          { "type": "Text", "text": "Angle iron 40 x 40 x 4, galvanised" },
+          { "type": "Text", "text": "m" },
+          { "type": "Text", "text": "24" },
+          { "type": "Text", "text": "Cut to 6 m" }
         ]
       },
       {
         "rowNumber": 3,
         "cells": [
-          { "type": "text", "text": "PL-6" },
-          { "type": "text", "text": "Plate 6 mm \"mild steel\"" },
-          { "type": "text", "text": "Sheet" },
-          { "type": "text", "text": "8" },
-          { "type": "empty", "text": "" }
+          { "type": "Text", "text": "PL-6" },
+          { "type": "Text", "text": "Plate 6 mm \"mild steel\"" },
+          { "type": "Text", "text": "Sheet" },
+          { "type": "Text", "text": "8" },
+          { "type": "Empty", "text": "" }
         ]
       },
       {
         "rowNumber": 4,
         "cells": [
-          { "type": "text", "text": "WW-09" },
-          { "type": "text", "text": "Welding wire ER70S-6 0.9 mm" },
-          { "type": "text", "text": "Spool" },
-          { "type": "text", "text": "5" },
-          { "type": "text", "text": "Two lines:\r\nkeep dry" }
+          { "type": "Text", "text": "WW-09" },
+          { "type": "Text", "text": "Welding wire ER70S-6 0.9 mm" },
+          { "type": "Text", "text": "Spool" },
+          { "type": "Text", "text": "5" },
+          { "type": "Text", "text": "Two lines:\r\nkeep dry" }
         ]
       },
       {
         "rowNumber": 5,
         "cells": [
-          { "type": "text", "text": "CD-125" },
-          { "type": "text", "text": "Cutting disc 125 mm" },
-          { "type": "text", "text": "Each" },
-          { "type": "text", "text": "50" },
-          { "type": "empty", "text": "" }
+          { "type": "Text", "text": "CD-125" },
+          { "type": "Text", "text": "Cutting disc 125 mm" },
+          { "type": "Text", "text": "Each" },
+          { "type": "Text", "text": "50" },
+          { "type": "Empty", "text": "" }
         ]
       }
     ],

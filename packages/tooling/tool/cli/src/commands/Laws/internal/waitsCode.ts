@@ -45,7 +45,7 @@ import { bare, isTest } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, parsedAs } from "./tryCode.ts"
+import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/waitsCode")
 
@@ -88,7 +88,9 @@ export type WaitsRead = LawRead<WaitAt>
 const globalObjects: ReadonlyArray<string> = ["globalThis", "window", "self"]
 
 const nameOf = (node: unknown): O.Option<string> =>
-  isNode(node) && (node.type === "Identifier" || node.type === "IdentifierName") && P.isString(node["name"])
+  isNode(node) &&
+  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
+  P.isString(node["name"])
     ? O.some(node["name"])
     : O.none()
 
@@ -96,7 +98,7 @@ const nameOf = (node: unknown): O.Option<string> =>
 const propertyOf = (member: Node): O.Option<string> => {
   const property = member["property"]
   if (member["computed"] !== true) return nameOf(property)
-  return isNode(property) && property.type === "Literal" && P.isString(property["value"])
+  return isNode(property) && property.type === syntaxNodeTypes.Literal && P.isString(property["value"])
     ? O.some(property["value"])
     : O.none()
 }

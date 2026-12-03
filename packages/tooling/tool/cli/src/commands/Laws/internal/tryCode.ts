@@ -74,10 +74,11 @@ export const sourceOf = (statement: Node): string =>
 export const specifierName = (node: O.Option<Node>): string =>
   O.match(node, {
     onNone: () => "",
-    onSome: (named) => (named.type === "Literal" ? O.getOrElse(stringValueOf(named), () => "") : nameOf(named))
+    onSome: (named) =>
+      named.type === syntaxNodeTypes.Literal ? O.getOrElse(stringValueOf(named), () => "") : nameOf(named)
   })
-/** ESTree’s object-property node type, also used by oxc-parser. */
-export const objectPropertyNodeType = "Property"
+/** ESTree node types shared by the parser readers. */
+export const syntaxNodeTypes = { Identifier: "Identifier", Literal: "Literal", Property: "Property" } as const
 
 /** Whether a node is of one of these types. */
 export const typeIs: {

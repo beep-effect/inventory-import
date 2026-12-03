@@ -42,7 +42,7 @@ import { LawRead, Unread, unreadable } from "./budget.ts"
 import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, objectPropertyNodeType, parsedAs } from "./tryCode.ts"
+import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/wordsCode")
 
@@ -133,7 +133,7 @@ const holdsConstants = (value: unknown): boolean => {
   if (isFunctionValue(node)) return false
   if (node.type === "ObjectExpression")
     return A.every(nodes(node["properties"]), (property) =>
-      property.type === objectPropertyNodeType
+      property.type === syntaxNodeTypes.Property
         ? property["method"] !== true && property["kind"] === "init" && holdsConstants(property["value"])
         : holdsConstants(property["argument"])
     )
@@ -169,7 +169,7 @@ const isTable = (input: { readonly value: unknown; readonly namespaces: Readonly
     callee.type === "MemberExpression" &&
     propertyName(callee) === "make" &&
     O.exists(O.liftPredicate(bare(callee["object"]), isNode), (made) => {
-      const name = made.type === "Identifier" ? nameOf(made) : ""
+      const name = made.type === syntaxNodeTypes.Identifier ? nameOf(made) : ""
       return Str.isNonEmpty(name) && !A.contains(input.namespaces, name)
     }) &&
     A.length(args) === 1 &&
@@ -183,9 +183,8 @@ const isTable = (input: { readonly value: unknown; readonly namespaces: Readonly
 /** The names a destructuring binds, each with where its name starts. */
 const boundIn = (pattern: unknown): ReadonlyArray<{ readonly name: string; readonly start: number }> => {
   if (!isNode(pattern)) return []
+  if (pattern.type === syntaxNodeTypes.Identifier) return [{ name: nameOf(pattern), start: pattern.start }]
   switch (pattern.type) {
-    case "Identifier":
-      return [{ name: nameOf(pattern), start: pattern.start }]
     case "ObjectPattern":
       return A.flatMap(nodes(pattern["properties"]), (property) =>
         property.type === "RestElement" ? boundIn(property["argument"]) : boundIn(property["value"])
@@ -259,7 +258,7 @@ const placesOf =
       const id = child(declarator, "id")
       if (O.isNone(id)) return []
       const init = declarator["init"]
-      if (id.value.type === "Identifier")
+      if (id.value.type === syntaxNodeTypes.Identifier)
         return placed({
           name: nameOf(id.value),
           start: id.value.start,

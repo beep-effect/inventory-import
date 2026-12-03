@@ -32,7 +32,7 @@ import {
   shapeOf
 } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, objectPropertyNodeType, typeIs } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 
 /** The string under one key. */
 const text: {
@@ -77,13 +77,13 @@ const boundNames = (program: Node): ReadonlyArray<string> => {
           return A.flatMap(nodes(found["declarations"]), (declarator) =>
             O.match(child(declarator, "id"), {
               onNone: () => A.empty<string>(),
-              onSome: (id) => (id.type === "Identifier" ? [nameOf(id)] : [])
+              onSome: (id) => (id.type === syntaxNodeTypes.Identifier ? [nameOf(id)] : [])
             })
           )
         }
         return O.match(child(found, "id"), {
           onNone: () => A.empty<string>(),
-          onSome: (id) => (id.type === "Identifier" ? [nameOf(id)] : [])
+          onSome: (id) => (id.type === syntaxNodeTypes.Identifier ? [nameOf(id)] : [])
         })
       }
     })
@@ -152,7 +152,7 @@ export const judgeCode =
     let dynamic: ReadonlyArray<Hit> = []
     walk(program, O.none(), (node) => {
       if (node.type !== "ImportExpression") return
-      const literal = O.filter(child(node, "source"), (inner) => inner.type === "Literal")
+      const literal = O.filter(child(node, "source"), (inner) => inner.type === syntaxNodeTypes.Literal)
       const from = O.flatMap(literal, (inner) => text(inner, "value"))
       if (
         O.isSome(from) &&
@@ -406,7 +406,7 @@ export const repairCode =
       const next = renames[name] ?? name
       const shorthand = O.exists(
         parent,
-        (above) => above.type === objectPropertyNodeType && above["shorthand"] === true
+        (above) => above.type === syntaxNodeTypes.Property && above["shorthand"] === true
       )
       return [{ start: node.start, end: node.end, replacement: shorthand ? `${name}: ${next}` : next }]
     })

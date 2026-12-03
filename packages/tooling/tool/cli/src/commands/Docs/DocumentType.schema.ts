@@ -171,38 +171,39 @@ export const linkFields = [
   {
     name: "from",
     schema: DocumentPath,
-    kind: "opened-from",
+    kind: "OpenedFrom",
     targets: ["Goal", "Exploration"],
-    inverse: "goals",
+    inverse: "Goals",
     property: O.some("prov:wasDerivedFrom")
   },
   {
     name: "goals",
     schema: WordList,
-    kind: "goals",
+    kind: "Goals",
     targets: ["Goal"],
-    inverse: "opened-from",
+    inverse: "OpenedFrom",
     property: O.none<string>()
   },
   {
     name: "supersedes",
     schema: TextOrList,
-    kind: "supersedes",
+    kind: "Supersedes",
     targets: ["Decision"],
-    inverse: "superseded_by",
+    inverse: "SupersededBy",
     property: O.some("dcterms:replaces")
   },
   {
     name: "superseded_by",
     schema: TextOrList,
-    kind: "superseded_by",
+    kind: "SupersededBy",
     targets: ["Decision"],
-    inverse: "supersedes",
+    inverse: "Supersedes",
     property: O.none<string>()
   }
 ] as const
 
 /** The frontmatter fields the graph reads. */
+// literal-case: the Markdown frontmatter field names.
 export const LinkField = LiteralKit(A.map(linkFields, (field) => field.name)).pipe(
   $I.annoteSchema("LinkField", { description: "A declared document link field" })
 )

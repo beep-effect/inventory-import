@@ -21,7 +21,7 @@ the orchestrator merges the lanes of a wave into the branch before the next wave
 | 4 | Law `literal-case:check` with its tests and its mark, off `bun run check` until step 8 | agent | done |
 | 5 | Wave A: foundation; ui-system and review; the CLI's laws; the rest of the CLI | agent | done |
 | 6 | Wave B: the stored and sent words (catalog contract, access, usage, kernel, drivers), with the D1 migration and the old words still read from Durable Object and browser storage; ontology, infra, client, `apps/model` | agent | doing |
-| 7 | Wave C: catalog domain, catalog web; wave D: catalog host, `apps/inventory` | agent | todo |
+| 7 | Wave C: catalog domain, catalog web; wave D: catalog host, `apps/inventory` | agent | doing |
 | 8 | Law on in `bun run check` with no ledger; SF-6's example and the laws' advice in the new words; `bun run check` | agent | todo |
 | 9 | Seen on screen: sign in and sign up; the messy sample through review to the result; Items | agent | todo |
 | 10 | The trait against TR-5's pass bar, or the reason it was not run | agent | done |
@@ -67,3 +67,12 @@ inconclusives. Reading each declaration confirmed all eight findings. The old me
 ShownForm, `sign-in-as` in AuthStep, `ready` in ReviewOutcome, `idle` in ConfirmPhase, `fit` in ColumnSize,
 `rail` in ListMode, `read` in ActivityStep and `wide` in Layout. The runs agreed on 8 of 8 chunks. This meets
 TR-5’s bars for known breaches, wrong findings and repeatability on this sample.
+
+## Stored-value checks
+
+Migration 0016 ran on an empty local D1 and on one holding the old vocabulary through migration 0015. The
+populated case checked the rows and their relationships, foreign keys, full-text search and a second migration
+run. Drizzle's read-only check compared the 559 entries in the new snapshot with the declarations and the
+migrated database. In the app's workerd tests, all 23 cases across Imports, ConfirmPlanStore, ImportBatchStore
+and Tenancy passed, including the messy sample and its import history. The in-memory store also accepts the
+existing category filter values used in bookmarks.

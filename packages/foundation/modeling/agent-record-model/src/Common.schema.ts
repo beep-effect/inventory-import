@@ -51,15 +51,27 @@ export declare namespace Harness {
   export type Encoded = Harness
 }
 
+/** The names printed in notices and used in their storage keys. */
+export const harnessNames = {
+  ClaudeCode: "claude-code",
+  Codex: "codex",
+  Grok: "grok",
+  T3Code: "t3-code",
+  Junie: "junie",
+  Cursor: "cursor",
+  Antigravity: "antigravity",
+  OpenCode: "opencode"
+} as const satisfies Record<Harness, string>
+
 const earlierHarnessWords = [
-  "claude-code",
-  "codex",
-  "grok",
-  "t3-code",
-  "junie",
-  "cursor",
-  "antigravity",
-  "opencode"
+  harnessNames.ClaudeCode,
+  harnessNames.Codex,
+  harnessNames.Grok,
+  harnessNames.T3Code,
+  harnessNames.Junie,
+  harnessNames.Cursor,
+  harnessNames.Antigravity,
+  harnessNames.OpenCode
 ] as const
 // literal-case: harness values recorded in immutable manifests and receipts before the rename
 const EarlierHarness = S.Literals(earlierHarnessWords).transform([
@@ -78,9 +90,6 @@ export type StoredHarness = typeof StoredHarness.Type
 export declare namespace StoredHarness {
   export type Encoded = Harness | (typeof earlierHarnessWords)[number]
 }
-
-/** The harness name in existing notice keys and emails. */
-export const harnessWord = S.encodeSync(EarlierHarness)
 
 /**
  * A repository as `owner/name` on its forge, the field that scopes every record: a machine sends only the sessions
