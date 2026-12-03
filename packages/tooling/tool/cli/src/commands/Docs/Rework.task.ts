@@ -110,7 +110,11 @@ const rewrites = Effect.fn("rework.rewrites")(function* (input: {
   return { counts, binary }
 })
 
-/** Return positive rework rows and distinguish a complete negative observation from an open window. */
+/**
+ * Return positive rework rows and distinguish a complete negative observation from an open window.
+ *
+ * @category programs
+ */
 export const docsRework = Effect.fn("docs.rework")(function* (input: {
   readonly repository: string
   readonly enrollment: string

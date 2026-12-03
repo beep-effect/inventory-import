@@ -1,0 +1,8 @@
+{
+  "packages/usage/domain/src/Allowance/Allowance.aggregate.ts#@since": 1,
+  "packages/usage/domain/src/Allowance/Allowance.rejection.ts#@since": 1,
+  "packages/usage/domain/src/Allowance/Allowance.state.ts#@since": 10,
+  "packages/usage/domain/src/Allowance/Allowance.transition.ts#@since": 7,
+  "packages/usage/domain/src/Allowance/commands/TakeCall.command.ts#@since": 4,
+  "packages/usage/domain/src/Allowance/events/CallTaken.event.ts#@since": 2
+}

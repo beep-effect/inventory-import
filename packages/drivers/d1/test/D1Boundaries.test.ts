@@ -35,7 +35,7 @@ import { D1BatchMismatch, D1Error } from "@beep/d1/D1Error"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import { throwInTest } from "@beep/test-throw"
 
-import { $D1Id } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 
 vi.mock("wrangler", { spy: true })
 vi.mock("@effect/platform-node/NodeFileSystem", () => ({
@@ -58,12 +58,10 @@ const nodeFileSystemLayer = vi.fn(() => originalFileSystem)
 
 const fixtures = new URL("./fixtures/", import.meta.url)
 const migrations = new URL("note migrations", fixtures)
-const $I = $D1Id.create("D1Boundaries")
-
-class PendingFailure extends S.TaggedError<PendingFailure, { readonly brand: unique symbol }>($I`PendingFailure`)(
+class PendingFailure extends S.TaggedError<PendingFailure, { readonly brand: unique symbol }>($I.id("PendingFailure"))(
   "PendingFailure",
   {},
-  $I.annoteError<PendingFailure>("PendingFailure", { description: "A failure from a caller's pending query" })
+  { description: "A failure from a caller's pending query" }
 ) {}
 
 it.prop("PendingFailure generates only valid values", [Arbitrary.schema(PendingFailure)], ([failure]) => {
@@ -74,7 +72,7 @@ interface ResultLabelShape {
   readonly label: string
 }
 
-class ResultLabel extends Context.Service<ResultLabel, ResultLabelShape>()($I`ResultLabel`) {}
+class ResultLabel extends Context.Service<ResultLabel, ResultLabelShape>()($I.id("ResultLabel")) {}
 
 const prepared: D1PreparedStatement = {
   bind: vi.fn(),
@@ -138,7 +136,7 @@ layer(D1.layer({ db: preflightBinding }))((it) => {
           decode: SchemaGetter.transformEffect((value) => Effect.map(ResultLabel, ({ label }) => `${label}: ${value}`)),
           encode: SchemaGetter.passthrough()
         }),
-        $I.annoteSchema("LabeledResult", { description: "A row value labeled by the decoding service" })
+        $I.annotate("LabeledResult", { description: "A row value labeled by the decoding service" })
       )
       const result = S.Array(
         labeled.pipe(S.annotateKey({ description: "One SQL result value prefixed with the captured label" }))

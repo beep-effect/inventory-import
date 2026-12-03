@@ -151,6 +151,7 @@ const cases: ReadonlyArray<Case> = [
     shellFiles: {},
     siblingKeys: {
       bin: "the `beep` command",
+      "scripts.doc-workspace-inputs": "the CLI computes the shared documentation fingerprint once for all packages",
       "scripts.test:slow": "comes with the first slow test"
     }
   },

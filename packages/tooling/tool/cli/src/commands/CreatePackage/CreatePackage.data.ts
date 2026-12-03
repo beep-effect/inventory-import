@@ -19,6 +19,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { docPackageScripts } from "../../Turbo.schema.ts"
 import { examplesWriteScript } from "../Docs/Examples.task.ts"
 import { encodedWriteTask } from "../Laws/Encoded.check.ts"
 import {
@@ -114,6 +115,7 @@ export const manifestOf = (input: {
     exports: { "./package.json": "./package.json" },
     scripts: {
       check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+      ...docPackageScripts,
       [encodedWriteTask[0]]: encodedWriteTask[1],
       "examples:write": examplesWriteScript,
       lint,

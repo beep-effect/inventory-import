@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./internal/*": null,
     "./*.screen": "./src/*.screen.tsx",
     "./*.component": "./src/*.component.tsx",
     "./*.atoms": "./src/*.atoms.ts",
@@ -18,6 +19,13 @@
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json",
+    "doc-blocks:check": "beep-cli laws doc-blocks --local",
+    "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
+    "doc-layout:check": "beep-cli laws doc-layout --local",
+    "doc-links:check": "beep-cli laws doc-links --local",
+    "doc-overloads:check": "beep-cli laws doc-overloads --local",
+    "doc-tags:check": "beep-cli laws doc-tags --local",
+    "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
     "encoded:write": "beep-cli laws encoded --write --package .",
     "examples:write": "beep-cli docs examples --write --package .",
     "lint": "oxlint --quiet src test; lint=$?; oxlint --disable-nested-config --deny-warnings -c ../../../.oxlintrc.shadcn.jsonc src && exit $lint",

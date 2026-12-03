@@ -24,6 +24,11 @@ import { UnitKinds, UnitSnapshot } from "./Units.schema.ts"
 const problem = (message: string) => RepoError.make({ path: "units", message })
 
 type Selection = { readonly enrollment: string; readonly repository: string; readonly merge: O.Option<string> }
+/**
+ * The pinned first-parent chain and enrolled clone used by the unit and rework readers.
+ *
+ * @category models
+ */
 export type EnrolledHistory = {
   readonly git: (...args: ReadonlyArray<string>) => Effect.Effect<string, RepoError>
   readonly main: string
@@ -33,7 +38,11 @@ export type EnrolledHistory = {
   readonly repository: UnitOfWork["repository"]
 }
 
-/** Pin a full enrolled repository's first-parent history before reading any outcomes. */
+/**
+ * Pin a full enrolled repository's first-parent history before reading any outcomes.
+ *
+ * @category programs
+ */
 export const enrolledHistory = Effect.fn("units.history")(function* (
   input: Selection
 ): Effect.fn.Return<EnrolledHistory, RepoError | S.SchemaError, Repo> {
@@ -71,7 +80,11 @@ export const enrolledHistory = Effect.fn("units.history")(function* (
   return { git, main, merge, history, offset: offset.value, repository: enrolled.value.repository }
 })
 
-/** Read the graph units at one commit in a pinned history. */
+/**
+ * Read the graph units at one commit in a pinned history.
+ *
+ * @category programs
+ */
 export const unitsAt = Effect.fn("units.at")(function* (
   input: EnrolledHistory
 ): Effect.fn.Return<UnitSnapshot, RepoError | S.SchemaError> {
@@ -122,6 +135,10 @@ export const unitsAt = Effect.fn("units.at")(function* (
   })
 })
 
-/** Emit the unit snapshot JSON for the selected first-parent commit. */
+/**
+ * Emit the unit snapshot JSON for the selected first-parent commit.
+ *
+ * @category programs
+ */
 export const docsUnits = (input: Selection) =>
   enrolledHistory(input).pipe(Effect.flatMap(unitsAt), Effect.flatMap(S.encodeEffect(S.fromJsonString(UnitSnapshot))))

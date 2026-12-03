@@ -12,6 +12,7 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 
 import { Sha256 } from "./Common.schema.ts"
+import { eraseGroup } from "./EraseApi.ts"
 import { Enrollment } from "./Evidence.schema.ts"
 import { EvidenceFile, RunName, WriterToken } from "./Ingest.schema.ts"
 import { rebuildGroup } from "./RebuildApi.ts"
@@ -35,5 +36,6 @@ export class IngestApi extends HttpApi.make("agentRecord").add(
     }),
     HttpApiEndpoint.delete("denyErase", "/runs/:run", { ...location, error: [...errors, HttpApiError.Forbidden] })
   ),
-  rebuildGroup
+  rebuildGroup,
+  eraseGroup
 ) {}

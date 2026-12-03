@@ -8,7 +8,11 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-/** Columns one and three of line-porcelain identify the blamed commit and the line in the requested file. */
+/**
+ * Columns one and three of line-porcelain identify the blamed commit and the line in the requested file.
+ *
+ * @category converting
+ */
 export const blameLines = (output: string): ReadonlyArray<{ readonly commit: string; readonly line: number }> =>
   A.flatMap(Str.split(output, "\n"), (line) => {
     const match = /^([0-9a-f]{40}) [0-9]+ ([0-9]+)(?: [0-9]+)?$/.exec(line)
@@ -27,7 +31,11 @@ const step = (units: ReadonlyArray<string>) => {
   return steps.length === 1 ? A.head(steps) : O.none()
 }
 
-/** Exclude only an unambiguous numbered progression in the same goal. */
+/**
+ * Exclude only an unambiguous numbered progression in the same goal.
+ *
+ * @category predicates
+ */
 export const laterGoalStep = (input: {
   readonly original: ReadonlyArray<string>
   readonly rewrite: ReadonlyArray<string>
