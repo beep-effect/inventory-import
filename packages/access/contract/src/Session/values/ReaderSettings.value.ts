@@ -18,9 +18,7 @@ import { Shipped, readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
 import { canonicalTimeZone } from "@beep/locale/ReaderRequest"
 
-import { $AccessContractId } from "../../internal/identity.ts"
-
-const $I = $AccessContractId.create("Session/ReaderSettings")
+import { $I } from "../../internal/identity.ts"
 
 /** The spelling of a named time zone. Some Intl implementations accept numeric offsets too. */
 export const ZoneName = S.String.check(S.isMaxLength(64))
@@ -35,7 +33,7 @@ export const ZoneName = S.String.check(S.isMaxLength(64))
       ),
       encode: SchemaGetter.passthrough()
     }),
-    $I.annoteSchema("ZoneName", { description: "A named time zone resolved from its bounded IANA spelling" })
+    $I.annotate("ZoneName", { description: "A named time zone resolved from its bounded IANA spelling" })
   )
 export type ZoneName = typeof ZoneName.Type
 export declare namespace ZoneName {
@@ -53,7 +51,7 @@ class ResolvedDefaults extends S.Opaque<ResolvedDefaults, { readonly brand: uniq
       S.withConstructorDefault(Effect.succeed(DateTime.zoneMakeNamedUnsafe("UTC")))
     )
   }).pipe(
-    $I.annoteSchema("ResolvedDefaults", {
+    $I.annotate("ResolvedDefaults", {
       description: "The language and zone with English and UTC as their final defaults"
     })
   )
@@ -74,7 +72,7 @@ export class ReaderSettings extends S.Opaque<ReaderSettings, { readonly brand: u
       S.OptionFromNullOr
     ),
     timeZone: ZoneName.pipe(S.annotateKey({ description: "The person's saved time zone" }), S.OptionFromNullOr)
-  }).pipe($I.annoteSchema("ReaderSettings", { description: "The stored settings used to resolve a reader" }))
+  }).pipe($I.annotate("ReaderSettings", { description: "The stored settings used to resolve a reader" }))
 ) {
   /** The request language and zone in precedence order. */
   static resolve(input: {
@@ -113,9 +111,7 @@ class LanguageRange extends S.Opaque<LanguageRange, { readonly brand: unique sym
       S.annotateKey({ description: "The range preference weight" }),
       S.withDecodingDefaultKey(Effect.succeed("1"))
     )
-  }).pipe(
-    $I.annoteSchema("LanguageRange", { description: "A normalized Accept-Language range and its preference weight" })
-  )
+  }).pipe($I.annotate("LanguageRange", { description: "A normalized Accept-Language range and its preference weight" }))
 ) {}
 declare namespace LanguageRange {
   export interface Encoded {

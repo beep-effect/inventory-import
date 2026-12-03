@@ -9,12 +9,10 @@ import * as S from "effect/Schema"
 
 import { Role } from "@inventory/kernel/Role"
 
-import { $AccessContractId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { AddPersonProblem } from "./values/AddPersonProblem.value.ts"
 import { EmailToFind, emailDescription } from "./values/EmailToFind.value.ts"
 import { Person } from "./values/Person.value.ts"
-
-const $I = $AccessContractId.create("People/People")
 
 /**
  * Add the person who signed up with this email, with this role.
@@ -32,7 +30,7 @@ export class AddPerson extends S.Opaque<AddPerson, { readonly brand: unique symb
         messageMissingKey: "Choose a role: viewer, editor or admin."
       })
     )
-  }).pipe($I.annoteSchema("AddPerson", { description: "Add the person who signed up with this email, with this role" }))
+  }).pipe($I.annotate("AddPerson", { description: "Add the person who signed up with this email, with this role" }))
 ) {}
 /** The encoded value of `AddPerson`, written out. */
 export declare namespace AddPerson {
@@ -55,7 +53,7 @@ export class ChangeRole extends S.Opaque<ChangeRole, { readonly brand: unique sy
         messageMissingKey: "Choose a role: viewer, editor or admin."
       })
     )
-  }).pipe($I.annoteSchema("ChangeRole", { description: "Give a member this role" }))
+  }).pipe($I.annotate("ChangeRole", { description: "Give a member this role" }))
 ) {}
 /** The encoded value of `ChangeRole`, written out. */
 export declare namespace ChangeRole {
@@ -79,7 +77,7 @@ export const AddPersonOutcome = S.Result(
     description: "Why the person could not be added, shown beside the email typed"
   })
 ).pipe(
-  $I.annoteSchema("AddPersonOutcome", {
+  $I.annotate("AddPersonOutcome", {
     description: "The person added, or why they could not be (an AddPersonProblem)"
   })
 )
