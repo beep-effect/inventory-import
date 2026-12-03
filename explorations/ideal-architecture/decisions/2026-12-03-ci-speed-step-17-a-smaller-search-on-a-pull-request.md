@@ -9,6 +9,19 @@ Answered 2026-12-03, by dialog with the orchestrator: I chose the first option, 
 and the full search on main and every night; the agent recommended the same. Build it, and measure the pull
 request's search instead of the estimate.
 
+Amended 2026-12-03, by dialog with the orchestrator, after the measurement: I chose to merge the cut that was
+measured, one instance of each aggregate on a pull request; the agent recommended the same. The cut the question
+named could not be made. Each variant ran alone on one workstation core
+(`goals/ci-speed/history/2026-12-03-search-on-pr.md`): a depth of two leaves five commands never reached, no walks
+leave the take-back and the reopening never reached, the history runs and the delivery faults cost almost nothing,
+and about 315 s does not move with the search's size (68 sequences took 316 s). One instance instead of two took
+429 s against 682 to 709 s, with every rule still proved, held and reached. So a pull request keeps depth three, the
+200 walks, the history runs, the faults, the lock and the rules required proved, and stops searching the sequences
+that address two imports, two rows or two groups at once, where the nine invariants over every instance could break
+across instances; main's push and every night still search them, so such a fault shows as main red after the
+merge. Expected on CI about 400 s against the 676 s median, not the 1 to 2 minutes estimated below; the hosted
+reading is in the history file.
+
 [ci-speed](../../../goals/ci-speed/SPEC.md) asks for the proofs in at most 7.5 minutes and a median pull-request
 run of 420 s. The search of the catalog's model (`packages/catalog/domain/test/Catalog.verify.test.ts`, one test)
 took 515 to 1,005 s on the 2026-12-03 runs that ran it (median about 676 s over eight); 172 to 322 s up to
