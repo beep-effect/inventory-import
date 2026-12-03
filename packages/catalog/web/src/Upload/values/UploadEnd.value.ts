@@ -22,6 +22,7 @@ export const UploadEnd = S.TaggedUnion({
 /** The decoded upload outcome. */
 export type UploadEnd = typeof UploadEnd.Type
 export declare namespace UploadEnd {
+  /** The outcome sent to the caller, with the failed step when the upload fails. */
   export type Encoded =
     | { readonly _tag: "Arrived" }
     | { readonly _tag: "Cancelled" }

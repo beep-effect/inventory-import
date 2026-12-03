@@ -145,8 +145,14 @@ export const checkProfileCommand = Command.make(
 /** Runs every root law and no package task; accepts turbo's flags after `--`. */
 export const checkLawsCommand = Command.make(
   "laws",
-  { args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic()) },
-  ({ args }) => checkLaws(args)
+  {
+    shard: Flag.Literals("shard", ["all", "root", "documentation"]).pipe(
+      Flag.withDescription("Select all laws, the documentation ledgers, or the remaining root laws"),
+      Flag.withDefault("all")
+    ),
+    args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic())
+  },
+  (flags) => checkLaws(flags)
 ).pipe(
   Command.withShortDescription("Run every law of bun run check through turbo, and no package task"),
   Command.withDescription(

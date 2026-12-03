@@ -19,14 +19,12 @@ import { checkName, derivedCheck } from "@beep/d1/DrizzleCheck"
 import { date } from "@beep/d1/DrizzleColumn"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $D1Id } from "../../src/internal/identity.ts"
-
-const $I = $D1Id.create("D1TestFixtures")
+import { $I } from "../../src/internal/identity.ts"
 
 /** Units, one with a quote in it and one written to break out of its quotes. */
 // literal-case: raw unit codes and SQL quoting specimens for the D1 round-trip.
 export const Unit = LiteralKit(["EA", "BX", "it's", "'); DROP TABLE helpedUnit; --"]).pipe(
-  $I.annoteSchema("HelpedUnit", { description: "A unit the fixture table knows, two of them awkward to quote" })
+  $I.annotate("HelpedUnit", { description: "A unit the fixture table knows, two of them awkward to quote" })
 )
 
 /** The decoded value of `Unit`. */
@@ -39,7 +37,7 @@ export declare namespace Unit {
 
 /** A count from 0 to 1000. */
 export const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 1000 })).pipe(
-  $I.annoteSchema("HelpedCount", { description: "A count from 0 to 1000" })
+  $I.annotate("HelpedCount", { description: "A count from 0 to 1000" })
 )
 
 /** The decoded value of `Count`. */
@@ -52,7 +50,7 @@ export declare namespace Count {
 
 /** A position from 1, or none: stored in a column named `order`, a word of SQL. */
 export const Position = S.OptionFromNullOr(S.Int.check(S.isGreaterThanOrEqualTo(1))).pipe(
-  $I.annoteSchema("HelpedPosition", { description: "A position from 1, or none" })
+  $I.annotate("HelpedPosition", { description: "A position from 1, or none" })
 )
 
 /** The decoded value of `Position`. */
@@ -65,7 +63,7 @@ export declare namespace Position {
 
 /** A ratio above one half and up to two and a half. */
 export const Ratio = S.Finite.check(S.isGreaterThan(0.5), S.isLessThanOrEqualTo(2.5)).pipe(
-  $I.annoteSchema("HelpedRatio", { description: "A ratio above 0.5, at most 2.5" })
+  $I.annotate("HelpedRatio", { description: "A ratio above 0.5, at most 2.5" })
 )
 
 /** The decoded value of `Ratio`. */
@@ -78,7 +76,7 @@ export declare namespace Ratio {
 
 /** A label of two to five code units. */
 export const Label = S.String.check(S.isBetweenLength(2, 5)).pipe(
-  $I.annoteSchema("HelpedLabel", { description: "A label of 2 to 5 UTF-16 code units" })
+  $I.annotate("HelpedLabel", { description: "A label of 2 to 5 UTF-16 code units" })
 )
 
 /** The decoded value of `Label`. */
@@ -90,12 +88,12 @@ export declare namespace Label {
 }
 
 /** A flag, stored as 0 or 1. */
-export const Flag = S.BooleanFromBit.pipe($I.annoteSchema("HelpedFlag", { description: "A flag stored as 0 or 1" }))
+export const Flag = S.BooleanFromBit.pipe($I.annotate("HelpedFlag", { description: "A flag stored as 0 or 1" }))
 
 /** Literals with quotes, in a column whose name has a double quote in it. */
 // literal-case: raw text used to check SQLite quote handling.
 export const Quoted = LiteralKit(["a'b", "''"]).pipe(
-  $I.annoteSchema("HelpedQuoted", { description: "Literals with single quotes in them" })
+  $I.annotate("HelpedQuoted", { description: "Literals with single quotes in them" })
 )
 
 /** The decoded value of `Quoted`. */
@@ -116,7 +114,7 @@ export declare namespace Flag {
 
 /** A whole number from -1000 to 1000, for a REAL column: stored as a real, still whole. */
 export const Whole = S.Int.check(S.isBetween({ minimum: -1000, maximum: 1000 })).pipe(
-  $I.annoteSchema("HelpedWhole", { description: "A whole number from -1000 to 1000" })
+  $I.annotate("HelpedWhole", { description: "A whole number from -1000 to 1000" })
 )
 
 /** The decoded value of `Whole`. */
@@ -130,7 +128,7 @@ export declare namespace Whole {
 /** A list of a text and a number: the number 1 is in it, the text "1" is not. */
 // literal-case: the text constant distinguished from a number in the SQLite fixture.
 export const Mixed = LiteralKit(["a", 1]).pipe(
-  $I.annoteSchema("HelpedMixed", { description: "The text a or the number 1" })
+  $I.annotate("HelpedMixed", { description: "The text a or the number 1" })
 )
 
 /** The decoded value of `Mixed`. */
@@ -146,7 +144,7 @@ export declare namespace Mixed {
  * its last digits rounded, and 1e21 and -2^63 beyond them, which SQLite stores as reals.
  */
 export const Huge = LiteralKit([1e21, -9223372036854775808, 4611686018427387904, 2]).pipe(
-  $I.annoteSchema("HelpedHuge", { description: "1e21, -2^63, 2^62 or 2" })
+  $I.annotate("HelpedHuge", { description: "1e21, -2^63, 2^62 or 2" })
 )
 
 /** The decoded value of `Huge`. */
@@ -159,7 +157,7 @@ export declare namespace Huge {
 
 /** A number from 2^62: an end JavaScript writes with its last digits rounded. */
 export const Far = S.Finite.check(S.isGreaterThanOrEqualTo(4611686018427387904)).pipe(
-  $I.annoteSchema("HelpedFar", { description: "A number of at least 2^62" })
+  $I.annotate("HelpedFar", { description: "A number of at least 2^62" })
 )
 
 /** The decoded value of `Far`. */

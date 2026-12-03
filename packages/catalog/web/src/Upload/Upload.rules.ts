@@ -28,8 +28,21 @@ class UploadProgress extends S.Opaque<UploadProgress, { readonly brand: unique s
  * How far an upload is, for a bar: `done` of `total`, where `total` is None while nobody can know it. `done` never
  * passes `total`: a CSV's estimate is raised to the rows already read, and saved rows are capped at the file's rows.
  *
- * @example progressOf({ state: { _tag: "Reading", fileName: "items.csv", rowsRead: 52000, rows: RowEstimate.cases.About.make({ n: 50000 }) } })
- * // { done: 52000, total: O.some(52000) }
+ * **Example** (Raising an estimate to the rows already read)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ *
+ * import { progressOf } from "@inventory/catalog-web/Upload/Upload.rules"
+ * import * as UploadState from "@inventory/catalog-web/Upload/Upload.state"
+ * import { RowEstimate } from "@inventory/catalog-web/Upload/values/RowEstimate.value"
+ *
+ * const state = UploadState.State.cases.Reading.make({
+ *   fileName: "items.csv", rowsRead: 52000, rows: RowEstimate.cases.About.make({ n: 50000 })
+ * })
+ * O.getOrNull(progressOf({ state }).total)
+ * // => 52000
+ * ```
  */
 export const progressOf = (input: { readonly state: UploadState.State }): UploadProgress =>
   UploadState.State.matchOrElse(
@@ -54,7 +67,17 @@ export const progressOf = (input: { readonly state: UploadState.State }): Upload
 /**
  * The file an upload is of, as its state names it; none while nothing is chosen.
  *
- * @example fileNameOf({ _tag: "Preparing", fileName: "items_messy.csv", uploadId, rows: 200 }) // "items_messy.csv"
+ * **Example** (Finding the refused file)
+ *
+ * ```ts
+ * import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+ * import { fileNameOf } from "@inventory/catalog-web/Upload/Upload.rules"
+ * import * as UploadState from "@inventory/catalog-web/Upload/Upload.state"
+ *
+ * const problem = fileProblem.emptyFile({ fileName: "items_messy.csv" })
+ * fileNameOf(UploadState.State.cases.Refused.make({ problem }))
+ * // => "items_messy.csv"
+ * ```
  */
 export const fileNameOf: (state: UploadState.State) => string = UploadState.State.match({
   Idle: () => "",

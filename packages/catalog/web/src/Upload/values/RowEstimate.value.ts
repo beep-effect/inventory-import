@@ -18,20 +18,24 @@ export const RowEstimateKind = LiteralKit(["Unknown", "About", "Counted"]).annot
 })
 export type RowEstimateKind = typeof RowEstimateKind.Type
 export declare namespace RowEstimateKind {
+  /** The word identifying the kind of total reported by the reader. */
   export type Encoded = "Unknown" | "About" | "Counted"
 }
 
+/** Nobody can say yet: a workbook that is still being opened */
 export class RowsUnknown extends S.Opaque<RowsUnknown, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Unknown") }).annotate({
     description: "Nobody can say yet: a workbook that is still being opened"
   })
 ) {}
 export declare namespace RowsUnknown {
+  /** A reader report that carries no row count yet. */
   export interface Encoded {
     readonly kind: "Unknown"
   }
 }
 
+/** An estimate: the screen says "about" */
 export class RowsAbout extends S.Opaque<RowsAbout, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("About"),
@@ -39,12 +43,14 @@ export class RowsAbout extends S.Opaque<RowsAbout, { readonly brand: unique symb
   }).annotate({ description: 'An estimate: the screen says "about"' })
 ) {}
 export declare namespace RowsAbout {
+  /** The estimated row count sent with a partial read. */
   export interface Encoded {
     readonly kind: "About"
     readonly n: number
   }
 }
 
+/** A count */
 export class RowsCounted extends S.Opaque<RowsCounted, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Counted"),
@@ -52,6 +58,7 @@ export class RowsCounted extends S.Opaque<RowsCounted, { readonly brand: unique 
   }).annotate({ description: "A count" })
 ) {}
 export declare namespace RowsCounted {
+  /** The exact number of rows reported by the reader. */
   export interface Encoded {
     readonly kind: "Counted"
     readonly n: number
@@ -66,13 +73,23 @@ export const RowEstimate = RowEstimateKind.mapMembers(() => Tuple.make(RowsUnkno
 /** The decoded value of `RowEstimate`. */
 export type RowEstimate = typeof RowEstimate.Type
 export declare namespace RowEstimate {
+  /** The total as the reader reports it, including whether the count is approximate. */
   export type Encoded = RowsUnknown.Encoded | RowsAbout.Encoded | RowsCounted.Encoded
 }
 
 /**
  * The estimate a reader's progress says. The reader reports null on the wire while the total is unknown; receipt decodes it to an Option before this fold.
  *
- * @example rowsOf({ rowsAbout: O.some(49600), exact: false }) // { kind: "About", n: 49600 }
+ * **Example** (Recognizing an estimated total)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ *
+ * import { rowsOf } from "@inventory/catalog-web/Upload/values/RowEstimate.value"
+ *
+ * rowsOf({ rowsAbout: O.some(49600), exact: false }).kind
+ * // => "About"
+ * ```
  */
 export const rowsOf = (progress: Pick<ReaderProgress, "rowsAbout" | "exact">): RowEstimate =>
   O.match(progress.rowsAbout, {

@@ -1,0 +1,5 @@
+{
+  "packages/access/contract/src/People/values/Person.value.ts": 2,
+  "packages/access/contract/src/Session/values/Membership.value.ts": 2,
+  "packages/access/contract/src/Session/values/OrganizationChoice.value.ts": 2
+}

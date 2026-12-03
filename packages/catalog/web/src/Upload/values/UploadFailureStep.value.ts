@@ -14,5 +14,6 @@ export const UploadFailureStep = LiteralKit(["Read", "Save"]).annotate({
 /** The decoded upload failure step. */
 export type UploadFailureStep = typeof UploadFailureStep.Type
 export declare namespace UploadFailureStep {
+  /** The step named in a failure reported to the caller. */
   export type Encoded = "Read" | "Save"
 }

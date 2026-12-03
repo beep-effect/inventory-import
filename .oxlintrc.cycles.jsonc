@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["import"],
+  "categories": { "correctness": "off" },
+  "rules": { "import/no-cycle": "error" },
+  "ignorePatterns": [
+    ".agents/**",
+    ".codex/**",
+    ".claude/**",
+    "scratchpad/**",
+    "vendor/**",
+    "**/.scratch/**",
+    "**/.alchemy/**",
+    "**/.mutants/**",
+    "**/test/Encoded.types.test.ts",
+    "**/test/doc-examples/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.wrangler/**",
+    "**/.turbo/**"
+  ]
+}
