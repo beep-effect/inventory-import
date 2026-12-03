@@ -34,13 +34,10 @@ import type { Corpus } from "./Corpus.service.ts"
 import { CorpusLive } from "./Corpus.service.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
 import { docsModel, modelSentence } from "./DocModel.task.ts"
-<<<<<<< HEAD
-import { ExamplesRun } from "./Examples.schema.ts"
-import { docsExamples, examplesSentence } from "./Examples.task.ts"
-=======
 import { DocumentTypeName } from "./DocumentType.schema.ts"
 import { TypeFinding, typeSentence, typesCheck } from "./DocumentTypes.check.ts"
->>>>>>> origin/main
+import { ExamplesRun } from "./Examples.schema.ts"
+import { docsExamples, examplesSentence } from "./Examples.task.ts"
 import { docsGraph, graphSentence } from "./Graph.task.ts"
 import { helpFindings, helpSentence, helpTargets } from "./Help.check.ts"
 import { lawsPageOrder, lawsPageSentence } from "./LawsPage.check.ts"
