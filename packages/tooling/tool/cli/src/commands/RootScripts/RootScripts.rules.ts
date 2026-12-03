@@ -19,7 +19,7 @@ import * as Str from "effect/String"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import type { RemovedScript } from "./RootScripts.schema.ts"
-import { RewriteFinding, Rewritten } from "./RootScripts.schema.ts"
+import { KeptScript, RewriteFinding, Rewritten } from "./RootScripts.schema.ts"
 
 /** A name as a pattern that matches only itself. */
 const escaped = (name: string): string => Str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")(name)
@@ -119,7 +119,7 @@ export const redirectOf = (options: {
     : O.some(
         A.join(
           [
-            `This command runs a root script that has left package.json: the root keeps 16 names, and every other command is reached through beep (${oneCutDecision}).`,
+            `This command runs a root script that has left package.json: the root keeps the ${KeptScript.literals.length} names of its closed list, and every other command is reached through beep (${oneCutDecision}).`,
             "Run instead:",
             `  ${rewritten.text}`
           ],

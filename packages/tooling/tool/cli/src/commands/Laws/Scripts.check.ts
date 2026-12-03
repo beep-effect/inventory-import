@@ -12,7 +12,7 @@
  *    `run:` with `node -e`, `bun -e`, `python -c` or `python3 -c`, and a `run:` block of more than 5 lines, blank
  *    lines and comments not counted. Each is 1 place in that workflow. How a workflow and a line are read, and what
  *    that reading cannot see, is in `internal/scriptsCode.ts`.
- * 4. A script of the root `package.json` whose name is not one of `KeptScript`'s 16: the list is closed, and every
+ * 4. A script of the root `package.json` whose name is not one of `KeptScript`'s: the list is closed, and every
  *    other command is reached through `bun run beep`. Each extra name is 1 place in that `package.json`.
  *
  * One list, `scriptsExceptions`: each path that keeps its scripts on purpose, with why; each given by the repository's

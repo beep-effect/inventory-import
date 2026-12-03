@@ -127,7 +127,7 @@ ledger rises once for a new rule").
 | `schema-types:check` | Every exported schema exports its types under its own name, and no code writes typeof X.Type |
 | `scopes:check` | No scope opened by hand without the guard that closes it on every exit |
 | `screens:check` | Every package with screens is in both lists the stylesheet is built from |
-| `scripts:check` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps the 16 names of its closed list, each other command reached as `bun run beep <group> <command>` (`docs/standards/commands-only.md`) |
+| `scripts:check` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps only the names of its closed list, each other command reached as `bun run beep <group> <command>` (`docs/standards/commands-only.md`) |
 | `service-shape:check` | Every service's shape is a named XShape interface and its layers name each member |
 | `silenced:check` | No comment turns a check off (a linter's disable directive, @ts-ignore, @ts-nocheck) under apps/ and packages/, tests included; the one exception is the components copied into `@inventory/ui` (`docs/laws.md`) |
 | `sort-imports:check` | The names in an import's braces are sorted, case first; --fix sorts them and formats |
@@ -343,7 +343,7 @@ The repository's rules over its own source
 | `bun run beep laws schema-types` | Every exported schema exports its types under its own name, and no code writes typeof X.Type |
 | `bun run beep laws scopes` | No scope opened by hand without the guard that closes it on every exit |
 | `bun run beep laws screens` | Every package with screens is in both lists the stylesheet is built from |
-| `bun run beep laws scripts` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps the 16 names of its closed list, each other command reached as `bun run beep <group> <command>` (`docs/standards/commands-only.md`) |
+| `bun run beep laws scripts` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps only the names of its closed list, each other command reached as `bun run beep <group> <command>` (`docs/standards/commands-only.md`) |
 | `bun run beep laws scripts-hook` | The edit hook on Write: reads Claude Code's payload on standard input and refuses a new script file with exit 2 |
 | `bun run beep laws service-shape` | Every service's shape is a named XShape interface and its layers name each member |
 | `bun run beep laws shapes` | Each file that breaks a dual or shape-rules law more often than its exceptions allow |
