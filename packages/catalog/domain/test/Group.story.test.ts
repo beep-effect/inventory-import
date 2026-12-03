@@ -58,6 +58,7 @@ import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowS
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { Undone } from "@inventory/catalog-domain/values/ActStanding.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 
 import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
@@ -264,7 +265,7 @@ const counted = (
     step: given.step,
     row: RowId.make(given.row),
     label: "Decide",
-    holds: given.change,
+    holds: O.some(given.change),
     by: given.by,
     actor: given.by,
     actorName: nameOf(given.by),
@@ -282,7 +283,7 @@ const undoneToNothing = (
     step: given.step,
     row: RowId.make(given.row),
     label: "undo",
-    holds: 0,
+    holds: O.none(),
     by: "",
     actor: given.actor,
     actorName: nameOf(given.actor),
@@ -583,10 +584,10 @@ it.effect(
       Story.then(row14, StepUndone.Event.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "dana" })),
       Story.then(life, undoneToNothing({ change: 4, step: "u1", actor: "dana", row: "row-14" })),
       // The model keeps no reading of a row through its groups: what holds here is the row's own instance, with
-      // nothing in it, and the group's `undoneAt`, which says it was taken back by change 3. Nothing brings the group's
+      // nothing in it, and the group's `standing`, which says it was undone by change 3. Nothing brings the group's
       // patch back onto row 14.
       Story.state(row14, { status: "Undecided" }),
-      Story.state(g1, { status: "Decided", undoneAt: 3 })
+      Story.state(g1, { status: "Decided", standing: Undone.make({ at: 3 }) })
     )
 )
 it.effect(
@@ -628,7 +629,7 @@ it.effect(
       Story.then(g1, GroupUndone.Event.make({ change: 2 })),
       Story.then(life, groupCounted({ change: 2, rows: 12, label: "undo", top: 0 })),
       Story.state(row14, { status: "Untouched" }),
-      Story.state(g1, { status: "Decided", undoneAt: 2 })
+      Story.state(g1, { status: "Decided", standing: Undone.make({ at: 2 }) })
     )
 )
 it.effect(
@@ -724,7 +725,7 @@ it.effect(
           step: "u1",
           row: RowId.make("row-14"),
           label: "undo",
-          holds: 1,
+          holds: O.some(1),
           by: "dana",
           actor: "dana",
           actorName: O.some("Dana"),
@@ -1005,7 +1006,7 @@ it.effect(
       Story.then(life, groupCounted({ change: 3, rows: 2, label: "undo", top: 0 })),
       Story.then(row14),
       Story.state(row14, { status: "Decided", by: "dana", change: 2, flags: typedEight }),
-      Story.state(g1, { status: "Decided", undoneAt: 3 })
+      Story.state(g1, { status: "Decided", standing: Undone.make({ at: 3 }) })
     )
 )
 it.effect(

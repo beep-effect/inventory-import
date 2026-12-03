@@ -40,6 +40,7 @@ import {
   NothingBelow,
   SealedBelow
 } from "@inventory/catalog-domain/values/Below.value"
+import { HeldChange } from "@inventory/catalog-domain/values/Change.value"
 import { Level, letGo, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
 import {
   KeptLevel,
@@ -143,6 +144,26 @@ describe("what lies under a row's decision", () => {
       "let go",
       "3"
     ])
+  })
+})
+
+describe("the change a row holds", () => {
+  it.effect(
+    "reads 0 as none and a change as the decision it names, and writes back the same number",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(HeldChange)
+      const decoding = asserts.decoding()
+      yield* decoding.succeedEffect(0, O.none())
+      yield* decoding.succeedEffect(3, O.some(3))
+      const encoding = asserts.encoding()
+      yield* encoding.succeedEffect(O.none(), 0)
+      yield* encoding.succeedEffect(O.some(3), 3)
+    })
+  )
+
+  it("refuses a negative number and generates only what it reads", () => {
+    assertNone(S.decodeOption(HeldChange)(-1))
+    new TestSchema.Asserts(S.toType(HeldChange)).arbitrary().verifyGeneration()
   })
 })
 

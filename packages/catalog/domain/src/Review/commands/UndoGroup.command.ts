@@ -26,6 +26,7 @@ import {
   ReviewMovedOn
 } from "../../Import/Import.rejection.ts"
 import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
+import { ActStanding } from "../../values/ActStanding.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { UNDO_LABEL } from "../../values/Label.value.ts"
@@ -127,7 +128,11 @@ export const decide: {
     if (group.state.importId !== cmd.importId || group.state.organizationId !== life.state.organizationId) {
       return yield* ImportNotFound.make({ reason: NoImportThere })
     }
-    if (group.state.by !== actor.memberId || group.state.change !== cmd.undo || group.state.undoneAt !== 0) {
+    if (
+      group.state.by !== actor.memberId ||
+      group.state.change !== cmd.undo ||
+      ActStanding.guards.undone(group.state.standing)
+    ) {
       return yield* NotYourStep.make({})
     }
     // What a standing confirm wrote is taken back with the import, not here.

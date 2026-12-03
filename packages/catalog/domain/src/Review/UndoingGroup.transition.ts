@@ -14,6 +14,7 @@ import * as GroupUndone from "../Group/events/GroupUndone.event.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as GroupCounted from "../Import/events/GroupCounted.event.ts"
 import { ImportEvent } from "../Import/events/ImportEvent.union.ts"
+import { ActStanding } from "../values/ActStanding.value.ts"
 import * as UndoGroup from "./commands/UndoGroup.command.ts"
 
 /** What `UndoingGroup` reads, before a step or after it: the import, and the group. */
@@ -101,7 +102,7 @@ export const AGroupsUndoIsMadeOnEveryChange: Rule = ({ before, command }) =>
  * @since 0.0.0
  */
 export const AGroupIsTakenBackOnce: Rule = ({ before }) =>
-  GroupState.guards.Decided(before.group) && before.group.undoneAt === 0
+  GroupState.guards.Decided(before.group) && ActStanding.guards.inForce(before.group.standing)
 
 /**
  * A group's undo does not reach past a confirm that stands: the group was recorded after it.
@@ -126,7 +127,7 @@ export const AGroupsUndoIsOneChange: Rule = ({ before, after }) =>
   && after.life.changes === before.life.changes + 1
 
 /**
- * The group's `undoneAt` is that change: the one the import counted last.
+ * The group is undone at that change: the one the import counted last.
  *
  * @category rules
  * @since 0.0.0
@@ -134,7 +135,7 @@ export const AGroupsUndoIsOneChange: Rule = ({ before, after }) =>
 export const AndTheGroupSaysWhen: Rule = ({ after }) =>
   !ImportState.guards.Open(after.life)
   || !GroupState.guards.Decided(after.group)
-  || after.group.undoneAt === after.life.changes
+  || (ActStanding.guards.undone(after.group.standing) && after.group.standing.at === after.life.changes)
 
 /**
  * The import holds the undo as its last act on a group: `lastGroup` is the change it counted last.
@@ -170,7 +171,10 @@ export const NobodyUndoesAnotherPersonsGroup: Asked = Effect.fn("UndoingGroup.No
     if (
       !GroupState.guards.Decided(before.group)
       || !GroupState.guards.Decided(after.group)
-      || after.group.undoneAt === before.group.undoneAt
+      || (ActStanding.guards.inForce(before.group.standing) && ActStanding.guards.inForce(after.group.standing))
+      || (ActStanding.guards.undone(before.group.standing)
+        && ActStanding.guards.undone(after.group.standing)
+        && after.group.standing.at === before.group.standing.at)
     ) {
       return true
     }

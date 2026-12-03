@@ -14,6 +14,7 @@ import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as GroupCounted from "../Import/events/GroupCounted.event.ts"
 import { ImportEvent } from "../Import/events/ImportEvent.union.ts"
+import { ActStanding } from "../values/ActStanding.value.ts"
 import * as DecideGroup from "./commands/DecideGroup.command.ts"
 
 /** What `DecidingGroup` reads, before a step or after it: the import, and the group. */
@@ -118,12 +119,13 @@ export const OnItsMatching: Rule = ({ after, command }) =>
   !GroupState.guards.Decided(after.group) || after.group.madeOn === command.madeOn
 
 /**
- * The group recorded is in force: its `undoneAt` is 0.
+ * The group recorded is in force: its `standing` is `InForce`.
  *
  * @category rules
  * @since 0.0.0
  */
-export const InForce: Rule = ({ after }) => !GroupState.guards.Decided(after.group) || after.group.undoneAt === 0
+export const InForce: Rule = ({ after }) =>
+  !GroupState.guards.Decided(after.group) || ActStanding.guards.inForce(after.group.standing)
 
 /**
  * The group recorded is its sender's: it is by the member who acts.

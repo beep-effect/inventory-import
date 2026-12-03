@@ -12,7 +12,7 @@ import * as S from "effect/Schema"
 import { absentAsNone } from "@beep/schema/Wire"
 
 import { Columns } from "../../Import/values/Columns.value.ts"
-import { Change } from "../../values/Change.value.ts"
+import { Change, HeldChange } from "../../values/Change.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
 import { Label } from "../../values/Label.value.ts"
 import { Patch } from "../../values/Patch.value.ts"
@@ -66,7 +66,9 @@ export const DraftFact = S.TaggedUnion({
     ),
     actor: S.String.annotateKey({ description: "The member who acted" }),
     redoes: Change.pipe(S.annotateKey({ description: "The undone change this act redoes" }), S.OptionFromOptionalKey),
-    holds: Change.pipe(S.annotateKey({ description: "The change of the decision the row holds after it; 0 for none" })),
+    holds: HeldChange.pipe(
+      S.annotateKey({ description: "The change of the decision the row holds after it, or none; 0 on the wire" })
+    ),
     by: S.String.pipe(S.annotateKey({ description: "The member who made that decision" })),
     madeOn: S.Int.pipe(S.annotateKey({ description: "The import's matching that decision was made on" })),
     flags: Flags.pipe(S.annotateKey({ description: "That decision, as its flags' text" }))
