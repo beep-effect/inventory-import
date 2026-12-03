@@ -19,7 +19,6 @@
     "places": 1,
     "from": ["packages/catalog/web/src/ReviewStep.screen.tsx"]
   },
-  "packages/catalog/web/src/Review/ReviewDraft.atoms.ts": 4,
   "packages/catalog/web/src/Review/WhyFlagged.component.tsx": 1,
   "packages/catalog/web/src/Upload/SheetChooser.component.tsx": {
     "places": 1,

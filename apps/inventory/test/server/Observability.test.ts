@@ -18,7 +18,7 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { LastAdmin } from "@inventory/access-contract/People/People.rejection"
-import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 
 import type { AddressLimitShape } from "../../src/server/AddressLimit.service.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
@@ -89,7 +89,14 @@ layer(production, { buildPerTest: true })("logging in production", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       yield* ErrorReporter.report(Cause.die(new Error("The row just written could not be read back")))
       yield* ErrorReporter.report(
-        Forbidden.make({ reason: "You are a viewer in Example Works (test).", required: "editor" }).pipe(Cause.fail)
+        Forbidden.make({
+          detail: AccessReason.cases.MemberRole.make({
+            role: "viewer",
+            organization: "Example Works",
+            required: "editor"
+          }),
+          required: "editor"
+        }).pipe(Cause.fail)
       )
       // A defect that carries a secret: the secret is a Redacted, so the line shows its placeholder.
       yield* ErrorReporter.report(Cause.die({ provider: "gateway", key: Redacted.make("sk-gw-secret-42") }))
@@ -119,8 +126,12 @@ layer(production, { buildPerTest: true })("logging in production", (it) => {
     "says which case a refusal for want of a member is, on its line: another member, or no session",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const reason = "This page was opened for somebody else than is signed in now. Load the page again."
-      yield* ErrorReporter.report(NotSignedIn.make({ reason, cause: "another member" }).pipe(Cause.fail))
-      yield* ErrorReporter.report(NotSignedIn.make({ reason: "Sign in to continue." }).pipe(Cause.fail))
+      yield* ErrorReporter.report(
+        NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "another member" }).pipe(
+          Cause.fail
+        )
+      )
+      yield* ErrorReporter.report(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }).pipe(Cause.fail))
       const lines = yield* written
       expect(lines.length).toBe(2)
       expect(lines[0]).toContain('"level":"INFO"')

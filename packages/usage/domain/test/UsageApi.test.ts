@@ -23,7 +23,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import type * as Domain from "@alchemy.run/domain"
 
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
@@ -77,7 +77,7 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ApiCallError, ApiClients> {
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
-      const notSignedIn = NotSignedIn.make({ reason: "The test names no person of this model." })
+      const notSignedIn = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
       const take = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }).pipe(Effect.result)
       assertFailure(take, notSignedIn)
       const read = yield* member.AllowanceToday.get("org_prairie", { atLeast: [] }).pipe(Effect.result)

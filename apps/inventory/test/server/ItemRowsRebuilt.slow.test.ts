@@ -43,7 +43,7 @@ import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.
 import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import * as RestoreItem from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -54,7 +54,7 @@ import { TestDatabase } from "./support/app.ts"
 /** Nobody is signed in: the items are sent to their aggregate as a confirm's writer sends them, with its actor. */
 const NobodySignedIn = Layer.sync(SessionLookup, () => {
   const verdictOf: SessionLookupShape["verdictOf"] = () =>
-    Effect.fail(NotSignedIn.make({ reason: "Nobody signs in to this test." }))
+    Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
   const memberNow: SessionLookupShape["memberNow"] = () => Effect.succeedNone
   return SessionLookup.of({ verdictOf, memberNow })
 })

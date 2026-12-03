@@ -176,7 +176,7 @@ it.live("a Confirm whose client leaves still writes every row and records its re
         "app.outcome": "ok"
       })
       // And as the store holds it: the next visit finds the import confirmed, with a confirm to take back.
-      const view = yield* api.imports.get({ params })
+      const view = yield* api.imports.get({ query: { row: [] }, params })
       expect(view.takeBack.confirms.length).toBe(1)
       yield* settled(pending)
     })

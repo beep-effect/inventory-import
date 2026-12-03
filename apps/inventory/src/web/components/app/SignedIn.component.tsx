@@ -41,7 +41,7 @@ import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { memberKey } from "@inventory/client/Member.atoms"
 import { sayError } from "@inventory/client/SayError.rules"
 import { reloadAction } from "@inventory/client/Toast.browser"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
@@ -107,7 +107,7 @@ const Ended = () => (
 const staleWords = Atom.map(
   stalePage,
   O.map(({ cause }) =>
-    sayError(NotSignedIn.make({ reason: "This page was opened for somebody else.", cause }), { fields: {} })
+    sayError(NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause }), { fields: {} })
   )
 )
 

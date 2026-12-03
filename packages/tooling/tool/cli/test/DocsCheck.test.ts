@@ -241,7 +241,7 @@ describe("docs check, whole", () => {
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
       expect(A.takeRight(out, 14)).toEqual([
-        "docs:check OK  the frontmatter of 17 documents is a YAML mapping or absent, and their 63 links into the repository each name a path that is there",
+        "docs:check OK  the frontmatter of 17 documents is a YAML mapping or absent, and their 64 links into the repository each name a path that is there",
         "docs:check OK  17 documents held to OKF 0.3: 9 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
         "field links  about: 0 values, 0 resolved",

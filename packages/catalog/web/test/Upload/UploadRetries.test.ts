@@ -19,6 +19,7 @@ import { vi } from "vitest"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { ReadMessage } from "@inventory/catalog-web/Reading/Reader.rules"
 import { UploadEnd, startUpload } from "@inventory/catalog-web/Upload/Upload.atoms"
@@ -73,7 +74,7 @@ const serverFailure = new HttpClientError.HttpClientError({
     response: HttpClientResponse.fromWeb(request, new Response(null, { status: 503 }))
   })
 })
-const refused = UploadNotFound.make({ reason: "This upload is no longer available." })
+const refused = UploadNotFound.make({ detail: ReviewFailure.cases.MissingUpload.make({}) })
 
 const Stage = LiteralKit(["begin", "chunk", "finish"])
 type Stage = typeof Stage.Type

@@ -157,9 +157,6 @@ const forDisplay = (issue: SchemaIssue.Issue): SchemaIssue.Issue => {
   )
 }
 
-/** Formats the decode failure for both form reads and Standard Schema validation. */
-const formatIssue = (issue: SchemaIssue.Issue) => formatter(forDisplay(issue))
-
 /**
  * What was typed could not be read: the problems, each on its field. The failure of a submit that never reached
  * its Effect. A screen does not meet it: TanStack Form validates before it submits.
@@ -237,6 +234,11 @@ const define =
   (spec: FormSpec<Schema, A, E>) => {
     type Values = Schema["Encoded"]
     type Payload = Schema["Type"]
+    const formatIssue = (issue: SchemaIssue.Issue) =>
+      O.match(O.fromUndefinedOr(words.formatIssue), {
+        onNone: () => formatter(forDisplay(issue)),
+        onSome: (format) => format(forDisplay(issue))
+      })
     const asDrafted = S.decodeUnknownResult(S.toEncoded(spec.schema), { errors: "all" })
     /**
      * Whether `values` are of the form's own shape, whatever their boxes' own checks say: a box that fails its own

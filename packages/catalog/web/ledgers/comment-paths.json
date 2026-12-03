@@ -1,5 +1,4 @@
 {
-  "packages/catalog/web/src/Catalog/CatalogForms.runtime.ts": 1,
   "packages/catalog/web/src/Catalog/LazyScreen.atoms.ts": 1,
   "packages/catalog/web/src/Catalog/LazyScreen.component.tsx": 1,
   "packages/catalog/web/src/Draft/UndoStays.rules.ts": 1,

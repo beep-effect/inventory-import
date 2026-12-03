@@ -28,6 +28,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -539,6 +540,7 @@ const changedComparisons = (
     (choices: ReadonlyArray<MappingChoice>, decisions: SavedDecisions): Compare
   } = dual(2, (choices: ReadonlyArray<MappingChoice>, decisions: SavedDecisions): Compare => {
     const reviewed = review({
+      formatters: englishReviewFormatters,
       table: input.table,
       choices,
       decisions: carryDecisions({ table: input.table, choices, decisions, mode: ruleFixes, itemsOf: input.itemsOf }),

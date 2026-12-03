@@ -1,4 +1,3 @@
-/** HTTP requests through the model Worker with a real site-issued session cookie. */
 import { describe, expect, it } from "@effect/vitest"
 import { assertFailure, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
@@ -12,12 +11,12 @@ import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import type * as Domain from "@alchemy.run/domain"
 import type { CommandIdReused } from "@alchemy.run/domain/Command"
 
-import { signInSentence } from "@inventory/access-domain/Session/Session.rules"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+/** HTTP requests through the model Worker with a real site-issued session cookie. */
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
@@ -114,7 +113,7 @@ describe("the model's Worker", () => {
             .pipe(Effect.result)
           assertTrue(Result.isFailure(take))
           expect(take.failure).toBeInstanceOf(NotSignedIn)
-          expect(take.failure).toMatchObject({ reason: signInSentence })
+          expect(take.failure).toMatchObject({ detail: AccessReason.cases.SignIn.make({}) })
           const read = yield* member.AllowanceToday.get(dana.organizationId, {
             headers,
             atLeast: []
@@ -194,7 +193,7 @@ describe("the model's Worker", () => {
           assertFailure(
             refused,
             NotSignedIn.make({
-              reason: "This page was opened for somebody else than is signed in now. Load the page again.",
+              detail: AccessReason.cases.AnotherMember.make({}),
               cause: "another member"
             })
           )

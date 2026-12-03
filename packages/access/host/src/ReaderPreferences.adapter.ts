@@ -18,7 +18,7 @@ import { Shipped } from "@beep/locale/LocaleTag"
 
 import { ReaderSettings } from "@inventory/access-contract/Session/values/ReaderSettings.value"
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -72,7 +72,7 @@ export const ReaderPreferencesD1 = Layer.effect(
         writeRefused("ReaderPreferences.save")
       )
       if (A.isReadonlyArrayEmpty(rows))
-        return yield* NotSignedIn.make({ reason: "Your membership has changed. Reload this page." })
+        return yield* NotSignedIn.make({ detail: AccessReason.cases.MembershipChanged.make({}) })
     })
     return ReaderPreferences.of({ read, save })
   })

@@ -30,6 +30,8 @@ import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.pa
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AlreadyImported } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -160,7 +162,7 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
           assertTrue(O.isSome(requiredEntry3), "expected saves[n]")
           return Deferred.fail(
             requiredEntry3.value.answer,
-            AlreadyImported.make({ reason: "This import was confirmed already." })
+            AlreadyImported.make({ detail: ReviewFailure.cases.AlreadyImported.make({ fileName: "items.csv" }) })
           )
         },
         /** The server fails the save itself: the client sends it again, later. */
@@ -223,7 +225,7 @@ describe("a saved decision", () => {
           to: "Bolt",
           by: suggestedByRule,
           confidence: "low",
-          basis: "Description names a bolt"
+          basis: ProposalEvidence.cases.Legacy.make({ text: "Description names a bolt" })
         })
       ]
       t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept }, suggestions }))

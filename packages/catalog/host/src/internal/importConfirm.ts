@@ -17,6 +17,7 @@ import type { D1Error } from "@beep/d1/D1Error"
 import * as Span from "@beep/observability/Span"
 
 import { plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
+import { alreadyThere } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
@@ -209,7 +210,7 @@ export const confirmOf = (
             ELSE json_extract(value, '$.status') END,
           CASE WHEN json_extract(value, '$.status') = 'update' OR ${landed(r.org, r.id)} THEN ''
             WHEN json_extract(value, '$.status') = 'ready'
-              THEN 'This SKU is already there. It is skipped, not changed.'
+              THEN ${alreadyThere}
             ELSE json_extract(value, '$.reason') END,
           CASE WHEN json_extract(value, '$.status') = 'update' OR ${landed(r.org, r.id)} THEN NULL
             ELSE json_extract(value, '$.decidedBy') END,

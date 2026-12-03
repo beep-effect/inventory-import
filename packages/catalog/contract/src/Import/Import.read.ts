@@ -5,17 +5,17 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { nullAsNone } from "@beep/schema/Wire"
+import { emptyWhenLeftOut, nullAsNone } from "@beep/schema/Wire"
 
 import { Instant } from "@inventory/kernel/Text"
 
 import { ItemFields } from "../Item/values/ItemFields.value.ts"
 import { Suggestion } from "../Suggestion/values/Suggestion.value.ts"
 import { personName } from "../internal/described.ts"
-import { AnsweredBy } from "../values/AnsweredBy.value.ts"
 import { ImportId } from "../values/ImportId.id.ts"
 import { RowId } from "../values/RowId.id.ts"
 import { PressPicture } from "./Press.payload.ts"
@@ -26,7 +26,11 @@ import { ImportStatus } from "./values/ImportStatus.value.ts"
 import { MappingChoice } from "./values/MappingChoice.value.ts"
 import { MatchTakeBack } from "./values/MatchTakeBack.value.ts"
 import { PastImport } from "./values/PastImport.value.ts"
+import { Proposal } from "./values/Proposal.value.ts"
+import { RowReason } from "./values/RowReason.value.ts"
 import { SavedDecisions } from "./values/SavedDecisions.value.ts"
+import { SuggestionAnswer } from "./values/SuggestionAnswer.value.ts"
+import { SuggestionLine } from "./values/SuggestionLine.value.ts"
 import { TakeBackState } from "./values/TakeBackState.value.ts"
 import { UnusedColumn } from "./values/UnusedColumn.value.ts"
 
@@ -69,6 +73,15 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
       description:
         "The stored suggestions for this import (`suggest` makes them): pass them to the review as `suggestions`, as the server does at the confirm, so each shows as a proposal on its row. A column suggestion is offered for the person to match"
     }),
+    rowDetails: S.Array(
+      S.Struct({
+        id: RowId.annotateKey({ description: "The requested item of the file" }),
+        reasons: S.Array(RowReason).annotateKey({ description: "Why this row has its standing, in review order" }),
+        proposals: S.Array(Proposal).annotateKey({ description: "Changes offered on this row at this revision" })
+      })
+    )
+      .annotateKey({ description: "Requested rows present in the review, once each in file order" })
+      .pipe(emptyWhenLeftOut({ empty: [], isEmpty: A.isReadonlyArrayEmpty })),
     revision: S.Int.annotateKey({ description: "Goes up with every saved decision, from any screen", examples: [3] }),
     progress: S.Struct({
       needsAtStart: S.Natural.annotateKey({ description: "Rows that needed the person when the file was staged" }),
@@ -121,6 +134,11 @@ export declare namespace ImportView {
     readonly createdIds: ReadonlyArray<string>
     readonly decisions: SavedDecisions.Encoded
     readonly suggestions: ReadonlyArray<Suggestion.Encoded>
+    readonly rowDetails?: ReadonlyArray<{
+      readonly id: string
+      readonly reasons: ReadonlyArray<RowReason.Encoded>
+      readonly proposals: ReadonlyArray<Proposal.Encoded>
+    }>
     readonly revision: number
     readonly progress: {
       readonly needsAtStart: number
@@ -153,10 +171,11 @@ export class SuggestOutcome extends S.Opaque<SuggestOutcome, { readonly brand: u
     suggestions: S.Array(Suggestion).annotateKey({
       description: "Every suggestion now stored for the import: what `ImportView.suggestions` holds from now on"
     }),
-    answeredBy: AnsweredBy,
-    lines: S.Array(S.String).annotateKey({
-      description: "What happened, in the past tense with real counts, for the person",
-      examples: [["Suggested 2 names", "Suggested 2 categories"]]
+    answeredBy: SuggestionAnswer.annotateKey({ description: "The model or rules that answered" }),
+    lines: S.NonEmptyArray(
+      SuggestionLine.annotateKey({ description: "One counted result of the request" })
+    ).annotateKey({
+      description: "What was suggested, refused or left open"
     })
   }).annotate({
     identifier: "SuggestOutcome",
@@ -168,8 +187,8 @@ export declare namespace SuggestOutcome {
   export interface Encoded {
     readonly made: ReadonlyArray<Suggestion.Encoded>
     readonly suggestions: ReadonlyArray<Suggestion.Encoded>
-    readonly answeredBy: AnsweredBy.Encoded
-    readonly lines: ReadonlyArray<string>
+    readonly answeredBy: SuggestionAnswer.Encoded
+    readonly lines: readonly [SuggestionLine.Encoded, ...ReadonlyArray<SuggestionLine.Encoded>]
   }
 }
 

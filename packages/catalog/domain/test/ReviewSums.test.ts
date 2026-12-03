@@ -6,6 +6,7 @@
 
 import { expect, it } from "@effect/vitest"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 
@@ -29,6 +30,7 @@ it("totals file and ready stock separately, and keeps ready quantities by unit",
     ]
   })
   const result = review({
+    formatters: englishReviewFormatters,
     table,
     choices: [],
     decisions: { "row-5": decisionFromFlags({ out: true }) },
