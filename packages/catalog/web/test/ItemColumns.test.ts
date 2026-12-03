@@ -64,7 +64,7 @@ describe("the Items table's columns", () => {
   it.effect(
     "keep every cell and heading when the filters' answer differs, and the filters offer the new values",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      let answer = facets([["components", 2]], [1.2, 9.6])
+      let answer = facets([["Components", 2]], [1.2, 9.6])
       const registry = yield* registryOnTestClock({
         ...registryStart,
         endpoints: { items: { facets: () => Effect.sync(() => answer) } }
@@ -85,7 +85,7 @@ describe("the Items table's columns", () => {
         return expectedSome1.value
       }
       expect(registry.get(quickFilterOptions)).toEqual({
-        category: [{ label: "components", value: "components", count: 2 }],
+        category: [{ label: "Components", value: "Components", count: 2 }],
         uom: [{ label: "EA", value: "EA", count: 2 }]
       })
       expect([column("category")(before).enableColumnFilter, column("category")(before).meta?.variant]).toEqual([
@@ -93,7 +93,7 @@ describe("the Items table's columns", () => {
         "select"
       ])
       expect(column("category")(before).meta).toMatchObject({
-        options: [{ label: "components", value: "components", count: 2 }]
+        options: [{ label: "Components", value: "Components", count: 2 }]
       })
       expect(column("unitCost")(before).meta).toMatchObject({ min: 1, max: 10 })
 
@@ -106,8 +106,8 @@ describe("the Items table's columns", () => {
       // A save moved an item to a new category and raised the highest cost: the filters are asked again.
       answer = facets(
         [
-          ["components", 1],
-          ["packaging", 1]
+          ["Components", 1],
+          ["Packaging", 1]
         ],
         [1.2, 41.5]
       )
@@ -115,13 +115,13 @@ describe("the Items table's columns", () => {
       yield* settle
       const after = taken()
       expect(registry.get(quickFilterOptions).category).toEqual([
-        { label: "components", value: "components", count: 1 },
-        { label: "packaging", value: "packaging", count: 1 }
+        { label: "Components", value: "Components", count: 1 },
+        { label: "Packaging", value: "Packaging", count: 1 }
       ])
       expect(column("category")(after).meta).toMatchObject({
         options: [
-          { label: "components", value: "components", count: 1 },
-          { label: "packaging", value: "packaging", count: 1 }
+          { label: "Components", value: "Components", count: 1 },
+          { label: "Packaging", value: "Packaging", count: 1 }
         ]
       })
       expect(column("unitCost")(after).meta).toMatchObject({ min: 1, max: 42 })

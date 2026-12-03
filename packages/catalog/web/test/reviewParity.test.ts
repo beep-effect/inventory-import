@@ -76,7 +76,7 @@ type Screen = {
 // is renamed.
 // A stored change's words for who proposed it and who decided, in the region's words.
 const regionWord = { Rule: "Rule", Model: "Model", Person: "Person" } as const
-const domainStatus = { Needs: "needs", Cannot: "cannot", Ready: "ready", Out: "out", Stored: "already" } as const
+const domainStatus = { Needs: "Needs", Cannot: "Needs", Ready: "Ready", Out: "Out", Stored: "Already" } as const
 
 const screen: {
   (mode: "Propose" | "Apply", storedItems: ReadonlyArray<ItemFields>): (table: StagedTable) => Screen
@@ -86,7 +86,7 @@ const screen: {
   const check = recheckRow(input)
   const recheck = (asked: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => {
     const problem = check({ id: asked.row.id, values: asked.cells })
-    const answered = asked.cells[storedChoice] === "keep" || asked.cells[storedChoice] === "replace"
+    const answered = asked.cells[storedChoice] === "Keep" || asked.cells[storedChoice] === "Replace"
     if (O.exists(problem, (open) => open.kind === "Changed") && answered) return ReviewRow.problemOf(asked.row)
     return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))
   }
@@ -158,7 +158,7 @@ describe("the screen and the server apply decisions the same way", () => {
           if (rounds === 0) return
           const groups = A.filter(
             waitingGroups({ kind: O.none(), views: s.derive().views }),
-            (candidate) => !O.contains(candidate.confidence, "low")
+            (candidate) => !O.contains(candidate.confidence, "Low")
           )
           A.match(groups, {
             onEmpty: () => {},
@@ -273,7 +273,7 @@ describe("the screen and the server apply decisions the same way", () => {
                   A.filter(own.current.rows, (other) => other.id === rivals.row.id),
                   (other) => [other.status, other.kept]
                 )
-              ).toEqual([["ready", true]])
+              ).toEqual([["Ready", true]])
               expect(own.current.rows.length).toBe(after.current.rows.length)
               s.press({ type: "Undo" as const })
               const back = s.agree()
@@ -299,7 +299,7 @@ describe("the screen and the server apply decisions the same way", () => {
                     A.filter(clash.rows, (row) => row.id === rival || row.id === rivals.row.id),
                     (row) => row.status
                   )
-                ).toEqual(["needs", "needs"])
+                ).toEqual(["Needs", "Needs"])
                 expect(
                   A.map(
                     A.filter(
@@ -431,7 +431,7 @@ describe("a row discontinued yet active, on the screen", () => {
         const { current, views } = s.agree()
         const row = A.filter(current.rows, (candidate) => candidate.id === "row-45")[0]
         assertDefined(row)
-        expect(row.status, answer).toBe("ready")
+        expect(row.status, answer).toBe("Ready")
         expect(A.filter(views, (candidate) => candidate.row.id === "row-45")[0]?.status, answer).toBe("Ready")
         expect(
           O.map(
@@ -439,10 +439,10 @@ describe("a row discontinued yet active, on the screen", () => {
             (item) => item.stocking
           ),
           answer
-        ).toEqual(O.some(answer === "Not active" ? { kind: "discontinued", on: "2025-06-30" } : { kind: "active" }))
+        ).toEqual(O.some(answer === "Not active" ? { kind: "Discontinued", on: "2025-06-30" } : { kind: "Active" }))
         // Undone, the row asks again on both sides.
         s.press({ type: "Undo" as const })
-        expect(A.filter(s.agree().current.rows, (candidate) => candidate.id === "row-45")[0]?.outcome).toBe("decision")
+        expect(A.filter(s.agree().current.rows, (candidate) => candidate.id === "row-45")[0]?.outcome).toBe("Decision")
       }
     })
   )
@@ -469,7 +469,7 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
             O.flatMap(ReviewRow.problemOf(row), (problem) => Problem.choicesOf(problem)),
             (choices) => A.map(choices, (choice) => choice.value)
           )
-        ).toEqual(O.some(["raw-materials", "components", "finished-goods", "packaging", "supplies"]))
+        ).toEqual(O.some(["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"]))
         expect(
           O.exists(
             O.flatMap(ReviewRow.problemOf(row), (problem) => Problem.choicesOf(problem)),
@@ -547,10 +547,10 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
         const sent = s.decisions["row-2"]
         expect(sent).toEqual(decisionFromFlags({ stored: answer }))
         const { current } = s.agree()
-        expect(current.rows[0]?.status).toBe(answer === "Keep" ? "already" : "ready")
+        expect(current.rows[0]?.status).toBe(answer === "Keep" ? "Already" : "Ready")
         expect(current.rows[0]?.update).toBe(answer === "Replace")
         s.press({ type: "Undo" as const })
-        expect(s.agree().current.rows[0]?.status).toBe("needs")
+        expect(s.agree().current.rows[0]?.status).toBe("Needs")
       }
     })
   )

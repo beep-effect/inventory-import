@@ -198,8 +198,8 @@ it.effect.prop(
     const table = yield* stage(sample("items_messy.csv"))
     const walked = yield* walk(table, {
       picks: A.take(picks, 16),
-      people: "two",
-      touching: "changed",
+      people: "Two",
+      touching: "Changed",
       checkpoint
     })
     expect(walked.apart).toEqual([])
@@ -210,7 +210,7 @@ it.effect.prop(
 interface TwoScreenOptions {
   readonly presses: ReadonlyArray<readonly [Actor, Action]>
   readonly how: How
-  readonly touching: "named" | "changed"
+  readonly touching: "Named" | "Changed"
 }
 
 interface TwoScreenResult {
@@ -266,7 +266,7 @@ it.effect(
       // `act`'s redo leaves row-2 out again, and row-1 stays in, as Ana put it back.
       [dana, { type: "Redo" }]
     ]
-    const again = yield* twoOn(rows, { presses, how: { ...right, redo: "again" }, touching: walkStart.touching })
+    const again = yield* twoOn(rows, { presses, how: { ...right, redo: "Again" }, touching: walkStart.touching })
     expect(again.last).toEqual([`press 4, row-1: the fold {"out":true}, act {}`])
     const same = yield* twoOn(rows, { presses, how: right, touching: walkStart.touching })
     expect(same.last).toEqual([])
@@ -351,11 +351,11 @@ it.effect(
     yield* live.press(dana, { action: { type: "Edit", rowId: "row-1", column: fieldTyped, value: "KG" }, how: right })
     yield* live.press(ana, { action: { type: "Edit", rowId: "row-1", column: fieldTyped, value: "LB" }, how: right })
     const anas = yield* live.press(ana, { action: { type: "Undo" }, how: right })
-    const danas = yield* live.press(dana, { action: { type: "Undo" }, how: { ...right, screen: "behindAll" } })
+    const danas = yield* live.press(dana, { action: { type: "Undo" }, how: { ...right, screen: "BehindAll" } })
     // The story asserts the refusal, UndoneSince naming Ana and the change her undo took back, and nothing new on
     // row-1 or the import, before the same undo sent with what the row holds is taken.
     const apart = yield* verdict(side, live.expected)
-    expect([anas.undid, danas.undid]).toEqual(["taken", "taken"])
+    expect([anas.undid, danas.undid]).toEqual(["Taken", "Taken"])
     expect(side.reached().behindUndoUndoneSince).toBe(1)
     expect(side.reached().behindUndoNotYourStep).toBe(0)
     const read = yield* A.get(side.readings, 3).pipe(Effect.fromOption, Effect.orDie, Effect.flatMap(decoded))
@@ -390,7 +390,7 @@ it.effect(
     const apart = yield* verdict(side, live.expected)
     expect(changeOf(typed.sent)).toBe(1)
     expect(changeOf(grouped.sent)).toBe(2)
-    expect([refused.undid, groupUndone.undid, taken.undid]).toEqual(["GroupedAfter", "taken", "taken"])
+    expect([refused.undid, groupUndone.undid, taken.undid]).toEqual(["GroupedAfter", "Taken", "Taken"])
     const readAt = (press: number) =>
       A.get(side.readings, press).pipe(Effect.fromOption, Effect.orDie, Effect.flatMap(decoded))
     const groupedIn = yield* readAt(1)
@@ -445,9 +445,9 @@ it.effect(
     // the model records nothing, and Ana's undo leaves the applied field undone and nothing accepted, as `act`
     // does. Before that answer the model recorded the press as Dana's whole decision, and the fold kept Ana's
     // accept: the proposed field accepted and the applied one undone, where `act` had only the applied one undone.
-    const written = yield* twoOn(rows, { presses, how: { ...right, rows: "written" }, touching: "changed" })
+    const written = yield* twoOn(rows, { presses, how: { ...right, rows: "Written" }, touching: "Changed" })
     expect(written.last).toEqual([])
-    const changed = yield* twoOn(rows, { presses, how: right, touching: "changed" })
+    const changed = yield* twoOn(rows, { presses, how: right, touching: "Changed" })
     expect(changed.last).toEqual([])
     for (const run of [written, changed]) {
       expect(run.answered).toBe(true)

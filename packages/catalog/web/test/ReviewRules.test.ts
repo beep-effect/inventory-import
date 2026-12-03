@@ -92,7 +92,7 @@ describe("a second import", () => {
       expect(expectedSome2.value).toContain("awp-1853")
       // The item is stored: the row adds nothing, and its unread cost is not asked for.
       expect([rowOf(again, 3).status, rowOf(again, 3).reason, rowOf(again, 3).item]).toEqual([
-        "already",
+        "Already",
         O.some("SKU TBD-0002 is already there. It is skipped, not changed."),
         O.none()
       ])
@@ -122,7 +122,7 @@ describe("a date whose year has two digits", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const result = yield* reviewed([line({ ...lineStart, received: "13/04/98" })], [])
       const row = rowOf(result, 2)
-      expect([row.outcome, row.values.firstReceivedOn, row.changes]).toEqual(["cannot", "13/04/98", []])
+      expect([row.outcome, row.values.firstReceivedOn, row.changes]).toEqual(["Cannot", "13/04/98", []])
       expect([row.problems[0]?.proposal, row.proposals]).toEqual([O.none(), []])
       const expectedSome4 = row.reason
       assertTrue(O.isSome(expectedSome4), "expected row.reason")
@@ -142,12 +142,12 @@ describe("reasons", () => {
       )
       const expectedSome5 = rowOf(result, 2).item
       assertTrue(O.isSome(expectedSome5), "expected rowOf(result, 2).item")
-      expect([rowOf(result, 2).status, expectedSome5.value.tags]).toEqual(["ready", []])
+      expect([rowOf(result, 2).status, expectedSome5.value.tags]).toEqual(["Ready", []])
       const expectedSome6 = rowOf(result, 3).item
       assertTrue(O.isSome(expectedSome6), "expected rowOf(result, 3).item")
       const vendor = A.head(expectedSome6.value.vendors)
       assertTrue(O.isSome(vendor), "the reviewed row has its expected vendor")
-      expect([rowOf(result, 3).status, digits(vendor.value.unitCost)]).toEqual(["ready", "7.5"])
+      expect([rowOf(result, 3).status, digits(vendor.value.unitCost)]).toEqual(["Ready", "7.5"])
     })
   )
 })
@@ -190,12 +190,12 @@ describe("an edit of one item", () => {
     revision: 1,
     name: "Steel Tube",
     description: null,
-    category: "components",
+    category: "Components",
     uom: "EA",
     unitCost: "9.5",
     quantityOnHand: 4,
     reorderPoint: null,
-    stocking: { kind: "active" },
+    stocking: { kind: "Active" },
     lotTracked: false,
     firstReceivedOn: null
   }
@@ -209,11 +209,11 @@ describe("an edit of one item", () => {
     "is refused by its schema, naming the field: a name of only spaces and a day off the calendar",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const plain = yield* refusedOn(edit)
-      const discontinuedOk = yield* refusedOn({ ...edit, stocking: { kind: "discontinued", on: "2024-06-19" } })
+      const discontinuedOk = yield* refusedOn({ ...edit, stocking: { kind: "Discontinued", on: "2024-06-19" } })
       const blankName = yield* refusedOn({ ...edit, name: "   " })
       const noSuchDay = yield* refusedOn({ ...edit, firstReceivedOn: "2024-13-45" })
       const noSuchLeapDay = yield* refusedOn({ ...edit, firstReceivedOn: "2023-02-29" })
-      const badDiscontinued = yield* refusedOn({ ...edit, stocking: { kind: "discontinued", on: "2024-13-45" } })
+      const badDiscontinued = yield* refusedOn({ ...edit, stocking: { kind: "Discontinued", on: "2024-13-45" } })
       // Discontinued and active at once has no way to be written: the old pair of fields is not read.
       const oldPair = yield* refusedOn({ ...edit, stocking: undefined, isActive: true, discontinuedOn: "2024-06-19" })
       expect([plain, discontinuedOk, blankName, noSuchDay, noSuchLeapDay, badDiscontinued, oldPair]).toEqual([

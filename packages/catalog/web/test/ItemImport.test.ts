@@ -88,7 +88,7 @@ describe("items_clean.csv", () => {
         sku: "SHH-9574",
         unitCost: cost("12.33"),
         quantityOnHand: 3845,
-        stocking: { kind: "active" },
+        stocking: { kind: "Active" },
         tags: ["fragile"],
         dimensions: O.some({ length: 78.8, width: 56.9, height: 2.6, unit: "cm" })
       })
@@ -126,11 +126,11 @@ describe("items_messy.csv", () => {
       expect([counts.ready, counts.decision, counts.cannot]).toEqual([155, 24, 21])
       // Cannot import: a value only the person can type. Empty SKU or "ab-12", empty name, "Misc", a cost that is
       // "TBD" or below zero, a quantity of 12.5, dimensions without a height, a vendors cell cut off, month 13.
-      expect(numbers(result, "cannot")).toEqual([
+      expect(numbers(result, "Cannot")).toEqual([
         7, 19, 25, 40, 49, 80, 83, 91, 92, 103, 106, 116, 125, 142, 145, 152, 157, 159, 184, 193, 196
       ])
       // Needs a decision: a proposal to accept or reject, a question with two readings, or two rows with one SKU.
-      expect(numbers(result, "decision")).toEqual([
+      expect(numbers(result, "Decision")).toEqual([
         4, 10, 15, 43, 44, 45, 52, 55, 56, 85, 89, 102, 108, 130, 135, 148, 151, 164, 171, 172, 175, 186, 191, 195
       ])
       const head = (n: number) => rowOf(result, n).problems[0]
@@ -139,21 +139,21 @@ describe("items_messy.csv", () => {
         assertTrue(O.isSome(expectedSome4), "expected O.flatMap(A.head(rowOf(result, n).problems), (p) => p.proposal)")
         return expectedSome4.value
       }
-      expect(head(49)).toMatchObject({ kind: "missing", field: O.some("sku"), tone: "blocker", proposal: O.none() })
+      expect(head(49)).toMatchObject({ kind: "Missing", field: O.some("sku"), tone: "Blocker", proposal: O.none() })
       expect(head(25)?.message).toBe('Unit cost "-2.44" is below zero. A cost is 0 or more.')
       expect(head(91)?.message).toContain("Dimensions has no height")
       // A decimal comma and a thousands comma are proposals with their evidence, never applied.
-      expect(proposalOf(55)).toMatchObject({ to: "35.82", confidence: "medium", lossless: false, by: "rule" })
-      expect(proposalOf(85)).toMatchObject({ to: "1200", confidence: "medium", lossless: false })
+      expect(proposalOf(55)).toMatchObject({ to: "35.82", confidence: "Medium", lossless: false, by: "Rule" })
+      expect(proposalOf(85)).toMatchObject({ to: "1200", confidence: "Medium", lossless: false })
       expect(rowOf(result, 55).values.unitCost).toBe("35,82")
       // A slash date none of the column's dates settles is a question: two readings, nothing preselected.
       expect(proposalOf(44)).toMatchObject({
         to: "2024-04-06",
         alternatives: ["2024-06-04"],
-        confidence: "low",
+        confidence: "Low",
         labels: ["2024-04-06 (month first)", "2024-06-04 (day first)"]
       })
-      expect(proposalOf(175)).toMatchObject({ field: "lotTracked", confidence: "low", alternatives: ["false"] })
+      expect(proposalOf(175)).toMatchObject({ field: "lotTracked", confidence: "Low", alternatives: ["false"] })
       // The same SKU on two rows: both wait, each naming the other.
       expect([head(4)?.kind, head(4)?.rivals, head(10)?.rivals]).toEqual(["clash", ["row-10"], ["row-4"]])
       // Two preferred vendors: one reading per vendor, said in words.
@@ -178,7 +178,7 @@ describe("items_messy.csv", () => {
       expect(
         A.every(
           A.flatMap(fixed, (row) => row.changes),
-          (c) => c.how === "AppliedByRule" && O.contains(c.confidence, "high")
+          (c) => c.how === "AppliedByRule" && O.contains(c.confidence, "High")
         )
       ).toBe(true)
       expect(rowOf(result, 18).changes).toEqual([
@@ -188,7 +188,7 @@ describe("items_messy.csv", () => {
           from: "bx",
           to: "BX",
           basis: '"bx" on 2 rows; 58 rows say BX.',
-          confidence: O.some("high")
+          confidence: O.some("High")
         }
       ])
       const expectedSome5 = rowOf(result, 173).item
@@ -201,7 +201,7 @@ describe("items_messy.csv", () => {
       const undone = reviewOf(table, { "row-18": { reverted: ["uom"] } }, [])
       expect([rowOf(undone, 18).values.uom, rowOf(undone, 18).outcome, undone.fixed.rows]).toEqual([
         "bx",
-        "decision",
+        "Decision",
         16
       ])
       const expectedSome7 = O.flatMap(A.head(rowOf(undone, 18).problems), (p) => p.proposal)
@@ -239,11 +239,11 @@ describe("items_messy.csv", () => {
       const expectedSome10 = rowOf(result, 44).item
       assertTrue(O.isSome(expectedSome10), "expected rowOf(result, 44).item")
       expect(expectedSome10.value.firstReceivedOn).toEqual(O.some("2024-06-04"))
-      expect([rowOf(result, 4).status, rowOf(result, 10).status]).toEqual(["ready", "out"])
+      expect([rowOf(result, 4).status, rowOf(result, 10).status]).toEqual(["Ready", "Out"])
       const expectedSome11 = rowOf(result, 45).item
       assertTrue(O.isSome(expectedSome11), "expected rowOf(result, 45).item")
       expect(expectedSome11.value).toMatchObject({
-        stocking: { kind: "discontinued", on: "2025-06-30" }
+        stocking: { kind: "Discontinued", on: "2025-06-30" }
       })
       const expectedSome12 = rowOf(result, 184).item
       assertTrue(O.isSome(expectedSome12), "expected rowOf(result, 184).item")
@@ -266,7 +266,7 @@ describe("a row discontinued yet active", () => {
         assertTrue(O.isSome(expectedSome13), "expected O.flatMap(A.head(about), (p) => p.proposal)")
         expect(expectedSome13.value, `row ${line}`).toMatchObject({
           field: "isActive",
-          confidence: "low",
+          confidence: "Low",
           lossless: false,
           to: "false",
           alternatives: [""],
@@ -284,18 +284,18 @@ describe("a row discontinued yet active", () => {
         expect(asked.item).toEqual(O.none())
       }
       const before = rowOf(reviewOf(table, {}, []), 45)
-      expect(before.outcome).toBe("decision")
+      expect(before.outcome).toBe("Decision")
       const notActive = rowOf(reviewOf(table, { "row-45": { accepted: ["isActive"] } }, []), 45)
       const expectedSome14 = notActive.item
       assertTrue(O.isSome(expectedSome14), "expected notActive.item")
       expect([notActive.status, expectedSome14.value.stocking]).toEqual([
-        "ready",
+        "Ready",
         { kind: "discontinued", on: "2025-06-30" }
       ])
       const noDate = rowOf(reviewOf(table, { "row-45": { edits: { discontinuedOn: "" } } }, []), 45)
       const expectedSome15 = noDate.item
       assertTrue(O.isSome(expectedSome15), "expected noDate.item")
-      expect([noDate.status, expectedSome15.value.stocking]).toEqual(["ready", { kind: "active" }])
+      expect([noDate.status, expectedSome15.value.stocking]).toEqual(["Ready", { kind: "Active" }])
       expect(noDate.changes).toContainEqual(expect.objectContaining({ how: "typed", field: "discontinuedOn", to: "" }))
     })
   )
@@ -315,16 +315,16 @@ describe("a second import", () => {
       )
       const asked = reviewOf(table, {}, other)
       expect([asked.counts.already, asked.counts.decision]).toEqual([24, 1])
-      expect(rowOf(asked, 2).problems[0]).toMatchObject({ kind: "changed", tone: "decision" })
+      expect(rowOf(asked, 2).problems[0]).toMatchObject({ kind: "Changed", tone: "Decision" })
       expect(rowOf(asked, 2).stored).toEqual([
         { field: "name", stored: "Oak Insert", file: "Oak Foam Insert" },
         { field: "unitCost", stored: "11", file: "12.33" }
       ])
       const kept = reviewOf(table, { "row-2": { stored: "Keep" } }, other)
-      expect([rowOf(kept, 2).status, rowOf(kept, 2).update, kept.counts.already]).toEqual(["already", false, 25])
+      expect([rowOf(kept, 2).status, rowOf(kept, 2).update, kept.counts.already]).toEqual(["Already", false, 25])
       const replaced = reviewOf(table, { "row-2": { stored: "Replace" } }, other)
       expect([rowOf(replaced, 2).status, rowOf(replaced, 2).update, replaced.counts.updates]).toEqual([
-        "ready",
+        "Ready",
         true,
         1
       ])
@@ -334,7 +334,7 @@ describe("a second import", () => {
       for (const decision of [{ stored: "Replace" as const, ...broken }, broken]) {
         const waits = reviewOf(table, { "row-2": decision }, other)
         expect([rowOf(waits, 2).status, rowOf(waits, 2).problems[0]?.field, waits.counts.already]).toEqual([
-          "needs",
+          "Needs",
           O.some("quantityOnHand"),
           24
         ])
@@ -346,11 +346,11 @@ describe("a second import", () => {
       const replaceOnly = reviewOf(noCost, { "row-2": { stored: "Replace" } }, other)
       expect([rowOf(replaceOnly, 2).item, rowOf(replaceOnly, 2).status, replaceOnly.counts.already]).toEqual([
         O.none(),
-        "needs",
+        "Needs",
         24
       ])
       const untouched = reviewOf(noCost, {}, other)
-      expect([rowOf(untouched, 2).status, untouched.counts.already]).toEqual(["already", 25])
+      expect([rowOf(untouched, 2).status, untouched.counts.already]).toEqual(["Already", 25])
       // A SKU in lower case reads once its proposal is accepted or the same value is typed: either way the person
       // acted on the row, and it waits on its cost. The two ways give one outcome and the same counts.
       const lower = yield* stage(new File([Str.replace("SHH-9574,", "shh-9574,")(noCostText)], "items_clean.csv"))
@@ -359,7 +359,7 @@ describe("a second import", () => {
       for (const result of [acceptedSku, typedSku]) {
         expect([rowOf(result, 2).values.sku, rowOf(result, 2).status, rowOf(result, 2).problems[0]?.field]).toEqual([
           "SHH-9574",
-          "needs",
+          "Needs",
           O.some("unitCost")
         ])
       }

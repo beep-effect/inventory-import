@@ -26,7 +26,7 @@ export const line = (state: UploadState.UploadState): string => {
         O.match(total, {
           onNone: () => "Reading",
           onSome: (total) =>
-            `Reading ${wholeNumber.format(done)} of ${UploadState.RowEstimate.guards.counted(rows) ? "" : "about "}${wholeNumber.format(total)} rows`
+            `Reading ${wholeNumber.format(done)} of ${UploadState.RowEstimate.guards.Counted(rows) ? "" : "about "}${wholeNumber.format(total)} rows`
         }),
       Saving: ({ rows }) => `Saving ${wholeNumber.format(done)} of ${wholeNumber.format(rows)} rows`,
       Preparing: () => "Preparing the review",

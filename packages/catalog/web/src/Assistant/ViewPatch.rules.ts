@@ -88,7 +88,7 @@ export const describe: {
         ? "Cleared the search, the filters, the order and the hidden columns"
         : change.what === "Sorting"
           ? "Cleared the order"
-          : `Cleared the ${change.what}`
+          : `Cleared the ${Str.toLowerCase(change.what)}`
   })
 )
 

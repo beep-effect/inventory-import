@@ -73,7 +73,7 @@ import { ResultTableOutcome, ResultTableText } from "./Result/ResultTable.compon
 import { followDraft, namingLeftOver, rowsLeftOver } from "./ReviewDraft.atoms.ts"
 
 /** The rows the result shows: all of them, or those of one outcome. */
-const Filter = LiteralKit(["all", ...OutcomeKind.literals]).annotate({
+const Filter = LiteralKit(["All", ...OutcomeKind.literals]).annotate({
   description: "The rows the result shows: all, or those of one outcome"
 })
 type Filter = typeof Filter.Type
@@ -208,7 +208,7 @@ const filterOf = (input: {
         ? Filter.Enum.TakenBack
         : input.result.notImported > 0
           ? Filter.Enum.NotImported
-          : Filter.Enum.all
+          : Filter.Enum.All
   })
 
 /**
@@ -227,7 +227,7 @@ export const shownRows = perKey((id: ImportId) =>
         onNone: A.empty,
         onSome: ({ view, result }) => {
           const filter = filterOf({ view, result, chosen: get(chosenFilter(id)) })
-          return A.filter(result.rows, (row) => Filter.is.all(filter) || row.outcome === filter)
+          return A.filter(result.rows, (row) => Filter.is.All(filter) || row.outcome === filter)
         }
       }
     )
@@ -302,7 +302,7 @@ export function ResultStep(props: {
     // Rows that replaced a stored item, as the person chose in the review: shown only when there are any.
     ...(result.updated > 0 || filter === "Updated" ? [["Updated", importWords.Updated, result.updated] as const] : []),
     ["Already", importWords.Already, result.already],
-    ["all", importWords.all, result.rows.length]
+    ["All", importWords.all, result.rows.length]
   ]
 
   // The draft is followed here too: rows this browser kept, waiting, for an import somebody else then confirmed are
@@ -531,7 +531,7 @@ export function ResultStep(props: {
         empty={
           <>
             No rows here.{" "}
-            <Button variant="link" size="sm" onClick={() => setFilter("all")}>
+            <Button variant="link" size="sm" onClick={() => setFilter("All")}>
               Show all {result.rows.length}
             </Button>
           </>

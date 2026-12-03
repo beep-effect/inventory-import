@@ -380,14 +380,14 @@ it.effect(
       opening: 0,
       seen: 0,
       madeOn: 0,
-      patch: '[{"kind":"leaveOut"}]',
+      patch: '[{"kind":"LeaveOut"}]',
       rows: '[["row-2"]]',
       count: 1,
       label: "Leave out group"
     }
     yield* client.DecideGroup(group).pipe(Effect.orDie)
     yield* world.drain
-    const newer = { ...group, step: "group-2", seen: 1, patch: '[{"kind":"putBack"}]' }
+    const newer = { ...group, step: "group-2", seen: 1, patch: '[{"kind":"PutBack"}]' }
     yield* client.DecideGroup(newer).pipe(Effect.orDie)
     yield* world.drain
     const page = yield* client.MySteps({ importId }).pipe(Effect.orDie)
@@ -463,7 +463,7 @@ it.effect(
         opening: 0,
         seen: 0,
         madeOn: 0,
-        patch: '[{"kind":"leaveOut"}]',
+        patch: '[{"kind":"LeaveOut"}]',
         rows: '[["row-2"]]',
         count: 1,
         label: "Leave out group"
@@ -482,10 +482,10 @@ it.effect(
       const refusal = yield* S.decodeUnknownEffect(QueuedActRefused)(error).pipe(Effect.orDie)
       expect(refusal.outcome).toBe("ByTheGroupsRows")
       const early = yield* retryQueuedReviewAct({ client, act, refusal, read: before }).pipe(Effect.orDie)
-      expect(early.kind).toBe("hold")
+      expect(early.kind).toBe("Hold")
       const now = yield* retryQueuedReviewAct({ client, act, refusal, read }).pipe(Effect.orDie)
-      expect(now.kind).toBe(act === touched ? "hold" : "send")
-      if (now.kind === "send") {
+      expect(now.kind).toBe(act === touched ? "Hold" : "Send")
+      if (now.kind === "Send") {
         expect(now.act.commandId).not.toBe(act.commandId)
         yield* sendQueuedReviewAct({ client, act: now.act }).pipe(Effect.orDie)
       }
@@ -559,7 +559,7 @@ it.effect(
       Stream.take(1),
       Stream.runDrain
     )
-    expect(A.some(writes, (saved) => Str.includes('"state":"waiting"')(saved))).toBe(true)
+    expect(A.some(writes, (saved) => Str.includes('"state":"Waiting"')(saved))).toBe(true)
     expect(A.some(writes, (saved) => Str.includes('"state":"sent"')(saved))).toBe(true)
   })
 )

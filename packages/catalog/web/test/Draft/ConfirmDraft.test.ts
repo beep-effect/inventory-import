@@ -296,7 +296,7 @@ describe("a confirm", () => {
       assertTrue(O.isSome(requiredEntry3), "expected t.confirms[1]")
       yield* Deferred.succeed(requiredEntry3.value.answer, t.atRevision({ revision: 12, status: "Imported", result }))
       yield* settle
-      expect([t.held().revision, t.held().status]).toEqual([12, "imported"])
+      expect([t.held().revision, t.held().status]).toEqual([12, "Imported"])
       // The draft ends on the confirmed picture: nothing held, nothing left over (every row was in the confirm).
       expect([t.draft().ended, t.draft().leftOver, O.isNone(t.draft().held), t.draft().unsent]).toEqual([
         true,

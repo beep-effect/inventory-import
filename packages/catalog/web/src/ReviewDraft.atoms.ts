@@ -716,7 +716,7 @@ export const dismissTakeBack = perKey((id: ImportId) =>
 export const confirmingImport = perKey((id: ImportId) =>
   Atom.map(
     draftOf(id),
-    (draft) => draft.confirm !== ConfirmPhase.Enum.idle || O.exists(draft.heldBack, (why) => !why.read)
+    (draft) => draft.confirm !== ConfirmPhase.Enum.Idle || O.exists(draft.heldBack, (why) => !why.read)
   )
 )
 

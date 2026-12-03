@@ -99,7 +99,7 @@ describe("CSV", () => {
       expect(texts(rowAt(table, 5))[1]).toBe("Round bar Ø 12 mm")
       expect(texts(rowAt(table, 6))[1]).toBe("Washer ½ inch")
       const note = noteOf(table, "NotUtf8")
-      expect(O.map(note, (n) => [n.level, n.rows])).toEqual(O.some(["warning", [5, 6]]))
+      expect(O.map(note, (n) => [n.level, n.rows])).toEqual(O.some(["Warning", [5, 6]]))
     })
   )
 
@@ -212,7 +212,7 @@ describe("CSV", () => {
         sheet: O.none(),
         file: textFile('SKU,Item\nBRK-040,"Steel bracket\nFW-M8,x\n', "items.csv")
       })
-      expect(error.kind).toBe("unreadable")
+      expect(error.kind).toBe("Unreadable")
       expect(error.problem).toContain("row 2")
       expect(error.todo).toBe("Fix that row in the file and choose it again.")
     })
@@ -298,7 +298,7 @@ describe("Workbook", () => {
         file: fixture("sheets.xlsx", "sheets.xlsx"),
         sheet: O.some("Empty")
       })
-      expect(error.kind).toBe("empty")
+      expect(error.kind).toBe("Empty")
       expect(error.problem).toContain('the sheet "Empty"')
     })
   )
@@ -386,7 +386,7 @@ describe("Workbook", () => {
       const table = yield* messy
       expect(rowAt(table, 8).cells[2]).toEqual({ type: "error", text: "#N/A", formula: "=NA()" })
       expect(rowAt(table, 8).cells[4]).toEqual({ type: "error", text: "#DIV/0!", formula: "=C8/0" })
-      expect(O.map(noteOf(table, "ErrorCells"), (n) => [n.level, n.rows])).toEqual(O.some(["warning", [8]]))
+      expect(O.map(noteOf(table, "ErrorCells"), (n) => [n.level, n.rows])).toEqual(O.some(["Warning", [8]]))
     })
   )
 
@@ -414,7 +414,7 @@ describe("Workbook", () => {
       const table = yield* messy
       expect(texts(rowAt(table, 12))[0]).toBe("Total")
       expect(O.map(noteOf(table, "TotalRow"), (n) => n.rows)).toEqual(O.some([12]))
-      expect(O.map(noteOf(table, "SecondTable"), (n) => [n.level, n.rows])).toEqual(O.some(["warning", [15, 16, 17]]))
+      expect(O.map(noteOf(table, "SecondTable"), (n) => [n.level, n.rows])).toEqual(O.some(["Warning", [15, 16, 17]]))
     })
   )
 
@@ -483,7 +483,7 @@ describe("Failures a person can act on", () => {
     "unreadable: a password-protected workbook says how to remove the password",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* failure(fixture("password.xlsx", "password.xlsx"))
-      expect(error.kind).toBe("unreadable")
+      expect(error.kind).toBe("Unreadable")
       expect(error.todo).toContain("remove the password")
     })
   )
@@ -512,11 +512,11 @@ describe("Failures a person can act on", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const whole = bytesOf("fixtures/spreadsheet/sheets.xlsx")
       const head = yield* failure(new File([whole.subarray(0, 3000)], "cut.xlsx"))
-      expect(head).toMatchObject({ kind: "unreadable", problem: expect.stringContaining("damaged or incomplete") })
+      expect(head).toMatchObject({ kind: "Unreadable", problem: expect.stringContaining("damaged or incomplete") })
       const half = yield* failure(new File([whole.subarray(0, Math.floor(whole.length / 2))], "half.xlsx"))
-      expect(half.kind).toBe("unreadable")
+      expect(half.kind).toBe("Unreadable")
       const zip = yield* failure(new File([whole.subarray(0, 3000)], "photos.zip"))
-      expect(zip.kind).toBe("unreadable")
+      expect(zip.kind).toBe("Unreadable")
     })
   )
 
@@ -542,12 +542,12 @@ describe("Failures a person can act on", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const nothing = yield* failure(textFile("", "empty.csv"))
       expect(nothing).toMatchObject({
-        kind: "empty",
+        kind: "Empty",
         problem: '"empty.csv" is empty.',
         todo: "Choose the file that holds the rows to import."
       })
-      expect((yield* failure(textFile("\n\n,,\n", "blank.csv"))).kind).toBe("empty")
-      expect((yield* failure(fixture("empty.xlsx", "empty.xlsx"))).kind).toBe("empty")
+      expect((yield* failure(textFile("\n\n,,\n", "blank.csv"))).kind).toBe("Empty")
+      expect((yield* failure(fixture("empty.xlsx", "empty.xlsx"))).kind).toBe("Empty")
     })
   )
 
@@ -584,7 +584,7 @@ describe("A file whose name lies about its content", () => {
         sheet: O.none(),
         file: fixture("sheets.xlsx", "items.csv")
       })
-      expect(table.kind).toBe("xlsx")
+      expect(table.kind).toBe("Xlsx")
       expect(O.map(noteOf(table, "WrongExtension"), (n) => n.message)).toEqual(
         O.some('The file is named ".csv" but holds an Excel workbook; it was read as .xlsx.')
       )
@@ -599,7 +599,7 @@ describe("A file whose name lies about its content", () => {
         sheet: O.none(),
         file: fixture("utf8-bom.csv", "items.xlsx")
       })
-      expect(table.kind).toBe("csv")
+      expect(table.kind).toBe("Csv")
       const wrongExtension = noteOf(table, "WrongExtension")
       assertTrue(O.isSome(wrongExtension))
     })

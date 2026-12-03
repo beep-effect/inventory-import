@@ -223,7 +223,7 @@ describe("the confirm and a row that waits", () => {
       A.map(pressed.effects, DraftEffect.guards.Send),
       pressed.draft.confirm,
       A.map(sends(pressed), (send) => send.over)
-    ]).toEqual([[true], "waiting", [{ "row-1": [O.some(acceptedOut)] }]])
+    ]).toEqual([[true], "Waiting", [{ "row-1": [O.some(acceptedOut)] }]])
   })
 
   it("refused for an accept taken back, a row left with nothing goes as a put-back where the server holds more", () => {

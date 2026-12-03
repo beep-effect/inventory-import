@@ -58,6 +58,7 @@ export declare namespace DimensionsDraft {
     readonly length: string
     readonly width: string
     readonly height: string
+    // literal-case: unit symbols stored with the dimension
     readonly unit: "cm" | "in"
   }
 }

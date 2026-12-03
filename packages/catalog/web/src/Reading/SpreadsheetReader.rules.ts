@@ -283,11 +283,11 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
   const extension = extensionOf(fileName)
   const holds = FileKind.match(format, { Csv: () => "CSV text", Xlsx: () => "an Excel workbook" })
   const readAs = FileKind.match(format, { Csv: () => "CSV", Xlsx: () => ".xlsx" })
-  const notes: Array<Note> = O.exists(
-    extension,
-    (extension) =>
-      extension === format ||
-      FileKind.match(format, { Csv: () => extension === "txt", Xlsx: () => extension === "xlsm" })
+  const notes: Array<Note> = O.exists(extension, (extension) =>
+    FileKind.match(format, {
+      Csv: () => extension === "csv" || extension === "txt",
+      Xlsx: () => extension === "xlsx" || extension === "xlsm"
+    })
   )
     ? []
     : [

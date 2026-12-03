@@ -254,81 +254,81 @@ const stateOnModel = perKey((id: ImportId) =>
 export const liveReviewState = stateOnModel
 
 /** What a run of the tab's queue was asked to do. */
-const RunKind = LiteralKit(["open", "press", "history", "retry", "settle", "dismiss"]).annotate({
+const RunKind = LiteralKit(["Open", "Press", "History", "Retry", "Settle", "Dismiss"]).annotate({
   description: "Open the queue, queue a press or a history press, retry, settle held rows, or dismiss a refusal"
 })
 declare namespace RunKind {
-  export type Encoded = "open" | "press" | "history" | "retry" | "settle" | "dismiss"
+  export type Encoded = "Open" | "Press" | "History" | "Retry" | "Settle" | "Dismiss"
 }
 
 class RunOpen extends S.Opaque<RunOpen, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(RunKind.Enum.open) }).annotate({ description: "Open the tab's queue and send what waits" })
+  S.Struct({ kind: S.tag(RunKind.Enum.Open) }).annotate({ description: "Open the tab's queue and send what waits" })
 ) {}
 declare namespace RunOpen {
   export interface Encoded {
-    readonly kind: "open"
+    readonly kind: "Open"
   }
 }
 
 class RunPress extends S.Opaque<RunPress, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(RunKind.Enum.press),
+    kind: S.tag(RunKind.Enum.Press),
     press: Act.annotateKey({ description: "The row or group press the region made" })
   }).annotate({ description: "Queue a press of the region" })
 ) {}
 declare namespace RunPress {
   export interface Encoded {
-    readonly kind: "press"
+    readonly kind: "Press"
     readonly press: ReviewAct.Encoded
   }
 }
 
 class RunHistory extends S.Opaque<RunHistory, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(RunKind.Enum.history),
+    kind: S.tag(RunKind.Enum.History),
     direction: LiteralKit(["Undo", "Redo"]).annotateKey({ description: "Whether the step is undone or redone" }),
     step: HistoryStep
   }).annotate({ description: "Queue an Undo or a Redo of the history" })
 ) {}
 declare namespace RunHistory {
   export interface Encoded {
-    readonly kind: "history"
+    readonly kind: "History"
     readonly direction: "Undo" | "Redo"
     readonly step: HistoryStep.Encoded
   }
 }
 
 class RunRetry extends S.Opaque<RunRetry, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(RunKind.Enum.retry) }).annotate({ description: "Try the tab's held acts again" })
+  S.Struct({ kind: S.tag(RunKind.Enum.Retry) }).annotate({ description: "Try the tab's held acts again" })
 ) {}
 declare namespace RunRetry {
   export interface Encoded {
-    readonly kind: "retry"
+    readonly kind: "Retry"
   }
 }
 
 class RunSettle extends S.Opaque<RunSettle, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(RunKind.Enum.settle),
+    kind: S.tag(RunKind.Enum.Settle),
     picks: S.Array(LinePick).annotateKey({ description: "The side the person kept for each held row" })
   }).annotate({ description: "Settle held rows by the person's picks" })
 ) {}
 declare namespace RunSettle {
   export interface Encoded {
-    readonly kind: "settle"
+    readonly kind: "Settle"
     readonly picks: ReadonlyArray<LinePick.Encoded>
   }
 }
 
 class RunDismiss extends S.Opaque<RunDismiss, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(RunKind.Enum.dismiss),
+    kind: S.tag(RunKind.Enum.Dismiss),
     dismissed: RequestId.annotateKey({ description: "The refused act whose message the person dismissed" })
   }).annotate({ description: "Forget a refused act the person dismissed" })
 ) {}
 declare namespace RunDismiss {
   export interface Encoded {
-    readonly kind: "dismiss"
+    readonly kind: "Dismiss"
     readonly dismissed: RequestId.Encoded
   }
 }
@@ -485,13 +485,13 @@ const runQueue = apiRuntime.fn<Input>()(
         const commandId = RequestId.make(SecureRandom.uuidV4Unsafe())
         const read = input.read.value
         const act = yield* RunRequest.match(request, {
-          press: ({ press }) => queuePressOnReview({ importId: id, read, commandId, press }).pipe(Effect.asSome),
-          history: ({ step: selected, direction }) =>
+          Press: ({ press }) => queuePressOnReview({ importId: id, read, commandId, press }).pipe(Effect.asSome),
+          History: ({ step: selected, direction }) =>
             queueHistoryPress({ client, importId: id, read, commandId, selected, direction }),
-          open: () => Effect.succeedNone,
-          retry: () => Effect.succeedNone,
-          settle: () => Effect.succeedNone,
-          dismiss: () => Effect.succeedNone
+          Open: () => Effect.succeedNone,
+          Retry: () => Effect.succeedNone,
+          Settle: () => Effect.succeedNone,
+          Dismiss: () => Effect.succeedNone
         })
         if (O.isSome(act)) {
           yield* lock.withPermit(
@@ -504,7 +504,7 @@ const runQueue = apiRuntime.fn<Input>()(
           )
         }
       }
-      if (RunRequest.guards.dismiss(request)) {
+      if (RunRequest.guards.Dismiss(request)) {
         yield* lock.withPermit(
           Effect.suspend(() =>
             keep({
@@ -518,7 +518,7 @@ const runQueue = apiRuntime.fn<Input>()(
           )
         )
       }
-      if (RunRequest.guards.settle(request) && O.isSome(input.read)) {
+      if (RunRequest.guards.Settle(request) && O.isSome(input.read)) {
         const read = input.read.value
         for (const pick of request.picks) {
           yield* lock.withPermit(
@@ -564,14 +564,14 @@ const runQueue = apiRuntime.fn<Input>()(
           )
         }
       }
-      if (O.isSome(input.read) && RunRequest.isAnyOf([RunKind.Enum.open, RunKind.Enum.retry])(request)) {
+      if (O.isSome(input.read) && RunRequest.isAnyOf([RunKind.Enum.Open, RunKind.Enum.Retry])(request)) {
         const read = input.read.value
         for (const entry of queueIn({ registry, key })) {
           if (!ReviewActEntry.guards.Held(entry)) continue
           const { refusal } = entry
           if (O.isNone(refusal)) continue
           const retried = yield* retryQueuedReviewAct({ client, act: entry.act, refusal: refusal.value, read })
-          if (Retry.guards.hold(retried)) continue
+          if (Retry.guards.Hold(retried)) continue
           yield* lock.withPermit(
             Effect.gen(function* () {
               const queue = queueIn({ registry, key })
@@ -583,9 +583,9 @@ const runQueue = apiRuntime.fn<Input>()(
                   current !== entry
                     ? [current]
                     : Retry.match(retried, {
-                        hold: () => [current],
-                        drop: () => [],
-                        send: ({ act }) => [ActWaiting.make({ act })]
+                        Hold: () => [current],
+                        Drop: () => [],
+                        Send: ({ act }) => [ActWaiting.make({ act })]
                       })
                 )
               })

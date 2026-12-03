@@ -20,7 +20,7 @@ const changed = Problem.make({
   field: O.some("sku"),
   message: "SKU SHH-9574 is already there with other values.",
   ask: O.none(),
-  choices: ["keep", "replace"]
+  choices: ["Keep", "Replace"]
 })
 
 const buttonsOf = (stored: ReadonlyArray<StoredDifference>): ReadonlyArray<string> => {

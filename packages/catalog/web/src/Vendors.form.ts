@@ -76,16 +76,18 @@ const nameSentence = ({ at, line }: Placed): O.Option<string> =>
  * once, on its name: a sentence the box would share with the name is the name's.
  */
 const boxSentence =
+  // literal-case: the field names in the vendor form
   (key: "cost" | "lead") =>
-  ({ at, line }: Placed): O.Option<string> =>
-    O.filter(
-      placedSentence({ at, line: { ...readingLine, name: line.name, [key]: line[key] } }),
-      (sentence) => !O.contains(nameSentence({ at, line }), sentence)
-    )
+    ({ at, line }: Placed): O.Option<string> =>
+      O.filter(
+        placedSentence({ at, line: { ...readingLine, name: line.name, [key]: line[key] } }),
+        (sentence) => !O.contains(nameSentence({ at, line }), sentence)
+      )
 
 /** A rule of the line at `at`, said on its box (`vendors[1].cost`) while that line is in the popover. */
 const lineRule = (rule: {
   readonly at: number
+  // literal-case: the field names in the vendor form
   readonly box: "name" | "cost" | "lead"
   readonly said: (placed: Placed) => O.Option<string>
 }): Across<VendorsValues> =>
