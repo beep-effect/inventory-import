@@ -55,7 +55,7 @@ import {
   TakeBackCounts
 } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
-import { NotConfirmedResult } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
+import { NotConfirmedResult, StoredResult } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
 import { ItemWriteSkip, ItemWriteTotals } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
 import { ItemKept, TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
@@ -623,7 +623,7 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
           northline: yield* heldBy(theirs)
         }
         const oursLatest = yield* d1Results.latest({ importId: ours.importId, organizationId: ours.organizationId })
-        const fixed = O.flatMap(oursLatest, (latest) => O.map(latest.stored, (stored) => stored.fixed))
+        const fixed = StoredResult.guards.written(oursLatest) ? O.some(oursLatest.fixed) : O.none()
         testCase.holds({ ...held, rows: plan.plan.rows.length, fixed })
         // The Result step's reads over each store's tables, for each import and for a member of the other organization.
         const asks = [ours, theirs, { ...ours, organizationId: northline }, { ...theirs, organizationId: prairie }]
