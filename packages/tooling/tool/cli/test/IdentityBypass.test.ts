@@ -360,3 +360,96 @@ describe("identity rules on migrated packages", () => {
     expect(rulesOf([fileIn("Check.ts")("const filter = S.isInt(annotations)")])).toContain("R6")
   })
 })
+
+describe("identity evidence at the declaration", () => {
+  const probes: ReadonlyArray<readonly [string, ReadonlyArray<IdentityRule>]> = [
+    ["export const bag = {...{Word:S.String}}", ["R5"]],
+    ["const bag = {Word:S.String}; export const Word=bag.Word", ["R5"]],
+    ["export default [S.String] as const", ["R5"]],
+    ["const build = () => S.String; export const First = build()", ["R5"]],
+    ["function build(){ return S.String }; export const First = build()", ["R5"]],
+    ["const build = () => 42; export const First = build()", []],
+    [
+      'function build(){return S.String.pipe($I.annotate("Word",{description:"word"}))}; export const First=build()',
+      ["R3", "R5"]
+    ],
+    [
+      'const other={brand:()=>()=>S.Number}; export const Word=S.String.pipe($I.annotate("Word",{description:"word"}),other.brand())',
+      ["R7"]
+    ],
+    ["const tracker={pick:()=>7}; export const Value=tracker.pick()", []],
+    ['export const Word=S.Struct({identifier:S.String}).pipe($I.annotate("Word",{description:"word"}))', []],
+    [
+      'import * as M from "effect/rpc/RpcMiddleware"; const MW=M; class Gate extends MW.Service<Other>()("Gate") {}',
+      ["R5", "R8"]
+    ],
+    [
+      'import * as M from "effect/rpc/RpcMiddleware"; const {Service: Base}=M; class Gate extends Base<Other>()("Gate") {}',
+      ["R5", "R8"]
+    ],
+    [
+      'import * as M from "effect/rpc/RpcMiddleware"; const Base=M.Service; class Gate extends Base<Other>()("Gate") {}',
+      ["R5", "R8"]
+    ],
+    ['import * as M from "effect/rpc/RpcMiddleware"; class Gate extends M.Service<(Gate)>()($I.id("Gate")) {}', []],
+    ['class Word extends S.Class<Word>($I.id("Word"))({}, {description:"word",...extra}) {}', ["R6"]],
+    ['class Word extends S.Class<Word>($I.id("Word"))({}, {description:"  "}) {}', ["R6"]]
+  ]
+  for (const [source, expected] of probes)
+    it(source, () => {
+      expect(rulesOf([fileIn("A.ts")(composer + source)])).toEqual(expected)
+    })
+})
+
+it("checks a thousand small files with deferred prefixes in under seven seconds", () => {
+  const files = A.makeBy(1000, (index) =>
+    fileIn(`File${index}.ts`)(
+      composer +
+        A.join(
+          A.makeBy(
+            14,
+            (suffix) =>
+              `class State${suffix} extends S.Class<State${suffix}>($I.id("Item${index}State${suffix}"))({}, {description:"state"}) {}`
+          ),
+          "\n"
+        )
+    )
+  )
+  const start = performance.now()
+  expect(rulesOf(files)).toEqual([])
+  expect(performance.now() - start).toBeLessThan(7000)
+})
+
+it("shows the exact literal to replace when the duplicated name uses single quotes", () => {
+  const source = composer + "class Word extends S.Class<Word>($I.id('Word'))({}, {description:'word'}) {}"
+  const hits = readPackage({
+    package: pkg,
+    files: [identityFile, fileIn("A.ts")(source), fileIn("B.ts")(source)]
+  }).findings
+  expect(A.map(hits, (hit) => [hit.file, hit.rule, hit.instead])).toEqual([
+    [
+      "packages/probe/src/B.ts",
+      "R4",
+      "class Word extends S.Class<Word>($I.id(⟪quoted name ending in Word⟫))({}, {description:'word'}) {}"
+    ]
+  ])
+})
+
+it("follows a namespace's local spreads and only the projected member", () => {
+  const file = fileIn("A.ts")(
+    "export namespace NS {const a={Unused:S.Number,Word:S.String}; const b={...a}; export const Word=b.Word}"
+  )
+  const read = readPackage({ package: pkg, files: [file, identityFile] })
+  expect(A.map(read.findings, (finding) => finding.message)).toEqual([
+    expect.stringContaining("schema-export Word is not named")
+  ])
+})
+
+it("prints a working annotation line with the existing description", () => {
+  const before = 'export const Word = S.String.annotate({description:"word"})'
+  const files = [identityFile, fileIn("A.ts")(composer + before)]
+  const read = readPackage({ package: pkg, files })
+  const replacement = 'export const Word = S.String.pipe($I.annotate("Word", {description:"word"}))'
+  expect(A.map(read.findings, (hit) => hit.instead)).toEqual([replacement])
+  expect(rulesOf([fileIn("A.ts")(composer + replacement)])).toEqual([])
+})

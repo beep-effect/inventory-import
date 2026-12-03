@@ -11,7 +11,8 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { DeclarationKind, Described, Naming } from "./identityModels.ts"
-import type { Imported, Node } from "./identitySyntax.ts"
+import { keepsIdentifier } from "./identityModels.ts"
+import type { Imported, Node, bindingsOf } from "./identitySyntax.ts"
 import {
   argumentAt,
   argumentsOf,
@@ -22,11 +23,35 @@ import {
   identifierOf,
   list,
   memberNames,
+  ordinaryReceiver,
   propertyIn,
   propertyOf,
   rootOf,
   textOf
 } from "./identitySyntax.ts"
+
+/** Resolves the operation that follows a naming annotation to its defining module. */
+export const preservesName = (at: {
+  readonly node: Node
+  readonly imports: HashMap.HashMap<string, Imported>
+  readonly bindings: ReturnType<typeof bindingsOf>
+}): boolean => {
+  const callee = O.map(bareAt(at.node, "callee"), at.bindings.resolve)
+  const receiver = O.flatMap(callee, (c) => (c.type === "MemberExpression" ? bareAt(c, "object") : O.some(c)))
+  const entry = O.flatMap(O.flatMap(receiver, at.bindings.unboundName), (name) => HashMap.get(at.imports, name))
+  if (O.isNone(entry) || O.isNone(callee)) return false
+  const name =
+    callee.value.type === "MemberExpression"
+      ? O.isNone(entry.value.imported)
+        ? propertyOf(callee.value)
+        : O.none()
+      : entry.value.imported
+  return O.exists(name, (verb) =>
+    verb === "withStatics"
+      ? entry.value.module === "@beep/schema/SchemaUtils/withStatics"
+      : entry.value.module === schemaModule && A.contains(keepsIdentifier, verb)
+  )
+}
 
 export const schemaModule = "effect/Schema"
 export const contextModule = "effect/Context"
@@ -161,7 +186,7 @@ export const describedIn = (record: O.Option<Node>): Described =>
       return O.match(O.flatMap(propertyIn(node, "description"), bareAt("value")), {
         onNone: () =>
           A.some(list(node, "properties"), (property) => property.type === "SpreadElement") ? "computed" : "missing",
-        onSome: (value) => (O.exists(textOf(value), Str.isNonEmpty) ? "literal" : "computed")
+        onSome: (value) => (O.exists(textOf(value), (text) => Str.isNonEmpty(Str.trim(text))) ? "literal" : "computed")
       })
     }
   })
@@ -181,6 +206,7 @@ export const recordSlot = (record: Node): Slot =>
 
 /** The parts of the file a slot is read against: which names are the composer, the modules, the imports. */
 export interface Context {
+  readonly resolve: (node: Node) => Node
   readonly imports: HashMap.HashMap<string, Imported>
   /** The composer's local name, when the file imports it from the package composer. */
   readonly composer: O.Option<string>
@@ -386,8 +412,7 @@ export const chainOf: {
   const onModule = O.exists(
     identifierOf(object),
     (name) =>
-      O.exists(HashMap.get(context.imports, name), (imported) => O.isNone(imported.imported)) ||
-      isComposer(name, context)
+      O.exists(HashMap.get(context.imports, name), (imported) => imported.namespace) || isComposer(name, context)
   )
   if (onModule) return { base: at, steps: [] }
   const inner = object.type === "Identifier" ? { base: object, steps: [] } : chainOf(object, context)
@@ -411,6 +436,7 @@ export const isSchemaValue: {
   (node: Node, context: Context): boolean
 } = dual(2, (node: Node, context: Context): boolean => {
   const chain = chainOf(node, context)
+  if (ordinaryReceiver(context.resolve(chain.base))) return false
   const fromSchema = O.exists(
     chainRoot(chain.base),
     ({ object, property }) =>

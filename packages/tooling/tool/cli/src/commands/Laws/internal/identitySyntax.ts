@@ -7,6 +7,8 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -133,6 +135,7 @@ export const linesOf = (source: string): ((offset: number) => number) => {
 // The file's imports
 
 export interface Imported {
+  readonly namespace: boolean
   readonly module: string
   /** The name taken out of the module, or none for the module whole (`* as`, or its default). */
   readonly imported: O.Option<string>
@@ -154,7 +157,9 @@ export const importsOf = (program: Node): HashMap.HashMap<string, Imported> =>
                 : O.none()
             return O.match(local, {
               onNone: () => [],
-              onSome: (name): ReadonlyArray<readonly [string, Imported]> => [[name, { module, imported }]]
+              onSome: (name): ReadonlyArray<readonly [string, Imported]> => [
+                [name, { module, imported, namespace: specifier.type === "ImportNamespaceSpecifier" }]
+              ]
             })
           })
       })
@@ -175,3 +180,108 @@ export const propertyIn: {
       )
   )
 )
+
+/** Finds immutable bindings in the lexical scope of a use, including declarations later in the block. */
+export const bindingsOf = (program: Node) => {
+  interface Frame {
+    readonly outer: O.Option<Frame>
+    readonly values: MutableHashMap.MutableHashMap<string, Node>
+  }
+  let scopes = HashMap.empty<Node, Frame>()
+  let picked = HashMap.empty<Node, { readonly object: Node; readonly property: string }>()
+  const index = (at: { readonly node: Node; readonly frame: Frame }): void => {
+    const { node, frame } = at
+    const local = A.contains(
+      ["BlockStatement", "TSModuleBlock", "ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"],
+      node.type
+    )
+      ? { outer: O.some(frame), values: MutableHashMap.empty<string, Node>() }
+      : frame
+    if (node.type === "FunctionDeclaration")
+      O.map(O.flatMap(field(node, "id"), identifierOf), (name) => {
+        MutableHashMap.set(frame.values, name, node)
+      })
+    if (node.type === "VariableDeclaration")
+      for (const decl of list(node, "declarations")) {
+        const binding = O.flatMap(field(decl, "id"), identifierOf)
+        const pattern = field(decl, "id")
+        const init = bareAt(decl, "init")
+        if (node["kind"] === "const" && O.isSome(init) && O.isSome(pattern) && pattern.value.type === "ObjectPattern") {
+          for (const prop of list(pattern.value, "properties")) {
+            const target = field(prop, "value")
+            const property = O.flatMap(field(prop, "key"), (key) =>
+              prop["computed"] === true ? textOf(key) : O.orElse(identifierOf(key), () => textOf(key))
+            )
+            if (O.isSome(target) && O.isSome(property)) {
+              const name = identifierOf(target.value)
+              if (O.isSome(name)) {
+                MutableHashMap.set(local.values, name.value, target.value)
+                picked = HashMap.set(picked, target.value, { object: init.value, property: property.value })
+              }
+            }
+          }
+        }
+        if (O.isSome(binding))
+          MutableHashMap.set(
+            local.values,
+            binding.value,
+            node["kind"] === "const" ? O.getOrElse(bareAt(decl, "init"), () => decl) : decl
+          )
+      }
+    for (const param of list(node, "params"))
+      O.map(identifierOf(param), (name) => {
+        MutableHashMap.set(local.values, name, param)
+      })
+    if (node.type === "Identifier") scopes = HashMap.set(scopes, node, local)
+    for (const child of children(node)) index({ node: child, frame: local })
+  }
+  index({ node: program, frame: { outer: O.none(), values: MutableHashMap.empty() } })
+  const binding = (node: Node): O.Option<Node> => {
+    const name = identifierOf(node)
+    if (O.isNone(name)) return O.none()
+    let frame = HashMap.get(scopes, node)
+    while (O.isSome(frame)) {
+      const next = MutableHashMap.get(frame.value.values, name.value)
+      if (O.isSome(next)) return next
+      frame = frame.value.outer
+    }
+    return O.none()
+  }
+  const resolve = (node: Node): Node => {
+    let current = bare(node)
+    let visited = HashSet.empty<Node>()
+    while (current.type === "Identifier" && !HashSet.has(visited, current)) {
+      visited = HashSet.add(visited, current)
+      const next = binding(current)
+      if (O.isNone(next)) break
+      current = next.value
+    }
+    return current
+  }
+  const unboundName = (node: Node): O.Option<string> => {
+    const value = resolve(node)
+    return O.isNone(binding(value)) ? identifierOf(value) : O.none()
+  }
+  const member = (node: Node): O.Option<{ readonly object: string; readonly property: string }> => {
+    const at = resolve(node)
+    const pick = HashMap.get(picked, at)
+    const receiver = O.isSome(pick) ? O.some(pick.value.object) : bareAt(at, "object")
+    const property = O.isSome(pick) ? O.some(pick.value.property) : propertyOf(at)
+    return O.all({ object: O.flatMap(receiver, unboundName), property })
+  }
+  return { resolve, unboundName, member }
+}
+
+/** These receivers have ordinary JavaScript methods with names that also occur on schemas. */
+export const ordinaryReceiver = (node: Node): boolean =>
+  A.contains(
+    [
+      "Literal",
+      "ObjectExpression",
+      "ArrayExpression",
+      "FunctionDeclaration",
+      "FunctionExpression",
+      "ArrowFunctionExpression"
+    ],
+    node.type
+  )

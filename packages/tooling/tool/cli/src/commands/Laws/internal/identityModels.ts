@@ -108,6 +108,7 @@ export declare namespace Described {
 /** One declaration the file makes, as the census counts it. */
 export interface Declaration {
   readonly kind: DeclarationKind
+  readonly persistedKey?: boolean
   readonly bareRecord?: boolean
   /** The name the declaration is bound to: its class or const, or a nested block's own literal. */
   readonly name: O.Option<string>
@@ -126,6 +127,7 @@ export interface Declaration {
 /** A place that breaks a rule: its rule, line, text, the line to write instead and whether `identity:fix` may write it. */
 export interface IdentityFinding {
   readonly rule: IdentityRule
+  readonly proposedName?: string
   readonly prefixFor?: string
   readonly line: number
   /** The line it stands on, trimmed. */
@@ -156,6 +158,8 @@ export interface IdentityRead {
 
 /** The package a file belongs to: its `package.json` name and its folder from the root, with no closing slash. */
 export interface PackageOf {
+  readonly imports?: Readonly<Record<string, unknown>>
+  readonly isMakerSource?: (path: string) => boolean
   readonly name: string
   readonly root: string
 }

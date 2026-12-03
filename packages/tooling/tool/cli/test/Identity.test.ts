@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -144,3 +145,117 @@ describe("writing identities", () => {
     })
   )
 })
+
+it.effect(
+  "both write modes report remaining source findings and respect package roots",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+    const state = 'import * as S from "effect/Schema"\nexport const State=S.String.annotate({description:"state"})'
+    const test =
+      'import { $SampleId } from "../src/internal/identity.ts"\nconst $I=$SampleId.create("Test")\nexport const code=$I.make("Row")'
+    yield* inTree(
+      {
+        "package.json": json({ name: "root", workspaces: ["packages/*"], scripts: { format: "oxfmt" } }),
+        "packages/sample/package.json": manifest,
+        "packages/sample/src/internal/identity.ts": root,
+        "packages/sample/src/A.ts": state,
+        "packages/sample/src/B.ts": state,
+        "packages/sample/src/C.ts":
+          Str.replace("State", "Clock")(state) + '\nexport const Fresh=S.Number.annotate({description:"fresh"})',
+        "packages/sample/src/D.ts": A.join(
+          [...head, 'export const Clock=S.String.pipe($I.annotate("Clock",{description:"clock"}))'],
+          "\n"
+        ),
+        "packages/sample/docs/src/Guide.ts": state,
+        "packages/sample/src/test/Nested.ts": test
+      },
+      onMain().pipe(
+        Effect.andThen(
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+            const repo = yield* Repo
+            const written = yield* identityLaw({ ...check, write: true })
+            const tests = yield* identityLaw({ ...check, write: true, tests: true })
+            const guide = yield* repo.text(repo.join(repo.root, "packages/sample/docs/src/Guide.ts"))
+            expect(guide).toBe(state)
+            const nested = yield* repo.text(repo.join(repo.root, "packages/sample/src/test/Nested.ts"))
+            expect(nested).toBe(test)
+            for (const file of ["A", "B"]) {
+              const unchanged = yield* repo.text(repo.join(repo.root, `packages/sample/src/${file}.ts`))
+              expect(unchanged).toBe(state)
+              expect(written).toContainEqual(
+                expect.objectContaining({ text: expect.stringMatching(new RegExp(file + "\\.ts:.*R4.*State")) })
+              )
+            }
+            const mixed = yield* repo.text(repo.join(repo.root, "packages/sample/src/C.ts"))
+            expect(mixed).toContain('$I.annotate("Fresh"')
+            expect(mixed).not.toContain('$I.annotate("Clock"')
+            expect(written).toContainEqual(
+              expect.objectContaining({ text: expect.stringMatching(/C\.ts:.*R4.*Clock.*D\.ts/) })
+            )
+            expect(tests).toContainEqual(expect.objectContaining({ text: expect.stringMatching(/B\.ts:.*R5/) }))
+          })
+        )
+      )
+    )
+  })
+)
+
+it.effect(
+  "counts migrations while preserving the request context key",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+    const lines = yield* inTree(
+      {
+        "packages/sample/package.json": manifest,
+        "packages/sample/src/internal/identity.ts": root,
+        "packages/sample/src/A.ts": A.join(
+          [
+            ...head,
+            'import * as D from "@alchemy.run/domain"',
+            'class Gate extends D.RequestContext<Gate>()("@t/sample/A/Gate",S.String) {}',
+            'const record={description:"event"}',
+            'class E extends D.Event("E",{},record) {}',
+            "export const bag={...{Word:S.String}}"
+          ],
+          "\n"
+        )
+      },
+      onMain().pipe(Effect.andThen(identityLaw({ ...check, census: true })))
+    )
+    expect(A.map(lines, (line) => line.text)).toContain("packages/sample\t0\t1\t0\t1\t0")
+  })
+)
+
+it.effect(
+  "reports misplaced makers without sweeping their packages, and checks a malformed marker",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+    const schema = 'import * as S from "effect/Schema"\nexport const Word=S.String'
+    const lines = yield* inTree(
+      {
+        "packages/foundation/modeling/identity-next/package.json": json({
+          name: "@beep/identity-next",
+          exports: { "./Identity": "./src/Identity.ts" }
+        }),
+        "packages/sample/package.json": json({
+          name: "@t/sample",
+          imports: { "#maker": "@beep/identity-next/Identity" }
+        }),
+        "packages/sample/src/Other.ts":
+          'import * as I from "#maker"\nconst {make: build}=I\nexport const x=build("@t/sample")',
+        "packages/sample/src/Another.ts":
+          'import * as I from "../../foundation/modeling/identity-next/src/Identity.ts"\nconst build=I.make\nexport const x=build("@t/sample")',
+        "packages/sample/src/Word.ts": schema,
+        "packages/bound/package.json": json({ name: "@t/bound" }),
+        "packages/bound/src/internal/identity.ts":
+          'import * as I from "@beep/identity-next/Identity"\nconst build=I.make\nexport const $I=build("@t/bound")',
+        "packages/bound/src/Word.ts": schema
+      },
+      onMain().pipe(Effect.andThen(identityLaw(check)))
+    )
+    const text = A.map(lines, (line) => line.text)
+    expect(text).toContainEqual(expect.stringMatching(/sample\/src\/Other.ts:\d+ R1/))
+    expect(text).toContainEqual(expect.stringMatching(/sample\/src\/Another.ts:\d+ R1/))
+    expect(text).toContainEqual(expect.stringMatching(/bound\/src\/internal\/identity.ts:\d+ R1/))
+    expect(text).toContainEqual(expect.stringMatching(/bound\/src\/Word.ts:\d+ R5/))
+    expect(text).not.toContainEqual(expect.stringContaining("sample/src/Word.ts"))
+    expect(text).toContain("identity:check  1 covered packages, 0 files changed")
+  })
+)

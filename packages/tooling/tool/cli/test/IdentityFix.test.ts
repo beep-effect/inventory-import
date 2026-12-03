@@ -42,6 +42,22 @@ interface Fixture {
 
 const fixtures: ReadonlyArray<Fixture> = [
   {
+    name: "a comparison built with the schema's order keeps its description and loses its check identifier",
+    file: "packages/probe/src/Bounds.ts",
+    before: `import * as S from "effect/Schema"
+import { $ProbeId } from "./internal/identity.ts"
+const $I = $ProbeId.create("Bounds")
+const within = S.makeIsBetween({ order })
+export const Count = S.Int.check(within(bounds, { identifier: $I.make("Range"), description: "Within bounds" })).pipe($I.annoteSchema("Count", { description: "Count" }))
+`,
+    after: `import * as S from "effect/Schema"
+import { $I } from "./internal/identity.ts"
+const within = S.makeIsBetween({ order })
+export const Count = S.Int.check(within(bounds, { description: "Within bounds" })).pipe($I.annotate("Count", { description: "Count" }))
+`,
+    left: []
+  },
+  {
     name: "the old composer's calls become the three verbs, and its import the package's $I",
     file: "packages/probe/src/Shelf.ts",
     before: `/**
@@ -452,4 +468,33 @@ describe("identity:fix", () => {
       "./identity.ts"
     )
   })
+})
+
+describe("safe schema rewrites", () => {
+  for (const source of [
+    'const tracker={annotate:()=>42}; export const Word=tracker.annotate({description:"word"})',
+    'import * as S from "effect/Schema"; export const Word=S.String.annotate({description:""})',
+    'import * as S from "effect/Schema"; export const Word=S.String.annotate({description:"  "})'
+  ])
+    it(source, () => {
+      expect(fix("packages/probe/src/Word.ts", source).source).toBe(source)
+    })
+})
+
+it("leaves a schema-shaped method on an imported receiver for its author", () => {
+  const source = 'import tracker from "./tracker.ts"\nexport const Word=tracker.annotate({description:"word"})'
+  const file = "packages/probe/src/Word.ts"
+  const result = fix(file, source)
+  expect(result.source).toBe(source)
+  expect(result.left).toHaveLength(1)
+  expect(A.map(findings(file, source), (hit) => hit.rule)).toEqual(["R5"])
+})
+
+it("keeps both moved comments and the directive prologue", () => {
+  const source =
+    '"use client"\nconst Word=LiteralKit(["w"]) /* receiver */ .annotate({identifier: /* key */ "Word", description:"word"}).pipe(S.brand("Word"))\nexport {Word}'
+  const result = fix("packages/probe/src/Word.ts", source)
+  expect(result.source).toMatch(/^"use client"\s+import \{ \$I \}/)
+  expect(result.source).toContain("/* receiver */")
+  expect(result.source).toContain("/* key */")
 })
