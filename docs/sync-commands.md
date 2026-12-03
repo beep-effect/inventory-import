@@ -13,7 +13,7 @@ tree and changes nothing) and only then writes, so a check, a dry run and a writ
 
 | Command | What it does | In `bun run check` |
 | --- | --- | --- |
-| `bun run beep deps update` | Moves every dependency of every package to the registry's newest version, except the ones held back; runs `version-sync --write`; then installs once. `-- --dry-run` lists the moves and the held, and writes nothing: what `version-sync` would then bring along is not listed | no: it asks the registry |
+| `bun run beep deps update` | Moves every dependency of every package to the registry's newest version, except the ones held back; runs `version-sync --write`; then installs once. `--dry-run` lists the moves and the held, and writes nothing: what `version-sync` would then bring along is not listed | no: it asks the registry |
 | `bun run version-sync` | Names every place where a version or a date differs from its one source, and fails. `-- --write` rewrites them, `-- --dry-run` lists what would be written | yes |
 | `bun run config-sync` | Writes the lists and paths that follow from the workspaces. `-- --dry-run` lists what would be written | as `config-sync:check` |
 | `bun run beep config-sync --check` | Names what `config-sync` would write, and fails | yes |
