@@ -5,10 +5,11 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { Notice } from "./Notice.value.ts"
+import { Notice, hasNoticeTime } from "./Notice.value.ts"
 
 /** One tab's notices as this browser keeps them; none is no entry. */
 export const NoticesKept = Notice.pipe(S.Array, S.OptionFromNullOr).annotate({
@@ -21,7 +22,8 @@ export declare namespace NoticesKept {
 }
 
 const asText = S.fromJsonString(NoticesKept)
-const decodeText = S.decodeUnknownOption(asText)
+const readArray = S.decodeUnknownOption(S.fromJsonString(S.Array(S.Unknown)))
+const readNotices = S.decodeUnknownOption(S.Array(Notice))
 const encodeText = S.encodeOption(asText)
 
 /** The notices as the text this browser keeps. */
@@ -29,4 +31,9 @@ export const noticesText = (stored: NoticesKept): O.Option<string> => encodeText
 
 /** The notices from that text: none where there is none or it cannot be read. */
 export const noticesFromText = (text: O.Option<string>): NoticesKept =>
-  O.flatMap(text, (text) => O.flatten(decodeText(text)))
+  O.flatMap(text, (value) =>
+    O.flatMap(readArray(value), (entries) => {
+      const kept = A.filter(entries, hasNoticeTime)
+      return A.isReadonlyArrayEmpty(kept) && A.isReadonlyArrayNonEmpty(entries) ? O.none() : readNotices(kept)
+    })
+  )

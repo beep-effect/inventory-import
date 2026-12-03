@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 
@@ -81,7 +82,7 @@ export const withNotice: {
 
 /** When the newest notice of a record was left, in milliseconds. */
 export const newest = (stored: NoticesKept): number =>
-  A.reduce(listOf(stored), 0, (latest, one) => Math.max(latest, one.at))
+  A.reduce(listOf(stored), 0, (latest, one) => Math.max(latest, DateTime.toEpochMillis(one.at)))
 
 /**
  * A notice in words: what happened, and to which rows of which import.
