@@ -7,6 +7,8 @@ supersedes:
   - "explorations/ideal-architecture/decisions/2026-12-03-an-unsafe-assert-approval-names-its-decision#an answered decision of any subject lets an entry in"
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/Assertions.check.ts
+superseded_by:
+  - "explorations/identity/decisions/2026-12-03-the-one-claims-approval-names-its-file-and-reason#the identity decision gains a line"
 ---
 
 Raised by the sceptic's review of the fix that
