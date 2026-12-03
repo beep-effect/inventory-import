@@ -7,10 +7,13 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
 
 import type { Book } from "@beep/locale/Catalog"
+import type { Entry } from "@beep/locale/Entry"
+import { Made, sourceHashOf } from "@beep/locale/Entry"
 import * as Formatters from "@beep/locale/Formatters"
 import type { LocaleTag } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
@@ -22,6 +25,16 @@ const Reason = S.TaggedUnion({
   notOneOf: { field: S.String, value: S.String, count: S.Int }
 })
 
+/** A translated entry a person wrote and reviewed, from its English. */
+const written =
+  (english: string) =>
+  (text: string): Entry.Encoded => ({
+    text,
+    sourceHash: sourceHashOf(english),
+    made: Made.cases.Written.make({}),
+    reviewed: true
+  })
+
 const reasons = {
   cases: Reason,
   en: {
@@ -29,8 +42,12 @@ const reasons = {
     notOneOf:
       '.input {$count :integer}\n.match $count\none {{{$field} "{$value}" is not the one choice.}}\n* {{{$field} "{$value}" is not one of the {$count} choices.}}'
   },
-  es: { missing: { text: "{$field} está vacío." } },
-  "es-MX": { notOneOf: { text: '{$field} "{$value}" no es una de las {$count} opciones.' } }
+  es: { missing: written("{$field} is empty.")("{$field} está vacío.") },
+  "es-MX": {
+    notOneOf: written('{$field} "{$value}" is not one of the {$count} choices.')(
+      '{$field} "{$value}" no es una de las {$count} opciones.'
+    )
+  }
 } satisfies Book<typeof Reason>
 
 const Heading = LiteralKit(["needs", "ready"])
@@ -38,7 +55,7 @@ const Heading = LiteralKit(["needs", "ready"])
 const headings = {
   cases: Heading,
   en: { needs: "Needs a decision", ready: "Ready" },
-  es: { ready: { text: "Lista" } },
+  es: { ready: written("Ready")("Lista") },
   "es-MX": {}
 } satisfies Book<typeof Heading>
 
@@ -107,5 +124,75 @@ describe("Words.say", () => {
     // @ts-expect-error a case of another union, the book first.
     const dataLast = words.say(reasons)(Other.cases.gone.make({}))
     expect([dataFirst, dataLast]).toEqual(["{?}", "{?}"])
+  })
+
+  it("passes over a translation that is not MessageFormat 2 and says the next language's text", () => {
+    const broken = { ...reasons, es: { missing: written("{$field} is empty.")("{$field está vacío.") } }
+    expect([wordsOf("es").say(missing, broken), wordsOf("es-MX").say(missing, broken)]).toEqual([
+      "Cost is empty.",
+      "Cost is empty."
+    ])
+  })
+})
+
+const Field = LiteralKit(["quantity", "cost"])
+
+const fields = {
+  cases: Field,
+  en: { quantity: "Quantity", cost: "Cost" },
+  es: { quantity: written("Quantity")("Cantidad"), cost: written("Cost")("Costo") },
+  "es-MX": {}
+} satisfies Book<typeof Field>
+
+const Line = S.TaggedUnion({
+  imported: { when: S.DateTimeUtc },
+  costs: { amount: S.BigDecimal },
+  empty: { field: Field }
+})
+
+const lines = {
+  cases: Line,
+  en: { imported: "Imported on {$when}.", costs: "Costs {$amount}.", empty: "{$field} is empty." },
+  es: {
+    imported: written("Imported on {$when}.")("Importado el {$when}."),
+    costs: written("Costs {$amount}.")("Cuesta {$amount}."),
+    empty: written("{$field} is empty.")("{$field} está vacío.")
+  },
+  "es-MX": {},
+  parameters: { field: ({ value, say }) => say(value, fields) }
+} satisfies Book<typeof Line>
+
+describe("Words.say writes each parameter before it enters the message", () => {
+  const when = Line.cases.imported.make({ when: DateTime.makeUnsafe("2026-01-05T12:00:00Z") })
+  const costs = Line.cases.costs.make({ amount: BigDecimal.make(123450n, 2) })
+  const empty = Line.cases.empty.make({ field: "quantity" })
+
+  it("writes an instant as its day and time in the reader's zone", () => {
+    expect([wordsOf("en").say(when, lines), wordsOf("es-MX").say(when, lines)]).toEqual([
+      "Imported on Jan 5, 2026, 6:00 AM.",
+      "Importado el 5 ene 2026, 6:00 a.m.."
+    ])
+  })
+
+  it("writes an exact decimal with every digit it holds", () => {
+    expect(wordsOf("en").say(costs, lines)).toBe("Costs 1234.5.")
+  })
+
+  it("writes a parameter by the book's own words for it, here a field in the reader's language", () => {
+    expect([wordsOf("en").say(empty, lines), wordsOf("es").say(empty, lines)]).toEqual([
+      "Quantity is empty.",
+      "Cantidad está vacío."
+    ])
+  })
+
+  it("writes money with its currency through the book's words and the reader's formatters", () => {
+    const priced = {
+      ...lines,
+      parameters: { ...lines.parameters, amount: ({ value, formatters }) => formatters.money(value, "USD") }
+    } satisfies Book<typeof Line>
+    expect([wordsOf("en").say(costs, priced), wordsOf("es-MX").say(costs, priced)]).toEqual([
+      "Costs $1,234.50.",
+      "Cuesta USD\u00a01,234.50."
+    ])
   })
 })

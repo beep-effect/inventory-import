@@ -10,6 +10,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { Book, Catalog, Translation } from "@beep/locale/Catalog"
+import { Made, sourceHashOf } from "@beep/locale/Entry"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 const Reason = S.TaggedUnion({
@@ -34,20 +35,32 @@ describe("Catalog", () => {
     expect(R.keys(headingWords)).toEqual(["needs", "ready"])
   })
 
-  it("takes a translation of some of the cases", () => {
-    const reasonEs = { missing: { text: "{$field} está vacío." } } satisfies Translation<typeof Reason>
+  it("takes a translation of some of the cases, each a whole entry", () => {
+    const reasonEs = {
+      missing: {
+        text: "{$field} está vacío.",
+        sourceHash: sourceHashOf("{$field} is empty."),
+        made: Made.cases.Written.make({}),
+        reviewed: false
+      }
+    } satisfies Translation<typeof Reason>
     expect(R.keys(reasonEs)).toEqual(["missing"])
   })
 
-  it("refuses, by type, a case missing, a case extra and a translation of a case the schema lacks", () => {
+  it("refuses, by type, a case missing or extra, a translated case the schema lacks, a bare text and a missing language", () => {
     // @ts-expect-error `notOneOf` has no words.
     const missingCase = { missing: "{$field} is empty." } satisfies Catalog<typeof Reason>
     // @ts-expect-error words for a case Reason does not have.
     const extraCase = { missing: "a", notOneOf: "b", tooLong: "c" } satisfies Catalog<typeof Reason>
+    const gone = { text: "x", sourceHash: sourceHashOf("x"), made: Made.cases.Written.make({}), reviewed: true }
     // @ts-expect-error a translation for a case Reason does not have.
-    const extraEs = { gone: { text: "x" } } satisfies Translation<typeof Reason>
+    const extraEs = { gone } satisfies Translation<typeof Reason>
+    // @ts-expect-error a translated entry with its text only: how it was made is missing.
+    const textOnly = { missing: { text: "{$field} está vacío." } } satisfies Translation<typeof Reason>
+    // @ts-expect-error a book with no Spanish as written in Mexico.
+    const noEsMX = { cases: Reason, en: { missing: "a", notOneOf: "b" }, es: {} } satisfies Book<typeof Reason>
     // @ts-expect-error `ready` has no words.
     const headingMissing = { needs: "Needs a decision" } satisfies Catalog<typeof Heading>
-    expect([missingCase, extraCase, extraEs, headingMissing]).toHaveLength(4)
+    expect([missingCase, extraCase, extraEs, textOnly, noEsMX, headingMissing]).toHaveLength(6)
   })
 })

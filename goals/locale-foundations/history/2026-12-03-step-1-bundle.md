@@ -33,5 +33,15 @@ builds' `dist/client/assets/index-*.js`; the report's own figures are of the ren
 | `effect` as an owner, rendered | 909.5 kB | 911.6 kB | +2.1 kB |
 
 No other chunk changed. `@noble/hashes` is not an owner: `Entry.schema.ts`, the one module that imports it, is not in
-the build, since `Words` reads `Entry` only as a type. Reader 3's estimate was about 23 kB minified and 7 kB brotli;
-measured, it is 29.2 kB minified and 8.1 kB brotli, all of it in the entry chunk while `web.main.tsx` imports it.
+the build, since `Words` reads `Entry` only as a type. Measured, it is 29.2 kB minified and 8.1 kB brotli, all of it
+in the entry chunk while `web.main.tsx` imports it.
+
+## Verdict
+
+The brief's rabbit hole asks step 1 to measure the cost and, if it is large, to precompile the catalogs or make
+Paraglide the runtime. It is not large: 8.1 kB brotli is 2.2% of the entry chunk's 370.8 kB. Nothing is precompiled and the runtime stays
+`messageformat`. The figure is read again when the Review step first imports the Words path (step 7), since then it is
+paid on every load rather than in a throwaway import.
+
+The review's fixes after this measurement (parameters written by the reader's formatters, a translation that does not
+compile passed over) add a few lines to `Words` and no new dependency; the measurement was not run again.

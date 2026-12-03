@@ -32,6 +32,10 @@ describe("Formatters.count", () => {
       "12.345"
     ])
   })
+
+  it("writes a fraction with its digits, so a count that is not whole is seen", () => {
+    expect([en.count(21.5), es.count(21.5), en.count(-0.4), en.count(-0)]).toEqual(["21.5", "21,5", "-0.4", "0"])
+  })
 })
 
 describe("Formatters.money", () => {
@@ -48,6 +52,10 @@ describe("Formatters.money", () => {
       "$1.0125",
       "$1.005"
     ])
+  })
+
+  it("keeps every digit past twenty places", () => {
+    expect(en.money(BigDecimal.make(1234567890123456789012345n, 25), "USD")).toBe("$0.1234567890123456789012345")
   })
 
   it("works in a pipe", () => {

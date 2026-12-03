@@ -55,7 +55,7 @@ export declare namespace PluralCategory {
 export interface Formatters {
   /** Who the formatters are for. */
   readonly reader: Reader
-  /** A whole count, with the language's grouping. */
+  /** A count, with the language's grouping; a fraction is written with its digits, never rounded to a whole. */
   readonly count: (n: number) => string
   /** An amount of money, with every digit it holds and at least cents. */
   readonly money: {
@@ -76,7 +76,13 @@ export interface Formatters {
   readonly order: Order.Order<string>
 }
 
-/** Text Intl reads as an exact decimal, so no amount goes through a float on its way to the screen. */
+/** The most fraction digits Intl writes: an amount is written in full up to this many places. */
+const mostFractionDigits = 100
+
+/**
+ * Text Intl reads as an exact decimal. A digit string with its exponent always is one; the type-check cannot see that
+ * in the template type, so this refinement tells it.
+ */
 const isDecimalText = (text: string): text is Intl.StringNumericLiteral => /^-?\d+e-?\d+$/.test(text)
 
 /**
@@ -84,15 +90,19 @@ const isDecimalText = (text: string): text is Intl.StringNumericLiteral => /^-?\
  *
  * **Details**
  *
- * Money is never rounded here: an amount is written with every digit it holds, and at least two. A total is rounded to
- * cents by its caller, with `BigDecimal.round`, before it arrives.
+ * Money is never rounded here: an amount is written with every digit it holds, up to Intl's limit of 100 places, and
+ * at least two. It reaches Intl as decimal text, never as a float. A total is rounded to cents by its caller, with
+ * `BigDecimal.round`, before it arrives. A count is not rounded either: 21.5 is written 21.5, so a wrong value is seen.
  *
  * @category constructors
  */
 export const make = (reader: Reader): Formatters => {
   const locale = intlLocaleOf(reader.tag)
   const timeZone = reader.zone.id
-  const counts = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
+  const counts = new Intl.NumberFormat(locale, {
+    maximumFractionDigits: mostFractionDigits,
+    signDisplay: "negative"
+  })
   const days = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone })
   const moments = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone })
   const lists = new Intl.ListFormat(locale, { type: "conjunction" })
@@ -103,8 +113,9 @@ export const make = (reader: Reader): Formatters => {
   const count: Formatters["count"] = (n) => counts.format(n)
   const money: Formatters["money"] = dual(2, (amount: BigDecimal.BigDecimal, currency: Currency): string => {
     const exact = BigDecimal.normalize(amount)
+    // Decimal text, so no amount goes through a float on its way to the screen.
     const text = `${exact.value}e${-exact.scale}`
-    const digits = Num.clamp(exact.scale, { minimum: 2, maximum: 20 })
+    const digits = Num.clamp(exact.scale, { minimum: 2, maximum: mostFractionDigits })
     const key = `${currency}/${digits}`
     const written = (format: Intl.NumberFormat): string =>
       isDecimalText(text) ? format.format(text) : BigDecimal.format(exact)

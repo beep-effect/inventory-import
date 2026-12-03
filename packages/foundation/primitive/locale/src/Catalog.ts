@@ -6,6 +6,8 @@
  */
 
 import type { Entry } from "./Entry.schema.ts"
+import type { Formatters } from "./Formatters.ts"
+import type { Translated } from "./LocaleTag.schema.ts"
 
 /**
  * A schema of `_tag` cases a catalog can be keyed by: an `S.TaggedUnion`, or a union closed by `toTaggedUnion` over
@@ -57,31 +59,90 @@ export type CaseOf<T> = T extends { readonly _tag: infer Tag extends string } ? 
 export type Catalog<Cases extends Sayable> = { readonly [Case in CaseOf<Cases["Type"]>]: string }
 
 /**
- * A translation: any of the cases; a missing one falls back to the next language.
+ * A translation: any of the cases, each a whole entry with its text, the hash of the English it was made from, how it
+ * was made and whether a person reviewed it; a missing case falls back to the next language.
+ *
+ * **Gotchas**
+ *
+ * The text is a plain string to the type-check. A text that is not MessageFormat 2 is passed over when a case is said,
+ * as if the entry were missing, and the next language's text is said.
  *
  * @category models
  */
 export type Translation<Cases extends Sayable> = {
-  readonly [Case in CaseOf<Cases["Type"]>]?: Pick<Entry.Encoded, "text">
+  readonly [Case in CaseOf<Cases["Type"]>]?: Entry.Encoded
 }
 
 /**
- * The schema of the cases and each language's words for them.
- *
- * **Details**
- *
- * The book holds its schema so the cases are inferred from it when a case is said. Spanish as written in Mexico holds
- * only the entries that differ from Spanish.
+ * The names of a case's parameters: every field but its `_tag`.
  *
  * @category models
  */
-export interface Book<Cases extends Sayable> {
+export type ParameterOf<T> = T extends string ? never : Exclude<keyof T, "_tag"> & string
+
+/**
+ * The value a parameter holds, across every case that has it.
+ *
+ * @category models
+ */
+export type ParameterValue<T, Name extends string> = T extends { readonly [K in Name]: infer Value } ? Value : never
+
+/**
+ * What a parameter's words are made with: the reader's formatters, and the words of another book.
+ *
+ * @category models
+ */
+export interface ParameterContext {
+  /** The reader's formatters: days, moments, money and counts. */
+  readonly formatters: Formatters
+  /** A case of another book, said in the reader's language. */
+  readonly say: {
+    /** Data-last: the book first. */
+    <Cases extends Sayable>(book: Book<Cases>): (self: Cases["Type"]) => string
+    /** Data-first: the case and its book. */
+    <Cases extends Sayable>(self: Cases["Type"], book: Book<Cases>): string
+  }
+}
+
+/**
+ * A parameter's value, with what its words are made with.
+ *
+ * @category models
+ */
+export interface ParameterGiven<Value> extends ParameterContext {
+  /** The value the case holds. */
+  readonly value: Value
+}
+
+/**
+ * For any parameter, how its value is written before it enters the message: a field as its own words, money with its
+ * currency, a day rather than a moment.
+ *
+ * @category models
+ */
+export type ParameterWords<Cases extends Sayable> = {
+  readonly [Name in ParameterOf<Cases["Type"]>]?: (given: ParameterGiven<ParameterValue<Cases["Type"], Name>>) => string
+}
+
+/**
+ * The schema of the cases, the English, each translated language's words for them, and how parameters are written.
+ *
+ * **Details**
+ *
+ * The book holds its schema so the cases are inferred from it when a case is said. It has one translation for each
+ * translated language, so a new one is a type error until its catalog is written. Spanish as written in Mexico holds
+ * only the entries that differ from Spanish.
+ *
+ * A parameter with no words of its own is written by the reader's formatters when it is an instant (its day and time)
+ * or an exact decimal (every digit it holds); any other value enters the message as it is.
+ *
+ * @category models
+ */
+export type Book<Cases extends Sayable> = {
   /** The schema whose cases the book says. */
   readonly cases: Cases
   /** The English, every case. */
   readonly en: Catalog<Cases>
-  /** The Spanish, any case. */
-  readonly es: Translation<Cases>
-  /** The Spanish as written in Mexico, where it differs from the Spanish. */
-  readonly "es-MX": Translation<Cases>
-}
+  /** How a parameter is written, where the reader's formatters do not write it. */
+  readonly parameters?: ParameterWords<Cases>
+} & { readonly [Language in Translated]: Translation<Cases> }

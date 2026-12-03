@@ -32,6 +32,23 @@ export declare namespace LocaleTag {
 }
 
 /**
+ * A language a person can choose to read the app in: every language but the pseudo-locale, which only the development
+ * switch offers
+ *
+ * @category models
+ */
+export const Shipped = LocaleTag.pick(["en", "es", "es-MX"]).pipe(
+  $I.annoteSchema("Shipped", {
+    description:
+      "A language a person can choose to read the app in: every language but the pseudo-locale, which only the development switch offers"
+  })
+)
+export type Shipped = typeof Shipped.Type
+export declare namespace Shipped {
+  export type Encoded = "en" | "es" | "es-MX"
+}
+
+/**
  * A language whose words are translated from the English and kept in a catalog of its own
  *
  * @category models
