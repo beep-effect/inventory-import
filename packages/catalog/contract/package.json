@@ -27,6 +27,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@beep/identity-next": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/xlsx": "workspace:*",
     "@inventory/kernel": "workspace:*",

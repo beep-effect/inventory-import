@@ -1,0 +1,73 @@
+/**
+ * A rebuild can list and read evidence and publish a complete generation of Witness tables.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
+import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
+
+import { GitHubLogin, MachineName } from "./Common.schema.ts"
+import { EvidenceFile, RunName } from "./Ingest.schema.ts"
+import { WitnessTable } from "./Witness.schema.ts"
+import { $AgentRecordModelId } from "./internal/identity.ts"
+
+const $I = $AgentRecordModelId.create("RebuildApi")
+const errors = [HttpApiError.Unauthorized, HttpApiError.InternalServerError] as const
+const binary = S.Uint8Array.pipe(HttpApiSchema.asUint8Array())
+const generation = S.String.check(S.isPattern(/^[0-9a-f-]{36}$/))
+const partition = S.String.check(S.isPattern(/^date=\d{4}-\d{2}-\d{2}\/part-[a-f0-9]{64}\.parquet$/))
+
+/** The continuation is absent after the final page. */
+export class EvidencePage extends S.Opaque<EvidencePage, { readonly brand: unique symbol }>()(
+  S.Struct({ keys: S.Array(S.String), cursor: S.optionalKey(S.String) }).pipe(
+    $I.annoteSchema("EvidencePage", { description: "The evidence keys on one page of the private bucket" })
+  )
+) {}
+
+export declare namespace EvidencePage {
+  export interface Encoded {
+    readonly keys: ReadonlyArray<string>
+    readonly cursor?: string
+  }
+}
+
+/** The current generation is absent before the first publication. */
+export class WitnessGeneration extends S.Opaque<WitnessGeneration, { readonly brand: unique symbol }>()(
+  S.Struct({ generation: S.optionalKey(generation) }).pipe(
+    $I.annoteSchema("WitnessGeneration", { description: "The complete Witness generation readers can open" })
+  )
+) {}
+
+export declare namespace WitnessGeneration {
+  export interface Encoded {
+    readonly generation?: string
+  }
+}
+
+/** Only these operations accept the independent rebuild credential. */
+export const rebuildGroup = HttpApiGroup.make("rebuild").add(
+  HttpApiEndpoint.get("list", "/rebuild/evidence", {
+    query: { cursor: S.optionalKey(S.String) },
+    success: EvidencePage,
+    error: errors
+  }),
+  HttpApiEndpoint.get("read", "/rebuild/object", {
+    query: { person: GitHubLogin, machine: MachineName, run: RunName, file: EvidenceFile },
+    success: binary,
+    error: [...errors, HttpApiError.NotFound]
+  }),
+  HttpApiEndpoint.get("current", "/rebuild/current", { success: WitnessGeneration, error: errors }),
+  HttpApiEndpoint.put("partition", "/rebuild/partition", {
+    query: { generation, table: WitnessTable, partition },
+    payload: binary,
+    error: [...errors, HttpApiError.Conflict]
+  }),
+  HttpApiEndpoint.put("publish", "/rebuild/current", {
+    query: { generation, previous: S.optionalKey(generation) },
+    error: [...errors, HttpApiError.Conflict]
+  })
+)

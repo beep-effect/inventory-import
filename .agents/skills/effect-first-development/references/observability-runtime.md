@@ -1,5 +1,7 @@
 # Always / Never — Observability + Runtime Boundaries (Examples 10-17)
 
+A package not yet swept still uses the old composer.
+
 Loaded on demand from `effect-first-development/SKILL.md`. Repository laws win on conflict.
 
 ## Table of Contents
@@ -50,10 +52,13 @@ const runOperation = Effect.fn("Operation.run")(function* (id: string) {
 ### 10b) Boundary logging with Cause
 
 ```ts
+import { $I } from "./internal/identity.ts"
 import * as S from "effect/Schema";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-class DomainError extends S.TaggedError<DomainError, { readonly brand: unique symbol }>()("DomainError", { message: S.String }) {}
+class DomainError extends S.TaggedError<DomainError, { readonly brand: unique symbol }>($I.id("DomainError"))(
+  "DomainError", { message: S.String }, { description: "The domain operation failed" }
+) {}
 const respond = <A>(effect: Effect.Effect<A, DomainError>) =>
   effect.pipe(
     Effect.catchCause((cause) => {
@@ -116,17 +121,16 @@ const program = Effect.sleep(retryWindow).pipe(
 ### 12) Nullish schemas to Option
 
 ```ts
-import { $SchemaId } from "@beep/identity/packages"
+import { $I } from "./internal/identity.ts"
 import * as S from "effect/Schema"
 
-const $I = $SchemaId.create("relative/path/to/file/from/package/src")
 
 export class ProfileInput extends S.Opaque<ProfileInput, { readonly brand: unique symbol }>()(
   S.Struct({
     nickname: S.OptionFromNullishOr(S.String),
     email: S.OptionFromOptionalKey(S.String),
     avatarUrl: S.OptionFromNullOr(S.String)
-  }).pipe($I.annoteSchema("ProfileInput", {
+  }).pipe($I.annotate("ProfileInput", {
     description: "Profile input whose absent fields decode to Option."
   }))
 ) {}
@@ -150,25 +154,24 @@ const dataLast = pipe("hello", prefixTag("info"))
 ### 14) JSON parse / stringify with Schema
 
 ```ts
-import { $SchemaId } from "@beep/identity/packages"
+import { $I } from "./internal/identity.ts"
 import * as Effect from "effect/Effect";
 import * as S from "effect/Schema"
 
-const $I = $SchemaId.create("relative/path/to/file/from/package/src")
 
-class UserJsonCodecError extends S.TaggedError<UserJsonCodecError, { readonly brand: unique symbol }>($I`UserJsonCodecError`)(
+class UserJsonCodecError extends S.TaggedError<UserJsonCodecError, { readonly brand: unique symbol }>($I.id("UserJsonCodecError"))(
   "UserJsonCodecError",
   { message: S.String },
-  $I.annote("UserJsonCodecError", {
+  {
     description: "Failed to decode or encode a user JSON payload."
-  })
+  }
 ) {}
 
 export class User extends S.Opaque<User, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String,
     name: S.String
-  }).pipe($I.annoteSchema("User", {
+  }).pipe($I.annotate("User", {
     description: "User payload carried as JSON."
   }))
 ) {}
@@ -206,9 +209,12 @@ Use this at a promise-only SDK boundary. HTTP requests use Effect's
 `HttpClient`; do not wrap native `fetch` as the repository HTTP adapter.
 
 ```ts
+import { $I } from "./internal/identity.ts"
 import * as S from "effect/Schema";
 import * as Effect from "effect/Effect";
-class LegacyReadError extends S.TaggedError<LegacyReadError, { readonly brand: unique symbol }>()("LegacyReadError", { key: S.String, message: S.String }) {}
+class LegacyReadError extends S.TaggedError<LegacyReadError, { readonly brand: unique symbol }>($I.id("LegacyReadError"))(
+  "LegacyReadError", { key: S.String, message: S.String }, { description: "The adapter could not read the legacy value" }
+) {}
 // Promise-only SDK and error translator supplied by the owning adapter.
 declare const readLegacyText: (key: string) => Promise<string>;
 declare const translateLegacyFailure: (key: string, cause: unknown) => LegacyReadError;

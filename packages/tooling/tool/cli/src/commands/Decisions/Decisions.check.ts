@@ -28,7 +28,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
+import { Repo, readRepoTexts } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { DocumentGraph } from "../Docs/Corpus.schema.ts"
@@ -238,11 +238,7 @@ export const decisions = Effect.fn("Decisions.check")(function* (corpus?: {
     (file) => DecisionsFinding.cases.NewLog.make({ file })
   )
   const own = A.filter(files, isDecisionFile)
-  const read = yield* Effect.forEach(
-    own,
-    (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => ({ file, text })),
-    { concurrency: 1 }
-  )
+  const read = yield* readRepoTexts(own)
   const shared = A.map(
     A.filter(R.toEntries(A.groupBy(own, slugOfFile)), ([, named]) => A.length(named) > 1),
     ([slug, named]) => DecisionsFinding.cases.SharedName.make({ slug, files: named })

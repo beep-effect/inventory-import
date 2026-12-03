@@ -20,6 +20,7 @@ import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
+import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import type { D1Database } from "@cloudflare/workers-types"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -33,6 +34,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { authSettings } from "./Auth.config.ts"
+import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 
@@ -61,7 +63,7 @@ export const signIn = (options: {
         }),
         (resolved) =>
           authOptions({
-            database: options.database,
+            database: drizzleAdapter(authDatabase(options.database), authAdapterOptions),
             secret: resolved.secret,
             baseURL: resolved.baseURL,
             // Secure cookies in a production build, unless the configured address is plain http (a private network

@@ -23,11 +23,11 @@ from: explorations/repository-acceptance
 
 Step 3 shipped for the ordinary model-backed review in [#403](https://github.com/beep-effect/inventory-import/pull/403),
 merged at `ca2e9825f`. [#413](https://github.com/beep-effect/inventory-import/pull/413) added the sentence naming
-the colleague whose edit stayed. At `1fc6ed0e`, [ReviewStep](../../packages/catalog/web/src/ReviewStep.screen.tsx)
+the colleague whose edit stayed. At `1fc6ed0e`, [ReviewStep](https://github.com/beep-effect/inventory-import/blob/1fc6ed0e709f6f85074dbad6a8a835d5af38d6ba/packages/catalog/web/src/ReviewStep.screen.tsx)
 gives the modeled review region `liveReviewPress` and `liveReviewHistory`.
 [ReviewHistoryAct](../../packages/catalog/web/src/Draft/ReviewHistoryAct.rules.ts) reads the member's steps and
 builds the group undo. [SendQueuedReviewAct](../../packages/catalog/web/src/Draft/SendQueuedReviewAct.rules.ts)
-sends it through the member client. [LiveReview](../../packages/catalog/web/src/LiveReview.atoms.ts) reads
+sends it through the member client. [LiveReview](https://github.com/beep-effect/inventory-import/blob/1fc6ed0e709f6f85074dbad6a8a835d5af38d6ba/packages/catalog/web/src/LiveReview.atoms.ts) reads
 `ImportReview` at the receipt's commits and compares the before and after rows to name the edit that stayed.
 
 - **Step 4.** The [messy sample fixture](https://github.com/beep-effect/inventory-import/pull/904) and the

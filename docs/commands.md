@@ -99,6 +99,7 @@ ledger rises once for a new rule").
 | `fn-return:check` | Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>, and no function returns Effect.gen |
 | `format:check` | Every file is as oxfmt writes it (oxfmt --check); nothing is written |
 | `hazards:check` | Every hazard is a line `// hazard:` in a function's body, or the **Gotchas** section of a declaration's doc block, never another spelling (`docs/laws.md`) |
+| `identity:check` | Checks that each declaration takes its name from its package composer |
 | `imports:check` | Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
 | `keys:check` | No key-shaped string is in any file git would commit |
 | `literal-aliases:check` | Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
@@ -327,6 +328,7 @@ The repository's rules over its own source
 | `bun run beep laws format` | Every file is as oxfmt writes it (oxfmt --check); nothing is written |
 | `bun run beep laws format-hook` | The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt |
 | `bun run beep laws hazards` | Every hazard is a line `// hazard:` in a function's body, or the **Gotchas** section of a declaration's doc block, never another spelling (`docs/laws.md`) |
+| `bun run beep laws identity` | Checks that each declaration takes its name from its package composer |
 | `bun run beep laws imports` | Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
 | `bun run beep laws internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report |
 | `bun run beep laws keys` | No key-shaped string is in any file git would commit |
@@ -495,13 +497,14 @@ The kit packages vendored from beep-effect, and the Alchemy packages kept as fil
 
 ## `bun run beep agents`
 
-Enroll a machine, capture and send its coding-agent record, and schedule daily runs
+Enroll a machine, schedule capture and delivery, and rebuild the coding-agent record
 
 | Command | What it does |
 | --- | --- |
 | `bun run beep agents capture` | Capture the enrolled repositories' Claude Code sessions, sub-agent and workflow files included, into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine |
 | `bun run beep agents enroll` | Issue a writer credential using AGENT_RECORD_ADMIN (an op:// reference or injected secret) and save this machine's repository list |
 | `bun run beep agents send` | Send queued runs oldest first and archive each acknowledged run |
+| `bun run beep agents rebuild` | Rebuild date-partitioned Witness tables through the Worker using AGENT_RECORD_REBUILD and report unread records; --data rebuilds a local capture directory |
 | `bun run beep agents schedule` | Install the daily Linux systemd user timer for capture and send, and print its activation command |
 
 ## `bun run beep app`
@@ -563,6 +566,7 @@ What runs after the build
 | Command | What it does |
 | --- | --- |
 | `bun run beep app build identity` | Fail when the production Worker bundle carries the test identity or a test layer |
+| `bun run beep app build preview` | Serve the built site and its model Worker on local Alchemy providers, with the site at localhost:4173 |
 | `bun run beep app build report` | Say what each chunk of the browser's build is made of, largest first |
 
 ### `bun run beep app parity`
@@ -619,7 +623,7 @@ The ontology's own commands: write its generated files, run the reasoner and pri
 | `bun run --cwd apps/inventory lint` | Runs `oxlint --quiet; lint=$?; oxlint --disable-nested-config --deny-warnings -c ../../.oxlintrc.shadcn.jsonc src/web && exit $lint` |
 | `bun run --cwd apps/inventory predev` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
 | `bun run --cwd apps/inventory pregrid:keys` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
-| `bun run --cwd apps/inventory preview` | `tsc -b`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity or a test layer; then `vite preview` |
+| `bun run --cwd apps/inventory preview` | `bun run build`; then `bun run beep app build preview`: Serve the built site and its model Worker on local Alchemy providers, with the site at localhost:4173 |
 | `bun run --cwd apps/inventory telemetry:down` | `bun run beep app telemetry down`: Stop the telemetry stack and remove it |
 | `bun run --cwd apps/inventory telemetry` | `bun run beep app telemetry up`: Start the telemetry stack and wait until it answers |
 | `bun run --cwd apps/inventory test:all` | Runs `vitest run` |

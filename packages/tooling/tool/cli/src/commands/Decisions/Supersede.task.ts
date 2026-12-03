@@ -18,7 +18,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
+import { Repo, readRepoTexts } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { inventory } from "./Decisions.check.ts"
@@ -68,11 +68,7 @@ export const supersedeDecisions = Effect.fn("Decisions.supersede")(function* (
   const from = A.map(given, (one) => one.file)
   const strangers = A.filter(given, (one) => !A.contains(files, one.file))
   if (A.isReadonlyArrayNonEmpty(strangers)) return A.map(strangers, (one) => SupersedeFinding.cases.Stranger.make(one))
-  const read = yield* Effect.forEach(
-    files,
-    (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => ({ file, text })),
-    { concurrency: 1 }
-  )
+  const read = yield* readRepoTexts(files)
   const wanted = wantedMarks({ files: read, from })
   if (Result.isFailure(wanted)) return wanted.failure
   const done = yield* Effect.forEach(

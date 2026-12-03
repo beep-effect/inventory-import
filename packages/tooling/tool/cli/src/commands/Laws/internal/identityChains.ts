@@ -1,0 +1,543 @@
+/**
+ * Recognises constructors and annotation chains from their imported modules.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+
+import type { DeclarationKind, Described, Naming } from "./identityModels.ts"
+import { keepsIdentifier } from "./identityModels.ts"
+import type { Imported, Node, bindingsOf } from "./identitySyntax.ts"
+import {
+  argumentAt,
+  argumentsOf,
+  bare,
+  bareAt,
+  chainRoot,
+  field,
+  identifierOf,
+  list,
+  memberNames,
+  ordinaryReceiver,
+  propertyIn,
+  propertyName,
+  propertyOf,
+  rootOf,
+  textOf
+} from "./identitySyntax.ts"
+
+/** Resolves the operation that follows a naming annotation to its defining module. */
+export const preservesName = (at: {
+  readonly node: Node
+  readonly imports: HashMap.HashMap<string, Imported>
+  readonly bindings: ReturnType<typeof bindingsOf>
+}): boolean => {
+  const callee = O.map(bareAt(at.node, "callee"), at.bindings.resolve)
+  const receiver = O.flatMap(callee, (c) => (c.type === "MemberExpression" ? bareAt(c, "object") : O.some(c)))
+  const entry = O.flatMap(O.flatMap(receiver, at.bindings.unboundName), (name) => HashMap.get(at.imports, name))
+  if (O.isNone(entry) || O.isNone(callee)) return false
+  const name =
+    callee.value.type === "MemberExpression"
+      ? O.isNone(entry.value.imported)
+        ? propertyOf(callee.value)
+        : O.none()
+      : entry.value.imported
+  return O.exists(name, (verb) =>
+    verb === "withStatics"
+      ? entry.value.module === "@beep/schema/SchemaUtils/withStatics"
+      : entry.value.module === schemaModule && A.contains(keepsIdentifier, verb)
+  )
+}
+
+export const schemaModule = "effect/Schema"
+export const contextModule = "effect/Context"
+export const modelModule = "effect/schema/Model"
+export const middlewareModules: ReadonlyArray<string> = [
+  "effect/http-api/HttpApiMiddleware",
+  "effect/rpc/RpcMiddleware"
+]
+export const functionModule = "effect/Function"
+export const domainModules: ReadonlyArray<string> = ["@alchemy.run/domain", "@alchemy.run/domain/index"]
+
+/**
+ * The library's block makers that take a name and a record (`blocksCode.ts`'s, less two): `Relation` takes neither (its
+ * name is the key it is written under in a model's `relations`), and `RequestContext` takes a key, read as a service's.
+ */
+export const blockMakers: ReadonlyArray<string> = [
+  "View",
+  "Query",
+  "Projection",
+  "Stream",
+  "Policy",
+  "Saga",
+  "ExternalSystem",
+  "Api",
+  "Rewrite",
+  "Compaction",
+  "Command",
+  "Model",
+  "Aggregate",
+  "Decision",
+  "Event",
+  "Rejection"
+]
+
+/** The schema class makers whose first call takes the identifier, and where the second call keeps the record. */
+export const classMakers: Readonly<Record<string, { readonly kind: DeclarationKind; readonly record: number }>> = {
+  Class: { kind: "class", record: 1 },
+  Error: { kind: "error", record: 1 },
+  ErrorClass: { kind: "class", record: 1 },
+  TaggedClass: { kind: "tagged-class", record: 2 },
+  TaggedError: { kind: "error", record: 2 },
+  TaggedErrorClass: { kind: "error", record: 2 }
+}
+
+/** The checks that take an annotation record as their last argument. */
+export const checkRecordIndex = (name: string): number =>
+  A.contains(
+    [
+      "isTrimmed",
+      "isStringFinite",
+      "isStringBigInt",
+      "isStringSymbol",
+      "isGUID",
+      "isULID",
+      "isAscii",
+      "isBase64",
+      "isBase64Url",
+      "isUppercased",
+      "isLowercased",
+      "isCapitalized",
+      "isUncapitalized",
+      "isFinite",
+      "isInt",
+      "isInt32",
+      "isUint32",
+      "isNonEmpty",
+      "isUnique",
+      "isUniqueKey"
+    ],
+    name
+  )
+    ? 0
+    : A.contains(["isBetweenLength", "isBetweenCodePoints", "isBetweenSize", "isBetweenProperties"], name)
+      ? 2
+      : 1
+
+export const checkMaker = (name: string): boolean => name === "makeFilter" || /^is[A-Z]/.test(name)
+
+/** The old composer: `$I` bound in the file, or a package's `$<Name>Id`. */
+export const isOldComposer = (name: string): boolean => name === "$I" || /^\$[A-Z][A-Za-z0-9]*Id$/.test(name)
+
+/** The old composer's verbs that give a name: the old composer's names. */
+export const oldVerbs: ReadonlyArray<string> = ["annoteSchema", "annote", "annoteError", "make"]
+
+/** Whether a module is the identity package's: by its name, or its module name. */
+export const isIdentityModule = (module: string): boolean => module === "@beep/identity-next/Identity"
+
+/** Whether an import names the package composer. */
+export const isIdentityFileImport = (module: string): boolean => /(^|\/)internal\/identity(\.ts)?$/.test(module)
+
+/** A path joined and normalised: `a/b/../c` is `a/c`. */
+export const normalised = (path: string): string =>
+  A.join(
+    A.reduce(Str.split(path, "/"), A.empty<string>(), (parts, part) =>
+      part === "." || Str.isEmpty(part) ? parts : part === ".." ? A.dropRight(parts, 1) : A.append(parts, part)
+    ),
+    "/"
+  )
+
+/** The folder of a path from the root. */
+export const folderOf = (file: string): string => A.join(A.dropRight(Str.split(file, "/"), 1), "/")
+
+/** How one slot (an identifier argument, a key, a record, a step of a pipe) names what it is in. */
+export interface Slot {
+  readonly naming: Naming
+  readonly given: O.Option<string>
+  /** The node naming it: a call of the composer, a literal, a record. */
+  readonly node: O.Option<Node>
+  /** The literal holding the name, for R2 and the line to write. */
+  readonly nameNode: O.Option<Node>
+  readonly described: Described
+}
+
+export const unnamed: Slot = {
+  naming: "none",
+  given: O.none(),
+  node: O.none(),
+  nameNode: O.none(),
+  described: "missing"
+}
+
+/** The last segment of a hand-written identifier or key: `Answerer` of `@inventory/catalog-domain/Answer/Answerer`. */
+export const lastSegment = (text: string): string =>
+  O.getOrElse(A.last(A.filter(Str.split(text, "/"), Str.isNonEmpty)), () => text)
+
+/** Whether a record says what it is. */
+export const describedIn = (record: O.Option<Node>): Described =>
+  O.match(record, {
+    onNone: () => "missing",
+    onSome: (node) => {
+      if (node.type !== "ObjectExpression") return "computed"
+      const last = A.findLast(list(node, "properties"), (property) => {
+        const name = propertyName(property)
+        return O.isNone(name) || name.value === "description"
+      })
+      if (O.isNone(last)) return "missing"
+      if (!O.contains(propertyName(last.value), "description")) return "computed"
+      const literal = O.flatMap(bareAt(last.value, "value"), textOf)
+      return O.exists(literal, (text) => Str.isNonEmpty(Str.trim(text))) ? "literal" : "computed"
+    }
+  })
+
+/** A record written by hand: named by its `identifier:` when it has one. */
+export const recordSlot = (record: Node): Slot =>
+  O.match(O.flatMap(O.flatMap(propertyIn(record, "identifier"), bareAt("value")), textOf), {
+    onNone: () => ({ ...unnamed, described: describedIn(O.some(record)) }),
+    onSome: (text) => ({
+      naming: "literal",
+      given: O.some(lastSegment(text)),
+      node: O.some(record),
+      nameNode: O.flatMap(propertyIn(record, "identifier"), bareAt("value")),
+      described: describedIn(O.some(record))
+    })
+  })
+
+/** The parts of the file a slot is read against: which names are the composer, the modules, the imports. */
+export interface Context {
+  readonly resolve: (node: Node) => Node
+  readonly imports: HashMap.HashMap<string, Imported>
+  /** The composer's local name, when the file imports it from the package composer. */
+  readonly composer: O.Option<string>
+}
+
+export const moduleOf: {
+  (context: Context): (name: string) => O.Option<string>
+  (name: string, context: Context): O.Option<string>
+} = dual(2, (name: string, context: Context): O.Option<string> =>
+  O.map(HashMap.get(context.imports, name), (imported) => imported.module)
+)
+
+export const isModule: {
+  (modules: ReadonlyArray<string>, context: Context): (name: string) => boolean
+  (name: string, modules: ReadonlyArray<string>, context: Context): boolean
+} = dual(3, (name: string, modules: ReadonlyArray<string>, context: Context): boolean =>
+  O.exists(
+    HashMap.get(context.imports, name),
+    (imported) => O.isNone(imported.imported) && A.contains(modules, imported.module)
+  )
+)
+
+/** Whether a name is the new composer: imported from the package composer. */
+export const isComposer: {
+  (context: Context): (name: string) => boolean
+  (name: string, context: Context): boolean
+} = dual(2, (name: string, context: Context): boolean => O.contains(context.composer, name))
+
+/** A call of one of the composer's verbs: its verb, or none. */
+export const composerVerb: {
+  (context: Context): (node: Node) => O.Option<string>
+  (node: Node, context: Context): O.Option<string>
+} = dual(2, (node: Node, context: Context): O.Option<string> => {
+  const call = bare(node)
+  if (call.type !== "CallExpression") return O.none()
+  return O.flatMap(O.flatMap(bareAt(call, "callee"), memberNames), ({ object, property }) =>
+    isComposer(object, context) && A.contains(["id", "annotate", "named"], property) ? O.some(property) : O.none()
+  )
+})
+
+/** Where the name stands in a call of a verb: `annotate` takes it second when it takes the schema first. */
+export const namedApplication: {
+  (context: Context): (node: Node) => O.Option<Node>
+  (node: Node, context: Context): O.Option<Node>
+} = dual(2, (node: Node, context: Context): O.Option<Node> =>
+  O.filter(
+    bareAt(node, "callee"),
+    (callee) => O.contains(composerVerb(callee, context), "named") && argumentsOf(callee).length === 1
+  )
+)
+
+export const nameArgumentOf = (input: { readonly call: Node; readonly verb: string }): O.Option<Node> =>
+  argumentAt(input.call, input.verb === "annotate" && A.length(argumentsOf(input.call)) >= 3 ? 1 : 0)
+
+/** The record a verb was given: the argument after the name. */
+export const recordArgumentOf = (input: { readonly call: Node; readonly verb: string }): O.Option<Node> =>
+  input.verb === "id"
+    ? O.none()
+    : argumentAt(input.call, input.verb === "annotate" && A.length(argumentsOf(input.call)) >= 3 ? 2 : 1)
+
+/** How a slot is named, read from its node. */
+export const slotOf: {
+  (context: Context): (node: Node) => Slot
+  (node: Node, context: Context): Slot
+} = dual(2, (node: Node, context: Context): Slot => {
+  const at = bare(node)
+  const application = namedApplication(at, context)
+  if (O.isSome(application)) {
+    const nameNode = argumentAt(at, 0)
+    return {
+      naming: "composer",
+      given: O.flatMap(nameNode, textOf),
+      node: O.some(at),
+      nameNode,
+      described: describedIn(argumentAt(application.value, 0))
+    }
+  }
+  const verb = composerVerb(at, context)
+  if (O.isSome(verb)) {
+    const nameNode = nameArgumentOf({ call: at, verb: verb.value })
+    return {
+      naming: "composer",
+      given: O.flatMap(nameNode, textOf),
+      node: O.some(at),
+      nameNode,
+      described: verb.value === "id" ? "missing" : describedIn(recordArgumentOf({ call: at, verb: verb.value }))
+    }
+  }
+  if (at.type === "TaggedTemplateExpression" && O.exists(rootOf(at), isOldComposer)) {
+    const quasi = O.flatMap(field(at, "quasi"), textOf)
+    return { naming: "old-composer", given: quasi, node: O.some(at), nameNode: O.none(), described: "missing" }
+  }
+  if (at.type === "CallExpression" && O.exists(rootOf(at), isOldComposer)) {
+    const verbName = O.flatMap(bareAt(at, "callee"), (callee) =>
+      callee.type === "MemberExpression" ? propertyOf(callee) : O.none()
+    )
+    if (O.exists(verbName, (name) => A.contains(oldVerbs, name)))
+      return {
+        naming: "old-composer",
+        given: O.flatMap(argumentAt(at, 0), textOf),
+        node: O.some(at),
+        nameNode: argumentAt(at, 0),
+        described: describedIn(argumentAt(at, 1))
+      }
+  }
+  const text = textOf(at)
+  if (O.isSome(text))
+    return {
+      naming: "literal",
+      given: O.some(lastSegment(text.value)),
+      node: O.some(at),
+      nameNode: O.some(at),
+      described: "missing"
+    }
+  if (at.type === "ObjectExpression") return recordSlot(at)
+  return unnamed
+})
+
+// The steps of a schema's chain
+
+/** One step of a schema's chain: its name, and how it names the schema when it does. */
+export interface Step {
+  readonly name: string
+  readonly slot: Slot
+  readonly node: Node
+}
+
+/** The name of a step's callee: `brand` of `S.brand("X")`, `withStatics` of `withStatics(...)`, `annoteSchema`. */
+export const stepName = (step: Node): string => {
+  const at = bare(step)
+  if (at.type !== "CallExpression") return at.type
+  return O.getOrElse(
+    O.flatMap(bareAt(at, "callee"), (callee) =>
+      callee.type === "MemberExpression" ? propertyOf(callee) : identifierOf(callee)
+    ),
+    () => "call"
+  )
+}
+
+/** A step given to a pipe: named when it is a verb, an old verb, or `S.annotate({ identifier })`. */
+const stepOf: {
+  (context: Context): (node: Node) => Step
+  (node: Node, context: Context): Step
+} = dual(2, (node: Node, context: Context): Step => {
+  const name = stepName(node)
+  const at = bare(node)
+  const verb = composerVerb(at, context)
+  if (O.isSome(verb) || (at.type === "CallExpression" && O.exists(rootOf(at), isOldComposer)))
+    return { name, slot: slotOf(at, context), node: at }
+  if (name === "annotate" && at.type === "CallExpression")
+    return { name, slot: O.match(argumentAt(at, 0), { onNone: () => unnamed, onSome: slotOf(context) }), node: at }
+  return { name, slot: unnamed, node: at }
+})
+
+/** The base of a chain and its steps in order, innermost first. */
+export interface Chain {
+  readonly base: Node
+  readonly steps: ReadonlyArray<Step>
+}
+
+export const chainOf: {
+  (context: Context): (node: Node) => Chain
+  (node: Node, context: Context): Chain
+} = dual(2, (node: Node, context: Context): Chain => {
+  const at = bare(node)
+  if (at.type !== "CallExpression") return { base: at, steps: [] }
+  const callee = O.getOrElse(bareAt(at, "callee"), () => at)
+  const args = argumentsOf(at)
+  // `$I.annotate(schema, "X", r)`: the schema is the chain, the call its last step.
+  const verb = composerVerb(at, context)
+  if (O.contains(verb, "annotate") && A.length(args) >= 3)
+    return O.match(A.head(args), {
+      onNone: () => ({ base: at, steps: [] }),
+      onSome: (self) => {
+        const inner = chainOf(self, context)
+        return {
+          base: inner.base,
+          steps: A.append(inner.steps, { name: "annotate", slot: slotOf(at, context), node: at })
+        }
+      }
+    })
+  // `pipe(schema, ...steps)` from effect/Function.
+  if (
+    O.exists(identifierOf(callee), (name) =>
+      O.exists(HashMap.get(context.imports, name), (imported) => imported.module === functionModule)
+    ) &&
+    O.exists(
+      identifierOf(callee),
+      (name) => name === "pipe" || O.exists(HashMap.get(context.imports, name), (i) => O.contains(i.imported, "pipe"))
+    )
+  )
+    return O.match(A.head(args), {
+      onNone: () => ({ base: at, steps: [] }),
+      onSome: (self) => {
+        const inner = chainOf(self, context)
+        return { base: inner.base, steps: A.appendAll(inner.steps, A.map(A.drop(args, 1), stepOf(context))) }
+      }
+    })
+  if (callee.type !== "MemberExpression") return { base: at, steps: [] }
+  const method = propertyOf(callee)
+  const object = O.getOrElse(bareAt(callee, "object"), () => callee)
+  // A call on a module (`S.Struct(...)`) or on the composer is the base; a call on any other name steps from it.
+  const onModule = O.exists(
+    identifierOf(object),
+    (name) =>
+      O.exists(HashMap.get(context.imports, name), (imported) => imported.namespace) || isComposer(name, context)
+  )
+  if (onModule) return { base: at, steps: [] }
+  const inner = object.type === "Identifier" ? { base: object, steps: [] } : chainOf(object, context)
+  if (O.contains(method, "pipe"))
+    return { base: inner.base, steps: A.appendAll(inner.steps, A.map(args, stepOf(context))) }
+  return {
+    base: inner.base,
+    steps: A.append(inner.steps, {
+      name: O.getOrElse(method, () => "call"),
+      slot: O.contains(method, "annotate")
+        ? O.match(A.head(args), { onNone: () => unnamed, onSome: slotOf(context) })
+        : unnamed,
+      node: at
+    })
+  }
+})
+
+/** Whether a value is a schema that is not a class: a chain from Effect's schema module, a `LiteralKit`, or named. */
+export const isSchemaValue: {
+  (context: Context): (node: Node) => boolean
+  (node: Node, context: Context): boolean
+} = dual(2, (node: Node, context: Context): boolean => {
+  const chain = chainOf(node, context)
+  if (ordinaryReceiver(context.resolve(chain.base))) return false
+  const fromSchema = O.exists(
+    chainRoot(chain.base),
+    ({ object, property }) =>
+      isModule(object, [schemaModule], context) && (/^[A-Z]/.test(property) || A.contains(schemaMakers, property))
+  )
+  const literalKit =
+    chain.base.type === "CallExpression" &&
+    O.exists(O.flatMap(bareAt(chain.base, "callee"), identifierOf), (name) => name === "LiteralKit")
+  const named = A.some(chain.steps, (step) => step.slot.naming !== "none")
+  const schemaStep = A.some(chain.steps, (step) =>
+    O.exists(
+      O.flatMap(
+        O.orElse(bareAt(step.node, "callee"), () => O.some(step.node)),
+        memberNames
+      ),
+      ({ object }) => isModule(object, [schemaModule], context)
+    )
+  )
+  // A method only a schema has here: `.annotate({ ... })` with a record, `.mapFields`, `.mapMembers`, `.check`.
+  const schemaMethod = A.some(
+    chain.steps,
+    (step) =>
+      A.contains(schemaMethods, step.name) &&
+      step.node.type === "CallExpression" &&
+      O.exists(bareAt(step.node, "callee"), (callee) => callee.type === "MemberExpression") &&
+      (step.name !== "annotate" || O.exists(argumentAt(step.node, 0), (record) => record.type === "ObjectExpression"))
+  )
+  return (
+    fromSchema ||
+    literalKit ||
+    named ||
+    schemaStep ||
+    schemaMethod ||
+    A.some(chain.steps, (step) => step.name === "withStatics") ||
+    O.exists(bareAt(node, "callee"), (callee) => callee.type === "CallExpression" && isSchemaValue(callee, context))
+  )
+})
+
+/** The schema module's makers whose names start small: each gives a schema. */
+export const schemaMakers: ReadonlyArray<string> = [
+  "instanceOf",
+  "suspend",
+  "declare",
+  "declareConstructor",
+  "fromJsonString",
+  "toType",
+  "toEncoded",
+  "flip"
+]
+
+export const schemaMethods: ReadonlyArray<string> = [
+  "annotate",
+  "annotateKey",
+  "check",
+  "mapFields",
+  "mapMembers",
+  "pick",
+  "omit",
+  "toTaggedUnion"
+]
+
+/** The naming of a chain: its outermost named step, and the steps after it. */
+export const namedIn = (chain: Chain): { readonly slot: Slot; readonly after: ReadonlyArray<Step> } => {
+  const index = A.findLastIndex(chain.steps, (step) => step.slot.naming !== "none")
+  return O.match(index, {
+    onNone: () => ({
+      slot: { ...unnamed, described: describedFromSteps(chain.steps) },
+      after: []
+    }),
+    onSome: (at) => ({
+      slot: O.getOrElse(
+        O.map(A.get(chain.steps, at), (step) => step.slot),
+        () => unnamed
+      ),
+      after: A.drop(chain.steps, at + 1)
+    })
+  })
+}
+
+/** A chain with no name may still say what it is: `.annotate({ description })`. */
+const describedFromSteps = (steps: ReadonlyArray<Step>): Described =>
+  A.some(steps, (step) => step.name === "annotate" && step.slot.described === "literal")
+    ? "literal"
+    : A.some(steps, (step) => step.name === "annotate" && step.slot.described === "computed")
+      ? "computed"
+      : "missing"
+
+/**
+ * The relative path from a file to another, as IM-5 writes it inside a package: `./` or `../`, with the extension.
+ *
+ */
+export const relativePath = (at: { readonly from: string; readonly to: string }): string => {
+  const from = A.filter(Str.split(normalised(folderOf(at.from)), "/"), Str.isNonEmpty)
+  const to = A.filter(Str.split(normalised(at.to), "/"), Str.isNonEmpty)
+  const common = A.length(A.takeWhile(A.zip(from, to), ([left, right]) => left === right))
+  // One `..` for each folder of the file below the folder the two share (`replicate` gives at least one).
+  const up = A.map(A.drop(from, common), () => "..")
+  const down = A.drop(to, common)
+  return A.isReadonlyArrayEmpty(up) ? `./${A.join(down, "/")}` : A.join(A.appendAll(up, down), "/")
+}
