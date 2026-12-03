@@ -65,7 +65,7 @@ const suppliesCollector = (source: string): boolean => {
           service.text === "ModelWorkerCollector" &&
           P.isNotUndefined(value) &&
           Str.replaceAll(/\s+/g, "")(printer.printNode(ts.EmitHint.Expression, value, file)) ===
-            "O.map(modelCollectorFor(sendsTo),(to)=>Collector.make(to,{disableChecks:true}))"
+            "O.map(modelCollectorFor(sendsTo),(to)=>Collector.make(to))"
         )
       })
     )
@@ -253,7 +253,7 @@ it("rejects a collector that appears only in a comment", () => {
     function* stack() {
       yield* ModelWorker.pipe(
         /* Effect.provideService(ModelWorkerCollector, O.map(modelCollectorFor(sendsTo),
-          (to) => Collector.make(to, { disableChecks: true }))), */
+          (to) => Collector.make(to))), */
         Effect.provideService(ModelWorkerCollector, O.none())
       )
     }
