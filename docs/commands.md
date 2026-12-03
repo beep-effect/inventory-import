@@ -254,6 +254,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 
 | Command | What it does |
 | --- | --- |
+| `bun run beep agents` | The coding-agent record's own CLI (packages/tooling/tool/agent-record) from the root: capture of the enrolled repositories' Claude Code sessions into a local outbox, with a receipt for each source; every word after `agents` is handed to it: `bun run beep agents capture`, `bun run beep agents --help` for its commands. |
 | `bun run beep app` | The app's own CLI (apps/inventory/cli) from the root: its database, dev server, build, telemetry and journeys; every word after `app` is handed to it: `bun run beep app db reset`, `bun run beep app --help` for its groups. |
 | `bun run beep check` | Run the check, a tier or a part of it, through turbo, or read how the last one ended |
 | `bun run beep ci` | The workflows' steps that were inline shell or script, as commands (`goals/commands-only`, step 6), each run by its step as one line, `bun run beep ci <step>`, with the `env:` it gave the shell. Each appends to the runner's `GITHUB_OUTPUT`, `GITHUB_ENV` and `GITHUB_STEP_SUMMARY`, and prints those lines on standard output where a variable is not set, so each runs on a workstation too (a secret shows as `<redacted>`). |
@@ -574,6 +575,14 @@ The kit packages vendored from beep-effect, and the Alchemy packages kept as fil
 | `bun run beep vendor alchemy check` | Check that the Alchemy packages kept as files match their hashes recorded in sources.json, and that the overrides, workspaces, lockfile and README agree |
 | `bun run beep vendor alchemy repin` | Move the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`: the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. The root runs it as `bun run beep vendor alchemy repin <commit>`; `bun run beep vendor alchemy check` (`beep vendor alchemy check [--install]`) checks the pin as it stands. |
 | `bun run beep vendor alchemy ceiling` | Say whether npm's newest Alchemy releases hold every block the code imports, the day the pin in vendor/alchemy can go; fails while one is not held. A block is a name the code reads in a module of Alchemy (`Decision` of `Domain.Decision`, `probe` of `import { probe } from "@alchemy.run/domain/Story"`), read from each file's syntax tree; a release holds it when its declarations export it, or, for a module imported for nothing more, when its `exports` open it. Each block a release does not hold is named with the file that reads it. With `--installed` it reads the releases in the root's `node_modules` instead, with no network. |
+
+## `bun run beep agents`
+
+The coding-agent record: each harness's own session files, kept on the machine
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep agents capture` | Capture the enrolled repositories' Claude Code sessions, sub-agent and workflow files included, into the local outbox, with a receipt for each source. Nothing leaves the machine |
 
 ## `bun run beep app`
 
