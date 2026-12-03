@@ -9,7 +9,6 @@
   "packages/catalog/web/src/Reading/Reader.browser.ts": 1,
   "packages/catalog/web/src/Reading/Reader.rules.ts": 1,
   "packages/catalog/web/src/Upload.atoms.ts": 1,
-  "packages/catalog/web/src/internal/answeredBy.ts": 3,
   "packages/catalog/web/test/Catalog/Drawn.test.ts": 1,
   "packages/catalog/web/test/Dimensions.form.test.ts": 1,
   "packages/catalog/web/test/Draft/Draft.state.test.ts": 3,

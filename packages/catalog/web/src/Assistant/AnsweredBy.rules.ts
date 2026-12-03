@@ -1,6 +1,6 @@
 /**
  * Who answered a result a model may have helped with, in words for the screen. Why a model did not answer is said in
- * the contract's own sentences (`modelSentences` in `packages/catalog/contract/src/Answer/AiUnavailable.rejection.ts`),
+ * the contract's own sentences (`modelSentences`, beside its `AiUnavailable`),
  * which the app installs and the server words its `AiUnavailable` with.
  *
  * @packageDocumentation

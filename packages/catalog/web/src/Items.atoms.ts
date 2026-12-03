@@ -1,7 +1,7 @@
 /**
  * The Items page's read: the question the address asks the server, and the page of items it answers, one atom that the
  * page draws and that an item's edit (`ItemEditor.screen.tsx`) shows its save through before the server answers. The
- * table assistant's one request is the assistant's own (`Assistant/TableAssistant.atoms.ts`).
+ * table assistant's one request is the assistant's own (`askAssistant`).
  *
  * @packageDocumentation
  */
