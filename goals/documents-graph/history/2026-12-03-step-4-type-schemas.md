@@ -266,3 +266,13 @@ After fetching and merging `origin/main` at `b15a4fabf` (already included), the 
 15:26 UTC took 6.62 seconds. It held 1,288 files, including six reserved files and 1,282 typed documents.
 The parsed census was 667 Decision, 166 History, 99 Reference, 101 Research, 66 Plan, 63 Goal, 39 Standard,
 22 Brief, 15 Exploration, 11 Capture, 6 Decisions, 2 Index, 17 Guide, 7 Note and 1 Glossary.
+
+Main advanced again to `2e84c98cf` during verification. Its only changed file was the assertion-law test.
+The merged tree passed `bun run beep docs check` in 5.22 seconds with the same census and no new findings.
+Before the merge, the changed-workspace check passed 81 of 82 tasks. One assertion-law subprocess fixture
+timed out at 30 seconds under load. All 40 tests in its file passed in isolation.
+
+The final integration used `4a690d531`, which includes the repository move and the dependency command's
+updated help. The commands page was regenerated from both branches. The new repository-move Decision passed
+without a schema edit. The final docs check took 1.72 seconds and held 1,283 typed documents (668 Decisions)
+and six reserved documents, with 6,691 links. The other fourteen type counts were unchanged.
