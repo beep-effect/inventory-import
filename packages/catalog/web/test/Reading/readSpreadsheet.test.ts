@@ -187,8 +187,8 @@ describe("CSV", () => {
       expect(texts(rowAt(table, 2))[1]).toBe(" Steel bracket 40 mm ")
       expect(texts(rowAt(table, 3))).toEqual(["HB-M8-30", "Hex bolt M8 x 30", "1500", "", "", ""])
       expect(rowAt(table, 5).extra).toEqual([
-        { letter: "G", cell: { type: "text", text: "extra one" } },
-        { letter: "H", cell: { type: "text", text: "extra two" } }
+        { letter: "G", cell: { type: "Text", text: "extra one" } },
+        { letter: "H", cell: { type: "Text", text: "extra two" } }
       ])
       const kinds = A.map(table.notes, (n) => n.kind)
       expect(kinds).toEqual([
@@ -240,9 +240,9 @@ describe("CSV", () => {
         file: textFile("SKU,Qty,Counted\n00123,12.50,03/04/2026\n", "items.csv")
       })
       expect(rowAt(table, 2).cells).toEqual([
-        { type: "text", text: "00123" },
-        { type: "text", text: "12.50" },
-        { type: "text", text: "03/04/2026" }
+        { type: "Text", text: "00123" },
+        { type: "Text", text: "12.50" },
+        { type: "Text", text: "03/04/2026" }
       ])
     })
   )
@@ -326,10 +326,10 @@ describe("Workbook", () => {
     "returns dates as ISO text from the stored value, never guessing day and month",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
-      expect(rowAt(table, 5).cells[5]).toEqual({ type: "date", text: "2026-03-04" })
-      expect(rowAt(table, 6).cells[5]).toEqual({ type: "date", text: "2026-03-04", shown: "3/4/2026" })
-      expect(rowAt(table, 7).cells[5]).toEqual({ type: "date", text: "2026-04-03", shown: "03/04/2026" })
-      expect(rowAt(table, 8).cells[5]).toEqual({ type: "date", text: "2026-03-04T14:30:00", shown: "2026-03-04 14:30" })
+      expect(rowAt(table, 5).cells[5]).toEqual({ type: "Date", text: "2026-03-04" })
+      expect(rowAt(table, 6).cells[5]).toEqual({ type: "Date", text: "2026-03-04", shown: "3/4/2026" })
+      expect(rowAt(table, 7).cells[5]).toEqual({ type: "Date", text: "2026-04-03", shown: "03/04/2026" })
+      expect(rowAt(table, 8).cells[5]).toEqual({ type: "Date", text: "2026-03-04T14:30:00", shown: "2026-03-04 14:30" })
     })
   )
 
@@ -341,7 +341,7 @@ describe("Workbook", () => {
         sheet: O.none(),
         file: fixture("date-1904.xlsx", "date-1904.xlsx")
       })
-      expect(rowAt(table, 2).cells[1]).toEqual({ type: "date", text: "2026-03-04" })
+      expect(rowAt(table, 2).cells[1]).toEqual({ type: "Date", text: "2026-03-04" })
     })
   )
 
@@ -349,10 +349,10 @@ describe("Workbook", () => {
     "keeps text that looks like a number, and shows a number formatted with leading zeros",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
-      expect(rowAt(table, 5).cells[7]).toEqual({ type: "text", text: "00123" })
-      expect(rowAt(table, 7).cells[2]).toEqual({ type: "text", text: "2000" })
-      expect(rowAt(table, 7).cells[7]).toEqual({ type: "text", text: "4006381333931" })
-      expect(rowAt(table, 6).cells[7]).toEqual({ type: "number", text: "123", shown: "00123" })
+      expect(rowAt(table, 5).cells[7]).toEqual({ type: "Text", text: "00123" })
+      expect(rowAt(table, 7).cells[2]).toEqual({ type: "Text", text: "2000" })
+      expect(rowAt(table, 7).cells[7]).toEqual({ type: "Text", text: "4006381333931" })
+      expect(rowAt(table, 6).cells[7]).toEqual({ type: "Number", text: "123", shown: "00123" })
       expect(O.map(noteOf(table, "LeadingZeros"), (n) => n.rows)).toEqual(O.some([6]))
     })
   )
@@ -361,10 +361,10 @@ describe("Workbook", () => {
     "returns numbers as plain decimals without floating-point noise, and money with its display",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
-      expect(rowAt(table, 5).cells[3]).toEqual({ type: "number", text: "12.5", shown: "$12.50" })
-      expect(rowAt(table, 6).cells[3]).toEqual({ type: "number", text: "0.3", formula: "=0.1+0.2" })
-      expect(rowAt(table, 6).cells[4]).toEqual({ type: "number", text: "450", shown: "$450.00", formula: "=C6*D6" })
-      expect(rowAt(table, 7).cells[4]).toEqual({ type: "number", text: "123456789012346000", shown: "1.23457E+17" })
+      expect(rowAt(table, 5).cells[3]).toEqual({ type: "Number", text: "12.5", shown: "$12.50" })
+      expect(rowAt(table, 6).cells[3]).toEqual({ type: "Number", text: "0.3", formula: "=0.1+0.2" })
+      expect(rowAt(table, 6).cells[4]).toEqual({ type: "Number", text: "450", shown: "$450.00", formula: "=C6*D6" })
+      expect(rowAt(table, 7).cells[4]).toEqual({ type: "Number", text: "123456789012346000", shown: "1.23457E+17" })
       expect(O.map(noteOf(table, "LongNumbers"), (n) => n.rows)).toEqual(O.some([7]))
     })
   )
@@ -373,7 +373,7 @@ describe("Workbook", () => {
     "reads formulas as their stored result, with a note",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
-      expect(rowAt(table, 5).cells[4]).toEqual({ type: "number", text: "1500", shown: "$1,500.00", formula: "=C5*D5" })
+      expect(rowAt(table, 5).cells[4]).toEqual({ type: "Number", text: "1500", shown: "$1,500.00", formula: "=C5*D5" })
       expect(O.map(noteOf(table, "Formulas"), (n) => n.message)).toEqual(
         O.some("9 cells hold formulas (columns C, D and E); the result saved in the file was read.")
       )
@@ -384,8 +384,8 @@ describe("Workbook", () => {
     "keeps error cells as errors, never as blanks",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
-      expect(rowAt(table, 8).cells[2]).toEqual({ type: "error", text: "#N/A", formula: "=NA()" })
-      expect(rowAt(table, 8).cells[4]).toEqual({ type: "error", text: "#DIV/0!", formula: "=C8/0" })
+      expect(rowAt(table, 8).cells[2]).toEqual({ type: "Error", text: "#N/A", formula: "=NA()" })
+      expect(rowAt(table, 8).cells[4]).toEqual({ type: "Error", text: "#DIV/0!", formula: "=C8/0" })
       expect(O.map(noteOf(table, "ErrorCells"), (n) => [n.level, n.rows])).toEqual(O.some(["Warning", [8]]))
     })
   )
@@ -436,11 +436,11 @@ describe("Workbook", () => {
         file: fixture("libreoffice.xlsx", "libreoffice.xlsx")
       })
       expect(rowAt(table, 5).cells).toEqual([
-        { type: "text", text: "RD-12" },
-        { type: "text", text: "Round bar Ø 12 mm" },
-        { type: "text", text: "m" },
-        { type: "number", text: "36" },
-        { type: "number", text: "4.8" }
+        { type: "Text", text: "RD-12" },
+        { type: "Text", text: "Round bar Ø 12 mm" },
+        { type: "Text", text: "m" },
+        { type: "Number", text: "36" },
+        { type: "Number", text: "4.8" }
       ])
     })
   )

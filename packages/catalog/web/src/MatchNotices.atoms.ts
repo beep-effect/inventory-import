@@ -13,6 +13,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey.runtime"
 
+import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
@@ -29,6 +30,14 @@ import { MemberRef } from "./Draft/values/MemberRef.value.ts"
 import { liveReview } from "./LiveReview.atoms.ts"
 import { takenPartsSentence } from "./TakeBack.rules.ts"
 
+// Match notice ids keep the suffix that existing browser dismissals use.
+const dismissalKind = {
+  Accept: "accept",
+  Stored: "stored",
+  Twin: "twin",
+  Undo: "undo"
+} satisfies R.ReadonlyRecord<TakenBackKind, string>
+
 /** One line per matching, field and kind of decision, until its rows are decided again or the line is dismissed. */
 const matchNoticesOf = (input: {
   readonly review: {
@@ -43,7 +52,10 @@ const matchNoticesOf = (input: {
   const { review, dismissed, canDecide } = input
   const decisions = R.fromEntries(A.map(review.decisions, (decision) => [decision.row, decision] as const))
   const matches = HashMap.fromIterable(A.map(review.columnsAt, (entry) => [entry.matching, entry] as const))
-  const groups = A.groupBy(review.takenBack, ({ matching, field, kind }) => `matching:${matching}:${field}:${kind}`)
+  const groups = A.groupBy(
+    review.takenBack,
+    ({ matching, field, kind }) => `matching:${matching}:${field}:${dismissalKind[kind]}`
+  )
   return A.flatMap(R.toEntries(groups), ([key, parts]) => {
     if (A.contains(dismissed, key)) return []
     const part = A.headNonEmpty(parts)

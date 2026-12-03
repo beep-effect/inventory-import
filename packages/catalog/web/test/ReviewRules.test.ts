@@ -230,8 +230,8 @@ describe("an edit of one item", () => {
   it("the two values an item is stored with read as one: a date wins over the flag, so no item is both", () => {
     expect(stockingOf({ isActive: true, discontinuedOn: O.some("2024-06-19") })).toEqual(discontinued("2024-06-19"))
     expect([stockingOf({ isActive: true, discontinuedOn: O.none() }).kind, inactive.kind]).toEqual([
-      "active",
-      "inactive"
+      "Active",
+      "Inactive"
     ])
   })
 })

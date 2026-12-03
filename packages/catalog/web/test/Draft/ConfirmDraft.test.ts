@@ -434,7 +434,7 @@ describe("a confirm", () => {
         O.some({
           read: true,
           apart: 0,
-          accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }],
+          accepts: [{ rowId: "row-55", field: "unitCost", kind: "Accept" }],
           said: O.none()
         }),
         false,
@@ -449,7 +449,7 @@ describe("a confirm", () => {
         O.some({
           read: true,
           apart: 0,
-          accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }],
+          accepts: [{ rowId: "row-55", field: "unitCost", kind: "Accept" }],
           said: O.none()
         }),
         false

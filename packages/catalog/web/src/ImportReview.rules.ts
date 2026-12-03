@@ -126,8 +126,7 @@ const storedWords: Readonly<Record<string, string>> = {
 /** The most fields a keep-or-replace button names; the row's question names every one (decision 2026-12-01). */
 const fieldsOnAButton = 3
 
-// literal-case: property names on StoredDifference
-type StoredDifferenceSide = "stored" | "file"
+type StoredDifferenceSide = keyof Omit<StoredDifference.Encoded, "field">
 
 /**
  * One side of a stored item that differs, on the button that keeps that side: each field with its value as Items

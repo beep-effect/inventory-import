@@ -30,6 +30,14 @@ import { ViewState } from "./values/ViewState.value.ts"
 
 const tableFilterVariant = { Text: "text", Number: "number", Boolean: "boolean", Select: "select" } as const
 
+const clearedWords = {
+  Everything: "Cleared the search, the filters, the order and the hidden columns",
+  Sorting: "Cleared the order",
+  Filters: "Cleared the filters",
+  Search: "Cleared the search",
+  Columns: "Cleared the columns"
+} satisfies R.ReadonlyRecord<ClearChange["what"], string>
+
 const labelOf: {
   (id: string): (columns: ColumnCatalog) => string
   (columns: ColumnCatalog, id: string): string
@@ -83,12 +91,7 @@ export const describe: {
     Search: (change) => (Str.isEmpty(change.text) ? "Stopped searching" : `Searched for “${change.text}”`),
     Hide: (change) => `Hid ${labelOf(columns, change.column)}`,
     Show: (change) => `Showed ${labelOf(columns, change.column)}`,
-    Clear: (change) =>
-      change.what === "Everything"
-        ? "Cleared the search, the filters, the order and the hidden columns"
-        : change.what === "Sorting"
-          ? "Cleared the order"
-          : `Cleared the ${Str.toLowerCase(change.what)}`
+    Clear: (change) => clearedWords[change.what]
   })
 )
 

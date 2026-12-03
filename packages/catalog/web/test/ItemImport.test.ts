@@ -155,7 +155,7 @@ describe("items_messy.csv", () => {
       })
       expect(proposalOf(175)).toMatchObject({ field: "lotTracked", confidence: "Low", alternatives: ["false"] })
       // The same SKU on two rows: both wait, each naming the other.
-      expect([head(4)?.kind, head(4)?.rivals, head(10)?.rivals]).toEqual(["clash", ["row-10"], ["row-4"]])
+      expect([head(4)?.kind, head(4)?.rivals, head(10)?.rivals]).toEqual(["Clash", ["row-10"], ["row-4"]])
       // Two preferred vendors: one reading per vendor, said in words.
       expect(proposalOf(56).labels).toEqual(["Ridgeline Metals preferred", "Acme Industrial preferred"])
       // "Internal Notes" is no field: it is reported with how many rows hold a value, and read by nothing.
@@ -290,13 +290,13 @@ describe("a row discontinued yet active", () => {
       assertTrue(O.isSome(expectedSome14), "expected notActive.item")
       expect([notActive.status, expectedSome14.value.stocking]).toEqual([
         "Ready",
-        { kind: "discontinued", on: "2025-06-30" }
+        { kind: "Discontinued", on: "2025-06-30" }
       ])
       const noDate = rowOf(reviewOf(table, { "row-45": { edits: { discontinuedOn: "" } } }, []), 45)
       const expectedSome15 = noDate.item
       assertTrue(O.isSome(expectedSome15), "expected noDate.item")
       expect([noDate.status, expectedSome15.value.stocking]).toEqual(["Ready", { kind: "Active" }])
-      expect(noDate.changes).toContainEqual(expect.objectContaining({ how: "typed", field: "discontinuedOn", to: "" }))
+      expect(noDate.changes).toContainEqual(expect.objectContaining({ how: "Typed", field: "discontinuedOn", to: "" }))
     })
   )
 })

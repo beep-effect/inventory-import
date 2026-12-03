@@ -1093,7 +1093,7 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
       O.some({
         read: true,
         apart: 0,
-        accepts: [{ rowId: "r", field: "unitCost", kind: "accept" as const }],
+        accepts: [{ rowId: "r", field: "unitCost", kind: "Accept" as const }],
         said: O.none()
       }),
       true
