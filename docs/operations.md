@@ -1,5 +1,5 @@
 ---
-type: Tooling Guide
+type: Guide
 title: Looking at a deployed stage
 description: For one stage - how to read its plan, its drift, its logs and its state, each with the exact command; which of the two Cloudflare accounts Alchemy, cf and the dashboard reach, and how to pick one; what the deploy workflow's plan step and its guard do; who may open a preview; and what none of these commands may be run by.
 tags: [tooling, deploy, operations]
