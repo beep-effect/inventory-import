@@ -107,6 +107,10 @@
       "held": [1, 0, 0, 0],
       "from": ["packages/catalog/web/src/Conversation.state.ts"]
     },
+    "packages/catalog/web/src/Assistant/TableAssistant.component.tsx": {
+      "held": [2, 0, 0, 0],
+      "from": ["packages/catalog/web/src/TableAssistant.screen.tsx"]
+    },
     "packages/catalog/web/src/Assistant/ViewPatch.rules.ts": {
       "held": [3, 0, 0, 0],
       "from": ["packages/catalog/web/src/internal/view.ts"]
@@ -143,7 +147,6 @@
     "packages/catalog/web/src/Reading/Reader.main.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/ResultStep.screen.tsx": [3, 0, 0, 0],
     "packages/catalog/web/src/ReviewDraft.atoms.ts": [4, 0, 0, 0],
-    "packages/catalog/web/src/TableAssistant.screen.tsx": [2, 0, 0, 0],
     "packages/catalog/web/src/Upload.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/UploadStep.screen.tsx": [2, 0, 0, 0],
     "packages/catalog/web/src/internal/WhyFlagged.tsx": [1, 0, 0, 0],

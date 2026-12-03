@@ -9,56 +9,51 @@ import { useAtom, useAtomMount, useAtomSubscribe } from "@effect/atom-react"
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import * as Eq from "effect/Equal"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { ArrowUp, ChevronRight, MessageSquarePlus, Sparkles, Undo2, X } from "lucide-react"
 import * as React from "react"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
-
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { maxPrompt } from "@inventory/catalog-contract/Assistant/View.read"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
-import { ColumnType } from "@inventory/catalog-contract/Assistant/values/ColumnType.value"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { rulesRead } from "@inventory/catalog-domain/Assistant/TableView.rules"
 import { registryOf } from "@inventory/client/Api.atoms"
 import { apiNow, press } from "@inventory/client/Api.runtime"
-import { member, memberKey, ofMember } from "@inventory/client/Member.atoms"
+import { member } from "@inventory/client/Member.atoms"
 import { sayCause } from "@inventory/client/SayError.rules"
-import { MemberKeyOrEmpty, sameMemberKey } from "@inventory/kernel/Member"
 import { Button } from "@inventory/ui/components/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
 import { Input } from "@inventory/ui/components/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Spinner } from "@inventory/ui/components/spinner"
 
-import { readConversation, writeConversation } from "./Assistant/Conversation.browser.ts"
-import { answererName, conversationKey, lastAnsweredByRules } from "./Assistant/Conversation.rules.ts"
-import { applyAll, describe, overtaken, takeBack } from "./Assistant/ViewPatch.rules.ts"
-import { Applied } from "./Assistant/values/Applied.value.ts"
-import { Conversation, emptyConversation } from "./Assistant/values/Conversation.value.ts"
-import { Entry } from "./Assistant/values/Entry.value.ts"
-import { Sort } from "./Assistant/values/Sort.value.ts"
-import { ViewFilter } from "./Assistant/values/ViewFilter.value.ts"
-import { ViewState } from "./Assistant/values/ViewState.value.ts"
-import { askAssistant } from "./Items.atoms.ts"
-
-/** Two column visibilities that show and hide the same columns, whatever order they were written in. */
-const sameVisibility = S.toEquivalence(ViewState.fields.visibility)
-/** Two sort orders that sort by the same columns the same way. */
-const sameSorting = S.toEquivalence(ViewState.fields.sorting)
-/** Two filter lists that filter the same columns the same way. */
-const sameFilters = S.toEquivalence(ViewState.fields.filters)
+import { answererName, conversationKey, lastAnsweredByRules } from "./Conversation.rules.ts"
+import type { LastLine } from "./TableAssistant.atoms.ts"
+import {
+  askAssistant,
+  assistantOf,
+  assistantPendingOf,
+  assistantPresentOf,
+  conversationOf,
+  lastLineOf,
+  noConversation,
+  noLine,
+  noPending
+} from "./TableAssistant.atoms.ts"
+import { askingFrom, stillAsked } from "./TableAssistant.runtime.ts"
+import type { AssistedTable } from "./TableView.rules.ts"
+import { suggestionsFor, tableView, whoAnswered } from "./TableView.rules.ts"
+import { applyAll, describe, overtaken, takeBack } from "./ViewPatch.rules.ts"
+import { Applied } from "./values/Applied.value.ts"
+import { Conversation } from "./values/Conversation.value.ts"
+import { Entry } from "./values/Entry.value.ts"
+import type { ViewState } from "./values/ViewState.value.ts"
 
 /** What a submitted table request says after its surrounding spaces are removed. */
 const TablePrompt = S.Trim.check(S.isMinLength(1)).annotate({
@@ -66,244 +61,15 @@ const TablePrompt = S.Trim.check(S.isMinLength(1)).annotate({
 })
 const readPrompt = S.decodeOption(TablePrompt)
 
-/**
- * Who answered and the line under it, as the conversation keeps them: who answered as its case, with the reason no
- * model answered, or with what the model said it could not do.
- */
-const whoAnswered = (answer: {
-  readonly answeredBy: AnsweredBy
-  readonly note: O.Option<string>
-}): { readonly answeredBy: O.Option<AnsweredBy>; readonly note: O.Option<string> } => ({
-  answeredBy: O.some(answer.answeredBy),
-  note: AnsweredBy.match(answer.answeredBy, {
-    Rules: (by) => O.some(by.reason),
-    Model: () => answer.note
-  })
-})
-
-/** The parts of a TanStack table the assistant reads and writes: the table's own state, never a copy of it. */
-export type AssistedTable = {
-  readonly atoms: {
-    readonly sorting: { get(): ReadonlyArray<{ readonly id: string; readonly desc: boolean }> }
-    readonly columnFilters: { get(): ReadonlyArray<unknown> }
-    readonly columnVisibility: { get(): Readonly<Record<string, boolean>> }
-    readonly globalFilter?: { get(): unknown }
-  }
-  setSorting(next: ReadonlyArray<{ readonly id: string; readonly desc: boolean }>): void
-  setColumnFilters(next: ReadonlyArray<ViewFilter>): void
-  setColumnVisibility(next: Record<string, boolean>): void
-  setGlobalFilter(next: string): void
-}
-
-type TableView = {
-  read(): ViewState
-  readonly write: {
-    (next: ViewState): (before: ViewState) => void
-    (before: ViewState, next: ViewState): void
-  }
-}
-
-/** Reads and writes the parts of a table's view the assistant may change. */
-export const useTableView: {
-  (searchable: boolean): (table: AssistedTable) => TableView
-  (table: AssistedTable, searchable: boolean): TableView
-} = dual(2, (table: AssistedTable, searchable: boolean): TableView => ({
-  read: (): ViewState => {
-    const search = table.atoms.globalFilter?.get()
-    const filters = A.filter(table.atoms.columnFilters.get(), (filter): filter is ViewFilter =>
-      S.is(ViewFilter)(filter)
-    )
-    return ViewState.make({
-      sorting: A.map(table.atoms.sorting.get(), (sort) => Sort.make(sort)),
-      filters,
-      visibility: table.atoms.columnVisibility.get(),
-      search: P.isString(search) ? search : ""
-    })
-  },
-  write: dual(2, (before: ViewState, next: ViewState): void => {
-    if (!sameSorting(before.sorting, next.sorting)) table.setSorting([...next.sorting])
-    if (!sameFilters(before.filters, next.filters)) {
-      table.setColumnFilters(A.map(next.filters, (filter) => ({ ...filter })))
-    }
-    if (!sameVisibility(before.visibility, next.visibility)) {
-      table.setColumnVisibility({ ...next.visibility })
-    }
-    if (searchable && before.search !== next.search) table.setGlobalFilter(next.search)
-  })
-}))
-
-const suggestionsFor = (columns: ColumnCatalog): ReadonlyArray<string> => [
-  ...O.match(
-    A.findFirst(columns, (column) => column.sortable && ColumnType.is.text(column.type)),
-    { onNone: A.empty, onSome: (column) => [`Sort by ${column.label}`] }
-  ),
-  ...O.match(
-    A.findFirst(columns, (column) => ColumnType.is.select(column.type) && A.isReadonlyArrayNonEmpty(column.values)),
-    { onNone: A.empty, onSome: (column) => [`Only ${column.values[0]}`] }
-  ),
-  ...O.match(
-    A.findFirst(columns, (column) => column.hideable && ColumnType.is.text(column.type)),
-    { onNone: A.empty, onSome: (column) => [`Hide ${column.label}`] }
-  ),
-  "Clear"
-]
-
-/** One person's conversation with the assistant about one table, kept in this browser (`writeConversation`). */
-const conversationOf = perKey((key: string) =>
-  Atom.writable(
-    () => readConversation(key),
-    (ctx, next: Conversation) => {
-      writeConversation(key, next)
-      ctx.setSelf(next)
-    }
-  )
-)
-
-/** The conversation while nobody is known yet: nothing to keep. */
-const noConversation = Atom.make<Conversation>(emptyConversation)
-
-/** One table's assistant on screen: open or not, and what the person signed in has typed. */
-interface AssistantUi {
-  readonly open: boolean
-  readonly prompt: string
-}
-export const assistantOf = perKey((_table: string) => ofMember((): AssistantUi => ({ open: false, prompt: "" })))
-
-/**
- * The request on its way for one person's conversation about one table: what they asked. Kept while it is out, since
- * the request outlives the screen: a person who leaves the table and comes back before the answer still reads
- * "Working", and cannot ask a second time.
- */
-const assistantPending = perKey((_conversation: string) => Atom.make<O.Option<string>>(O.none()).pipe(Atom.keepAlive))
-const noPending = Atom.make<O.Option<string>>(O.none())
-
-/** A drawing of one table's assistant: another number each time the assistant comes on screen. */
-class AssistantScreen extends S.Opaque<AssistantScreen, { readonly brand: unique symbol }>()(
-  S.Struct({ table: S.String, drawing: S.Int }).annotate({
-    identifier: "AssistantScreen",
-    description: "One drawing of a table's assistant"
-  })
-) {}
-declare namespace AssistantScreen {
-  export interface Encoded {
-    readonly table: string
-    readonly drawing: number
-  }
-}
-
-/** Counts the drawings of every assistant, so no two are the same. */
-const drawings = Atom.make(0).pipe(Atom.keepAlive)
-
-/** Which drawing of a table's assistant is on screen now; none while it is not drawn. */
-export const assistantScreen = perKey((_table: string) =>
-  Atom.make<O.Option<AssistantScreen>>(O.none()).pipe(Atom.keepAlive)
-)
-
-/**
- * Mounted while a table's assistant is drawn: names this drawing as the one on screen, and takes that back the moment
- * it leaves (no idle time: an answer that lands just after must not find the screen it left).
- */
-export const assistantPresent = perKey((table: string) =>
-  Atom.setIdleTTL(
-    Atom.readable((get) => {
-      const registry = get.registry
-      registry.update(drawings, (n) => n + 1)
-      const drawing = registry.get(drawings)
-      registry.set(assistantScreen(table), AssistantScreen.makeOption({ table, drawing }))
-      get.addFinalizer(() =>
-        registry.update(assistantScreen(table), (now) =>
-          O.exists(now, (drawn) => drawn.drawing === drawing) ? O.none() : now
-        )
-      )
-    }),
-    0
-  )
-)
-
-/** Where a request was asked from: who was signed in to which organization, and which drawing of the assistant. */
-class AskedFrom extends S.Opaque<AskedFrom, { readonly brand: unique symbol }>()(
-  S.Struct({ member: MemberKeyOrEmpty, screen: S.Option(AssistantScreen) }).annotate({
-    identifier: "AskedFrom",
-    description: "The member and drawing in effect when the assistant was asked"
-  })
-) {}
-declare namespace AskedFrom {
-  export interface Encoded {
-    readonly member: string
-    readonly screen: O.Option<AssistantScreen.Encoded>
-  }
-}
-
-export type { AskedFrom, AssistantScreen }
-
-/** Where a request asked now would be asked from. */
-export const askingFrom: {
-  (table: string): (registry: AtomRegistry.AtomRegistry) => AskedFrom
-  (registry: AtomRegistry.AtomRegistry, table: string): AskedFrom
-} = dual(2, (registry: AtomRegistry.AtomRegistry, table: string): AskedFrom =>
-  AskedFrom.make({
-    member: registry.get(memberKey),
-    screen: registry.get(assistantScreen(table))
-  })
-)
-
-/**
- * True when an answer may still change the table: the same person is signed in to the same organization, and the
- * drawing of the assistant that asked is still the one on screen. The path alone does not say so: the person may have
- * left the table and come back to a fresh view of it, or switched organization without leaving the address.
- */
-export const stillAsked = (input: {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly table: string
-  readonly asked: AskedFrom
-}): boolean => {
-  const now = askingFrom(input.registry, input.table)
-  return (
-    sameMemberKey(now.member, input.asked.member) &&
-    O.exists(now.screen, (here) => O.exists(input.asked.screen, (asked) => asked.drawing === here.drawing))
-  )
-}
-
-/** Where one table's conversation ends now: a new value when it has a new last line. */
-type LastLine = {
-  readonly table: string
-  readonly entries: number
-  readonly pending: O.Option<string>
-  readonly open: boolean
-}
-
-/**
- * What says the conversation about one table has a new last line: a line was added, a request started or ended, or
- * the panel opened. One atom per table and conversation.
- */
-const lastLine = perKey((table: string) =>
-  perKey((conversation: string) =>
-    Atom.withEquality(
-      Atom.readable((get): LastLine => ({
-        table,
-        entries: get(conversationOf(conversation)).entries.length,
-        pending: get(assistantPending(conversation)),
-        open: get(assistantOf(table)).open
-      })),
-      (before, next) =>
-        before.entries === next.entries && before.open === next.open && Eq.equals(before.pending, next.pending)
-    )
-  )
-)
-const noLine: Atom.Atom<LastLine> = Atom.make<LastLine>({ table: "", entries: 0, pending: O.none(), open: false })
-
-/** For `lastLine`: brings the newest line of that table's conversation into view, a frame later, when it is drawn. */
+/** For `lastLineOf`: brings the newest line of that table's conversation into view, a frame later, when it is drawn. */
 const bringNewest = (now: LastLine): void => {
   requestAnimationFrame(() =>
     document.querySelector(`[data-assistant-end="${CSS.escape(now.table)}"]`)?.scrollIntoView({ block: "nearest" })
   )
 }
 
-/**
- * The person types what they want to see in a table; the assistant changes the table's sort, filters and columns, and
- * lists what it changed so each change can be taken back.
- */
-export function TableAssistant(props: {
+/** What the table assistant is given: the table, its name, what its columns allow, and the view it opens on. */
+export type TableAssistantProps = {
   readonly table: AssistedTable
   /** The table's name as the person reads it, which also keeps its conversation apart from another table's. */
   readonly name: string
@@ -311,7 +77,13 @@ export function TableAssistant(props: {
   readonly searchable: boolean
   /** The view as the table opens, which "clear" returns to. */
   readonly opened: ViewState
-}) {
+}
+
+/**
+ * The person types what they want to see in a table; the assistant changes the table's sort, filters and columns, and
+ * lists what it changed so each change can be taken back.
+ */
+export function TableAssistant(props: TableAssistantProps) {
   const signedIn = useAtomValue(member)
   const key = O.map(signedIn, (actor) =>
     conversationKey({ organizationId: actor.organizationId, memberId: actor.id }, props.name)
@@ -320,16 +92,16 @@ export function TableAssistant(props: {
   const [conversation, save] = useAtom(conversationAtom)
   const [ui, setUi] = useAtom(assistantOf(props.name))
   const { open, prompt } = ui
-  const [out, setOut] = useAtom(O.match(key, { onNone: () => noPending, onSome: assistantPending }))
+  const [out, setOut] = useAtom(O.match(key, { onNone: () => noPending, onSome: assistantPendingOf }))
   const pending = out
   const registry = useAtomValue(registryOf)
   // This drawing of the assistant is the one on screen for as long as it is mounted.
-  useAtomMount(assistantPresent(props.name))
+  useAtomMount(assistantPresentOf(props.name))
   // The newest line is brought into view when it arrives.
-  useAtomSubscribe(O.match(key, { onNone: () => noLine, onSome: lastLine(props.name) }), bringNewest)
+  useAtomSubscribe(O.match(key, { onNone: () => noLine, onSome: lastLineOf(props.name) }), bringNewest)
   const setOpen = (next: boolean) => setUi((now) => ({ ...now, open: next }))
   const setPrompt = (next: string) => setUi((now) => ({ ...now, prompt: next }))
-  const view = useTableView(props.table, props.searchable)
+  const view = tableView(props.table, props.searchable)
   const promptField = React.useRef<HTMLInputElement>(null)
   // The request is kept while the assistant is drawn, and outlives it until it answers (`press`).
   useAtomMount(askAssistant)
@@ -681,7 +453,7 @@ export function TableAssistant(props: {
               )
             })}
           </ol>
-          {/* Where the conversation ends: brought into view when a line arrives (`lastLine`). */}
+          {/* Where the conversation ends: brought into view when a line arrives (`lastLineOf`). */}
           <div data-assistant-end={props.name} />
         </div>
         <div className="flex flex-col gap-2 border-t pt-2">

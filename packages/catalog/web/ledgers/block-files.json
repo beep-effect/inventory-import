@@ -18,7 +18,6 @@
   "packages/catalog/web/src/ResultStep.screen.tsx": 1,
   "packages/catalog/web/src/ReviewDraft.atoms.ts": 3,
   "packages/catalog/web/src/ReviewStep.screen.tsx": 1,
-  "packages/catalog/web/src/TableAssistant.screen.tsx": 6,
   "packages/catalog/web/src/Upload.atoms.ts": 3,
   "packages/catalog/web/src/Upload.state.ts": 5,
   "packages/catalog/web/src/UploadStep.screen.tsx": 2,

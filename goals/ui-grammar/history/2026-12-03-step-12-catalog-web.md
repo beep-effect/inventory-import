@@ -1264,3 +1264,117 @@ size. The conversation's code sits in the Items page's chunk, as before.
   the browser file decodes with it, so it is a shape another file imports.
 - `keptVisibility` moved here, in C3, with the browser file it reads through, not in C4 with the screen. The plan
   gives it the browser file too; only the part differs.
+
+### What was built (C4)
+
+One commit: the table assistant's screen into the `Assistant/` module, its one request out of `Items.atoms`, and
+`useTableView` renamed `tableView`.
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/TableAssistant.screen.tsx` | `src/Assistant/TableAssistant.component.tsx` (`TableAssistant` and `TableAssistantProps`, which was an inline type; private `TablePrompt`, `readPrompt` and `bringNewest`) | rename (`git mv`, then the rest taken out) |
+| | `src/Assistant/TableAssistant.atoms.ts` (`conversationOf`, `noConversation`, `assistantOf`, `assistantPendingOf` (was the private `assistantPending`), `noPending`, `assistantScreenOf` (was `assistantScreen`), `assistantPresentOf` (was `assistantPresent`), `lastLineOf` (was the private `lastLine`), `noLine`, type `LastLine`, and `askAssistant`; `drawings` and `AssistantUi` stay private) | added |
+| | `src/Assistant/TableAssistant.runtime.ts` (`askingFrom`, `stillAsked`: each reads the registry) | added |
+| | `src/Assistant/TableView.rules.ts` (`tableView`, was `useTableView`; `whoAnswered`, `suggestionsFor`, type `AssistedTable`; the three equivalences and type `TableView` private) | added |
+| | `src/Assistant/values/AssistantScreen.value.ts` (`AssistantScreen`, identifier `"AssistantScreen"`) | added |
+| | `src/Assistant/values/AskedFrom.value.ts` (`AskedFrom`, identifier `"AskedFrom"`) | added |
+| `src/Items.atoms.ts` (`askAssistant` only) | `src/Assistant/TableAssistant.atoms.ts` | moved; `Items.atoms.ts` keeps the rest for pull request I |
+| `test/TableAssistant.test.ts` | `test/Assistant/TableAssistant.test.ts` | rename |
+
+The perKey atoms take the `Of` names the atom-names law asks of an atoms file's exports. Every schema, identifier,
+description and text a person reads was moved as it was written. `askAssistant` is the same `apiRuntime.fn`; it reads
+`ViewRequest` as a type now, and the component still reads it as a value, so nothing new is loaded at import.
+
+Importers rewritten, each once, to its final path or key:
+
+- `src/ItemsPage.screen.tsx` (1 line): `TableAssistant` from `./Assistant/TableAssistant.component.tsx`.
+- `apps/inventory/test/web/session.test.ts` (1 line, a dynamic `import()`): `@inventory/catalog-web/Assistant/TableAssistant.atoms`
+  for `assistantOf`.
+- `test/Assistant/TableAssistant.test.ts`: the atoms, the runtime and the rules through `./*.atoms`, `./*.runtime` and
+  `./*.rules`; the values and the browser file by relative path (`./*.value` and `./*.browser` stay closed).
+- `useTableView` had no reader in the app: its one reader outside the file was this test. The plan's "1 app line" was
+  written before the app stopped reading it.
+- `docs/kit.md:267`, `docs/architecture.md:301` and `.claude/agents/frontend.md:46` name the component file. No `vi.mock`,
+  `vi.doMock`, vite config or skill reference under `.agents/` (`rg --hidden`) named the file, its key or the moved
+  names. `docs/architecture.md:241` names `TableAssistant` as the server's service in a diagram and was left.
+
+The key `./TableAssistant` (2 readers: the test and `session.test.ts`) goes in the same commit. No key is opened:
+`./*.atoms`, `./*.runtime` and `./*.rules` were already open, and `./*.data` since C1. `Assistant` was already in
+`beep.modules` (C2). `bun run beep laws encoded --write` was run.
+
+### The ledger lines (C4)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `atom-builds` | 8 lines, 44 places | 7, 35 |
+| `block-files` | 49 lines, 86 places | 48, 80 |
+| `fast-refresh` | 6 lines, 22 places | 5, 16 |
+| `module-folders` | 45 lines | 43 |
+| `pattern-keys` | 17 lines | 16 |
+| `props-types` | 11 lines, 14 places | 10, 13 |
+| `unchecked` | 22 lines, 100 places | 22, 100 |
+| `test-asserts` | 32 lines, 119 places | 32, 119 |
+
+- Fell: `TableAssistant.screen.tsx` (atom-builds 9, block-files 6, fast-refresh 6, module-folders 1, pattern-keys 1,
+  props-types 1) and `test/TableAssistant.test.ts` (module-folders 1). The new files break none of these laws.
+- Re-keyed by the rename git sees, with no `from`: `unchecked` `TableAssistant.screen.tsx` 5 is now
+  `Assistant/TableAssistant.component.tsx` 5 (the `ViewRequest.make` and the four `Entry.make` of the component's
+  `send`, all still there); `test-asserts` `test/TableAssistant.test.ts` 1 is now `test/Assistant/TableAssistant.test.ts` 1.
+- `Items.atoms.ts` stays at 3 in `unchecked`. The plan said `askAssistant` held one of its places and would carry it
+  as `{ places: 6, from: [TableAssistant.screen.tsx, Items.atoms.ts] }`; on this tree it holds none (its three are
+  `ItemQueryParams.make`, `ItemSort.make` and `ItemFilter.make` in `itemsPage`, and the request is built in the
+  component), so nothing is carried and no line changed.
+- The defaults baseline: `TableAssistant.screen.tsx` `[2, 0, 0, 0]` went to `Assistant/TableAssistant.component.tsx`,
+  carried `[2, 0, 0, 0]` with `from`, as C1 to C3 wrote theirs: both places (the `O.match` of `record`'s visibility and
+  the header's `O.match` of the last request) stayed in the component. `laws defaults --write`, run and undone, lowers
+  only the four files of other packages C2 named.
+
+### What was proven (C4)
+
+New tests in `test/Assistant/TableAssistant.test.ts`, written after the move (the shapes were not exported before,
+and `whoAnswered` and `suggestionsFor` were private): a view written only where it changed, and the search only on a
+table that has one; the suggestions for a table's columns, and none but "Clear" when nothing fits; who answered, with
+the rules' reason or the model's note; the identifiers, descriptions and encoded shapes of `AssistantScreen` and
+`AskedFrom`.
+
+Each change below was made once on the moved code, run, seen to fail, and undone:
+
+- `tableView` writing the search on a table with none; writing the sort when it had not changed: the write test failed.
+- "Only" respelled "Just"; a column that cannot be hidden offered to hide: the suggestions test failed.
+- The rules' reason dropped for the model's note: the who-answered test failed.
+- The identifier `"AssistantScreens"`, and `"Asked"` for `"AskedFrom"`: the shapes test failed.
+- `stillAsked` not comparing the drawing: "is not applied once the person has left the table" failed.
+- `assistantPresentOf` not taking its drawing back when it leaves: the same test failed.
+- `assistantOf` made a plain atom, not one member's: the app's `session.test.ts` "is one member's ... gone in another
+  organization" failed, so its dynamic import of the new key is live.
+
+`bun run check:changed` passed before the commit: catalog-web 633 tests in 73 files, the app 246 in 48, every root law.
+`bunx fallow architecture --cycles` found no cycle: the component reads the atoms, the runtime and the rules; the
+runtime reads the atoms and a value; the atoms read the browser file and the values; the rules read the values only.
+`tsrs` passed for catalog-web's source and tests. No package's `mutants/` names a file this part moved.
+
+### The build after (C4)
+
+`bun run build` in `apps/inventory` before and after C4, exit 0 both times: 66 lines of JavaScript each, the same
+names but one. The 3.09 kB chunk Rollup named `collapsible` is now named `CatalogForms.runtime`, the same size: Rollup
+names a shared chunk after one of its modules, and the order it met them in moved. Five chunks grew by 0.01 or 0.02 kB
+(`index` 1,414.01 to 1,414.02, `ImportPage.screen` 58.34 to 58.35, `ReviewStep.screen` 259.07 to 259.08,
+`Workspace.component` 18.59 to 18.60, `ItemsPage.screen` 51.39 to 51.41): each names that chunk, and the new name is
+nine letters longer. The assistant's code stays in the `ItemsPage.screen` chunk, which is lazy as before; it was never
+a chunk of its own, since the Items page imports it statically.
+
+### Not checked (C4)
+
+- Not seen on screen: this session started no dev server.
+- `bun run check` (the full check) was not run.
+- The component itself (the panel drawn, a request sent and applied) is drawn by no test, before or after; the type
+  check holds its imports, and its body moved line for line but for the three renamed atoms and `tableView`.
+
+### What differs from the plan (C4)
+
+- No unchecked place was carried, and `Items.atoms.ts` was not lowered: `askAssistant` holds none on this tree (above).
+- `useTableView` had no app line to rename; only the test read it.
+- `drawings` stays private: only `assistantPresentOf` reads it. `lastLineOf`'s type `LastLine` is exported, since the
+  component's `bringNewest` takes it.
+- `assistantPendingOf`, `assistantScreenOf`, `assistantPresentOf` and `lastLineOf` are the names the plan gave; the
+  old names were the screen's.

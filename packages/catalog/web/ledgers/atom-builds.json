@@ -5,6 +5,5 @@
   "packages/catalog/web/src/ItemsPage.screen.tsx": 5,
   "packages/catalog/web/src/ResultStep.screen.tsx": 3,
   "packages/catalog/web/src/ReviewStep.screen.tsx": 15,
-  "packages/catalog/web/src/TableAssistant.screen.tsx": 9,
   "packages/catalog/web/src/UploadStep.screen.tsx": 1
 }
