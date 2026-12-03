@@ -244,8 +244,8 @@ describe("the screen and the server apply decisions the same way", () => {
               const view = A.findFirst(after.views, (view) => view.row.id === row.id)
               expect(O.map(view, (view) => [view.status, openProblem(view)])).toEqual(O.some(["Out", O.none()]))
               const offer = O.flatMap(view, (view) => rivalOf(view))
-              expect(O.map(offer, (offer) => [offer.rivals, Problem.columnOf(offer)])).toEqual(
-                O.some([O.some([rivals.row.id]), O.some("sku")])
+              expect(O.map(offer, (offer) => [offer.kind, offer.rivals, Problem.columnOf(offer)])).toEqual(
+                O.some(["Clash", O.some([rivals.row.id]), O.some("sku")])
               )
               expect(O.flatMap(offer, (offer) => offer.ask)).toEqual(
                 O.flatMap(openProblem(rivals), (problem) => problem.ask)

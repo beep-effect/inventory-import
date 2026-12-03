@@ -356,7 +356,7 @@ export const matchSentence = ({
  * What one match took back, in a sentence: who did what to which field's column, how many decisions of which kind, and
  * on which rows (the first ten by number, the rest counted).
  *
- * @example takeBackSentence({ by: "Marcus", field: "sku", kind: "stored", count: 2, rows: ["row-4", "row-9"] })
+ * @example takeBackSentence({ by: "Marcus", field: "sku", kind: "Stored", count: 2, rows: ["row-4", "row-9"] })
  * // "Marcus matched SKU again: 2 keep-or-replace answers were taken back, on rows 4 and 9."
  */
 export const takeBackSentence = (taken: MatchTakeBack): string =>
