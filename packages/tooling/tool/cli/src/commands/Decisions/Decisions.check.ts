@@ -17,6 +17,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -24,7 +25,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { RepoError } from "../../Cli.errors.ts"
+import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -62,6 +63,7 @@ export const decisionsSentence: (finding: DecisionsFinding) => Line = DecisionsF
       `${file} is a new log. Write each decision as its own file, ${Str.replace(/[^/]+$/, "")(file)}decisions/<date>-<slug>.md, with\n` +
         "    type: Decision, title:, date: and state: (open, answered or superseded) in its frontmatter."
     ),
+  IrregularPath: ({ file }) => fail(irregularSentence(file)),
   Misnamed: ({ file }) =>
     fail(`${file} is not named <date>-<slug>.md (2026-11-29-ledgers-per-package.md): lower case, digits and hyphens.`),
   Unreadable: ({ file, field: name }) =>
@@ -145,17 +147,64 @@ const lacks: {
   ])
 })
 
-/** Every file under the folders a log or a decision may be in, and the logs at the root, each from the root. */
-export const candidates: Effect.Effect<ReadonlyArray<string>, RepoError, Repo> = Effect.gen(function* () {
+/** The repair shared by the check and both lists. */
+export const irregularSentence = (file: string): string =>
+  `${file}: a decision must be a regular file in a real folder. Put the file itself there and replace any symbolic link in its path.`
+
+/** Regular candidates and paths that cannot hold decisions, optionally scoped to selected folders. */
+export const inventory = Effect.fn("Decisions.inventory")(function* (
+  wanted?: ReadonlyArray<string>
+): Effect.fn.Return<
+  { readonly files: ReadonlyArray<string>; readonly irregular: ReadonlyArray<string> },
+  RepoError,
+  Repo | FileSystem.FileSystem
+> {
   const repo = yield* Repo
-  const nested = yield* Effect.forEach(
-    folders,
-    (folder) =>
-      repo.files(repo.join(repo.root, folder)).pipe(Effect.map(A.map((file) => repo.relative(file, repo.root)))),
-    { concurrency: 1 }
+  const fs = yield* FileSystem.FileSystem
+  const files = A.empty<string>()
+  const irregular = A.empty<string>()
+  const inScope = (file: string) =>
+    wanted === undefined ||
+    A.some(wanted, (folder) => folder === file || Str.startsWith(`${file}/`)(folder) || folder === repo.dirname(file))
+  const walk = Effect.fnUntraced(function* (file: string): Effect.fn.Return<void, RepoError> {
+    const path = repo.join(repo.root, file)
+    const unread = (cause: { readonly message: string }) => RepoError.make({ path: file, message: cause.message })
+    const info = yield* fs.lstat(path).pipe(Effect.mapError(unread))
+    if (info.type === "File") {
+      if (isLog(file) || isDecisionFile(file)) files.push(file)
+      return
+    }
+    if (isDecisionFile(file) || (baseName(file) === "decisions" && info.type !== "Directory")) {
+      irregular.push(file)
+      return
+    }
+    if (info.type === "SymbolicLink") {
+      if (/^(?:explorations|goals)$/.test(file)) irregular.push(file)
+      else if (/^(?:explorations|goals)\/[^/]+$/.test(file) && (yield* repo.exists(repo.join(path, "decisions"))))
+        irregular.push(`${file}/decisions`)
+      else if (isLog(file)) files.push(file)
+      return
+    }
+    if (info.type !== "Directory") return
+    const names = yield* fs.readDirectory(path).pipe(Effect.mapError(unread))
+    yield* Effect.forEach(
+      names,
+      (name) => {
+        const child = `${file}/${name}`
+        return inScope(child) ? walk(child) : Effect.void
+      },
+      { concurrency: 1, discard: true }
+    )
+  })
+  const roots = yield* fs
+    .readDirectory(repo.root)
+    .pipe(Effect.mapError((cause) => RepoError.make({ path: repo.root, message: cause.message })))
+  yield* Effect.forEach(
+    A.filter(roots, (name) => inScope(name) && (A.contains(folders, name) || A.contains(logNames, name))),
+    walk,
+    { concurrency: 1, discard: true }
   )
-  const atRoot = yield* Effect.filter(logNames, (name) => repo.exists(repo.join(repo.root, name)), { concurrency: 1 })
-  return A.sort(A.appendAll(atRoot, A.flatten(nested)), Order.String)
+  return { files: A.sort(files, Order.String), irregular: A.sort(irregular, Order.String) }
 })
 
 /**
@@ -166,12 +215,12 @@ export const candidates: Effect.Effect<ReadonlyArray<string>, RepoError, Repo> =
 export const decisions = Effect.fn("Decisions.check")(function* (): Effect.fn.Return<
   ReadonlyArray<DecisionsFinding>,
   RepoError,
-  Repo
+  Repo | FileSystem.FileSystem
 > {
   const repo = yield* Repo
   const pinsFile = repo.join(repo.root, frozenPath)
   const pins = (yield* repo.exists(pinsFile)) ? yield* repo.json(Frozen)(pinsFile) : R.empty<string, string>()
-  const files = yield* candidates
+  const { files, irregular } = yield* inventory()
   const frozen = yield* Effect.forEach(
     A.sort(R.keys(pins), Order.String),
     Effect.fnUntraced(function* (file: string): Effect.fn.Return<ReadonlyArray<DecisionsFinding>, RepoError> {
@@ -197,7 +246,13 @@ export const decisions = Effect.fn("Decisions.check")(function* (): Effect.fn.Re
   )
   const unwhole = A.map(read, ({ file, text }) => lacks(file, text))
   const linked = supersession(read)
-  const refused = A.flatten([A.flatten(frozen), fresh, A.flatten(unwhole), linked.findings])
+  const refused = A.flatten([
+    A.map(irregular, (file) => DecisionsFinding.cases.IrregularPath.make({ file })),
+    A.flatten(frozen),
+    fresh,
+    A.flatten(unwhole),
+    linked.findings
+  ])
   return A.isReadonlyArrayNonEmpty(refused)
     ? refused
     : A.of<DecisionsFinding>(

@@ -13,7 +13,6 @@
   "apps/inventory/cli/src/commands/Journey/GridKeys.command.ts": 2,
   "apps/inventory/cli/src/commands/Journey/GridKeys.rules.ts": 1,
   "apps/inventory/cli/src/commands/Journey/TwoReviewers.command.ts": 5,
-  "apps/inventory/cli/src/commands/Journey/TwoReviewers.rules.ts": 1,
   "apps/inventory/cli/src/commands/Parity/Record.command.ts": 1,
   "apps/inventory/cli/src/commands/Telemetry/Telemetry.command.ts": 1,
   "apps/inventory/cli/test/AuthSchema.test.ts": 1,

@@ -26,12 +26,12 @@ import { DraftEffect, DraftEvent, over, sameDecision } from "@inventory/catalog-
 import { linesShown, shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
 import { lineGroups, lineSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
+import { Keep } from "@inventory/catalog-web/Draft/values/Keep.value"
+import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
+import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+import { Said } from "@inventory/catalog-web/Draft/values/Said.value"
+import type { Side } from "@inventory/catalog-web/Draft/values/Side.value"
 
-import { Keep } from "../../src/Draft/values/Keep.value.ts"
-import { LinePick } from "../../src/Draft/values/LinePick.value.ts"
-import { Named } from "../../src/Draft/values/Named.value.ts"
-import { Said } from "../../src/Draft/values/Said.value.ts"
-import type { Side } from "../../src/Draft/values/Side.value.ts"
 import type { Save, Snapshot, Value, World, WorldState, Writer } from "./draftWorld.ts"
 import { updateWorld } from "./draftWorld.ts"
 
@@ -726,8 +726,17 @@ export const settles: {
         const on = (value: Value): boolean => A.some(line.sides, (side) => isPartOf(value, side.decision))
         Keep.match(keep, {
           Theirs: () => {
+            // Dismissing a refusal leaves the row waiting beside it. The refused side can equal that decision
+            // without its accept, so matching the line alone would forget which tab made the waiting decision.
+            const waiting = R.get(world.current.draft.unsent, rowId)
             updateWorld(world, {
-              facts: A.filter(world.current.facts, (fact) => !(fact.row === rowId && on(fact.value)))
+              facts: A.filter(
+                world.current.facts,
+                (fact) =>
+                  fact.row !== rowId ||
+                  !on(fact.value) ||
+                  O.exists(waiting, (side) => side.here === fact.here && isPartOf(fact.value, side.decision))
+              )
             })
             // Picked over a decision of hers that could be sent, what is saved stays; a refused one dismissed promises
             // nothing of what else of hers waits.

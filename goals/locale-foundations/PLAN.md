@@ -8,12 +8,13 @@ from: explorations/i18n
 # Plan
 
 [SPEC](SPEC.md) holds the objective and acceptance; the [brief](../../explorations/i18n/BRIEF.md) holds the sketch
-and its rabbit holes. Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet, and no step starts until
-Benjamin says. Each step is one pull request.
+and its rabbit holes. Status is `todo`, `doing`, `done` or `dropped`. Benjamin started the goal on 2026-12-03
+(dialog: carry all eight steps through, each pull request merged through the gate when green). Each step is one pull
+request.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | `@beep/locale`: `LocaleTag`, `Entry`, `Catalog`, `Formatters`, `ReaderLocale`, `FileLocale`, `Words`; the bundle cost of `messageformat` measured | nothing | doing [measurements](history/2026-12-03-step-1-bundle.md) |
+| 1 | `@beep/locale`: `LocaleTag`, `Entry`, `Catalog`, `Formatters`, `ReaderLocale`, `FileLocale`, `Words`; the bundle cost of `messageformat` measured | nothing | done [measurements](history/2026-12-03-step-1-bundle.md) |
 | 2 | The four laws and their ledgers: raw locale formatting, plural helpers, `message` annotations, direction classes | 1 | doing |
 | 3 | Reasons, proposals and the Review step's failures as cases on the wire, with their English catalogs; form and decode issues worded per locale | 1 | todo |
 | 4 | Cases in D1 for reasons, `how`, `basis` and Activity; old rows read as written; the locale and catalog hash recorded at Confirm and download | 3 | todo |
@@ -22,9 +23,28 @@ Benjamin says. Each step is one pull request.
 | 7 | The Review step in Spanish and `en-XA`, seen on screen from the sample file | 2, 4, 5, 6 | todo |
 | 8 | The standard in `docs/standards/`, the rows in `docs/laws.md`, the closing note | 7 | todo |
 
+## Measurements
+
+- `messageformat` 4.1.0 adds 29.2 kB minified and 8.1 kB brotli to the browser's entry chunk (2.2 % of 370.8 kB), from
+  `bun run --cwd apps/inventory build:report` before and after a throwaway import. It is not large, so nothing is
+  precompiled; it is read again when step 7 imports `Words` into the Review step
+  ([how it was measured](history/2026-12-03-step-1-bundle.md)).
+
+## Notes for later steps
+
+- Step 2: `satisfies` is what refuses a catalog's extra case, so the law requires it; a text's variables are checked
+  against its case's fields here or in step 6's fill check.
+- Step 3: the catalog file is a new kind in the kinds registry
+  ([decision](../../explorations/i18n/decisions/2026-12-03-locale-machinery-is-beep-locale.md)); money is written by
+  `Formatters.money` before it enters a message
+  ([decision](../../explorations/i18n/decisions/2026-12-03-money-is-formatted-before-it-enters-a-message.md)).
+- Step 5: a time zone is stored on the user beside the language, the browser's zone the fallback
+  ([decision](../../explorations/i18n/decisions/2026-12-03-a-persons-time-zone-is-on-the-user.md)).
+- Step 7: part of the `en-XA` generator landed in step 1, since `Words` needs it.
+
 ## Blockers
 
-None. The goal waits for Benjamin's word to start.
+None.
 
 ## Questions that will come to Benjamin
 

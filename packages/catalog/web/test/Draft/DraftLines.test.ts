@@ -29,13 +29,12 @@ import { decisionsIn } from "@inventory/catalog-web/Draft/DraftNaming.rules"
 import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
 import { lineGroups, lineSentence, linesAsk } from "@inventory/catalog-web/Draft/LeftOver.rules"
 import { keptForm, waitingFromText } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
-
-import { Keep } from "../../src/Draft/values/Keep.value.ts"
-import { Line } from "../../src/Draft/values/Line.value.ts"
-import { LinePick } from "../../src/Draft/values/LinePick.value.ts"
-import { Picture } from "../../src/Draft/values/Picture.value.ts"
-import { Side } from "../../src/Draft/values/Side.value.ts"
-import { Waiting } from "../../src/Draft/values/Waiting.value.ts"
+import { Keep } from "@inventory/catalog-web/Draft/values/Keep.value"
+import { Line } from "@inventory/catalog-web/Draft/values/Line.value"
+import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
+import { Picture } from "@inventory/catalog-web/Draft/values/Picture.value"
+import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
 
 type Decision = SavedDecisions[string]
 
