@@ -433,7 +433,9 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         (primitive/cli-help): the help of a CLI as data (`HelpTree`), read from an effect/cli command
                         through effect's `CommandSpec`, the unlisted `help-tree` command that prints it, and the
                         examples bound to a CLI's door; `beep docs check` reads the app's and the ontology's help
-                        through it. `@beep/unsafe-assert` (typing/) holds
+                        through it. And @beep/locale (primitive/locale): the language tags, the Formatters a reader's
+                        full tag builds, typed MessageFormat 2 catalogs, the ReaderLocale, FileLocale and Words
+                        services and the en-XA pseudo-locale. `@beep/unsafe-assert` (typing/) holds
                         the sole explicit compiler claim for approved library typing gaps; `@beep/test-throw`
                         (testing/) the sole `throw`, for a test double that fails as the platform does. And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
