@@ -21,7 +21,7 @@
   "packages/catalog/web/test/Reading/readSpreadsheet.test.ts": 2,
   "packages/catalog/web/test/ReviewDraft.test.ts": 7,
   "packages/catalog/web/test/ReviewRules.test.ts": 7,
-  "packages/catalog/web/test/UploadOwner.test.ts": 2,
+  "packages/catalog/web/test/Upload/UploadOwner.test.ts": 2,
   "packages/catalog/web/test/Vendors.form.test.ts": 1,
   "packages/catalog/web/test/reviewHonesty.test.ts": 4,
   "packages/catalog/web/test/reviewParity.test.ts": 1,

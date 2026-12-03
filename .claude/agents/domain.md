@@ -317,7 +317,7 @@ not installed until move 2).
 | `Tab.atoms.ts`, `Draft/StoredWaiting.rules.ts`, `Notices.atoms.ts`, `Kept.atoms.ts` | Stay: what is kept is the queue, one per tab | His answers "Each tab keeps its own" and "Keep them and send them" |
 | The review region's undo and redo stacks and `act` (`packages/review/src/Draft/Act.rules.ts`) | `UndoRowStep` and `UndoGroup` as commands; each action carries a step and names its rows; the stacks are filled from the person's steps on the server | Decisions 8, 10, 11, 12; `Action` stays as it is (A6); where the model's reading of a row through its groups differs from `act`, the model's is chosen ("Row 14 stays whole") |
 | `Assistant/Conversation.browser.ts` and its values (the assistant's requests with what takes each back) | A command tool's `commandId`: the payload's own and optional through `toToolkit`, the tool call's only through a Mention | Decision 50 |
-| `Upload.state.ts`, `Upload.atoms.ts`, the reader worker | Stay; `Upload` records begun, finished and expired | The four upload endpoints stay HTTP |
+| `Upload/Upload.state.ts`, `Upload/Upload.atoms.ts`, the reader worker | Stay; `Upload` records begun, finished and expired | The four upload endpoints stay HTTP |
 | A follow-up after a write: a mail, a notice, a second write | Policy | It is not atomic with the write |
 | A process with steps a person waits for (suggestions, many items) | Saga | Decisions 43, 44; which host has the engine |
 | A model call behind `ModelAllowanceGateway.take`; a driver in `packages/drivers`; `Answerer.port.ts` | ExternalSystem, with `TakeCall` as a command | `docs/building.md`, "AI features" |

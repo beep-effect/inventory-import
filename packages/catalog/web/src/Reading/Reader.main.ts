@@ -37,7 +37,7 @@ const post = (message: ReadMessage) => self.postMessage(message)
 
 /**
  * The reader failed: its whole cause crosses to the page, every reason with its stack, where it is written to the log
- * as one record (Upload.atoms.ts). A cause that would not encode crosses as none: the page still says the sentence.
+ * as one record by `startUpload`. A cause that would not encode crosses as none: the page still says the sentence.
  */
 const crash = ({ cause, fileName }: { readonly fileName: string; readonly cause: Cause.Cause<unknown> }) =>
   post(

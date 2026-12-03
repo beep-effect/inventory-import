@@ -27,6 +27,7 @@ import { SQLiteDialect, getTableConfig } from "drizzle-orm/sqlite-core"
 import { IndexPart, StoredTable } from "./StoredTable.schema.ts"
 import { partOf } from "./internal/indexPart.ts"
 import { inOrder } from "./internal/shapeOrder.ts"
+import { sqlText } from "./internal/sqlText.ts"
 
 const dialect = new SQLiteDialect()
 
@@ -81,7 +82,7 @@ const declaredRead = (table: SQLiteTable) => {
           ? partOf({ text: sqlOf(part), columns: names })
           : IndexPart.cases.Column.make({ name: part.name, descending: false })
       ),
-      ...R.getSomes({ where: O.map(O.fromNullishOr(index.config.where), sqlOf) })
+      ...R.getSomes({ where: O.map(O.fromNullishOr(index.config.where), (where) => sqlText(sqlOf(where), names)) })
     })),
     uniques: A.appendAll(
       A.map(
@@ -90,7 +91,7 @@ const declaredRead = (table: SQLiteTable) => {
       ),
       A.map(config.uniqueConstraints, (unique) => ({ columns: A.map(unique.columns, (column) => column.name) }))
     ),
-    checks: A.map(config.checks, (check) => ({ name: check.name, sql: sqlOf(check.value) })),
+    checks: A.map(config.checks, (check) => ({ name: check.name, sql: sqlText(sqlOf(check.value), names) })),
     withoutRowid: false
   }
 }

@@ -14,60 +14,34 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
-import * as Atom from "effect/reactivity/Atom"
 
 import * as React from "react"
 
-import { data, droppedFiles, inputInPicker, query } from "@beep/browser/Dom.browser"
+import { inputInPicker } from "@beep/browser/Dom.browser"
 
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { registryOf } from "@inventory/client/Api.atoms"
-import { apiNow } from "@inventory/client/Api.runtime"
 import { request } from "@inventory/client/Http.browser"
-import { member, ofMember } from "@inventory/client/Member.atoms"
-import { fileNotKept, sayError } from "@inventory/client/SayError.rules"
+import { member } from "@inventory/client/Member.atoms"
+import { sayError } from "@inventory/client/SayError.rules"
 import { useSavedProgress } from "@inventory/review/SavedProgress/SavedProgress.hook"
 import { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
-import { when, whenShort } from "@inventory/ui/Dates.rules"
-import { ListTable } from "@inventory/ui/ListTable.component"
 import { PageHeader, PageHeaderContent, PageHeaderLine, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
-import { navigate } from "@inventory/ui/Route.browser"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger
-} from "@inventory/ui/components/alert-dialog"
 import { Button } from "@inventory/ui/components/button"
 import { FileUpload, FileUploadDropzone } from "@inventory/ui/components/file-upload"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
-import { Progress } from "@inventory/ui/components/progress"
 
-import { pastImportRows, pastImportShortColumnList } from "./Activity/PastImports.atoms.ts"
-import { catalogRuntime } from "./Catalog.runtime.ts"
-import { resultOf } from "./Catalog/Drawn.rules.ts"
-import { NewerVersion } from "./Catalog/NewerVersion.component.tsx"
-import { importAddress } from "./Import/ImportAddress.rules.ts"
-import { leftToDecide } from "./Import/ImportWords.rules.ts"
-import { giveView, openImports as openImportsRead, pastImports, removeImportOf } from "./Import/Imports.atoms.ts"
-import { ImportStep } from "./Import/values/ImportStep.value.ts"
-import { UploadEnd, cancelUpload, startUpload, uploadState } from "./Upload.atoms.ts"
-import {
-  RowEstimate,
-  UploadFailureStep,
-  UploadState,
-  fileNameOf,
-  isBusy,
-  isStoppable,
-  progressOf
-} from "./Upload.state.ts"
+import { PastImportsShort } from "../Activity/PastImports.component.tsx"
+import { catalogRuntime } from "../Catalog.runtime.ts"
+import { resultOf } from "../Catalog/Drawn.rules.ts"
+import { NewerVersion } from "../Catalog/NewerVersion.component.tsx"
+import { wholeNumber } from "../Import/ImportWords.rules.ts"
+import { openImports as openImportsRead } from "../Import/Imports.atoms.ts"
+import { ImportStep } from "../Import/values/ImportStep.value.ts"
+import { OpenImport } from "./OpenImport.component.tsx"
+import { UploadEnd, cancelUpload, fileOverPage, startUpload, uploadProblem, uploadState } from "./Upload.atoms.ts"
+import * as UploadState from "./Upload.state.ts"
+import { UploadProgress } from "./UploadProgress.component.tsx"
 
 /**
  * What the picker offers: the spreadsheets the reader takes, and the ones it recognises to say how to convert them
@@ -80,291 +54,14 @@ const samples = [
   { name: "items_clean.csv", href: "/samples/items_clean.csv" }
 ] as const
 
-const whole = new Intl.NumberFormat()
-/** A number with its noun: "1 row", "1,200 rows". */
-const count: {
-  (noun: string): (n: number) => string
-  (n: number, noun: string): string
-} = dual(2, (n: number, noun: string): string => `${whole.format(n)} ${noun}${n === 1 ? "" : "s"}`)
-
-/** Where an upload stands, in words and numbers: "Reading 12,400 of about 50,000 rows". */
-const line = (state: UploadState): string => {
-  const { done, total } = progressOf({ state })
-  return UploadState.matchOrElse(
-    state,
-    {
-      Reading: ({ rows }) =>
-        O.match(total, {
-          onNone: () => "Reading",
-          onSome: (total) =>
-            `Reading ${whole.format(done)} of ${RowEstimate.guards.counted(rows) ? "" : "about "}${whole.format(total)} rows`
-        }),
-      Saving: ({ rows }) => `Saving ${whole.format(done)} of ${whole.format(rows)} rows`,
-      Preparing: () => "Preparing the review",
-      Cancelling: () => "Cancelling"
-    },
-    () => ""
-  )
-}
-
-/** The file on its way in: its name, how far it is, and Cancel while cancelling still stops something. */
-function UploadProgress(props: {
-  readonly state: UploadState
-  readonly onCancel: () => void
-  /** The browser would not keep the chosen file: said beside its name for as long as it is true. */
-  readonly notKept: boolean
-}) {
-  const { state } = props
-  const { done, total } = progressOf({ state })
-  const fileName = fileNameOf(state)
-  const stoppable = isStoppable(state)
-  return (
-    <div className="flex w-full max-w-md flex-col items-center gap-3">
-      <div role="status" className="flex w-full flex-col gap-1.5">
-        <span className="truncate text-sm font-medium">{fileName}</span>
-        <Progress
-          value={O.match(total, {
-            onNone: () => null,
-            onSome: (total) => (total === 0 ? null : Math.round((done / total) * 100))
-          })}
-          aria-label={`Progress of ${fileName}`}
-        />
-        <span className="text-sm text-muted-foreground tabular-nums">{line(state)}</span>
-        {props.notKept ? <FileNotKeptLine /> : null}
-      </div>
-      <Button variant="outline" size="sm" disabled={!stoppable} onClick={props.onCancel}>
-        Cancel
-      </Button>
-    </div>
-  )
-}
-
-/** The line for a chosen file the browser would not keep: `sayError`'s own words for it, not an error's colour. */
-function FileNotKeptLine() {
-  return (
-    <p className="text-sm text-muted-foreground" aria-live="polite">
-      {fileNotKept.title}. {fileNotKept.sentence}
-    </p>
-  )
-}
-
-const carriesFiles = (event: DragEvent): boolean =>
-  O.exists(O.fromNullishOr(event.dataTransfer), (transfer) => A.contains(transfer.types, "Files"))
-
-/**
- * The Upload step's frame while it is on the page (`data-upload-step`), found at the moment of a drop: the page hands
- * it a file only then, and only while it says it takes one (`data-takes-files`). A file dropped anywhere on the page
- * goes in through the upload's own input, so it meets the same checks as a chosen one: one way in.
- */
-const stepOnPage = (): O.Option<HTMLElement> => query({ selector: "[data-upload-step]", root: document })
-
-const giveStep: {
-  (files: ReadonlyArray<File>): (step: HTMLElement) => void
-  (step: HTMLElement, files: ReadonlyArray<File>): void
-} = dual(2, (step: HTMLElement, files: ReadonlyArray<File>): void => {
-  const input = query<HTMLInputElement>({ selector: 'input[type="file"]', root: step })
-  if (O.isNone(input) || A.isReadonlyArrayEmpty(files)) return
-  const transfer = new DataTransfer()
-  for (const file of files) transfer.items.add(file)
-  input.value.files = transfer.files
-  input.value.dispatchEvent(new Event("change", { bubbles: true }))
-})
-
-/**
- * Whether a file is being dragged over the page, and the page's one way to take a dropped file. dragenter and
- * dragleave fire for every element the pointer crosses: the page is left when they balance.
- *
- * The whole page takes a dropped file, not only the dashed box: a file let go beside the box would otherwise make the
- * browser open it and leave the app. One `drop` listener cancels the drop, hands the files to the step and only then
- * lowers the flag, and it stays the same listener for as long as the step is on screen. Two listeners did this once:
- * the first lowered the flag, the step drew again in the gap the browser leaves between listeners, and the second,
- * the one that cancels, was taken off the window before it ran. While the step takes no file (a viewer, an upload
- * under way) the drop is swallowed, so the page stays, and nothing is read. The dashed box takes a file dropped on it
- * itself.
- */
-const fileOverPage: Atom.Atom<boolean> = Atom.readable((get) => {
-  let depth = 0
-  const enter = (event: DragEvent) => {
-    if (!carriesFiles(event)) return
-    depth += 1
-    get.setSelf(true)
-  }
-  const leave = (event: DragEvent) => {
-    if (!carriesFiles(event)) return
-    depth = Math.max(0, depth - 1)
-    if (depth === 0) get.setSelf(false)
-  }
-  // Without this the browser refuses the drop and opens the file instead.
-  const hold = (event: DragEvent) => {
-    if (carriesFiles(event)) event.preventDefault()
-  }
-  const drop = (event: DragEvent) => {
-    if (!carriesFiles(event)) return
-    const step = stepOnPage()
-    if (!event.defaultPrevented && O.isSome(step)) {
-      event.preventDefault()
-      if (O.isSome(data("takesFiles")(step.value)))
-        giveStep(step.value, O.match(droppedFiles(event), { onNone: A.empty, onSome: A.fromIterable }))
-    }
-    depth = 0
-    get.setSelf(false)
-  }
-  window.addEventListener("dragenter", enter)
-  window.addEventListener("dragleave", leave)
-  window.addEventListener("dragover", hold)
-  window.addEventListener("drop", drop)
-  get.addFinalizer(() => {
-    window.removeEventListener("dragenter", enter)
-    window.removeEventListener("dragleave", leave)
-    window.removeEventListener("dragover", hold)
-    window.removeEventListener("drop", drop)
-  })
-  return false
-})
-
-/**
- * A file somebody loaded and nobody has confirmed: continue its review, or remove it. Removing asks first, because
- * the decisions made on it go with it. One that has already created items (confirmed once, then opened again) has
- * no Remove: the server keeps it with what it wrote.
- */
-function OpenImport(props: { readonly view: ImportView; readonly lead: boolean; readonly canImport: boolean }) {
-  const { view } = props
-  const registry = useAtomValue(registryOf)
-  const giveNext = useAtomSet(giveView)
-  const removing = useAtomValue(removeImportOf(view.id)).waiting
-  const remove = useAtomSet(removeImportOf(view.id))
-  return (
-    <Item variant="outline" className="flex-wrap">
-      <ItemContent className="min-w-56">
-        <ItemTitle className="max-w-full">
-          <span className="truncate">{view.fileName}</span>
-        </ItemTitle>
-        {/* Two descriptions, the same on a desk and a phone: what is left to do, then who loaded it and when. The
-            first wraps where the card is narrow, so both of its counts are read on a phone; the second stays one
-            line, since a wrapping one ended in a dot or split a name. A viewer is not told the rows need them. */}
-        <ItemDescription>{leftToDecide(view.progress)}</ItemDescription>
-        <ItemDescription>
-          <span className="block truncate" title={when(view.createdAt)}>
-            {view.startedBy} · {whenShort(view.createdAt, apiNow(registry))}
-          </span>
-        </ItemDescription>
-      </ItemContent>
-      <ItemActions>
-        {props.canImport && A.isReadonlyArrayEmpty(view.createdRows) ? (
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="ghost" disabled={removing}>
-                Remove<span className="sr-only"> {view.fileName}</span>
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Remove {view.fileName}?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This deletes the {count(view.rowCount, "row")} it loaded from this file and any decisions made on
-                  them. Nothing from it was imported, and the file itself is untouched.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Keep</AlertDialogCancel>
-                <AlertDialogAction
-                  // The card goes at once; a refusal puts it back and says why, and the server's yes is said the
-                  // moment it comes. An address that names it is left first (`removeImportOf`).
-                  onClick={() => remove(view)}
-                >
-                  Remove
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        ) : null}
-        <Button
-          // A viewer can look and cannot decide: for them it is not the screen's filled button, and it says "Open".
-          variant={props.lead && props.canImport ? "default" : "outline"}
-          onClick={() => {
-            giveNext(view)
-            navigate(importAddress(view.id, "review"), { replace: false })
-          }}
-        >
-          {props.canImport ? "Continue" : "Open"}
-          <span className="sr-only"> {view.fileName}</span>
-        </Button>
-      </ItemActions>
-    </Item>
-  )
-}
-
-/**
- * The files imported before, last confirmed first, each a link to its result: what it imported, what it left out,
- * the take-back. Shown once there is one; a failure to list them says so instead of looking like none.
- */
-function PastImports() {
-  const pastRead = useAtomValue(pastImports)
-  const past = resultOf(pastRead)
-  const askPastAgain = useAtomRefresh(pastImports)
-  if (O.isSome(past.error)) {
-    return (
-      <div className="px-4 pt-6 sm:px-9">
-        <Alert>
-          <AlertTitle>Past imports could not be listed</AlertTitle>
-          <AlertDescription>
-            <p>
-              They are safe.{" "}
-              {O.match(past.error, {
-                onNone: () => "Past imports could not be listed.",
-                onSome: (error) => sayError(error, { fields: {} }).sentence
-              })}
-            </p>
-            <Button variant="outline" size="sm" onClick={askPastAgain}>
-              Try again
-            </Button>
-          </AlertDescription>
-        </Alert>
-      </div>
-    )
-  }
-  const listed = O.match(
-    O.map(past.data, (data) => data.imports),
-    { onNone: A.empty, onSome: (imports) => imports }
-  )
-  if (A.isReadonlyArrayEmpty(listed)) return null
-  const older = O.map(past.data, (data) => data.older)
-  return (
-    <section aria-labelledby="past-imports" className="flex flex-col pt-6">
-      <h2 id="past-imports" className="px-4 pb-2 text-sm font-medium sm:px-9">
-        Imported before
-      </h2>
-      <ListTable
-        caption="Files imported before"
-        searchLabel="Search past imports"
-        columns={pastImportShortColumnList}
-        rows={pastImportRows}
-        rowKey={(entry) => entry.id}
-        empty="No file has been imported yet."
-        maxWidth={672}
-      />
-      {O.match(older, {
-        onNone: () => null,
-        onSome: (older) =>
-          older === 0 ? null : (
-            <p className="px-4 text-sm text-muted-foreground sm:px-9">
-              {whole.format(older)} older {older === 1 ? "import is" : "imports are"} listed under Activity, Imports.
-            </p>
-          )
-      })}
-    </section>
-  )
-}
-
-/** A sentence for a file the screen itself could not take (a sample that would not load, a file no longer kept). */
-export const uploadProblem = ofMember(() => O.none<string>())
+export type UploadStepProps = { readonly canImport: boolean; readonly viewOnly: boolean }
 
 /**
  * The first screen: choose or drop a file, or take the sample list, which goes through the same code. The chosen
  * file is kept in this browser until the server has it all (`useSavedProgress`): a reload or a closed tab in the
  * middle of an upload offers Continue, which reads the same file again, instead of asking for it again.
  */
-export function UploadStep(props: { readonly canImport: boolean; readonly viewOnly: boolean }) {
+export function UploadStep(props: UploadStepProps) {
   const state = useAtomValue(uploadState)
   const startOne = useAtomSet(startUpload)
   const cancel = useAtomSet(cancelUpload)
@@ -384,7 +81,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
     O.map(open, (data) => data.views),
     { onNone: A.empty, onSome: (views) => views }
   )
-  const busy = isBusy(state)
+  const busy = UploadState.isBusy(state)
 
   // Keeps the file until the upload ends: arrived or cancelled, nothing is left to continue; a file that cannot be
   // staged (its own problem) is not worth reading again; a save that failed (the network) can be continued.
@@ -413,7 +110,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
           Cancelled: () => clear(),
           Refused: () => clear(),
           Failed: ({ step }) => {
-            if (UploadFailureStep.is.read(step)) clear()
+            if (UploadState.UploadFailureStep.is.read(step)) clear()
           },
           // Kept: after the reload, Continue reads it again from this browser.
           Outdated: () => {}
@@ -469,9 +166,9 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
   const fileInput = () => inputInPicker(picker)
   const dragging = useAtomValue(fileOverPage) && props.canImport && !busy
 
-  const failed = O.liftPredicate(UploadState.guards.Failed)(state)
-  const outdated = UploadState.guards.Outdated(state)
-  const refused = O.map(O.liftPredicate(UploadState.guards.Refused)(state), (state) => state.problem)
+  const failed = O.liftPredicate(UploadState.UploadState.guards.Failed)(state)
+  const outdated = UploadState.UploadState.guards.Outdated(state)
+  const refused = O.map(O.liftPredicate(UploadState.UploadState.guards.Refused)(state), (state) => state.problem)
   return (
     <div
       data-upload-step=""
@@ -550,7 +247,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
             onSome: (open) =>
               open.older === 0 ? null : (
                 <p className="text-sm text-muted-foreground">
-                  {whole.format(open.older)} older {open.older === 1 ? "file is" : "files are"} not shown.{" "}
+                  {wholeNumber.format(open.older)} older {open.older === 1 ? "file is" : "files are"} not shown.{" "}
                   {props.canImport
                     ? `Remove or import one above to see ${open.older === 1 ? "it" : "them"}.`
                     : `${open.older === 1 ? "It appears" : "They appear"} once an editor removes or imports one above.`}
@@ -674,7 +371,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
               onSome: (message) => (
                 <Alert variant="destructive">
                   <AlertTitle>
-                    {O.exists(failed, (failure) => UploadFailureStep.is.save(failure.step))
+                    {O.exists(failed, (failure) => UploadState.UploadFailureStep.is.save(failure.step))
                       ? "The file was not saved"
                       : "The file was not read"}
                   </AlertTitle>
@@ -684,7 +381,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
             }
           )}
         </div>
-        <PastImports />
+        <PastImportsShort />
       </div>
       {dragging ? (
         // Over the whole page while a file is held above it. It takes no pointer events: the drop lands on the page.
