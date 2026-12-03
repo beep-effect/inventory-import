@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 
 import { D1Instant } from "@beep/d1/D1Instant"
 
@@ -15,16 +18,15 @@ import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.v
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
+import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import { storedChange } from "./changeInsert.ts"
-import { ListName } from "./importLists.ts"
-import { piece } from "./pieces.ts"
+import { PieceKind, piecePayloads } from "./confirmPlanPieces.ts"
+import { ListName, listCodecs } from "./importKit.ts"
 
 /** A row of `importUploadChunk` under its stored names. */
 class ImportUploadChunkRecord extends S.Opaque<ImportUploadChunkRecord, { readonly brand: unique symbol }>()(
@@ -81,20 +83,42 @@ class ImportChangeRecord extends S.Opaque<ImportChangeRecord, { readonly brand: 
 ) {}
 
 /** A row of `importWriteList` under its stored names. */
-class ImportWriteListRecord extends S.Opaque<ImportWriteListRecord, { readonly brand: unique symbol }>()(
+const writeListMember = <Name extends ListName>(name: Name) =>
   S.Struct({
     organizationId: OrganizationId.pipe(S.annotateKey({ description: "Organization that owns the row" })),
     importId: S.String.pipe(S.annotateKey({ description: "Import this row belongs to" })),
     writeId: S.String.pipe(S.annotateKey({ description: "Write whose batch consumes the list" })),
-    list: ListName.pipe(S.annotateKey({ description: "Which list the batch reads" })),
+    list: S.tag(name).annotateKey({ description: "Which list the batch reads" }),
     seq: S.Int.pipe(S.annotateKey({ description: "Sequence number within the stream or list" })),
-    piece: S.Json.pipe(
-      S.NonEmptyArray,
-      S.fromJsonString,
-      S.annotateKey({ description: "Values bound together as one JSON array" })
-    )
-  }).annotate({ description: "The stored row of importWriteList" })
+    piece: listCodecs[name].annotateKey({ description: "Values bound together as one JSON array" })
+  })
+class DecisionSets extends S.Opaque<DecisionSets, { readonly brand: unique symbol }>()(
+  writeListMember(ListName.Enum.sets)
 ) {}
+class DecisionClears extends S.Opaque<DecisionClears, { readonly brand: unique symbol }>()(
+  writeListMember(ListName.Enum.clears)
+) {}
+class ItemKeys extends S.Opaque<ItemKeys, { readonly brand: unique symbol }>()(writeListMember(ListName.Enum.keys)) {}
+class ReadItems extends S.Opaque<ReadItems, { readonly brand: unique symbol }>()(
+  writeListMember(ListName.Enum.items)
+) {}
+class CreatedRows extends S.Opaque<CreatedRows, { readonly brand: unique symbol }>()(
+  writeListMember(ListName.Enum.created)
+) {}
+class ReadSuggestions extends S.Opaque<ReadSuggestions, { readonly brand: unique symbol }>()(
+  writeListMember(ListName.Enum.suggestions)
+) {}
+const listMembers = {
+  sets: DecisionSets,
+  clears: DecisionClears,
+  keys: ItemKeys,
+  items: ReadItems,
+  created: CreatedRows,
+  suggestions: ReadSuggestions
+} satisfies { readonly [K in ListName]: S.Top & { readonly Type: { readonly list: K } } }
+const ImportWriteListRecord = ListName.mapMembers((members) =>
+  A.map(members, (member) => listMembers[member.literal])
+).pipe(S.toTaggedUnion("list"))
 
 /** A row of `importReplaced` under its stored names. */
 class ImportReplacedRecord extends S.Opaque<ImportReplacedRecord, { readonly brand: unique symbol }>()(
@@ -149,7 +173,9 @@ class ProjectionMarkerRecord extends S.Opaque<ProjectionMarkerRecord, { readonly
     projection: S.String.pipe(S.annotateKey({ description: "Projection that consumed the event" })),
     stream: S.String.pipe(S.annotateKey({ description: "Event stream containing the projected input" })),
     seq: S.Int.pipe(S.annotateKey({ description: "Sequence number within the stream or list" })),
-    importId: S.String.pipe(S.annotateKey({ description: "Import this row belongs to" }))
+    importId: S.String.pipe(
+      S.annotateKey({ description: "Item key for ItemRows, import ID for DraftRows and ImportBatches" })
+    )
   }).annotate({ description: "The stored row of projectionMarker" })
 ) {}
 
@@ -176,11 +202,25 @@ class ImportDraftTakenBackRecord extends S.Opaque<ImportDraftTakenBackRecord, { 
 ) {}
 
 /** A row of `confirmPlanPiece` under its stored names. */
-const planPieceKey = { organizationId: OrganizationId, commandId: ConfirmId, position: S.Natural }
-const ConfirmPlanPieceRecord = S.Union([
-  S.Struct({ ...planPieceKey, kind: S.tag("rows"), payload: PlannedRow.pipe(S.toCodecJson, piece) }),
-  S.Struct({ ...planPieceKey, kind: S.tag("replacements"), payload: StagedReplacement.pipe(S.revealCodec, piece) })
-]).pipe(S.toTaggedUnion("kind"))
+const planPieceMember = <K extends PieceKind>(kind: K) =>
+  S.Struct({
+    organizationId: OrganizationId.annotateKey({ description: "Organization that owns the plan" }),
+    commandId: ConfirmId.annotateKey({ description: "Command that staged the plan" }),
+    kind: S.tag(kind).annotateKey({ description: "Which list of the plan this piece holds" }),
+    position: S.Natural.annotateKey({ description: "Position within that list" }),
+    payload: piecePayloads[kind].annotateKey({ description: "Ordered entries of this plan piece" })
+  })
+class PlanRows extends S.Opaque<PlanRows, { readonly brand: unique symbol }>()(planPieceMember(PieceKind.Enum.rows)) {}
+class PlanReplacements extends S.Opaque<PlanReplacements, { readonly brand: unique symbol }>()(
+  planPieceMember(PieceKind.Enum.replacements)
+) {}
+const kindMembers = {
+  rows: PlanRows,
+  replacements: PlanReplacements
+} satisfies { readonly [K in PieceKind]: S.Top & { readonly Type: { readonly kind: K } } }
+const ConfirmPlanPieceRecord = PieceKind.mapMembers((members) =>
+  A.map(members, (member) => kindMembers[member.literal])
+).pipe(S.toTaggedUnion("kind"))
 
 /** A row of `importFileRow` under its stored names. */
 class ImportFileRowRecord extends S.Opaque<ImportFileRowRecord, { readonly brand: unique symbol }>()(
@@ -192,7 +232,7 @@ class ImportFileRowRecord extends S.Opaque<ImportFileRowRecord, { readonly brand
 ) {}
 
 /** A row of `importBatchRow` under its stored names. */
-class ImportBatchRowRecord extends S.Opaque<ImportBatchRowRecord, { readonly brand: unique symbol }>()(
+class ImportBatchRowFields extends S.Opaque<ImportBatchRowFields, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: OrganizationId.pipe(S.annotateKey({ description: "Organization that owns the row" })),
     id: S.String.pipe(S.annotateKey({ description: "Command id of the confirm" })),
@@ -230,19 +270,64 @@ class ImportBatchRowRecord extends S.Opaque<ImportBatchRowRecord, { readonly bra
       S.OptionFromNullOr
     ),
     kept: S.Natural.pipe(S.annotateKey({ description: "Number of items kept by the take-back" }), S.OptionFromNullOr)
-  }).annotate({ description: "The stored row of importBatchRow" })
+  })
+) {}
+type ImportBatchRowValues = S.Struct.Type<typeof ImportBatchRowFields.fields>
+const GeneratedImportBatchRow = S.declare<ImportBatchRowValues>(S.is(ImportBatchRowFields), {
+  description: "A projected batch with complete confirmation and take-back groups",
+  toCodecArbitrary: () =>
+    S.link<ImportBatchRowValues>()(ImportBatchRowFields, {
+      decode: SchemaGetter.transform((row: ImportBatchRowValues) => {
+        const confirmed = O.isSome(O.all([row.created, row.updated, row.already, row.notImported]))
+        const takenBack = O.isSome(O.all([row.takeBackId, row.takenBackAt, row.takeBackChange]))
+        const counted = takenBack && O.isSome(O.all([row.removed, row.restored, row.kept]))
+        return {
+          ...row,
+          ...(!confirmed && { created: O.none(), updated: O.none(), already: O.none(), notImported: O.none() }),
+          ...(!takenBack && { takeBackId: O.none(), takenBackAt: O.none(), takeBackChange: O.none() }),
+          ...(!counted && { removed: O.none(), restored: O.none(), kept: O.none() })
+        }
+      }),
+      encode: SchemaGetter.forbiddenEncoding
+    })
+})
+class ImportBatchRowRecord extends S.Opaque<ImportBatchRowRecord, { readonly brand: unique symbol }>()(
+  ImportBatchRowFields.pipe(S.decodeTo(GeneratedImportBatchRow))
+    .check(
+      S.makeFilter(
+        (row) =>
+          O.isSome(row.created) === O.isSome(row.updated) &&
+          O.isSome(row.created) === O.isSome(row.already) &&
+          O.isSome(row.created) === O.isSome(row.notImported),
+        { expected: "all confirmation counts together" }
+      ),
+      S.makeFilter(
+        (row) =>
+          O.isSome(row.takeBackId) === O.isSome(row.takenBackAt) &&
+          O.isSome(row.takeBackId) === O.isSome(row.takeBackChange),
+        { expected: "a complete take-back stamp" }
+      ),
+      S.makeFilter(
+        (row) =>
+          O.isSome(row.removed) === O.isSome(row.restored) &&
+          O.isSome(row.removed) === O.isSome(row.kept) &&
+          (O.isSome(row.takeBackId) || O.isNone(row.removed)),
+        { expected: "all take-back counts together after a take-back" }
+      )
+    )
+    .annotate({ description: "The stored row of importBatchRow" })
 ) {}
 
 /** A row of `importChangeRow` under its stored names. */
-class ImportChangeRowRecord extends S.Opaque<ImportChangeRowRecord, { readonly brand: unique symbol }>()(
+class ImportChangeRowFields extends S.Opaque<ImportChangeRowFields, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: OrganizationId.pipe(S.annotateKey({ description: "Organization that owns the row" })),
     importId: S.String.pipe(S.annotateKey({ description: "Import this row belongs to" })),
     batch: S.String.pipe(S.annotateKey({ description: "Confirm that produced the change" })),
-    rowNumber: S.Int.pipe(S.annotateKey({ description: "Row number in the source file" })),
-    part: S.Int.pipe(S.annotateKey({ description: "Part within the source row" })),
+    rowNumber: S.Int.check(S.isGreaterThan(0)).pipe(S.annotateKey({ description: "Row number in the source file" })),
+    part: S.Natural.pipe(S.annotateKey({ description: "Part within the source row" })),
     sku: S.String.pipe(S.annotateKey({ description: "SKU read from the file" })),
-    field: S.String.pipe(S.annotateKey({ description: "Field changed from the file" })),
+    field: Field.pipe(S.annotateKey({ description: "Field changed from the file" })),
     how: ChangeHow.pipe(S.annotateKey({ description: "How the final value was chosen" })),
     change: S.fromJsonString(Change).pipe(
       S.annotateKey({ description: "Original and final values with their source" })
@@ -252,7 +337,29 @@ class ImportChangeRowRecord extends S.Opaque<ImportChangeRowRecord, { readonly b
       S.OptionFromNullOr
     ),
     at: D1Instant.pipe(S.annotateKey({ description: "When the change was written" }))
-  }).annotate({ description: "The stored row of importChangeRow" })
+  })
+) {}
+type ImportChangeRowValues = S.Struct.Type<typeof ImportChangeRowFields.fields>
+const GeneratedImportChangeRow = S.declare<ImportChangeRowValues>(S.is(ImportChangeRowFields), {
+  description: "A projected change indexed by its own field and method",
+  toCodecArbitrary: () =>
+    S.link<ImportChangeRowValues>()(ImportChangeRowFields, {
+      decode: SchemaGetter.transform((row: ImportChangeRowValues) => ({
+        ...row,
+        field: row.change.field,
+        how: row.change.how
+      })),
+      encode: SchemaGetter.forbiddenEncoding
+    })
+})
+class ImportChangeRowRecord extends S.Opaque<ImportChangeRowRecord, { readonly brand: unique symbol }>()(
+  ImportChangeRowFields.pipe(S.decodeTo(GeneratedImportChangeRow))
+    .check(
+      S.makeFilter((row) => row.field === row.change.field && row.how === row.change.how, {
+        expected: "field and how matching the stored change"
+      })
+    )
+    .annotate({ description: "The stored row of importChangeRow" })
 ) {}
 
 /** A row of `importLineRow` under its stored names. */

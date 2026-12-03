@@ -15,7 +15,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { sql } from "drizzle-orm"
-import { SQLiteDialect, blob, integer, numeric, real, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { SQLiteDialect, blob, check, integer, numeric, real, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { Bound, ColumnRule, ValueRule } from "@beep/d1/CheckRule"
 import { CheckName, CheckParts, checkNameOf, refusedCheck } from "@beep/d1/D1Check"
@@ -129,6 +129,21 @@ describe("checkName", () => {
 })
 
 describe("misnamedChecks", () => {
+  it("refuses a repeated check name", () => {
+    const table = sqliteTable("sample", { uom: text("uom") }, (t) => [
+      check("sample_uom_known", sql`${t.uom} IS NOT NULL`),
+      check("sample_uom_known", sql`${t.uom} != ''`)
+    ])
+    expect(misnamedChecks(table)).toContain("sample_uom_known")
+  })
+
+  it("refuses a name whose column occurs only as a literal or comment", () => {
+    const table = sqliteTable("sample", { sku: text("sku"), uom: text("uom") }, (t) => [
+      check("sample_sku_known", sql`${t.uom} != 'sku' /* sku */`)
+    ])
+    expect(misnamedChecks(table)).toEqual(["sample_sku_known"])
+  })
+
   it("lists a check whose name is not ours, names another table, or a column the table does not have", () => {
     const table = sqliteTable("sample", { uom: text("uom").notNull() }, (c) => [
       ...derivedCheck({

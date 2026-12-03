@@ -18,6 +18,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
+import { eq } from "drizzle-orm"
 import type { SQLiteTable } from "drizzle-orm/sqlite-core"
 import { getTableConfig } from "drizzle-orm/sqlite-core"
 
@@ -214,6 +215,37 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         schema: catalogRows.importChangeRow
       })
       yield* roundTrip({ table: tables.importLineRow, row: rows.importLineRow, schema: catalogRows.importLineRow })
+    })
+  )
+})
+
+layer(databaseServices, { timeout: "60 seconds" })("plan-piece foreign key", (it) => {
+  it.effect(
+    "commits a plan piece before its header in one batch",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error | S.SchemaError, D1 | Drizzle> {
+      const d1 = yield* D1
+      const commandId = "830ce2ab-dacd-4481-a205-931048cf3d89"
+      const header = { ...rows.confirmPlan, commandId }
+      const piece = { ...rows.confirmPlanPiece, commandId }
+      const insertPiece = yield* Drizzle.statement({
+        Request: S.Void,
+        Result: NoRows,
+        build: ({ db }) => db.insert(tables.confirmPlanPiece).values(piece)
+      })
+      const insertHeader = yield* Drizzle.statement({
+        Request: S.Void,
+        Result: NoRows,
+        build: ({ db }) => db.insert(tables.confirmPlan).values(header)
+      })
+      yield* d1.batch([insertPiece(undefined), insertHeader(undefined)])
+      const storedPieces = yield* Drizzle.query((db) =>
+        db.select().from(tables.confirmPlanPiece).where(eq(tables.confirmPlanPiece.commandId, commandId))
+      )
+      const storedHeaders = yield* Drizzle.query((db) =>
+        db.select().from(tables.confirmPlan).where(eq(tables.confirmPlan.commandId, commandId))
+      )
+      expect(storedPieces).toEqual([piece])
+      expect(storedHeaders).toEqual([header])
     })
   )
 })
