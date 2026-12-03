@@ -23,6 +23,8 @@ import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKi
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 
 import type { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
+import { takeBackPreviewMemory } from "../Import/TakeBackPreviewStore.memory.ts"
+import type { TakeBackPreviewStore } from "../Import/TakeBackPreviewStore.port.ts"
 import type { ImportBatchesState } from "./ImportBatchStore.memory.ts"
 import { ImportBatchesMemory, importBatchesMemory } from "./ImportBatchStore.memory.ts"
 import type { ImportBatchStore } from "./ImportBatchStore.port.ts"
@@ -144,15 +146,17 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
 )
 
 /**
- * The batches' twin and the Result step's reads over it, in one: what a test that hosts the catalog's model gives
- * for `ImportBatchStore` and `ImportResultStore`, each test its own. It reads the plan store the same build gives it,
- * which must be the one the model's confirm stages its plans in.
+ * The batches' twin and the Result step's reads, in one: what a test that hosts the catalog's model gives for
+ * `ImportBatchStore`, `ImportResultStore` and `TakeBackPreviewStore`, each test its own. It reads the plan store the
+ * same build gives it, which must be the one the model's confirm stages its plans in. What a take-back would do now is
+ * read from a state of today's tables of its own (`takeBackPreviewMemory`), which nothing here writes: a test that asks
+ * it after writing those tables gives the model `TakeBackPreviewStoreMemory` over their state.
  *
  * @category layers
  * @since 0.0.0
  */
 export const importResultsMemory: Layer.Layer<
-  ImportResultStore | ImportBatchStore | ImportBatchesMemory,
+  ImportResultStore | ImportBatchStore | ImportBatchesMemory | TakeBackPreviewStore,
   never,
   ConfirmPlanStore
-> = ImportResultStoreMemory.pipe(Layer.provideMerge(importBatchesMemory))
+> = Layer.merge(ImportResultStoreMemory.pipe(Layer.provideMerge(importBatchesMemory)), takeBackPreviewMemory)

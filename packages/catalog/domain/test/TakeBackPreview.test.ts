@@ -1,14 +1,12 @@
 /**
- * `TakeBackPreview` in process, through the `Session` middleware and an Api of its own, on an isolated model (the
- * `Import` and `Item` aggregates, `ItemRows`, `ImportBatches` and the query: `ImportBatches` is not registered in
- * `Catalog` until its cutover, and the library refuses a model whose query waits for a block it does not hold). Its
- * store is the twin over today's tables in memory, which the import's endpoints write as the screens do today: a file of
- * five rows is staged and confirmed (three items created), and Dana edits one of them on the Items page. Then: the
- * edited item is named under `changed`, `changedCount` is 1, `removable` is one fewer, and the two counts the
- * take-back's command carries add up to `changedCount`. A member of the second organization, and anyone naming an
- * import never staged, is answered `ImportNotFound`. A read passed the staging's receipt answers only once the
- * projections it waits for have handled it. Said plainly: tests of each read, not a proof: the query has no rule the
- * prover reads.
+ * `TakeBackPreview` in process, as `Catalog` registers it and `CatalogMemberApi` serves it, through the `Session`
+ * middleware on a manual memory host. Its store is the twin over today's tables in memory, which the import's endpoints
+ * write as the screens do today: a file of five rows is staged and confirmed (three items created), and Dana edits one
+ * of them on the Items page. Then: the edited item is named under `changed`, `changedCount` is 1, `removable` is one
+ * fewer, and the two counts the take-back's command carries add up to `changedCount`. A member of the second
+ * organization, and anyone naming an import never staged, is answered `ImportNotFound`. A read passed the staging's
+ * receipt answers only once the projections it waits for have handled it. Said plainly: tests of each read, not a
+ * proof: the query has no rule the prover reads.
  *
  * @packageDocumentation
  */
@@ -38,40 +36,25 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
-import { importBatchesMemory } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { TakeBackPreviewStoreMemory } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.memory"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import type { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
-import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 
-import { ImportBatches, ImportBatchesLive } from "../src/Draft/ImportBatches.projection.ts"
-import { TakeBackPreview, TakeBackPreviewLive } from "../src/Import/TakeBackPreview.query.ts"
-import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
+import type { TakeBackPreview } from "../src/Import/TakeBackPreview.query.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 import { as, confirmPress, dana, elena, fiveLines, marcus, stage, tableOf } from "./support.ts"
-
-/** The model `TakeBackPreview` is tested on until `ImportBatches` is registered in `Catalog`. */
-class TakeBackPreviewModel extends Domain.Model("TakeBackPreviewModel", {
-  aggregates: [Import, Item],
-  projections: [ItemRows, ImportBatches],
-  queries: [TakeBackPreview]
-}) {}
-
-/** The one Api over it: the query alone. */
-class TakeBackPreviewApi extends Domain.Api("TakeBackPreviewApi", {
-  model: TakeBackPreviewModel,
-  commands: [],
-  views: [],
-  streams: [],
-  queries: ["TakeBackPreview"]
-}) {}
 
 /** Marcus, who staged and confirmed the file, as the model's session names him. */
 const asMarcus = Actor.make({
@@ -103,39 +86,48 @@ const answer = <E>(read: Effect.Effect<TakeBackPreviewRead, E>): Effect.Effect<u
 /** The one answer for an import that is not there for the person asking. */
 const notThere = { refused: "ImportNotFound", reason: NoImportThere }
 
-/** The query's client for one session. */
-type Client = Context.Service.Shape<typeof TakeBackPreviewApi.Client>
+/** A member's client of `CatalogMemberApi`. */
+type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 
-/** The isolated model on a manual memory host, its store the twin over the endpoints' tables. */
+/** What the catalog's model is, built: a client of each aggregate and a host of each read. */
+type Model = Context.Context<Layer.Success<ReturnType<typeof Catalog.layer>>>
+
+/** The catalog's model on a manual memory host, its preview's store the twin over the endpoints' tables. */
 type Hosted = {
   readonly twins: Context.Context<Layer.Success<typeof twinsLayer>>
   readonly memory: ReturnType<typeof InMemory.make>
-  readonly model: Context.Context<Layer.Success<ReturnType<typeof TakeBackPreviewModel.layer>>>
+  readonly model: Model
   readonly clientAs: (who: Actor) => Effect.Effect<Client, never, Scope.Scope>
 }
 
 /** Today's stores in memory, as the import's and the item's endpoints write them. */
 const twinsLayer = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 
+/** The catalog's model ports, each by its memory twin: what a host gives in place of D1 and the member table. */
+const ports = Layer.mergeAll(
+  EveryoneStillIn,
+  Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
+  draftRowsMemory,
+  Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
+)
+
 const hosted = Effect.fnUntraced(function* (): Effect.fn.Return<Hosted, never, Scope.Scope> {
   const twins = yield* Layer.build(twinsLayer)
   const memory = InMemory.make({ manual: true })
-  const model = yield* Layer.build(
-    TakeBackPreviewModel.layer(Layer.mergeAll(TakeBackPreviewLive, ItemRowsLive, ImportBatchesLive)).pipe(
-      Layer.provide(memory.layer),
-      Layer.provide(EveryoneStillIn),
-      Layer.provide(itemRowsMemory),
-      Layer.provide(importBatchesMemory.pipe(Layer.provide(ConfirmPlanStoreMemory))),
-      Layer.provide(TakeBackPreviewStoreMemory.pipe(Layer.provide(Layer.succeedContext(twins))))
-    )
+  // The preview's store over the state `twins` holds, given after `ports`: the Layer given last is the one
+  // `TakeBackPreviewLive` is built with, not the one `importResultsMemory` gives over a state of its own (given in the
+  // other order, the first test reads an empty state and fails).
+  const previews = TakeBackPreviewStoreMemory.pipe(Layer.provide(Layer.succeedContext(twins)))
+  const model: Model = yield* Layer.build(
+    Catalog.layer(CatalogHandlers).pipe(Layer.provide(memory.layer), Layer.provide(ports), Layer.provide(previews))
   ).pipe(Effect.orDie)
   const clientAs = Effect.fnUntraced(function* (who: Actor): Effect.fn.Return<Client, never, Scope.Scope> {
-    const over: Layer.Layer<Session | Layer.Success<ReturnType<typeof TakeBackPreviewModel.layer>>> = Layer.merge(
+    const over: Layer.Layer<Session | Layer.Success<ReturnType<typeof Catalog.layer>>> = Layer.merge(
       sessionAs(who),
       Layer.succeedContext(model)
     )
-    const client = yield* Layer.build(TakeBackPreviewApi.layerClientInProcess.pipe(Layer.provide(over)))
-    return Context.get(client, TakeBackPreviewApi.Client)
+    const client = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
+    return Context.get(client, CatalogMemberApi.Client)
   })
   return { twins, memory, model, clientAs }
 })
@@ -209,7 +201,7 @@ const editOnItemsPage: {
   })
 )
 
-describe("TakeBackPreview on an isolated model, over today's tables in memory", () => {
+describe("TakeBackPreview on the catalog's model, served by CatalogMemberApi, over today's tables in memory", () => {
   it.effect(
     "after one imported item's edit, it names that item, counts it once, and removable is one fewer",
     Effect.fnUntraced(function* (): Effect.fn.Return<
