@@ -32,7 +32,8 @@ import {
   Edge,
   Frontmatter,
   KnownPaths,
-  LinkTarget
+  LinkTarget,
+  UnreadDocument
 } from "./Corpus.schema.ts"
 import { writtenLinks } from "./Markdown.rules.ts"
 
@@ -95,13 +96,13 @@ export const bodyOf = (text: string): Body => {
   })
 }
 
-/** What a YAML document that is no mapping holds. */
-const holdsOf = (contents: unknown): Frontmatter =>
-  isSeq(contents)
-    ? Frontmatter.cases.NotMapping.make({ line: 2, holds: "list" })
-    : isScalar(contents) || isAlias(contents)
-      ? Frontmatter.cases.NotMapping.make({ line: 2, holds: "scalar" })
-      : Frontmatter.cases.NotMapping.make({ line: 2, holds: "empty" })
+/** What a YAML document that is no mapping holds, at the line its content starts on (the opening fence's next). */
+const holdsOf = (input: { readonly contents: unknown; readonly line: number }): Frontmatter =>
+  isSeq(input.contents)
+    ? Frontmatter.cases.NotMapping.make({ line: input.line, holds: "list" })
+    : isScalar(input.contents) || isAlias(input.contents)
+      ? Frontmatter.cases.NotMapping.make({ line: input.line, holds: "scalar" })
+      : Frontmatter.cases.NotMapping.make({ line: input.line, holds: "empty" })
 
 /** The fields of a mapping as the parser gives them, decoded as a record; none when they are not one. */
 const fieldsOf = (toJs: () => unknown): O.Option<{ readonly [key: string]: unknown }> =>
@@ -113,10 +114,35 @@ const fieldsOf = (toJs: () => unknown): O.Option<{ readonly [key: string]: unkno
     })
   )
 
+/** What a key that is not text is, said. */
+const keySaid = (key: unknown): string =>
+  isScalar(key)
+    ? key.value === null || key.value === undefined
+      ? "nothing"
+      : P.isNumber(key.value)
+        ? "a number"
+        : P.isBoolean(key.value)
+          ? "true or false"
+          : "a value that is not text"
+    : isAlias(key)
+      ? "an alias"
+      : isSeq(key)
+        ? "a list"
+        : isMap(key)
+          ? "a mapping"
+          : "nothing"
+
+/** The first offset of a YAML node, when the parser gave it one. */
+const startOf = (node: unknown): O.Option<number> =>
+  isScalar(node) || isAlias(node) || isSeq(node) || isMap(node)
+    ? O.flatMap(O.fromNullishOr(node.range), (range) => A.head(range))
+    : O.none()
+
 /**
  * A document's frontmatter as the YAML parser reads it: absent when the file does not open with `---`, unparsed when
- * the block is never closed or is no YAML (the line and the parser's reason), a block that is no mapping, or the
- * mapping with the line of each top-level key. Each line is the file's, counted from 1.
+ * the block is never closed, is no YAML, or has a key that is not text (the line and the reason), a block that is no
+ * mapping (at the line its content starts on), or the mapping with the line of each top-level key. Each line is the
+ * file's, counted from 1.
  *
  * @category rules
  */
@@ -134,27 +160,36 @@ export const frontmatterOf = (text: string): Frontmatter => {
           const parsed = parseDocument(source, { lineCounter: counter, prettyErrors: false, uniqueKeys: true })
           // A line of the block, counted from 1, is the file's line after the opening fence.
           const lineAt = (offset: number): number => counter.linePos(offset).line + 1
+          // The line a node starts on; the opening fence's next when the parser gave it none.
+          const lineOf = (node: unknown): number => O.match(startOf(node), { onNone: () => 2, onSome: lineAt })
           return O.match(A.head(parsed.errors), {
             onSome: (error) =>
               Frontmatter.cases.Unparsed.make({ line: lineAt(A.headNonEmpty(error.pos)), reason: error.message }),
             onNone: () => {
               const contents = parsed.contents
-              if (!isMap(contents)) return holdsOf(contents)
+              if (!isMap(contents)) return holdsOf({ contents, line: lineOf(contents) })
+              // A key that is not text has no name a field could have: JavaScript would turn it into one unasked.
+              const untexted = A.findFirst(
+                contents.items,
+                (pair) => !(isScalar(pair.key) && P.isString(pair.key.value))
+              )
+              if (O.isSome(untexted))
+                return Frontmatter.cases.Unparsed.make({
+                  line: O.match(startOf(untexted.value.key), {
+                    onNone: () => lineOf(untexted.value.value),
+                    onSome: lineAt
+                  }),
+                  reason: `the key on this line is ${keySaid(untexted.value.key)}, not text`
+                })
               const keys = A.filterMap(contents.items, (pair) =>
                 isScalar(pair.key) && P.isString(pair.key.value)
-                  ? Result.succeed([
-                      pair.key.value,
-                      O.match(O.fromNullishOr(pair.key.range), {
-                        onNone: () => 2,
-                        onSome: (range) => lineAt(range[0])
-                      })
-                    ] as const)
+                  ? Result.succeed([pair.key.value, lineOf(pair.key)] as const)
                   : Result.failVoid
               )
               return O.match(
                 fieldsOf(() => parsed.toJS()),
                 {
-                  onNone: () => holdsOf(contents),
+                  onNone: () => holdsOf({ contents, line: lineOf(contents) }),
                   onSome: (fields) => Frontmatter.cases.Mapping.make({ fields, keys: R.fromEntries(keys) })
                 }
               )
@@ -232,11 +267,14 @@ export const targetOf = (input: {
   return O.match(resolved, {
     onNone: () => LinkTarget.cases.Missing.make({ path, anchor }),
     onSome: (found) =>
-      HashSet.has(known.documents, found)
-        ? LinkTarget.cases.Document.make({ path: found, anchor })
-        : HashSet.has(known.files, found)
-          ? LinkTarget.cases.File.make({ path: found, anchor })
-          : LinkTarget.cases.Missing.make({ path: found, anchor })
+      // The root itself (`/`, or `../` from a folder of the root) is a folder that is always there.
+      Str.isEmpty(found)
+        ? LinkTarget.cases.File.make({ path: ".", anchor })
+        : HashSet.has(known.documents, found)
+          ? LinkTarget.cases.Document.make({ path: found, anchor })
+          : HashSet.has(known.files, found)
+            ? LinkTarget.cases.File.make({ path: found, anchor })
+            : LinkTarget.cases.Missing.make({ path: found, anchor })
   })
 }
 
@@ -271,12 +309,16 @@ export const documentOf = (input: {
 }
 
 /**
- * The documents as one graph: each by its path, and an edge for every link of a body that points at a document, in
- * the order of the documents' paths and then of their lines.
+ * The documents as one graph: each by its path, an edge for every link of a body that points at a document, in the
+ * order of the documents' paths and then of their lines, and the documents that could not be read.
  *
  * @category rules
  */
-export const graphOf = (documents: ReadonlyArray<Document>): DocumentGraph => {
+export const graphOf = (input: {
+  readonly documents: ReadonlyArray<Document>
+  readonly unread: ReadonlyArray<UnreadDocument>
+}): DocumentGraph => {
+  const { documents } = input
   const ordered = A.sort(
     documents,
     Order.mapInput(Order.String, (document: Document) => document.path)
@@ -296,6 +338,10 @@ export const graphOf = (documents: ReadonlyArray<Document>): DocumentGraph => {
             )
           : Result.failVoid
       )
+    ),
+    unread: A.sort(
+      input.unread,
+      Order.mapInput(Order.String, (document: UnreadDocument) => document.path)
     )
   })
 }

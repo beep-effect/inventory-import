@@ -123,7 +123,7 @@ const docsGraphCommand = Command.make("graph", {}, () =>
     CommandsRow.make({
       table: "root",
       command: "`bun run beep docs graph`",
-      does: "Reads every Markdown file git would commit under `docs/`, `goals/`, `explorations/` and the root `decisions/` as one corpus: the frontmatter parsed as YAML, every link of the body outside code (a fence, an indented block, a code span) resolved against its file, the whole a graph of documents and links (goals/documents-graph, step 1). Prints the count of documents, of each `type` and of links (to a file that is there, to a path where nothing is, outside the repository), then each frontmatter block that is no YAML mapping and each link to a path where nothing is, with the file and the line. Fails nothing: it exits 0 whatever it finds"
+      does: "Reads every Markdown file git would commit under `docs/`, `goals/`, `explorations/` and the root `decisions/` as one corpus: the frontmatter parsed as YAML, every link of the body outside code (a fence, an indented block, a code span, a comment, in a quote or not) resolved against its file, the whole a graph of documents and links (goals/documents-graph, step 1). Prints the count of documents, of each `type` and of links (to a file that is there, to a path where nothing is, outside the repository), then each document that could not be read, each frontmatter block that is no YAML mapping and each link to a path where nothing is, with the file and the line. Fails nothing: it exits 0 whatever it finds in the documents"
     })
   ])
 )

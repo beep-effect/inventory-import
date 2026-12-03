@@ -59,9 +59,49 @@ process: listing the files 16 ms, reading them 15 ms, parsing the frontmatter, t
 building the graph 166 ms. The first version took code spans out a character at a time and was about a second slower; it now
 jumps from one backtick, bracket or backslash to the next, and a block with no `[` or `<` is not read for links.
 
-**What the reader does not read**, said in `Markdown.rules.ts`: a reference link (`[text][label]`, none in the
-corpus today), a link written in HTML (`<a href>`) and a bare address with no angle brackets. An image counts as a
-link. A link's target is checked to exist, not its anchor.
+**What the reader does not read**, said in `Markdown.rules.ts`: a link written in HTML (`<a href>`), a bare address
+with no angle brackets, and a reference definition whose destination is on the line after its label. An HTML block
+(`<details>` and the like) is read as prose, so a link in one is counted, though CommonMark leaves it as HTML. An
+image counts as a link. A link's target is checked to exist, not its anchor.
+
+**The corpus is what git would commit**, not only what it tracks: a Markdown file written and not yet added is read
+too (`--cached --others --exclude-standard`, less `--deleted`), as `PlanChanges.check.ts` lists the tree. The brief
+says "every tracked document"; the difference is a file its author has not added yet, which this way they see in the
+report before committing it. CI holds no such file, so on CI the two are the same. Step 2, which makes a finding
+refuse, may narrow it to `--cached` if a refusal on an unadded file proves a nuisance.
+
+## The review, 2026-12-03
+
+A review of the step found these; each now has its fixture in `Corpus.test.ts`.
+
+- **Code inside a block quote** was read as prose: a fence of tildes, or an indented block, after `>`. The reader now
+  takes a line's quote markers off before placing it; a fence closes with its quote; a quoted paragraph's line written
+  without its marker continues it.
+- **An HTML comment across blank lines**: one opened at the start of a line now runs to its `-->`, blank lines and
+  all, as CommonMark's HTML block does.
+- **Reference links** are now taken, in their three forms, at the line of their definition (the first definition of a
+  label wins), and an e-mail autolink is read as `mailto:`. The corpus has neither today.
+- **A frontmatter key that is not text** (a list, a number, an alias) is a block that is no mapping, at its line,
+  before the parser's `toJS` would turn it into text and print a warning on standard error.
+- **A block that is no mapping** is named at the line its value is on, not always the line after `---`.
+- **A link to the repository's root** (`/`, `../` from `docs/`) is a folder that is there, written `.`.
+- **A document git lists that cannot be read** (a symbolic link to nothing, or to a folder) is listed with its reason,
+  and the rest are read: the command no longer stops on it.
+- **The schemas generate only valid values** (SF-7): every path is a `RootPath`, never empty; every line a `FileLine`,
+  from 1, a frontmatter key's included; `Graph.task.ts` takes both from `Corpus.schema.ts`.
+- **A long paragraph** is read in time that grows with its length: the line of an offset is found by halving, each
+  `[` is paired with its `]` in one pass, and a run of backticks no run as long closes is looked for once. A paragraph
+  of 20,000 unclosed brackets and backticks took 794 ms and takes 13 ms.
+- **The tests** now catch each of the reviewer's mutants that changes what the real tree prints (the `.md` filter,
+  indented code only after a blank line, headings and table rows as blocks of their own, the block with only an
+  autolink, the order of the types) and those that do not yet (the fence's length and info string, titles, nested
+  brackets, an unclosed comment, the byte-order mark, CR LF, a query, a path written escaped). One mutant is
+  equivalent: letting white space between a link's parts run across several line breaks changes nothing, since no
+  block holds a blank line. A test asserts the YAML parser's reason is there, not its words.
+
+On the real tree the run printed, after these, the same lines as before them (998 documents, 27 types, 5,995 links,
+none missing, the one frozen log). Timed again with a load average near 90: `docs graph` median 689 ms over eleven
+runs (fastest 637), `docs --help` median 280 ms.
 
 **Not verified.** The time on CI's machines, and the time inside `docs check`, which this step does not touch.
 `bun run check:changed` runs the whole tree here (the lockfile changed). Its first run had three hook tests

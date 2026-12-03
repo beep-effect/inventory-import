@@ -15,16 +15,21 @@ import {
   Document,
   DocumentGraph,
   Edge,
+  FileLine,
   Frontmatter,
   FrontmatterHolds,
   KnownPaths,
   LinkTarget,
+  RootPath,
+  UnreadDocument,
   WrittenLink
 } from "../src/commands/Docs/Corpus.schema.ts"
 import { GraphFinding, TypeCount } from "../src/commands/Docs/Graph.task.ts"
 
 describe("the corpus reader's schemas", () => {
   it("generate only valid values", () => {
+    new TestSchema.Asserts(RootPath).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(FileLine).arbitrary().verifyGeneration()
     new TestSchema.Asserts(CorpusFolder).arbitrary().verifyGeneration()
     new TestSchema.Asserts(FrontmatterHolds).arbitrary().verifyGeneration()
     new TestSchema.Asserts(Frontmatter).arbitrary().verifyGeneration()
@@ -35,6 +40,7 @@ describe("the corpus reader's schemas", () => {
     new TestSchema.Asserts(BodyLink).arbitrary().verifyGeneration()
     new TestSchema.Asserts(Document).arbitrary().verifyGeneration()
     new TestSchema.Asserts(Edge).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(UnreadDocument).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DocumentGraph).arbitrary().verifyGeneration()
     new TestSchema.Asserts(TypeCount).arbitrary().verifyGeneration()
     new TestSchema.Asserts(GraphFinding).arbitrary().verifyGeneration()

@@ -20,11 +20,43 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 const $I = $RepoCliId.create("commands/Docs/Corpus.schema")
 
-const fileKey = S.String.pipe(S.annotateKey({ description: "The document, from the repository's root" }))
-const lineKey = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
-  S.annotateKey({ description: "The line, counted from 1 at the top of the file" })
+/**
+ * A path from the repository's root: never empty, the root itself written `.`.
+ *
+ * @category schemas
+ */
+export const RootPath = S.NonEmptyString.pipe(
+  $I.annoteSchema("RootPath", { description: "A path from the repository's root, the root itself written ." })
 )
-const anchorKey = S.Option(S.String).pipe(
+
+/** The decoded value of `RootPath`. */
+export type RootPath = typeof RootPath.Type
+
+/** The encoded value of `RootPath`, written out. */
+export declare namespace RootPath {
+  export type Encoded = string
+}
+
+/**
+ * A line of a file, counted from 1 at its top.
+ *
+ * @category schemas
+ */
+export const FileLine = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
+  $I.annoteSchema("FileLine", { description: "A line of a file, counted from 1 at its top" })
+)
+
+/** The decoded value of `FileLine`. */
+export type FileLine = typeof FileLine.Type
+
+/** The encoded value of `FileLine`, written out. */
+export declare namespace FileLine {
+  export type Encoded = number
+}
+
+const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from the repository's root" }))
+const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted from 1 at the top of the file" }))
+const anchorKey = S.Option(S.NonEmptyString).pipe(
   S.annotateKey({ description: "What follows the link's #, when it names a part of its target" })
 )
 
@@ -76,7 +108,9 @@ export const Frontmatter = S.TaggedUnion({
     fields: S.Record(S.String, S.Unknown).pipe(
       S.annotateKey({ description: "Each top-level key with its value as the YAML parser gave it" })
     ),
-    keys: S.Record(S.String, S.Int).pipe(S.annotateKey({ description: "The line of each top-level key in the file" }))
+    keys: S.Record(S.String, FileLine).pipe(
+      S.annotateKey({ description: "The line of each top-level key in the file" })
+    )
   },
   NotMapping: {
     line: lineKey,
@@ -84,7 +118,9 @@ export const Frontmatter = S.TaggedUnion({
   },
   Unparsed: {
     line: lineKey,
-    reason: S.String.pipe(S.annotateKey({ description: "Why the block is no YAML, in the parser's words" }))
+    reason: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "Why the block is no YAML mapping: the parser's words, or a key that is not text" })
+    )
   }
 }).pipe($I.annoteSchema("Frontmatter", { description: "A document's frontmatter as YAML reads it" }))
 
@@ -177,10 +213,10 @@ export declare namespace WrittenLink {
  */
 export class KnownPaths extends S.Opaque<KnownPaths, { readonly brand: unique symbol }>()(
   S.Struct({
-    files: S.HashSet(S.String).pipe(
+    files: S.HashSet(RootPath).pipe(
       S.annotateKey({ description: "Every file and every folder above one, from the root" })
     ),
-    documents: S.HashSet(S.String).pipe(S.annotateKey({ description: "The documents of the corpus, from the root" }))
+    documents: S.HashSet(RootPath).pipe(S.annotateKey({ description: "The documents of the corpus, from the root" }))
   }).pipe($I.annoteSchema("KnownPaths", { description: "The paths a link may name, and the documents among them" }))
 ) {}
 
@@ -204,17 +240,19 @@ export const LinkTarget = S.TaggedUnion({
     anchor: anchorKey
   },
   File: {
-    path: S.String.pipe(S.annotateKey({ description: "The file or folder, from the repository's root" })),
+    path: RootPath.pipe(
+      S.annotateKey({ description: "The file or folder, from the repository's root; . is the root" })
+    ),
     anchor: anchorKey
   },
   Missing: {
-    path: S.String.pipe(
+    path: RootPath.pipe(
       S.annotateKey({ description: "Where the link leads, from the repository's root; as written when it leaves it" })
     ),
     anchor: anchorKey
   },
   External: {
-    url: S.String.pipe(S.annotateKey({ description: "The address, with its scheme" }))
+    url: S.NonEmptyString.pipe(S.annotateKey({ description: "The address, with its scheme" }))
   }
 }).pipe($I.annoteSchema("LinkTarget", { description: "What a link points at, resolved" }))
 
@@ -265,7 +303,11 @@ export declare namespace LinkTarget {
 export class BodyLink extends S.Opaque<BodyLink, { readonly brand: unique symbol }>()(
   S.Struct({
     line: lineKey,
-    written: S.String.pipe(S.annotateKey({ description: "The destination as written" })),
+    written: S.String.pipe(
+      S.annotateKey({
+        description: "The destination as written; empty for `[text]()`, which points at its own document"
+      })
+    ),
     target: LinkTarget.pipe(S.annotateKey({ description: "What it points at, resolved against its file" }))
   }).pipe($I.annoteSchema("BodyLink", { description: "A link of a document's body, resolved" }))
 ) {}
@@ -317,7 +359,7 @@ export declare namespace Document {
 export const Edge = S.TaggedUnion({
   Body: {
     from: fileKey,
-    to: S.String.pipe(S.annotateKey({ description: "The document it points at, from the repository's root" })),
+    to: RootPath.pipe(S.annotateKey({ description: "The document it points at, from the repository's root" })),
     line: lineKey,
     anchor: anchorKey
   }
@@ -342,15 +384,38 @@ export declare namespace Edge {
 }
 
 /**
- * The corpus as a graph: every document by its path, and every edge between two of them. A question of the documents
- * is a function of this value.
+ * A document git lists that could not be read (a link to nothing, say, or to a folder): its path and the reason.
+ *
+ * @category schemas
+ */
+export class UnreadDocument extends S.Opaque<UnreadDocument, { readonly brand: unique symbol }>()(
+  S.Struct({
+    path: fileKey,
+    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it could not be read" }))
+  }).pipe($I.annoteSchema("UnreadDocument", { description: "A document of the corpus that could not be read" }))
+) {}
+
+/** The encoded value of `UnreadDocument`, written out. */
+export declare namespace UnreadDocument {
+  export interface Encoded {
+    readonly path: string
+    readonly reason: string
+  }
+}
+
+/**
+ * The corpus as a graph: every document by its path, every edge between two of them, and the documents that could not
+ * be read. A question of the documents is a function of this value.
  *
  * @category schemas
  */
 export class DocumentGraph extends S.Opaque<DocumentGraph, { readonly brand: unique symbol }>()(
   S.Struct({
-    documents: S.HashMap(S.String, Document).pipe(S.annotateKey({ description: "Every document, by its path" })),
-    edges: S.Array(Edge).pipe(S.annotateKey({ description: "Every edge, by document and then by line" }))
+    documents: S.HashMap(RootPath, Document).pipe(S.annotateKey({ description: "Every document, by its path" })),
+    edges: S.Array(Edge).pipe(S.annotateKey({ description: "Every edge, by document and then by line" })),
+    unread: S.Array(UnreadDocument).pipe(
+      S.annotateKey({ description: "Each document git lists that could not be read, by its path" })
+    )
   }).pipe($I.annoteSchema("DocumentGraph", { description: "The corpus: its documents and the edges between them" }))
 ) {}
 
@@ -359,5 +424,6 @@ export declare namespace DocumentGraph {
   export interface Encoded {
     readonly documents: HashMap.HashMap<string, Document.Encoded>
     readonly edges: ReadonlyArray<Edge.Encoded>
+    readonly unread: ReadonlyArray<UnreadDocument.Encoded>
   }
 }

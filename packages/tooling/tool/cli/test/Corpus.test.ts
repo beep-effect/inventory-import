@@ -9,10 +9,13 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type { PlatformError } from "effect/PlatformError"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -29,6 +32,15 @@ import { inTree, onMain, printed } from "./support/tree.ts"
 /** The destinations a body writes, each with its line, as `line destination`. */
 const linksIn = (text: string): ReadonlyArray<string> =>
   A.map(writtenLinks(bodyOf(text)), (link) => `${link.line} ${link.destination}`)
+
+/**
+ * The printed lines with the YAML parser's own reason replaced: its words are the `yaml` package's, not ours, and an
+ * upgrade may change them (SF-7: exact refusal words only where ours). That a reason is there is still checked.
+ */
+const ourWords = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
+  A.map(lines, (line) =>
+    Str.replace(/^(out: {3}frontmatter is no YAML mapping {2}\S+ {2}).+$/, "$1<the parser's reason>")(line)
+  )
 
 const known = knownOf(["docs/a.md", "docs/sub/b.md", "goals/forms/SPEC.md", "packages/x/src/x.ts", "README.md"])
 
@@ -85,6 +97,99 @@ describe("the corpus reader, a body's links", () => {
   it("takes a link whose text runs across two lines, at the line its destination is on", () => {
     expect(linksIn("Read [the\nbrief](BRIEF.md) first.\n")).toEqual(["2 BRIEF.md"])
   })
+
+  it("reads a title in single quotes or parentheses, and brackets and parentheses nested in a link", () => {
+    expect(linksIn("[a](a.md 'Title') [b](b.md (Title)) [c [d] e](x_(1).md)\n")).toEqual([
+      "1 a.md",
+      "1 b.md",
+      "1 x_(1).md"
+    ])
+  })
+
+  it("reads a line indented four columns with no blank line before it as the paragraph's, not as code", () => {
+    expect(linksIn("Text.\n    [x](x.md)\n")).toEqual(["2 x.md"])
+  })
+
+  it("reads a heading and a table row as blocks of their own, so a code span cannot run into one", () => {
+    expect(linksIn("A ` tick\n# Head [h](h.md) `\n")).toEqual(["2 h.md"])
+    expect(linksIn("| a ` |\n| [t](t.md) ` |\n")).toEqual(["2 t.md"])
+  })
+
+  it("takes an autolink from a block that has no bracket, and an e-mail address as CommonMark does", () => {
+    expect(linksIn("See <https://only.example>\n")).toEqual(["1 https://only.example"])
+    expect(linksIn("<a@b.com> <https://x.y/z>\n")).toEqual(["1 mailto:a@b.com", "1 https://x.y/z"])
+  })
+
+  it("closes a fence only with a run as long or longer, of its own character, with nothing after it", () => {
+    expect(linksIn("````\n```\n[in](in.md)\n````\n[out](out.md)\n")).toEqual(["5 out.md"])
+    expect(linksIn("```\n[in](in.md)\n``` not a close\n[still](still.md)\n```\n[out](out.md)\n")).toEqual(["6 out.md"])
+  })
+
+  it("opens no fence on a backtick run with a backtick after it, nor on one indented four columns in a paragraph", () => {
+    expect(linksIn("``` a`b\n[x](x.md)\n")).toEqual(["2 x.md"])
+    expect(linksIn("Para\n    ```\n[x](x.md)\n")).toEqual(["3 x.md"])
+  })
+
+  it("reads code inside a block quote as code: a fence of tildes or backticks, and an indented block", () => {
+    expect(linksIn("> ~~~\n> [l](quote-tilde.md)\n> ~~~\n\n[out](out.md)\n")).toEqual(["5 out.md"])
+    expect(linksIn("> ```md\n> [l](quote-ticks.md)\n> ```\n")).toEqual([])
+    expect(linksIn("> quote\n>\n>     [x](quote-indented.md)\n")).toEqual([])
+    expect(linksIn("> > ~~~\n> > [deep](deep.md)\n> > ~~~\n")).toEqual([])
+  })
+
+  it("takes a link in a quote's prose, ends a quoted fence with its quote, and keeps a quote marker inside a fence as code", () => {
+    expect(linksIn("> A [quoted](quoted.md) link\n")).toEqual(["1 quoted.md"])
+    expect(linksIn("> ```\n> [in](in.md)\n\n[out](out.md)\n")).toEqual(["4 out.md"])
+    expect(linksIn("```\n> [in](in.md)\n```\n")).toEqual([])
+    expect(linksIn("> A paragraph\n    [lazy](lazy.md) goes on without its marker\n")).toEqual(["2 lazy.md"])
+  })
+
+  it("takes no link inside an HTML comment that runs across blank lines, and reads on after its -->", () => {
+    expect(linksIn("<!-- note\n\n[l](commented-out.md)\n\n-->\n\n[after](after.md)\n")).toEqual(["7 after.md"])
+    expect(linksIn("> <!--\n>\n> [l](quoted-comment.md)\n> -->\n")).toEqual([])
+  })
+
+  it("reads a comment left open inside a paragraph to the end of that paragraph only", () => {
+    expect(linksIn("Text <!-- [h](h.md)\n\n[kept](kept.md)\n")).toEqual(["3 kept.md"])
+  })
+
+  it("takes a reference link in each of its three forms, at the line of its definition, the first definition winning", () => {
+    expect(linksIn('[x][r], [r][] and [r]\n\n[r]: ref.md "Title"\n')).toEqual(["3 ref.md", "3 ref.md", "3 ref.md"])
+    expect(linksIn("[X][Some  Label]\n\n[some label]: <a b.md>\n")).toEqual(["3 a b.md"])
+    expect(linksIn("[r]\n\n[r]: one.md\n[r]: two.md\n")).toEqual(["3 one.md"])
+  })
+
+  it("takes no reference link whose label has no definition, and none inside code", () => {
+    expect(linksIn("[x][nope] and [alone]\n")).toEqual([])
+    expect(linksIn("`[r]`\n\n```\n[s]: s.md\n```\n\n[s]\n")).toEqual([])
+  })
+
+  it.live(
+    "reads a long paragraph in time that grows with its length, not with its square",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      // 40,000 links on as many lines, and 40,000 unclosed brackets and backticks: read a line at a time, as once, each
+      // took seconds; read once, each takes milliseconds. The bound is far above either, so a loaded machine passes.
+      const links = A.join(
+        A.makeBy(40_000, (index) => `word [l](f${index}.md) more`),
+        "\n"
+      )
+      const unclosed = A.join(
+        A.makeBy(40_000, () => "a `` b ["),
+        " "
+      )
+      const started = yield* Clock.currentTimeMillis
+      expect(A.length(linksIn(links))).toBe(40_000)
+      expect(linksIn(unclosed)).toEqual([])
+      const ended = yield* Clock.currentTimeMillis
+      expect(ended - started).toBeLessThan(2_000)
+    })
+  )
+
+  it("reads a body whose lines end in CR LF, and a file that opens with a byte-order mark", () => {
+    expect(linksIn("---\r\ntype: Note\r\n---\r\n\r\n[a](a.md)\r\n")).toEqual(["5 a.md"])
+    expect(linksIn("Text.\r\n\r\n    [in](in.md)\r\n")).toEqual([])
+    expect(linksIn(`${String.fromCharCode(0xfeff)}---\ntype: Note\n---\n[a](a.md)\n`)).toEqual(["4 a.md"])
+  })
 })
 
 describe("the corpus reader, a link resolved", () => {
@@ -105,7 +210,24 @@ describe("the corpus reader, a link resolved", () => {
     expect(fromA("#here")).toEqual(LinkTarget.cases.Document.make({ path: "docs/a.md", anchor: O.some("here") }))
   })
 
-  it("finds a file or folder that is no document, and a path with spaces written escaped", () => {
+  it("finds a file written with its spaces escaped, and leaves a query out of the path", () => {
+    const spaced = knownOf(["docs/a.md", "docs/My File.md"])
+    expect(targetOf({ from: "docs/a.md", destination: "My%20File.md", known: spaced })).toEqual(
+      LinkTarget.cases.Document.make({ path: "docs/My File.md", anchor: O.none() })
+    )
+    expect(fromA("sub/b.md?plain=1#L3")).toEqual(
+      LinkTarget.cases.Document.make({ path: "docs/sub/b.md", anchor: O.some("L3") })
+    )
+  })
+
+  it("finds the repository's root, written from the root or climbed to, as a folder that is there", () => {
+    expect(fromA("../")).toEqual(LinkTarget.cases.File.make({ path: ".", anchor: O.none() }))
+    expect(fromA("..")).toEqual(LinkTarget.cases.File.make({ path: ".", anchor: O.none() }))
+    expect(fromA("/")).toEqual(LinkTarget.cases.File.make({ path: ".", anchor: O.none() }))
+    expect(fromA("./")).toEqual(LinkTarget.cases.File.make({ path: "docs", anchor: O.none() }))
+  })
+
+  it("finds a file or folder that is no document", () => {
     expect(fromA("../packages/x/src/x.ts")).toEqual(
       LinkTarget.cases.File.make({ path: "packages/x/src/x.ts", anchor: O.none() })
     )
@@ -158,6 +280,30 @@ describe("the corpus reader, a document's frontmatter", () => {
     expect(frontmatterOf("---\n---\n")).toEqual(Frontmatter.cases.NotMapping.make({ line: 2, holds: "empty" }))
   })
 
+  it("names a block that is no mapping at the line its value is on", () => {
+    expect(frontmatterOf("---\n\n\njust words\n---\n")).toEqual(
+      Frontmatter.cases.NotMapping.make({ line: 4, holds: "scalar" })
+    )
+  })
+
+  it("names a key that is not text, at its line, and reads the block no further", () => {
+    expect(frontmatterOf("---\n? [a, b]\n: c\ntype: Note\n---\n")).toEqual(
+      Frontmatter.cases.Unparsed.make({ line: 2, reason: "the key on this line is a list, not text" })
+    )
+    expect(frontmatterOf("---\ntype: Note\n1: x\n---\n")).toEqual(
+      Frontmatter.cases.Unparsed.make({ line: 3, reason: "the key on this line is a number, not text" })
+    )
+  })
+
+  it("reads lines that end in CR LF, and a block after a byte-order mark", () => {
+    expect(frontmatterOf("---\r\ntype: Note\r\n---\r\n")).toEqual(
+      Frontmatter.cases.Mapping.make({ fields: { type: "Note" }, keys: { type: 2 } })
+    )
+    expect(frontmatterOf(`${String.fromCharCode(0xfeff)}---\ntype: Note\n---\n`)).toEqual(
+      Frontmatter.cases.Mapping.make({ fields: { type: "Note" }, keys: { type: 2 } })
+    )
+  })
+
   it("names the line and the parser's reason for a block that is no YAML", () => {
     const read = frontmatterOf("---\ntype: Decisions\ndescription: one: two\n---\n")
     expect(Frontmatter.guards.Unparsed(read) && read.line).toBe(3)
@@ -191,7 +337,7 @@ describe("the corpus reader, the graph", () => {
       ["docs/a.md", "docs", O.some("Note")],
       ["docs/sub/b.md", "docs", O.none()]
     ])
-    const graph = graphOf(documents)
+    const graph = graphOf({ documents: A.reverse(documents), unread: [] })
     expect(HashMap.size(graph.documents)).toBe(2)
     expect(A.map(graph.edges, (edge) => `${edge.from}:${edge.line} -> ${edge.to}`)).toEqual([
       "docs/a.md:5 -> docs/sub/b.md",
@@ -206,6 +352,8 @@ describe("docs graph", () => {
     "goals/g/SPEC.md": "---\ntype: Goal\n---\n\n[web](https://example.com) and [a](../../docs/a.md#top)\n",
     "explorations/e/DECISIONS.md": "---\ntype: Decisions\ndescription: one: two\n---\n",
     "decisions/2026-12-03-a.md": "---\ntype: Decision\n---\n\n```\n[x](x.md)\n```\n",
+    "docs/b.md": "---\ntype: Note\n---\n",
+    "docs/data.yaml": "type: Note\n",
     "packages/p/README.md": "[not read](nowhere.md)\n"
   }
 
@@ -221,15 +369,15 @@ describe("docs graph", () => {
         })
       )
       expect(report.failed).toBe(false)
-      expect(printed(report)).toEqual([
-        "out: docs graph  4 documents in docs/, goals/, explorations/, decisions/ read as one corpus\n" +
+      expect(ourWords(printed(report))).toEqual([
+        "out: docs graph  5 documents in docs/, goals/, explorations/, decisions/ read as one corpus\n" +
           "docs graph  3 types; 1 documents name none\n" +
+          "    Note: 2\n" +
           "    Decision: 1\n" +
           "    Goal: 1\n" +
-          "    Note: 1\n" +
           "docs graph  4 links outside code: 2 to a file or folder that is there (2 of them to a document), 1 to a path where nothing is, 1 outside the repository\n" +
           "docs graph  1 frontmatter blocks are no YAML mapping; 1 links name a path where nothing is",
-        "out:   frontmatter is no YAML mapping  explorations/e/DECISIONS.md:3  Nested mappings are not allowed in compact mappings",
+        "out:   frontmatter is no YAML mapping  explorations/e/DECISIONS.md:3  <the parser's reason>",
         "out:   link to a path where nothing is  docs/a.md:5  gone.md"
       ])
     })
@@ -249,13 +397,42 @@ describe("docs graph", () => {
           return yield* Effect.provideContext(Effect.map(docsGraph(), render(graphSentence)), corpus)
         })
       )
-      expect(A.drop(printed(report), 1)).toEqual([
-        "out:   frontmatter is no YAML mapping  explorations/e/DECISIONS.md:3  Nested mappings are not allowed in compact mappings",
+      expect(A.drop(ourWords(printed(report)), 1)).toEqual([
+        "out:   frontmatter is no YAML mapping  explorations/e/DECISIONS.md:3  <the parser's reason>",
         "out:   link to a path where nothing is  docs/a.md:5  ../goals/g/SPEC.md",
         "out:   link to a path where nothing is  docs/a.md:5  gone.md",
         "out:   link to a path where nothing is  docs/new.md:5  ../goals/g/SPEC.md"
       ])
-      expect(O.exists(A.head(printed(report)), Str.includes("  4 documents in"))).toBe(true)
+      expect(O.exists(A.head(printed(report)), Str.includes("  5 documents in"))).toBe(true)
+    })
+  )
+
+  it.effect(
+    "names a document git lists that cannot be read, a link to nothing or to a folder, and reads the others",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | PlatformError> {
+      const report = yield* inTree(
+        { ...tree, "docs/sub/x.txt": "x\n" },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const fs = yield* FileSystem.FileSystem
+          yield* fs.symlink("nowhere.md", repo.join(repo.root, "docs/dangling.md"))
+          yield* fs.symlink("sub", repo.join(repo.root, "docs/linkdir.md"))
+          yield* onMain()
+          const corpus = yield* Layer.build(CorpusLive)
+          return yield* Effect.provideContext(Effect.map(docsGraph(), render(graphSentence)), corpus)
+        })
+      )
+      expect(report.failed).toBe(false)
+      const lines = printed(report)
+      expect(O.exists(A.head(lines), Str.includes("  5 documents in"))).toBe(true)
+      // The reason is the file system's words, not ours: that one is there is what is checked.
+      expect(
+        A.getSomes(
+          A.map(lines, (line) =>
+            O.flatMap(Str.match(/^out: {3}document could not be read {2}(\S+) {2}\S/)(line), (found) => A.get(found, 1))
+          )
+        )
+      ).toEqual(["docs/dangling.md", "docs/linkdir.md"])
     })
   )
 })

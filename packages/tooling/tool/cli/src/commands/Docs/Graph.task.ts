@@ -25,16 +25,14 @@ import type { RepoError } from "../../Cli.errors.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
-import { CorpusFolder, Frontmatter, FrontmatterHolds, LinkTarget } from "./Corpus.schema.ts"
+import { CorpusFolder, FileLine, Frontmatter, FrontmatterHolds, LinkTarget, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
 
 const $I = $RepoCliId.create("commands/Docs/Graph.task")
 
 const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
-const fileKey = S.String.pipe(S.annotateKey({ description: "The document, from the repository's root" }))
-const lineKey = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
-  S.annotateKey({ description: "The line, counted from 1" })
-)
+const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from the repository's root" }))
+const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted from 1 at the top of the file" }))
 
 /**
  * How many documents name one `type`.
@@ -57,8 +55,8 @@ export declare namespace TypeCount {
 }
 
 /**
- * What `docs graph` reports: the counts of the corpus, a frontmatter block that is no YAML mapping, and a link whose
- * target is not there.
+ * What `docs graph` reports: the counts of the corpus, a document git lists that could not be read, a frontmatter block
+ * that is no YAML mapping, and a link whose target is not there.
  *
  * @category schemas
  */
@@ -76,12 +74,16 @@ export const GraphFinding = S.TaggedUnion({
   Unparsed: {
     file: fileKey,
     line: lineKey,
-    reason: S.String.pipe(S.annotateKey({ description: "Why the block is no YAML mapping" }))
+    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why the block is no YAML mapping" }))
   },
   Missing: {
     file: fileKey,
     line: lineKey,
-    written: S.String.pipe(S.annotateKey({ description: "The link's destination as written" }))
+    written: S.NonEmptyString.pipe(S.annotateKey({ description: "The link's destination as written" }))
+  },
+  Unread: {
+    file: fileKey,
+    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it could not be read" }))
   }
 }).pipe($I.annoteSchema("GraphFinding", { description: "What the corpus reader finds in the documents" }))
 
@@ -122,7 +124,15 @@ export declare namespace GraphFinding {
       readonly written: string
     }
   }
-  export type Encoded = Counted.Encoded | Unparsed.Encoded | Missing.Encoded
+  export type Unread = Extract<GraphFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly file: string
+      readonly reason: string
+    }
+  }
+  export type Encoded = Counted.Encoded | Unparsed.Encoded | Missing.Encoded | Unread.Encoded
 }
 
 /** What a frontmatter block that is no mapping holds, said. */
@@ -149,8 +159,9 @@ const unparsedOf = (document: Document): O.Option<GraphFinding> =>
   })
 
 /**
- * What the graph holds, counted, and the two lists: each frontmatter block that is no YAML mapping and each link whose
- * target is not there, in the order of the documents' paths and then of their lines.
+ * What the graph holds, counted, and the lists: each document that could not be read, each frontmatter block that is
+ * no YAML mapping and each link whose target is not there, in the order of the documents' paths and then of their
+ * lines.
  *
  * @category rules
  */
@@ -189,7 +200,10 @@ export const graphFindings = (graph: DocumentGraph): ReadonlyArray<GraphFinding>
     external: count(LinkTarget.guards.External),
     unparsed: A.length(unparsed)
   })
-  return A.prepend(A.appendAll(unparsed, missing), counted)
+  const unread: ReadonlyArray<GraphFinding> = A.map(graph.unread, (document) =>
+    GraphFinding.cases.Unread.make({ file: document.path, reason: document.reason })
+  )
+  return A.prepend(A.flatten([unread, unparsed, missing]), counted)
 }
 
 /** The folders of the corpus, as the counts name them. */
@@ -218,7 +232,8 @@ export const graphSentence: (finding: GraphFinding) => Line = GraphFinding.match
       )
     ),
   Unparsed: ({ file, line, reason }) => out(`  frontmatter is no YAML mapping  ${file}:${line}  ${reason}`),
-  Missing: ({ file, line, written }) => out(`  link to a path where nothing is  ${file}:${line}  ${written}`)
+  Missing: ({ file, line, written }) => out(`  link to a path where nothing is  ${file}:${line}  ${written}`),
+  Unread: ({ file, reason }) => out(`  document could not be read  ${file}  ${reason}`)
 })
 
 /**
