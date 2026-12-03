@@ -96,9 +96,9 @@ export const update: {
    * ```ts
    * import { pipe } from "effect/Function"
    *
-   * import { initial, Message, update } from "@inventory/catalog-web/Draft/Draft.state"
+   * import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
    *
-   * const next = pipe(initial, update(Message.cases.MatchStarted.make({})))
+   * const next = pipe(DraftState.initial, DraftState.update(DraftState.Message.cases.MatchStarted.make({})))
    * const observed = [next.state.matching, next.intents.length]
    * observed
    * // => [true, 0]
@@ -113,9 +113,9 @@ export const update: {
    * ```ts
    * import * as O from "effect/Option"
    *
-   * import { initial, Message, update } from "@inventory/catalog-web/Draft/Draft.state"
+   * import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
    *
-   * const view = Message.cases.ViewArrived.make({
+   * const view = DraftState.Message.cases.ViewArrived.make({
    *   revision: 4,
    *   decisions: {},
    *   open: true,
@@ -124,7 +124,7 @@ export const update: {
    *   matches: [],
    *   takenBack: []
    * })
-   * O.getOrElse(O.map(update(initial, view).state.held, (held) => held.revision), () => 0)
+   * O.getOrElse(O.map(DraftState.update(DraftState.initial, view).state.held, (held) => held.revision), () => 0)
    * // => 4
    * ```
    */
