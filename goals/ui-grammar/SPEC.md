@@ -147,7 +147,8 @@ named `on<X>` is a function. A package exports one pattern key for each kind it 
 Found by the dry run and not asked yet. Each is asked by dialog at the step that meets it, not before, since the
 pilot tells more than a guess would.
 
-- What `update` answers: a record `{ state, intents }`, which keeps the draft a rename, or a tuple.
+- What `update` answers: answered on 2026-12-03, a record `{ state, intents }`
+  ([the decision](../../explorations/module-taxonomy/decisions/2026-12-03-a-web-state-files-update-answers-a-record-of-state-and-intents.md)).
 - Whether the unsafe-asserts ledger (a count by reason) carries a split, when a step splits a file it lists.
 
 Each has its reading and its options in research
@@ -205,6 +206,10 @@ In `explorations/module-taxonomy/decisions/`:
   [the review region's two write props are keepState and keepAct](../../explorations/module-taxonomy/decisions/2026-12-01-the-review-regions-two-write-props-are-keepstate-and-keepact.md),
   [an in-memory union sits in the rules file that reads it](../../explorations/module-taxonomy/decisions/2026-12-01-an-in-memory-union-sits-in-the-rules-file-that-reads-it.md),
   [access-web opens its value and browser files](../../explorations/module-taxonomy/decisions/2026-12-02-access-web-opens-its-value-and-browser-files.md),
+  [a web state file's update answers a record of state and intents](../../explorations/module-taxonomy/decisions/2026-12-03-a-web-state-files-update-answers-a-record-of-state-and-intents.md),
+  [a web state file keeps its guards, and its other functions go to rules](../../explorations/module-taxonomy/decisions/2026-12-03-a-web-state-file-keeps-its-guards-and-its-other-functions-go-to-rules.md),
+  [catalog-web's package-wide files live in Catalog/](../../explorations/module-taxonomy/decisions/2026-12-03-catalog-webs-package-wide-files-live-in-catalog.md),
+  [the draft machine's shapes are declared in Draft/values/](../../explorations/module-taxonomy/decisions/2026-12-03-the-draft-machines-shapes-are-declared-in-draft-values.md),
   and [an export two UI laws count stays in both ledgers](../../explorations/module-taxonomy/decisions/2026-11-30-an-export-two-ui-laws-count-stays-in-both-ledgers.md)
 
 In `explorations/ideal-architecture/decisions/`, since each changes a rule of the whole repository:
