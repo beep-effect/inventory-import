@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "generatedBy": "@beep/repo-cli",
+  "generatedAt": "2026-12-03T12:00:00.000Z",
+  "inputHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "modules": [
+    {
+      "id": "module:@inventory/kernel/Role",
+      "moduleName": "@inventory/kernel/Role",
+      "packageName": "@inventory/kernel",
+      "file": "packages/kernel/src/Role.schema.ts",
+      "hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "kind": "schema",
+      "description": {
+        "lead": "The roles a member holds, from viewer to admin.",
+        "whenToUse": "Use when a screen or a handler asks what a member may do.",
+        "details": null,
+        "gotchas": null
+      },
+      "examples": [],
+      "tags": { "category": null, "deprecated": null, "default": null },
+      "see": [],
+      "links": [],
+      "diagnostics": [{ "code": "missing-category", "message": "Write @category on hasRole.", "range": [10, 20] }]
+    }
+  ],
+  "apis": [
+    {
+      "id": "root-declaration:value:@inventory/kernel/Role.Role",
+      "scope": "root-declaration",
+      "moduleName": "@inventory/kernel/Role",
+      "apiName": "Role",
+      "localName": "Role",
+      "signature": "LiteralKit<readonly [\"viewer\", \"editor\", \"admin\"]>",
+      "parentApiName": null,
+      "apiFqn": "@inventory/kernel/Role.Role",
+      "hasFqnCollision": false,
+      "bucket": "value",
+      "importable": true,
+      "namespacePath": [],
+      "memberPath": [],
+      "source": { "file": "packages/kernel/src/Role.schema.ts", "path": ["Role"], "range": [400, 900] },
+      "description": {
+        "lead": "A member's role: viewer, editor or admin.",
+        "whenToUse": null,
+        "details": null,
+        "gotchas": null
+      },
+      "examples": [],
+      "tags": { "category": "schemas", "deprecated": null, "default": null },
+      "see": [],
+      "links": [],
+      "importGuidance": {
+        "style": "named-module",
+        "importDeclaration": "import { Role } from \"@inventory/kernel/Role\"",
+        "usage": "Role"
+      },
+      "kind": "schema",
+      "form": "schema",
+      "category": { "role": "models", "from": "generated" },
+      "overloads": [],
+      "twins": [
+        {
+          "form": "type",
+          "signature": "\"viewer\" | \"editor\" | \"admin\"",
+          "source": { "file": "packages/kernel/src/Role.schema.ts", "path": ["Role"], "range": [910, 950] },
+          "hasBlock": true
+        },
+        {
+          "form": "namespace",
+          "signature": null,
+          "source": { "file": "packages/kernel/src/Role.schema.ts", "path": ["Role"], "range": [960, 1040] },
+          "hasBlock": false
+        }
+      ],
+      "annotations": {
+        "identifier": "Role",
+        "title": null,
+        "description": "A member's role: viewer, editor or admin.",
+        "examples": ["\"editor\""],
+        "default": null,
+        "about": { "via": "scheme", "term": "inv:MemberRoleScheme" }
+      }
+    },
+    {
+      "id": "root-declaration:value:@inventory/kernel/Role.hasRole",
+      "scope": "root-declaration",
+      "moduleName": "@inventory/kernel/Role",
+      "apiName": "hasRole",
+      "localName": "hasRole",
+      "signature": "{ (needed: Role): (held: Role) => boolean; (held: Role, needed: Role): boolean }",
+      "parentApiName": null,
+      "apiFqn": "@inventory/kernel/Role.hasRole",
+      "hasFqnCollision": false,
+      "bucket": "value",
+      "importable": true,
+      "namespacePath": [],
+      "memberPath": [],
+      "source": { "file": "packages/kernel/src/Role.schema.ts", "path": ["hasRole"], "range": [1100, 1900] },
+      "description": {
+        "lead": "Whether a held role is at least the needed one.",
+        "whenToUse": null,
+        "details": "Roles are ordered viewer, editor, admin; see {@link Role}.",
+        "gotchas": null
+      },
+      "examples": [{ "title": "Compare roles", "body": null, "code": "hasRole(\"admin\", \"editor\") // => true" }],
+      "tags": { "category": "predicates", "deprecated": null, "default": null },
+      "see": [
+        {
+          "text": "{@link Role} for the order of the roles",
+          "links": [
+            {
+              "raw": "{@link Role}",
+              "target": "Role",
+              "text": null,
+              "range": [1150, 1162],
+              "symbol": { "file": "packages/kernel/src/Role.schema.ts", "range": [400, 900] },
+              "resolution": {
+                "_tag": "Resolved",
+                "apiId": "root-declaration:value:@inventory/kernel/Role.Role",
+                "apiFqn": "@inventory/kernel/Role.Role"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "raw": "{@link Role}",
+          "target": "Role",
+          "text": null,
+          "range": [1200, 1212],
+          "symbol": { "file": "packages/kernel/src/Role.schema.ts", "range": [400, 900] },
+          "resolution": {
+            "_tag": "Resolved",
+            "apiId": "root-declaration:value:@inventory/kernel/Role.Role",
+            "apiFqn": "@inventory/kernel/Role.Role"
+          }
+        },
+        {
+          "raw": "{@link Ranks | the ranks}",
+          "target": "Ranks",
+          "text": "the ranks",
+          "range": null,
+          "symbol": null,
+          "resolution": { "_tag": "Unresolved", "reason": "not-found", "candidates": [] }
+        }
+      ],
+      "importGuidance": null,
+      "kind": "schema",
+      "form": "dual",
+      "category": { "role": "predicates", "from": "written" },
+      "overloads": [
+        {
+          "index": 0,
+          "form": "data-last",
+          "signature": "(needed: Role): (held: Role) => boolean",
+          "lead": "Data-last: give the needed role, then the held one.",
+          "examples": [{ "title": "Data-last", "body": null, "code": "hasRole(\"editor\")(\"admin\") // => true" }],
+          "range": [1300, 1360]
+        },
+        {
+          "index": 1,
+          "form": "data-first",
+          "signature": "(held: Role, needed: Role): boolean",
+          "lead": null,
+          "examples": [],
+          "range": [1370, 1420]
+        }
+      ],
+      "twins": [],
+      "annotations": null
+    }
+  ]
+}
