@@ -172,7 +172,7 @@ The API runs in workerd, locally and deployed. Measured in this repo:
   prints `.dev.vars`: the app and the project's scripts read it themselves. New bindings are
   declared in `wrangler.jsonc` and typed in `src/server/env.d.ts`; each new variable goes in `.dev.vars.example`.
 - **Security headers** are in `public/_headers` (static files) and `src/server/Security.rules.ts` (API): nothing from
-  another origin, no inline `<script>`. Check `bun run preview` if you add anything that loads a resource.
+  another origin, no inline `<script>`. Check `bun run start` if you add anything that loads a resource.
 - A request whose payload does not match its Schema gets a `400` problem document naming every wrong field and its
   rule (`HttpApiMiddleware.ProblemDetails` on the `Api`). Bound every string in a payload (`Schema.isMaxLength`).
   Problems in a person's data are not request errors: review every row with a pure function, write the good ones in

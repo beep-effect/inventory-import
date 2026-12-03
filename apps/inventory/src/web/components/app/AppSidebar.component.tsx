@@ -32,7 +32,16 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { sessionView, switchOrganization, switching } from "@inventory/access-web/Session/Session.atoms"
+import { LocaleTag, Shipped, readerTags } from "@beep/locale/LocaleTag"
+
+import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
+import {
+  readerLanguage,
+  sessionView,
+  signedInAsked,
+  switchOrganization,
+  switching
+} from "@inventory/access-web/Session/Session.atoms"
 import { signInAs, signOut } from "@inventory/access-web/Session/Session.browser"
 import { toastCause, toastError } from "@inventory/client/Toast.browser"
 import { linkTo, navigate } from "@inventory/ui/Route.browser"
@@ -222,11 +231,19 @@ function OrganizationPicker() {
   )
 }
 
-/**
- * The signed-in person, at the foot of the sidebar: who they are, the theme, signing out and, while the server offers
- * test accounts (TEST_ACCOUNTS, on in development only), signing in as another of them in one click.
- */
+const languageNames = {
+  en: "English",
+  es: "Español",
+  [readerTags.mexicanSpanish]: "Español (México)",
+  [readerTags.preview]: readerTags.preview
+} satisfies Record<LocaleTag, string>
+
+/** The signed-in person, their language and theme, and the accounts this build offers. */
 function UserMenu() {
+  const language = useAtomValue(readerLanguage)
+  const choose = useAtomSet(chooseLanguage)
+  const savingLanguage = useAtomValue(chooseLanguage).waiting
+  const sessionPending = useAtomValue(signedInAsked)
   const { actor: member, email, features } = useAtomValue(sessionView)
   const theme = useAtomValue(themeChoice)
   const setTheme = useAtomSet(themeChoice)
@@ -262,7 +279,12 @@ function UserMenu() {
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" tooltip={actor.name} aria-label={`${actor.name}. Theme and sign out`}>
+            <SidebarMenuButton
+              size="lg"
+              tooltip={actor.name}
+              aria-label={`${actor.name}. Theme and sign out`}
+              aria-description="Choose your language."
+            >
               {who}
               <ChevronsUpDownIcon className="ml-auto" />
             </SidebarMenuButton>
@@ -295,6 +317,29 @@ function UserMenu() {
                   >
                     <entry.icon />
                     {entry.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Language</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={language}
+                onValueChange={(value) => {
+                  const choice = S.decodeUnknownOption(LocaleTag)(value)
+                  if (O.isSome(choice)) choose(choice.value)
+                }}
+              >
+                {A.map(import.meta.env.DEV ? LocaleTag.literals : Shipped.literals, (tag) => (
+                  <DropdownMenuRadioItem
+                    key={tag}
+                    value={tag}
+                    lang={tag}
+                    disabled={savingLanguage || sessionPending}
+                    onSelect={(event) => event.preventDefault()}
+                  >
+                    {languageNames[tag]}
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>

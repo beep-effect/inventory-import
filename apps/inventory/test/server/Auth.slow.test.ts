@@ -12,6 +12,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { D1Binding } from "@beep/d1/D1"
+import { readerTags } from "@beep/locale/LocaleTag"
 
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -49,6 +50,63 @@ const begin = (fileName: string) => ({ key: `key-${fileName}`, head: head(fileNa
 
 // Starting workerd through the platform proxy took 8.8 to 10.2 s on a busy machine: past Vitest's 10 s hook default.
 layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Better Auth", (it) => {
+  it.effect(
+    "resolves browser, organization and personal language and keeps the raw session private",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const person = browser("10.0.0.81")
+      const other = browser("10.0.0.82")
+      const read = { method: "GET", body: O.none(), extra: { "accept-language": readerTags.english } } as const
+      const save = { method: "PUT", body: O.some(readerTags.spanish), extra: {} } as const
+      const session = "/api/v1/identity/session"
+      const preference = "/api/v1/identity/language"
+      expect((yield* person.send(preference, save)).status).toBe(401)
+      expect((yield* person.send(session, read)).json).toMatchObject({ status: "signed-out" })
+      expect(
+        (yield* person.send("/api/auth/sign-up/email", {
+          method: "POST",
+          body: O.some({ name: "Reader", email: "reader@example.test", timeZone: "aSia/toKyo", password }),
+          extra: {}
+        })).status
+      ).toBe(200)
+      const alone = yield* person.send(session, { ...read, extra: { "accept-language": readerTags.spanish } })
+      expect(alone.json).toMatchObject({ status: "no-organization" })
+      expect(alone.headers.get("content-language")).toBe(readerTags.spanish)
+      expect((yield* person.send(preference, save)).status).toBe(401)
+      expect(
+        (yield* person.send("/api/auth/organization/create", {
+          method: "POST",
+          body: O.some({ name: "Readers", slug: "readers", defaultLanguage: readerTags.mexicanSpanish }),
+          extra: {}
+        })).status
+      ).toBe(200)
+      expect((yield* person.send("/api/v1/imports/open", read)).headers.get("content-language")).toBe(
+        readerTags.mexicanSpanish
+      )
+      expect((yield* other.signIn("priya@example-works.test")).status).toBe(200)
+      expect((yield* other.send(preference, { ...save, body: O.some(readerTags.english) })).status).toBe(204)
+      expect((yield* person.send(preference, save)).status).toBe(204)
+      const own = yield* person.send(session, read)
+      expect(own.headers.get("content-language")).toBe(readerTags.spanish)
+      const sessionFields = yield* answerAs(own, S.Record(S.String, S.Unknown))
+      expect(A.sort(R.keys(sessionFields), Order.String)).toEqual([
+        "actor",
+        "email",
+        "features",
+        "organizations",
+        "status"
+      ])
+      expect(
+        (yield* other.send(session, { ...read, extra: { "accept-language": readerTags.spanish } })).headers.get(
+          "content-language"
+        )
+      ).toBe(readerTags.english)
+      const raw = yield* person.send("/api/auth/get-session", read)
+      expect(raw.json).toMatchObject({ user: { email: "reader@example.test" } })
+      expect(raw.json).not.toHaveProperty("user.language")
+      expect(raw.json).not.toHaveProperty("user.timeZone")
+    })
+  )
+
   it.effect(
     "signs up a new person, who then creates an organization and is its admin",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {

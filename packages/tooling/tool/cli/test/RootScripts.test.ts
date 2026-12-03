@@ -8,8 +8,10 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { helpTreeOf } from "@beep/cli-help/Walk"
@@ -19,7 +21,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { door } from "../src/Door.data.ts"
 import type { Repo } from "../src/Repo.service.ts"
 import { removedScripts } from "../src/commands/RootScripts/RemovedScripts.data.ts"
-import { rewriteMentions } from "../src/commands/RootScripts/RootScripts.rules.ts"
+import { redirectOf, rewriteMentions } from "../src/commands/RootScripts/RootScripts.rules.ts"
 import { RewriteFinding } from "../src/commands/RootScripts/RootScripts.schema.ts"
 import { rewriteScripts } from "../src/commands/RootScripts/RootScripts.task.ts"
 import { inTree } from "./support/tree.ts"
@@ -61,6 +63,15 @@ describe("a mention of a root script that goes", () => {
     const once = rewritten("`bun run scratch:drop` and `bun run format:check`")
     expect(once).toBe("`bun run beep scratch drop` and `bun run beep laws format`")
     expect(rewriteMentions({ text: once, removed: removedScripts }).mentions).toBe(0)
+  })
+})
+
+describe("the hook's redirect", () => {
+  it("answers a removed name with its command, and passes a name the folder's package.json still holds", () => {
+    const answer = redirectOf({ command: "bun run docs:check", removed: removedScripts, here: ["beep", "check"] })
+    expect(O.getOrElse(answer, () => "")).toContain("Run instead:\n  bun run beep docs check")
+    assertNone(redirectOf({ command: "bun run check", removed: removedScripts, here: ["beep"] }))
+    assertNone(redirectOf({ command: "bun run docs:check", removed: removedScripts, here: ["beep", "docs:check"] }))
   })
 })
 

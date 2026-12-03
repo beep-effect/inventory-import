@@ -103,6 +103,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `deprecated-apis` | No deprecated API is used, in any code file git would commit outside .agents | offered to beep-effect |
 | `diagnostics` | No @effect-diagnostics directive turns a rule off, in any code file git would commit | offered to beep-effect |
 | `die` | No Effect.die of a string or a template: a defect is Invariant or a named tagged error | offered to beep-effect |
+| `direction-classes` | Screen layout uses logical directions | own |
 | `dual` | Every helper takes the value it acts on first and is dual, and so is every named generator of two values or more, but where an exception is named | offered to beep-effect |
 | `empty-checks` | Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or "" | offered to beep-effect |
 | `encoded` | Each schema's written-out Encoded is compared with its own by a generated type test | offered to beep-effect |
@@ -118,6 +119,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report | offered to beep-effect |
 | `keys` | No key-shaped string is in any file git would commit | offered to the kit |
 | `literal-aliases` | Every named set of words is a LiteralKit, never a type alias that is a union of string literals, but in the files listed | offered to beep-effect |
+| `locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases | own |
 | `loggers` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span | offered to beep-effect |
 | `lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none | own |
 | `metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset | offered to beep-effect |
@@ -131,6 +133,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `or-die` | No Effect.orDie or Effect.orDieWith in source: a failure a person can meet is typed, a defect is named at its place | offered to beep-effect |
 | `pattern-keys` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception | offered to beep-effect |
 | `places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not | own |
+| `plural-helpers` | Plural words come from the catalog | own |
 | `private-paths` | No home path or private folder is named in any file of the scratchpad | offered to the kit |
 | `promises` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain | offered to beep-effect |
 | `props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file | own |
@@ -140,10 +143,11 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `registry-order` | The root's package.json scripts and turbo.json's tasks are in name order | own |
 | `reporting` | Every error class with a 4xx httpApiStatus declares [ErrorReporter.severity]: Warn for 409 and 429, Info else | offered to beep-effect |
 | `runs` | No Effect.runFork, runPromise or runSync on the default runtime in browser code: the page's runtime runs it | own |
+| `schema-messages` | Schema annotations describe values and a catalog words their issues | own |
 | `schema-types` | Every exported schema exports its types under its own name, and no code writes typeof X.Type | offered to beep-effect |
 | `scopes` | No scope opened by hand without the guard that closes it on every exit | offered to beep-effect |
 | `screens` | Every package with screens is in both lists the stylesheet is built from | own |
-| `scripts` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow | offered to the kit |
+| `scripts` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps only the names of its closed list | offered to the kit |
 | `scripts-hook` | The edit hook on Write: reads Claude Code's payload on standard input and refuses a new script file with exit 2 | offered to the kit |
 | `service-shape` | Every service's shape is a named XShape interface and its layers name each member | offered to beep-effect |
 | `shapes` | Each file that breaks a dual or shape-rules law more often than its exceptions allow | own |
