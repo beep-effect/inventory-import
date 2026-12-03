@@ -30,6 +30,8 @@ const mounted: Array<unknown> = []
 vi.mock("@effect/atom-react", { spy: true })
 const loadedReview = vi.hoisted(() => vi.fn(() => ({ ReviewStep: () => "THE REVIEW" })))
 vi.mock("@inventory/catalog-web/Review/ReviewStep.screen", loadedReview)
+const loadedResult = vi.hoisted(() => vi.fn(() => ({ ResultStep: () => "THE RESULT" })))
+vi.mock("@inventory/catalog-web/Result/ResultStep.screen", loadedResult)
 // The pages, each by its name: this test is about what is above them.
 vi.mock("@inventory/catalog-web/Import/ImportPage.screen", () => ({ ImportPage: () => "THE IMPORT PAGE" }))
 vi.mock("@inventory/catalog-web/ItemsPage", () => ({ ItemsPage: () => "THE ITEMS PAGE" }))
@@ -162,7 +164,7 @@ describe("the workspace", () => {
 })
 
 it.live(
-  "prefetches the review screen when the address opens an import at Review",
+  "prefetches the screen named by an import address at Review or Result",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     openPage({ ...pageStart(), at: "/?import=00000000-0000-4000-8000-000000000198&step=review" })
     vi.resetModules()
@@ -170,5 +172,13 @@ it.live(
     preload()
     yield* Effect.promise(() => vi.dynamicImportSettled())
     expect(loadedReview).toHaveBeenCalledOnce()
+    expect(loadedResult).not.toHaveBeenCalled()
+
+    openPage({ ...pageStart(), at: "/?import=00000000-0000-4000-8000-000000000198&step=result" })
+    vi.resetModules()
+    const resultPage = yield* Effect.promise(() => import("../../src/web/Preload.browser.ts"))
+    resultPage.preload()
+    yield* Effect.promise(() => vi.dynamicImportSettled())
+    expect(loadedResult).toHaveBeenCalledOnce()
   })
 )

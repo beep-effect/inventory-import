@@ -1,0 +1,19 @@
+/**
+ * The rows a reader can choose to see in the Result table.
+ *
+ * @packageDocumentation
+ */
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+
+/** The rows the result shows: all of them, or those of one outcome. */
+export const ResultFilter = LiteralKit(["all", ...OutcomeKind.literals]).annotate({
+  description: "The rows the result shows: all, or those of one outcome"
+})
+export type ResultFilter = typeof ResultFilter.Type
+/** The filter as it is written. */
+export declare namespace ResultFilter {
+  export type Encoded = "all" | OutcomeKind.Encoded
+}

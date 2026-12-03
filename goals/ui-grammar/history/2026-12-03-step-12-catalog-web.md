@@ -2618,3 +2618,53 @@ The production build emitted the same 57 browser and 11 Worker JavaScript chunks
 | Worker | `node-sqlite-dialect` | 3.14 | 3.14 |
 | Worker | `sqlite-adapter` | 2.13 | 2.13 |
 | Worker | `sqlite-introspector-DeY-XxNH` | 281.43 | 281.43 |
+
+### F3. The Result step
+
+The old Result screen had three direct readers. The import page loads the screen from
+`Result/ResultStep.screen.tsx` on demand and the app preloads it at a Result address through the existing
+screen pattern. The row test now reads the atoms directly, so it no longer needs a window or toast stand-in.
+The exact `./ResultStep` package key closed. The architecture and patterns guides and the frontend agent's
+screen list name the moved screen.
+
+| Former part of the screen | Where it lives under `src/Result/` |
+| --- | --- |
+| The Result step with its actions and table | `ResultStep.screen.tsx`, with `ResultStepProps` |
+| The changed items and their “and … more” line | `ChangedList.component.tsx`, with `ChangedListItem` |
+| The name, status and SKU cells | `ResultTable.component.tsx`, beside the text and outcome components |
+| The five columns, widths, sort keys, reasons and row numbers | `ResultTable.data.ts` |
+| The chosen filter, stored answer, filtered rows and CSV download | `ResultStep.atoms.ts`, with `chosenFilterOf`, `viewAnswerOf`, `shownRowsOf` and `saveNotImported` |
+| Choosing the opening view, filtering rows, item counts and history lines | `ResultStep.rules.ts` |
+| The six filter names | `values/ResultFilter.value.ts`; the literals, order and description follow the original schema |
+
+The source lost its atom-builds line (3), component-names line (2), and one place each in block-files,
+fast-refresh, module-folders, pattern-keys and props-types. Moving `ResultRows.test.ts` into `test/Result/`
+removed a second module-folders line. With no defaults allowance on either destination, the defaults law found
+one fallback in `ResultStep.rules.ts` (the person's filter) and two in `ResultTable.data.ts` (a reason and the
+name of the person who decided). These three places carry their original line in the defaults baseline.
+No other line carries.
+
+Changing the original filter's “all” literal failed its new pin before the move. Ignoring a person's choice
+failed the moved row test. Drawing the SKU in the Name column failed the table test, which reads all five
+cells. Saying “plus” for the extra changed items failed the changed-list test. Returning no screen from the
+Result loader failed the import-page test. Omitting Result from the preload failed the app's workspace test.
+Fallow found no import cycles. The code and tests still import the CSV rules and the review draft at the
+points that loaded them before.
+
+### F3 production chunks
+
+Both production builds passed the identity check. Each emitted the full F2 list above, 57 browser JavaScript
+files and 11 Worker JavaScript files, with the following differences in Vite's reported sizes (kB before gzip).
+Every unlisted name and size in the F2 “After” column matches both F3 builds.
+
+| Browser chunk before | Browser chunk after | Before | After |
+| --- | --- | ---: | ---: |
+| `ResultStep.screen` | `ResultStep.screen` | 10.05 | 10.13 |
+| `ImportPage.screen` | `ImportPage.screen` | 82.06 | 82.05 |
+| `ReviewDraft.atoms` | `SaveFile.browser` | 48.53 | 48.53 |
+
+The Result and Review screen chunks both import the renamed shared file. It contains the draft's refusal
+“Nothing was confirmed. Your decisions are kept in this browser; confirm again once you are signed in as
+yourself.” The entry chunk has no static import of either screen, the shared draft code or the CSV writer.
+The compiled Result chunk still imports `NotImported.rules` dynamically. The existing large-chunk warning
+appeared in both builds. No browser session, live import or hosted check was run for this part.

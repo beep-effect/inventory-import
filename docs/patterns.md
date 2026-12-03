@@ -398,7 +398,7 @@ transforms (a trim, digits to a number) does not either: put it on the wire side
 
 A confirmed import can be taken back while the records it created are unchanged. The import has the whole shape:
 `POST /api/v1/imports/:id/commit` is the Confirm, `POST /api/v1/imports/:id/take-back` the take-back, and the Result
-step (`packages/catalog/web/src/ResultStep.screen.tsx`) says what it will do and shows what it did. Files:
+step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will do and shows what it did. Files:
 `migrations/20261118191225_0001_init/migration.sql` (`importBatch`, `record.batchId` and `revision`), `packages/catalog/host/src/ImportStore.adapter.ts` (`commit`,
 `takeBack`, the `TakeBackState` in each view), `packages/catalog/host/src/ItemStore.adapter.ts` (`edit`), `test/server/Imports.slow.test.ts`.
 

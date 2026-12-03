@@ -13,27 +13,21 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 
-import { vi } from "vitest"
-
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
-import { shownRows } from "@inventory/catalog-web/ResultStep"
+import { chosenFilterOf, shownRowsOf } from "@inventory/catalog-web/Result/ResultStep.atoms"
+import { ResultFilter } from "@inventory/catalog-web/Result/values/ResultFilter.value"
 import { settle } from "@inventory/client/TestWorld"
 
-import { importId, registryOnTestClock, registryStart, viewAt } from "./support/catalog.ts"
-
-// The step's module asks how wide the window is when it is first read: a desk-wide page with no sidebar cookie.
-vi.hoisted(() => {
-  Object.assign(globalThis, {
-    document: { cookie: "" },
-    window: { innerWidth: 1440, addEventListener: () => undefined, removeEventListener: () => undefined }
-  })
-})
-vi.mock("sonner", () => ({ toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0 }) }))
+import { importId, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
 
 describe("the Result step's rows", () => {
+  it("names every filter in its original order", () => {
+    expect(ResultFilter.literals).toEqual(["all", "created", "updated", "already", "notImported", "takenBack"])
+  })
+
   it.effect(
     "are worked out once for an answer, however often the import is asked again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
@@ -82,9 +76,9 @@ describe("the Result step's rows", () => {
       })
       registry.mount(importViewOf(importId))
       let worked = 0
-      registry.subscribe(shownRows(importId), () => (worked += 1))
+      registry.subscribe(shownRowsOf(importId), () => (worked += 1))
       yield* settle
-      const first = registry.get(shownRows(importId))
+      const first = registry.get(shownRowsOf(importId))
       // Opens on what was left out.
       expect(first).toEqual([rows[1]])
       const before = worked
@@ -94,8 +88,10 @@ describe("the Result step's rows", () => {
       registry.refresh(importViewOf(importId))
       yield* settle
       expect(asked).toBe(3)
-      expect(registry.get(shownRows(importId))).toBe(first)
+      expect(registry.get(shownRowsOf(importId))).toBe(first)
       expect(worked).toBe(before)
+      registry.set(chosenFilterOf(importId), O.some("created"))
+      expect(registry.get(shownRowsOf(importId))).toEqual([rows[0]])
     })
   )
   it.effect(
@@ -148,12 +144,12 @@ describe("the Result step's rows", () => {
         ...registryStart,
         endpoints: { imports: { get: () => Effect.succeed(withdrawn) } }
       })
-      registry.mount(shownRows(importId))
+      registry.mount(shownRowsOf(importId))
       yield* settle
-      expect(registry.get(shownRows(importId))).toEqual([takenBack])
+      expect(registry.get(shownRowsOf(importId))).toEqual([takenBack])
       registry.set(importViewOf(importId), clean)
       yield* settle
-      expect(registry.get(shownRows(importId))).toEqual([created, already])
+      expect(registry.get(shownRowsOf(importId))).toEqual([created, already])
     })
   )
 })

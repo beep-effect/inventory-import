@@ -8,7 +8,6 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./ResultStep": "./src/ResultStep.screen.tsx",
     "./ItemText": "./src/internal/itemText.ts",
     "./ItemsPage": "./src/ItemsPage.screen.tsx",
     "./ItemEditor": "./src/ItemEditor.screen.tsx",

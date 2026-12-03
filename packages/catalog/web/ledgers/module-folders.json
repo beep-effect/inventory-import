@@ -5,12 +5,10 @@
   "packages/catalog/web/src/Items.atoms.ts": 1,
   "packages/catalog/web/src/ItemsPage.screen.tsx": 1,
   "packages/catalog/web/src/LiveReview.atoms.ts": 1,
-  "packages/catalog/web/src/ResultStep.screen.tsx": 1,
   "packages/catalog/web/src/ReviewDraft.atoms.ts": 1,
   "packages/catalog/web/test/ItemColumns.test.ts": 1,
   "packages/catalog/web/test/ItemEdit.form.test.ts": 1,
   "packages/catalog/web/test/ItemEditor.test.ts": 1,
   "packages/catalog/web/test/ItemsTableAddress.test.ts": 1,
-  "packages/catalog/web/test/ResultRows.test.ts": 1,
   "packages/catalog/web/test/ReviewDraft.test.ts": 1
 }
