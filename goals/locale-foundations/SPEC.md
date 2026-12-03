@@ -69,7 +69,7 @@ the file's locale are the later goals of the brief's Map.
       step's rows, for Benjamin to read.
 - [ ] Seen on screen, from the sample file on a fresh database: the Review step with the language set to Spanish,
       and with `en-XA`; the pull request says what was read, and lists any English left on the step.
-- [ ] `docs/standards/` has the standard, `docs/laws.md` the laws' rows, and `bun run docs:check` passes.
+- [ ] `docs/standards/` has the standard, `docs/laws.md` the laws' rows, and `bun run beep docs check` passes.
 
 ## Decisions
 

@@ -229,7 +229,7 @@ beside the package with that one patch left out, and a test that fails for a lat
 named in `patchedDependencies` writes? It reads no header, takes under a second and is never replayed.
 
 Every task that runs or type-checks code waits for it in `turbo.json`, whichever script started the task
-(`bun run test` and `bun run proofs` as well as the checks), and when it fails none of them runs. The reason is the
+(`bun run test` and `bun run beep check proofs` as well as the checks), and when it fails none of them runs. The reason is the
 cache. turbo takes the patch files into every task's hash and reads nothing of `node_modules`. A test run after
 `bun run beep patches build` and before `bun install` would run on the package as it was, pass, and be stored under
 the new patch's hash; after the install turbo would replay it, and the test would never have run with the patch.
@@ -239,7 +239,7 @@ which package. So an edit to the root's `package.json` runs every task again.
 
 ## When a patched dependency moves
 
-**A package kept as a file** (`vendor/alchemy`). `bun run alchemy:repin -- <commit>` gives it another file, whose
+**A package kept as a file** (`vendor/alchemy`). `bun run beep vendor alchemy repin <commit>` gives it another file, whose
 name carries the new commit, so every patch made for the old file would be for something nothing installs. The
 re-pin therefore:
 
@@ -252,12 +252,12 @@ re-pin therefore:
 
 After a stop, on the old pin: re-make the patch for the new code, or drop it, and move the pin again.
 
-**A package from a registry.** `bun run deps:update` stops before it moves anything when a patched package has a
+**A package from a registry.** `bun run beep deps update` stops before it moves anything when a patched package has a
 newer version, and names the folder of its patches. It stops the same way on a folder whose headers do not say
 which package and version its patches are for, since that package could be one that moves. Move that one package by hand: its version in the `package.json`
 files, each patch's `Applies-to`, and the line in `patchedDependencies`, all to the new version. Then
 `bun run beep patches build` and `bun install`, which fails on a patch that no longer applies: re-make that patch or
-drop it. Once `bun run check` passes, run `bun run deps:update` again.
+drop it. Once `bun run check` passes, run `bun run beep deps update` again.
 
 ## Dropping a patch
 

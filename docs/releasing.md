@@ -19,7 +19,7 @@ production.
 
 ## The version
 
-The app has one version, and a release tag is what says it. `bun run release` writes it into
+The app has one version, and a release tag is what says it. `bun run beep release cut` writes it into
 `apps/inventory/package.json` and into `bun.lock`'s copy of it, on the release branch only: a release commit is never
 on `main`, so `main`'s file keeps the version it had (0.6.1) and staging reports that. The packages are Turborepo's
 Internal Packages: none is published, so none has a version of its own and Changesets is not used. It is added if a
@@ -34,7 +34,7 @@ the older line's file only: `release/0.9`'s file has no entry for a `v0.7.1` mad
 From `main`, clean and exactly where the remote's `main` is:
 
 ```bash
-bun run release minor
+bun run beep release cut minor
 ```
 
 `major` works the same way. It:
@@ -103,7 +103,7 @@ one approved last is what production runs.
 1. Land the fix on `main`, as any change: a pull request, its check, its preview.
 2. Cherry-pick it onto the release branch, keeping the trail: `git switch release/0.7`, then
    `git cherry-pick -x <commit>`.
-3. On that branch: `bun run release patch`. It fetches as a cut does, and refuses:
+3. On that branch: `bun run beep release cut patch`. It fetches as a cut does, and refuses:
    - a commit since the last tag whose change `origin/main` does not hold. `git cherry` compares each commit's
      change, so a cherry-pick that applied as it was counts. One whose conflict was resolved by hand differs from
      main's; it counts when its `(cherry picked from commit <hash>)` line, alone on a line as `-x` writes it, names

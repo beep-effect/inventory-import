@@ -50,11 +50,11 @@ another version than `better-auth`; the one that follows in the catalog without 
 by a package while the catalog does not name it
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md);
 [Versions and configuration kept in step](../sync-commands.md)). `.syncpackrc.json` keeps all three out of
-`bun run deps:update` (its `updateGroups`, each with how to move it). Once a package asks for one,
+`bun run beep deps update` (its `updateGroups`, each with how to move it). Once a package asks for one,
 `bun run version-sync`, in `bun run check`, refuses a version written in place of `"catalog:"`. Whether a pair moved
 "after reading what changed" is review's.
 
-Check: `bun run config-sync:check`, `bun run version-sync`
+Check: `bun run beep config-sync --check`, `bun run version-sync`
 
 ### TB-2. A table is its own kind: one table a file
 
