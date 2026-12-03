@@ -4,8 +4,6 @@
   "packages/catalog/web/src/Assistant/TableAssistant.runtime.ts": 2,
   "packages/catalog/web/src/Assistant/TableView.rules.ts": 2,
   "packages/catalog/web/src/Assistant/ViewPatch.rules.ts": 10,
-  "packages/catalog/web/src/Draft/Draft.rules.ts": 2,
-  "packages/catalog/web/src/Draft/Draft.state.ts": 10,
   "packages/catalog/web/src/Draft/DraftConfirm.rules.ts": 2,
   "packages/catalog/web/src/Draft/DraftHolds.rules.ts": 29,
   "packages/catalog/web/src/Draft/DraftLines.rules.ts": 2,
