@@ -1,0 +1,43 @@
+/**
+ * The measurement boxes and unit choice for a dimensions cell.
+ *
+ * @packageDocumentation
+ */
+
+import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
+import { noProblems } from "@inventory/form/values/Problems.value"
+
+import { dimensionsDraft } from "./CellDrafts.rules.ts"
+import { CellFormActions } from "./CellFormActions.component.tsx"
+import { dimensionsForm } from "./Dimensions.form.ts"
+
+export type DimensionsFormProps = { readonly value: string; readonly onSave: (cell: string) => void }
+
+/** Length, width, height and their unit, saved as the cell's JSON once the three read; or no dimensions at all. */
+export function DimensionsForm(props: DimensionsFormProps) {
+  const form = dimensionsForm.useForm({
+    initial: dimensionsDraft(props.value),
+    problems: noProblems,
+    onDone: props.onSave
+  })
+  const save = dimensionsForm.useSave(form)
+  return (
+    <form className="flex flex-col gap-3" onSubmit={save}>
+      <div className="grid grid-cols-2 gap-3">
+        <form.AppField name="length">
+          {(field) => <field.TextField label="Length" inputMode="decimal" autoComplete="off" autoFocus touch />}
+        </form.AppField>
+        <form.AppField name="width">
+          {(field) => <field.TextField label="Width" inputMode="decimal" autoComplete="off" touch />}
+        </form.AppField>
+        <form.AppField name="height">
+          {(field) => <field.TextField label="Height" inputMode="decimal" autoComplete="off" touch />}
+        </form.AppField>
+        <form.AppField name="unit">
+          {(field) => <field.ChoiceField label="Unit" choices={Dimensions.fields.unit.literals} touch />}
+        </form.AppField>
+      </div>
+      <CellFormActions subject="dimensions" onSave={props.onSave} />
+    </form>
+  )
+}

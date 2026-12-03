@@ -123,7 +123,8 @@ vi.mock("sonner", () => ({
     dismiss: () => undefined
   })
 }))
-vi.mock("../../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => null }))
+const loadedReview = vi.hoisted(() => vi.fn(() => ({ ReviewStep: () => null })))
+vi.mock("../../src/Review/ReviewStep.screen.tsx", loadedReview)
 // What is asked of the server as the page goes, at the app's own edge to the browser's fetch: each method, answered.
 vi.mock("@inventory/client/Http.browser", () => ({
   request: (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -274,6 +275,8 @@ describe("an upload", () => {
     "sends each request with the page's registry, so the API's client names the member its page is for",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
+      yield* Effect.promise(() => vi.dynamicImportSettled())
+      expect(loadedReview).not.toHaveBeenCalled()
       t.begin()
       yield* settle
       t.chunk(0)
@@ -281,6 +284,8 @@ describe("an upload", () => {
       yield* settle
       expect(t.sent).toEqual(["begin", "chunk", "chunk"])
       expect(t.named).toEqual([true, true, true])
+      yield* Effect.promise(() => vi.dynamicImportSettled())
+      expect(loadedReview).toHaveBeenCalledOnce()
       t.says(ReadMessage.Crashed({ message: "Enough.", cause: [] }))
       yield* settle
     })

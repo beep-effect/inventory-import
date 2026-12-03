@@ -46,7 +46,7 @@ only pages that exist) and `ThemeToggle`. The shared screen pieces are in `packa
 `Code`. `TableAssistant` is the catalog's (`packages/catalog/web/src/Assistant/TableAssistant.component.tsx`). The pages to copy
 from: in `packages/catalog/web/src`, `ItemsPage.screen.tsx` (a list the server pages, with search and the assistant),
 `ItemEditor.screen.tsx` (an optimistic edit) and the import's four steps (`Upload/UploadStep.screen.tsx`,
-`Match/MatchStep.screen.tsx`, `ReviewStep.screen.tsx`, `ResultStep.screen.tsx`, put together by `Import/ImportPage.screen.tsx`);
+`Match/MatchStep.screen.tsx`, `Review/ReviewStep.screen.tsx`, `Result/ResultStep.screen.tsx`, put together by `Import/ImportPage.screen.tsx`);
 in `packages/access/web/src`, `People/PeoplePage.screen.tsx` (its table's cells in `People/PeopleTable.component.tsx`, its columns in `People/PeopleTable.atoms.ts`); in `src/web/pages`, `ActivityPage.screen.tsx`.
 `@inventory/review` (`packages/review`) holds the review grid and the one-decision-at-a-time queue for a phone: use it before
 writing anything similar.

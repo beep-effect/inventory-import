@@ -312,7 +312,7 @@ session, never from the address: another member, or the same person in another o
 - **The upload step** (`packages/catalog/web/src/Upload/UploadStep.screen.tsx`) keeps the chosen file until the server has it; after a reload
   or a closed tab it offers "Continue", which reads the same file again; once an import of that file exists it is not
   offered. A save that failed on the network keeps the file, so Continue is there.
-- **The review step** (`packages/catalog/web/src/ReviewStep.screen.tsx`) keeps the undo and redo history per import, used only while it
+- **The review step** (`packages/catalog/web/src/Review/ReviewBody.component.tsx`) keeps the undo and redo history per import, used only while it
   ends at the decisions the server holds (`toDraft` and `fromDraft` of the region). Confirm clears it.
 - A draft that no longer decodes (an older version) is dropped, never shown half. When the browser refuses to store (a
   private window), `progress.refused` turns true: say so once with `sayError({ _tag: "FileNotKept" })`.
