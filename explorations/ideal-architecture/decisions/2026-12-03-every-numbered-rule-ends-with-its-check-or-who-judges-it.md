@@ -3,6 +3,8 @@ type: Decision
 title: "every numbered rule of a standard ends with its check, or with who judges it"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Docs/RuleChecks.check.ts
 ---
 
 Raised by [goals/reference-grade](../../../goals/reference-grade/SPEC.md), step 10 (every rule names its check). He

@@ -27,7 +27,9 @@ export const jobCheckNames: Readonly<Record<ProfileJob, string>> = {
   slow: "Slow tests and the data grid",
   prove: "The model's proofs",
   verify: "The search of the model",
-  fold: "The model against the review region, and a sample of its mutants",
+  // Named "The model against the review region, and a sample of its mutants" while the sample shared its runner; the
+  // sample's own job asks this profile too. A replay over runs from before the split finds no fold job.
+  fold: "The model against the review region",
   reason: "The reasoner on the vocabulary",
   "two-reviewers": "Two reviewers on one draft",
   preview: "Preview",

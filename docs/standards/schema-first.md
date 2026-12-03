@@ -39,12 +39,14 @@ export class Supplier extends S.Opaque<Supplier, { readonly brand: unique symbol
 // S.resolveAnnotationsKey(Supplier.fields.name)?.description === "Name on the supplier's invoices"
 ```
 
-Check: `rg -n '^\s*\w+\??:\s.*\.annotate\(' <package>/src` finds none. `SCHEMA.md` documents key annotations for
+`rg -n '^\s*\w+\??:\s.*\.annotate\(' <package>/src` finds none. `SCHEMA.md` documents key annotations for
 struct keys and tuple elements ("Key Annotations", "Element Annotations", "Key-level Annotations"). For array, record
 and union members the call is accepted, but 4.1.4's JSON Schema output does not show it (tried: a described array
 element and union member produce bare `items` and `anyOf` entries), so there it is documentation for the reader of
 the code. Tried as well: a field described before `S.OptionFromOptionalKey` keeps its description in
 `S.toJsonSchemaDocument`, one described after it loses it.
+
+Judged: the reviewer (`.claude/agents/reviewer.md`)
 
 ## SF-2. A boundary decodes into Effect's own values
 
@@ -77,8 +79,10 @@ export const Received = S.Struct({
 })
 ```
 
-Check: no field holding a time, duration, byte size, amount or secret is `S.String`, `S.Int` or `S.Finite`
+No field holding a time, duration, byte size, amount or secret is `S.String`, `S.Int` or `S.Finite`
 (`rg -n '(At|[dD]ate|Bytes|Ms|Secret)\??:\s*S\.(String|Int|Finite)' <package>/src` finds none).
+
+Judged: the reviewer (`.claude/agents/reviewer.md`)
 
 ## SF-3. A value is normalised in its schema
 
@@ -95,7 +99,10 @@ export const Sku = S.String.pipe(
 // "  bolt-m8 " decodes to "BOLT-M8"
 ```
 
-Check: `rg -n '\.(trim|toLowerCase|toUpperCase)\(' <package>/src` finds nothing outside schema definitions.
+`rg -n '\.(trim|toLowerCase|toUpperCase)\(' <package>/src` finds nothing outside schema definitions; the defaults
+law refuses a new one outside a schema ([laws](../laws.md)).
+
+Check: `bun run beep laws defaults`
 
 ## SF-4. Absence is `Option`, decoded in the schema
 
@@ -106,12 +113,14 @@ admit an explicit `undefined`, which `exactOptionalPropertyTypes` and JSON never
 an encoded `undefined` is real. A struct of independent `S.optionalKey` fields standing for "one of these cases" is a
 tagged union instead (SF-6).
 
-Check: no decoded type has an optional property: `rg -n 'S\.optionalKey\(|S\.optional\(' <package>/src` finds only
+No decoded type has an optional property: `rg -n 'S\.optionalKey\(|S\.optional\(' <package>/src` finds only
 encoded-side keys wrapped by an `OptionFrom*` or a decoding default.
 
 A React component's own optional props stay `?:`, with defaults in destructuring. In `.tsx`, strict
 `=== undefined` and `!== undefined` comparisons on its props (including destructured names) may distinguish
 omission from explicit null. The defaults law still counts `??`, null comparisons and non-prop absence checks.
+
+Check: `bun run beep laws defaults`
 
 ## SF-5. Starting values and missing-input values live on the schema
 
@@ -144,7 +153,10 @@ export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
 // Line.make({}) has note None, tags [], active true; decoding {} gives active true
 ```
 
-Check: `rg -n ' \?\? |Defaults\b' <package>/src` finds nothing that a schema default could hold.
+`rg -n ' \?\? |Defaults\b' <package>/src` finds nothing that a schema default could hold; the defaults law refuses
+a new `??` ([laws](../laws.md)).
+
+Check: `bun run beep laws defaults`
 
 ## SF-10. An emptiness rule on data is a schema check, made where the data comes in
 
@@ -168,9 +180,11 @@ is not a rule on data: it stays code, written with the predicates of [idioms.md]
 schema that would make a decode refuse what a screen used to handle, or that changes a model's lock file, is mine to
 decide first.
 
-Check: no law can tell a rule on data from a branch on a result, so none holds this one. `bun run beep laws
+No law can tell a rule on data from a branch on a result, so none holds this one. `bun run beep laws
 empty-checks` (`empty-checks:check`) names every raw emptiness test, so each is read once against this rule; the
 places that moved into a schema are listed in `goals/idiom-rules/PLAN.md`.
+
+Judged: the reviewer (`.claude/agents/reviewer.md`)
 
 ## SF-6. Every finite set of cases is a tagged union
 
@@ -211,11 +225,13 @@ export const describeChoice = DelimiterChoice.match({
 })
 ```
 
-Check: `bun run unions:check` (`bun run beep laws unions`; goals/schema-and-unions, step 3) refuses, outside its
+`unions:check` (goals/schema-and-unions, step 3) refuses, outside its
 ledger, a `switch` (one on a `_tag` is `tags:check`'s), a discriminator (`kind`, `type`, `status`, `state`, `mode`,
 `variant`, `step` or `outcome`) compared by hand with a word some schema declares, and an `S.Union` with a struct or
 class member that no `S.toTaggedUnion` closes. A review finds no struct with two or more optional fields that are never
 present together; no parser can.
+
+Check: `bun run beep laws unions`
 
 ## SF-7. A schema generates only valid values
 
@@ -270,9 +286,11 @@ above, or a message we wrote
 ([exact refusal words only where ours](../../explorations/effect-test-services/decisions/2026-11-29-exact-refusal-words-only-where-ours.md)).
 Elsewhere a refusal is checked as a failure, named per input; Effect's own wording is never asserted.
 
-Check: each new schema file has a `*.property.test.ts` with that property, and `Arbitrary.schema` does not throw. A
+Each new schema file has a `*.property.test.ts` with that property, and `Arbitrary.schema` does not throw. A
 new codec test imports `effect/testing/TestSchema`, uses none of its promise forms (`promises:check` for an awaited or
 `async` one, review for one returned straight from `it()`), and asserts no refusal's words that Effect wrote.
+
+Judged: the reviewer (`.claude/agents/reviewer.md`)
 
 ## SF-8. Behaviour sits with the data it reads
 
@@ -281,8 +299,10 @@ file, as statics on its class or exports beside it, derived from the schema wher
 `S.toEquivalence`, `.match`). No module-level wall of `decodeX`/`isX`/`toX` helpers; large algorithms go in their own
 module and take the schema's types.
 
-Check: a business module's first lines read as intent; `rg -n 'const (is|decode)\w+ = S\.(is|decodeUnknown)'` finds no
+A business module's first lines read as intent; `rg -n 'const (is|decode)\w+ = S\.(is|decodeUnknown)'` finds no
 helper wall.
+
+Judged: the reviewer (`.claude/agents/reviewer.md`) and the trait `behaviour-sits-on-its-schema`
 
 ## SF-9. Which schema form, and its types under its own name
 
@@ -362,13 +382,15 @@ Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
   (goals/merge-conflicts, step 3). The task is each package's own, so a change elsewhere leaves the package's tasks
   replayable (goals/ci-cache, step 7); `bun run beep laws encoded --write` writes every package's by hand.
 
-Check: `rg -n 'S\.Opaque<\w+>\(\)|S\.Class<\w+>\(' <package>/src` finds none without the brand.
-`bun run beep laws opaque-structs` (`opaque-structs:check`) refuses a named struct schema.
-`bun run beep laws schema-types` (`schema-types:check`) refuses an exported schema without its `export type` line or a
+`rg -n 'S\.Opaque<\w+>\(\)|S\.Class<\w+>\(' <package>/src` finds none without the brand.
+`opaque-structs:check` refuses a named struct schema.
+`schema-types:check` refuses an exported schema without its `export type` line or a
 written-out `Encoded`, an exported `S.Opaque`, `S.Class`, `S.TaggedClass` or `S.TaggedError` class without its
 `Encoded` interface, and every `typeof X.Type` or `typeof X.Encoded` but those two places. A written-out `Encoded`
 that drifts fails its package's type-check (`bun run check`), on the drift test written before it. A library's own blocks
 (`Domain.Command`, `Model.Class`) are not read. Each listed law's ledger only falls (`docs/laws.md`).
+
+Check: `bun run beep laws opaque-structs`, `bun run beep laws schema-types`
 
 ## SF-11. A typed value is decoded or proved
 
@@ -406,8 +428,10 @@ on to a later check now meets its refusal where it is built. Each such place is 
 before, ahead of the change, in [reference-grade's plan](../../goals/reference-grade/PLAN.md); one that would change
 what a person sees is mine to decide first.
 
-Check: `bun run unchecked:check` (`bun run beep laws unchecked`), part of `bun run check`, reads every property named
+`unchecked:check`, part of `bun run check`, reads every property named
 `disableChecks` in every code file under `apps/` and `packages/` that is not a test, and refuses each one outside a
 schema's decode or a `make` of `S.toEncoded(X)`, from the syntax tree. A test is not read: it builds a refused value on purpose. Its ledger
 (`ledgers/unchecked.json`, in each package) holds the 214 places of 2026-12-01, and only falls. What it does not see
 is in the header of `Laws/internal/uncheckedCode.ts`.
+
+Check: `bun run beep laws unchecked`
