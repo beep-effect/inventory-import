@@ -10,10 +10,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { aboutClass, aboutProperty } from "@inventory/kernel/TermsPointer"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { $AccessContractId } from "../../internal/identity.ts"
-
-// The identifier keeps the subject it had in SessionState.read.ts: the annotation reads "Session/SessionState".
-const $I = $AccessContractId.create("Session/SessionState")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * An organization the signed-in person belongs to, for the switch in the account menu.
@@ -34,9 +31,9 @@ export class OrganizationChoice extends S.Opaque<OrganizationChoice, { readonly 
       })
     )
   }).pipe(
-    $I.annoteSchema("OrganizationChoice", {
-      description: "One of the person's organizations.",
-      ...aboutClass("inv:Tenant")
+    $I.annotate("OrganizationChoice", {
+      ...aboutClass("inv:Tenant"),
+      description: "One of the person's organizations."
     })
   )
 ) {}
