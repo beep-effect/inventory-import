@@ -14,7 +14,13 @@ deployed for this note.
 
 - **Cloudflare Access is on** for the previews' account since 2026-11-29 (`goals/infra/PLAN.md`, "Not on the list").
   A pull request's "Deploy" run has passed since; six passed between 09:43 and 09:47 UTC today.
-- **Staging deploys from `main`.** The "Deploy" runs 47070837098 and 47074165529 passed on `main` today.
+- **Staging is on yesterday's code.** Corrected the same day: this note first said staging had deployed from `main`
+  today. It had not. Its last real deploy was 2026-12-02 09:36 UTC, commit e5202eb9 (run 46852768006). Each "Deploy"
+  run on `main` since then passed with its step "Deploy staging" skipped ("Not deploying …: main is at … now"),
+  because `main` had moved on before that commit's CI finished. So staging has none of 2026-12-03's work, the
+  `ItemRows` rekey (#723) included, and gets it only when a commit's CI finishes while it is still `main`'s head.
+  Staging answers at `https://inventory-website-staging-udqx6w33wfxvivtb.elpresidank.workers.dev`, for anyone, with
+  sign-in as the lock; the previews' shared test password signs the seeded accounts in there (checked 2026-12-03).
 - **Production** answers at `https://inventory.beep-effect.com`, still release v0.7.0 of 2026-11-25. It has none of
   this goal's work: the model's Worker and the Durable Objects arrive with the next release.
 
@@ -22,7 +28,7 @@ deployed for this note.
 
 Each step below is Benjamin's, or is done by an agent only after his yes for that one step.
 
-1. **Measure on staging.** The brief asks for the group act and one confirm measured on a deployed stage before the
+1. **Measure on staging**, first as it is (the old key, a baseline) and again once it has deployed a commit with #723. The brief asks for the group act and one confirm measured on a deployed stage before the
    Review step moves. Sign in on staging with a test account, load `items_messy.csv`, accept one fix for a group of
    rows and note the time to the saved state, then confirm the 155 items and note the time from the press to the
    Result step. Do it once on a stage with no items (cold) and once again (warm).
