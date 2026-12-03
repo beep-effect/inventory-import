@@ -33,7 +33,7 @@ import { collector } from "./Telemetry.layer.ts"
 const settings = ConfigProvider.layer(ConfigProvider.fromUnknown(env))
 
 // Where the app's models run (Models.ts): in the model's Worker over the service binding the stack declares, under
-// `bun run dev`, `bun run dev:alchemy` and deployed; in this Worker's memory under plain Vite
+// `bun run dev`, `bun run beep infra dev` and deployed; in this Worker's memory under plain Vite
 // (`bun run --cwd apps/inventory dev`), where Vite runs this Worker alone and wrangler.jsonc declares no binding. A production build with no binding is a fault of the stack: nothing is served.
 // In memory, `settled` is the platform's background work a request started (`inMemoryHost`), handed to `waitUntil`
 // after each answer so the request lives until it is done; elsewhere it is done at once.

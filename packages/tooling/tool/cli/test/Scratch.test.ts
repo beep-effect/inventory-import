@@ -171,8 +171,8 @@ describe("scratch", () => {
       )
       expect(result.lines).toEqual([
         "out: scratch:new  stock-count, from the service template: 3 files in scratchpad/experiments/stock-count",
-        "out:   bun run scratch:test stock-count    its test, which passes as written",
-        "out:   bun run scratch:check    the type-checker and the Effect diagnostics, over every experiment",
+        "out:   bun run beep scratch test stock-count    its test, which passes as written",
+        "out:   bun run beep scratch check    the type-checker and the Effect diagnostics, over every experiment",
         "out:   scratchpad/experiments/stock-count/NOTE.md    say what it is trying to find out"
       ])
       expect(
@@ -270,7 +270,7 @@ describe("scratch", () => {
       expect(result.before.failed).toBe(true)
       expect(A.filter(printed(result.before), Str.includes("scratchpad/"))).toEqual([
         `err:   scratchpad/tsconfig.json: ${differs}`,
-        "err:   scratchpad/vitest.config.ts: is missing: `bun run scratch:new` writes it",
+        "err:   scratchpad/vitest.config.ts: is missing: `bun run beep scratch new` writes it",
         `err:   scratchpad/vite.config.ts: ${differs}`
       ])
       // The missing file is written; one that differs is a person's to settle, and stays.
@@ -321,12 +321,12 @@ describe("scratch", () => {
       expect(listed).toEqual([
         "out: scratch:list  5 experiments are open",
         "out:   open  big (probe), since 2026-11-22: 0 days, 202 files",
-        "out:   look  big holds 202 files (more than 200): graduate it (`bun run scratch:graduate`) or drop it (`bun run scratch:drop`)",
+        "out:   look  big holds 202 files (more than 200): graduate it (`bun run beep scratch graduate`) or drop it (`bun run beep scratch drop`)",
         "out:   open  edge (probe), since 2026-10-23: 30 days, 1 file",
         "out:   open  fresh (probe), since 2026-11-20: 2 days, 2 files",
         "out:   open  old (screen), since 2026-10-22: 31 days, 1 file",
-        "out:   look  old is 31 days old (more than 30): graduate it (`bun run scratch:graduate`) or drop it (`bun run scratch:drop`)",
-        "out:   look  unnamed has no NOTE.md that says what it is (`bun run scratch:check` says what is missing): graduate it (`bun run scratch:graduate`) or drop it (`bun run scratch:drop`)",
+        "out:   look  old is 31 days old (more than 30): graduate it (`bun run beep scratch graduate`) or drop it (`bun run beep scratch drop`)",
+        "out:   look  unnamed has no NOTE.md that says what it is (`bun run beep scratch check` says what is missing): graduate it (`bun run beep scratch graduate`) or drop it (`bun run beep scratch drop`)",
         "out:   2026-11-01 xlsx-dates: graduated to packages/foundation/modeling/xlsx/src/Dates.ts. Serial 60 is not a day.",
         "out:   2026-11-03 drag-rows: dropped. The table library already reorders."
       ])

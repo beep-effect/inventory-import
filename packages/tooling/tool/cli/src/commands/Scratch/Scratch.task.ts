@@ -557,7 +557,9 @@ export const scratchSentence: (finding: ScratchFinding) => Line = ScratchFinding
       `  open  ${slug} (${template}), since ${started}: ${plural(days, "day", "days")}, ${plural(files, "file", "files")}`
     ),
   Warned: ({ name: slug, why }) =>
-    out(`  look  ${slug} ${why}: graduate it (\`bun run scratch:graduate\`) or drop it (\`bun run scratch:drop\`)`),
+    out(
+      `  look  ${slug} ${why}: graduate it (\`bun run beep scratch graduate\`) or drop it (\`bun run beep scratch drop\`)`
+    ),
   Learned: ({ ended }) => out(`  ${Str.slice(2)(logLine(ended))}`),
   Kept: ({ experiments, dependencies }) =>
     out(
@@ -573,7 +575,7 @@ export const scratchSentence: (finding: ScratchFinding) => Line = ScratchFinding
   TestsFailed: ({ name: which, output }) => err(`scratch:test FAIL  ${which}\n${output}`),
   NoTests: ({ name: which, folder, output }) =>
     err(
-      `scratch:test FAIL  ${which}\n${output}\n${folder} has no test file: an experiment starts with one (\`bun run scratch:new\`)`
+      `scratch:test FAIL  ${which}\n${output}\n${folder} has no test file: an experiment starts with one (\`bun run beep scratch new\`)`
     ),
   TypeErrors: ({ output }) =>
     err(`scratch:check FAIL  the type-checker, with the Effect diagnostics, over the experiments:\n${output}`),
@@ -903,11 +905,11 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
     { concurrency: 1, discard: true }
   )
   const next: ReadonlyArray<string> = A.flatten([
-    [`bun run scratch:test ${slug}    its test, which passes as written`],
+    [`bun run beep scratch test ${slug}    its test, which passes as written`],
     servesPage(options.template)
-      ? [`bun run scratch:serve experiments/${slug}    its page, on http://localhost:5273`]
+      ? [`bun run beep scratch serve experiments/${slug}    its page, on http://localhost:5273`]
       : [],
-    ["bun run scratch:check    the type-checker and the Effect diagnostics, over every experiment"],
+    ["bun run beep scratch check    the type-checker and the Effect diagnostics, over every experiment"],
     [`${where}/NOTE.md    say what it is trying to find out`]
   ])
   return A.prepend<ScratchFinding, ScratchFinding>(
@@ -941,7 +943,7 @@ export const scratchList = Effect.fn("Scratch.scratchList")(function* (): Effect
       onNone: () => [
         ScratchFinding.cases.Warned.make({
           name: experiment.slug,
-          why: "has no NOTE.md that says what it is (`bun run scratch:check` says what is missing)"
+          why: "has no NOTE.md that says what it is (`bun run beep scratch check` says what is missing)"
         })
       ],
       onSome: (note) => {
@@ -1192,7 +1194,7 @@ export const scratchCheck: {
                 `${scratchpad}/${file.name}`,
                 there
                   ? "differs from what the CLI writes (packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts): change both together"
-                  : "is missing: `bun run scratch:new` writes it"
+                  : "is missing: `bun run beep scratch new` writes it"
               )
             ]
       }),

@@ -207,7 +207,7 @@ describe("version-sync", () => {
       )
       const problem = [
         "err: version-sync FAIL  1 problem needs a person, and no command repairs it",
-        "err:   package.json: `effect` is asked for at more than one version (4.1.4 in packages/a/package.json; 4.1.5 in packages/b/package.json): nothing can follow it until they agree. `bun run deps:lint` names them"
+        "err:   package.json: `effect` is asked for at more than one version (4.1.4 in packages/a/package.json; 4.1.5 in packages/b/package.json): nothing can follow it until they agree. `bun run beep deps lint` names them"
       ]
       expect(result.before).toEqual(problem)
       expect(result.written).toEqual(problem)

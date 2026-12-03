@@ -112,7 +112,7 @@ export const differenceSentence: {
 } = dual(
   2,
   (path: string, difference: Difference): string =>
-    `packages/ontology/${path} differs from what the projector writes at line ${difference.line}: committed \`${difference.committed}\`, projected \`${difference.projected}\`. Run \`bun run ontology:write\` and commit the files.`
+    `packages/ontology/${path} differs from what the projector writes at line ${difference.line}: committed \`${difference.committed}\`, projected \`${difference.projected}\`. Run \`bun run beep ontology write\` and commit the files.`
 )
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -233,7 +233,7 @@ describe("gate 1, byte-compare", () => {
       const line = A.findFirstIndex(Str.split("\n")(committedOwl), Str.includes('"Member"@en'))
       expect(O.map(difference, (found) => found.line)).toStrictEqual(O.map(line, (index) => index + 1))
       const sentence = O.map(difference, (found) => differenceSentence(owl.path, found))
-      expect(O.exists(sentence, Str.includes("bun run ontology:write"))).toBe(true)
+      expect(O.exists(sentence, Str.includes("bun run beep ontology write"))).toBe(true)
       expect(O.exists(sentence, Str.includes('"Members"@en'))).toBe(true)
     })
   )

@@ -1,5 +1,5 @@
 /**
- * The stack test (goals/alchemy-uptake, step 4): the app's own stack, as `bun run dev:alchemy` declares it, deployed
+ * The stack test (goals/alchemy-uptake, step 4): the app's own stack, as `bun run beep infra dev` declares it, deployed
  * on Alchemy's local providers by its test harness, then used over HTTP as a person would: a test account signs in
  * with its cookie, imports items_clean.csv through the same upload and confirm the screen sends, and reads its 25
  * items back. The one thing not to break: the sign-in secret the stack mints is in no file the run writes. The state

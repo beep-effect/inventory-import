@@ -771,7 +771,7 @@ export const allowed =
 
 /**
  * The one exception to "nothing depends on infra" (Benjamin, 2026-11-26; goals/alchemy-uptake, step 4): the app's
- * stack test deploys the stack of `bun run dev:alchemy` on Alchemy's local providers, and drives it with the app's
+ * stack test deploys the stack of `bun run beep infra dev` on Alchemy's local providers, and drives it with the app's
  * own API client and upload helpers. So an app may declare an infra package in its devDependencies, never in its
  * dependencies, and a file under the app's `test` folder may import that package's `InventoryDev` entry and no other.
  * Its `src` still may not: nothing that is deployed imports what deploys it.

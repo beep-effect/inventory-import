@@ -79,7 +79,7 @@ export const alchemyRepinCommand = Command.make("repin", { commit, noFullCheck }
 ).pipe(
   Command.withShortDescription("Move the Alchemy packages kept as files to another commit of the library's main"),
   Command.withDescription(
-    "Move the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`: the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. The root runs it as `bun run alchemy:repin -- <commit>`; `bun run alchemy:check` (`beep vendor alchemy check [--install]`) checks the pin as it stands."
+    "Move the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`: the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. The root runs it as `bun run beep vendor alchemy repin <commit>`; `bun run beep vendor alchemy check` (`beep vendor alchemy check [--install]`) checks the pin as it stands."
   ),
   example({
     words: "main",

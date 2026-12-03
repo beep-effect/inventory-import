@@ -45,7 +45,7 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
     text: lines([
       "{",
       "  // One project for every experiment: the repository's profile with nothing turned off, so the type-checker and the",
-      "  // Effect diagnostics say of an experiment what they would say of a package. Nothing but `bun run scratch:check`",
+      "  // Effect diagnostics say of an experiment what they would say of a package. Nothing but `bun run beep scratch check`",
       "  // reads it. An experiment may draw a screen, so the browser's types and JSX are on. The scratchpad's own configuration",
       "  // files are in it too: the experiments' isolation (their port, their cache) rests on them.",
       '  "extends": "../tsconfig.base.json",',
@@ -88,7 +88,7 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
       'import react from "@vitejs/plugin-react"',
       'import { defineConfig } from "vite"',
       "",
-      "// Serves one experiment's page: `bun run scratch:serve experiments/<name>`. Its cache is that experiment's own, in its",
+      "// Serves one experiment's page: `bun run beep scratch serve experiments/<name>`. Its cache is that experiment's own, in its",
       "// ignored `.state` folder (a relative `cacheDir` is read from the folder served). Its port is the first free one from",
       "// 5273 upward, so two experiments can be served at once, and never the app's 5173. The app's build never reads this",
       "// file or an experiment.",

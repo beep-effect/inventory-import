@@ -399,7 +399,7 @@ jobs:
   # sign-in, or anything they depend on (Benjamin, 2026-11-29: "On relevant pull requests"); `check profile` says which,
   # from its table of jobs, and names the first file that decided it. A push is never asked, so it always runs there.
   # `--expect chosen` holds the review on the model ("Row 14 stays whole", and Dana's screen saying so once the undo has
-  # landed), played on the local two-Worker stack (`bun run dev:alchemy`).
+  # landed), played on the local two-Worker stack (`bun run beep infra dev`).
   two-reviewers:
     name: Two reviewers on one draft
     runs-on: ubuntu-latest

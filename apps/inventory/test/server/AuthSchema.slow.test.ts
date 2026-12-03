@@ -16,7 +16,7 @@ import { TestDatabase } from "./support/app.ts"
 // The migrations give Better Auth every table and column its configuration needs. Adding a plugin (or a field) to
 // the sign-in options (@inventory/access-host) without a migration fails here, and so does a new Better Auth that
 // wants a table or a column the migrations do not make: `better-auth` is held (`.syncpackrc.json`) and moved by hand,
-// and this is what says a move needs a migration. `bun run auth:schema` prints the SQL to add. On D1 itself, with the
+// and this is what says a move needs a migration. `bun run beep app auth schema` prints the SQL to add. On D1 itself, with the
 // migrations applied, a dummy secret and no network.
 
 layer(TestDatabase, { timeout: "60 seconds" })("the Better Auth schema", (it) => {

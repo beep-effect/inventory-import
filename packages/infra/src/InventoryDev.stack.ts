@@ -1,5 +1,5 @@
 /**
- * The app's own stack on this machine's local providers, empty on every start (`bun run dev:alchemy`, first the trial
+ * The app's own stack on this machine's local providers, empty on every start (`bun run beep infra dev`, first the trial
  * of goals/alchemy-uptake step 5): for the personal stage `dev_<user>`, the model's Worker and its Durable Objects with
  * it. The two-reviewers journey starts it, for an empty database each run. `bun run dev` starts the same stack keeping
  * its data (`InventoryLocal.stack.ts`).
@@ -31,7 +31,7 @@ import { refusalsAsConfig } from "./internal/deployment.ts"
 export const localStackState = Alchemy.inMemoryState()
 
 /**
- * The app on this machine: `bun run dev:alchemy` from the repository root.
+ * The app on this machine: `bun run beep infra dev` from the repository root.
  *
  * @category stacks
  */

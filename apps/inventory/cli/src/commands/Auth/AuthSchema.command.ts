@@ -2,8 +2,8 @@
  * `auth schema`: finds the tables and columns Better Auth still needs after the existing D1 migrations. The one thing
  * a reader must not break: use the same auth options as the Worker when generating the SQL.
  *
- * `bun run auth:schema` prints the SQL for the next migration, or "nothing missing".
- * `bun run auth:schema -- --check` exits 1 when anything is missing. AuthSchema.slow.test.ts checks the same on D1 in
+ * `bun run beep app auth schema` prints the SQL for the next migration, or "nothing missing".
+ * `bun run beep app auth schema --check` exits 1 when anything is missing. AuthSchema.slow.test.ts checks the same on D1 in
  * `bun run check:full`.
  *
  * Better Auth's own CLI cannot reach D1 (D1 lives in workerd), so this command does what its `generate` command does,

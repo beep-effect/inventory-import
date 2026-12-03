@@ -104,7 +104,7 @@ export const GivenLocalSettings = Context.Reference<R.ReadonlyRecord<string, Red
  * Whether a personal stage keeps its data across restarts (`bun run dev`, `InventoryLocal.stack.ts`): then its two
  * Workers get fixed names, one pair a checkout (`LinkedWorktree`), so the next start finds the Durable Objects' records
  * on disk where the last one left them.
- * False, and every start is a new, empty app (`bun run dev:alchemy`, which the two-reviewers journey starts). A
+ * False, and every start is a new, empty app (`bun run beep infra dev`, which the two-reviewers journey starts). A
  * deployed stage never reads it.
  *
  * @category references

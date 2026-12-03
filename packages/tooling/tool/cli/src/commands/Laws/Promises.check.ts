@@ -79,7 +79,7 @@ const $I = $RepoCliId.create("commands/Laws/Promises.rules")
 /**
  * What is not read, each from the root, a folder with its closing slash: the agent skills, copied as published and run
  * by nothing; the scratchpad, where this law applies when an experiment graduates into a package; and the Alchemy
- * packages kept as files, held byte for byte to their source by `bun run alchemy:check` (`vendor/`).
+ * packages kept as files, held byte for byte to their source by `bun run beep vendor alchemy check` (`vendor/`).
  */
 export const promisesLeftOut: ReadonlyArray<string> = [".agents/", `${scratchpadFolder}/`, "vendor/"]
 
