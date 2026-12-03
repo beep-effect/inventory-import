@@ -20,10 +20,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { ReadMessage } from "@inventory/catalog-web/Reading/Reader.rules"
 import { UploadEnd, startUpload } from "@inventory/catalog-web/Upload"
 import { settle } from "@inventory/client/TestWorld"
 
-import { ReadMessage } from "../src/internal/protocol.ts"
 import { importId, registryOnTestClock, registryStart, viewAt } from "./support/catalog.ts"
 import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 

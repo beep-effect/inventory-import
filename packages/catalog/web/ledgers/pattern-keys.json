@@ -24,8 +24,5 @@
   "packages/catalog/web/src/internal/format.tsx": 1,
   "packages/catalog/web/src/internal/itemText.ts": 1,
   "packages/catalog/web/src/internal/route.ts": 1,
-  "packages/catalog/web/src/internal/spreadsheet/csv.ts": 1,
-  "packages/catalog/web/src/internal/spreadsheet/index.ts": 1,
-  "packages/catalog/web/src/internal/spreadsheet/xlsx.ts": 1,
   "packages/catalog/web/src/internal/view.ts": 1
 }

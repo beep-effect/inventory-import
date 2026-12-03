@@ -17,13 +17,13 @@ import { vi } from "vitest"
 
 import type { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { itemsPage } from "@inventory/catalog-web/Items.atoms"
 import { itemsTableConfig } from "@inventory/catalog-web/ItemsPage"
 import { libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
 import { location } from "@inventory/ui/Route.atoms"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
 import { dataTableAtoms, dataTableStore } from "@inventory/ui/hooks/use-data-table"
 
-import { itemsPage } from "../src/Items.atoms.ts"
 import { registryOnTestClock, registryStart } from "./support/catalog.ts"
 
 // The browser's address and history, as the app's navigation uses them.

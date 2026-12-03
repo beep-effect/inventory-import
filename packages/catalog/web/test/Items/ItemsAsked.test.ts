@@ -12,8 +12,7 @@ import * as Str from "effect/String"
 
 import { maxFilterText } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
-
-import { filterTooLongSentence, searchTooLongSentence } from "../../src/Items/ItemsAsked.rules.ts"
+import { filterTooLongSentence, searchTooLongSentence } from "@inventory/catalog-web/Items/ItemsAsked.rules"
 
 describe("a question the Items page does not ask", () => {
   it("is a search past the box's limit, said with its length", () => {

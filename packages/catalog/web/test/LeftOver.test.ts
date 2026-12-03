@@ -8,8 +8,8 @@ import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { Named } from "@inventory/catalog-web/Draft.state"
 
-import { Named } from "../src/Draft.state.ts"
 import { decisionWords, leftOverLines } from "../src/internal/leftOver.ts"
 
 describe("the rows left over", () => {

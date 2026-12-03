@@ -33,7 +33,15 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { catalogRuntime, fork } from "@inventory/catalog-web/Catalog"
+import { DraftEvent } from "@inventory/catalog-web/Draft.state"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import {
+  draftEvents,
+  draftOf,
+  followDraft,
+  reviewLocal,
+  shownDecisions
+} from "@inventory/catalog-web/ReviewDraft.atoms"
 import { memberKey, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
 import { answersAfter, libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -41,8 +49,6 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { MemberKey } from "@inventory/kernel/Member"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import { DraftEvent } from "../src/Draft.state.ts"
-import { draftEvents, draftOf, followDraft, reviewLocal, shownDecisions } from "../src/ReviewDraft.atoms.ts"
 import { openedOf } from "../src/internal/result.ts"
 import type { SaveAnswer } from "./support/catalog.ts"
 import { importNo, registryFor, registryOnTestClock, registryStart, viewAt } from "./support/catalog.ts"

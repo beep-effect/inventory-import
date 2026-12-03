@@ -20,9 +20,17 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import type {
+  Draft,
+  MadeOn,
+  Picture,
+  RowChanges,
+  Several,
+  TakenBackAt,
+  Waiting
+} from "@inventory/catalog-web/Draft.state"
+import { DraftEvent, emptyDraft, sameDecision } from "@inventory/catalog-web/Draft.state"
 
-import type { Draft, MadeOn, Picture, RowChanges, Several, TakenBackAt, Waiting } from "../../src/Draft.state.ts"
-import { DraftEvent, emptyDraft, sameDecision } from "../../src/Draft.state.ts"
 import { shown } from "../../src/internal/draftHolds.ts"
 
 export type Value = O.Option<SavedDecisions[string]>

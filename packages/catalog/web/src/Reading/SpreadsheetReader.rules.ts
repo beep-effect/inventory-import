@@ -28,7 +28,8 @@ import type { FileMoved } from "@inventory/client/File.browser"
 import { fileBytes } from "@inventory/client/File.browser"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import type { ReaderProgress } from "../protocol.ts"
+import { pieceChars } from "./Csv.data.ts"
+import type { ReaderProgress } from "./values/ReaderProgress.value.ts"
 
 /**
  * How far a read has got: rows of the file read so far, and how many it has (`exact` once counted; an estimate from
@@ -269,7 +270,7 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
   const first = sniff(fileName, bytes)
   // An archive is looked inside by the workbook reader, which is fetched only now: a CSV never downloads it.
   const sniffed = Sniffed.guards.Archive(first)
-    ? archiveKind(bytes, fileName, (yield* loadChunk(() => import("./xlsx.ts"))).containerOf(bytes))
+    ? archiveKind(bytes, fileName, (yield* loadChunk(() => import("./Xlsx.rules.ts"))).containerOf(bytes))
     : first
   const format = yield* formatOf(sniffed, fileName)
   const limit = maxFileBytes[format]
@@ -305,7 +306,7 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
       ]
   const { onProgress } = input
   if (FileKind.is.csv(format)) {
-    const { readCsv, pieceChars } = yield* loadChunk(() => import("./csv.ts"))
+    const { readCsv } = yield* loadChunk(() => import("./Csv.rules.ts"))
     const table = yield* readCsv({ fileName, bytes, notes, onProgress, pieceChars })
     // A .txt is read as CSV only when it holds a table: short column names over rows of as many cells. Notes or a
     // letter saved as text (its commas make ragged "rows") are said to be what they are, instead of a Match screen
@@ -319,6 +320,6 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
   }
   // Opening a workbook is one step with nothing to count until it is done.
   onProgress({ rowsRead: 0, rowsAbout: null, exact: false })
-  const { readXlsx } = yield* loadChunk(() => import("./xlsx.ts"))
+  const { readXlsx } = yield* loadChunk(() => import("./Xlsx.rules.ts"))
   return yield* readXlsx({ fileName, bytes, notes, sheet: input.sheet, onProgress })
 })

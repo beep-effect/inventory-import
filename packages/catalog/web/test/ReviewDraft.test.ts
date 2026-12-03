@@ -39,15 +39,9 @@ import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/S
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import type { RowChanges } from "@inventory/catalog-web/Draft.state"
+import { DraftEvent, settled } from "@inventory/catalog-web/Draft.state"
 import { giveView, importTable, importView, importViewShown } from "@inventory/catalog-web/Imports"
-import { settle, testTime } from "@inventory/client/TestWorld"
-import { act } from "@inventory/review/Draft/Act.rules"
-import { saved } from "@inventory/review/Draft/DraftStart.rules"
-import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
-import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
-
-import type { RowChanges } from "../src/Draft.state.ts"
-import { DraftEvent, settled } from "../src/Draft.state.ts"
 import {
   draftEvents,
   draftOf,
@@ -59,7 +53,13 @@ import {
   reviewStateAt,
   shownDecisions,
   whileCurrent
-} from "../src/ReviewDraft.atoms.ts"
+} from "@inventory/catalog-web/ReviewDraft.atoms"
+import { settle, testTime } from "@inventory/client/TestWorld"
+import { act } from "@inventory/review/Draft/Act.rules"
+import { saved } from "@inventory/review/Draft/DraftStart.rules"
+import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+
 import type { SaveAnswer } from "./support/catalog.ts"
 import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 

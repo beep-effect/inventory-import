@@ -188,14 +188,14 @@ A route beside the HttpApi (a frame document, a stream):
 The reader exists; do not write another. A file the person chooses is read by setting the `startUpload` atom to it
 (`@inventory/catalog-web/Upload`, [the kit](kit.md) "Steps and upload"): a module worker runs the reader, so the page never freezes, and
 the screen shows its progress and Cancel. Inside the worker and in tests, `readSpreadsheet({ file, sheet?,
-onProgress? })` from `@inventory/catalog-web/Spreadsheet` returns an `Effect<SpreadsheetTable, FileProblem>` (shapes in
+onProgress? })` from `@inventory/catalog-web/Reading/Spreadsheet.rules` returns an `Effect<SpreadsheetTable, FileProblem>` (shapes in
 `packages/catalog/domain/src/Reading/Spreadsheet.rules.ts` and `packages/catalog/contract/src/Staging/values/FileProblem.value.ts`): `columns` (header as found, a
 unique `label`, the file's column `letter`), `rows` (each with `rowNumber` as Excel shows it, and one `Cell` per column:
 `type` text, number, date, boolean, empty or error, and `text` with nothing coerced), `headerRowNumber`, `format`
 (CSV delimiter and encoding, or every sheet and which one was chosen and why) and `notes`: what was skipped or needs a
 look, as sentences to show. A file that cannot be read is a `FileProblem`, data and not an error: its `kind`, `problem`
 (what is wrong, naming the file) and `todo` (what to do), shown as they are under `fileProblemTitles[kind]`. Cases
-and tests: `packages/catalog/web/test/readSpreadsheet.test.ts`.
+and tests: `packages/catalog/web/test/Reading/readSpreadsheet.test.ts`.
 
 ```tsx
 const state = useAtomValue(uploadState)   // Idle -> Reading -> Saving -> Preparing, or Cancelling, Refused, Failed
@@ -224,7 +224,7 @@ start({ file, onEnd })                    // returns at once; `onEnd` hears how 
   press as a chunk of its own (about 45 KB, 19 KB compressed); never import `heldCsv` or `NotImported.rules` from a
   module the page loads.
 - **Progress.** A CSV is parsed in pieces of 256 KiB (`Csv.parseBytesInPiecesResult`), giving the same rows, Notes and
-  delimiter as parsing it at once (`packages/catalog/web/test/csvDifferential.test.ts`, every piece size from 5 characters), with a row
+  delimiter as parsing it at once (`packages/catalog/web/test/Reading/csvDifferential.test.ts`, every piece size from 5 characters), with a row
   estimate from how much text is read; a workbook says "Opening the file" while every sheet is counted, then reads the
   chosen sheet against that exact count.
 - **Limits.** CSV 10 MB, .xlsx 3 MB and 64 MB unpacked (a 7-column export of 36,000 rows is 3.0 MB and reads in

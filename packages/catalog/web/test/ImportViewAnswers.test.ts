@@ -33,9 +33,9 @@ import {
   suggestFixes,
   takeBackImport
 } from "@inventory/catalog-web/Imports"
+import { itemsPage } from "@inventory/catalog-web/Items.atoms"
 import { settle } from "@inventory/client/TestWorld"
 
-import { itemsPage } from "../src/Items.atoms.ts"
 import type { SuggestAnswer } from "./support/catalog.ts"
 import { importId, registryOnTestClock, registryStart, viewAt } from "./support/catalog.ts"
 

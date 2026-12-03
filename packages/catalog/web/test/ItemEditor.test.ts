@@ -39,14 +39,6 @@ import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { itemEditForm } from "@inventory/catalog-web/ItemEdit"
-import { answersAfter, libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
-import { noProblems } from "@inventory/form/values/Problems.value"
-import { Forbidden } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
-import { Member } from "@inventory/kernel/Member"
-import { DisplayName } from "@inventory/kernel/Text"
-
 import {
   EditorState,
   ItemSave,
@@ -55,8 +47,16 @@ import {
   openEditor,
   saveEditor,
   saveOut
-} from "../src/ItemEditor.atoms.ts"
-import { itemsPage } from "../src/Items.atoms.ts"
+} from "@inventory/catalog-web/ItemEditor.atoms"
+import { itemsPage } from "@inventory/catalog-web/Items.atoms"
+import { answersAfter, libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
+import { noProblems } from "@inventory/form/values/Problems.value"
+import { Forbidden } from "@inventory/kernel/AccessError"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
+import { Member } from "@inventory/kernel/Member"
+import { DisplayName } from "@inventory/kernel/Text"
+
 import { emptyFacets, registryOnTestClock, registryStart } from "./support/catalog.ts"
 
 // A desk-wide page on another screen than Items, with no row of any item drawn unless the test says so; where the

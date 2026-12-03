@@ -129,7 +129,7 @@ copied tests included, with no override.
   (`metrics:check`); and a scope opened by hand (`Scope.make` of `effect/Scope`) has, in its file, the guard that
   closes it on every exit: an `Effect.onError`, `onExit`, `ensuring`, `acquireRelease` or `acquireUseRelease` that
   holds a `Scope.close` (`scopes:check`). None has a
-  ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/internal/reader.worker.ts`,
+  ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/Reading/Reader.main.ts`,
   which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
   each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).
 - **Failures stay typed**: errors a caller can act on are `Schema.TaggedError`s (no class extending `Error`); no

@@ -88,7 +88,7 @@ can do about it.
   `Effect.logError("The file reader stopped", cause)`; the Worker's entry answers 500 with the security headers and an
   empty body, and logs "The app could not answer" with the cause (`unanswered` in `apps/inventory/src/server/App.layer.ts`);
   the CLI prints `sayEnding(cause)` (`packages/tooling/tool/cli/src/Ending.rules.ts`) and `runMain` prints nothing.
-  Check: `packages/catalog/web/test/ReaderWorker.test.ts`, `packages/catalog/web/test/UploadOwner.test.ts` ("an upload
+  Check: `packages/catalog/web/test/Reading/ReaderWorker.test.ts`, `packages/catalog/web/test/UploadOwner.test.ts` ("an upload
   whose reader failed"), `apps/inventory/test/server/Crashes.test.ts` and `packages/tooling/tool/cli/test/Ending.test.ts`.
 - **A stack crosses only between our own ends**: a defect carried from the reader worker to the page, the cause of a
   wrapped driver error that is only logged, and a cause kept for the console are `S.Defect({ includeStack: true })`.
@@ -107,7 +107,7 @@ can do about it.
   cannot import both the client and the UI: the two data-table filters in `packages/foundation/ui-system/ui` and the
   review's phone drawer.
   Check: `packages/client/test/SayError.test.ts` ("a chunk of the page's code that did not load, and a file moved on
-  disk"), `packages/catalog/web/test/ReaderWorker.test.ts` and `packages/catalog/web/test/LazyScreen.test.ts`;
+  disk"), `packages/catalog/web/test/Reading/ReaderWorker.test.ts` and `packages/catalog/web/test/LazyScreen.test.ts`;
   `rg 'React\.lazy\(' apps packages --glob '!**/test/**'` names only those three calls, and the same search for
   `void import\(` names no code.
 - **A routine refusal is one log line with no stack** (Benjamin, 2026-11-29): a 403, a 404 or a 409 is the app

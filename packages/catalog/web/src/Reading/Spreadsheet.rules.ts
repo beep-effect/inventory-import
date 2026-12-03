@@ -1,7 +1,8 @@
 /**
  * The one door to the spreadsheet reader. Importing this costs the first page load nothing: the reader, @beep/csv
  * and @beep/xlsx are separate chunks fetched when a file is chosen. Import types from the domain, values from here.
- * The upload screen calls it inside a worker (packages/catalog/web/src/Upload.atoms.ts), so the read never holds up the page.
+ * The upload's worker (Reader.main.ts) does not come through here: it reads SpreadsheetReader.rules.ts itself, since
+ * it is a bundle of its own. This door is for the tests and the app's server-side test support.
  *
  * @packageDocumentation
  */
@@ -14,9 +15,9 @@ import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { loadChunk } from "@inventory/client/Chunk.browser"
 import type { FileMoved } from "@inventory/client/File.browser"
 
-import type { ReadSpreadsheetInput } from "./read.ts"
+import type { ReadSpreadsheetInput } from "./SpreadsheetReader.rules.ts"
 
-export type { ReadProgress, ReadSpreadsheetInput } from "./read.ts"
+export type { ReadProgress, ReadSpreadsheetInput } from "./SpreadsheetReader.rules.ts"
 
 /**
  * Reads a chosen .csv or .xlsx into one table, or fails with a `FileProblem`: what is wrong with the file and what
@@ -28,6 +29,6 @@ export const readSpreadsheet = (
   input: ReadSpreadsheetInput
 ): Effect.Effect<SpreadsheetTable, FileProblem | FileMoved | ChunkNotLoaded> =>
   Effect.flatMap(
-    loadChunk(() => import("./read.ts")),
+    loadChunk(() => import("./SpreadsheetReader.rules.ts")),
     (reader) => reader.readSpreadsheet(input)
   )

@@ -13,8 +13,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { ReadProgress } from "@inventory/catalog-web/Spreadsheet"
-import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+import type { ReadProgress } from "@inventory/catalog-web/Reading/Spreadsheet.rules"
+import { readSpreadsheet } from "@inventory/catalog-web/Reading/Spreadsheet.rules"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import type { FileMoved } from "@inventory/client/File.browser"
 

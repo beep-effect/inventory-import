@@ -48,7 +48,8 @@ import { catalogKeys } from "./Catalog.data.ts"
 import type { CatalogClient, Client } from "./Catalog.runtime.ts"
 import { catalogApi, catalogModel } from "./Catalog.runtime.ts"
 import { forgetDraft, removedHere } from "./Draft.atoms.ts"
-import { BrowserFile, WorkbookDetails } from "./internal/protocol.ts"
+import { BrowserFile } from "./Reading/values/BrowserFile.value.ts"
+import { WorkbookDetails } from "./Reading/values/WorkbookDetails.value.ts"
 
 /** What an import's request can fail with: the endpoint's refusals, and a write not sent after a switch of organization. */
 type ImportEndpointError<K extends keyof Client["imports"]> =

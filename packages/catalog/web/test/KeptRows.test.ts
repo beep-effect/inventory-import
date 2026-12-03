@@ -29,19 +29,10 @@ import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTa
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { DraftEvent } from "@inventory/catalog-web/Draft.state"
 import { askBeforeLeaving, importView, importViewShown, removeImport } from "@inventory/catalog-web/Imports"
-import { settle, testTime } from "@inventory/client/TestWorld"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { DisplayName } from "@inventory/kernel/Text"
-import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
-import { leavingApp } from "@inventory/ui/Route.data"
-import { StorageTwin } from "@inventory/ui/StorageTwin"
-
-import { DraftEvent } from "../src/Draft.state.ts"
-import { dismissNotice, notices } from "../src/Notices/Notices.atoms.ts"
-import { noticeWords } from "../src/Notices/Notices.rules.ts"
+import { dismissNotice, notices } from "@inventory/catalog-web/Notices/Notices.atoms"
+import { noticeWords } from "@inventory/catalog-web/Notices/Notices.rules"
 import {
   dismissTakeBack,
   draftEvents,
@@ -53,7 +44,16 @@ import {
   rowsNotSaved,
   shownDecisions,
   takeBacksNamed
-} from "../src/ReviewDraft.atoms.ts"
+} from "@inventory/catalog-web/ReviewDraft.atoms"
+import { settle, testTime } from "@inventory/client/TestWorld"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import { DisplayName } from "@inventory/kernel/Text"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { leavingApp } from "@inventory/ui/Route.data"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
+
 import type { SaveAnswer } from "./support/catalog.ts"
 import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"

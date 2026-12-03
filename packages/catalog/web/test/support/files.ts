@@ -3,7 +3,7 @@ import * as O from "effect/Option"
 
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
-import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+import { readSpreadsheet } from "@inventory/catalog-web/Reading/Spreadsheet.rules"
 
 // The sample files as the browser would hold them after the person chose them, and staged as the upload stages
 // them. The files are this package's copies of the app's `public/samples`; a test in the app holds the copies to the

@@ -11,8 +11,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { Line, Named, Side, Waiting } from "@inventory/catalog-web/Draft.state"
 
-import { Line, Named, Side, Waiting } from "../src/Draft.state.ts"
 import { StoredWaiting, fileNameOf, storedFromText, toStored, toWaiting } from "../src/internal/storedWaiting.ts"
 
 const out = decisionFromFlags({ out: true })

@@ -19,6 +19,8 @@ import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { AlreadyImported, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
+import { draftOf } from "@inventory/catalog-web/Draft.atoms"
+import { Draft, Side, emptyDraft, startAgain } from "@inventory/catalog-web/Draft.state"
 import { OpenWorkbook, importTable, openImports, openWorkbook, removeImport } from "@inventory/catalog-web/Imports"
 import { settle, testTime } from "@inventory/client/TestWorld"
 // Removing an open import. The rules that hurt when wrong: a card for an import that no longer exists must not stay
@@ -26,8 +28,6 @@ import { settle, testTime } from "@inventory/client/TestWorld"
 // and nothing of a removed import is kept in the tab, its staged rows least of all.
 import { OrganizationId } from "@inventory/kernel/Ids"
 
-import { draftOf } from "../src/Draft.atoms.ts"
-import { Draft, Side, emptyDraft, startAgain } from "../src/Draft.state.ts"
 import { emptyTable } from "./support/catalog.ts"
 import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 

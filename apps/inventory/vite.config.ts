@@ -189,7 +189,7 @@ export default defineConfig(({ mode }) => {
     // does not follow, so its modules were found on the first file, optimised and the page reloaded: the first file
     // on a cold dev server stopped before it was saved. The worker is a scan entry beside the page, so whatever it
     // imports is ready at start. A list of its modules written here went stale when the readers took two more.
-    optimizeDeps: { entries: ["**/*.html", "../../packages/catalog/web/src/internal/reader.worker.ts"] },
+    optimizeDeps: { entries: ["**/*.html", "../../packages/catalog/web/src/Reading/Reader.main.ts"] },
     // Keep every asset a file. Vite would otherwise inline small font subsets as data: URIs,
     // which the content security policy (font-src 'self') rightly blocks.
     build: { assetsInlineLimit: 0 },

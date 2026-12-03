@@ -14,16 +14,12 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as Queue from "effect/Queue"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
-import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
-import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -62,16 +58,14 @@ import { catalogKeys } from "./Catalog.data.ts"
 import type { Client } from "./Catalog.runtime.ts"
 import { apiPrefixOf, call, catalogRuntime, fork } from "./Catalog.runtime.ts"
 import { OpenWorkbook, importTable, importView, openWorkbook } from "./Imports.atoms.ts"
+import { reader } from "./Reading/Reader.browser.ts"
+import { ReadMessage } from "./Reading/Reader.rules.ts"
+import { ReadRequest } from "./Reading/values/ReadRequest.value.ts"
+import { ReaderCause } from "./Reading/values/ReaderCause.value.ts"
+import { ReaderProgress } from "./Reading/values/ReaderProgress.value.ts"
+import { StagedRows } from "./Reading/values/StagedRows.value.ts"
+import { ReaderWorkbook } from "./Reading/values/WorkbookDetails.value.ts"
 import { UploadFailureStep, UploadState, rowsOf } from "./Upload.state.ts"
-import {
-  ReadMessage,
-  ReadRequest,
-  ReaderCause,
-  ReaderProgress,
-  ReaderWorkbook,
-  StagedRows,
-  isLast
-} from "./internal/protocol.ts"
 import { importAddress } from "./internal/route.ts"
 
 export type { UploadState } from "./Upload.state.ts"
@@ -212,71 +206,6 @@ type Finished = {
   readonly workbook: ReaderWorkbook
 }
 
-const encodeStopped = S.encodeOption(ReaderCause)
-const encodeUnloaded = S.encodeOption(ChunkNotLoaded)
-
-/**
- * What the page says when the worker itself stopped (`worker.onerror`). An error with a message is the reader crashing
- * outside its own catch, and crosses as its cause, with the line it names. An error with none is the browser failing to
- * load the worker's code: after a deploy, its file is no longer served, so it is a chunk that did not load.
- */
-const stopped = ({ event, fileName }: { readonly event: Event; readonly fileName: string }): ReadMessage => {
-  const where = P.hasProperty(event, "filename") && P.isString(event.filename) ? event.filename : ""
-  const message = P.hasProperty(event, "message") && P.isString(event.message) ? event.message : ""
-  const line = P.hasProperty(event, "lineno") && P.isNumber(event.lineno) ? event.lineno : 0
-  if (Str.isEmpty(message)) {
-    const unloaded = ChunkNotLoaded.make({ cause: { message: "The reader's code did not load", where } })
-    return O.match(encodeUnloaded(unloaded), {
-      onNone: () => ReadMessage.Crashed({ message: crashedSentence(fileName), cause: [] }),
-      onSome: (error) => ReadMessage.Outdated({ error })
-    })
-  }
-  const error = P.hasProperty(event, "error") && P.isError(event.error) ? O.some(event.error) : O.none()
-  const defect = O.match(error, { onNone: () => ({ message: `${message} (${where}:${line})` }), onSome: identity })
-  return ReadMessage.Crashed({
-    message: crashedSentence(fileName),
-    cause: O.match(encodeStopped(Cause.die(defect)), { onNone: () => [], onSome: identity })
-  })
-}
-
-/** What the person reads when the reader itself failed: a sentence about the page, not a problem with the file. */
-const crashedSentence = (fileName: string) => `"${fileName}" could not be read. Reload the page and choose it again.`
-
-/** The reader worker as a stream of its messages. Closing the stream (done, failed or interrupted) ends the worker. */
-const reader = (request: ReadRequest) =>
-  Stream.callback<ReadMessage>(
-    Effect.fnUntraced(function* (queue): Effect.fn.Return<void, never, Scope.Scope> {
-      const wire = yield* S.encodeEffect(ReadRequest)(request).pipe(
-        Effect.catchTag("SchemaError", () =>
-          Effect.die(Invariant.make({ message: "The request to the file reader did not encode" }))
-        )
-      )
-      const worker = yield* Effect.acquireRelease(
-        Effect.sync(
-          () =>
-            new Worker(new URL("./internal/reader.worker.ts", import.meta.url), {
-              type: "module",
-              name: "spreadsheet-reader"
-            })
-        ),
-        (worker) => Effect.sync(() => worker.terminate())
-      )
-      yield* Effect.sync(() => {
-        worker.onmessage = (event: MessageEvent<ReadMessage>) => {
-          Queue.offerUnsafe(queue, event.data)
-          if (isLast(event.data)) Queue.endUnsafe(queue)
-        }
-        // The worker stopped: a sentence and one record of why.
-        worker.onerror = (event) => {
-          event.preventDefault()
-          Queue.offerUnsafe(queue, stopped({ event, fileName: request.file.name }))
-          Queue.endUnsafe(queue)
-        }
-        worker.postMessage(wire)
-      })
-    })
-  )
-
 interface UploadProgramOptions {
   readonly registry: AtomRegistry.AtomRegistry
   readonly client: Client
@@ -359,8 +288,8 @@ const program: {
           void,
           FileProblem | LeftBehind | Refused<"putChunk">
         > {
-          // The rows crossed the threads in the wire's form (protocol.ts): decoded once here. Our own reader made
-          // them, so rows that do not decode are a defect, not the file's problem.
+          // The rows crossed the threads in the wire's form (Reading/values/StagedRows.value.ts): decoded once here.
+          // Our own reader made them, so rows that do not decode are a defect, not the file's problem.
           const decoded = yield* S.decodeEffect(StagedRows)(message.rows).pipe(
             Effect.catchTag("SchemaError", () =>
               Effect.die(Invariant.make({ message: "The file reader's rows did not decode" }))

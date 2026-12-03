@@ -37,7 +37,7 @@ import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import type { ReadProgress } from "./read.ts"
+import type { ReadProgress } from "./SpreadsheetReader.rules.ts"
 
 const options = XlsxReadOptions.make({
   limits: XlsxLimits.make({

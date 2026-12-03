@@ -21,10 +21,6 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { beforeEach, vi } from "vitest"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { thisTab } from "@inventory/client/Tab.atoms"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { StorageTwin } from "@inventory/ui/StorageTwin"
-
 import {
   claimDraft,
   dismissalsKey,
@@ -32,9 +28,13 @@ import {
   keptWaiting,
   takeBackDismissals,
   takeUpGoneTabs
-} from "../src/Draft.atoms.ts"
-import { MemberRef, Side, Waiting } from "../src/Draft.state.ts"
-import { reviewUntickedAt } from "../src/ReviewDraft.atoms.ts"
+} from "@inventory/catalog-web/Draft.atoms"
+import { MemberRef, Side, Waiting } from "@inventory/catalog-web/Draft.state"
+import { reviewUntickedAt } from "@inventory/catalog-web/ReviewDraft.atoms"
+import { thisTab } from "@inventory/client/Tab.atoms"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
+
 import { importId, registryFor, registryStart } from "./support/catalog.ts"
 import { memberOf, memberStart } from "./support/session.ts"
 

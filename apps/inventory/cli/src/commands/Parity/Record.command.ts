@@ -1,7 +1,7 @@
 /**
  * `parity record csv` and `parity record xlsx`: the readers' snapshots recorded again with the current reader, for an
  * intentional change of what a reader gives. Review the diff against the historical reader's snapshots before
- * committing it (packages/catalog/web/test/csvDifferential.test.ts and xlsxParity.test.ts compare them).
+ * committing it (packages/catalog/web/test/Reading/csvDifferential.test.ts and xlsxParity.test.ts compare them).
  *
  * The corpus modules read their files through a function they are given (`readFileSync` in the old scripts, vite's
  * inline data in the tests), so every file of the fixture folders is read first, and that function only looks it up.
@@ -23,8 +23,8 @@ import * as Command from "effect/cli/Command"
 
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { csvCorpus } from "@inventory/catalog-web/CsvCorpus"
-import { readCsv } from "@inventory/catalog-web/SpreadsheetCsv"
-import { readXlsx } from "@inventory/catalog-web/SpreadsheetXlsx"
+import { readCsv } from "@inventory/catalog-web/Reading/Csv.rules"
+import { readXlsx } from "@inventory/catalog-web/Reading/Xlsx.rules"
 import { xlsxParityCases } from "@inventory/catalog-web/XlsxParityCases"
 
 import { CommandFailed } from "../../Cli.errors.ts"

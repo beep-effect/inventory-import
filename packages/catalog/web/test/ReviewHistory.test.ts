@@ -30,6 +30,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { followDraft, reviewLocal, reviewState } from "@inventory/catalog-web/ReviewDraft.atoms"
 import { libraryClockFaked, settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -42,7 +43,6 @@ import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import { followDraft, reviewLocal, reviewState } from "../src/ReviewDraft.atoms.ts"
 import type { SaveAnswer } from "./support/catalog.ts"
 import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 
