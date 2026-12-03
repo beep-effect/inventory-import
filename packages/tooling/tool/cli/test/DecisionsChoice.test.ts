@@ -767,6 +767,23 @@ describe("confirming a delegated choice", () => {
     )
   }
 
+  it.effect("keeps an unrelated frozen edit out of the skipped confirmations", () =>
+    inTree(
+      {
+        [file]: decision({ front: delegated }),
+        [witness]: decision({ front: [...byOwner, `confirms: ["${named}"]`] })
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        yield* repo.write(repo.join(repo.root, file), decision({ front: delegated, title: "Changed title" }))
+        const lines = yield* listUnconfirmed([])
+        expect(A.join(lines, "\n")).not.toContain("Skipped confirmation:")
+        expect(lines).toContain("Confirmed delegated choices (1):")
+      })
+    )
+  )
+
   for (const state of ["open", "superseded"]) {
     it.effect(`refuses adding confirms to an existing ${state} file`, () =>
       inTree(
