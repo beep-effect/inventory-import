@@ -24,8 +24,8 @@ decision names a step in prose without linking it. [Benjamin chose to keep all 2
 
 ## Verification
 
-After integrating main at `5873c0e0f`, three fresh processes ran the whole documents check in 6.60, 4.54 and
-6.89 seconds while other checks were running. The public graph command read 1,351 documents. Both invariant answers were empty, the inventory question returned
+After integrating main at `d4f4397f7`, three fresh processes ran the whole documents check in 2.61, 2.29 and
+2.53 seconds while other checks were running. The public graph command read 1,394 documents. Both invariant answers were empty, the inventory question returned
 22 rows, and no decision carried `decides`. The public forms packet contained 13 paths, matching its 13 tracked files.
 A fixture added an external deciding file, a numbered step, a whole registered frozen log with two different anchors,
 an unrelated Note named DECISIONS.md and a body citation from a product decision. The packet contained each
