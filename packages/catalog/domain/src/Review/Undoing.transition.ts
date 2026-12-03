@@ -16,7 +16,7 @@ import * as ActCounted from "../Import/events/ActCounted.event.ts"
 import { ImportEvent } from "../Import/events/ImportEvent.union.ts"
 import * as RowState from "../Row/Row.state.ts"
 import * as StepUndone from "../Row/events/StepUndone.event.ts"
-import { CUT } from "../values/Below.value.ts"
+import { isCut, sameSealedHistory } from "../values/Below.value.ts"
 import { seal } from "../values/Level.value.ts"
 import * as UndoRowStep from "./commands/UndoRowStep.command.ts"
 
@@ -243,7 +243,7 @@ export const UnderItsStepAsItWas: Rule = ({ before, after }) =>
 export const NothingIsBelowWhatWasTheLastKept: Rule = ({ before, after }) =>
   !RowState.guards.Decided(before.row)
   || !RowState.guards.Decided(after.row)
-  || (Str.isNonEmpty(before.row.below) && before.row.below !== CUT)
+  || (Str.isNonEmpty(before.row.below) && !isCut(before.row.below))
   || Str.isEmpty(after.row.below)
 
 /**
@@ -258,9 +258,9 @@ export const WhatLiesUnderIsWhatWasRecorded: Rule = ({ before, after }) =>
   || !RowState.guards.Decided(after.row)
   || (Str.isEmpty(before.row.below)
     ? after.row.under.change === 0
-    : before.row.below === CUT
+    : isCut(before.row.below)
       ? after.row.under.change === -1
-      : seal({ level: after.row.under, below: after.row.below }) === before.row.below)
+      : sameSealedHistory({ left: seal({ level: after.row.under, below: after.row.below }), right: before.row.below }))
 
 /**
  * The import's event says what the row now holds (or that it holds none), and whose it is.

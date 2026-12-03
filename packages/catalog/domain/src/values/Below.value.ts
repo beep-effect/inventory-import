@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -26,7 +27,51 @@ export const MOST_BELOW = 1_000_000
  * @category constants
  * @since 0.0.0
  */
-export const CUT = "cut"
+export const CUT = "Cut"
+
+// literal-case: Earlier row snapshots and undo events use the lowercase sentinel.
+const CutText = S.Literals([CUT, "cut"])
+
+/**
+ * Whether the row's retained history was let go, including rows written before the sentinel changed.
+ *
+ * @category predicates
+ */
+export const isCut = S.is(CutText)
+
+/**
+ * Whether the sealed histories agree, treating the old spelling of the terminal sentinel as the same history.
+ *
+ * **Details**
+ *
+ * The rest of the lock text must match byte for byte. Walk the length-prefixed frames to confirm the final
+ * three characters stand alone as the sentinel and do not belong to a level's flags, label, step or author.
+ *
+ * @category predicates
+ */
+export const sameSealedHistory = ({ left, right }: { readonly left: string; readonly right: string }): boolean => {
+  if (left === right) return true
+  const cutAt = left.length - CUT.length
+  if (
+    cutAt < 0 ||
+    left.length !== right.length ||
+    !isCut(Str.slice(cutAt)(left)) ||
+    !isCut(Str.slice(cutAt)(right)) ||
+    Str.slice(0, cutAt)(left) !== Str.slice(0, cutAt)(right)
+  )
+    return false
+  const header = /-?[0-9]+:-?[0-9]+:([0-9]+):([0-9]+):([0-9]+):([0-9]+):/y
+  let at = 0
+  while (at < cutAt) {
+    header.lastIndex = at
+    const parts = header.exec(left)
+    if (parts === null) return false
+    const next = header.lastIndex + Number(parts[1]) + Number(parts[2]) + Number(parts[3]) + Number(parts[4])
+    if (!Number.isSafeInteger(next) || next > cutAt) return false
+    at = next
+  }
+  return at === cutAt
+}
 
 /**
  * **Details**
@@ -133,13 +178,8 @@ export declare namespace BelowState {
 }
 
 /**
- * A row's `below` text read as what it keeps, and written back as the same text: `""` is nothing, `CUT` a history
- * let go, any text that starts with a number a seal. Any other text is refused.
- *
- * **Details**
- *
- * The stored and sent `below` keeps its text: the model's lock reads `below` and `CUT` as written (step 9 of
- * schema-and-unions moves those bodies to this union).
+ * A row's `below` text read as what it keeps. An empty string is nothing, either sentinel is history let go,
+ * and a text that starts with a number is a seal. Encoding uses `CUT` for history let go.
  *
  * @category models
  * @since 0.0.0
@@ -151,8 +191,7 @@ export const BelowStateFromText = S.Union([
       encode: SchemaGetter.transform((): "" => "")
     })
   ),
-  // literal-case: The stored row history uses this sentinel in its lock and replay format.
-  S.Literal(CUT).pipe(
+  CutText.pipe(
     S.decodeTo(CutBelow, {
       decode: SchemaGetter.transform(() => ({ kind: "Cut" as const })),
       encode: SchemaGetter.transform((): typeof CUT => CUT)

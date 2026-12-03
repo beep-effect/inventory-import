@@ -664,7 +664,7 @@ describe("a draft that keeps changing under a request", () => {
                 Compared.make({ changed: [], read: noItemsRead })
               )
           )
-          expect([answer, MutableRef.get(asked)]).toEqual(["busy", draftTries])
+          expect([answer, MutableRef.get(asked)]).toEqual(["Busy", draftTries])
           // Nothing was written.
           expect((yield* imports.get({ params }).pipe(as(marcus))).revision).toBe(draft.revision)
         })

@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 
 import { CsvDelimiter, CsvEncodingName } from "@beep/csv/CsvOptions"
 
+// literal-case: WHATWG encoding names are used by the CSV reader.
 const CatalogCsvEncoding = CsvEncodingName.pick(["utf-8", "windows-1252"])
 
 /**

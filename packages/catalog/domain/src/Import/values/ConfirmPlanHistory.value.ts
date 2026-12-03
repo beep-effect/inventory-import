@@ -38,7 +38,17 @@ export declare namespace ConfirmPlanHistory {
  *
  * @category constants
  */
-export const unrecordedPlanHistory = "unrecorded"
+export const unrecordedPlanHistory = "Unrecorded"
+
+// literal-case: Earlier import snapshots use the lowercase sentinel when accepted plans were unrecorded.
+const UnrecordedPlanText = S.Literals([unrecordedPlanHistory, "unrecorded"])
+
+/**
+ * Whether an import's accepted plan history is unknown, including earlier stored snapshots.
+ *
+ * @category predicates
+ */
+export const isUnrecordedPlanHistory = S.is(UnrecordedPlanText)
 
 /**
  * Staged plan ids are UUIDs and cannot contain the boundary used by the history.
@@ -163,11 +173,9 @@ export declare namespace PlanHistory {
  */
 export class StoredPlanTexts extends S.Opaque<StoredPlanTexts, { readonly brand: unique symbol }>()(
   S.Struct({
-    accepted: S.Union([
-      // literal-case: Earlier stored snapshots use this sentinel for absent history.
-      S.Literal(unrecordedPlanHistory),
-      PlanIdsFromText
-    ]).pipe(S.annotateKey({ description: "The accepted plans' tokens, or unrecorded for a history made before them" })),
+    accepted: S.Union([UnrecordedPlanText, PlanIdsFromText]).pipe(
+      S.annotateKey({ description: "The accepted plans' tokens, or the sentinel for unknown history" })
+    ),
     fenced: PlanIdsFromText.pipe(S.annotateKey({ description: "The fenced plans' tokens" }))
   }).annotate({ identifier: "StoredPlanTexts", description: "An import's two plan-history texts, read as plan ids" })
 ) {}
@@ -180,12 +188,8 @@ export declare namespace StoredPlanTexts {
 
 /**
  * The history as the import's state and row hold it (`ConfirmPlanHistory`'s two texts) read as a `PlanHistory`, and
- * written back as the same two texts: `accepted` is `unrecordedPlanHistory` for a history made before it was
- * recorded, or the accepted plans' tokens.
- *
- * **Details**
- *
- * The state and the host's import row keep the two texts; they read this codec in lane j of schema-and-unions.
+ * written back with the accepted plans' tokens or `unrecordedPlanHistory` for unknown history. Earlier snapshots
+ * may contain a lowercase sentinel, which also decodes as unknown history.
  *
  * @category models
  */

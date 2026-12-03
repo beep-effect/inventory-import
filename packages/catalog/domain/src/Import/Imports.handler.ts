@@ -78,7 +78,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Forbidden } from "@inventory/kernel/AccessError"
-import { Activity } from "@inventory/kernel/Activity"
+import { Activity, activityActionWord } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, TraceId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -429,7 +429,9 @@ export const importsEndpoints = Effect.gen(function* () {
         Effect.flatMap((written) =>
           written
             ? // The line's reference on a log line too, so what a person quotes from Activity is found in the logs.
-              Effect.logInfo(failedAction[failure.kind]).pipe(Effect.annotateLogs(R.getSomes({ reference })))
+              Effect.logInfo(activityActionWord(failedAction[failure.kind])).pipe(
+                Effect.annotateLogs(R.getSomes({ reference }))
+              )
             : Effect.logDebug("A write died after it was stored, or its import is gone: no failure line")
         ),
         Effect.ignoreCause({ log: "Warn", message: "The audit line of a failed write could not be written" })

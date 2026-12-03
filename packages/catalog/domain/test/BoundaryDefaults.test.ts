@@ -132,7 +132,7 @@ it("requires ready rows to carry an item and forbids item or replacement data on
   expect(valid({ ...ready, item: O.none() })).toBe(false)
   expect(valid({ ...cannot, item: ready.item })).toBe(false)
   expect(valid({ ...cannot, update: true })).toBe(false)
-  expect(valid({ ...cannot, status: "ready" })).toBe(false)
+  expect(valid({ ...cannot, status: "Ready" })).toBe(false)
 })
 
 it.effect(

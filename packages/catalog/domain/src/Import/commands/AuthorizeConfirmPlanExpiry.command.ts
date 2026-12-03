@@ -19,7 +19,7 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NoImportThere, NotPermitted, requireOwnedImport } from "../Import.rejection.ts"
 import * as ImportState from "../Import.state.ts"
 import * as ConfirmPlanFenced from "../events/ConfirmPlanFenced.event.ts"
-import { containsPlanBoundary, planToken, unrecordedPlanHistory } from "../values/ConfirmPlanHistory.value.ts"
+import { containsPlanBoundary, isUnrecordedPlanHistory, planToken } from "../values/ConfirmPlanHistory.value.ts"
 
 /**
  * The only two affirmative answers the sweep accepts.
@@ -78,7 +78,7 @@ export const decide: {
     const actor = yield* CurrentActor
     const owned = yield* requireOwnedImport({ state, actor })
     const { accepted } = owned.planHistory
-    if (accepted === unrecordedPlanHistory || containsPlanBoundary(plan)) {
+    if (isUnrecordedPlanHistory(accepted) || containsPlanBoundary(plan)) {
       return yield* ImportNotFound.make({ reason: NoImportThere })
     }
     if (Str.isNonEmpty(accepted) && Str.includes(planToken(plan))(accepted)) return []

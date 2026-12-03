@@ -52,6 +52,7 @@ import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import { activityActionWord } from "@inventory/kernel/Activity"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { as, confirmPress, fiveLines, marcus, priya, stage, tableOf, takeBackPress } from "./support.ts"
@@ -161,7 +162,7 @@ const App = Layer.mergeAll(Layer.provideMerge(BreakingStore, catalogMemory), Sec
 const trail = Effect.map(Effect.flatMap(CatalogMemoryRef, Ref.get), (state) => state.activity)
 const failedLines = Effect.map(
   trail,
-  A.filter((line) => line.action === "ImportFailed" || line.action === "TakeBackFailed")
+  A.filter((line) => Str.includes("failed")(activityActionWord(line.action)))
 )
 const none = { set: {}, clear: [] }
 /** The defect a failed exit carries, if it is one of ours. */
@@ -205,8 +206,14 @@ describe("a confirm or take-back that dies on our side", () => {
         expect(brokenOf(exit)).toEqual(O.some("the confirm's write failed"))
         const lines = yield* failedLines
         expect(
-          A.map(lines, (line) => [line.action, line.detail, line.actorName, line.actorId, line.organizationId])
-        ).toEqual([["ImportFailed", "five.csv", "Marcus Oyelaran", "mem_marcus", "org_prairie"]])
+          A.map(lines, (line) => [
+            activityActionWord(line.action),
+            line.detail,
+            line.actorName,
+            line.actorId,
+            line.organizationId
+          ])
+        ).toEqual([["Import failed, nothing was written", "five.csv", "Marcus Oyelaran", "mem_marcus", "org_prairie"]])
         // The reference is the request's trace id: 32 hex digits.
         expect(A.map(lines, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
         // And it leads somewhere: one log line says the same words and carries the same reference.
@@ -320,8 +327,8 @@ describe("a confirm or take-back that dies on our side", () => {
         expect(brokenOf(exit)).toEqual(O.some("the take-back's write failed"))
         const after = yield* failedLines
         const added = A.drop(after, before.length)
-        expect(A.map(added, (line) => [line.action, line.detail, line.actorName])).toEqual([
-          ["TakeBackFailed", "back.csv", "Marcus Oyelaran"]
+        expect(A.map(added, (line) => [activityActionWord(line.action), line.detail, line.actorName])).toEqual([
+          ["Take-back failed, nothing was changed", "back.csv", "Marcus Oyelaran"]
         ])
         expect(A.map(added, (line) => O.isSome(line.reference))).toEqual([true])
         const allAfter = yield* items.list().pipe(as(marcus))

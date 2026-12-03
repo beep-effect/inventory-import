@@ -63,14 +63,15 @@ describe("confirmPlan", () => {
       const current = review({ ...noHistory, table, choices: [], decisions, storedItems: [] })
       const plan = confirmPlan({ draft, review: current, authors: {} })
       const count = (status: PlannedRow["status"]) => A.filter(plan.rows, PlannedRow.isAnyOf([status])).length
-      const reviewed = (status: string) => A.filter(current.rows, (row) => row.status === status).length
+      const reviewed = (status: (typeof current.rows)[number]["status"]) =>
+        A.filter(current.rows, (row) => row.status === status).length
       expect(A.map(plan.rows, (row) => row.rowNumber)).toEqual(A.map(current.rows, (row) => row.rowNumber))
-      expect(count("Ready") + count("Update")).toBe(reviewed("ready"))
-      expect(count("Already")).toBe(reviewed("already"))
-      expect(count("NotImported")).toBe(reviewed("needs") + reviewed("out"))
+      expect(count("Ready") + count("Update")).toBe(reviewed("Ready"))
+      expect(count("Already")).toBe(reviewed("Already"))
+      expect(count("NotImported")).toBe(reviewed("Needs") + reviewed("Out"))
       // A row the person left out says who; a row nobody settled says nobody.
       const deciders = A.map(A.filter(plan.rows, PlannedRow.guards.NotImported), (row) => row.decidedBy)
-      expect(A.filter(deciders, DecidedBy.guards.Person).length).toBe(reviewed("out"))
+      expect(A.filter(deciders, DecidedBy.guards.Person).length).toBe(reviewed("Out"))
       // No author is recorded for any row here, so none is named: the person who confirms never stands in.
       expect(A.every(A.filter(deciders, DecidedBy.guards.Person), (person) => O.isNone(person.name))).toBe(true)
       // A row that is written carries an item; nothing else does.

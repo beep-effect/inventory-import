@@ -71,6 +71,7 @@ import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import { activityActionWord } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -112,7 +113,7 @@ const refusedAs: {
 const lines = Effect.gen(function* () {
   const ref = yield* CatalogMemoryRef
   const state = yield* Ref.get(ref)
-  return A.map(state.activity, (line) => `${line.actorName}: ${line.action}: ${line.detail}`)
+  return A.map(state.activity, (line) => `${line.actorName}: ${activityActionWord(line.action)}: ${line.detail}`)
 })
 const said = (word: string) => Effect.map(lines, A.filter(Str.includes(word)))
 const none = { set: {}, clear: [] }
@@ -506,7 +507,7 @@ describe("an import, over the twins", () => {
         expect(got1.length).toBe(0)
         const still = yield* imports.get({ params }).pipe(as(marcus))
         expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", theirs.revision, ["row-2"]])
-        const got2 = yield* said("ImportedItems")
+        const got2 = yield* said("Imported items")
         expect(got2).toEqual([])
         // On the picture he has now, the confirm writes: one ready row is left, hers and his are left out, and each
         // is said under the name of who left it out.
