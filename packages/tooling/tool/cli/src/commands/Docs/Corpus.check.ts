@@ -1,17 +1,16 @@
 /**
- * The part of `docs check` that holds the corpus (goals/documents-graph, step 2): every document of `docs/`, `goals/`,
+ * The part of `docs check` that holds the corpus: every document of `docs/`, `goals/`,
  * `explorations/` and the root `decisions/` has frontmatter that is a YAML mapping, or none, and no link of its body
  * outside code names a path where nothing is. Each refusal names the file and the line.
  *
  * The lists are `docs graph`'s, taken from the same function (`graphFindings`), so what the check refuses is what the
  * graph prints, word for word. A document with no frontmatter block at all is not refused here: whether it must carry
- * one is step 3's. A document git lists that cannot be read is printed and refused nothing: its frontmatter and links
+ * one is a question for a check of its own. A document git lists that cannot be read is printed and refused nothing: its frontmatter and links
  * are unknown, not wrong, and the reason (a link to nothing, say) is the file system's.
  *
  * The corpus is the `Corpus` service's: the files git would commit, tracked or new and not ignored, read once and
- * shared with any other check that asks. A new document is held before it is added, as `PlanChanges.check.ts` holds a
- * plan; CI has no such file, so there the corpus is what the pull request holds
- * (goals/documents-graph/history/2026-12-03-step-2-refusals.md says why).
+ * shared with any other check that asks. A new document is held before it is added, as `planAgainstMain` holds a
+ * plan; CI has no such file, so there the corpus is what the pull request holds.
  *
  * @packageDocumentation
  */

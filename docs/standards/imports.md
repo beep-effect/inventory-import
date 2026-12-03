@@ -48,21 +48,27 @@ import { columnsOf } from "./internal/importColumns.ts"
 The layers read top to bottom are the dependency direction `laws boundaries` holds. oxfmt is pinned exactly in the
 root catalog (`"oxfmt": "0.80.0"`), so the order changes only in a pull request that upgrades it, and the Edit/Write
 hook (`bun run beep laws format-hook`) formats each file an agent writes. The layers are `sortImports` in `.oxfmtrc.json`.
-Checked by `bun run format:check`, part of `bun run check`; `bun run format` repairs it.
+The check is part of `bun run check` (`bun run format:check`); `bun run format` repairs it.
+
+Check: `bun run beep laws format`
 
 ## IM-2. A blank line after the module header
 
 The JSDoc header of a module ([idioms.md](idioms.md), ID-2) is followed by a blank line before the first import.
 oxfmt keeps a comment with the import under it, so a header with no blank line moves down when its first import
-does. Checked by `laws module-headers` (`module-headers:check`), which names the header's last line.
+does. The law (`module-headers:check`) names the header's last line.
+
+Check: `bun run beep laws module-headers`
 
 ## IM-3. The names in braces are sorted
 
-`import { MemberId, OrganizationId } from "@inventory/kernel/Ids"`, case first, as the lines are. Checked by oxlint's
-`sort-imports` (`ignoreDeclarationSort`: the lines are IM-1's) in `.oxlintrc.sort-imports.jsonc`
+`import { MemberId, OrganizationId } from "@inventory/kernel/Ids"`, case first, as the lines are. oxlint's
+`sort-imports` (`ignoreDeclarationSort`: the lines are IM-1's) in `.oxlintrc.sort-imports.jsonc` holds it
 (`bun run sort-imports:check`; `bun run sort-imports:fix` repairs it), part of `bun run check`. A comment inside the
 braces stops `--fix`, which then leaves the import for a person. oxfmt's `sortImports` orders the lines and leaves the names in braces alone.
 `test/SortImports.test.ts` of the repository's CLI runs the profile on `{ OrganizationId, MemberId }`.
+
+Check: `bun run beep laws sort-imports`
 
 ## IM-4. A test imports its package by name
 
@@ -75,15 +81,17 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 A file the package does not export (`src/**/internal/`, and in a UI package any file its `exports` leaves out: there
 `src/internal/` holds `identity.ts` and nothing else, and `laws block-files` refuses any other file there) is imported by its relative path,
 and so is an app's `src`, which exports nothing; `apps/model` alone keeps the keys another workspace reads
-([internals.md](internals.md) PS-1). Checked by `laws imports` (`bun run imports:check`); `bun run imports:fix` writes the
-name.
+([internals.md](internals.md) PS-1). `bun run imports:fix` writes the name.
+
+Check: `bun run beep laws imports`
 
 ## IM-5. Inside a package, a relative path
 
 A file of a package's `src` reaches another file of the same package by a relative path, never by the package's own
 name; the name is for its consumers and its tests. The shadcn registry components of `@inventory/ui`
-(`src/components/`, `src/hooks/`) keep the aliases `components.json` writes. Checked by `laws imports`;
-`bun run imports:fix` writes the path.
+(`src/components/`, `src/hooks/`) keep the aliases `components.json` writes. `bun run imports:fix` writes the path.
+
+Check: `bun run beep laws imports`
 
 ## IM-6. No relative path leaves its package
 
@@ -91,7 +99,8 @@ A relative path never climbs out of the package it is written in into another on
 comes through that package's exports, by its name: the gallery imports `@inventory/review/fixtures/jobs`, which the
 package exports from its `test/fixtures/`. A file no package owns (the root's `vitest.shared.ts`, a document of
 `docs/` or `explorations/` read as text with `?raw`) has no name to be imported by and keeps its path (round seven).
-Checked by `laws boundaries` (`bun run boundaries:check`).
+
+Check: `bun run beep laws boundaries`
 
 ## IM-7. React and react-dom are imported whole
 
@@ -105,17 +114,21 @@ import * as ReactDOMStatic from "react-dom/static"
 ```
 
 written `React.lazy`, `React.ReactNode`, `ReactDOMClient.createRoot`: one module, one name, as EI-1 holds for Effect and as the shadcn components
-write it. Checked by `laws imports`; `bun run imports:fix` writes each use through the module's name. The hooks the
+write it. `bun run imports:fix` writes each use through the module's name. The hooks the
 atoms rule refuses are refused where they are used, `React.useEffect` and a hook taken out of `React` by
 destructuring, by `no-restricted-properties` in `.oxlintrc.atoms.jsonc` (round seven); an exception says why on the
 line above the use.
+
+Check: `bun run beep laws imports`
 
 ## IM-8. In the app, `@/` when an import leaves its folder
 
 In the app's web code (`apps/inventory/src/web`), an import that leaves its own folder is written from `@/`, as shadcn
 writes it (`apps/inventory/components.json`), with no extension, as a package path is written (`@/lib/Api.runtime`);
-a file beside it is `./`, with its extension. A path below its folder may be written either way. Checked by
-`laws imports`; `bun run imports:fix` writes the path.
+a file beside it is `./`, with its extension. A path below its folder may be written either way.
+`bun run imports:fix` writes the path.
+
+Check: `bun run beep laws imports`
 
 ## IM-9. A UI package exports one pattern key for each kind it opens
 
@@ -138,5 +151,6 @@ step 9: atoms, runtime, rules, browser and schema; the review region at step 10:
 hook and browser). A key that names one
 file stays only where a decision names it (the kit's stylesheets and `StorageTwin`, the client's `TestWorld`, the test fixtures of catalog-web
 and review, the kit's vendored components and hooks) or where the package's `ledgers/pattern-keys.json` lists it
-today. Checked by `laws pattern-keys` (`bun run pattern-keys:check`); a domain's and a contract's keys by
-`laws boundaries`.
+today. `laws pattern-keys` holds a UI package's keys; `laws boundaries` holds a domain's and a contract's.
+
+Check: `bun run beep laws pattern-keys`, `bun run beep laws boundaries`
