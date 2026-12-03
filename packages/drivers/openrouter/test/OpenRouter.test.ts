@@ -44,14 +44,12 @@ import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
 import type { ScriptedReply } from "@beep/openrouter/OpenRouterTest"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
-import { $OpenrouterId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 import { ask } from "../src/internal/plan.ts"
-
-const $I = $OpenrouterId.create("test/OpenRouter")
 
 class Greeting extends S.Opaque<Greeting, { readonly brand: unique symbol }>()(
   S.Struct({ greeting: S.String.pipe(S.annotateKey({ description: "The words used to greet the reader" })) }).pipe(
-    $I.annoteSchema("Greeting", { description: "A greeting returned by the model" })
+    $I.annotate("Greeting", { description: "A greeting returned by the model" })
   )
 ) {}
 
@@ -60,7 +58,7 @@ class Quantity extends S.Opaque<Quantity, { readonly brand: unique symbol }>()(
     count: S.NumberFromString.check(S.isInt()).pipe(
       S.annotateKey({ description: "The count reported as text on the wire" })
     )
-  }).pipe($I.annoteSchema("Quantity", { description: "A model's count decoded as an integer" }))
+  }).pipe($I.annotate("Quantity", { description: "A model's count decoded as an integer" }))
 ) {}
 
 const model = ModelId.make("scripted/primary")
@@ -90,7 +88,7 @@ class LoggedWarning extends S.Opaque<LoggedWarning, { readonly brand: unique sym
     level: S.Literal("WARN").pipe(S.annotateKey({ description: "The level the structured logger names" })),
     message: S.Unknown.pipe(S.annotateKey({ description: "What was logged" })),
     annotations: S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "The log's annotations, by key" }))
-  }).pipe($I.annoteSchema("LoggedWarning", { description: "A warning the structured logger wrote" }))
+  }).pipe($I.annotate("LoggedWarning", { description: "A warning the structured logger wrote" }))
 ) {}
 
 /** An Info line as `Logger.consoleStructured` writes it: the one line a model call ends with. */
@@ -100,7 +98,7 @@ class LoggedInfo extends S.Opaque<LoggedInfo, { readonly brand: unique symbol }>
     level: S.Literal("INFO").pipe(S.annotateKey({ description: "The level the structured logger names" })),
     message: S.Unknown.pipe(S.annotateKey({ description: "What was logged" })),
     annotations: S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "The log's annotations, by key" }))
-  }).pipe($I.annoteSchema("LoggedInfo", { description: "An Info line the structured logger wrote" }))
+  }).pipe($I.annotate("LoggedInfo", { description: "An Info line the structured logger wrote" }))
 ) {}
 
 /** `LoggedInfo` as the logger wrote it. */

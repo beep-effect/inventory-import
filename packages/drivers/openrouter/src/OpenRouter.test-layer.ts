@@ -27,19 +27,17 @@ import type { AnswerSchema, ModelAnswer, ModelId, OffReason } from "./OpenRouter
 import { ModelStatus as Status } from "./OpenRouter.schema.ts"
 import type { OpenRouterShape } from "./OpenRouter.service.ts"
 import { OpenRouter } from "./OpenRouter.service.ts"
-import { $OpenrouterId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { offService } from "./internal/offService.ts"
 import { ask } from "./internal/plan.ts"
 
-const $I = $OpenrouterId.create("OpenRouterTest")
-
 /** The scripted model was asked with no reply in its script: the test's own mistake, so a defect with a tag. */
-class ScriptRanOut extends S.TaggedError<ScriptRanOut, { readonly brand: unique symbol }>($I`ScriptRanOut`)(
+class ScriptRanOut extends S.TaggedError<ScriptRanOut, { readonly brand: unique symbol }>($I.id("ScriptRanOut"))(
   "ScriptRanOut",
   { message: S.String },
-  $I.annoteError<ScriptRanOut>("ScriptRanOut", {
+  {
     description: "The scripted model was asked with no reply in its script"
-  })
+  }
 ) {}
 
 /**

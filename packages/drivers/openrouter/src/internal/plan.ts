@@ -40,16 +40,14 @@ import {
   isTransient,
   troubleOf
 } from "../OpenRouter.schema.ts"
-import { $OpenrouterId } from "./identity.ts"
-
-const $I = $OpenrouterId.create("internal/plan")
+import { $I } from "./identity.ts"
 
 const ProviderCostUsd = S.Finite.check(S.isGreaterThanOrEqualTo(0), S.isLessThan(1_000_000)).pipe(
   S.decodeTo(S.Natural, {
     decode: SchemaGetter.transform((dollars) => Math.round(dollars * 1_000_000)),
     encode: SchemaGetter.forbiddenEncoding
   }),
-  $I.annoteSchema("ProviderCostUsd", { description: "Reported cost in dollars, decoded to millionths" })
+  $I.annotate("ProviderCostUsd", { description: "Reported cost in dollars, decoded to millionths" })
 )
 
 class ProviderErrorBody extends S.Opaque<ProviderErrorBody, { readonly brand: unique symbol }>()(
@@ -59,7 +57,7 @@ class ProviderErrorBody extends S.Opaque<ProviderErrorBody, { readonly brand: un
         message: S.String.check(S.isPattern(/\S/)).pipe(S.annotateKey({ description: "The provider's error message" }))
       }).pipe(S.annotateKey({ description: "The error reported by OpenRouter" }))
     })
-  ).pipe($I.annoteSchema("ProviderErrorBody", { description: "An OpenRouter error response with a usable message" }))
+  ).pipe($I.annotate("ProviderErrorBody", { description: "An OpenRouter error response with a usable message" }))
 ) {}
 
 /** Codecs for the provider's cost and HTTP error body. */
@@ -78,11 +76,9 @@ const warningDetail = (reason: AiError.AiError["reason"]): string => {
 }
 
 /** One attempt took longer than the policy allows: not retried, worded as "Down". */
-class AttemptTimedOut extends S.TaggedError<AttemptTimedOut, { readonly brand: unique symbol }>()(
-  "AttemptTimedOut",
-  {},
-  $I.annote("AttemptTimedOut", { description: "One model attempt exhausted its allotted time" })
-) {}
+class AttemptTimedOut extends S.TaggedError<AttemptTimedOut, { readonly brand: unique symbol }>(
+  $I.id("AttemptTimedOut")
+)("AttemptTimedOut", {}, { description: "One model attempt exhausted its allotted time" }) {}
 
 /** Internal attempt error schemas used by the schema properties. */
 export const attemptCodecs = { timedOut: AttemptTimedOut }
