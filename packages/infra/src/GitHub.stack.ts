@@ -89,7 +89,7 @@ import {
 const prod = ProductionPlan.make({})
 
 /** The repository the deploy workflow runs in. */
-const repository = { owner: "kriegcloud", repository: "inventory-import" } as const
+const repository = { owner: "beep-effect", repository: "inventory-import" } as const
 
 /** The secret each deploy job's environment holds its Cloudflare token in, as the deploy workflow reads it. */
 const cloudflareTokenName = "CLOUDFLARE_API_TOKEN"

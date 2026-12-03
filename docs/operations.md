@@ -170,11 +170,11 @@ A stage sends when its GitHub environment holds the collector's address, and the
 it asks for one:
 
 ```bash
-gh variable set TELEMETRY_COLLECTOR_URL --env staging --repo kriegcloud/inventory-import
+gh variable set TELEMETRY_COLLECTOR_URL --env staging --repo beep-effect/inventory-import
 ```
 
 ```bash
-gh secret set TELEMETRY_COLLECTOR_AUTHORIZATION --env staging --repo kriegcloud/inventory-import
+gh secret set TELEMETRY_COLLECTOR_AUTHORIZATION --env staging --repo beep-effect/inventory-import
 ```
 
 The address is the collector's base, `https://` and no query (`https://otlp.example.test/otlp`): the stack adds

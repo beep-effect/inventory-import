@@ -55,7 +55,7 @@ describe("what the hook refuses", () => {
     "gh pr merge 12 --merge --auto",
     "gh pr merge 12 --merge --auto --match-head-commit abc",
     "gh pr merge 12 --merge --match-head-commit abc",
-    "gh -R kriegcloud/inventory-import pr merge 12",
+    "gh -R beep-effect/inventory-import pr merge 12",
     "cd x && gh pr merge 12 --merge"
   ])("refuses %s", (command) => {
     expect(refused(command)).toBe(true)

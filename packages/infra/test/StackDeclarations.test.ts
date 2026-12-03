@@ -287,7 +287,7 @@ layer(
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
       const stack = yield* declarations
       expect(resourceProps(stack, "ReferencePoint")).toEqual({
-        owner: "kriegcloud",
+        owner: "beep-effect",
         repository: "inventory-import",
         name: "reference point",
         target: "branch",
