@@ -70,6 +70,9 @@ is asked and answered in the same sitting, so an open decision is not written.
 - Six point at a file that is not there, and `bun run docs:check` passes. Four are a decision or history file one
   `../` short of the folder it means (`explorations/ideal-architecture/decisions/…change-classification-round-one…`
   to `../../goals/ci-speed/SPEC.md`, for one). The validator does not read a link at all.
+  Corrected the same day, when they were fixed (pull request 799): five are broken, each one `../` short; the
+  sixth, `[ui](ui.md)` in `goals/focus-and-friction/PLAN.md`, sits inside a code span and is not a link. The
+  reader that counted them did not skip code.
 - 166 of the 461 decision files are linked from no other document. They are reachable only by a listing of their
   folder or by a search.
 - A relation is said in a field in three places: `from` (279 files), `goals` (10) and `supersedes` (1). `from` and

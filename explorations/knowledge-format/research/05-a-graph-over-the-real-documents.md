@@ -86,6 +86,8 @@ Along the way:
   and never parses it, so the check passes. OKF's one hard rule is that a frontmatter block parses as a YAML
   mapping; by that rule these twelve do not conform.
 - **Six links point at files that are not there**, the same six as [report 01](01-the-documents-as-they-are.md).
+  Five, once looked at one by one: the sixth is inside a code span. Eleven of the twelve frontmatter blocks and
+  the five links were fixed the same day in pull request 799; the twelfth block is in a frozen log.
 
 ## Plain TypeScript against RDF
 

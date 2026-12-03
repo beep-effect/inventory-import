@@ -6,6 +6,9 @@ description: "Three goals, in order, that make the repository's documents one ch
 
 # Brief
 
+Status, 2026-12-03, after signing: the Problem's "eleven frontmatter blocks" are the eleven that pull request 799
+fixed; a twelfth, in a frozen log, still does not parse (the first rabbit hole).
+
 ## Problem
 
 The repository keeps 937 documents in four folders, and its check holds almost nothing about them
