@@ -37,9 +37,12 @@ export const atomsProfileSource = ".oxlintrc.atoms.jsonc"
 export const formLintSource = "packages/foundation/ui-system/form/.oxlintrc.json"
 export const reviewLintSource = "packages/review/.oxlintrc.json"
 
-/** Real files the finder of a `.tsx` file's components is held to: the pilot's compound and a screen with helpers. */
+/**
+ * Real files the finder of a `.tsx` file's components is held to: the pilot's compound and a component file with a
+ * private helper component.
+ */
 export const pageHeaderSource = "packages/foundation/ui-system/ui/src/PageHeader.component.tsx"
-export const peopleScreenSource = "packages/access/web/src/People.screen.tsx"
+export const addPersonSource = "packages/access/web/src/People/AddPerson.component.tsx"
 
 /** Real files the law of event props is held to: the review region's props, and the pilot, which passes it. */
 export const reviewPropsSource = "packages/review/src/Region/ReviewRegion.component.tsx"
@@ -62,7 +65,7 @@ export const rootSources = [
   { path: modelWorkerSource, folder: false },
   { path: backfillWaitSource, folder: false },
   { path: pageHeaderSource, folder: false },
-  { path: peopleScreenSource, folder: false },
+  { path: addPersonSource, folder: false },
   { path: reviewPropsSource, folder: false },
   { path: viewsSource, folder: false },
   { path: noticesFolder, folder: true },

@@ -15,7 +15,7 @@ import type * as Layer from "effect/Layer"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { actor, askedWhenChangedElsewhere, session, signedInAsked } from "@inventory/access-web/Session"
+import { actor, askedWhenChangedElsewhere, session, signedInAsked } from "@inventory/access-web/Session/Session.atoms"
 import { provideApi } from "@inventory/client/Api.runtime"
 import { askedAgainWhenBack } from "@inventory/client/Connection.atoms"
 import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/Member.runtime"

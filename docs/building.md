@@ -184,7 +184,7 @@ The API runs in workerd, locally and deployed. Measured in this repo:
 Sign-in is Better Auth: `@inventory/access-host/SessionIdentity` turns the session cookie into the actor
 ([docs/auth.md](auth.md)). `HeaderIdentity` in `@inventory/access-host/AccessTest` (a header names the member) is
 for tests only. The browser
-asks who is signed in once (the `session` atom of `@inventory/access-web/Session`, `GET /api/v1/identity/session`; a
+asks who is signed in once (the `session` atom of `@inventory/access-web/Session/Session.atoms`, `GET /api/v1/identity/session`; a
 screen reads `member` from `@inventory/client/Member.atoms`). Every read is kept per member and organization, so
 another account or another organization starts from nothing, and a sign-out lets every read go. What must stay real
 in every new endpoint:

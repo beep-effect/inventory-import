@@ -8,13 +8,13 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./Access": "./src/Access.runtime.ts",
-    "./Session": "./src/Session.atoms.ts",
-    "./SignIn": "./src/SignIn.screen.tsx",
-    "./SignInForm": "./src/SignIn.form.ts",
-    "./People": "./src/People.screen.tsx",
-    "./AddPerson": "./src/AddPerson.form.ts",
-    "./AuditEvents": "./src/AuditEvents.screen.tsx"
+    "./*.screen": "./src/*.screen.tsx",
+    "./*.component": "./src/*.component.tsx",
+    "./*.atoms": "./src/*.atoms.ts",
+    "./*.runtime": "./src/*.runtime.ts",
+    "./*.data": "./src/*.data.ts",
+    "./*.value": "./src/*.value.ts",
+    "./*.browser": "./src/*.browser.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json",
@@ -53,6 +53,12 @@
     "family": "context",
     "context": "access",
     "layer": "web",
-    "modules": []
+    "modules": [
+      "Access",
+      "AuditEvents",
+      "People",
+      "Session",
+      "SignIn"
+    ]
   }
 }

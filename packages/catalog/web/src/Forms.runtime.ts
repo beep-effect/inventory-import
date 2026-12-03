@@ -17,7 +17,7 @@ import type { PathIssue } from "@inventory/form/Form.rules"
 import { makeForms } from "@inventory/form/Form.runtime"
 
 /**
- * One issue of a refused request as a form's, read as the access screens read it (their `internal/forms.ts`): a value
+ * One issue of a refused request as a form's, read as the access screens read it (their `Access/AccessForms.runtime.ts`): a value
  * of the payload is a box, by its path under `payload`; any other part of the request is said of the form. Its
  * sentence is the one `sayError` says of that issue, never the server's own text.
  */

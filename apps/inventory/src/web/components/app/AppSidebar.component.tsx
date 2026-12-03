@@ -32,7 +32,8 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { sessionView, signInAs, signOut, switchOrganization } from "@inventory/access-web/Session"
+import { sessionView, switchOrganization } from "@inventory/access-web/Session/Session.atoms"
+import { signInAs, signOut } from "@inventory/access-web/Session/Session.browser"
 import { toastCause, toastError } from "@inventory/client/Toast.browser"
 import { linkTo, navigate } from "@inventory/ui/Route.browser"
 import type { Theme } from "@inventory/ui/Theme.atoms"

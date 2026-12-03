@@ -20,7 +20,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { UiComponent } from "../src/commands/Laws/internal/uiComponentsCode.ts"
 import { ComponentExport, PropsType, uiComponentsIn } from "../src/commands/Laws/internal/uiComponentsCode.ts"
-import { pageHeaderSource, peopleScreenSource } from "./support/rootSources.ts"
+import { addPersonSource, pageHeaderSource } from "./support/rootSources.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
@@ -358,13 +358,12 @@ layer(here)("the components of real files", (it) => {
   )
 
   it.effect(
-    "People.screen.tsx gives its screen and each helper component it declares",
+    "AddPerson.component.tsx gives its exported dialog and the private form it draws",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
-      const components = yield* read(peopleScreenSource)
+      const components = yield* read(addPersonSource)
       expect(components).toEqual([
-        ["AddPersonDialog", "", "None"],
-        ["AddPersonFields", "", "None"],
-        ["PeoplePage", "named PeoplePage", "None"]
+        ["AddPersonDialog", "named AddPersonDialog", "None"],
+        ["AddPersonFields", "", "None"]
       ])
     })
   )
