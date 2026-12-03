@@ -64,6 +64,35 @@ export declare namespace Chunk {
 }
 
 /**
+ * The files of a source that belong to an enrolled repository, and how many sessions it could not tell the
+ * repository of. Those are left out and counted, never guessed.
+ *
+ * @category models
+ */
+export class SourceFiles extends S.Opaque<SourceFiles, { readonly brand: unique symbol }>()(
+  S.Struct({
+    files: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({
+        description: "The files, relative to the source's root, sub-agent and workflow files among them"
+      })
+    ),
+    unjudged: S.Natural.pipe(
+      S.annotateKey({ description: "Sessions left out because the reader could not tell their repository" })
+    )
+  }).pipe(
+    $I.annoteSchema("SourceFiles", { description: "The files of a source that belong to an enrolled repository" })
+  )
+) {}
+
+/** `SourceFiles` on the wire. */
+export declare namespace SourceFiles {
+  export interface Encoded {
+    readonly files: ReadonlyArray<string>
+    readonly unjudged: number
+  }
+}
+
+/**
  * What a reader of one harness's store does.
  *
  * @category services
@@ -71,9 +100,12 @@ export declare namespace Chunk {
 export interface SourceReaderShape {
   /** The sources the enrolled repositories have on this machine; a repository not enrolled is never looked at. */
   readonly sources: (enrollment: Enrollment) => Effect.Effect<ReadonlyArray<Source>, SourceUnreadable>
-  /** The files a source holds, sub-agent and workflow files among them, relative to its root. */
-  readonly files: (source: Source) => Effect.Effect<ReadonlyArray<string>, SourceUnreadable>
-  /** The bytes past the last capture, or none when the file holds nothing new. */
+  /** The files a source holds for its repository, and how many sessions could not be told apart. */
+  readonly files: (source: Source) => Effect.Effect<SourceFiles, SourceUnreadable>
+  /**
+   * The bytes past the last capture, or none when the file holds nothing new. An append-only file gives whole lines
+   * only; a file rewritten whole gives all of it, and the caller compares its hash with the last capture's.
+   */
   readonly read: (request: ReadRequest) => Effect.Effect<O.Option<Chunk>, SourceUnreadable>
 }
 

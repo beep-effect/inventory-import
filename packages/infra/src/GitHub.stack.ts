@@ -340,6 +340,7 @@ export const github = Effect.gen(function* () {
     conditions: { include: ["~DEFAULT_BRANCH"] },
     bypassActors: adminBypass,
     pullRequest: { requiredApprovingReviewCount: 0 },
+    mergeQueue: { mergeMethod: "MERGE" },
     requiredStatusChecks: {
       checks: A.map(requiredChecks, (context) => ({ context })),
       strictRequiredStatusChecksPolicy: false
