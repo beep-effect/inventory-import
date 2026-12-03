@@ -47,6 +47,7 @@ import type { Models } from "../../src/server/Models.service.ts"
 import { cost, digits } from "../support/cost.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
+import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
 import { recorded } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
@@ -277,6 +278,26 @@ layer(TypedApp)("an import of items", (it) => {
       const takenResult = takenResultOption.value
       expect([taken.status, takenResult.takenBack, takenResult.created]).toEqual(["takenBack", 24, 1])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(157)
+    })
+  )
+})
+
+layer(TypedApp)("an import confirmed, taken back and confirmed again", (it) => {
+  it.effect(
+    "says what was fixed by the confirm in force, not by every confirm the import has had",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<typeof confirmTwice>> | S.SchemaError | FileProblem,
+      TestApiNeeds<"imports">
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const table = yield* stage(new File([messy], "items_messy.csv"))
+      const { first, again } = yield* confirmTwice({ client, table, acting: as("mem_marcus") })
+      expect([first.created, again.created]).toEqual([155, 155])
+      expect([first.fixed, again.fixed]).toEqual([
+        { rows: 17, cells: 20 },
+        { rows: 17, cells: 20 }
+      ])
     })
   )
 })

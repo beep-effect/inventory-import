@@ -404,6 +404,11 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
     /** The Review step is drawn. A draft nobody looks at is kept only while it holds something the server has not. */
     onScreen: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false))),
     /**
+     * How many of the import's steps that follow the draft are drawn: `onScreen` while one is. Counted, since one step
+     * is drawn before the one it replaces is told it has left (Review again, from the Result step).
+     */
+    screens: S.Int.pipe(S.withConstructorDefault(Effect.succeed(0))),
+    /**
      * Where the person's confirm is: not pressed; `waiting` for their save that is out to be answered; or `out`, sent
      * with the rows in `flight`. While it waits, a picture that arrives from anywhere but that save holds it back.
      */
@@ -504,6 +509,7 @@ export declare namespace Draft {
     readonly matching: boolean
     readonly typed: string
     readonly onScreen: boolean
+    readonly screens: number
     readonly confirm: ConfirmPhase.Encoded
     readonly heldBack: O.Option<HeldBack.Encoded>
     readonly stopped: number
@@ -529,7 +535,7 @@ export const DraftEvent = S.TaggedUnion({
    * before a reload, read when the step is drawn.
    */
   Opened: { kept: S.Option(Waiting) },
-  /** The Review step left the screen. */
+  /** A step of the import that follows its draft left the screen. */
   Left: {},
   /**
    * What a tab of the person's that is gone (closed or crashed) kept for this import, taken up by this tab; or, with

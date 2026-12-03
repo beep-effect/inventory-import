@@ -83,11 +83,12 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
           O.match(HashMap.get(state.outcomes, asked.importId), { onNone: () => A.empty(), onSome: A.sort(byRow) })
       })
     )
-    // What the form-only rules changed in the rows the confirms wrote, as `findFixed` counts it on D1.
+    // What the form-only rules changed in the rows the confirm in force wrote, as `findFixed` counts it on D1: a
+    // confirm taken back and made again wrote its own changes, and only the one the rows are of counts.
     const fixedOf: {
-      (asked: Asked, rows: ReadonlyArray<BatchOutcome>): (state: ImportBatchesState) => FixedCounts
-      (state: ImportBatchesState, asked: Asked, rows: ReadonlyArray<BatchOutcome>): FixedCounts
-    } = dual(3, (state: ImportBatchesState, asked: Asked, rows: ReadonlyArray<BatchOutcome>): FixedCounts => {
+      (batch: ImportBatch, rows: ReadonlyArray<BatchOutcome>): (state: ImportBatchesState) => FixedCounts
+      (state: ImportBatchesState, batch: ImportBatch, rows: ReadonlyArray<BatchOutcome>): FixedCounts
+    } = dual(3, (state: ImportBatchesState, batch: ImportBatch, rows: ReadonlyArray<BatchOutcome>): FixedCounts => {
       const wrote = HashSet.fromIterable(
         A.map(
           A.filter(rows, (row) => OutcomeKind.is.created(row.outcome) || OutcomeKind.is.updated(row.outcome)),
@@ -97,7 +98,8 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
       const ruled = A.filter(
         state.changes,
         (one) =>
-          one.importId === asked.importId &&
+          one.importId === batch.importId &&
+          one.batch === batch.id &&
           Change.guards.appliedByRule(one.change) &&
           HashSet.has(wrote, `${one.rowNumber}.${one.part}`)
       )
@@ -120,7 +122,7 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
                 return WrittenResult.make({
                   ...stamp,
                   outcomes: A.map(rows, rowOutcomeOf),
-                  fixed: fixedOf(state, asked, rows)
+                  fixed: fixedOf(state, batch, rows)
                 })
               }
             })
