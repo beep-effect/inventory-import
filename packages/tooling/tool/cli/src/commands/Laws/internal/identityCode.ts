@@ -535,11 +535,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
                   const described = O.match(recordNode, {
                     onNone: (): "missing" => "missing",
                     onSome: (record) =>
-                      A.some(list(record, "properties"), (p) => p.type === "SpreadElement")
-                        ? "computed"
-                        : recordSlotRead.naming === "old-composer"
-                          ? recordSlotRead.described
-                          : describedIn(O.some(record))
+                      recordSlotRead.naming === "old-composer" ? recordSlotRead.described : describedIn(O.some(record))
                   })
                   const declaration: Declaration = {
                     ...base,
@@ -706,21 +702,14 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         })
       ]
     if (declaration.described === "literal") return []
-    const spread = O.exists(record, (r) => A.some(list(r, "properties"), (p) => p.type === "SpreadElement"))
-    const description = O.flatMap(record, (r) => O.flatMap(propertyIn(r, "description"), bareAt("value")))
-    const plain = spread
-      ? "{ ⟪write the fields from the spread explicitly⟫, description: " +
-        O.match(description, { onNone: () => "⟪quoted description⟫", onSome: sourceOf }) +
-        " }"
-      : "{ description: ⟪write a quoted description⟫ }"
+    const plain = "{ ⟪retain other fields⟫, description: ⟪write a quoted description last⟫ }"
     return [
       finding({
         node: O.getOrElse(record, () => at.heritage),
         rule: "R6",
-        message: O.exists(record, (r) => A.some(list(r, "properties"), (p) => p.type === "SpreadElement"))
-          ? "a class or error annotation record must spell out its fields; a spread can replace its description"
-          : declaration.described === "computed"
-            ? `${declaration.kind} ${O.getOrElse(declaration.name, () => "")}'s description is not a nonblank string literal`
+        message:
+          declaration.described === "computed"
+            ? `${declaration.kind} ${O.getOrElse(declaration.name, () => "")}'s effective description must be a nonblank string literal; put it after any spread or computed key`
             : `${declaration.kind} ${O.getOrElse(declaration.name, () => "")} has no description`,
         replace: O.none(),
         instead: plain,

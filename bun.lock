@@ -937,7 +937,6 @@
         "effect": "catalog:",
       },
       "devDependencies": {
-        "@beep/identity-next": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",

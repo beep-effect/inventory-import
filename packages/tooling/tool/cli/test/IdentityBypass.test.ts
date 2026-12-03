@@ -393,6 +393,8 @@ describe("identity evidence at the declaration", () => {
     ],
     ['import * as M from "effect/rpc/RpcMiddleware"; class Gate extends M.Service<(Gate)>()($I.id("Gate")) {}', []],
     ['class Word extends S.Class<Word>($I.id("Word"))({}, {description:"word",...extra}) {}', ["R6"]],
+    ['class Word extends S.Class<Word>($I.id("Word"))({}, {...extra,description:"word"}) {}', []],
+    ['class Word extends S.Class<Word>($I.id("Word"))({}, {description:"word",[key]:""}) {}', ["R6"]],
     ['class Word extends S.Class<Word>($I.id("Word"))({}, {description:"  "}) {}', ["R6"]]
   ]
   for (const [source, expected] of probes)

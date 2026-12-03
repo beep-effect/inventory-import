@@ -104,8 +104,8 @@ export class Activity extends Model.Class<Activity>($I.id("Activity"))(
     })
   },
   {
-    description: "One line of the audit trail: who did what, in words a person can read",
-    ...aboutClass("inv:AuditEntry")
+    ...aboutClass("inv:AuditEntry"),
+    description: "One line of the audit trail: who did what, in words a person can read"
   }
 ) {
   /** Keep the public title of the audit-trail item when the model identifier changes. */

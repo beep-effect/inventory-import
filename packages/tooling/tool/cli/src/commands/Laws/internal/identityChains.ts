@@ -25,6 +25,7 @@ import {
   memberNames,
   ordinaryReceiver,
   propertyIn,
+  propertyName,
   propertyOf,
   rootOf,
   textOf
@@ -183,11 +184,14 @@ export const describedIn = (record: O.Option<Node>): Described =>
     onNone: () => "missing",
     onSome: (node) => {
       if (node.type !== "ObjectExpression") return "computed"
-      return O.match(O.flatMap(propertyIn(node, "description"), bareAt("value")), {
-        onNone: () =>
-          A.some(list(node, "properties"), (property) => property.type === "SpreadElement") ? "computed" : "missing",
-        onSome: (value) => (O.exists(textOf(value), (text) => Str.isNonEmpty(Str.trim(text))) ? "literal" : "computed")
+      const last = A.findLast(list(node, "properties"), (property) => {
+        const name = propertyName(property)
+        return O.isNone(name) || name.value === "description"
       })
+      if (O.isNone(last)) return "missing"
+      if (!O.contains(propertyName(last.value), "description")) return "computed"
+      const literal = O.flatMap(bareAt(last.value, "value"), textOf)
+      return O.exists(literal, (text) => Str.isNonEmpty(Str.trim(text))) ? "literal" : "computed"
     }
   })
 

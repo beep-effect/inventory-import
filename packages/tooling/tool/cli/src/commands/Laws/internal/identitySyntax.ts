@@ -166,6 +166,12 @@ export const importsOf = (program: Node): HashMap.HashMap<string, Imported> =>
     })
   )
 
+/** The statically known name of an object property. */
+export const propertyName = (property: Node): O.Option<string> =>
+  O.flatMap(field(property, "key"), (key) =>
+    property["computed"] === true ? textOf(key) : O.orElse(identifierOf(key), () => textOf(key))
+  )
+
 /** A property of an object literal, by its key. */
 export const propertyIn: {
   (key: string): (object: Node) => O.Option<Node>
@@ -173,11 +179,7 @@ export const propertyIn: {
 } = dual(2, (object: Node, key: string): O.Option<Node> =>
   A.findFirst(
     list(object, "properties"),
-    (property) =>
-      property.type === "Property" &&
-      O.exists(field(property, "key"), (name) =>
-        O.contains(property["computed"] === true ? textOf(name) : O.orElse(identifierOf(name), () => textOf(name)), key)
-      )
+    (property) => property.type === "Property" && O.contains(propertyName(property), key)
   )
 )
 
