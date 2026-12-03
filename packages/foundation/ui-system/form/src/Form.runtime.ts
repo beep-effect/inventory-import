@@ -147,8 +147,7 @@ const forDisplay = (issue: SchemaIssue.Issue): SchemaIssue.Issue => {
         const twin = expectedType(union.ast)
         return SchemaAST.isUnion(twin) ? new SchemaIssue.AnyOf(twin, [], union.input, options) : union
       },
-      Composite: (group) =>
-        new SchemaIssue.Composite(group.ast, A.map(group.issues, forDisplay), group.input, options),
+      Composite: (group) => new SchemaIssue.Composite(group.ast, A.map(group.issues, forDisplay), group.input, options),
       Pointer: (pointer) => new SchemaIssue.Pointer(pointer.path, forDisplay(pointer.issue)),
       Encoding: (encoding) =>
         new SchemaIssue.Encoding(encoding.ast, forDisplay(encoding.issue), encoding.input, options),

@@ -51,7 +51,14 @@ import { Problems, hasProblems, noProblems, saidOfForm } from "@inventory/form/v
 
 import { $FormId } from "../src/internal/identity.ts"
 import type { SupplierValues } from "./fixtures/Supplier.form.ts"
-import { Supplier, SupplierForm, maxNameLength, supplierAcross } from "./fixtures/Supplier.form.ts"
+import {
+  Supplier,
+  SupplierForm,
+  emptySupplierName,
+  longSupplierName,
+  maxNameLength,
+  supplierAcross
+} from "./fixtures/Supplier.form.ts"
 
 const $I = $FormId.create("test/Form")
 
@@ -244,7 +251,7 @@ describe("the definition as a Standard Schema", () => {
   it("uses underlying types at the paths of wrong fields and unmatched choices", () => {
     const name = S.String.annotate({ identifier: "@inventory/form/Name" })
     const standing = S.Literals(["open", "closed"]).annotate({ identifier: "@inventory/form/Standing" })
-    const readStanding = S.decodeUnknownResult(standing.annotate({ message: "Choose a standing." }))
+    const readStanding = S.decodeUnknownResult(standing.annotate(emptySupplierName))
     const tag = S.Literal("open").annotate({ identifier: "@inventory/form/Tag" })
     const validateFields = forms.make({
       schema: S.Struct({
@@ -259,18 +266,15 @@ describe("the definition as a Standard Schema", () => {
         tuple: S.Union([S.Tuple([tag]), S.Finite]),
         lazy: S.Union([S.suspend(() => name), S.Finite]),
         plain: S.String,
-        explained: name.annotate({ message: "Write a name." }),
-        explainedChoice: standing.annotate({ message: "Choose a standing." }),
+        explained: name.annotate(emptySupplierName),
+        explainedChoice: standing.annotate(emptySupplierName),
         override: name.check(
-          S.makeFilter(
-            (value) => {
-              const result = readStanding(value)
-              return Result.match(result, { onFailure: (error) => error.issue, onSuccess: () => undefined })
-            },
-            { message: "Choose an available state." }
-          )
+          S.makeFilter((value) => {
+            const result = readStanding(value)
+            return Result.match(result, { onFailure: (error) => error.issue, onSuccess: () => undefined })
+          }, longSupplierName)
         ),
-        checked: name.check(S.isMinLength(1, { message: "Enter at least one character." }))
+        checked: name.check(S.isMinLength(1, emptySupplierName))
       }),
       submit: dual(2, (_payload: unknown, _context: { readonly values: unknown }) => Effect.void)
     }).validator["~standard"].validate
@@ -305,10 +309,10 @@ describe("the definition as a Standard Schema", () => {
         { path: ["tuple"], message: 'Expected readonly [ "open", ... ] | number' },
         { path: ["lazy"], message: "Expected string" },
         { path: ["plain"], message: "Expected string" },
-        { path: ["explained"], message: "Write a name." },
-        { path: ["explainedChoice"], message: "Choose a standing." },
-        { path: ["override"], message: "Choose an available state." },
-        { path: ["checked"], message: "Enter at least one character." }
+        { path: ["explained"], message: emptySupplierName.message },
+        { path: ["explainedChoice"], message: emptySupplierName.message },
+        { path: ["override"], message: longSupplierName.message },
+        { path: ["checked"], message: emptySupplierName.message }
       ]
     })
   })

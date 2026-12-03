@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Identity
-description: Every package names its declarations through one composer with three verbs, id, annotate and named, each name a PascalCase literal under the package's npm name; what the types refuse, the eight rules the identity law will hold from step 2 of goals/identity, and what the composer does not name.
+description: Every package names its declarations through one composer with three verbs, id, annotate and named, each name a PascalCase literal under the package's npm name; what the types refuse, the eight rules the identity law checks, and what the composer does not name.
 tags: [schema, effect, engineering]
 status: draft
 reach: offered to beep-effect
@@ -14,11 +14,8 @@ literal, beside Effect's own constructor, and an identifier is the package's npm
 
 **Where this stands.** The composer is `@beep/identity-next/Identity`
 (`packages/foundation/modeling/identity-next`), built under that name until the vendored `@beep/identity` is deleted
-at the goal's close, when it takes the name `@beep/identity`. No package's `src` uses it yet
-(`@inventory/usage-domain`'s tests hold the cases that need `LiteralKit` or a block): until a package is swept
-(`packages/kernel` in step 2, the others in the plan's rows 3 to 29) it uses the old composer of
-`@beep/identity/packages`, and the law that holds the rules below comes with step 2. Today the types are what is
-checked.
+at the goal's close, when it takes the name `@beep/identity`. The kernel uses it, and a newly generated package starts with it.
+A package awaiting its sweep still uses the old composer from `@beep/identity/packages`.
 
 ## The composer line
 
@@ -31,7 +28,7 @@ import * as Identity from "@beep/identity-next/Identity"
 export const $I = Identity.make("@inventory/kernel")
 ```
 
-Check: held by the law from step 2 of goals/identity (rule 1 below).
+Rule 1 checks this file.
 
 ## The three verbs
 
@@ -85,44 +82,39 @@ need `LiteralKit` or the pointer helpers are in `packages/usage/domain/test/Iden
 
 ## The rules the law holds
 
-The law is `bun run beep laws identity`, in `bun run check` from step 2 of goals/identity; none of the rules is
-checked today. The law reads `src` only, without types, and covers a package once its `identity.ts` is made with the
-new composer.
+Run `bun run beep laws identity` to check the same rules as `bun run check`. The law reads source syntax.
+During the sweep, it checks all eight rules in a package once its canonical composer file adopts the new composer.
+A call to the new maker elsewhere, including through an alias, is refused even before a package adopts it.
+Use `--write` for mechanical source repairs, `--write --tests` to convert test calls, and `--census` to count
+declarations across workspaces.
 
 1. **The file.** `src/internal/identity.ts` is one import of the identity package and
    `export const $I = Identity.make("<literal>")`, the literal equal to `package.json`'s name. Nothing else calls
    `Identity.make`; no file imports another package's composer; `$I` appears only as `$I.id(`, `$I.annotate(`,
    `$I.named(` or the first argument of a factory, never aliased, destructured or re-exported. The composer's import
-   is recognised by resolving its path. A workspace whose `src` declares anything rule 5 names, and has no such file,
-   is refused. Held by the law from step 2 of goals/identity.
-2. **The literal.** A name is a string literal in the verb's fixed place, in either form of the verb. Held by the law
-   from step 2 of goals/identity.
+   is recognised by resolving its path. At the close of the sweep, every workspace whose `src` declares anything rule 5 names requires this file.
+2. **The literal.** A name is a string literal in the verb's fixed place, in either form of the verb.
 3. **What it says.** A name is the name of the class or const it names, first letter capital. Where another
    declaration of the package already has that name, it ends with it behind a prefix the writer chooses
    (`$I.id("ItemState")` for `class State`). A tagged error's or tagged class's tag is its class's name, written as a
    literal. A block's name is its own literal first argument; a `Domain.Decision`'s is its class. A factory called
-   with `$I` and a literal names the const it is bound to. Held by the law from step 2 of goals/identity.
+   with `$I` and a literal names the const it is bound to.
 4. **Once.** No two declarations of a package share a name, except a schema's wire side
-   (`S.annotateEncoded($I.named(...))`), which may repeat the name of the schema it sits on. Held by the law from
-   step 2 of goals/identity.
+   (`S.annotateEncoded($I.named(...))`), which may repeat the name of the schema it sits on.
 5. **Everything.** Each schema class (`S.Class`, `S.TaggedError`, `S.TaggedClass`, `S.Error`, `S.Opaque`,
    `Model.Class`, `.extend`) at any depth, each schema reachable from another file (an `export const`, a member of an
    exported object, a namespace member, a default export), each `Context.Service`, `Context.Reference`,
    `HttpApiMiddleware.Service` and `RpcMiddleware.Service` key, and each `@alchemy.run/domain` block that takes a
    record is named through the composer. A string-literal key and an `identifier` key in any record are refused.
    `Domain.Relation` takes no name. A `Domain.RequestContext` key is a string literal of three parts,
-   `<package.json name>/<Segment>/<ClassName>`, as the two are today: the composer does not write it. Held by the law
-   from step 2 of goals/identity.
+   `<package.json name>/<Segment>/<ClassName>`, as the two are today: the composer does not write it.
 6. **Descriptions.** A class's or an error's record is a plain record with a `description` that is a string literal
-   and not empty. A check's record (`S.makeFilter`, `S.is*`) is plain and has no name. Held by the law from step 2 of
-   goals/identity.
+   and contains at least one non-whitespace character. A check's record (`S.makeFilter`, `S.is*`) is plain and has no name.
 7. **Places.** `$I.id` is an identifier argument, never a tag. `$I.named` is a block's last argument or the argument
    of `S.annotateEncoded`, never a class's or an error's record, a check's, or Effect's own `.annotate`.
    `$I.annotate` is the last naming step of its pipe: after it only `S.brand`, a constructor or decoding default,
-   `S.annotateKey`, `S.annotateEncoded`, `withStatics` and `S.toTaggedUnion` may follow, and one schema has one. Held
-   by the law from step 2 of goals/identity.
-8. **Self.** A middleware's `Service` has its own class as its first type argument. Held by the law from step 2 of
-   goals/identity.
+   `S.annotateKey`, `S.annotateEncoded`, `withStatics` and `S.toTaggedUnion` may follow, and one schema has one.
+8. **Self.** A middleware's `Service` has its own class as its first type argument.
 
 ## What the composer does not name
 
