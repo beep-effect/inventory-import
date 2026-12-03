@@ -8,12 +8,14 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./CheckRule": "./src/CheckRule.schema.ts",
     "./D1": "./src/D1.service.ts",
     "./D1Check": "./src/D1Check.schema.ts",
     "./D1Error": "./src/D1.errors.ts",
     "./D1Test": "./src/D1.test-layer.ts",
     "./D1Instant": "./src/D1Instant.schema.ts",
     "./Drizzle": "./src/Drizzle.service.ts",
+    "./DrizzleCheck": "./src/DrizzleCheck.rules.ts",
     "./DrizzleColumn": "./src/DrizzleColumn.rules.ts"
   },
   "scripts": {

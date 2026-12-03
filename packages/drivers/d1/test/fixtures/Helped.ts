@@ -1,0 +1,212 @@
+/**
+ * Tables whose checks the check helper (`@beep/d1/DrizzleCheck`) derives from their columns' schemas, one helper's
+ * work a table, and the `CREATE TABLE` drizzle-kit would write for each (its convertor's form, with `IF NOT EXISTS` so
+ * every test can make them again). No drizzle-kit runs here (goals/drizzle, step 8 brings it in); the check's SQL is
+ * written as drizzle-kit writes it, through the SQLite dialect with no table before a column.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import type { SQLiteTable } from "drizzle-orm/sqlite-core"
+import { SQLiteDialect, getTableConfig, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core"
+
+import { D1Instant } from "@beep/d1/D1Instant"
+import { checkName, derivedCheck } from "@beep/d1/DrizzleCheck"
+import { date } from "@beep/d1/DrizzleColumn"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $D1Id } from "../../src/internal/identity.ts"
+
+const $I = $D1Id.create("D1TestFixtures")
+
+/** Units, one with a quote in it and one written to break out of its quotes. */
+export const Unit = LiteralKit(["EA", "BX", "it's", "'); DROP TABLE helpedUnit; --"]).pipe(
+  $I.annoteSchema("HelpedUnit", { description: "A unit the fixture table knows, two of them awkward to quote" })
+)
+
+/** The decoded value of `Unit`. */
+export type Unit = typeof Unit.Type
+
+/** `Unit` as it is stored. */
+export declare namespace Unit {
+  export type Encoded = "EA" | "BX" | "it's" | "'); DROP TABLE helpedUnit; --"
+}
+
+/** A count from 0 to 1000. */
+export const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 1000 })).pipe(
+  $I.annoteSchema("HelpedCount", { description: "A count from 0 to 1000" })
+)
+
+/** The decoded value of `Count`. */
+export type Count = typeof Count.Type
+
+/** `Count` as it is stored. */
+export declare namespace Count {
+  export type Encoded = number
+}
+
+/** A position from 1, or none: stored in a column named `order`, a word of SQL. */
+export const Position = S.OptionFromNullOr(S.Int.check(S.isGreaterThanOrEqualTo(1))).pipe(
+  $I.annoteSchema("HelpedPosition", { description: "A position from 1, or none" })
+)
+
+/** The decoded value of `Position`. */
+export type Position = typeof Position.Type
+
+/** `Position` as it is stored. */
+export declare namespace Position {
+  export type Encoded = number | null
+}
+
+/** A ratio above one half and up to two and a half. */
+export const Ratio = S.Finite.check(S.isGreaterThan(0.5), S.isLessThanOrEqualTo(2.5)).pipe(
+  $I.annoteSchema("HelpedRatio", { description: "A ratio above 0.5, at most 2.5" })
+)
+
+/** The decoded value of `Ratio`. */
+export type Ratio = typeof Ratio.Type
+
+/** `Ratio` as it is stored. */
+export declare namespace Ratio {
+  export type Encoded = number
+}
+
+/** A label of two to five code units. */
+export const Label = S.String.check(S.isBetweenLength(2, 5)).pipe(
+  $I.annoteSchema("HelpedLabel", { description: "A label of 2 to 5 UTF-16 code units" })
+)
+
+/** The decoded value of `Label`. */
+export type Label = typeof Label.Type
+
+/** `Label` as it is stored. */
+export declare namespace Label {
+  export type Encoded = string
+}
+
+/** A flag, stored as 0 or 1. */
+export const Flag = S.BooleanFromBit.pipe($I.annoteSchema("HelpedFlag", { description: "A flag stored as 0 or 1" }))
+
+/** Literals with quotes, in a column whose name has a double quote in it. */
+export const Quoted = LiteralKit(["a'b", "''"]).pipe(
+  $I.annoteSchema("HelpedQuoted", { description: "Literals with single quotes in them" })
+)
+
+/** The decoded value of `Quoted`. */
+export type Quoted = typeof Quoted.Type
+
+/** `Quoted` as it is stored. */
+export declare namespace Quoted {
+  export type Encoded = "a'b" | "''"
+}
+
+/** The decoded value of `Flag`. */
+export type Flag = typeof Flag.Type
+
+/** `Flag` as it is stored. */
+export declare namespace Flag {
+  export type Encoded = 0 | 1
+}
+
+/** A list of literals: `uom IN (…)` with its type guard. */
+export const helpedUnit = sqliteTable("helpedUnit", { uom: text("uom").notNull() }, (t) => [
+  ...derivedCheck({
+    name: checkName({ table: "helpedUnit", column: "uom", rule: "known" }),
+    column: t.uom,
+    schema: Unit
+  })
+])
+
+/** An integer range, and a nullable one in a column named `order`. */
+export const helpedCount = sqliteTable(
+  "helpedCount",
+  { count: integer("count").notNull(), order: integer("order") },
+  (t) => [
+    ...derivedCheck({
+      name: checkName({ table: "helpedCount", column: "count", rule: "count" }),
+      column: t.count,
+      schema: Count
+    }),
+    ...derivedCheck({
+      name: checkName({ table: "helpedCount", column: "order", rule: "position" }),
+      column: t.order,
+      schema: Position
+    })
+  ]
+)
+
+/** A range of reals, one end left out. */
+export const helpedRatio = sqliteTable("helpedRatio", { ratio: real("ratio").notNull() }, (t) => [
+  ...derivedCheck({
+    name: checkName({ table: "helpedRatio", column: "ratio", rule: "range" }),
+    column: t.ratio,
+    schema: Ratio
+  })
+])
+
+/** A length. */
+export const helpedLabel = sqliteTable("helpedLabel", { label: text("label").notNull() }, (t) => [
+  ...derivedCheck({
+    name: checkName({ table: "helpedLabel", column: "label", rule: "length" }),
+    column: t.label,
+    schema: Label
+  })
+])
+
+/** A flag, and Better Auth's `date` column with D1Instant's type guard (a column of NUMERIC affinity). */
+export const helpedFlag = sqliteTable("helpedFlag", { flag: integer("flag").notNull(), at: date("at") }, (t) => [
+  ...derivedCheck({
+    name: checkName({ table: "helpedFlag", column: "flag", rule: "known" }),
+    column: t.flag,
+    schema: Flag
+  }),
+  ...derivedCheck({
+    name: checkName({ table: "helpedFlag", column: "at", rule: "moment" }),
+    column: t.at,
+    schema: S.OptionFromNullOr(D1Instant)
+  })
+])
+
+/** A column whose name needs quoting, with literals that need it too. Its check names a column it does not have. */
+export const helpedQuoted = sqliteTable("helpedQuoted", { odd: text('we"ird').notNull() }, (t) => [
+  ...derivedCheck({
+    name: checkName({ table: "helpedQuoted", column: "weird", rule: "known" }),
+    column: t.odd,
+    schema: Quoted
+  })
+])
+
+/** Every table of the fixture. */
+export const helpedTables: ReadonlyArray<SQLiteTable> = [
+  helpedUnit,
+  helpedCount,
+  helpedRatio,
+  helpedLabel,
+  helpedFlag,
+  helpedQuoted
+]
+
+const dialect = new SQLiteDialect()
+
+/** A check's SQL as drizzle-kit writes it into a migration: through the dialect, no table before a column. */
+export const checkSql = (table: SQLiteTable): ReadonlyArray<{ readonly name: string; readonly value: string }> => {
+  const { name, checks } = getTableConfig(table)
+  return A.map(checks, (built) => ({
+    name: built.name,
+    value: Str.replaceAll(`"${name}".`, "")(dialect.sqlToQuery(built.value, "indexes").sql)
+  }))
+}
+
+/** The `CREATE TABLE` drizzle-kit writes for a table of these columns and checks, made idempotent. */
+export const createTable = (table: SQLiteTable): string => {
+  const { name, columns } = getTableConfig(table)
+  const lines = A.appendAll(
+    A.map(columns, (column) => `\t\`${column.name}\` ${column.getSQLType()}${column.notNull ? " NOT NULL" : ""}`),
+    A.map(checkSql(table), (built) => `\tCONSTRAINT "${built.name}" CHECK(${built.value})`)
+  )
+  return `CREATE TABLE IF NOT EXISTS \`${name}\` (\n${A.join(lines, ",\n")}\n);`
+}
