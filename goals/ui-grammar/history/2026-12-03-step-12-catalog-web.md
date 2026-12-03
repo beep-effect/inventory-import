@@ -1442,3 +1442,194 @@ not listed, an answer by a model, the sentence for an answer that came after lea
 over a refresh, phone width, a build. On the review, "Accept for the 2 ticked" was pressed and three seconds later
 the button still read "Import 155, skip 45"; the review is not this pull request's, and it was not compared with
 `main`.
+
+## Pull request D: `Import/`, `Match/` and the first `Result/` file
+
+On `ui-grammar/step-12-d-import-match`, cut at `3b04fdd4` (pull request C's head, with `main` merged in, while C
+waited on its checks). Built in several parts by several sessions. This section holds D1 (`f751c5720`, the import's
+words) and D2 (`7a8dc85ad`, the import's address); D3 (`ImportPage`), D4 (`Imports.atoms`) and D5 (`Match/`) are
+left to the next sessions and get their own parts below.
+
+### The build before anything moved
+
+`bun run build` in `apps/inventory` at `3b04fdd4`, exit 0: 66 lines of JavaScript (the client's chunks, the
+Worker's bundle and the server's). The ones this part touches: `format` 2.50 kB (the import's words, a chunk of its
+own shared by the four steps and Items), `SavedProgress.atoms` 2.18 kB, `NotSet.component` 101.94 kB (Rollup's name
+for the shared table code), `ResultStep.screen` 9.66 kB, `MatchStep.screen` 3.36 kB, `ReviewStep.screen` 259.08 kB,
+`ImportPage.screen` 58.35 kB, `ItemsPage.screen` 51.41 kB, `Workspace.component` 18.60 kB.
+
+### What was built (D1)
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/internal/format.tsx` | `src/Import/ImportWords.rules.ts` (`leftToDecide`, `heldBackSentence`, `notImportedColumn`) | rename (`git mv`, then the rest taken out; `git show -M f751c5720`: `{internal/format.tsx => Import/ImportWords.rules.ts}`) |
+| | `src/Import/ImportWords.data.ts` (`importWords`, `reviewStepWords`) | added |
+| | `src/Result/ResultTable.component.tsx` (`ResultTableText`, was `Text`; `ResultTableOutcome`, was `OutcomePill`; each with its Props; private `outcomeTone`) | added |
+| | the hand-on of `day`, `when` (`Dates.rules`) and `download` (`saveCsv` of `SaveFile.browser`) | dropped: readers import the kit's own files |
+
+Importers rewritten, each once, to its final path (9):
+
+- `src/UploadStep.screen.tsx` (`leftToDecide`), `src/MatchStep.screen.tsx` (`notImportedColumn`),
+  `src/ReviewStep.screen.tsx` (`reviewStepWords` from the data file, `heldBackSentence` and `notImportedColumn` from the
+  rules), `src/Activity/ImportDecisions.rules.ts` (`importWords`), `src/ItemsPage.screen.tsx` (`day`, `when` from
+  `@inventory/ui/Dates.rules`), `src/ResultStep.screen.tsx` (`importWords`, `notImportedColumn`, the two cells as
+  `<ResultTableText>` and `<ResultTableOutcome>`, `when` from `Dates.rules`, `saveCsv` from `SaveFile.browser`).
+- Tests: `reviewHonesty.test.ts`, `Draft/TakenBackWords.test.ts` and `Review/ReplacedItems.test.ts` read
+  `@inventory/catalog-web/Import/ImportWords.rules`.
+- `docs/ui.md` and `docs/architecture.md` name `Import/ImportWords.data.ts` where they named `internal/format.tsx`.
+- No `vi.mock`, `vi.doMock`, dynamic import, vite config, `.claude/agents` file or skill reference (`rg --hidden`) named
+  the file or its key. `Words.test.ts:164` names `packages/x/web/src/internal/format.tsx`, a made-up path for the
+  law's own test, and was left.
+
+The key `./ImportWords` goes in the same commit. `beep.modules` gains `Import` and `Result`: each folder joins the list
+in the commit that gives it its first file. `bun run beep laws encoded --write` was run.
+
+The laws' own files:
+
+- `Defaults.check.ts`: the `normalise` exception for format's trim ("a reviewed cell's whitespace made visible") names
+  `Result/ResultTable.component.tsx`, where `ResultTableText`'s trim now is. Writing the file before the exception
+  followed, the defaults hook refused it ("holds 1 normalise, and may hold 0"), which proves the exception is used.
+- `Words.test.ts`, "passes the status words the documents name": it reads `Import/ImportWords.data.ts` and expects
+  `importWords` not to be found there, since a words table in a data file passes.
+
+### The ledger lines (D1)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `block-files` | 48 lines, 80 places | 47, 79 |
+| `fast-refresh` | 5 lines, 16 places | 4, 8 |
+| `pattern-keys` | 16 lines | 15 |
+| `props-types` | 10 lines, 13 places | 9, 11 |
+| `words` | 7 lines, 13 places | 6, 10 |
+
+- Fell: `internal/format.tsx` (block-files 1, fast-refresh 8, pattern-keys 1, props-types 2, words 3). The three new
+  files break none of these laws, nor component-names, module-folders or comment-paths. Nothing was carried.
+- The defaults baseline names neither file: format's one trim was under the exception above, not the baseline.
+
+### What was proven (D1)
+
+New tests came first, written against `internal/format.tsx` through `./ImportWords` and passing there, then re-pointed
+to the new files, where they passed unchanged: `test/Import/ImportWords.test.ts` (every status word, the review step's
+two, `notImportedColumn` for 20, 1 and 0 rows) and `test/Result/ResultTable.test.ts` (a value as written, spaces kept;
+"Not set" for empty and for spaces only; each outcome's pill in its word and tone, as `StatusPill` draws it).
+`leftToDecide` and `heldBackSentence` were already pinned (`reviewHonesty.test.ts`, `TakenBackWords.test.ts`,
+`ReplacedItems.test.ts`).
+
+Each change below was made once on the moved code, run, seen to fail, and undone:
+
+- `ResultTableText` without its trim: "is Not set where the file left it empty or wrote only spaces" failed.
+- Already there's pill in the success tone: "is the outcome's word in the outcome's tone" failed.
+- "Taken Back" for "Taken back": the words test and the pill test failed.
+- `reviewStepWords.stored` as "Imported": "gives the review step the words it shares" failed.
+- "rows have" for one row in `notImportedColumn`: its test failed.
+- `leftToDecide` saying "Nothing left": `reviewHonesty.test.ts` failed.
+- `importWords` built by a function in the data file: the tooling's words test failed.
+
+`bun run check:changed` before the commit: catalog-web 644 tests in 76 files, the tooling 2308, every law but
+`dual:check`, which fails on `packages/tooling/tool/cli/src/commands/Check/HostBudget.service.ts:68` alone. That file
+is `main`'s, unchanged here (`git diff 3b04fdd46 -- <file>` is empty), and the orchestrator named it as `main`'s own
+failure at this base. The format check first failed on six re-pointed files and passed after `bun run format`.
+
+### The build after (D1)
+
+Exit 0, 68 lines. The lazy chunks are all there (`Reader.main`, `Csv.rules`, `Xlsx.rules`, `MatchStep.screen`,
+`ReviewStep.screen`, `ResultStep.screen`, `NotImported.rules`, `ReviewDraft.atoms`, the pages). What moved:
+
+- `format` 2.50 kB is gone. In its place `ImportWords.rules` 3.57 kB (the sentences, with `SavedProgress.atoms`'s code,
+  whose 2.18 kB chunk went: Rollup put the two in one chunk, as they have the same readers now), `ImportWords.data`
+  0.20 kB and `StatusPill.component` 0.57 kB.
+- The shared table chunk is named `use-data-table` 101.84 kB, and `NotSet.component` is a 0.15 kB chunk of its own (it
+  was the 101.94 kB one's name).
+- `ResultStep.screen` 9.66 to 10.09 kB (its two cells now sit in its own chunk), `MatchStep.screen` 3.36 to 3.42,
+  `ImportPage.screen` 58.35 to 58.41, `ItemsPage.screen` 51.41 to 51.45, `ReviewStep.screen` 259.08 to 259.18,
+  `Workspace.component` 18.60 to 18.69, `PastImports.atoms` 1.87 to 1.89; three chunks moved by 0.01 kB.
+- `index` (the first download) 1,415.61 to 1,415.71 kB. It names the two `ImportWords` chunks only in its list of
+  what the lazy chunks need, never as a static import.
+
+### What was built (D2)
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/internal/route.ts` | `src/Import/ImportAddress.rules.ts` (`stepInAddress`, `importInAddress`, `importAddress`) | rename (`git show -M 7a8dc85ad`: `{internal/route.ts => Import/ImportAddress.rules.ts}`, 14 lines changed) |
+| | `src/Import/values/ImportStep.value.ts` (`ImportStep`, with its type and `Encoded`) | added |
+
+The schema moved as it was written: no identifier (it had none), the same description, the same four literals in the
+same order. The two files import nothing of catalog-web but the value, so the first download gains nothing.
+
+Importers rewritten, each once, to its final path (13):
+
+- Source, by relative path: `ImportPage.screen`, `UploadStep.screen`, `MatchStep.screen`, `ReviewStep.screen`,
+  `ResultStep.screen`, `ReviewDraft.atoms`, `Upload.atoms`, `internal/SheetButton.tsx`,
+  `Activity/PastImportsTable.component`, `Activity/ImportDecisionsTable.component` (10).
+- The app: `Workspace.component.tsx` and `Preload.browser.ts` read `@inventory/catalog-web/Import/ImportAddress.rules`
+  and `@inventory/catalog-web/Import/values/ImportStep.value`.
+- Tests: `RemoveImportAddress.test.ts` (the rules' key) and the new `Import/ImportAddress.test.ts`.
+- No `vi.mock`, `vi.doMock`, dynamic import, vite config, document or skill reference named the file or its key.
+  `PatternKeys.test.ts:491` names `./src/internal/route.ts` as a made-up target of the law's advice, and was left.
+
+The keys: `./Route` goes; `./*.value` opens, since the app reads `ImportStep`. With it open, the imports law refuses a
+relative path to a value file from a test, so `bun run imports:fix` rewrote 27 test files (Assistant 4, Draft 14 and
+the draft world's three support files, Notices 1, Reading 3, `RemoveImport.test.ts`, `UploadOwner.test.ts`) to read
+their value files through the key, and `bun run format` sorted them. None of them mocks a value file.
+`bun run beep laws encoded --write` was run (1733 drift tests, as before).
+
+### The ledger lines (D2)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `block-files` | 47 lines, 79 places | 46, 78 |
+| `pattern-keys` | 15 lines | 14 |
+
+- Fell: `internal/route.ts` (block-files 1, pattern-keys 1). The new files break no law. Nothing was carried; the
+  defaults baseline names neither file.
+
+### What was proven (D2)
+
+`test/Import/ImportAddress.test.ts` came first, written against `internal/route.ts` through `./Route` and passing
+there: the address of a step (`/?import=<id>&step=review`, the import first), the dual's step-first form, every step
+written and read back, the four steps in the page's order, and a step in another case naming none. Each change below
+was made once on the moved code, run, seen to fail, and undone:
+
+- The address written step first: the two address tests failed.
+- `importAddress` made `dual(1, …)`: both test files failed to load.
+- `stepInAddress` reading `Step=`: the read-back test and `RemoveImportAddress.test.ts`'s step test failed.
+- `ImportStep`'s literals in another order: "are the four the page shows, in its order" failed.
+- `importInAddress` taking any text as an id: `RemoveImportAddress.test.ts`'s malformed-id test failed.
+
+`bun run check:changed` before the commit: catalog-web 644 tests, the app 246 in its fast project, the tooling 2308,
+every law but `dual:check`, again only at `HostBudget.service.ts:68`. `bunx fallow architecture --cycles` found no
+cycle. `tsrs` passed for catalog-web (source and tests) and the app.
+
+### The build after (D2)
+
+Exit 0, the 68 lines of D1, the same names and sizes but `Workspace.component` 18.69 to 18.70 kB.
+
+### Checked again before this section was committed
+
+The session that built D1 and D2 was cut off before it committed this section. The next session read both commits
+against the plan: the moved code is the old code to the character (the trim, the words, the address, the four
+literals), the `Defaults.check.ts` exception and the words test follow the files, no reader names `internal/format`,
+`internal/route`, `./ImportWords` or `./Route` any more (`rg --hidden`; only the laws' own made-up paths and older
+goal documents name them), and `Import` and `Result` are in `beep.modules`. `bun run check:changed` on `7a8dc85ad`
+with this section staged: 89 of 90 tasks passed (the app's 246 fast tests among them), and `dual:check` failed only at
+`HostBudget.service.ts:68`, as before. Nothing was missing, so nothing was added.
+
+### Not checked (D1 and D2)
+
+- Not seen on screen: this session started no dev server.
+- `bun run check` (the full check) was not run.
+- `bun run format` reordered the address imports in eight source files (the value's line and the rules' line swapped
+  places). Both files do no work at import beyond building `ImportStep`, so the order of import-time work is
+  unchanged; no test reads that order.
+- The plan's `test/Import/` and `test/Match/` moves of the existing tests (`ImportPage`, `RemoveImportAddress`,
+  `RemoveImport`, `ImportViewAnswers`, `ModelColumnMatch`) are not made here: they read `./Imports` and `./ImportPage`,
+  which D3 and D4 change. They are left with those parts.
+
+### What differs from the plan (D1 and D2)
+
+- `Import` joins `beep.modules` in D1, with `Result`, not at the end of the pull request: D1 gives the folder its first
+  file, and the step's rule is that a folder joins in that commit.
+- `./*.value` opening made 27 test files read value files through the key; the plan did not count them.
+- The plan counted 10 importers of format; there are 9 (6 source files, 3 tests) beside the docs, and the two new
+  tests.
+- `internal/SheetButton.tsx` reads `importAddress` too: the plan's "10 src files" included it without naming it.
