@@ -33,7 +33,7 @@ can do about it.
   from the server alike. A server step that stages a file answers 200 with `StagingOutcome(made)`, a `Schema.Result` of
   what it made or the `FileProblem`, and its endpoint's errors keep only what is not the file. Copy the endpoints and
   their handler from the import's upload steps (`packages/catalog/domain/src/Import/Imports.handler.ts`), and the screen from the Upload step
-  (`packages/catalog/web/src/UploadStep.screen.tsx`: `fileProblemTitles[kind]`, then the problem, then what to do). Check: a bad
+  (`packages/catalog/web/src/Upload/UploadStep.screen.tsx`: `fileProblemTitles[kind]`, then the problem, then what to do). Check: a bad
   file sent to the step answers 200 with `"_tag":"Failure"` holding the `FileProblem`, and the screen says what is
   wrong, then what to do.
 - **The model's failures have plain sentences**: no key, a key refused or out of credit (not "try again": it says AI

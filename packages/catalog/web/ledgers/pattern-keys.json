@@ -5,7 +5,6 @@
   "packages/catalog/web/src/ItemsPage.screen.tsx": 1,
   "packages/catalog/web/src/ResultStep.screen.tsx": 1,
   "packages/catalog/web/src/ReviewStep.screen.tsx": 1,
-  "packages/catalog/web/src/UploadStep.screen.tsx": 1,
   "packages/catalog/web/src/internal/cellDrafts.ts": 1,
   "packages/catalog/web/src/internal/itemText.ts": 1
 }

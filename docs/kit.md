@@ -16,7 +16,7 @@ and the decisions behind them in `DECISIONS.md`.
 | Need | Use | File |
 | --- | --- | --- |
 | Upload, Match, Review, Result | `Stepper`, its value in `?step=`, each screen in a `StepperContent`; on wide screens the import page draws its steps into the shell’s top bar when the `barSlot` atom supplies a target | `packages/foundation/ui-system/ui/src/components/stepper.tsx`, `packages/catalog/web/src/Import/ImportPage.screen.tsx` |
-| Choose the file | `FileUpload` (Dice UI): a labelled file input, drag and drop on its box, Enter opens the picker; a file dropped anywhere else on the page goes to the same input (`UploadStep.screen.tsx`); then the `startUpload` atom is set to the file, which reads in a worker and stages in chunks, with progress and Cancel | `packages/foundation/ui-system/ui/src/components/file-upload.tsx`, `packages/catalog/web/src/Upload/Upload.atoms.ts`, `packages/catalog/web/src/UploadStep.screen.tsx` |
+| Choose the file | `FileUpload` (Dice UI): a labelled file input, drag and drop on its box, Enter opens the picker; a file dropped anywhere else on the page goes to the same input (`fileOverPage` in the upload atoms); then the `startUpload` atom is set to the file, which reads in a worker and stages in chunks, with progress and Cancel | `packages/foundation/ui-system/ui/src/components/file-upload.tsx`, `packages/catalog/web/src/Upload/Upload.atoms.ts`, `packages/catalog/web/src/Upload/UploadStep.screen.tsx` |
 | Which sheet of a workbook | `SheetChooser`: "Sheet 3 of 6: Records", why, and a select; nothing when one sheet has data | `packages/catalog/web/src/Upload/SheetChooser.component.tsx` |
 | A refresh loses nothing | `useSavedProgress(scope, catalogRuntime())`: the chosen file until the server has it, and the review's undo history beside the decisions the server keeps, for one person in one organization; cleared on Confirm | `packages/review/src/SavedProgress/SavedProgress.hook.ts` |
 | A table of rows to decide on | `ReviewRegion`: one card with one toolbar (search, views, Undo and Redo, column, filter, row height, download and activity icons, the counted Import button), a work list of the problem kinds beside the table, columns sized to their values (`fit`) or sharing the rest (`fill`), cut text in a hover card, one decision per group, one decision at a time on a phone. Read [the review region](review-table.md) | `packages/review/src/` |
@@ -310,7 +310,7 @@ review's undo history beside the decisions (localStorage, written before the nex
 and the step are on the server and in the address. The scope is the acting member, organization and screen, from the
 session, never from the address: another member, or the same person in another organization, never sees it.
 
-- **The upload step** (`packages/catalog/web/src/UploadStep.screen.tsx`) keeps the chosen file until the server has it; after a reload
+- **The upload step** (`packages/catalog/web/src/Upload/UploadStep.screen.tsx`) keeps the chosen file until the server has it; after a reload
   or a closed tab it offers "Continue", which reads the same file again; once an import of that file exists it is not
   offered. A save that failed on the network keeps the file, so Continue is there.
 - **The review step** (`packages/catalog/web/src/ReviewStep.screen.tsx`) keeps the undo and redo history per import, used only while it

@@ -2092,3 +2092,125 @@ short past-import list. Both builds reported the existing warning for chunks ove
 | `client/assets/Optimistic.rules-CfZ_JngH.js` | 104.36 | `client/assets/Optimistic.rules-Brt6GpRr.js` | 104.36 |
 | `client/assets/ReviewStep.screen-DzWvUoWx.js` | 259.18 | `client/assets/ReviewStep.screen-DgrFFZCq.js` | 259.18 |
 | `client/assets/index-svAHhVLZ.js` | 1,415.72 | `client/assets/index-DT_ixDm4.js` | 1,415.72 |
+
+### E2. Upload screen, progress and past imports
+
+Four files read the old screen. ImportPage imports the moved screen directly and its test mocks the same path.
+The app's saved-progress test imports the screen through the existing screen pattern. The session test now reads
+both the problem and upload state from its existing atoms import. Preload had no reference. The exact UploadStep
+key is gone. Upload still loads with ImportPage. Its saved screen name, picker extensions and sample definitions
+stay private. The atoms still prefetch Review on Saving.
+
+| Source | Destination and readers |
+| --- | --- |
+| Upload step and its props | `Upload/UploadStep.screen.tsx`, read by ImportPage, the ImportPage test mock and the app's saved-progress test |
+| Upload progress and its props | `Upload/UploadProgress.component.tsx`, read by the step |
+| File keeping message | `Upload/FileNotKeptLine.component.tsx`, read by UploadProgress |
+| Open import card and its props | `Upload/OpenImport.component.tsx`, read by the step |
+| Whole numbers, noun counts and status lines | `Upload/UploadProgress.rules.ts`, read by the step, the progress view, the open import card, the short past-import list and its rules test |
+| File drag listeners and member's upload problem | `Upload/Upload.atoms.ts`, read by the step. The app's session test reads the problem and the file-drop test mounts the drag atom. The three DOM helpers stay private. |
+| Short past-import list | `Activity/PastImports.component.tsx` exports `PastImportsShort`, read by the step and the Activity tests. The full list keeps its own columns. |
+
+The old screen lost these ledger entries. No extracted file has a ledger entry.
+
+| Ledger | Before | After |
+| --- | ---: | ---: |
+| atom-builds | 1 | 0 |
+| component-names | 4 | 0 |
+| fast-refresh | 1 | 0 |
+| props-types | 1 | 0 |
+| pattern-keys | 1 | 0 |
+| module-folders | 1 | 0 |
+| block-files | 2 | 0 |
+
+Git detects the screen rename. Its defaults line held two fallbacks. One follows the screen and one follows the
+short list into the existing Activity component through the baseline's split rule. Both lines hold [1, 0, 0, 0].
+The original path in the Activity line records the source on main. E1's block-files, provenance, unchecked and
+test-asserts entries followed Git renames at their old counts or fell. Tooling's two comment-paths entries fell.
+The E1 table above records the counts. No E1 correction was needed.
+
+The rules tests caught disabled number grouping, a plural for one row and the wrong cancellation text.
+The drag tests caught losing the nested drag depth and handing a file to the picker twice after a drop in the box.
+They also cover the viewer, a text drag and disposal of the window listeners. Replacing the Upload step at the
+empty import address made the ImportPage test miss its mocked screen. Giving the short table Activity's full
+columns made the Activity test fail. All passed after restoring the code. The app's stored-byte and session
+tests cover the two new public import paths. The app, catalog-web and tooling fast tests run in the changed gate.
+No mutant names the files moved. No browser walk, slow suite, deployment or hosted check was run in this lane.
+
+Both production builds emitted 57 browser and 11 Worker JavaScript chunks. The import page went from 83.31 to
+79.05 kB and Activity from 7.05 to 6.62 kB. The 1.84 kB PastImports atoms chunk gave way to a 6.90 kB shared
+PastImports component chunk. Both emitted page files import it. The two tables' code is therefore reachable on
+Import through the shared chunk. Review stayed separate at 259.18 kB and the reader worker at 245.99 kB.
+Vite reported the existing warning for chunks above 500 kB. The production identity check passed both times.
+
+| Before E2 | kB | After E2 | kB |
+| --- | ---: | --- | ---: |
+| `inventory/assets/kysely-adapter-BSKVzO7o.js` | 0.08 | `inventory/assets/kysely-adapter-BSKVzO7o.js` | 0.08 |
+| `inventory/assets/compiled-query-DzDs87o3.js` | 0.44 | `inventory/assets/compiled-query-DzDs87o3.js` | 0.44 |
+| `inventory/assets/sqlite-adapter-CEcQHYfO.js` | 2.13 | `inventory/assets/sqlite-adapter-CEcQHYfO.js` | 2.13 |
+| `inventory/assets/node-sqlite-dialect-CiKW5kGp.js` | 3.14 | `inventory/assets/node-sqlite-dialect-CiKW5kGp.js` | 3.14 |
+| `inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js` | 3.15 | `inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js` | 3.15 |
+| `inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js` | 5.26 | `inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js` | 5.26 |
+| `inventory/assets/dist-ClgusCZB.js` | 15.65 | `inventory/assets/dist-ClgusCZB.js` | 15.65 |
+| `inventory/assets/dist-DUu6ulqF.js` | 228.43 | `inventory/assets/dist-DUu6ulqF.js` | 228.43 |
+| `inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js` | 281.43 | `inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js` | 281.43 |
+| `inventory/assets/factory-DZhPgtO7.js` | 290.28 | `inventory/assets/factory-DZhPgtO7.js` | 290.28 |
+| `inventory/index.js` | 6,322.46 | `inventory/index.js` | 6,322.46 |
+| `client/assets/SheetLayout.rules-ii3tmgPa.js` | 13.60 | `client/assets/SheetLayout.rules-ii3tmgPa.js` | 13.60 |
+| `client/assets/Csv.rules-C8Dfo03J.js` | 27.05 | `client/assets/Csv.rules-C8Dfo03J.js` | 27.05 |
+| `client/assets/Xlsx.rules-BEQVmJF9.js` | 108.11 | `client/assets/Xlsx.rules-BEQVmJF9.js` | 108.11 |
+| `client/assets/Reader.main-BHJUQJnv.js` | 245.99 | `client/assets/Reader.main-BHJUQJnv.js` | 245.99 |
+| `client/assets/SessionDecode.rules-BfQGtPdB.js` | 0.14 | `client/assets/SessionDecode.rules-D2zzXXjm.js` | 0.14 |
+| `client/assets/NotSet.component-C_MLXW-W.js` | 0.15 | `client/assets/NotSet.component-kxgjPKhr.js` | 0.15 |
+| `client/assets/HeldCsv.rules-DCQEfI4B.js` | 0.17 | `client/assets/HeldCsv.rules-DQ1QQweZ.js` | 0.17 |
+| `client/assets/ImportWords.data-CWUHW9Oa.js` | 0.20 | `client/assets/ImportWords.data-CWUHW9Oa.js` | 0.20 |
+| `client/assets/rotate-ccw-clock-BIKDa8Fo.js` | 0.29 | `client/assets/rotate-ccw-clock-Crja5SOt.js` | 0.29 |
+| `client/assets/Drawn.rules-BE9GA7sC.js` | 0.34 | `client/assets/Drawn.rules-C3h5uPp6.js` | 0.34 |
+| `client/assets/Views.component-zXavqEeX.js` | 0.41 | `client/assets/Views.component-Xzssm4jJ.js` | 0.41 |
+| `client/assets/NotImported.rules-DC2A4sXZ.js` | 0.46 | `client/assets/NotImported.rules-BIHx8BUT.js` | 0.46 |
+| `client/assets/sparkles-BiUenSOl.js` | 0.54 | `client/assets/sparkles-CkQwfdfg.js` | 0.54 |
+| `client/assets/TablePageSkeleton.component-Da1d7qIS.js` | 0.55 | `client/assets/TablePageSkeleton.component-DTk-9iaS.js` | 0.55 |
+| `client/assets/PageHeader.component-wkxgz1zt.js` | 1.49 | `client/assets/PageHeader.component-DSf0JJmi.js` | 1.49 |
+| `client/assets/itemText-CQ7MkhC9.js` | 1.52 | `client/assets/itemText-BCu6X3C-.js` | 1.52 |
+| `client/assets/badge-CV2c497m.js` | 1.61 | `client/assets/badge-DsOKfMDn.js` | 1.61 |
+| `client/assets/ColumnMatch.hook-KM_-WgaD.js` | 1.61 | `client/assets/ColumnMatch.hook-CIh_B_nx.js` | 1.61 |
+| `client/assets/ReviewStepSkeleton.component-BexrwgIc.js` | 1.83 | `client/assets/ReviewStepSkeleton.component-e4PR35bb.js` | 1.83 |
+| `client/assets/PastImports.atoms-D9zJ1qB_.js` | 1.84 | — | — |
+| `client/assets/data-table-records-CuLfmvxX.js` | 2.13 | `client/assets/data-table-records-CX2oeq6p.js` | 2.13 |
+| `client/assets/progress-C2e80Gh_.js` | 2.19 | `client/assets/progress-Dk0CW6EJ.js` | 2.19 |
+| `client/assets/dialog-DGtUr3G4.js` | 2.49 | `client/assets/dialog-Cpwuye59.js` | 2.49 |
+| `client/assets/data-table-date-filter-BShk78KU.js` | 2.88 | `client/assets/data-table-date-filter-Dx0_UKP1.js` | 2.88 |
+| `client/assets/CatalogForms.runtime-B3k3Lxox.js` | 3.09 | `client/assets/CatalogForms.runtime-y8h7tj9z.js` | 3.09 |
+| `client/assets/MatchStep.screen-U90tqsmZ.js` | 3.43 | `client/assets/MatchStep.screen-DTogRSYJ.js` | 3.43 |
+| `client/assets/ImportWords.rules-BicxUJop.js` | 3.57 | `client/assets/ImportWords.rules-BwmnQuEj.js` | 3.57 |
+| `client/assets/StatusPill.component-G_0pFSJ3.js` | 4.10 | `client/assets/StatusPill.component-B3o7IghX.js` | 4.10 |
+| `client/assets/ProposedValue.component-CQj3i0jS.js` | 4.24 | `client/assets/ProposedValue.component-DKDVD7zH.js` | 4.24 |
+| `client/assets/alert-dialog-DItpZmlf.js` | 4.56 | `client/assets/alert-dialog-C-AFCItn.js` | 4.56 |
+| `client/assets/ListTable.component-C1aN0BUL.js` | 5.26 | `client/assets/ListTable.component-D8bQgn_o.js` | 5.26 |
+| `client/assets/data-table-sort-menu-BS7U7jQH.js` | 5.98 | `client/assets/data-table-sort-menu-BtftopKD.js` | 5.98 |
+| `client/assets/ActivityPage.screen-DybCMgtU.js` | 7.05 | `client/assets/ActivityPage.screen-B7OK847a.js` | 6.62 |
+| `client/assets/TableSkeleton.component-C_4GeICo.js` | 7.40 | `client/assets/TableSkeleton.component-Bn_tH8zt.js` | 7.40 |
+| `client/assets/PeoplePage.screen-Bv3G8KHy.js` | 8.62 | `client/assets/PeoplePage.screen-Bw0xQyJv.js` | 8.62 |
+| `client/assets/data-table-toolbar-oJifXCAB.js` | 9.87 | `client/assets/data-table-toolbar-Ceccv8uE.js` | 9.87 |
+| `client/assets/ResultStep.screen-B8RgKIG5.js` | 10.10 | `client/assets/ResultStep.screen-a31DvMy1.js` | 10.10 |
+| `client/assets/Catalog.data-CXZXZnoT.js` | 11.12 | `client/assets/Catalog.data-01ivqq-g.js` | 11.12 |
+| `client/assets/data-table-filter-menu-RuaFWrem.js` | 13.67 | `client/assets/data-table-filter-menu-Bcxqtu00.js` | 13.67 |
+| `client/assets/data-table-slider-filter-B6sPdU11.js` | 15.76 | `client/assets/data-table-slider-filter-D-zrJm1l.js` | 15.76 |
+| `client/assets/Otlp.layer-ZRlATCWN.js` | 15.91 | `client/assets/Otlp.layer-2L18zmWN.js` | 15.91 |
+| `client/assets/Workspace.component-D0HZomRn.js` | 18.70 | `client/assets/Workspace.component-B7RZgiHn.js` | 18.71 |
+| `client/assets/PhoneDrawer.component-DSQRCWHX.js` | 31.51 | `client/assets/PhoneDrawer.component-BgzySfk5.js` | 31.51 |
+| `client/assets/data-table-D7QGFLCm.js` | 31.97 | `client/assets/data-table-DaJO_ACP.js` | 31.97 |
+| `client/assets/dropdown-menu-nocG8NTH.js` | 32.01 | `client/assets/dropdown-menu-aLtpYp1B.js` | 32.01 |
+| `client/assets/data-table-view-options-gGdLdylH.js` | 33.08 | `client/assets/data-table-view-options-ZQojO_BS.js` | 33.08 |
+| `client/assets/Csv-Ds4tZ7dc.js` | 38.69 | `client/assets/Csv-CcL8aofY.js` | 38.69 |
+| `client/assets/browserClient-Crm_o_Up.js` | 40.66 | `client/assets/browserClient-Crm_o_Up.js` | 40.66 |
+| `client/assets/ImportView.atoms-Dxm02Ck7.js` | 42.59 | `client/assets/ImportView.atoms-Bjbx3IfS.js` | 42.59 |
+| `client/assets/ReviewDraft.atoms-DzH-Rp7h.js` | 48.54 | `client/assets/ReviewDraft.atoms-Dsro1Q2U.js` | 48.54 |
+| `client/assets/ItemsPage.screen-Dk0J_yjA.js` | 51.45 | `client/assets/ItemsPage.screen-DQ2lxvl-.js` | 51.45 |
+| `client/assets/sortable-DRJJ68WH.js` | 56.50 | `client/assets/sortable-CXEq3Ehy.js` | 56.50 |
+| `client/assets/calendar-CYSUGqCd.js` | 71.96 | `client/assets/calendar-CvwQ7oAa.js` | 71.96 |
+| `client/assets/ImportPage.screen-D8mAwOmB.js` | 83.31 | `client/assets/ImportPage.screen-BLbAPlxT.js` | 79.05 |
+| `client/assets/Optimistic.rules-Brt6GpRr.js` | 104.36 | `client/assets/Optimistic.rules-CsbILCCh.js` | 104.36 |
+| `client/assets/ReviewStep.screen-DgrFFZCq.js` | 259.18 | `client/assets/ReviewStep.screen-Y71mtbas.js` | 259.18 |
+| `client/assets/index-DT_ixDm4.js` | 1,415.72 | `client/assets/index-BqtLeaHn.js` | 1,415.73 |
+| — | — | `client/assets/PastImports.component-BHEWYPLO.js` | 6.90 |

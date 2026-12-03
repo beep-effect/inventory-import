@@ -548,11 +548,10 @@ describe("what is typed, chosen or open", () => {
     "is one member's: kept when the same member is asked again, and gone in another organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
-      const [addPerson, activity, upload, uploading, assistant, machine] = yield* Effect.all(
+      const [addPerson, activity, uploading, assistant, machine] = yield* Effect.all(
         [
           Effect.promise(() => import("@inventory/access-web/People/People.atoms")),
           Effect.promise(() => import("../../src/web/pages/ActivityPage.screen.tsx")),
-          Effect.promise(() => import("@inventory/catalog-web/UploadStep")),
           Effect.promise(() => import("@inventory/catalog-web/Upload/Upload.atoms")),
           Effect.promise(() => import("@inventory/catalog-web/Assistant/TableAssistant.atoms")),
           Effect.promise(() => import("@inventory/catalog-web/Upload/Upload.state"))
@@ -572,7 +571,7 @@ describe("what is typed, chosen or open", () => {
       const states = [
         held(addPerson.addOpen, true),
         held(activity.chosenView, O.some("events" as const)),
-        held(upload.uploadProblem, O.some("items.csv is no longer kept in this browser.")),
+        held(uploading.uploadProblem, O.some("items.csv is no longer kept in this browser.")),
         held(assistant.assistantOf("Items"), { open: true, prompt: "Only oak" }),
         held(
           uploading.uploadState,
