@@ -1,7 +1,7 @@
 ---
 type: Exploration
 title: Module taxonomy
-description: Whether the per-unit module shape tried on RPCs in beep-effect (one unit, role-named files, a contract door and a handler door) gives @alchemy.run/domain blocks, and the rest of this repository, one consistent structure. A reading from source and experiments run: the whole catalog model written to the shape verifies against the package's lock, with one trial block of each kind to come, and a registry of kinds refuses sixteen of the two contexts' 173 files.
+description: "Whether the per-unit module shape tried on RPCs in beep-effect (one unit, role-named files, a contract door and a handler door) gives @alchemy.run/domain blocks, and the rest of this repository, one consistent structure. A reading from source and experiments run: the whole catalog model written to the shape verifies against the package's lock, with one trial block of each kind to come, and a registry of kinds refuses sixteen of the two contexts' 173 files."
 status: graduated
 stage: graduated
 next: the goal `ui-grammar` takes the same grammar to the UI and client packages, its stored keys pinned first, then a pilot Benjamin reads; `module-kinds` and `module-kinds-everywhere` are done

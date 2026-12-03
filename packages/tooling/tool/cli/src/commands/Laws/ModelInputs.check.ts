@@ -1,10 +1,11 @@
 /**
  * A model's tasks name what they read, or turbo replays an old pass: a file a model's blocks import from outside a
  * task's inputs can change and leave that task green on the model as it was (goals/alchemy-domain-uptake/INVENTORY.md,
- * tests-07; CLAUDE.md, "A model's task names what it reads"). For every workspace whose `beep.layer` is `domain`, this
- * holds each of these tasks its `turbo.json` declares: `verify`, `mutants` and `mutants:sample`, which read the whole
- * model, from every `src/**\/*.model.ts` and `src/**\/*.api.ts`; and `prove`, which reads the blocks a proof runs, from
- * every `src/**\/*.aggregate.ts` and `src/**\/*.decision.ts`. Each task's walk also starts from every code file of the
+ * tests-07; CLAUDE.md, "A model's task names what it reads"). For every workspace whose `beep.layer` is `domain`, and
+ * every other with a `mutants/mutants.json` (a contract, the review), this holds each of these tasks its `turbo.json`
+ * declares: `verify`, `mutants` and `mutants:sample`, which read the whole model, from every `src/**\/*.model.ts` and
+ * `src/**\/*.api.ts`; and `prove`, which reads the blocks a proof runs, from every `src/**\/*.aggregate.ts` and
+ * `src/**\/*.decision.ts`. Each task's walk also starts from every code file of the
  * package (`.ts`, `.tsx`, `.mts`, `.cts`; its `node_modules` and dot folders left out) that the task's own inputs
  * read: its tests, its proofs' helpers, its mutants, its vitest config, so what they import is held too. The walks of
  * `mutants` and `mutants:sample` start as well from the package's `mutants/mutants.json` and every file it names (its
@@ -55,6 +56,7 @@ import { literally } from "../../Sync.rules.ts"
 import { CodeFile, RepoPath, TypeScriptFile, decodeJsonc } from "../../Text.schema.ts"
 import { TurboGlob, TurboInput, TurboInputText } from "../../Turbo.schema.ts"
 import { MutantsFile, mutantsFile } from "../Mutants/Mutants.schema.ts"
+import { encodedTestFile } from "./Encoded.check.ts"
 import { readImports } from "./internal/importsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/ModelInputs.rules")
@@ -269,10 +271,10 @@ class TaskInputs extends S.Opaque<TaskInputs, { readonly brand: unique symbol }>
       S.OptionFromOptionalKey,
       S.annotateKey({ description: "The globs whose files the task's hash is taken from" })
     )
-  }).annotate({ description: "One task of a domain package's turbo.json" })
+  }).annotate({ description: "One task of a held package's turbo.json" })
 ) {}
 
-/** The part of a domain package's `turbo.json` this reads: the inputs of the four tasks that read the model. */
+/** The part of a held package's `turbo.json` this reads: the inputs of the four tasks that read the model. */
 class ModelTurbo extends S.Opaque<ModelTurbo, { readonly brand: unique symbol }>()(
   S.Struct({
     tasks: S.Struct({
@@ -285,7 +287,7 @@ class ModelTurbo extends S.Opaque<ModelTurbo, { readonly brand: unique symbol }>
         S.annotateKey({ description: "A sample of the model's mutants" })
       )
     }).pipe(S.annotateKey({ description: "The package's tasks" }))
-  }).annotate({ description: "The tasks of a domain package's turbo.json that read the model" })
+  }).annotate({ description: "The tasks of a held package's turbo.json that read the model" })
 ) {}
 
 /** Every glob `{a,b}` stands for, braces inside braces included. */
@@ -445,7 +447,7 @@ interface Walk extends Imported {
 }
 
 /**
- * Walks the relative imports of every model, Api, aggregate and decision of every domain package, and of every code
+ * Walks the relative imports of every model, Api, aggregate and decision of every package it holds, and of every code
  * file of the package a task's inputs read, and holds each file reached to the inputs of each task that reads it.
  *
  * @category rules
@@ -457,8 +459,15 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
 > {
   const repo = yield* Repo
   const all = yield* repo.workspaces
-  const models = A.filter(all, (workspace) =>
-    O.exists(workspace.manifest.beep, (block) => O.contains(block.layer, "domain"))
+  // A domain package, or any package with mutants: a contract's or the review's mutants are run by the same runner,
+  // and their tasks name what they read the same way.
+  const models = yield* Effect.filter(
+    all,
+    (workspace) =>
+      O.exists(workspace.manifest.beep, (block) => O.contains(block.layer, "domain"))
+        ? Effect.succeed(true)
+        : repo.exists(repo.join(workspace.dir, mutantsFile)),
+    { concurrency: 1 }
   )
 
   // Whether a path is a file: it is there, and its folder lists it as no folder.
@@ -543,7 +552,13 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
           ? entry.name === "node_modules" || Str.startsWith(".")(entry.name)
             ? Effect.succeed(A.empty<string>())
             : codeUnder(entry.path)
-          : Effect.succeed(isOwnCode(entry.path) ? A.of(entry.path) : A.empty<string>()),
+          : // The drift test of the written-out Encoded types is generated and git-ignored, its imports type-only:
+            // one left by another branch, or by a package whose own `encoded:write` has not run since, is not read.
+            Effect.succeed(
+              isOwnCode(entry.path) && !Str.endsWith(`/${encodedTestFile}`)(entry.path)
+                ? A.of(entry.path)
+                : A.empty<string>()
+            ),
       { concurrency: 1 }
     )
     return A.flatten(nested)

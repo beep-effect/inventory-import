@@ -7,8 +7,11 @@
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
+
 import type * as React from "react"
 
+import { isNarrow } from "./ContentWidth.atoms.ts"
 import { Skeleton } from "./components/skeleton.tsx"
 
 /** The parts of the page header. */
@@ -56,13 +59,23 @@ export type PageHeaderLineProps = { readonly children?: React.ReactNode; readonl
 
 /**
  * The one grey line of facts under the title (the file name, a count). While `loading`, a grey bar as tall as the
- * line holds its place, so the table under it does not move when the facts arrive.
+ * line holds its place, so the table under it does not move when the facts arrive. Where the page has a phone's room
+ * (`isNarrow`) the line wraps, so who, when and what was fixed are all read; with more room it stays one line, cut
+ * short at the edge.
  */
 export function PageHeaderLine({ children, loading = false }: PageHeaderLineProps) {
-  return loading ? (
-    <div data-slot="page-header-line" className="mt-0.5 flex h-5 items-center">
-      <Skeleton className="h-3.5 w-24" />
-    </div>
+  const narrow = useAtomValue(isNarrow)
+  if (loading) {
+    return (
+      <div data-slot="page-header-line" className="mt-0.5 flex h-5 items-center">
+        <Skeleton className="h-3.5 w-24" />
+      </div>
+    )
+  }
+  return narrow ? (
+    <p data-slot="page-header-line" className="mt-0.5 text-sm wrap-break-word text-muted-foreground tabular-nums">
+      {children}
+    </p>
   ) : (
     <p data-slot="page-header-line" className="mt-0.5 truncate text-sm text-muted-foreground tabular-nums">
       {children}

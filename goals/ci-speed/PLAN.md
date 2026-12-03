@@ -30,7 +30,7 @@ the exploration's [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS
 | 14 | Two boxes from the experiments, written as they ask: the build artifact's file list with a `.dev.vars` present (step 7 gives counts), and each seed's failing output (step 4 gives a line a seed) | nothing; two acceptance lines | nothing | done ["Step 14"](#step-14-the-two-boxes) |
 | 15 | Two test workers in the slow job: the app's slow tests ran their 44 files one after another (602 s of tests in a 676 s task, run 47050687871) on one core of four | about 5 of the slow job's 13 to 17 minutes | nothing | done [notes](history/2026-12-03-slow-two-workers.md) |
 | 16 | The fold's three long properties in files of their own, so they run side by side: one file, three properties of 265 to 330 s each in series (928 s, run 47050687871) | about 10 minutes of the fold job, on a change to the catalog's model | nothing | done [notes](history/2026-12-03-fold-side-by-side.md) |
-| 17 | The search of the catalog's model (`Catalog.verify.test.ts`, one test, 746 s in run 47050687871): it cannot be split without changing what it searches | up to 10 minutes on a change to the catalog's model | Benjamin: "Needs Benjamin" in the hand-back of 2026-12-03 | doing [notes](history/2026-12-03-search-on-pr.md) |
+| 17 | The search of the catalog's model (`Catalog.verify.test.ts`, one test, 746 s in run 47050687871): it cannot be split without changing what it searches | up to 10 minutes on a change to the catalog's model | Benjamin: "Needs Benjamin" in the hand-back of 2026-12-03 | done [notes](history/2026-12-03-search-on-pr.md) |
 
 Steps 1 to 8 and 10 wait on nothing of Benjamin's. Every estimate is capped by the other job: steps 2 and 3 reach their
 figures together, not apart.
@@ -40,8 +40,15 @@ figures together, not apart.
 None of Benjamin's since 2026-11-29: step 9 moved to [ci-cache](../ci-cache/SPEC.md) by
 [his decision](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-9-moves-to-a-goal-of-its-own.md), and ci-speed closes on the rest. The rest is not met: step 13 brought the
 proofs' own task down to 35 s, but on 2026-12-03 the median pull-request run is 937 s against the 420 s of the
-acceptance, set by the slow job, the fold and the search ("Seen on CI, 2026-12-03"). Steps 15 and 16 are the
-agent's; step 17 is Benjamin's to decide.
+acceptance, set by the slow job, the fold and the search ("Seen on CI, 2026-12-03"). Steps 15, 16 and 17 are done.
+After them, over 31 green pull-request runs, the median run spans 1,100 s and its median longest job is 487 s
+([seen after steps 15 to 17](history/2026-12-03-seen-after-steps-15-to-17.md)): the span is now set by runs waiting
+for one of the 20 runners a public repository of a user account gets at once, and the longest job by the root laws
+and the slow tests. Benjamin chose on 2026-12-03 that the 420 s box measures a run's longest job, not its span
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-ci-speed-the-420-s-box-measures-the-longest-job.md)):
+at 487 s it is not met, and the work goes on with the root laws job, the slow job and the sample of the catalog's
+mutants, whose 355 to 580 s come from reference-grade's #767 (every mutant of a file now applies), so a change to the
+mutants runner waits on reference-grade.
 
 What follows is how step 9 stood when it moved. Step 9 is built and cannot be seen working until its tokens are in 1Password and the GitHub stack is deployed: "By
 hand" 2 and 3 below, each Benjamin's. As of 2026-11-27, 03:34 UTC: the team exists on the Worker (step 1 done), and

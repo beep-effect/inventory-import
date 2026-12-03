@@ -60,6 +60,12 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
   how the practice reaches the standards, the laws and the skill. Five reports and thirty-two decisions. Graduated
   to the goals `failures-said` and `rich-telemetry` (2026-11-29).
 
+- [knowledge-format](knowledge-format/README.md): which standard the documents follow, whether goals and
+  explorations join docs as connected data, and how the repository gets a structured glossary. Six reports, an
+  ADHD run on five providers and seventeen decisions: our own schemas are the law with the files kept valid OKF,
+  nothing moves, a link is written once, a decision is frozen once answered, a term is a file. Graduated on
+  2026-12-03 to the goals `documents-graph`, `decisions-frozen` and `terms`.
+
 - [traits](traits/README.md): whether Traits (agent preferences as Markdown files, checked by a decision model
   through MCP) is set up here, as the judge of the rules no law can decide. Four reports, a trial of crispen's
   ladder on 24 files from history, and 24 decisions. Graduated to the goal `traits` (2026-12-03), not yet begun.

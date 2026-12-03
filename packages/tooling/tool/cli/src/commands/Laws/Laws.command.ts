@@ -29,7 +29,7 @@ import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.t
 import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
-import { encodedSentence, encodedTests } from "./Encoded.check.ts"
+import { EncodedRun, encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { eventProps, eventPropsSentence } from "./EventProps.check.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
 import {
@@ -400,23 +400,30 @@ export const emptyChecksCommand = Command.make("empty-checks", { files }, (flags
   ])
 )
 
-/** `laws encoded [--write]`: each written-out Encoded has its generated drift test (R4, R5). */
+/** `laws encoded [--write] [--package <folder>]`: each written-out Encoded has its generated drift test (R4, R5). */
 export const encodedCommand = Command.make(
   "encoded",
   {
     write: Flag.Boolean("write").pipe(
       Flag.withDescription("Write each package's drift test that is missing or stale, and remove one not needed"),
       Flag.withDefault(false)
+    ),
+    folder: Flag.String("package").pipe(
+      Flag.withDescription(
+        "Only the package in this folder, from where the command is run: packages/kernel, or . (its turbo task)"
+      ),
+      Flag.optional
     )
   },
-  (flags) => Effect.flatMap(encodedTests(flags.write), emit(encodedSentence))
+  (flags) =>
+    Effect.flatMap(encodedTests(EncodedRun.make({ write: flags.write, only: flags.folder })), emit(encodedSentence))
 ).pipe(
   Command.withDescription("Each schema's written-out Encoded is compared with its own by a generated type test"),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
-      table: "check",
-      command: "`encoded:write`",
-      does: "Each written-out `Encoded` compared with its schema's by a generated type test, written before the type-check (`docs/standards/schema-first.md`, SF-9)"
+      table: "root",
+      command: "`bun run beep laws encoded`",
+      does: "Each written-out `Encoded` compared with its schema's by a generated type test (`docs/standards/schema-first.md`, SF-9). `--write` writes every package's; each package's turbo task `encoded:write` runs `--write --package .` before its own type-check, tests and build"
     })
   ])
 )
