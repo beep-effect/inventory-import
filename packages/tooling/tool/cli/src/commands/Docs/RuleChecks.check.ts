@@ -1,9 +1,10 @@
 /**
  * The part of `docs check` that holds every numbered rule of a standard to its one closing line: each heading `XX-N`
- * of a file of `docs/standards/` ends with `Check: \`<command>\``, the command that holds the rule, or with
- * `Judged: <who>`, who judges it, and a `Check:` names a script of the root's `package.json` (after `bun run beep`, a
- * command of its help). A standard without numbered rules is not read
- * (explorations/ideal-architecture/decisions/2026-12-03-every-numbered-rule-ends-with-its-check-or-who-judges-it.md).
+ * of a standard ends with `Check: \`<command>\``, the command that holds the rule, or with `Judged: <who>`, who
+ * judges it, and a `Check:` names a script of the root's `package.json` (after `bun run beep`, a command of its help).
+ * A standard without numbered rules is not read.
+ *
+ * decision: every-numbered-rule-ends-with-its-check-or-who-judges-it
  *
  * @packageDocumentation
  */
@@ -25,7 +26,7 @@ import type { RuleChecksFinding } from "./RuleChecks.schema.ts"
 export const standardsFolder = "docs/standards"
 
 /**
- * Every numbered rule of `docs/standards/` against its closing line, and each command a `Check:` names against the
+ * Every numbered rule of the standards against its closing line, and each command a `Check:` names against the
  * root's scripts and `beep`'s help.
  *
  * @param options.tree - `beep`'s help, read from its root command.

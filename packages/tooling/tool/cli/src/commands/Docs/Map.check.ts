@@ -1,10 +1,12 @@
 /**
- * The part of `docs check` that holds `docs/map.md` to what is generated, and `docs map --write`, which writes it
- * (goals/reference-grade, step 10). The page is written from the module kinds' registry and their guides, the
- * standards' frontmatter and the goals' and explorations'; each guide's file to copy must be there and of its kind,
- * and each of its laws a command of `bun run beep laws`
- * (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md,
- * 2026-12-03-each-kind-names-the-one-file-to-copy.md, 2026-12-03-each-kind-lists-the-laws-that-hold-it.md).
+ * The part of `docs check` that holds the map page to what is generated, and `docs map --write`, which writes it. The
+ * page is written from the module kinds' registry (`kinds`) and their guides (`kindGuides`), the standards'
+ * frontmatter and numbered rules, and the goals' and explorations' frontmatter; each guide's file to copy must be there
+ * and of its kind, and each of its laws a command of `bun run beep laws`.
+ *
+ * decision: the-map-is-a-generated-docs-map-md
+ * decision: each-kind-names-the-one-file-to-copy
+ * decision: each-kind-lists-the-laws-that-hold-it
  *
  * @packageDocumentation
  */
@@ -89,7 +91,7 @@ const packetsOf = Effect.fn("Map.packets")(function* (input: {
   return A.getSomes(rows)
 })
 
-/** The standards of `docs/standards/`, but its index, in the order of their names. */
+/** The standards, each file of their folder but its index, in the order of their names. */
 const standardsOf = Effect.fn("Map.standards")(function* (): Effect.fn.Return<
   ReadonlyArray<StandardRow>,
   RepoError,

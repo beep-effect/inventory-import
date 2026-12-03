@@ -1,8 +1,7 @@
 /**
- * `docs map` and its part of `docs check` (goals/reference-grade, step 10): every kind's laws are laws of `bun run beep
- * laws`; a guide's unknown law, missing file and file of another kind each refused; a folder archive when its goal is
- * done or its exploration graduated; and the page refused when missing, written, held, then refused again at a planted
- * stale line.
+ * `docs map` and its part of `docs check`: every kind's laws are laws of `bun run beep laws`; a guide's unknown law,
+ * missing file and file of another kind each refused; a folder archive when its goal is done or its exploration
+ * graduated; and the page refused when missing, written, held, then refused again at a planted stale line.
  *
  * @packageDocumentation
  */

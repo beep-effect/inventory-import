@@ -1,7 +1,7 @@
 /**
  * `docs`: the repository's documents as Open Knowledge Format bundles, their decisions each a file, a plan's status
  * cells each one word, the three CLIs' help whole, and `docs/commands.md` what that help and the `package.json`
- * lines make of it (`docs commands --write` writes it), `docs/map.md` what the module kinds, the standards and the
+ * lines make of it (`docs commands --write` writes it), the map page what the module kinds, the standards and the
  * goals make of it (`docs map --write` writes it), and every document of the four folders of documents has
  * frontmatter that is a YAML mapping, or none, and no link to a path where nothing is; `docs graph` reads those folders
  * as one corpus and reports on it, failing nothing.
@@ -100,7 +100,7 @@ const pageAndHelp = (root: Command.Command.Any) =>
  * `docs check`: the frozen logs are unchanged and each decision file is whole, a plan's status cells are one word
  * and a plan main holds changes only in them and new rows, `docs/commands.md` is current, every command, flag and
  * argument of the three CLIs has a description and every command an example, `docs/laws.md`'s lists are in name
- * order, every numbered rule of a standard ends with its one `Check:` or `Judged:` line, `docs/map.md` is current,
+ * order, every numbered rule of a standard ends with its one `Check:` or `Judged:` line, the map page is current,
  * every document of the corpus has frontmatter that is a YAML mapping, or none, and no body link to a path where
  * nothing is (`Corpus.check.ts`), then `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle.
  *
@@ -161,8 +161,8 @@ const docsCommandsCommand = (root: () => Command.Command.Any) =>
   )
 
 /**
- * `docs map [--write]`: `docs/map.md` against what the module kinds, the standards and the goals make of it, written
- * with `--write` (goals/reference-grade, step 10).
+ * `docs map [--write]`: the map page against what the module kinds, the standards and the goals make of it, written
+ * with `--write`.
  *
  * @param root - The root command, read when the command runs, for the names of the laws.
  * @returns The command.

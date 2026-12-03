@@ -1,6 +1,6 @@
 /**
- * What `docs/map.md` is written from and what `docs map` finds (goals/reference-grade, step 10): a row for each module
- * kind, each standard and each goal and exploration folder, and the findings of the page against them.
+ * What the map page is written from and what `docs map` finds: a row for each module kind, each standard and each goal
+ * and exploration folder, and the findings of the page against them.
  *
  * @packageDocumentation
  */

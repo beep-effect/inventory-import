@@ -1,8 +1,7 @@
 /**
- * What the rule-checks part of `docs check` reads and finds: every numbered rule of a standard (a heading `## XX-N.`
- * in `docs/standards/`) ends with one closing line, `Check: \`<command>\`` naming the command that holds it, or
- * `Judged: <who>` naming who judges it, and a `Check:` names a command there is
- * (explorations/ideal-architecture/decisions/2026-12-03-every-numbered-rule-ends-with-its-check-or-who-judges-it.md).
+ * What the rule-checks part of `docs check` reads and finds: every numbered rule of a standard (a heading `## XX-N.`)
+ * ends with one closing line, `Check: \`<command>\`` naming the command that holds it, or `Judged: <who>` naming who
+ * judges it, and a `Check:` names a command there is.
  *
  * @packageDocumentation
  */

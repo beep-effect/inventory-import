@@ -1,8 +1,8 @@
 /**
- * What the map says of a kind beside what the registry says (goals/reference-grade, step 10): the one file to copy and
- * the laws that hold a file of it. Benjamin chose both fields on 2026-12-03
- * (explorations/ideal-architecture/decisions/2026-12-03-each-kind-names-the-one-file-to-copy.md and
- * 2026-12-03-each-kind-lists-the-laws-that-hold-it.md).
+ * What the map says of a kind beside what the registry says: the one file to copy and the laws that hold a file of it.
+ *
+ * decision: each-kind-names-the-one-file-to-copy
+ * decision: each-kind-lists-the-laws-that-hold-it
  *
  * @packageDocumentation
  */

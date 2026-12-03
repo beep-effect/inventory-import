@@ -1,8 +1,7 @@
 /**
  * The pure rules of the rule-checks part of `docs check`: a standard's numbered rules read from its text, each rule's
  * one closing line read as a `Check:` or a `Judged:`, the commands a `Check:` names held to the commands there are, and
- * the sentence each finding prints. A rule and its check cannot part, because the check is the rule's last line
- * (explorations/ideal-architecture/decisions/2026-12-03-every-numbered-rule-ends-with-its-check-or-who-judges-it.md).
+ * the sentence each finding prints. A rule and its check cannot part, because the check is the rule's last line.
  *
  * @packageDocumentation
  */

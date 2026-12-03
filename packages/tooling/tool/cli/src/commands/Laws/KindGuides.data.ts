@@ -1,15 +1,16 @@
 /**
- * Each kind's guide, by its ending: the one file of it to copy and the laws that hold a file of it (goals/reference-grade,
- * step 10). `docs map` prints both on `docs/map.md`, and refuses a file that is not there or not of its kind and a law
- * that `bun run beep laws` does not have.
+ * Each kind's guide, by its ending: the one file of it to copy and the laws that hold a file of it. `docs map` prints
+ * both on the map page, and refuses a file that is not there or not of its kind and a law that `bun run beep laws`
+ * does not have.
  *
- * The decisions put both fields "in the registry"
- * (explorations/ideal-architecture/decisions/2026-12-03-each-kind-names-the-one-file-to-copy.md,
- * 2026-12-03-each-kind-lists-the-laws-that-hold-it.md). They are this record beside `Kinds.schema.ts`, keyed by the
- * same closed list of endings, so the type-check still refuses a kind with no guide, the registry's header still names
- * no file by its path, and a lane that changes what a kind holds does not meet a lane that changes its example on one
- * hunk. A file to copy is one of the Items example where the kind has one, and one of the People screen of
- * `packages/access/web` for a UI kind. A kind no file of the repository has yet names none, and the map says so.
+ * The decisions put both fields in the registry. They are this record beside `kinds`, keyed by the same closed list of
+ * endings (`KindEnding`), so the type-check still refuses a kind with no guide, the registry's header still names no
+ * file by its path, and a lane that changes what a kind holds does not meet a lane that changes its example on one
+ * hunk. A file to copy is one of the Items example where the kind has one, and one of the access context's People
+ * screen for a UI kind. A kind no file of the repository has yet names none, and the map says so.
+ *
+ * decision: each-kind-names-the-one-file-to-copy
+ * decision: each-kind-lists-the-laws-that-hold-it
  *
  * @packageDocumentation
  */

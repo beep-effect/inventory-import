@@ -1,6 +1,6 @@
 /**
- * The pure rules of `docs/map.md` (goals/reference-grade, step 10): each kind's guide against the laws and the files
- * there are, each document's row from its frontmatter, and the page made of the rows.
+ * The pure rules of the map page: each kind's guide against the laws and the files there are, each document's row from
+ * its frontmatter, and the page made of the rows.
  *
  * @packageDocumentation
  */
@@ -128,7 +128,7 @@ const tableOf: {
 /** A link from `docs/` to a file from the repository's root, its text the path in code. */
 const linkFromDocs = (file: string): string => `[\`${file}\`](../${file})`
 
-/** A document's link from `docs/`, its text its folder: `goals/reference-grade/` for its SPEC. */
+/** A document's link from the documents' folder, its text the document's own folder, ending in a slash. */
 const folderLink = (file: string): string =>
   O.match(A.init(Str.split(file, "/")), {
     onNone: () => linkFromDocs(file),

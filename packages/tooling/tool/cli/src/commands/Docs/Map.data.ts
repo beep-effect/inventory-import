@@ -1,7 +1,7 @@
 /**
- * The words of `docs/map.md` that no registry holds: its frontmatter and opening, and the words before each section.
- * The rows are the module kinds' registry and guides, the standards' frontmatter and numbered rules, and the goals' and explorations' frontmatter
- * (goals/reference-grade, step 10).
+ * The words of the map page that no registry holds: its frontmatter and opening, and the words before each section.
+ * The rows are the module kinds' registry and guides, the standards' frontmatter and numbered rules, and the goals' and
+ * explorations' frontmatter.
  *
  * @packageDocumentation
  */
