@@ -169,7 +169,14 @@ export interface PackageOf {
 }
 
 /** The steps that may follow the composer's annotation in a pipe and keep its identifier: measured, not assumed. */
-export const keepsIdentifier: ReadonlyArray<string> = ["annotate", "annotateEncoded", "annotateKey", "withStatics"]
+export const keepsIdentifier: ReadonlyArray<string> = [
+  "annotate",
+  "annotateEncoded",
+  "annotateKey",
+  "withStatics",
+  "toTaggedUnion",
+  "brand"
+]
 
 // ---------------------------------------------------------------------------------------------------------------
 // The tree
