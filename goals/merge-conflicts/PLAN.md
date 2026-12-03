@@ -23,3 +23,10 @@ from: explorations/merge-conflicts
 | 8 | A law that refuses the lines of a merge conflict in any file git would commit (`beep laws conflict-markers`) | nothing | done [notes](history/2026-11-29-conflict-markers-law.md) |
 | 9 | `beep pr open` refuses a branch that puts a file back to its copy before a change `main` has (pull request 263) | nothing | done [notes](history/2026-11-29-pr-open-revert-guard.md) |
 | 10 | `docs/commands.md` generated from the commands' own rows (`beep docs commands`), refused by `docs:check` when out of date | 7 | done [notes](history/2026-11-29-step-7-census.md) |
+
+## Acceptance, 2026-12-03
+
+Two items of [SPEC](SPEC.md) are open. The census on research 01's commit gives its counts but two (source and tests
+259 against 253; bookkeeping only 98 against 99). The 50-merge count after step 10's merge (`6a1c34ad`) fails, 4 of
+50, and the plans conflicted 18 times after it. Which files, why, and what was found:
+[the step 7 notes](history/2026-11-29-step-7-census.md), "The count again, 2026-12-03".

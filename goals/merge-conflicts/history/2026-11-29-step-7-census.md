@@ -56,3 +56,42 @@ Run at main `318f52a7` (the orchestrator's run at `16b14fe6` gave the same two l
   `package.json`, `turbo.json` and the plans did not conflict in the latest 50.
 - **Still to do**: the count again, over the 50 merges after the merge that lands this change:
   `bun run beep conflicts census --after <that merge> --limit 50`. The row stays `doing` until it passes.
+
+# The count again, 2026-12-03
+
+Run at main `e4bdf664`. The change above landed as `6a1c34ad` (#481, 2026-12-01 02:09), the first merge on main's
+first-parent line that reaches `857877c6`.
+
+- **`bun run beep conflicts census --after 6a1c34ad --limit 50`**: **fails, 4 of 50** conflicted in bookkeeping only,
+  all on 2026-12-01.
+  - `4e2e70c8` (#482's branch, the quality loop's four laws) and `0baf7d45` (#486's branch, the dev Worker's names):
+    `docs/commands.md`. Both branches started before #481 merged (at `65e1a984`, 01:36, and `a8daa7df`, 01:57) and
+    each changed one row of the page written by hand (`bun run check`; `bun run dev`), the page #481 replaced. These
+    are the last two of the old cause: a branch started after `6a1c34ad` edits no row by hand, and the census does not
+    name the page again in the 300 merges after them.
+  - `8f8f1f44` (#488's branch): `packages/foundation/ui-system/form/test/Encoded.types.test.ts`, deleted on the
+    branch and changed on main by #491. The file was committed on 2026-11-29 (`37adcd62`), before step 3's
+    `.gitignore` line reached that branch, and access-web's twin was committed later (`f676144a`); #488 stopped
+    tracking both. `git ls-files '*Encoded.types.test.ts'` prints nothing today, but nothing keeps it so: no check
+    refuses a tracked file that `.gitignore` names.
+  - `f6f68a72` (#489's branch, the `unchecked` law): `docs/laws.md`. Two new laws (`unchecked`, and #482's four)
+    each added their paragraph at the same place in its list of laws. It is the old `bun run check` row's cause in
+    another page: a list written by hand that every new law grows at one spot.
+- **The 300 merges after that window** (`--limit 400`, 350 counted): 18 more, all on 2026-12-01, all in a plan:
+  `goals/reference-grade/PLAN.md` 15 times and `goals/schema-and-unions/PLAN.md` three.
+  - `reference-grade`: step 6's section is a list with one paragraph for each package's lane, added at its end,
+    followed by "What is left, N places in M files", a total each lane lowers. Two of step 6's lanes always change
+    the same lines.
+  - `schema-and-unions`: the table of lanes has an `Open` count and a `Meets` cell, where each lane writes its count
+    and "Done in branch …: n moved, m kept"; two lanes in rows next to each other conflict.
+  - Both hold what [the one-word decision](../../../explorations/merge-conflicts/decisions/2026-11-29-plan-status-one-word.md)
+    sends to `history/`: "counts, pull request numbers and what a lane found". The plan law reads only the status
+    column of a plan's table, so a count column and a section of prose are out of its reach.
+- **Since those lanes finished**: after `480bc7b9` (2026-12-01 13:42), 169 merges, and the only one named is
+  `6e97c0ec`, which is older (12:57) on a branch the census orders after it. No conflict in bookkeeping only for
+  nearly two days of merges.
+- **Research 01 again** (`--at c91cca53`): the same output as the first section above, with the same two counts that
+  differ (source and tests 259 against 253, bookkeeping only 98 against 99).
+- **The verdict**: the step does not pass. Over the 50 merges after the landing merge, one conflicted in a generated
+  test and three in pages of `docs/`, and the plans conflicted 18 times after them. The row stays `doing`. The fixes
+  proposed are in the close-out pull request's body; none is built, since each changes a rule.
