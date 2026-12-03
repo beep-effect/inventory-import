@@ -1,8 +1,9 @@
 /**
- * The root's two registries stay in name order: the scripts of the root `package.json` and the tasks of `turbo.json`
- * (goals/merge-conflicts, step 5). Two lanes that each add a law then add their lines at two places of the file, each
+ * The two registries of the root stay in name order, the scripts of the root `package.json` and the tasks of
+ * `turbo.json` (goals/merge-conflicts, step 5), and so do the tooling package's two, where the laws are written since
+ * they left the root (goals/root-scripts). Two lanes that each add a law then add their lines at two places of the file, each
  * where its name sorts, instead of both at its end, so git merges them without a conflict; and `check run --tier`
- * reads the root tasks from `turbo.json`, so no list names them a second time.
+ * reads the laws from the `turbo.json` they are in, so no list names them a second time.
  *
  * @packageDocumentation
  */
@@ -21,6 +22,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
+import { lawPackageDir } from "../../Turbo.schema.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
 
 const $I = $RepoCliId.create("commands/Laws/RegistryOrder.check")
@@ -34,7 +36,11 @@ export const RegistryOrderFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
   At: {
-    file: S.String.pipe(S.annotateKey({ description: "The registry: package.json or turbo.json" })),
+    file: S.String.pipe(
+      S.annotateKey({
+        description: "The registry: a package.json or a turbo.json, the root's or the tooling package's"
+      })
+    ),
     name: S.String.pipe(S.annotateKey({ description: "The script or task out of its place" })),
     after: S.String.pipe(S.annotateKey({ description: "The name before it, which sorts after it" }))
   }
@@ -83,10 +89,13 @@ export declare namespace RegistryOrderFinding {
  * @category rendering
  */
 export const registryOrderSentence: (finding: RegistryOrderFinding) => Line = RegistryOrderFinding.match({
-  Clean: () => out("registry-order:check OK  the root's scripts and turbo.json's tasks are in name order"),
+  Clean: () =>
+    out(
+      "registry-order:check OK  the scripts and turbo tasks of the root and of the tooling package are in name order"
+    ),
   Refused: () =>
     err(
-      "registry-order:check FAIL  the root's scripts and turbo.json's tasks are kept in name order, so two lanes' new lines meet nowhere:"
+      "registry-order:check FAIL  the scripts and turbo tasks of the root and of the tooling package are kept in name order, so two lanes' new lines meet nowhere:"
     ),
   At: ({ file, name, after }) => err(`  ${file}: ${name} comes after ${after}: move it up to where its name sorts`)
 })
@@ -106,7 +115,7 @@ export const outOfOrder = (input: {
   )
 
 /**
- * Reads both registries from the repository's root.
+ * Reads the root's two registries, and the tooling package's two where it has them.
  *
  * @category rules
  */
@@ -119,10 +128,27 @@ export const registryOrder = Effect.fn("RegistryOrder.registryOrder")(function* 
   const root = yield* repo.json(Manifest)(repo.join(repo.root, "package.json"))
   const text = yield* repo.text(repo.join(repo.root, "turbo.json"))
   const turbo = yield* decodeJsonc(TurboFile)("turbo.json", text)
-  const found = A.appendAll(
+  // A repository built by a test may have no tooling package: it then has the root's two alone.
+  const ofTooling = Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<RegistryOrderFinding>, RepoError> {
+    const manifestFile = `${lawPackageDir}/package.json`
+    const turboFile = `${lawPackageDir}/turbo.json`
+    const manifestThere = yield* repo.exists(repo.join(repo.root, manifestFile))
+    const turboThere = yield* repo.exists(repo.join(repo.root, turboFile))
+    if (!manifestThere || !turboThere) return A.empty<RegistryOrderFinding>()
+    const manifest = yield* repo.json(Manifest)(repo.join(repo.root, manifestFile))
+    const ownText = yield* repo.text(repo.join(repo.root, turboFile))
+    const ownTurbo = yield* decodeJsonc(TurboFile)(turboFile, ownText)
+    return A.appendAll(
+      outOfOrder({ file: manifestFile, names: R.keys(manifest.scripts) }),
+      outOfOrder({ file: turboFile, names: R.keys(ownTurbo.tasks) })
+    )
+  })
+  const tooling = yield* ofTooling()
+  const found = A.flatten([
     outOfOrder({ file: "package.json", names: R.keys(root.scripts) }),
-    outOfOrder({ file: "turbo.json", names: R.keys(turbo.tasks) })
-  )
+    outOfOrder({ file: "turbo.json", names: R.keys(turbo.tasks) }),
+    tooling
+  ])
   return O.match(A.head(found), {
     onNone: () => A.of<RegistryOrderFinding>(RegistryOrderFinding.cases.Clean.make({})),
     onSome: () =>

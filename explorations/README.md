@@ -23,7 +23,7 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 
 ## Packets
 
-Every packet but `traits` has graduated (ideal-architecture and observability on 2026-11-29). Each stays the home of its research and
+Every packet has graduated (ideal-architecture and observability on 2026-11-29). Each stays the home of its research and
 its decisions, and each graduated packet's `decisions/` folder keeps taking the decisions its goals ask for.
 
 - [ideal-architecture](ideal-architecture/README.md): what inventory-import becomes as a model-first Turborepo of deep
@@ -61,8 +61,8 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
   to the goals `failures-said` and `rich-telemetry` (2026-11-29).
 
 - [traits](traits/README.md): whether Traits (agent preferences as Markdown files, checked by a decision model
-  through MCP) is set up here, as the judge of the rules no law can decide. A survey of traits 0.5.17 and ten
-  decisions; active, with a trial of six crispen traits in a worktree next.
+  through MCP) is set up here, as the judge of the rules no law can decide. Four reports, a trial of crispen's
+  ladder on 24 files from history, and 24 decisions. Graduated to the goal `traits` (2026-12-03), not yet begun.
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.

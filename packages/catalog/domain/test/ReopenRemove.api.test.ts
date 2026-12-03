@@ -15,6 +15,7 @@ import type * as Scope from "effect/Scope"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
+import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -144,7 +145,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | ConfirmedSince
       | MatchedSince
       | RpcClientError.RpcClientError
-      | StorageUnavailable,
+      | StorageUnavailable
+      | CommandIdReused,
       Scope.Scope
     > {
       const { member, server, applied, activity, commitCount } = yield* staged
@@ -195,7 +197,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | NotClosed
       | ItemsStillBeingWritten
       | RpcClientError.RpcClientError
-      | StorageUnavailable,
+      | StorageUnavailable
+      | CommandIdReused,
       Scope.Scope
     > {
       const { member, server, applied, commitCount } = yield* staged
@@ -231,7 +234,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           readonly commits: readonly { readonly stream: string; readonly version: number }[]
         }
       | RpcClientError.RpcClientError
-      | StorageUnavailable,
+      | StorageUnavailable
+      | CommandIdReused,
       Scope.Scope
     > {
       const { member, activity, commitCount } = yield* staged
@@ -266,7 +270,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | NotClosed
       | HasItemsInForce
       | RpcClientError.RpcClientError
-      | StorageUnavailable,
+      | StorageUnavailable
+      | CommandIdReused,
       Scope.Scope
     > {
       const { member, server, applied, activity } = yield* staged
@@ -343,7 +348,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | NotClosed
       | ItemsStillBeingWritten
       | RpcClientError.RpcClientError
-      | StorageUnavailable,
+      | StorageUnavailable
+      | CommandIdReused,
       Scope.Scope
     > {
       const { member, server, applied, activity } = yield* staged
@@ -384,7 +390,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | ReviewMovedOn
       | HasItemsInForce
       | RpcClientError.RpcClientError
-      | StorageUnavailable,
+      | StorageUnavailable
+      | CommandIdReused,
       Scope.Scope
     > {
       const { server, applied, draftStore, activity } = yield* staged

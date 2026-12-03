@@ -30,7 +30,7 @@ the exploration's [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS
 | 14 | Two boxes from the experiments, written as they ask: the build artifact's file list with a `.dev.vars` present (step 7 gives counts), and each seed's failing output (step 4 gives a line a seed) | nothing; two acceptance lines | nothing | done ["Step 14"](#step-14-the-two-boxes) |
 | 15 | Two test workers in the slow job: the app's slow tests ran their 44 files one after another (602 s of tests in a 676 s task, run 47050687871) on one core of four | about 5 of the slow job's 13 to 17 minutes | nothing | done [notes](history/2026-12-03-slow-two-workers.md) |
 | 16 | The fold's three long properties in files of their own, so they run side by side: one file, three properties of 265 to 330 s each in series (928 s, run 47050687871) | about 10 minutes of the fold job, on a change to the catalog's model | nothing | done [notes](history/2026-12-03-fold-side-by-side.md) |
-| 17 | The search of the catalog's model (`Catalog.verify.test.ts`, one test, 746 s in run 47050687871): it cannot be split without changing what it searches | up to 10 minutes on a change to the catalog's model | Benjamin: "Needs Benjamin" in the hand-back of 2026-12-03 | todo |
+| 17 | The search of the catalog's model (`Catalog.verify.test.ts`, one test, 746 s in run 47050687871): it cannot be split without changing what it searches | up to 10 minutes on a change to the catalog's model | Benjamin: "Needs Benjamin" in the hand-back of 2026-12-03 | doing [notes](history/2026-12-03-search-on-pr.md) |
 
 Steps 1 to 8 and 10 wait on nothing of Benjamin's. Every estimate is capped by the other job: steps 2 and 3 reach their
 figures together, not apart.

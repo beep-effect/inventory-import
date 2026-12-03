@@ -14,6 +14,7 @@
     "./OpReferencesSecrets": "./src/OpReferences.stack.ts",
     "./Inventory": "./src/Inventory.stack.ts",
     "./InventoryDev": "./src/InventoryDev.stack.ts",
+    "./InventoryLocal": "./src/InventoryLocal.stack.ts",
     "./Stage": "./src/Stage.schema.ts",
     "./StagePlan": "./src/StagePlan.rules.ts",
     "./TurboCache": "./src/TurboCache.rules.ts"
@@ -24,15 +25,15 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@alchemy.run/1password": "2.0.0-beta.87-449ba5c",
-    "@alchemy.run/cloudflare": "2.0.0-beta.87-449ba5c",
-    "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
-    "@alchemy.run/github": "2.0.0-beta.87-449ba5c",
+    "@alchemy.run/1password": "2.0.0-beta.88-3b8fa1b",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88-3b8fa1b",
+    "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
+    "@alchemy.run/github": "2.0.0-beta.88-3b8fa1b",
     "@beep/identity": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/utils": "workspace:*",
     "@inventory/model-app": "workspace:*",
-    "alchemy": "2.0.0-beta.87-449ba5c",
+    "alchemy": "2.0.0-beta.88-3b8fa1b",
     "effect": "catalog:"
   },
   "devDependencies": {

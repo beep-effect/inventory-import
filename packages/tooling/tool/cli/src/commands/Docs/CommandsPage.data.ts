@@ -95,10 +95,10 @@ export const pageTables: ReadonlyArray<CommandsPageTable> = [
   CommandsPageTable.make({ table: "root", heading: ["Root command", "What it does"], before: "" }),
   CommandsPageTable.make({
     table: "check",
-    heading: ["Root task of `bun run check`", "What it holds"],
+    heading: ["Law of `bun run check`", "What it holds"],
     before: A.join(
       [
-        "The root tasks of `bun run check`, each a row of its own. A law with a ledger holds today's files, whose numbers only",
+        "The laws of `bun run check`, each a row of its own and a task of the tooling package's `turbo.json`. A law with a ledger holds today's files, whose numbers only",
         "fall, compared with the ledger at the branch's base: where it left main, or on a push the last push whose run passed",
         "(`ledgers/<law>.json` in each package, the root's own for a file of no package), rising only once, in the change that",
         'adds a rule to a law of several, whose `ledgers/<law>.reads.json` names the rules it counts (`docs/laws.md`, "How a',
@@ -125,12 +125,6 @@ export const scriptRows: ReadonlyArray<CommandsRow> = [
     table: "root",
     command: "`bun run dev`",
     does: "Writes the sign-in secret into `apps/inventory/.dev.vars` if it has none, then starts the app's own stack on Alchemy's local providers (`alchemy dev`, `packages/infra/src/InventoryLocal.stack.ts`): the site and API on http://localhost:1337, signed in by itself as the first test account, and the model's Worker (`apps/model`) beside it on http://localhost:1338, bound as `MODEL`, so two tabs see each other's changes live. About 16 seconds to start. It keeps its data across restarts: the database's record in `.alchemy/state` and the Durable Objects' under `.alchemy/local`, both git-ignored; to start empty, stop it and delete those two folders at the root. It reads the sign-in secret and the settings in `.dev.vars.example` (`localSettingNames` in `packages/infra/src/StagePlan.rules.ts`) from `apps/inventory/.dev.vars` and holds them in memory, never in `.alchemy/state`. Either address moves to the next free port when it is taken; the log names the one used. A linked worktree's two Workers carry a mark of that worktree in their names (`localWorkerName` in `packages/infra/src/StagePlan.rules.ts`), since Alchemy finds the model's Worker by name in one registry for the whole machine: two checkouts running `bun run dev` at once never share a model, and the primary clone keeps the plain names and its kept data. It reaches no account (Benjamin, 2026-11-30: \"dev starts Alchemy's stack\", \"Keep data across restarts\")"
-  }),
-
-  CommandsRow.make({
-    table: "root",
-    command: "`bun run dev:alchemy`",
-    does: "The same stack, empty on every start: its state is in memory and it reads no `.dev.vars`. `bun run two-reviewers -- --expect chosen` starts it. What its trial showed is in `goals/alchemy-uptake/PLAN.md`"
   }),
 
   CommandsRow.make({
@@ -257,29 +251,5 @@ export const scriptRows: ReadonlyArray<CommandsRow> = [
     table: "model",
     command: "`test`, `test:slow`",
     does: "The fast tests (the Worker's `fetch` called in process, on the memory host), and the slow ones (the D1 client on a test database)"
-  }),
-
-  CommandsRow.make({
-    table: "check",
-    command: "`format:check`",
-    does: "The format check (oxfmt `--check`)"
-  }),
-
-  CommandsRow.make({
-    table: "check",
-    command: "`type-imports:check`",
-    does: "Every type-only import its own `import type` statement, never `import { type A }` (`type-imports:fix` repairs code)"
-  }),
-
-  CommandsRow.make({
-    table: "check",
-    command: "`sort-imports:check`",
-    does: "The names in an import's braces sorted, case first (`sort-imports:fix` repairs code)"
-  }),
-
-  CommandsRow.make({
-    table: "check",
-    command: "`configs:check`",
-    does: "The root's own configuration files type-check"
   })
 ]

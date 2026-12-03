@@ -29,6 +29,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as Socket from "effect/socket/Socket"
 
+import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { onTestFinished, vi } from "vitest"
 
@@ -441,7 +442,7 @@ type BumpAnswer = Effect.Success<ReturnType<Effect.Success<typeof CountingApi.cl
 const servedAnswer = Effect.fn("servedAnswer")(function* (
   status: number
 ): Effect.fn.Return<
-  ConsistencyTimeout | RpcClientError.RpcClientError,
+  CommandIdReused | ConsistencyTimeout | RpcClientError.RpcClientError,
   HttpServerError.ServeError | BumpAnswer,
   Scope.Scope
 > {

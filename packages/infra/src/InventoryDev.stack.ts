@@ -19,7 +19,7 @@ import * as Alchemy from "alchemy"
 
 import { InfraStage } from "./InfraStage.service.ts"
 import { inventory, stackProviders } from "./Inventory.stack.ts"
-import { refusalsAsConfig } from "./internal/Deployment.config.ts"
+import { refusalsAsConfig } from "./internal/deployment.ts"
 
 /**
  * The local stack's state: in memory, one store for the life of the process however often its layer is built. The

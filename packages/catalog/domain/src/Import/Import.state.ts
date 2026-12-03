@@ -38,7 +38,11 @@ const staged = {
   ),
   matching: S.Int.pipe(S.annotateKey({ description: "The number of its last match" })),
   columns: Columns.pipe(S.annotateKey({ description: "Which column fills each field" })),
-  changes: Change.pipe(S.annotateKey({ description: "The number of its last change" })),
+  // Changes are numbered from 1 and 0 is none yet: the change that takes a group back is the next one, and `Undone`
+  // refuses an `at` below 1.
+  changes: Change.check(S.isGreaterThanOrEqualTo(0)).pipe(
+    S.annotateKey({ description: "The number of its last change; 0 before the first" })
+  ),
   confirmedAt: Change.pipe(
     S.annotateKey({ description: "The number of the last confirm that stands; 0 when none does" })
   ),

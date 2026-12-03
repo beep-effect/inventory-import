@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 
 import { Instant } from "@inventory/kernel/Text"
 
-import { personName } from "../../internal/Described.ts"
+import { personName } from "../../internal/described.ts"
 import type { Category } from "../../values/Category.value.ts"
 import { ItemId } from "../../values/ItemId.id.ts"
 import type { Dimensions } from "./Dimensions.value.ts"

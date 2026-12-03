@@ -41,7 +41,7 @@ import {
 import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 
 import ciWorkflow from "../../../.github/workflows/ci.yml?raw"
-import { refusalsAsConfig } from "../src/internal/Deployment.config.ts"
+import { refusalsAsConfig } from "../src/internal/deployment.ts"
 import { assertRefusedAsConfig } from "./assertRefused.ts"
 
 const collections = {

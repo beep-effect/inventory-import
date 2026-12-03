@@ -1,0 +1,40 @@
+Package: @alchemy.run/domain
+Applies-to: vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz
+Upstream: https://github.com/alchemy-run/alchemy/issues/4018
+Why: A command's receipt names its writes by the schema `Commit`, whose `sig` is `Schema.optional(Schema.String)`, so
+  its type is `sig?: string | undefined`. A read takes them back as `atLeast`, typed `AtLeast`, whose `sig` is
+  `sig?: string`. Where optional keys are exact (`exactOptionalPropertyTypes`, as this repository compiles), the one
+  is not the other, and every read handed a receipt's `commits`, or the receipt itself, is a type error (TS2375,
+  TS2322) for a call that works: each place that reads `sig` (`Api.ts`, `EffectUI.ts`, `Foldkit.ts`) asks
+  `sig === undefined` and leaves it out then. With this `AtLeast` says `sig?: string | undefined`, what the receipt
+  gives.
+Remove-when: The library types `AtLeast.sig` as its receipts give it, or gives `Commit` an exact `sig`
+  (`Schema.optionalKey`). `bun run beep patches prove` then says this patch's test passes without it.
+Test: test/alchemy-domain/07-a-receipts-commits-are-at-least/ReceiptsCommits.test.ts
+
+diff --git a/lib/Query.d.ts b/lib/Query.d.ts
+index e387f02..e358608 100644
+--- a/lib/Query.d.ts
++++ b/lib/Query.d.ts
+@@ -22,7 +22,7 @@ export interface AtLeast {
+      * The Api's signature of this write, when it signs receipts (`Domain.ReceiptKey`).
+      * A caller `validate` refuses waits only for writes with a valid signature.
+      */
+-    readonly sig?: string;
++    readonly sig?: string | undefined;
+ }
+ /** `atLeast` on the wire: one receipt, or several. @internal */
+ export declare const AtLeastJson: Schema.Union<readonly [Schema.Struct<{
+diff --git a/src/Query.ts b/src/Query.ts
+index d8cb83c..91aeb66 100644
+--- a/src/Query.ts
++++ b/src/Query.ts
+@@ -28,7 +28,7 @@ export interface AtLeast {
+    * The Api's signature of this write, when it signs receipts (`Domain.ReceiptKey`).
+    * A caller `validate` refuses waits only for writes with a valid signature.
+    */
+-  readonly sig?: string;
++  readonly sig?: string | undefined;
+ }
+ 
+ /** A receipt on the wire. */

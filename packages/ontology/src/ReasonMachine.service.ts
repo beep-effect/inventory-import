@@ -47,8 +47,8 @@ import {
   WorkFileNotWritten,
   robotPin
 } from "./Reason.service.ts"
-import { ProcessResult } from "./internal/ProcessResult.schema.ts"
 import { $OntologyId } from "./internal/identity.ts"
+import { ProcessResult } from "./internal/processResult.ts"
 
 const $I = $OntologyId.create("ReasonMachine")
 

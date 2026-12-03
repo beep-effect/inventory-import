@@ -237,6 +237,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       })
 
       type WalkError =
+        | Domain.CommandIdReused
         | Effect.Error<ReturnType<typeof items.send<RemoveItem.Command>>>
         | Effect.Error<ReturnType<typeof items.send<RestoreItem.Command>>>
       type Receipt = Parameters<typeof itemRows.caughtUp>[0]

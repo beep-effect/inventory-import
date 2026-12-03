@@ -10,6 +10,7 @@ import * as HttpClient from "effect/http/HttpClient"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import type * as Domain from "@alchemy.run/domain"
+import type { CommandIdReused } from "@alchemy.run/domain/Command"
 
 import { signInSentence } from "@inventory/access-domain/Session/Session.rules"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -58,7 +59,11 @@ describe("the model's Worker", () => {
     it.effect(
       "acts as the member whose cookie the call carries: the call is taken, and the member reads the count",
       Effect.fnUntraced(
-        function* (): Effect.fn.Return<void, UsageCallError, RpcMiddleware.ForClient<Session> | Scope.Scope> {
+        function* (): Effect.fn.Return<
+          void,
+          UsageCallError | CommandIdReused,
+          RpcMiddleware.ForClient<Session> | Scope.Scope
+        > {
           const { client, headers } = yield* workerForMember({
             member: dana,
             name: `Member ${dana.memberId}`,
@@ -125,7 +130,11 @@ describe("the model's Worker", () => {
     it.effect(
       "acts as the viewer whose cookie the call carries: the assistant's call is taken, a check's is refused NotPermitted",
       Effect.fnUntraced(
-        function* (): Effect.fn.Return<void, UsageCallError, RpcMiddleware.ForClient<Session> | Scope.Scope> {
+        function* (): Effect.fn.Return<
+          void,
+          UsageCallError | CommandIdReused,
+          RpcMiddleware.ForClient<Session> | Scope.Scope
+        > {
           const { client, headers } = yield* workerForMember({
             member: vic,
             name: `Member ${vic.memberId}`,

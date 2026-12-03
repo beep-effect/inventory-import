@@ -12,6 +12,8 @@ import * as Flag from "effect/cli/Flag"
 
 import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
+import { runTool } from "../../Tool.task.ts"
+import { tools } from "../../Tools.data.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { assertions, assertionsLedger, assertionsSentence } from "./Assertions.check.ts"
@@ -109,6 +111,7 @@ import { silenced, silencedSentence } from "./Silenced.check.ts"
 import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
 import { throwSentence, throwStatements } from "./Throw.check.ts"
+import { configsCommand, formatCommand, sortImportsCommand, typeImportsCommand } from "./ToolLaws.command.ts"
 import { trackedIgnored, trackedIgnoredSentence } from "./TrackedIgnored.check.ts"
 import { trySentence, tryStatements } from "./Try.check.ts"
 import { unchecked, uncheckedSentence } from "./Unchecked.check.ts"
@@ -133,9 +136,11 @@ const files = Argument.String("file").pipe(
 
 /** `laws assertions`: the type-assertion ban's lists only shrink, and no comment turns its rule off. */
 export const assertionsCommand = Command.make("assertions", {}, () =>
-  Effect.flatMap(assertions(assertionsLedger), emit(assertionsSentence))
+  Effect.andThen(runTool(tools.assertionsLint), Effect.flatMap(assertions(assertionsLedger), emit(assertionsSentence)))
 ).pipe(
-  Command.withDescription("The type-assertion ban's lists only shrink, and no comment turns its rule off"),
+  Command.withDescription(
+    "No type assertion is written (oxlint, .oxlintrc.assertions.jsonc), and the ban's lists only shrink, and no comment turns its rule off"
+  ),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "check",
@@ -813,7 +818,7 @@ export const registryOrderCommand = Command.make("registry-order", {}, () =>
     CommandsRow.make({
       table: "check",
       command: "`registry-order:check`",
-      does: "The root's scripts and `turbo.json`'s tasks in name order"
+      does: "The scripts and `turbo.json` tasks of the root and of the tooling package, each in name order"
     })
   ])
 )
@@ -1210,6 +1215,7 @@ export const lawsCommand = Command.make("laws").pipe(
     causeStringCommand,
     collectionsCommand,
     componentNamesCommand,
+    configsCommand,
     conflictMarkersCommand,
     defaultsCommand,
     deprecatedApisCommand,
@@ -1223,6 +1229,7 @@ export const lawsCommand = Command.make("laws").pipe(
     fallowProjectsCommand,
     fastRefreshCommand,
     fnReturnCommand,
+    formatCommand,
     formatHookCommand,
     importsCommand,
     internalsCommand,
@@ -1257,6 +1264,7 @@ export const lawsCommand = Command.make("laws").pipe(
     serviceShapeCommand,
     shapesCommand,
     silencedCommand,
+    sortImportsCommand,
     spanKeysCommand,
     squashCommand,
     swallowCommand,
@@ -1266,6 +1274,7 @@ export const lawsCommand = Command.make("laws").pipe(
     throwCommand,
     trackedIgnoredCommand,
     tryCommand,
+    typeImportsCommand,
     uncheckedCommand,
     unionsCommand,
     waitsCommand,

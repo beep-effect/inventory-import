@@ -27,7 +27,7 @@ import {
   refusalsAsConfig,
   secretOf,
   textOf
-} from "../src/internal/Deployment.config.ts"
+} from "../src/internal/deployment.ts"
 
 const provider = ConfigProvider.layer(
   ConfigProvider.fromEnv({

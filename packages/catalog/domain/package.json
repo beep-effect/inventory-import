@@ -25,7 +25,9 @@
     "./*.rules": "./src/*.rules.ts",
     "./*.state": "./src/*.state.ts",
     "./*.value": "./src/*.value.ts",
-    "./*.view": "./src/*.view.ts"
+    "./*.view": "./src/*.view.ts",
+    "./internal/*": null,
+    "./Review/internal/*": null
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -38,14 +40,14 @@
     "verify": "vitest run --project verify"
   },
   "dependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+    "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
     "@beep/csv": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/xlsx": "workspace:*",
     "@inventory/catalog-contract": "workspace:*",
     "@inventory/kernel": "workspace:*",
-    "alchemy": "2.0.0-beta.87-449ba5c",
+    "alchemy": "2.0.0-beta.88-3b8fa1b",
     "effect": "catalog:"
   },
   "devDependencies": {

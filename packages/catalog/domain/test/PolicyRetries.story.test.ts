@@ -25,6 +25,7 @@ import * as Domain from "@alchemy.run/domain"
 import type * as Saga from "@alchemy.run/domain/Saga"
 import type { StoryFailure } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
+import { vi } from "vitest"
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -113,9 +114,24 @@ const starts: Effect.Effect<Starts> = Effect.all(
   { concurrency: 1 }
 )
 
+/**
+ * WebCrypto's digest answered at once while a story runs. The model fingerprints each command sent with an id
+ * (`sha256Object` of `alchemy/Util/sha256`, which `Model.ts` reads since 3b8fa1b) with `crypto.subtle.digest`, which
+ * finishes on a worker thread, off the test clock: a story still waiting on it when `onTheClock` has moved its ten
+ * seconds never sees its retries' waits pass. Every fingerprint is the same 32 bytes, so a story here does not tell one
+ * id sent with two inputs (`CommandIdReused`) from a resend: none sends one. Put back when the story's scope closes.
+ */
+const digestAtOnce = Layer.effectDiscard(
+  Effect.acquireRelease(
+    Effect.sync(() => vi.spyOn(globalThis.crypto.subtle, "digest").mockResolvedValue(new ArrayBuffer(32))),
+    (digest) => Effect.sync(() => digest.mockRestore())
+  )
+)
+
 /** Both policies' Layers as the catalog writes them, each over its stubbed saga. */
 const policiesOver = ({ create, takeBack }: { readonly create: Starts; readonly takeBack: Starts }) =>
   Layer.mergeAll(
+    digestAtOnce,
     WriteOnConfirmLive.pipe(
       Layer.provide(
         Layer.sync(CreateItems, () => {

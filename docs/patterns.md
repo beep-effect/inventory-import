@@ -381,7 +381,8 @@ transforms (a trim, digits to a number) does not either: put it on the wire side
 - **Names**: a struct used in more than one place gets `identifier` in its `.annotate`, so the document holds it once
   as a component. Not on the schema a model is shown (`ViewCommand` and its changes): a model gets inline shapes.
 - **Fields**: a moment is `instant("When ...")`, a person's name `personName("Who ...")` and an error's reason
-  `reasonForPerson` (`packages/catalog/contract/src/internal/Described.ts`); `examples` come from the sample file and the seeded accounts.
+  `ReasonForPerson` (the first two in `packages/catalog/contract/src/internal/described.ts`, the reason in
+  `packages/catalog/contract/src/values/ReasonForPerson.value.ts`); `examples` come from the sample file and the seeded accounts.
 - **What only the document can say** is in `src/api/v1/Document.rules.ts`, an `OpenApi.Transform` on the `Api`: the session
   cookie as the security scheme, required on every operation that can answer 401; component names without Effect's
   `Encoded` suffix; and no 403 `CrossSiteRequest` on a GET or 400 on an operation with no input, which the server

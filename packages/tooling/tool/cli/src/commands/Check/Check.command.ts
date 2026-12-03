@@ -24,7 +24,7 @@ import { ProfileJob } from "./CheckProfile.schema.ts"
 import { checkReplay } from "./CheckReplay.command.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
-import { CheckTier } from "./CheckTier.schema.ts"
+import { CheckTier, proofsTasks } from "./CheckTier.schema.ts"
 
 export { checkRun } from "./CheckRunner.task.ts"
 
@@ -51,7 +51,7 @@ export const checkRunCommand = Command.make(
     CommandsRow.make({
       table: "root",
       command: "`bun run check`",
-      does: "The loop check through turbo (`beep check run --tier loop`: the package tasks the CLI's table gives the tier, and every root task `turbo.json` defines): type-check with Effect diagnostics, lint (with the two design lints), the fast tests, the proofs of the review's model (`prove`: half a minute when they run, replayed by turbo until the model's own files or the pinned library change), and every root task, each a row of the table of root tasks below. Before every push"
+      does: "The loop check through turbo (`beep check run --tier loop`: the package tasks the CLI's table gives the tier, and every law, each a task of the tooling package's `turbo.json`): type-check with Effect diagnostics, lint (with the two design lints), the fast tests, the proofs of the review's model (`prove`: half a minute when they run, replayed by turbo until the model's own files or the pinned library change), and every law, each a row of the table of laws below. Before every push"
     }),
     CommandsRow.make({
       table: "root",
@@ -160,6 +160,46 @@ export const checkReplayCommand = Command.make("replay", {}, () => checkReplay()
     })
   ])
 )
+/** Type-checks every package through turbo (`check` in each); accepts turbo's flags after `--`. */
+export const checkTypesCommand = Command.make(
+  "types",
+  { args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic()) },
+  ({ args }) => checkRun(["turbo", "run", "check", ...args])
+).pipe(
+  Command.withDescription("Type-check every package through turbo (each package's check task), and nothing else"),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep check types`",
+      does: "The type-check alone, through turbo: each package's `check` task (tsrs with the Effect diagnostics), replayed until what it reads changes"
+    })
+  ])
+)
+/** The models' proofs through turbo; `--nightly` adds the walks and every mutant, nothing replayed. */
+export const checkProofsCommand = Command.make(
+  "proofs",
+  {
+    nightly: Flag.Boolean("nightly").pipe(
+      Flag.withDescription(
+        "Also the walks over the whole model and every mutant, with nothing replayed, as the nightly"
+      ),
+      Flag.withDefault(false)
+    ),
+    args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic())
+  },
+  ({ nightly, args }) => checkRun(["turbo", "run", ...proofsTasks(nightly), ...args])
+).pipe(
+  Command.withDescription(
+    "The models' proofs, Verify's search, the fold and a sample of the mutants through turbo; --nightly adds the walks and every mutant"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep check proofs`",
+      does: "The models' proofs, Verify's search, the fold and a sample of each model's mutants through turbo, replayed until what they read changes; with `--nightly`, also the walks over the whole model (`explore`) and every mutant, with nothing replayed (`docs/verify.md`)"
+    })
+  ])
+)
 /** The commands for running a check or reading its last summary. */
 export const checkCommand = Command.make("check").pipe(
   Command.withSubcommands([
@@ -170,6 +210,8 @@ export const checkCommand = Command.make("check").pipe(
     checkProfileCommand,
     checkReplayCommand,
     checkLawsCommand,
-    checkPackagesCommand
+    checkPackagesCommand,
+    checkTypesCommand,
+    checkProofsCommand
   ])
 )

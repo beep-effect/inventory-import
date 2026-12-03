@@ -10,10 +10,7 @@
     "./Worker": "./src/ModelWorker.main.ts",
     "./HostedModel": "./src/HostedModel.schema.ts",
     "./Models": "./src/Models.host.ts",
-    "./ModelRoutes": "./src/Model.route.ts",
     "./TraceSampling": "./src/TraceSampling.config.ts",
-    "./Session": "./src/Session.layer.ts",
-    "./UsageHost": "./src/Usage.host.ts",
     "./CatalogHost": "./src/Catalog.host.ts"
   },
   "scripts": {
@@ -23,9 +20,9 @@
     "test:slow": "vitest run --project slow"
   },
   "dependencies": {
-    "@alchemy.run/better-auth": "2.0.0-beta.87-449ba5c",
-    "@alchemy.run/cloudflare": "2.0.0-beta.87-449ba5c",
-    "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+    "@alchemy.run/better-auth": "2.0.0-beta.88-3b8fa1b",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88-3b8fa1b",
+    "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
     "@beep/better-auth": "workspace:*",
     "@beep/d1": "workspace:*",
     "@beep/observability": "workspace:*",
@@ -37,7 +34,7 @@
     "@inventory/catalog-host": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "@inventory/usage-domain": "workspace:*",
-    "alchemy": "2.0.0-beta.87-449ba5c",
+    "alchemy": "2.0.0-beta.88-3b8fa1b",
     "better-auth": "catalog:",
     "effect": "catalog:"
   },

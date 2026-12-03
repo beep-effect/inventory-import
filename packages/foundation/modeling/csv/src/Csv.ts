@@ -62,9 +62,8 @@ import {
   CsvNoted,
   CsvRead
 } from "./CsvRead.schema.ts"
-import { CsvTable } from "./CsvTable.schema.ts"
+import { CsvHeaderRow, CsvTable } from "./CsvTable.schema.ts"
 import { bomOf, decodeBytes, encodeUtf8, firstInvalidUtf8 } from "./internal/encoding.ts"
-import type { HeaderRow } from "./internal/header.ts"
 import { emptyHeaderCell, headerSchemas, toHeaderRows } from "./internal/header.ts"
 import type { Step } from "./internal/machine.ts"
 import { MachineConfig, MachineState, RawRecord, end, push } from "./internal/machine.ts"
@@ -491,10 +490,10 @@ export const fromBytes = (options: CsvCodecOptions): S.Codec<CsvTable, Uint8Arra
  *
  * @category schemas
  */
-export const recordsFromString = (options: CsvCodecOptions): S.Codec<ReadonlyArray<HeaderRow>, string> =>
+export const recordsFromString = (options: CsvCodecOptions): S.Codec<ReadonlyArray<CsvHeaderRow>, string> =>
   S.String.pipe(
     S.decodeTo(
-      S.Array(S.Record(S.String, S.String)),
+      S.Array(CsvHeaderRow),
       SchemaTransformation.transformEffect({
         decode: (text: string) =>
           Effect.flatMap(tableFromText(text, options), (table) =>
@@ -502,7 +501,7 @@ export const recordsFromString = (options: CsvCodecOptions): S.Codec<ReadonlyArr
               issue(CsvParseError.make({ diagnostics: fatals }), text)
             )
           ),
-        encode: (rows: ReadonlyArray<HeaderRow>) =>
+        encode: (rows: ReadonlyArray<CsvHeaderRow>) =>
           A.match(rows, {
             onEmpty: () =>
               Effect.succeed(writeTable({ table: CsvTable.make({ records: [] }), options: options.write })),

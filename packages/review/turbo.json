@@ -1,0 +1,49 @@
+{
+  "$schema": "../../node_modules/turbo/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The mutants of the review's rules (`mutants/mutants.json`, read by the repository's runner, `beep-cli mutants`;
+    // packages/catalog/domain/mutants/README.md says how a run works): each one change to what one press does
+    // (`Act.rules.ts`), how a row stands (`Standing.rules.ts`), the lines, the queue and the work list
+    // (`Lines.rules.ts`), the groups (`Groups.rules.ts`), the footer and the result (`Confirm.rules.ts`), the words
+    // (`DraftWords.rules.ts`), the grid's widths (`GridWidths.rules.ts`) or a value's check. No proof reads this code:
+    // each runs against the story files the mutants file names, which must notice it. The sample is in
+    // `bun run proofs`. Both read the package's source, which the stories reach almost whole (the region's atoms
+    // included), its tests and fixtures, the mutants themselves and the root files its vitest config reads, and are
+    // replayed until one changes. `transit` folds in the source of every package the review imports;
+    // `bun run beep laws model-inputs` holds each list against every file the mutants file names. The CLI's
+    // `transit` brings the runner's source.
+    "mutants:sample": {
+      "dependsOn": ["@beep/repo-cli#patches:installed", "transit", "@beep/repo-cli#transit"],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "tsconfig.test.json",
+        "vitest.config.ts",
+        "src/**",
+        "test/**",
+        "mutants/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vitest.shared.ts"
+      ],
+      "outputs": []
+    },
+    "mutants": {
+      "dependsOn": ["@beep/repo-cli#patches:installed", "transit", "@beep/repo-cli#transit"],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "tsconfig.test.json",
+        "vitest.config.ts",
+        "src/**",
+        "test/**",
+        "mutants/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vitest.shared.ts"
+      ],
+      "outputs": []
+    }
+  }
+}

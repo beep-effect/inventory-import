@@ -22,6 +22,7 @@ import type * as Types from "effect/Types"
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import * as Domain from "@alchemy.run/domain"
+import { vi } from "vitest"
 
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 
@@ -240,11 +241,27 @@ export class Counting extends Domain.Model("Counting", {
 
 export class CountingApi extends Domain.Api("CountingApi", { model: Counting }) {}
 
+/**
+ * WebCrypto's digest answered at once while a host is up. The model fingerprints each command its caller names by id
+ * (`sha256Object` of `alchemy/Util/sha256`, which `Model.ts` reads since 3b8fa1b) with `crypto.subtle.digest`, which
+ * finishes on a worker thread: `settle`'s turns of the scheduler cannot wait for it, and a test that presses and then
+ * settles would read the press half done. Here every fingerprint is the same 32 bytes, so this host does not tell one
+ * id sent with two inputs (`CommandIdReused`) from a resend: no test of it sends one. Put back when the host's scope
+ * closes.
+ */
+const digestAtOnce = Layer.effectDiscard(
+  Effect.acquireRelease(
+    Effect.sync(() => vi.spyOn(globalThis.crypto.subtle, "digest").mockResolvedValue(new ArrayBuffer(32))),
+    (digest) => Effect.sync(() => digest.mockRestore())
+  )
+)
+
 /** The model hosted on `platform` (the library's memory host, or one made with its control in hand). */
 export const countingOn = (platform: typeof Domain.InMemory) =>
   Counting.layer(Layer.mergeAll(CounterTotalLive, CounterRowsLive, CounterRowLive, CounterRowUnwaitedLive)).pipe(
     Layer.provide(counterRowsMemory),
-    Layer.provide(platform)
+    Layer.provide(platform),
+    Layer.merge(digestAtOnce)
   )
 
 /** The model hosted in memory, as one Layer for every client a test connects. */

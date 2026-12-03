@@ -23,13 +23,12 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import type { ModelPolicy, OpenRouterSettings } from "./OpenRouter.config.ts"
 import type { ModelUnavailable } from "./OpenRouter.errors.ts"
-import type { ModelId, OffReason } from "./OpenRouter.schema.ts"
+import type { AnswerSchema, ModelAnswer, ModelId, OffReason } from "./OpenRouter.schema.ts"
 import { ModelStatus as Status } from "./OpenRouter.schema.ts"
 import type { OpenRouterShape } from "./OpenRouter.service.ts"
 import { OpenRouter } from "./OpenRouter.service.ts"
 import { $OpenrouterId } from "./internal/identity.ts"
 import { offService } from "./internal/offService.ts"
-import type { AnswerSchema, ModelAnswer } from "./internal/plan.ts"
 import { ask } from "./internal/plan.ts"
 
 const $I = $OpenrouterId.create("OpenRouterTest")
