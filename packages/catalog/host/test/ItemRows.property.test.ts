@@ -48,6 +48,7 @@ const assertPiece = Effect.fnUntraced(function* (items: ItemsPiece): Effect.fn.R
 class LongText extends S.Opaque<LongText, { readonly brand: unique symbol }>()(
   S.Struct({
     size: S.Int.check(S.isBetween({ minimum: 1, maximum: 1_000_010 })),
+    // literal-case: exact cell characters exercise row round trips
     char: S.Literals(["a", "é", '"', "€"])
   })
 ) {}

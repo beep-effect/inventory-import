@@ -210,7 +210,9 @@ const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
           AND json_extract(headJson, '$.kind') = 'Csv'
           AND json_extract(headJson, '$.notes[0].kind') = 'BlankRows'
           AND json_extract(headJson, '$.notes[0].level') = 'Warning'
-          AND json_extract(headJson, '$.notes[0].text') = 'low'
+          AND json_extract(headJson, '$.notes[0].message') = 'low'
+          AND json_extract(headJson, '$.notes[0].rows[0]') = 2
+          AND json_extract(headJson, '$.columns[1].label') = 'format'
           AND json_extract(choicesJson, '$[0].field') = 'name'
           AND json_extract(choicesJson, '$[0].by') = 'Person'
           AND json_extract(takenBackJson, '$[0].kind') = 'Undo'
@@ -222,8 +224,22 @@ const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
       (SELECT json_extract(headJson, '$.kind') = 'Xlsx'
           AND json_extract(headJson, '$.notes[0].kind') = 'NotesNotKept'
           AND json_extract(headJson, '$.notes[0].level') = 'Info'
+          AND json_extract(headJson, '$.notes[0].message') = 'onlyHiddenSheetsHaveData'
+          AND json_extract(headJson, '$.sheet') = 'onlyHiddenSheetsHaveData'
+          AND json_extract(headJson, '$.columns[2].label') = 'kind'
         FROM importUpload) AS upload,
-      (SELECT json_extract(rowsJson, '$[0].cells[2]') = 'components' FROM importChunk) AS fileCells,
+      (SELECT json_extract(rowsJson, '$[0].rowNumber') = 2
+          AND json_extract(rowsJson, '$[0].cells[0].text') = 'text'
+          AND json_extract(rowsJson, '$[0].cells[1].text') = 'warning'
+          AND json_extract(rowsJson, '$[0].cells[1].shown') = 'number'
+          AND json_extract(rowsJson, '$[0].cells[2].text') = 'components'
+        FROM importChunk) AS fileCells,
+      (SELECT json_extract(rowsJson, '$[0].rowNumber') = 2
+          AND json_extract(rowsJson, '$[0].cells[0].text') = 'mostData'
+          AND json_extract(rowsJson, '$[0].cells[1].text') = 'onlyHiddenSheetsHaveData'
+          AND json_extract(rowsJson, '$[0].cells[1].shown') = 'date'
+          AND json_extract(rowsJson, '$[0].cells[2].text') = 'xlsx'
+        FROM importUploadChunk) AS pendingCells,
       (SELECT json_extract(decisionJson, '$.stored') = 'Replace'
           AND json_extract(decisionJson, '$.edits.name') = 'keep' FROM importDecision) AS decision,
       (SELECT kind = 'Category' AND madeBy = 'Model' AND confidence = 'Medium'
@@ -247,8 +263,14 @@ const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
           AND json_extract(json_extract(payload, '$.patch'), '$[1].value') = 'replace')
         OR (kind = 'Act' AND seq = 2 AND json_extract(json_extract(payload, '$.flags'), '$.stored') = 'Replace')
       ) AS journal,
-      (SELECT json_extract(json_extract(payload, '$.entry.flags'), '$.stored') = 'Keep'
-        FROM importDecisionHistory) AS history,
+      (SELECT count(*) = 2 FROM importDecisionHistory
+        WHERE json_extract(json_extract(payload, '$.entry.flags'), '$.stored') = 'Keep'
+          AND json_extract(payload, '$.entry.label') = 'cut'
+          AND json_extract(payload, '$.under.next.flags') = '{"stored":"keep"}'
+          AND json_extract(payload, '$.under.next.flagsSize') = 17
+          AND ((position = 0 AND json_extract(payload, '$.under.below') = 'Cut')
+            OR (position = 1 AND json_extract(payload, '$.under.below') = '1:0:3:2:4:2:anas1Keep{}cut'))
+      ) AS history,
       (SELECT json_extract(payload, '$.kind') = 'Stored' FROM importDraftTakenBack) AS takenBack,
       (SELECT category = 'Components' AND rowid = 41 AND uom = 'EA' FROM item) AS item,
       (SELECT category = 'RawMaterials' AND revisionAfter = 2 FROM importReplaced) AS replaced,
@@ -281,6 +303,7 @@ const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
       draft: 1,
       upload: 1,
       fileCells: 1,
+      pendingCells: 1,
       decision: 1,
       suggestion: 1,
       outcome: 1,

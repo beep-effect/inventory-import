@@ -7,15 +7,16 @@ INSERT INTO importDraft (
   choicesJson, takenBackJson, draftUploadJson, draftStanding
 ) VALUES (
   'draft', 'org', 'actor', 'person', 'old.csv',
-  '{"kind":"csv","notes":[{"kind":"blankRows","level":"warning","text":"low"}]}', 1, 'takenBack', '2026-12-01',
+  '{"fileName":"old.csv","kind":"csv","sheet":null,"headerRowNumber":1,"columns":[{"index":0,"letter":"A","label":"name"},{"index":1,"letter":"B","label":"format"},{"index":2,"letter":"C","label":"kind"}],"notes":[{"kind":"blankRows","level":"warning","message":"low","rows":[2]}]}', 1, 'takenBack', '2026-12-01',
   '[{"field":"name","by":"person"}]', '[{"kind":"undo","by":"person"}]',
   '{"kind":"upload","action":"Uploaded a file","detail":"Uploaded a file"}', 'removed'
 );
 INSERT INTO importUpload (
   id, organizationId, actorId, actorName, requestKey, fileName, headJson, rowCount, chunkCount, createdAt
 ) VALUES ('upload', 'org', 'actor', 'person', 'request-key', 'archive.xlsx',
-  '{"kind":"xlsx","notes":[{"kind":"notesNotKept","level":"info"}]}', 0, 0, '2026-12-01');
-INSERT INTO importChunk VALUES ('org', 'draft', 0, '[{"cells":["keep","warning","components"]}]');
+  '{"fileName":"archive.xlsx","kind":"xlsx","sheet":"onlyHiddenSheetsHaveData","headerRowNumber":1,"columns":[{"index":0,"letter":"A","label":"name"},{"index":1,"letter":"B","label":"format"},{"index":2,"letter":"C","label":"kind"}],"notes":[{"kind":"notesNotKept","level":"info","message":"onlyHiddenSheetsHaveData","rows":[]}]}', 1, 1, '2026-12-01');
+INSERT INTO importChunk VALUES ('org', 'draft', 0, '[{"rowNumber":2,"cells":[{"text":"text"},{"text":"warning","shown":"number"},{"text":"components"}]}]');
+INSERT INTO importUploadChunk VALUES ('org', 'upload', 0, 1, '[{"rowNumber":2,"cells":[{"text":"mostData"},{"text":"onlyHiddenSheetsHaveData","shown":"date"},{"text":"xlsx"}]}]');
 INSERT INTO importDecision (organizationId, importId, rowId, decisionJson, decidedById, decidedByName, updatedAt)
 VALUES ('org', 'draft', 'r1', '{"stored":"replace","edits":{"name":"keep"}}', 'actor', 'person', '2026-12-01');
 INSERT INTO importSuggestion (
@@ -41,9 +42,9 @@ INSERT INTO importDraftFact VALUES
   ('org', 'draft', 'fact', 'stream', 4, 0,
     '{"_tag":"Group","patch":"[{\"kind\":\"stored\",\"choice\":\"replace\"},{\"kind\":\"edit\",\"value\":\"replace\"}]"}'),
   ('org', 'draft', 'act', 'stream', 2, 0, '{"flags":"{\"stored\":\"replace\"}"}');
-INSERT INTO importDecisionHistory VALUES (
-  'org', 'draft', 0, 'actor', 1, 1, '{"entry":{"_tag":"Row","flags":"{\"stored\":\"keep\"}"}}'
-);
+INSERT INTO importDecisionHistory VALUES
+  ('org', 'draft', 0, 'actor', 2, 2, '{"by":"actor","entry":{"_tag":"Row","step":"s2","label":"cut","change":2,"inForce":true,"undone":false,"undoneAt":0,"redo":false,"row":"row-3","flags":"{\"stored\":\"keep\"}"},"under":{"row":"row-3","next":{"change":1,"by":"ana","step":"s1","flags":"{\"stored\":\"keep\"}","madeOn":0,"label":"Keep","bySize":3,"stepSize":2,"flagsSize":17,"labelSize":4},"below":"cut"}}'),
+  ('org', 'draft', 1, 'actor', 3, 3, '{"by":"actor","entry":{"_tag":"Row","step":"s2","label":"cut","change":3,"inForce":true,"undone":false,"undoneAt":0,"redo":false,"row":"row-4","flags":"{\"stored\":\"keep\"}"},"under":{"row":"row-4","next":{"change":1,"by":"ana","step":"s1","flags":"{\"stored\":\"keep\"}","madeOn":0,"label":"Keep","bySize":3,"stepSize":2,"flagsSize":17,"labelSize":4},"below":"1:0:3:2:4:2:anas1Keep{}cut"}}');
 INSERT INTO importDraftTakenBack VALUES ('org', 'draft', '{"kind":"stored","field":"name"}');
 INSERT INTO item (
   rowid, id, organizationId, sku, skuKey, name, category, uom, unitCost, importId, batchId, sourceRow,
