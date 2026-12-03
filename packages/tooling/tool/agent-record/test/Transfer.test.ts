@@ -225,6 +225,11 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           .status,
         204
       )
+      // Earlier runs reference the same segment. One lost its bytes, the other retained a corrupt copy.
+      const replica = "evidence/octocat/studio/2031-01-01T00-00-00-000Z-"
+      yield* Effect.promise(() => bucket.put(`${replica}000001/manifest.json`, manifestText))
+      yield* Effect.promise(() => bucket.put(`${replica}000002/manifest.json`, manifestText))
+      yield* Effect.promise(() => bucket.put(`${replica}000002/segments/${sha256}.seg`, "damaged"))
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
       const shared = spawner.string(
         ChildProcess.make("bun", ["run", "beep", "agents", "rebuild"], {
