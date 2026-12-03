@@ -11,7 +11,7 @@ My rules, 2026-12-03. The work is [goals/drizzle](../../goals/drizzle/PLAN.md); 
 `~/YeeBois/references/drizzle-orm`, tag `v1.0.0-rc.6`; what the research found and left unchecked is in
 [the scout](../../goals/drizzle/history/2026-12-03-scout.md).
 
-**Most of this is not built yet.** Today the pins exist (TB-1) and nothing else: no package depends on Drizzle, no
+**Most of this is not built yet.** Today the pins exist (TB-1, held in part) and nothing else: no package depends on Drizzle, no
 `*.table.ts` exists, the migrations are still the fourteen flat files, and Better Auth still runs on its Kysely
 dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
@@ -38,10 +38,13 @@ an optional peer; that mismatch is accepted
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-drizzle-is-pinned-at-rc6.md)). A package asks
 for each as `"catalog:"`.
 
-Check: built. `.syncpackrc.json` holds all three out of `bun run deps:update` (its `updateGroups`, each with how to
-move it) and pins them to an exact range (a `semverGroups` entry, read by `bun run deps:lint`, which no check runs);
-`bun run config-sync:check` and `bun run version-sync`, both in `bun run check`, hold each to `"catalog:"` once a
-package asks for it ([Versions and configuration kept in step](../sync-commands.md)).
+Check: partly built. `.syncpackrc.json` keeps all three out of `bun run deps:update` (its `updateGroups`, each with
+how to move it). Once a package asks for one, `bun run version-sync`, in `bun run check`, refuses a version written in
+place of `"catalog:"` ([Versions and configuration kept in step](../sync-commands.md)); `config-sync` only writes
+the three names into the catalog's version group. The rest is held by review alone: nothing in `bun run check` refuses
+a range on the three pins (the `semverGroups` entry that pins them exact is read only by `bun run deps:lint`, which
+no check runs), nor `drizzle-orm` and `drizzle-kit` at two versions, nor the adapter at another version than
+`better-auth`. No step of the plan builds that check yet: it is a new check, which the goal has not been given.
 
 ### TB-2. A table is its own kind: one table a file
 
@@ -178,8 +181,11 @@ a migration as one batch, and a generated rebuild that relies on it deletes casc
 inside a transaction, not yet on D1)
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-table-rebuild-is-written-by-hand-under-a-law.md)).
 
-Check: not built yet: step 12 adds the law refusing `PRAGMA foreign_keys` and the test that the three search
-triggers exist after migrating.
+A rebuild of `confirmPlan` makes its trigger `confirmPlanGeneration` (migration 0013) again, as a rebuild of `item`
+makes the three search triggers again.
+
+Check: not built yet: step 12 adds the law refusing `PRAGMA foreign_keys` and the test that all four triggers (the
+three search triggers and `confirmPlanGeneration`) exist after migrating.
 
 ### TB-15. Our queries use Drizzle's core builders; writes run in our batch
 
@@ -247,7 +253,8 @@ Check: review, and step 16's reader who did not build it.
 | What | Where | Why |
 | --- | --- | --- |
 | The FTS5 search table `itemSearch` | a migration | Drizzle has no virtual table |
-| The search triggers | a migration | Drizzle has no trigger |
+| The search triggers `item_search_insert`, `item_search_update` and `item_search_delete` | a migration (0001, made again in 0008) | Drizzle has no trigger |
+| The trigger `confirmPlanGeneration` on `confirmPlan` | a migration (0013) | Drizzle has no trigger |
 | The deferrable foreign key | a migration | Drizzle cannot declare `DEFERRABLE` |
 | Every table rebuild | a `--custom` migration | TB-14 |
 
@@ -255,7 +262,7 @@ Check: review, and step 16's reader who did not build it.
 
 | Rules | Step of [goals/drizzle](../../goals/drizzle/PLAN.md) |
 | --- | --- |
-| TB-1 | 1 (built) |
+| TB-1 | 1 (partly built: `"catalog:"` and the update groups; the exact pins and the pairing by review, no step yet) |
 | TB-13 | 2 |
 | TB-2, TB-3, TB-4 | 3 |
 | TB-15, TB-16 | 4 |
