@@ -26,7 +26,7 @@ export const definitionsCommand = Command.make("definitions", {}, () => {
     ...vocabulary.datatypeProperties,
     ...vocabulary.schemes
   }
-  return S.encodeEffect(S.fromJsonString(S.Record(S.String, S.NonEmptyString)))(
+  return S.encodeEffect(S.fromJsonString(S.Record(S.String, S.String.check(S.isPattern(/\S/)))))(
     R.map(entries, (entry) => entry.definition)
   ).pipe(Effect.flatMap(Console.log))
 }).pipe(

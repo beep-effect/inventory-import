@@ -57,6 +57,7 @@ describe("the vocabulary lookup", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       for (const [stdout, code, message] of [
         ['{"member":"Near miss."}', 0, "docs/terms/one.md names unknown vocabulary entry Member"],
+        ['{"Member":"   "}', 0, "invalid dictionary"],
         ['{"Member":42}', 0, "invalid dictionary"],
         ["", 7, "definitions ended with 7"]
       ] as const) {

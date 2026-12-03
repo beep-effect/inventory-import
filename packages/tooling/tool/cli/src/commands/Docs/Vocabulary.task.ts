@@ -25,7 +25,9 @@ const definitions = Effect.fn("Vocabulary.definitions")(function* (): Effect.fn.
   const answer = yield* repo.run("bun", [entry, "definitions"], { cwd: repo.join(repo.root, folder) })
   if (answer.code !== 0)
     return yield* RepoError.make({ path, message: `${path} definitions ended with ${answer.code}: ${answer.stderr}` })
-  return yield* S.decodeEffect(S.fromJsonString(S.Record(S.NonEmptyString, S.NonEmptyString)))(answer.stdout).pipe(
+  return yield* S.decodeEffect(S.fromJsonString(S.Record(S.NonEmptyString, S.String.check(S.isPattern(/\S/)))))(
+    answer.stdout
+  ).pipe(
     Effect.mapError((cause) =>
       RepoError.make({ path, message: `${path} definitions returned an invalid dictionary: ${cause.message}` })
     )
