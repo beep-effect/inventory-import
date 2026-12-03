@@ -7,7 +7,8 @@
  */
 
 import * as D1Client from "@effect/sql-d1/D1Client"
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, expectTypeOf, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -16,9 +17,13 @@ import * as Layer from "effect/Layer"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import type * as Statement from "effect/sql/Statement"
+
+import { inArray, sql } from "drizzle-orm"
 
 import { CheckParts, refusedCheck } from "@beep/d1/D1Check"
-import { D1Error } from "@beep/d1/D1Error"
+import { D1Error, D1TooManyValues, DrizzleAnswerRefused } from "@beep/d1/D1Error"
+import type { DrizzleBuilders, DrizzleBuilt, DrizzleReads, DrizzleShape } from "@beep/d1/Drizzle"
 import { Drizzle } from "@beep/d1/Drizzle"
 
 import { checked } from "./fixtures/Checked.ts"
@@ -35,21 +40,90 @@ const asD1Error = (message: string): D1Error =>
     cause: { message: "Failed to execute batch", reason: { operation: "execute", cause: { message } } }
   })
 
+/** A D1Client that counts every read of it and answers none: `Object.create(null)` has no members of its own. */
+const countingClient = (reads: MutableHashSet.MutableHashSet<string | symbol>) =>
+  new Proxy(Object.create(null), {
+    get: (_target, key) => {
+      MutableHashSet.add(reads, key)
+      return undefined
+    }
+  })
+
+/** What `prepare` answers for a query built on a client that counts its reads: the failure, if it fails. */
+const refusalOf = Effect.fnUntraced(function* ({
+  reads,
+  build
+}: {
+  readonly reads: MutableHashSet.MutableHashSet<string | symbol>
+  readonly build: (db: DrizzleBuilders) => DrizzleBuilt
+}): Effect.fn.Return<D1Error, Statement.Statement<unknown>, Scope.Scope> {
+  const built = yield* Layer.build(
+    Drizzle.layer.pipe(Layer.provide(Layer.succeed(D1Client.D1Client, countingClient(reads))))
+  )
+  return yield* Context.get(built, Drizzle).prepare(build).pipe(Effect.flip)
+})
+
 describe("Drizzle without a database", () => {
+  it("hands out no write, raw run, transaction or relational query outside a statement's build", () => {
+    expectTypeOf<DrizzleShape>().not.toHaveProperty("insert")
+    expectTypeOf<DrizzleShape>().not.toHaveProperty("transaction")
+    expectTypeOf<DrizzleReads>().not.toHaveProperty("insert")
+    expectTypeOf<DrizzleReads>().not.toHaveProperty("update")
+    expectTypeOf<DrizzleReads>().not.toHaveProperty("delete")
+    expectTypeOf<DrizzleReads>().not.toHaveProperty("run")
+    expectTypeOf<DrizzleReads>().not.toHaveProperty("all")
+    expectTypeOf<DrizzleReads>().not.toHaveProperty("transaction")
+    expectTypeOf<DrizzleReads>().not.toHaveProperty("query")
+    expectTypeOf<ReturnType<DrizzleReads["with"]>>().not.toHaveProperty("insert")
+    expectTypeOf<DrizzleBuilders>().not.toHaveProperty("run")
+    expectTypeOf<DrizzleBuilders>().not.toHaveProperty("transaction")
+    expectTypeOf<DrizzleBuilders>().not.toHaveProperty("query")
+    expectTypeOf<DrizzleBuilders>().toHaveProperty("insert")
+  })
+
+  it.effect(
+    "refuses an aliased or computed answer at encode, before it reads anything of the client",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Statement.Statement<unknown>, Scope.Scope> {
+      const reads = MutableHashSet.empty<string | symbol>()
+      const aliased = yield* refusalOf({
+        reads,
+        build: (db) => db.insert(checked).values({ id: "x", body: "b" }).returning({ itemId: checked.id })
+      })
+      expect(aliased).toMatchObject({ stage: "encode", cause: DrizzleAnswerRefused.make({ field: "itemId" }) })
+      const computed = yield* refusalOf({
+        reads,
+        build: (db) => db.delete(checked).returning({ id: checked.id, twice: sql<number>`${checked.count} * 2` })
+      })
+      expect(computed).toMatchObject({ stage: "encode", cause: DrizzleAnswerRefused.make({ field: "twice" }) })
+      const twice = yield* refusalOf({
+        reads,
+        build: (db) => db.select({ a: checked.id, id: checked.id }).from(checked)
+      })
+      expect(twice).toMatchObject({ stage: "encode", cause: DrizzleAnswerRefused.make({ field: "a" }) })
+      expect(MutableHashSet.size(reads)).toBe(0)
+    })
+  )
+
+  it.effect(
+    "refuses more than 100 bound values at encode, before it reads anything of the client",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Statement.Statement<unknown>, Scope.Scope> {
+      const reads = MutableHashSet.empty<string | symbol>()
+      const ids = A.makeBy(101, (index) => `id-${index}`)
+      const tooMany = yield* refusalOf({ reads, build: (db) => db.delete(checked).where(inArray(checked.id, ids)) })
+      expect(tooMany).toMatchObject({ stage: "encode", cause: D1TooManyValues.make({ values: 101, limit: 100 }) })
+      expect(MutableHashSet.size(reads)).toBe(0)
+    })
+  )
+
   it.effect(
     "builds its layer, and a query's SQL, without reading anything of the client",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const reads = MutableHashSet.empty<string | symbol>()
-      // Object.create(null) has no members, so every read of the client goes through `get` and is counted.
-      const client = new Proxy(Object.create(null), {
-        get: (_target, key) => {
-          MutableHashSet.add(reads, key)
-          return undefined
-        }
-      })
-      const built = yield* Layer.build(Drizzle.layer.pipe(Layer.provide(Layer.succeed(D1Client.D1Client, client))))
+      const built = yield* Layer.build(
+        Drizzle.layer.pipe(Layer.provide(Layer.succeed(D1Client.D1Client, countingClient(reads))))
+      )
       const db = Context.get(built, Drizzle)
-      const query = db.select().from(checked).toSQL()
+      const query = db.reads.select().from(checked).toSQL()
       expect(query.sql).toBe('select "id", "body", "count", "at", "lastAt" from "checked"')
       expect(MutableHashSet.size(reads)).toBe(0)
     })

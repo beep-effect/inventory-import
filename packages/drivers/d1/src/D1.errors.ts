@@ -140,3 +140,83 @@ export declare namespace D1BatchMismatch {
     readonly answers: number
   }
 }
+
+/**
+ * How many values D1 binds in one statement at most. Local workerd refuses one more with "too many SQL variables",
+ * as D1 does; a long list goes as `json_each` pieces instead (TB-15).
+ *
+ * @category constants
+ */
+export const D1BoundValuesLimit = 100
+
+/**
+ * A statement built to bind more values than D1 takes in one statement: refused before it is sent, so nothing of its
+ * batch runs. It keeps the two counts, never a value.
+ *
+ * @category errors
+ */
+export class D1TooManyValues extends S.TaggedError<D1TooManyValues, { readonly brand: unique symbol }>(
+  $I`D1TooManyValues`
+)(
+  "D1TooManyValues",
+  {
+    values: S.Natural.pipe(S.annotateKey({ description: "How many values the statement binds" })),
+    limit: S.Natural.pipe(S.annotateKey({ description: "How many values D1 binds in one statement at most" }))
+  },
+  $I.annoteError<D1TooManyValues>("D1TooManyValues", {
+    description: "A statement binds more values than D1 takes in one statement"
+  })
+) {
+  override get message(): string {
+    return `The statement binds ${this.values} values; D1 binds at most ${this.limit} in one statement`
+  }
+}
+
+/**
+ * `D1TooManyValues` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace D1TooManyValues {
+  export interface Encoded {
+    readonly _tag: "D1TooManyValues"
+    readonly values: number
+    readonly limit: number
+  }
+}
+
+/**
+ * A query built with Drizzle for our batch whose answer names a field D1 would not answer under that name: a field
+ * that is not a column, or a column under another key. The bridge hands `Result` the rows as D1 answers them, keyed
+ * by the stored column name and holding the stored value, so such a field would commit the write and then fail to
+ * decode. It is refused before anything is sent. It keeps the key, never a value.
+ *
+ * @category errors
+ */
+export class DrizzleAnswerRefused extends S.TaggedError<DrizzleAnswerRefused, { readonly brand: unique symbol }>(
+  $I`DrizzleAnswerRefused`
+)(
+  "DrizzleAnswerRefused",
+  {
+    field: S.String.pipe(S.annotateKey({ description: "The key of the answered field, as the selection writes it" }))
+  },
+  $I.annoteError<DrizzleAnswerRefused>("DrizzleAnswerRefused", {
+    description: "A Drizzle-built statement answers a field that is not a column under its own stored name"
+  })
+) {
+  override get message(): string {
+    return `The answered field ${this.field} is not a column under its own stored name; Result decodes D1's rows as stored`
+  }
+}
+
+/**
+ * `DrizzleAnswerRefused` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace DrizzleAnswerRefused {
+  export interface Encoded {
+    readonly _tag: "DrizzleAnswerRefused"
+    readonly field: string
+  }
+}

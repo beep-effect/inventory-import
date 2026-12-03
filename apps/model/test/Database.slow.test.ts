@@ -3,7 +3,7 @@
  * `SQL.D1Layer`, given a bare Effect of the test's binding as a Worker would give it the bound database. What it holds:
  * a statement passes its Schemas both ways, and a batch whose second statement fails writes neither row, so a port
  * written against `D1` keeps its batch all or none on this Worker too. `Drizzle` (`@beep/d1/Drizzle`) sits on the same
- * deferred client unchanged: building it reads nothing, a read built with it runs inside an execution, and the check
+ * deferred client unchanged: it builds inside an execution beside a hand-written write, and the check
  * a refused batch broke is named in what reaches us. Each run is in a scope of its own, as each event of a Worker is:
  * the client opens once per execution and is never reached outside one.
  *
@@ -116,24 +116,22 @@ describe("the model Worker's D1 client", () => {
     )
 
     it.effect(
-      "reads with Drizzle on the deferred client, beside a hand-written write, in one execution",
+      "gives Drizzle on the deferred client, beside a hand-written write, in one execution",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         D1Error | S.SchemaError | SqlError.SqlError,
         D1 | Drizzle | SqlClient.SqlClient
       > {
         const d1 = yield* D1
-        const { insert } = yield* statements
-        const drizzled = SqlSchema.findAll({
-          Request: S.Void,
-          Result: Note,
-          // apps/model/test may not import drizzle-orm (TB-4), so the read is effect-d1's raw select, not a builder.
-          execute: () => Drizzle.query((db) => db.all("SELECT id, body, writtenAt FROM note WHERE id = 'four'"))
-        })
+        yield* Drizzle
+        const { insert, all } = yield* statements
+        // apps/model/test may not import drizzle-orm or a table (TB-4), and Drizzle hands a read only its select
+        // builders, so no Drizzle query runs here: a select built with Drizzle on this client was shown by probe (d)
+        // of goals/drizzle step 4, and returns as a test with the model Worker's first table (step 13).
         const four = Note.make({ id: NoteId.make("four"), body: "Fourth", writtenAt })
         yield* d1.run(insert(four))
-        const rows = yield* drizzled(undefined)
-        expect(rows).toEqual([four])
+        const rows = yield* all(undefined)
+        expect(rows).toContainEqual(four)
       }, Effect.scoped)
     )
   })

@@ -240,8 +240,8 @@ database (155 items) and is seen on screen before the pull request.
 
 ## Left for the builder, with a recommendation
 
-- **D1 binds at most 100 values.** A Drizzle insert of many rows can pass that; workerd's local D1 may not refuse it
-  (not checked). Recommended: `Drizzle.statement` dies with a tagged error when `params.length > 100`, so a local
+- **D1 binds at most 100 values.** A Drizzle insert of many rows can pass that. Workerd's local D1 does refuse a 101st
+  value ("too many SQL variables"; see the review below), which this line had left unchecked. Recommended: `Drizzle.statement` dies with a tagged error when `params.length > 100`, so a local
   test fails as production would.
 - **Unused exports until step 6 and 13.** `DrizzleColumn` and most of `Drizzle` have only tests as users at first;
   whether the repository's unused-export check counts a test is to be seen when it runs.
@@ -260,9 +260,8 @@ Everything of the design but the die, which waits on Benjamin's answer below.
   into a `D1Error` at `encode`, and a failed query into one at `execute`.
 - **`@beep/d1/DrizzleColumn`** (`src/DrizzleColumn.rules.ts`): `date` and `bigint` as designed.
 - **`D1Test.layer`** gives `Drizzle` too; no caller changed.
-- **Not built, on purpose:** `D1CheckRefused`, and the die in `D1.run` and `D1.batch`; the 100-value guard (left
-  open by the design; nothing calls the bridge with a long list before step 13, and TB-15 already sends a long list
-  through `json_each`). The fixture table lives in its own folder, `test/fixtures/checked migrations/`, so the
+- **Not built, on purpose:** `D1CheckRefused`, and the die in `D1.run` and `D1.batch`. The 100-value guard was left
+  out here and built after the review below. The fixture table lives in its own folder, `test/fixtures/checked migrations/`, so the
   boundary test that counts the files of `note migrations` is unchanged.
 
 ### What the research left unchecked, now proved
@@ -275,14 +274,42 @@ Everything of the design but the die, which waits on Benjamin's answer below.
   profile (skipLibCheck on) reports nothing, and every effect-d1 path the tests take runs (`make`, a select, a raw
   `db.all`, `$client.unsafe`). With skipLibCheck off drizzle's own declarations fail, as the probes found; nothing
   here turns it off.
-- **effect-d1 on the model Worker's lazy client: proved** by `apps/model/test/Database.slow.test.ts`: `Drizzle.layer`
-  over `modelD1` builds, and a Drizzle read (effect-d1's `db.all`; `apps/model/test` may not import `drizzle-orm`, so
-  not a builder) answers the row a hand-written write put there, in one execution. A Drizzle-built write in a batch
-  on that client was shown by probe (d) only. Building the layer reads nothing of its client
+- **effect-d1 on the model Worker's lazy client: in part** (as of the review below). `apps/model/test/Database.slow.test.ts`
+  builds `Drizzle.layer` over `modelD1` in one execution beside a hand-written write; until the review it also ran
+  effect-d1's raw `db.all` there, which a read no longer has. A Drizzle select and a Drizzle-built write in a batch on
+  that client were shown by probe (d) only. Building the layer reads nothing of its client
   (`packages/drivers/d1/test/Drizzle.test.ts`, a client that counts every read).
 - **Better Auth's adapter with a custom date column: in part.** The column writes a `Date` as its ISO text
   (`Drizzle.test.ts`) and a plain `drizzle-orm/d1` instance stores and compares the text (`Drizzle.slow.test.ts`);
   the adapter itself is still step 6's and step 9's.
+
+### Review, 2026-12-03
+
+Six findings from reviewers, each checked by reading or running:
+
+- **The service handed out the whole database: fixed.** `DrizzleShape` was effect-d1's database, so a write built in
+  `Drizzle.query` or yielded directly committed on its own, and `db.transaction` died unnamed. The shape is now
+  `{ reads, prepare }`: `reads` is the select builders only (`DrizzleReads`), and the write builders
+  (`DrizzleBuilders`) are given only inside `Drizzle.statement`'s `build`, through `prepare`. A type test holds it
+  (`test/Drizzle.test.ts`). The model Worker's test used effect-d1's raw `db.all`, which a read no longer has; that
+  folder may import neither `drizzle-orm` nor a table, so it now builds `Drizzle` on the deferred client without a
+  query, and an effect-d1 select on that client rests on probe (d) until the model Worker's first table (step 13).
+- **RETURNING handed `Result` D1's raw rows: fixed by refusing, not mapping.** Mapping by position (effect-d1's way)
+  would need the rows as arrays, and `D1.batch` answers objects keyed by column name, where two fields of one column
+  already collapse. So the bridge reads the builder's answered fields (`config.returning`, or a select's
+  `config.fields`, internal to drizzle but pinned exactly) and refuses at `encode`, as `DrizzleAnswerRefused`, any
+  field that is not a column under its own stored name. The doc of `Drizzle.statement` and TB-15 say `Result` decodes
+  stored names and stored values. Slow test: a RETURNING by name and a whole `.returning()` decode, an alias is
+  refused alone and in a batch, and nothing of either is written.
+- **Local workerd does refuse a 101st value: confirmed and corrected.** A hand-written statement of 101 values is
+  refused at `execute` with "too many SQL variables". The guard is now built: `Drizzle.statement` and `Drizzle.query`
+  refuse more than 100 bound values at `encode` as `D1TooManyValues`, before anything is sent. Slow test of 100 and
+  101 on all three paths.
+- **Step 4's status cell said `done` (two findings): fixed.** It reads `doing` (the plan's status words are todo,
+  doing, done and dropped) until the die is wired; the SPEC line "A refused check dies as a named Invariant (test)"
+  stays unticked.
+- **A refused check is still a failure, not a die: confirmed, not built.** `refusedCheck` is not called by `D1.run` or
+  `D1.batch`. What it dies with is the question below; building it before the answer would choose for Benjamin.
 
 ### Checks run
 

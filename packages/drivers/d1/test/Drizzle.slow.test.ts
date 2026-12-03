@@ -2,7 +2,8 @@
  * The Drizzle service on a real D1 (local workerd): a write built with Drizzle runs as a statement of our own batch,
  * beside a hand-written one, and the two land together or not at all; a read built with Drizzle decodes through the
  * row schema; a refused check names itself in D1's message, which `refusedCheck` reads without any bound value; a
- * builder that throws sends nothing; and Better Auth's `date` and `bigint` columns store what its row schema encodes.
+ * builder that throws sends nothing; a RETURNING answers columns under their stored names and an alias is refused
+ * before anything is sent; more than 100 bound values are refused before sending, as workerd refuses them; and Better Auth's `date` and `bigint` columns store what its row schema encodes.
  *
  * @packageDocumentation
  */
@@ -20,12 +21,12 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { and, gte, like, lt } from "drizzle-orm"
+import { and, gte, inArray, like, lt } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 
 import { D1, D1Binding, NoRows } from "@beep/d1/D1"
 import { CheckParts, refusedCheck } from "@beep/d1/D1Check"
-import { D1Error } from "@beep/d1/D1Error"
+import { D1Error, D1TooManyValues, DrizzleAnswerRefused } from "@beep/d1/D1Error"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import { Drizzle } from "@beep/d1/Drizzle"
 
@@ -205,6 +206,114 @@ layer(Database)("Drizzle on D1", (it) => {
       assertTrue(S.is(D1Error)(inBatch))
       expect(inBatch).toMatchObject({ stage: "encode", statement: 1 })
       const left = yield* read("throws-")
+      expect(left).toEqual([])
+    })
+  )
+
+  it.effect(
+    "answers a RETURNING under the stored column names, and refuses an alias before anything is written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | D1Error
+      | S.SchemaError
+      | SqlError.SqlError
+      | ReadonlyArray<{ readonly itemId: string }>
+      | readonly [NoRows, ReadonlyArray<{ readonly itemId: string }>],
+      D1 | Drizzle | SqlClient.SqlClient
+    > {
+      const d1 = yield* D1
+      const { built, read } = yield* statements
+      const named = yield* Drizzle.statement({
+        Request: CheckedInput,
+        Result: S.Array(
+          S.Struct({
+            id: S.String.pipe(S.annotateKey({ description: "The key written" })),
+            count: S.Finite.pipe(S.annotateKey({ description: "The count stored" }))
+          })
+        ),
+        build: ({ request, db }) =>
+          db.insert(checked).values(request).returning({ id: checked.id, count: checked.count })
+      })
+      const whole = yield* Drizzle.statement({
+        Request: CheckedInput,
+        Result: S.Array(Checked),
+        build: ({ request, db }) => db.insert(checked).values(request).returning()
+      })
+      const aliased = yield* Drizzle.statement({
+        Request: CheckedInput,
+        Result: S.Array(S.Struct({ itemId: S.String.pipe(S.annotateKey({ description: "The key, aliased" })) })),
+        build: ({ request, db }) => db.insert(checked).values(request).returning({ itemId: checked.id })
+      })
+      const one = yield* d1.run(named(CheckedInput.make({ id: "returning-one", body: "One", count: 4 })))
+      expect(one).toEqual([{ id: "returning-one", count: 4 }])
+      const two = yield* d1.run(whole(accepted("returning-two")))
+      expect(two).toEqual([
+        Checked.make({ id: "returning-two", body: "a note", count: 0, at: O.none(), lastAt: O.none() })
+      ])
+      const alone = yield* d1.run(aliased(accepted("returning-three"))).pipe(Effect.flip)
+      assertTrue(S.is(D1Error)(alone))
+      expect(alone).toMatchObject({ stage: "encode", cause: DrizzleAnswerRefused.make({ field: "itemId" }) })
+      const inBatch = yield* d1
+        .batch([built(accepted("returning-four")), aliased(accepted("returning-five"))])
+        .pipe(Effect.flip)
+      expect(inBatch).toMatchObject({ stage: "encode", statement: 1 })
+      const rows = yield* read("returning-")
+      expect(A.map(rows, (row) => row.id)).toEqual(["returning-one", "returning-two"])
+    })
+  )
+
+  it.effect(
+    "binds 100 values, and refuses 101 before sending them, where workerd refuses them too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | D1Error
+      | S.SchemaError
+      | SqlError.SqlError
+      | NoRows
+      | ReadonlyArray<{ readonly id: string }>
+      | ReadonlyArray<Checked>
+      | readonly [NoRows, NoRows],
+      D1 | Drizzle | SqlClient.SqlClient
+    > {
+      const d1 = yield* D1
+      const sql = yield* SqlClient.SqlClient
+      const { built, read } = yield* statements
+      const ids = (count: number): ReadonlyArray<string> => A.makeBy(count, (index) => `many-${index}`)
+      const remove = yield* Drizzle.statement({
+        Request: S.Array(S.String),
+        Result: NoRows,
+        build: ({ request, db }) => db.delete(checked).where(inArray(checked.id, [...request]))
+      })
+      const byHand = D1.statement({
+        Request: S.Array(S.String),
+        Result: S.Array(S.Struct({ id: S.String.pipe(S.annotateKey({ description: "A key found" })) })),
+        execute: (keys) => sql`SELECT id FROM checked WHERE ${sql.in("id", keys)}`
+      })
+      yield* d1.batch([built(accepted("many-0")), built(accepted("many-99"))])
+      const found = yield* d1.run(byHand(ids(100)))
+      expect(found).toHaveLength(2)
+      yield* d1.run(remove(ids(100)))
+      const removed = yield* read("many-")
+      expect(removed).toEqual([])
+      // Workerd refuses a 101st value itself, as an unnamed failure at execute.
+      const workerd = yield* d1.run(byHand(ids(101))).pipe(Effect.flip)
+      expect(workerd).toMatchObject({ stage: "execute" })
+      expect(Cause.pretty(Cause.fail(workerd))).toContain("too many SQL variables")
+      // The bridge refuses it first, by name, and nothing of the batch is sent.
+      const bridged = yield* d1.batch([built(accepted("many-kept")), remove(ids(101))]).pipe(Effect.flip)
+      expect(bridged).toMatchObject({
+        stage: "encode",
+        statement: 1,
+        cause: D1TooManyValues.make({ values: 101, limit: 100 })
+      })
+      const read101 = yield* Drizzle.query((db) =>
+        db
+          .select()
+          .from(checked)
+          .where(inArray(checked.id, [...ids(101)]))
+      ).pipe(Effect.flip)
+      expect(read101).toMatchObject({ stage: "encode", cause: D1TooManyValues.make({ values: 101, limit: 100 }) })
+      const left = yield* read("many-")
       expect(left).toEqual([])
     })
   )

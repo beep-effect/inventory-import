@@ -248,18 +248,28 @@ stays one batch. A long list still goes as `json_each` pieces, since D1 binds at
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-drizzle-writes-run-in-effects-sql-batch.md)).
 
 Check: built in step 4. `@beep/d1/Drizzle` (`Drizzle.layer` over the `D1Client` in context, `paramsInErrors` off, no
-relations) gives `Drizzle.statement`, which encodes a request, builds the write inside `Effect.try` (a builder that
-throws is a `D1Error` at `encode`, and nothing is sent) and hands its `.toSQL()` to the client as the statement
-`D1.run` and `D1.batch` take, and `Drizzle.query`, a read for `SqlSchema`'s `execute`.
+relations) never hands out effect-d1's database: a read sees only the select builders (`DrizzleReads`: `select`,
+`selectDistinct`, `$with`, `with`'s selects, `$count`), so an insert, `run`, `transaction` or `db.query` written there
+does not compile, and the write builders exist only inside `Drizzle.statement`'s `build`, which returns a query rather
+than running one. `Drizzle.statement` encodes a request, builds the write inside `Effect.try` and hands its `.toSQL()`
+to the client as the statement `D1.run` and `D1.batch` take; a builder that throws, more than 100 bound values
+(`D1TooManyValues`), or an answered field that is not a column under its own stored name (`DrizzleAnswerRefused`) is a
+`D1Error` at `encode`, and nothing of its batch is sent. Its `Result` decodes the rows as D1 answers them, keyed by the
+stored column names and holding the stored values, so a RETURNING answers columns under their own names
+(`.returning()`, `.returning({ id: t.id })`) and an alias is refused. `Drizzle.query` is a read for `SqlSchema`'s
+`execute`, refused at `encode` past 100 bound values too.
 `packages/drivers/d1/test/Drizzle.slow.test.ts` runs, on local workerd: a Drizzle-built insert read back by a Drizzle
 select and decoded by its row schema; a Drizzle-built and a hand-written insert committing in one batch, either
 first; a batch writing neither when the hand-written one breaks the primary key, or when the Drizzle-built one breaks
-a check; and `set({})` failing at `encode` alone and in a batch. `test/Drizzle.test.ts` builds the layer over a client
-that counts every read of it: none. `apps/model/test/Database.slow.test.ts` runs a Drizzle read on the model Worker's
-deferred client, in one execution with a hand-written write (that folder may not import `drizzle-orm`, so the read is
-effect-d1's raw `db.all`, not a builder). No law refuses `db.query` or `db.transaction`; review holds that. Not
-built: the 100-value limit D1 puts on one statement is not enforced by the bridge, and local workerd was not seen to
-refuse more.
+a check; `set({})` failing at `encode` alone and in a batch; a RETURNING decoded under its stored names and an aliased
+one refused, alone and in a batch, with nothing written; and 100 bound values run while 101 are refused at `encode`
+by the bridge and by `Drizzle.query`, where a hand-written statement of 101 is refused by workerd itself ("too many SQL
+variables", a `D1Error` at `execute`). `test/Drizzle.test.ts` holds the narrowed types, refuses an alias, an
+expression and 101 values without reading anything of the client, and builds the layer over a client that counts
+every read of it: none. `apps/model/test/Database.slow.test.ts` builds `Drizzle` over the model Worker's deferred
+client in one execution with a hand-written write; it runs no Drizzle query, since that folder may import neither
+`drizzle-orm` nor a table. No law refuses a raw write through the `D1Client` or the `SqlClient`; review holds that, as
+before Drizzle.
 
 ### TB-16. A refused check is a named defect
 
