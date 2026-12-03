@@ -29,7 +29,7 @@ import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
  *
  * **Example** (Say who acted)
  *
- * ```ts
+ * ```ts broken
  * import * as O from "effect/Option"
  * import * as ActCounted from "./ActCounted.event.ts"
  * import { ImportEvent } from "./ImportEvent.union.ts"

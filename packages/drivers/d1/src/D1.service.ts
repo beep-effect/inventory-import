@@ -172,7 +172,7 @@ export interface D1Shape {
  *
  * **Example** (A guarded write and its audit line, together)
  *
- * ```ts
+ * ```ts broken
  * import { D1 } from "@beep/d1/D1"
  *
  * const d1 = yield* D1

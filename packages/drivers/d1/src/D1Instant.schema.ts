@@ -47,7 +47,7 @@ const WrittenText = S.String.check(
  *
  * **Example** (A cut-off bound as text)
  *
- * ```ts
+ * ```ts broken
  * import { D1Instant } from "@beep/d1/D1Instant"
  *
  * const Request = S.Struct({ before: D1Instant }) // encodes `before` as "2026-11-22T10:00:00.000Z"

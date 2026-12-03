@@ -20,6 +20,7 @@
     "./index": "./src/index.ts"
   },
   "scripts": {
+    "examples:write": "beep-cli docs examples --write --package .",
     "encoded:write": "beep-cli laws encoded --write --package .",
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
     "test": "vitest run"

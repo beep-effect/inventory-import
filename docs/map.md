@@ -107,6 +107,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `empty-checks` | Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or "" | offered to beep-effect |
 | `encoded` | Each schema's written-out Encoded is compared with its own by a generated type test | offered to beep-effect |
 | `event-props` | Every prop named on<X> is a function, never an atom | own |
+| `example-ledger` | Writes the ledger of the fences not run from what it finds, until main holds it | offered to beep-effect |
 | `exports` | The package in this folder has exact exports, one for every component and hook | offered to beep-effect |
 | `fallow-projects` | Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else | own |
 | `fast-refresh` | Every file of screens exports components only, so fast refresh keeps its state | offered to the kit |
@@ -161,6 +162,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `type-imports` | Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats | offered to beep-effect |
 | `unchecked` | No disableChecks outside a schema's decode in source: a value typed as a schema's class is decoded or proved | offered to beep-effect |
 | `unions` | No switch, no discriminator compared by hand and no S.Union of structs without S.toTaggedUnion in source (SF-6) | offered to beep-effect |
+| `unrun-examples` | Every ts fence of a doc block runs as a test: one opened ts check or ts broken only where its ledger lists it | offered to beep-effect |
 | `waits` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's | offered to beep-effect |
 | `words` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts | own |
 

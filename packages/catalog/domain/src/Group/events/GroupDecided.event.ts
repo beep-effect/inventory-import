@@ -49,7 +49,7 @@ export class Event extends Domain.Event(
  *
  * **Example** (Decide an untouched group)
  *
- * ```ts
+ * ```ts broken
  * import * as ImportKey from "../../values/ImportKey.id.ts"
  * import * as GroupState from "../Group.state.ts"
  * import * as GroupDecided from "./GroupDecided.event.ts"

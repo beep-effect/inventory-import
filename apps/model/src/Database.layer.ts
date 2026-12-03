@@ -28,7 +28,7 @@ import { D1 } from "@beep/d1/D1"
  *
  * **Example** (In the Worker's init, once the database is bound)
  *
- * ```ts
+ * ```ts broken
  * const database = yield* Cloudflare.D1.QueryDatabase(Database)
  * const ports = MemberDirectoryD1.pipe(Layer.provide(modelD1(database)))
  * ```

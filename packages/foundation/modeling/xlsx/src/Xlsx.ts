@@ -428,7 +428,7 @@ type SheetInput = { readonly sheet: XlsxSheetName; readonly header: "first" }
  *
  * **Example** (Read a workbook and list its sheets)
  *
- * ```ts
+ * ```ts broken
  * import * as Xlsx from "@beep/xlsx/Xlsx"
  * import { XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
  * import * as Effect from "effect/Effect"

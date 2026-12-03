@@ -3,6 +3,8 @@ type: Decision
 title: "a fence that needs a service is marked `ts check`: type-checked, not run, and counted"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/UnrunExamples.check.ts
 ---
 
 Raised by the brief's rabbit hole "Examples that need services" and held as the question of `doc-standard`, step 9:

@@ -1285,6 +1285,25 @@
       ],
       "outputs": []
     },
+    // Every `ts` fence of a doc block runs as a test (`beep laws unrun-examples`): one opened `ts check` or `ts broken`
+    // only in the files its ledger lists.
+    "unrun-examples:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "$TURBO_ROOT$/**/ledgers/unrun-examples.json",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // Vendored kit packages still match the beep-effect files they were copied from (`beep vendor check`).
     "vendor:check": {
       "inputs": [

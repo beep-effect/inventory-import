@@ -18,7 +18,7 @@ import type { MetricLabels } from "./Keys.vocab.ts"
  *
  * **Example** (Rows a Confirm found ready)
  *
- * ```ts
+ * ```ts broken
  * yield* Meter.put(importRows, { "import.row.outcome": "ready" }, 155)
  * ```
  *
@@ -39,7 +39,7 @@ export const put: {
  *
  * **Example** (The count before and after)
  *
- * ```ts
+ * ```ts broken
  * const before = yield* Meter.read(importRows, { "import.row.outcome": "ready" })
  * ```
  *

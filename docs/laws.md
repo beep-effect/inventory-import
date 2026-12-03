@@ -160,6 +160,25 @@ copied tests included, with no override.
   its own help in its process and the other two through their unlisted `help-tree` command (`@beep/cli-help`).
 - **Every Effect runs**: an Effect that is built and not yielded, returned or assigned is an error (the work never
   happens). `return yield*` a failure; `yield*`, never a bare `yield`.
+- **Every example in a doc block runs as a test** (the documentation exploration's decisions "an example is a titled
+  fence run as a test" and "a fence that needs a service is type-checked only"; `Docs/Examples.task.ts`,
+  `Laws/UnrunExamples.check.ts`). Each `ts` fence of a doc block in a package's `src` is written out under the
+  package's `test/doc-examples/`, git-ignored, by its turbo task `examples:write` (`bun run beep docs examples
+  --write`, `--package .` for one), which its `check`, `test` and `build` wait for: one module a fence, its relative
+  imports read from the source's folder, and one test file a source that runs them. So the package's type-check
+  checks every fence and `bun run test` runs it. A line `expr // => expected` asserts the value of the expression it
+  trails (the `// =>` comment may stand alone on the next line), and `const a = expr // => expected` asserts `a`, compared with `Equal.equals` (a port of Effect's
+  `@effect/doctest`); a `// =>` line that trails nothing it can assert, or one inside an `if` or a loop with no
+  braces, fails the writer, so the check. A fence opened `ts check` needs a service a test cannot give it: it is
+  type-checked and not run. One opened `ts broken` fails today: it is neither, until it is fixed. The kit's hashed
+  files and what the shapes laws leave out are not read; a fence of another language is no example.
+  - The fences not run, `ts check` and `ts broken`, are places of `unrun-examples:check` (`bun run beep laws
+    unrun-examples`), read in every code file git would commit, with a ledger (`ledgers/unrun-examples.json`, in each
+    package) written by `bun run beep laws example-ledger` and compared with main's as the bans' ledgers are: it only
+    falls. A fence fixed comes off it; one that needs a service may be opened `ts check` in place of a `ts broken` one
+    its file holds. When it was written it held 42 places in 27 files, all `ts broken`: the 47 fences that run passed,
+    and the 42 failed the type-check (a `yield*` outside a generator, a name the fence never declares, a value no
+    `// =>` line reads) or the writer (a `// =>` line inside an `if`).
 - **Every service and error is accounted for**: a missing Layer shows as a type error in `worker.main.ts`; no `any` or
   `unknown` in an error or requirement channel; no type assertion that hides one.
 - **Failures** (Benjamin, 2026-11-29; `docs/standards/errors.md`, goals/failures-said): a cause reaches words whole,

@@ -30,7 +30,7 @@ import { SpanKind } from "./Keys.vocab.ts"
  *
  * **Example** (An import's id and row count)
  *
- * ```ts
+ * ```ts broken
  * commit.pipe(Span.before({ "import.id": id, "import.rows": rows.length }))
  * ```
  *
@@ -47,7 +47,7 @@ export const before =
  *
  * **Example** (A piece's size)
  *
- * ```ts
+ * ```ts broken
  * yield* Span.note({ "upload.chars": json.length })
  * ```
  *
@@ -60,7 +60,7 @@ export const note = (attributes: SpanAttributes): Effect.Effect<void> => Effect.
  *
  * **Example** (The member a request runs as)
  *
- * ```ts
+ * ```ts broken
  * handler.pipe(Span.under({ "actor.id": member.id, "organization.id": member.organizationId }))
  * ```
  *
@@ -86,7 +86,7 @@ const servingOf = (span: Tracer.AnySpan): O.Option<Tracer.Span> =>
  *
  * **Example** (The flow a Confirm starts)
  *
- * ```ts
+ * ```ts broken
  * yield* Span.onRequest({ "domain.correlation_id": commandId })
  * ```
  *
@@ -116,7 +116,7 @@ export const onRequest = (attributes: SpanAttributes): Effect.Effect<void> =>
  *
  * **Example** (A Confirm that wrote nothing)
  *
- * ```ts
+ * ```ts broken
  * yield* Span.line("Confirm wrote nothing", { "import.id": write.draft, "import.result": done.kind })
  * ```
  *
@@ -134,7 +134,7 @@ export const line: {
  *
  * **Example** (How a Confirm ended)
  *
- * ```ts
+ * ```ts broken
  * commit.pipe(Span.after((done) => ({ "import.result": done.kind })))
  * ```
  *
@@ -194,7 +194,7 @@ export const outcomeOf = <E>(cause: Cause.Cause<E>): SpanAttributes =>
  *
  * **Example** (A Confirm that can answer "closed")
  *
- * ```ts
+ * ```ts broken
  * commit.pipe(Span.outcome((done) => done.kind !== "confirmed"))
  * ```
  *

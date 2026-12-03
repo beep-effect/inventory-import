@@ -40,7 +40,7 @@ export const secureCookiesBinding = "BETTER_AUTH_SECURE_COOKIES"
  *
  * **Example** (In the stack, as it yields the Worker)
  *
- * ```ts
+ * ```ts broken
  * ModelWorker.pipe(
  *   Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret.text, secureCookies: !dev }))
  * )

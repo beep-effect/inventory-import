@@ -64,7 +64,7 @@ export declare namespace Untouched {
  *
  * **Example** (Decided in force, then taken back)
  *
- * ```ts
+ * ```ts broken
  * import { Undone } from "../values/ActStanding.value.ts"
  * import * as ImportKey from "../values/ImportKey.id.ts"
  * import * as GroupState from "./Group.state.ts"

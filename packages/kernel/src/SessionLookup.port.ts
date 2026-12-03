@@ -34,7 +34,7 @@ const trustedFor = Duration.minutes(1)
  *
  * **Example** (A verdict made now, for a session that lasts for days)
  *
- * ```ts
+ * ```ts broken
  * import { SessionVerdict } from "@inventory/kernel/SessionLookup"
  * import * as O from "effect/Option"
  *
