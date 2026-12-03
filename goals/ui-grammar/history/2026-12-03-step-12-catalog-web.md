@@ -2318,3 +2318,34 @@ walk, browser timing, slow suites and deployment were outside this lane.
 | client/assets/ReviewStep.screen-Y71mtbas.js | 259.18 | client/assets/ReviewStep.screen-By7NUoUO.js | 259.13 |
 | client/assets/index-BqtLeaHn.js | 1,415.73 | client/assets/index-DIpKnKqv.js | 1,415.73 |
 | — | — | client/assets/SavedProgress.atoms-Bl9R1tP9.js | 2.18 |
+
+### The screen check of pull request E
+
+Looked at in the headless browser on a plain Vite dev server (port 5177, a fresh local database, signed in as Dana
+Whitfield), on the branch with main merged in, at 1440 px and at 390 px.
+
+- **The first screen.** It reads "Import items", ".csv or .xlsx", "Drop a file here, or anywhere on this page",
+  "Choose file", "Sample files", "Use items_messy.csv" and "Use items_clean.csv", each with a "Download" link.
+- **The sample.** Pressed "Use items_messy.csv": the progress read "Reading", then "Reading 202 of 202 rows", with
+  "Cancel", then "Preparing the review"; the page went to Review, which read "200 rows read", Needs a decision 24,
+  Cannot import 21, Ready 155 and "Import 155, skip 45".
+- **The open import.** Back on Upload the card read "items_messy.csv", "24 of 200 rows need a decision, 21 cannot be
+  imported" and "Dana Whitfield · Dec 3, 11:15 AM", with "Remove" and "Continue". "Remove" opened "Remove
+  items_messy.csv?" with "This deletes the 200 rows it loaded from this file and any decisions made on them. Nothing
+  from it was imported, and the file itself is untouched."; "Keep" closed it and the card stayed. "Continue" went to
+  Review.
+- **A file over the page.** A file dragged over the page showed "Drop the file to load it"; it went when the drag
+  left.
+- **A dropped file.** A 30,000-row CSV dropped on the page showed its name once, "Cancel" and a bar named "Progress
+  of big.csv", then "Reading N of N rows" and "Saving 22,000 of 30,000 rows".
+- **Imported before.** After "Import 155, skip 45" and "Import 155 items" in its dialog, Upload showed "Imported
+  before" with File, Status, Items and When: items_messy.csv, Imported, 155. The table is named "Files imported
+  before" and its search "Search past imports". The file name opened the import's Result.
+- **Activity.** Imports 1 showed the full table (File, Status, Items, Not imported, Rows, Confirmed by, When):
+  items_messy.csv, Imported, 155, 45, 200, Dana Whitfield. Its search is named "Search imports".
+- **Phone width.** At 390 px the drop sentence is hidden, "Choose file" shows and the page does not scroll sideways.
+
+Not seen on screen: "Preparing" with an estimate ("of about"), Cancel pressed mid-upload (the press was made but its
+result was not read), the file-not-kept line and "Stopped before it was saved", the sheet chooser of an .xlsx with
+several sheets, the "This file has no items" refusal, a German browser locale, and a build (the step's close looks at
+an upload in a build).
