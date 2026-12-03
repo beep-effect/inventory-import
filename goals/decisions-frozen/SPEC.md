@@ -40,17 +40,17 @@ that invents an answer or a recommendation for an old file. The typed links betw
 
 ## Acceptance
 
-- [ ] On a branch, changing the Answer of a decision `main` holds as answered fails `bun run docs:check` with the
+- [x] On a branch, changing the Answer of a decision `main` holds as answered fails `bun run docs:check` with the
       file, the line and the way to supersede it; adding a key `main` lacks does not; correcting a link's target
       does not.
-- [ ] A new decision's `supersedes:` naming a file that is not a decision fails the check; naming one part of a
+- [x] A new decision's `supersedes:` naming a file that is not a decision fails the check; naming one part of a
       decision is accepted.
-- [ ] `bun run beep decisions supersede` (or the name step 1 gives it) writes `superseded_by:` into the old file,
+- [x] `bun run beep decisions supersede` (or the name step 1 gives it) writes `superseded_by:` into the old file,
       and the check fails when that key and the new file's `supersedes:` disagree.
-- [ ] `rg '^superseded_by:'` finds every superseded decision without running a command.
-- [ ] The test of the freeze holds fixtures for the nine edits made to decisions on `main` after they landed, and
+- [x] `rg '^superseded_by:'` finds every superseded decision without running a command.
+- [x] The test of the freeze holds fixtures for the nine edits made to decisions on `main` after they landed, and
       refuses each.
-- [ ] Both copies of `ADR-FORMAT.md`, `explorations/README.md` and `CLAUDE.md` no longer tell a writer to edit an
+- [x] Both copies of `ADR-FORMAT.md`, `explorations/README.md` and `CLAUDE.md` no longer tell a writer to edit an
       old decision.
 - [ ] `bun run beep decisions list --against <packet>` (or the name step 2 gives it) prints the decisions taken
       against the recommendation, with those it cannot tell listed as unknown.
