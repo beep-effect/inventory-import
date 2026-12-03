@@ -36,7 +36,7 @@ describe("a doc block", () => {
         "",
         "More words.",
         "",
-        "**Example (Adding)**",
+        "**Example** (Adding)",
         "",
         "```ts check",
         "1 + 1 // => 2",
@@ -67,11 +67,23 @@ describe("a doc block", () => {
   })
 
   it("names a loose paragraph and an untitled example, and still reads the lead", () => {
-    const raw = block(["The lead.", "", "A loose paragraph.", "", "**Example** (Old form)", "", "```ts", "x", "```"])
+    const raw = block(["The lead.", "", "A loose paragraph.", "", "**Example**", "", "```ts", "x", "```"])
     expect(readBlock(raw).description.lead).toBe("The lead.")
     expect(codes(raw)).toContain("invalid-description")
     expect(codes(raw)).toContain("malformed-example")
     expect(readBlock(raw).examples).toEqual([])
+  })
+
+  it("reads an example only under Effect's heading, and names the title written inside the bold", () => {
+    const effects = block(["The lead.", "", "**Example** (Adding)", "", "```ts", "1 + 1", "```"])
+    expect(A.map(readBlock(effects).examples, (example) => example.title)).toEqual(["Adding"])
+    expect(codes(effects)).toEqual([])
+    const inside = block(["The lead.", "", "**Example (Adding)**", "", "```ts", "1 + 1", "```"])
+    expect(readBlock(inside).examples).toEqual([])
+    expect(codes(inside)).toEqual(["example-heading-spelling"])
+    expect(A.map(readBlock(inside).problems, (problem) => problem.message)).toEqual([
+      "Example headings are written **Example** (Title), not **Example (Title)**"
+    ])
   })
 
   it("reads a section the block opens with, and one with no blank line after the lead", () => {

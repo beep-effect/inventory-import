@@ -50,13 +50,13 @@ import { Hidden as Renamed } from "./internal.ts"
  *
  * The axes are not checked; {@link https://example.test} is a web address.
  *
- * **Example (Making a point)**
+ * **Example** (Making a point)
  *
  * \`\`\`ts check
  * const p: Point = origin // {@link NotHere} in a fence is no link
  * \`\`\`
  *
- * **Example (Reading x)**
+ * **Example** (Reading x)
  *
  * \`\`\`ts
  * origin.x // => 0

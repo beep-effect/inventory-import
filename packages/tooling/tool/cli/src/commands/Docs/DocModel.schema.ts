@@ -18,10 +18,9 @@
  *
  * Departures from Effect's model: Effect's record `kind` is `scope` here, since `kind` is the file's kind; the
  * description's `short` is `lead`; `@since` and `@stability` are not read, since both tags are refused until a
- * package is versioned; the files list is the modules list; an example's title is written `**Example (Title)**`, where
- * Effect writes `**Example** (Title)`, and keeps its fence's language and info string; the prose keeps each inline
- * link as written, where Effect renders it as code, since the links are listed beside it; and an absent value is
- * `null` in the JSON throughout.
+ * package is versioned; the files list is the modules list; an example keeps its fence's language and info string,
+ * where Effect allows only a TypeScript fence; the prose keeps each inline link as written, where Effect renders it as
+ * code, since the links are listed beside it; and an absent value is `null` in the JSON throughout.
  *
  * @packageDocumentation
  */
@@ -471,14 +470,14 @@ export declare namespace DocSections {
 }
 
 /**
- * One titled example of a doc block: **Example (Title)**, the prose under it, and its fence with the fence's language
+ * One titled example of a doc block: **Example** (Title), the prose under it, and its fence with the fence's language
  * and info string (`ts`, or `ts check` for a fence that is type-checked and not run).
  *
  * @category models
  */
 export class DocExample extends S.Opaque<DocExample, { readonly brand: unique symbol }>()(
   S.Struct({
-    title: S.NonEmptyString.pipe(S.annotateKey({ description: "The title in **Example (Title)**" })),
+    title: S.NonEmptyString.pipe(S.annotateKey({ description: "The title in **Example** (Title)" })),
     body: S.NonEmptyString.pipe(
       S.annotateKey({ description: "The prose between the title and the fence, when there is some" }),
       S.OptionFromNullOr

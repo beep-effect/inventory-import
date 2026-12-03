@@ -11,8 +11,9 @@
  * as problems, since most blocks here were written before the layout: the lead is the first paragraph whatever
  * follows it, a section is kept the first time it appears (also when the block opens with it, or when no blank line
  * parts it from the lead), an example is kept when its title reads, and a paragraph under no heading is named and left
- * out. An example's title is written `**Example (Title)**` (the standard here), where Effect writes `**Example**
- * (Title)`, and its fence may be of any language, which the model records.
+ * out. An example is read only under Effect's heading, `**Example** (Title)`; a heading with the title inside the
+ * bold, `**Example (Title)**`, is named with a code of its own (`example-heading-spelling`) and its example left out.
+ * An example's fence may be of any language, which the model records.
  *
  * @packageDocumentation
  */
@@ -78,7 +79,14 @@ const isBoldOnlyLine = (line: string): boolean => /^\*\*[^*]+\*\*\s*$/.test(line
 
 const isMarkdownHeading = (line: string): boolean => /^#{1,6}\s+/.test(Str.trim(line))
 
+// Any heading that opens with the word, so a misspelled one is named as an example's, not read as prose.
 const isExampleLine = (line: string): boolean => Str.startsWith("**Example")(line)
+
+// Effect's heading: the word in bold, the title after it in brackets.
+const exampleHeading = /^\*\*Example\*\* \((.+)\)$/
+
+// The other spelling, with the title inside the bold.
+const insideHeading = /^\*\*Example \(.+\)\*\*$/
 
 const isFenceLine = (line: string): boolean => Str.startsWith("```")(Str.trim(line))
 
@@ -219,18 +227,25 @@ const fenceInfo = (line: string): { readonly language: string | null; readonly i
   return { language: O.getOrElse(A.head(Str.split(info, /\s+/)), () => info), info }
 }
 
-// An example from its title to its fence's close: Effect's `parseExample`, with the title written `**Example (Title)**`.
+// An example from its title to its fence's close: Effect's `parseExample`, with the title written `**Example** (Title)`.
 const exampleAt =
   (lines: ReadonlyArray<string>) =>
   (headingIndex: number): Step<DocExample.Encoded> => {
     const line = lineAt(lines)
     const heading = O.getOrElse(O.map(line(headingIndex), Str.trim), () => "")
-    const title = O.flatMap(O.fromNullishOr(/^\*\*Example \((.+)\)\*\*$/.exec(heading)), (match) =>
+    const title = O.flatMap(O.fromNullishOr(exampleHeading.exec(heading)), (match) =>
       O.liftPredicate(Str.trim(match[1] ?? ""), Str.isNonEmpty)
     )
     let problems = A.empty<BlockProblem>()
     if (O.isNone(title)) {
-      problems = A.append(problems, problem("malformed-example")("Examples must be titled **Example (Title)**"))
+      problems = A.append(
+        problems,
+        insideHeading.test(heading)
+          ? problem("example-heading-spelling")(
+              "Example headings are written **Example** (Title), not **Example (Title)**"
+            )
+          : problem("malformed-example")("Examples must be titled **Example** (Title)")
+      )
     }
     if (!blankAt(lines)(headingIndex + 1)) {
       problems = A.append(
@@ -414,7 +429,7 @@ const descriptionOf = (
         problem("invalid-heading")("Markdown headings are not allowed in JSDoc descriptions")
       )
     } else if (isFenceLine(trimmed)) {
-      problems = A.append(problems, problem("loose-ts-fence")("Code examples must use **Example (Title)** sections"))
+      problems = A.append(problems, problem("loose-ts-fence")("Code examples must use **Example** (Title) sections"))
       index += 1
       while (index < lines.length && !O.exists(line(index), isFenceLine)) index += 1
       index += 1
