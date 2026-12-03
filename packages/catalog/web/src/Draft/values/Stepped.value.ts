@@ -21,6 +21,11 @@ export class Stepped extends S.Opaque<Stepped, { readonly brand: unique symbol }
   }).annotate({ description: "A draft after one step of the machine, and what is to be done about it" })
 ) {}
 export declare namespace Stepped {
+  /**
+   * A transition result with the draft and its ordered intents in their encoded forms.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly state: State.Encoded
     readonly intents: ReadonlyArray<Intent.Encoded>

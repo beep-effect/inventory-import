@@ -4,8 +4,6 @@
   "packages/catalog/web/src/Catalog/CatalogForms.runtime.ts#@example": 1,
   "packages/catalog/web/src/Catalog/LazyScreen.atoms.ts#@example": 1,
   "packages/catalog/web/src/Catalog/LazyScreen.component.tsx#@example": 1,
-  "packages/catalog/web/src/Draft/Draft.rules.ts#@example": 1,
-  "packages/catalog/web/src/Draft/Draft.state.ts#@example": 3,
   "packages/catalog/web/src/Draft/DraftNaming.rules.ts#@example": 2,
   "packages/catalog/web/src/Draft/LeftOver.rules.ts#@example": 13,
   "packages/catalog/web/src/Draft/ReviewActStorage.rules.ts#@example": 1,

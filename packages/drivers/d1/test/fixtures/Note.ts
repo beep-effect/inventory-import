@@ -6,10 +6,8 @@
 
 import * as S from "effect/Schema"
 
-import { $D1Id } from "../../src/internal/identity.ts"
+import { $I } from "../../src/internal/identity.ts"
 import { NoteId, NoteInput } from "./NoteInput.ts"
-
-const $I = $D1Id.create("D1TestFixtures")
 
 /** A note read from the test database. */
 export class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
@@ -17,7 +15,7 @@ export class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
     id: NoteInput.fields.id,
     body: S.NonEmptyString.pipe(S.annotateKey({ description: "The stored note text" })),
     tag: S.String.pipe(S.annotateKey({ description: "The tag used to select a group of notes" }))
-  }).pipe($I.annoteSchema("Note", { description: "A note read from the test database" }))
+  }).pipe($I.annotate("Note", { description: "A note read from the test database" }))
 ) {}
 
 /** The note row returned by SQL. */
@@ -31,9 +29,7 @@ export declare namespace Note {
 
 /** The identifier of one fixture note. */
 export class NoteKey extends S.Opaque<NoteKey, { readonly brand: unique symbol }>()(
-  S.Struct({ id: Note.fields.id }).pipe(
-    $I.annoteSchema("NoteKey", { description: "The identifier of one fixture note" })
-  )
+  S.Struct({ id: Note.fields.id }).pipe($I.annotate("NoteKey", { description: "The identifier of one fixture note" }))
 ) {}
 
 /** The identifier-only row returned by SQL. */

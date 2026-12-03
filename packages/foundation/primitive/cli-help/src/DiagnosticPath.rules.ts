@@ -23,7 +23,15 @@ const checkout = Path.resolve(import.meta.dirname, "../../../../..")
  * Rewrites repository and home prefixes in a diagnostic, including repeated paths from the operating system.
  * A path supplied separately can also be outside both directories, in which case it is relative to the repository.
  *
- * @example diagnosticPath({ text: "could not read ./data.csv" }) // "could not read ./data.csv"
+ * **Example** (Displaying a repository path in a diagnostic)
+ *
+ * ```ts
+ * import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
+ *
+ * diagnosticPath({ text: "could not read /example/repo/data.csv", root: "/example/repo" })
+ * // => "could not read ./data.csv"
+ * ```
+ *
  * @category rendering
  */
 export const diagnosticPath = ({
