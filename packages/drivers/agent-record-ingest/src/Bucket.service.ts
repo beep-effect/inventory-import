@@ -38,6 +38,7 @@ const grantKey = (digest: string) => `tokens/${digest}.json`
 /** Bindings passed to the fetch entry point. */
 export interface IngestBindings {
   readonly EVIDENCE: R2Bucket
+  readonly AGENT_RECORD_REBUILD?: string
   readonly AGENT_RECORD_ADMIN: string
 }
 

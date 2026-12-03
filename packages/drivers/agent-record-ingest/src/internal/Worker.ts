@@ -22,6 +22,7 @@ import type { IngestBindings } from "../Bucket.service.ts"
 import { bucketLayer } from "../Bucket.service.ts"
 import type { WriterTokensShape } from "../WriterTokens.service.ts"
 import { WriterTokens } from "../WriterTokens.service.ts"
+import { rebuildHandlers } from "./Rebuild.ts"
 
 const bearer = (
   request: HttpServerRequest.HttpServerRequest
@@ -61,6 +62,7 @@ const app = (env: IngestBindings) =>
   HttpRouter.toWebHandler(
     HttpApiBuilder.layer(IngestApi).pipe(
       Layer.provide(group),
+      Layer.provide(rebuildHandlers(env)),
       Layer.provide(bucketLayer(env)),
       Layer.provide(HttpServer.layerServices)
     ),

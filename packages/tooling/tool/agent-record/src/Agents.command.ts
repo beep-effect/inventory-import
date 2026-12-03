@@ -24,14 +24,16 @@ import { SourceReader } from "@beep/agent-record-model/SourceReader"
 import { helpTreeCommand } from "@beep/cli-help/Mount"
 
 import type { LedgerUnreadable, OutboxUnwritable } from "./AgentRecordTool.errors.ts"
-import { CaptureStopped, EnrollmentUnreadable } from "./AgentRecordTool.errors.ts"
+import { CaptureStopped, EnrollmentUnreadable, RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { capture, captureSentence } from "./Capture.task.ts"
 import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
+import { rebuild } from "./Rebuild.task.ts"
 import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
-import { enrollCommand, sendCommand } from "./Transfer.command.ts"
+import { sharedRebuild } from "./SharedRebuild.task.ts"
+import { enrollCommand, sendCommand, urlOf } from "./Transfer.command.ts"
 
 /** The folders the record uses on this machine, each from its flag or from the home folder. */
 const folders = Effect.fn("agents.folders")(function* (given: {
@@ -120,15 +122,46 @@ export const agentsCaptureCommand = Command.make(
   ])
 )
 
+const rebuildCommand = Command.make(
+  "rebuild",
+  {
+    data: Flag.String("data").pipe(Flag.withDescription("Rebuild only a local capture directory"), Flag.optional),
+    worker: Flag.String("worker").pipe(
+      Flag.withDescription("Shared ingest Worker origin (default AGENT_RECORD_WORKER)"),
+      Flag.optional
+    )
+  },
+  ({ data, worker }) => {
+    if (O.isSome(data) && O.isSome(worker))
+      return Effect.fail(RebuildStopped.make({ reason: "Choose either --worker or --data." }))
+    const action = O.isSome(data)
+      ? rebuild({ data: data.value })
+      : O.match(worker, {
+          onNone: (): Effect.Effect<string, Config.ConfigError> => Config.String("AGENT_RECORD_WORKER"),
+          onSome: Effect.succeed
+        }).pipe(Effect.flatMap(urlOf), Effect.flatMap(sharedRebuild))
+    return action.pipe(Effect.scoped, Effect.flatMap(Console.log))
+  }
+).pipe(
+  Command.withDescription(
+    "Rebuild date-partitioned Witness tables through the Worker using AGENT_RECORD_REBUILD and report unread records; --data rebuilds a local capture directory"
+  ),
+  example({
+    words: "--data /home/me/record",
+    does: "Reads both capture queues and replaces the Witness tables in /home/me/record/tables"
+  })
+)
+
 /** The agent record's CLI, `bun run beep agents`. */
 export const agentsCommand = Command.make("agents").pipe(
-  Command.withDescription("Capture, enroll and send the coding-agent record"),
+  Command.withDescription("Capture, enroll, send and rebuild the coding-agent record"),
   example({ words: "--help", does: "Lists the agents commands" }),
   Command.withSubcommands(
     A.make(
       agentsCaptureCommand,
       enrollCommand,
       sendCommand,
+      rebuildCommand,
       helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })
     )
   )
