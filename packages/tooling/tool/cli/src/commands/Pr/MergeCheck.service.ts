@@ -170,7 +170,7 @@ export const MergeCheckLive: Layer.Layer<MergeCheck, never, Repo | ChildProcessS
               args: ["diff", "--name-only", "--diff-filter=U"],
               cwd: dir
             })
-            return RecheckOutcome.cases.conflict.make({ files: A.filter(Str.split("\n")(files), Str.isNonEmpty) })
+            return RecheckOutcome.cases.Conflict.make({ files: A.filter(Str.split("\n")(files), Str.isNonEmpty) })
           }
           yield* must({
             step: "Installing on the merged tree",
@@ -182,7 +182,7 @@ export const MergeCheckLive: Layer.Layer<MergeCheck, never, Repo | ChildProcessS
             `pr merge: checking #${request.number} merged with main, every task the change since ${Str.slice(0, 8)(base)} reaches`
           )
           const code = yield* checked({ dir, base })
-          return code === 0 ? RecheckOutcome.cases.passed.make({}) : RecheckOutcome.cases.red.make({ code })
+          return code === 0 ? RecheckOutcome.cases.Passed.make({}) : RecheckOutcome.cases.Red.make({ code })
         })
         return yield* outcome.pipe(
           Effect.ensuring(

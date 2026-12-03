@@ -134,7 +134,7 @@ const outcomeSentence = PrOutcome.match({
 /** The lines a command prints for what it did, the detection's sentences first. */
 export const outcomeLines = (outcome: PrOutcome): ReadonlyArray<string> => [
   ...outcome.notes,
-  ...(outcome.twin === "unreadable"
+  ...(outcome.twin === "Unreadable"
     ? ["provenance: the footer's JSON did not decode: it now names this session alone"]
     : []),
   ...(PrOutcome.isAnyOf(["Stamped", "Current"])(outcome) && outcome.ignored
@@ -304,7 +304,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
   if (request.sweep) yield* oneSweep(branch)
   const open = yield* github.openFor(branch)
   if (O.isSome(open)) {
-    const result = yield* stampLive({ pr: open.value, role: "pushed", replacement: O.none() })
+    const result = yield* stampLive({ pr: open.value, role: "Pushed", replacement: O.none() })
     const evidence = {
       number: open.value.number,
       url: open.value.url,
@@ -333,7 +333,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
     })
   )
   const created = yield* github.view(number)
-  const result = yield* stampLive({ pr: created, role: "opened", replacement: O.none() })
+  const result = yield* stampLive({ pr: created, role: "Opened", replacement: O.none() })
   return PrOutcome.cases.Opened.make({
     number,
     url: created.url,
@@ -354,7 +354,7 @@ export const replaceBody = Effect.fn("Pr.body")(function* (request: {
   const github = yield* GitHub
   const text = yield* bodyText(request.bodyFile)
   const live = yield* github.view(request.number)
-  const result = yield* stampLive({ pr: live, role: "pushed", replacement: O.some(text) })
+  const result = yield* stampLive({ pr: live, role: "Pushed", replacement: O.some(text) })
   const evidence = {
     number: live.number,
     url: live.url,
@@ -375,7 +375,7 @@ export const previewFooter = Effect.fn("Pr.footer")(function* (request: {
   readonly base: string
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | SessionSources> {
   const branch = yield* currentBranch
-  const { context, notes } = yield* contextFor({ pr: request.pr, branch, base: request.base, role: "opened" })
+  const { context, notes } = yield* contextFor({ pr: request.pr, branch, base: request.base, role: "Opened" })
   const footer = yield* renderFooter(merged(O.none(), context)).pipe(
     Effect.catchTag("SchemaError", () =>
       Effect.die(Unencodable.make({ message: "the provenance footer did not encode" }))

@@ -310,22 +310,22 @@ describe("docs model", () => {
           (record) => `${record.scope} ${record.bucket ?? "none"} ${record.apiName}`
         )
       ).toEqual([
-        "root-declaration type Point",
-        "root-declaration value origin",
-        "root-declaration value add",
-        "root-declaration value Box",
-        "member none Box.width",
-        "member none Box.area",
-        "root-declaration type Size",
-        "namespace none Geometry",
-        "namespace-declaration type Geometry.Unit",
-        "namespace-declaration type Geometry.Length",
-        "root-declaration type Wide",
-        "root-declaration type Bare",
-        "root-declaration type OldOptions",
-        "member none OldOptions.size",
-        "root-declaration value Hidden",
-        "namespace none Internal"
+        "RootDeclaration Type Point",
+        "RootDeclaration Value origin",
+        "RootDeclaration Value add",
+        "RootDeclaration Value Box",
+        "Member none Box.width",
+        "Member none Box.area",
+        "RootDeclaration Type Size",
+        "Namespace none Geometry",
+        "NamespaceDeclaration Type Geometry.Unit",
+        "NamespaceDeclaration Type Geometry.Length",
+        "RootDeclaration Type Wide",
+        "RootDeclaration Type Bare",
+        "RootDeclaration Type OldOptions",
+        "Member none OldOptions.size",
+        "RootDeclaration Value Hidden",
+        "Namespace none Internal"
       ])
 
       const point = api("Point")
@@ -340,7 +340,7 @@ describe("docs model", () => {
         ["Reading x", "ts", "ts"]
       ])
       expect(point.tags.category).toBe("models")
-      expect(point.category).toEqual({ role: "models", from: "written" })
+      expect(point.category).toEqual({ role: "models", from: "Written" })
 
       // An import alias reaches the declaration it names; a member link reaches the member; a web address and a link
       // in a fence are no links.
@@ -348,26 +348,26 @@ describe("docs model", () => {
         [
           "{@link Renamed}",
           Resolved.make({
-            apiId: "root-declaration:value:@fixture/docs/internal.Hidden",
+            apiId: "RootDeclaration:Value:@fixture/docs/internal.Hidden",
             apiFqn: "@fixture/docs/internal.Hidden"
           })
         ],
         [
           "{@link Box.area}",
-          Resolved.make({ apiId: "member:none:@fixture/docs/Shapes.Box.area", apiFqn: "@fixture/docs/Shapes.Box.area" })
+          Resolved.make({ apiId: "Member:none:@fixture/docs/Shapes.Box.area", apiFqn: "@fixture/docs/Shapes.Box.area" })
         ]
       ])
       expect(A.map(point.see, (see) => A.map(see.links, (link) => link.resolution))).toEqual([
         [
           Resolved.make({
-            apiId: "root-declaration:value:@fixture/docs/Shapes.Box",
+            apiId: "RootDeclaration:Value:@fixture/docs/Shapes.Box",
             apiFqn: "@fixture/docs/Shapes.Box"
           })
         ]
       ])
 
       // A link to a name nothing declares is listed, with its line.
-      expect(api("origin").links[0]?.resolution).toEqual(Unresolved.make({ reason: "not-found", candidates: [] }))
+      expect(api("origin").links[0]?.resolution).toEqual(Unresolved.make({ reason: "NotFound", candidates: [] }))
       expect(A.map(A.drop(findings, 1), (finding) => modelSentence(finding).text)).toEqual([
         "  link resolves to no record  packages/fixture/src/Shapes.ts:46  {@link Missing}  no record of that name"
       ])
@@ -384,14 +384,14 @@ describe("docs model", () => {
           "{@link\nBox.area}",
           "Box.area",
           false,
-          Resolved.make({ apiId: "member:none:@fixture/docs/Shapes.Box.area", apiFqn: "@fixture/docs/Shapes.Box.area" })
+          Resolved.make({ apiId: "Member:none:@fixture/docs/Shapes.Box.area", apiFqn: "@fixture/docs/Shapes.Box.area" })
         ],
         [
           "{@link Passed}",
           "Passed",
           false,
           Resolved.make({
-            apiId: "root-declaration:value:@fixture/docs/internal.Hidden",
+            apiId: "RootDeclaration:Value:@fixture/docs/internal.Hidden",
             apiFqn: "@fixture/docs/internal.Hidden"
           })
         ]
@@ -406,7 +406,7 @@ describe("docs model", () => {
               "{@link\nSize}",
               "Size",
               Resolved.make({
-                apiId: "root-declaration:type:@fixture/docs/Shapes.Size",
+                apiId: "RootDeclaration:Type:@fixture/docs/Shapes.Size",
                 apiFqn: "@fixture/docs/Shapes.Size"
               })
             ]

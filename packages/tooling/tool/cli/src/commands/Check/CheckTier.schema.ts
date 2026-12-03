@@ -18,6 +18,7 @@ const $I = $RepoCliId.create("commands/Check/CheckTier.schema")
  *
  * @category schemas
  */
+// literal-case: typed on the command line (`beep check run --tier loop|ci|full`, the root package.json scripts)
 export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(
   $I.annoteSchema("CheckTier", { description: "A tier of the check: loop, ci or full" })
 )

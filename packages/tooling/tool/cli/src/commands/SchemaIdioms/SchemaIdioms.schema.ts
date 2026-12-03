@@ -18,6 +18,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 const $I = $RepoCliId.create("commands/SchemaIdioms/SchemaIdioms.schema")
 
 /** The encoded types used to organize the index. */
+// literal-case: typed on the command line through SchemaIdiomsLookupTopic (`beep schema-idioms lookup <topic>`)
 export const SchemaWireType = LiteralKit(["string", "number", "bigint", "date", "other"]).pipe(
   $I.annoteSchema("SchemaWireType", {
     description:
@@ -38,7 +39,7 @@ export declare namespace SchemaWireType {
 /** An export with a resolved decoded and encoded type. */
 export class SchemaIndexCodec extends S.Opaque<SchemaIndexCodec, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("codec").pipe(S.annotateKey({ description: "The kind this value represents" })),
+    kind: S.tag("Codec").pipe(S.annotateKey({ description: "The kind this value represents" })),
     name: S.String.pipe(S.annotateKey({ description: "The exported schema or helper name" })),
     decoded: S.String.pipe(S.annotateKey({ description: "The decoded type as printed by TypeScript" })),
     encoded: S.String.pipe(S.annotateKey({ description: "The encoded type as printed by TypeScript" })),
@@ -57,7 +58,7 @@ export class SchemaIndexCodec extends S.Opaque<SchemaIndexCodec, { readonly bran
 /** `SchemaIndexCodec` as it is written. */
 export declare namespace SchemaIndexCodec {
   export interface Encoded {
-    readonly kind: "codec"
+    readonly kind: "Codec"
     readonly name: string
     readonly decoded: string
     readonly encoded: string
@@ -69,7 +70,7 @@ export declare namespace SchemaIndexCodec {
 /** An export that builds a check for a resolved input type. */
 export class SchemaIndexCheck extends S.Opaque<SchemaIndexCheck, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("check").pipe(S.annotateKey({ description: "The kind this value represents" })),
+    kind: S.tag("Check").pipe(S.annotateKey({ description: "The kind this value represents" })),
     name: S.String.pipe(S.annotateKey({ description: "The exported schema or helper name" })),
     input: S.String.pipe(S.annotateKey({ description: "The type this check accepts" })),
     summary: S.Option(S.String).pipe(
@@ -87,7 +88,7 @@ export class SchemaIndexCheck extends S.Opaque<SchemaIndexCheck, { readonly bran
 /** `SchemaIndexCheck` as it is written. */
 export declare namespace SchemaIndexCheck {
   export interface Encoded {
-    readonly kind: "check"
+    readonly kind: "Check"
     readonly name: string
     readonly input: string
     readonly summary: O.Option<string>
@@ -98,7 +99,7 @@ export declare namespace SchemaIndexCheck {
 /** An export without a resolved codec or check type. */
 export class SchemaIndexCombinator extends S.Opaque<SchemaIndexCombinator, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("combinator").pipe(S.annotateKey({ description: "The kind this value represents" })),
+    kind: S.tag("Combinator").pipe(S.annotateKey({ description: "The kind this value represents" })),
     name: S.String.pipe(S.annotateKey({ description: "The exported schema or helper name" })),
     summary: S.Option(S.String).pipe(
       S.annotateKey({ description: "The first prose sentence in the declaration documentation, when present" })
@@ -115,14 +116,14 @@ export class SchemaIndexCombinator extends S.Opaque<SchemaIndexCombinator, { rea
 /** `SchemaIndexCombinator` as it is written. */
 export declare namespace SchemaIndexCombinator {
   export interface Encoded {
-    readonly kind: "combinator"
+    readonly kind: "Combinator"
     readonly name: string
     readonly summary: O.Option<string>
     readonly category: O.Option<string>
   }
 }
 
-const SchemaIndexEntryKind = LiteralKit(["codec", "check", "combinator"])
+const SchemaIndexEntryKind = LiteralKit(["Codec", "Check", "Combinator"])
 
 /** A value exported by Effect Schema. */
 export const SchemaIndexEntry = SchemaIndexEntryKind.mapMembers(() =>
@@ -220,6 +221,7 @@ export declare namespace SchemaIndex {
 }
 
 /** The names of the generated index slices. */
+// literal-case: the names of the generated slice files
 export const SchemaIndexSlice = LiteralKit([
   "wire-string",
   "wire-number",
@@ -255,6 +257,7 @@ export declare namespace SchemaIndexSlice {
 }
 
 /** The topics accepted by the lookup command. */
+// literal-case: typed on the command line (`beep schema-idioms lookup <topic>`)
 export const SchemaIdiomsLookupTopic = LiteralKit([
   ...SchemaWireType.literals,
   "collections",

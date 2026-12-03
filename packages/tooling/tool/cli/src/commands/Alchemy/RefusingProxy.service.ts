@@ -161,15 +161,15 @@ export class RefusingProxy extends Context.Service<RefusingProxy, RefusingProxyS
           if (O.isNone(request)) return
           const asks = requestOf(request.value.head)
           if (Request.guards.Plain(asks)) {
-            yield* remember("refused, plain HTTP", asks.target)
+            yield* remember("RefusedPlainHttp", asks.target)
             return yield* writer.write(refusal)
           }
           const { host } = asks
           if (isRegistry(host)) {
-            yield* remember("refused", host)
+            yield* remember("Refused", host)
             return yield* writer.write(refusal)
           }
-          yield* remember("reached", host)
+          yield* remember("Reached", host)
           if (O.isNone(asks.port)) return
           const upstream = yield* BunSocket.makeNet({
             host,

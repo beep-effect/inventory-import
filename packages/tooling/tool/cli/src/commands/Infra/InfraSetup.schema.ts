@@ -23,6 +23,7 @@ const $I = $RepoCliId.create("commands/Infra/InfraSetup.rules")
  *
  * @category schemas
  */
+// literal-case: typed on the command line as the flags --test-stage, --staging and --production
 export const SetupSize = LiteralKit(["test-stage", "staging", "production"]).pipe(
   $I.annoteSchema("SetupSize", {
     description:
@@ -39,29 +40,35 @@ export declare namespace SetupSize {
  *
  * @category schemas
  */
-export const Role = LiteralKit(["preview", "production"]).pipe(
+export const Role = LiteralKit(["Preview", "Production"]).pipe(
   $I.annoteSchema("Role", {
     description: "The account that holds previews, test stages and staging, or the one that holds production"
   })
 )
 export type Role = typeof Role.Type
 export declare namespace Role {
-  export type Encoded = "preview" | "production"
+  export type Encoded = "Preview" | "Production"
 }
+
+/** What a line says for an account's role. */
+export const roleWords: (role: Role) => string = Role.match({
+  Preview: () => "preview",
+  Production: () => "production"
+})
 
 /**
  * What one deploy step deploys.
  *
  * @category schemas
  */
-export const Target = LiteralKit(["test-stage", "repository", "production"]).pipe(
+export const Target = LiteralKit(["TestStage", "Repository", "Production"]).pipe(
   $I.annoteSchema("Target", {
     description: "The owner's test stage, the repository's settings on GitHub, or the production stage"
   })
 )
 export type Target = typeof Target.Type
 export declare namespace Target {
-  export type Encoded = "test-stage" | "repository" | "production"
+  export type Encoded = "TestStage" | "Repository" | "Production"
 }
 
 /**
@@ -108,6 +115,7 @@ export declare namespace Step {
  *
  * @category schemas
  */
+// literal-case: Alchemy's names for a profile's providers (1Password begins with a digit)
 export const Provider = LiteralKit(["Cloudflare", "GitHub", "1Password"]).pipe(
   $I.annoteSchema("Provider", { description: "A provider an Alchemy profile connects to" })
 )
@@ -163,7 +171,7 @@ class Call extends S.Opaque<Call, { readonly brand: unique symbol }>()(
  *
  * @category schemas
  */
-export const ReferenceState = LiteralKit(["missing", "reference", "not-a-reference"]).pipe(
+export const ReferenceState = LiteralKit(["Missing", "Reference", "NotAReference"]).pipe(
   $I.annoteSchema("ReferenceState", {
     description:
       "A variable of op.env: no line that is not a comment, a line that is an op:// reference, or a line that is something else"
@@ -171,7 +179,7 @@ export const ReferenceState = LiteralKit(["missing", "reference", "not-a-referen
 )
 export type ReferenceState = typeof ReferenceState.Type
 export declare namespace ReferenceState {
-  export type Encoded = "missing" | "reference" | "not-a-reference"
+  export type Encoded = "Missing" | "Reference" | "NotAReference"
 }
 
 const takenFrom = S.String.pipe(S.annotateKey({ description: "The file the stack takes the line from" }))
@@ -252,6 +260,7 @@ export declare namespace BunEnv {
  *
  * @category schemas
  */
+// literal-case: Node's NODE_ENV value
 export const TestMode = S.Literal("test").pipe($I.annoteSchema("TestMode", { description: "NODE_ENV=test" }))
 
 /** The decoded value of `TestMode`. */
@@ -379,9 +388,9 @@ export declare namespace EnvFile {
  * @category models
  */
 export const takenState: (line: TakenLine) => ReferenceState = TakenLine.match({
-  Missing: (): ReferenceState => "missing",
-  Reference: (): ReferenceState => "reference",
-  NotAReference: (): ReferenceState => "not-a-reference"
+  Missing: (): ReferenceState => "Missing",
+  Reference: (): ReferenceState => "Reference",
+  NotAReference: (): ReferenceState => "NotAReference"
 })
 
 /**
@@ -450,7 +459,7 @@ export declare namespace Account {
 
 /** How a failure of op reads: the app never reached, the app reached and not letting the call through, a reference
  * it refused, or words that settle none of them. */
-export const OnePasswordFailure = LiteralKit(["unreachable", "held", "refused", "unclear"]).pipe(
+export const OnePasswordFailure = LiteralKit(["Unreachable", "Held", "Refused", "Unclear"]).pipe(
   $I.annoteSchema("OnePasswordFailure", {
     description:
       "How a failure of op reads: the app never reached, the app not letting the call through, a reference refused, or none of these said"
@@ -458,7 +467,7 @@ export const OnePasswordFailure = LiteralKit(["unreachable", "held", "refused", 
 )
 export type OnePasswordFailure = typeof OnePasswordFailure.Type
 export declare namespace OnePasswordFailure {
-  export type Encoded = "unreachable" | "held" | "refused" | "unclear"
+  export type Encoded = "Unreachable" | "Held" | "Refused" | "Unclear"
 }
 
 /** What the steps before one found, for the steps after it. */

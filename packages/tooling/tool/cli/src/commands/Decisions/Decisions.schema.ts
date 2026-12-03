@@ -21,6 +21,7 @@ const fileKey = S.String.pipe(S.annotateKey({ description: "The file, from the r
  *
  * @category schemas
  */
+// literal-case: the file names of the frozen logs
 export const LogName = LiteralKit(["DECISIONS.md", "VERDICTS.md"]).pipe(
   $I.annoteSchema("LogName", { description: "The file name of a frozen log: decisions or field verdicts" })
 )
@@ -60,6 +61,7 @@ export declare namespace PacketFolder {
  *
  * @category schemas
  */
+// literal-case: the state words people write in a decision file
 export const DecisionState = LiteralKit(["open", "answered", "superseded"]).pipe(
   $I.annoteSchema("DecisionState", { description: "Open, answered, or superseded by a later decision" })
 )

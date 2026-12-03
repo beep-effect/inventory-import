@@ -47,6 +47,7 @@ import { CeilingsFinding, ceilingsSentence } from "../src/commands/Quality/Ceili
 import { StrictFinding, strictSentence } from "../src/commands/Quality/Strict.check.ts"
 import { VendorCheckFinding, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.check.ts"
 import { VendorSyncFinding, vendorSyncSentence } from "../src/commands/Vendor/VendorSync.task.ts"
+import { streamWord } from "./support/tree.ts"
 
 type Tagged = { readonly _tag: string }
 type FindingCodec<F> = S.Codec<F, unknown> & { readonly guards: Readonly<Record<string, (input: unknown) => boolean>> }
@@ -83,7 +84,7 @@ const members: {
           expect(O.exists(R.get(schema.guards, tag), (is) => is(finding))).toBe(true)
           expect(S.is(schema)(finding)).toBe(true)
           const said = sentence(finding)
-          expect(P.isString(said) ? said : `${said.to}: ${said.text}`).toBe(printed)
+          expect(P.isString(said) ? said : `${streamWord(said.to)}: ${said.text}`).toBe(printed)
         })
       }
     })
@@ -1004,7 +1005,7 @@ members<OkfFinding>("docs check, OKF 0.3", OkfFinding, okfSentence, {
     "err: docs:check FAIL  docs/a.md:1 has no frontmatter. Every document opens with a --- line, `type: <its kind>` and the rest of its\n    frontmatter, and a --- line; only an index.md or a log.md may go without (OKF 0.3, §3.2, §4.1; docs/laws.md)."
   ],
   NoType: [
-    OkfFinding.cases.NoType.make({ file: "docs/a.md", line: 2, fault: "notText" }),
+    OkfFinding.cases.NoType.make({ file: "docs/a.md", line: 2, fault: "NotText" }),
     "err: docs:check FAIL  docs/a.md:2 has a `type` that is not text. Every document's frontmatter names its kind in words,\n    `type: Note` say, as its neighbours do (OKF 0.3, §4.1; docs/laws.md)."
   ],
   ReservedFrontmatter: [

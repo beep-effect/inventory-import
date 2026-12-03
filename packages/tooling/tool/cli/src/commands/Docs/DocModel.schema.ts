@@ -52,6 +52,7 @@ const $I = $RepoCliId.create("commands/Docs/DocModel.schema")
  *
  * @category models
  */
+// literal-case: the @category words people write in doc comments
 export const DocCategory = LiteralKit([
   "models",
   "errors",
@@ -106,7 +107,7 @@ export declare namespace DocCategory {
  *
  * @category models
  */
-export const DocCategorySource = LiteralKit(["generated", "written"]).pipe(
+export const DocCategorySource = LiteralKit(["Generated", "Written"]).pipe(
   $I.annoteSchema("DocCategorySource", {
     description: "Whether a category was generated from the declaration or written as a @category tag"
   })
@@ -125,7 +126,7 @@ export type DocCategorySource = typeof DocCategorySource.Type
  * @category models
  */
 export declare namespace DocCategorySource {
-  export type Encoded = "generated" | "written"
+  export type Encoded = "Generated" | "Written"
 }
 
 /**
@@ -135,14 +136,14 @@ export declare namespace DocCategorySource {
  * @category models
  */
 export const DocForm = LiteralKit([
-  "class",
-  "function",
-  "dual",
-  "type",
-  "interface",
-  "namespace",
-  "schema",
-  "constant"
+  "Class",
+  "Function",
+  "Dual",
+  "Type",
+  "Interface",
+  "Namespace",
+  "Schema",
+  "Constant"
 ]).pipe(
   $I.annoteSchema("DocForm", {
     description: "The syntax of a declaration: class, function, dual, type, interface, namespace, schema or constant"
@@ -162,8 +163,24 @@ export type DocForm = typeof DocForm.Type
  * @category models
  */
 export declare namespace DocForm {
-  export type Encoded = "class" | "function" | "dual" | "type" | "interface" | "namespace" | "schema" | "constant"
+  export type Encoded = "Class" | "Function" | "Dual" | "Type" | "Interface" | "Namespace" | "Schema" | "Constant"
 }
+
+/**
+ * The word a refusal prints for a form, as it read before the members were PascalCase.
+ *
+ * @category models
+ */
+export const docFormWords: (form: DocForm) => string = DocForm.match({
+  Class: () => "class",
+  Function: () => "function",
+  Dual: () => "dual",
+  Type: () => "type",
+  Interface: () => "interface",
+  Namespace: () => "namespace",
+  Schema: () => "schema",
+  Constant: () => "constant"
+})
 
 /**
  * The kind of the file a record is in: an ending the registry of kinds knows, or `module` for a library file named
@@ -171,6 +188,7 @@ export declare namespace DocForm {
  *
  * @category models
  */
+// literal-case: file endings, as KindEnding's are, and module
 export const DocModuleKind = LiteralKit([...KindEnding.literals, "module"]).pipe(
   $I.annoteSchema("DocModuleKind", {
     description: "The kind of a file: an ending the registry of kinds knows, or module for a library file"
@@ -199,7 +217,7 @@ export declare namespace DocModuleKind {
  *
  * @category models
  */
-export const DocScope = LiteralKit(["root-declaration", "namespace", "namespace-declaration", "member"]).pipe(
+export const DocScope = LiteralKit(["RootDeclaration", "Namespace", "NamespaceDeclaration", "Member"]).pipe(
   $I.annoteSchema("DocScope", {
     description: "Where a record sits: a root declaration, a namespace, a declaration in a namespace, or a member"
   })
@@ -218,7 +236,7 @@ export type DocScope = typeof DocScope.Type
  * @category models
  */
 export declare namespace DocScope {
-  export type Encoded = "root-declaration" | "namespace" | "namespace-declaration" | "member"
+  export type Encoded = "RootDeclaration" | "Namespace" | "NamespaceDeclaration" | "Member"
 }
 
 /**
@@ -226,7 +244,7 @@ export declare namespace DocScope {
  *
  * @category models
  */
-export const DocBucket = LiteralKit(["value", "type"]).pipe(
+export const DocBucket = LiteralKit(["Value", "Type"]).pipe(
   $I.annoteSchema("DocBucket", { description: "Whether an export is a value or a type" })
 )
 
@@ -243,7 +261,7 @@ export type DocBucket = typeof DocBucket.Type
  * @category models
  */
 export declare namespace DocBucket {
-  export type Encoded = "value" | "type"
+  export type Encoded = "Value" | "Type"
 }
 
 /**
@@ -252,7 +270,7 @@ export declare namespace DocBucket {
  *
  * @category models
  */
-export const DocOverloadForm = LiteralKit(["data-first", "data-last"]).pipe(
+export const DocOverloadForm = LiteralKit(["DataFirst", "DataLast"]).pipe(
   $I.annoteSchema("DocOverloadForm", {
     description: "The form of one call signature: data-first answers directly, data-last answers a function"
   })
@@ -271,7 +289,7 @@ export type DocOverloadForm = typeof DocOverloadForm.Type
  * @category models
  */
 export declare namespace DocOverloadForm {
-  export type Encoded = "data-first" | "data-last"
+  export type Encoded = "DataFirst" | "DataLast"
 }
 
 /**
@@ -279,7 +297,7 @@ export declare namespace DocOverloadForm {
  *
  * @category models
  */
-export const DocTwinForm = LiteralKit(["type", "interface", "namespace"]).pipe(
+export const DocTwinForm = LiteralKit(["Type", "Interface", "Namespace"]).pipe(
   $I.annoteSchema("DocTwinForm", {
     description: "The syntax of a twin: the type alias, interface or namespace that shares a value's name"
   })
@@ -298,7 +316,7 @@ export type DocTwinForm = typeof DocTwinForm.Type
  * @category models
  */
 export declare namespace DocTwinForm {
-  export type Encoded = "type" | "interface" | "namespace"
+  export type Encoded = "Type" | "Interface" | "Namespace"
 }
 
 /**
@@ -306,7 +324,7 @@ export declare namespace DocTwinForm {
  *
  * @category models
  */
-export const DocAboutVia = LiteralKit(["class", "property", "scheme", "path"]).pipe(
+export const DocAboutVia = LiteralKit(["AboutClass", "AboutProperty", "AboutScheme", "AboutPath"]).pipe(
   $I.annoteSchema("DocAboutVia", {
     description: "The helper that points a schema at the ontology: aboutClass, aboutProperty, aboutScheme or aboutPath"
   })
@@ -325,7 +343,7 @@ export type DocAboutVia = typeof DocAboutVia.Type
  * @category models
  */
 export declare namespace DocAboutVia {
-  export type Encoded = "class" | "property" | "scheme" | "path"
+  export type Encoded = "AboutClass" | "AboutProperty" | "AboutScheme" | "AboutPath"
 }
 
 /**
@@ -333,7 +351,7 @@ export declare namespace DocAboutVia {
  *
  * @category models
  */
-export const DocImportStyle = LiteralKit(["namespace-barrel", "named-barrel", "named-module"]).pipe(
+export const DocImportStyle = LiteralKit(["NamespaceBarrel", "NamedBarrel", "NamedModule"]).pipe(
   $I.annoteSchema("DocImportStyle", {
     description: "How an export is imported: a barrel's namespace, a name from a barrel, or a name from its module"
   })
@@ -352,7 +370,7 @@ export type DocImportStyle = typeof DocImportStyle.Type
  * @category models
  */
 export declare namespace DocImportStyle {
-  export type Encoded = "namespace-barrel" | "named-barrel" | "named-module"
+  export type Encoded = "NamespaceBarrel" | "NamedBarrel" | "NamedModule"
 }
 
 /**
@@ -360,7 +378,7 @@ export declare namespace DocImportStyle {
  *
  * @category models
  */
-export const DocUnresolvedReason = LiteralKit(["not-found", "ambiguous"]).pipe(
+export const DocUnresolvedReason = LiteralKit(["NotFound", "Ambiguous"]).pipe(
   $I.annoteSchema("DocUnresolvedReason", {
     description: "Why a link resolved to no export: none has its name, or more than one does"
   })
@@ -379,7 +397,7 @@ export type DocUnresolvedReason = typeof DocUnresolvedReason.Type
  * @category models
  */
 export declare namespace DocUnresolvedReason {
-  export type Encoded = "not-found" | "ambiguous"
+  export type Encoded = "NotFound" | "Ambiguous"
 }
 
 // Two offsets in order. A pair drawn at random and then checked is out of order half the time, and a model holds many
@@ -1001,9 +1019,9 @@ const apiIdOf = (api: Pick<DocApiFields, "scope" | "bucket" | "apiFqn">): string
   `${api.scope}:${O.getOrElse(api.bucket, () => "none")}:${api.apiFqn}`
 
 // The forms whose declaration is never a schema, so never carries a schema's annotation.
-const Unannotated = DocForm.pick(["function", "dual", "type", "interface", "namespace"])
+const Unannotated = DocForm.pick(["Function", "Dual", "Type", "Interface", "Namespace"])
 
-const isDual = (api: DocApiFields): boolean => O.exists(api.form, DocForm.is.dual)
+const isDual = (api: DocApiFields): boolean => O.exists(api.form, DocForm.is.Dual)
 
 const idRule = S.makeFilter(
   (api: DocApiFields) => api.id === apiIdOf(api) || `the id ${api.id} is not ${apiIdOf(api)}`,
@@ -1017,8 +1035,8 @@ const overloadsRule = S.makeFilter(
       return `the overloads of ${api.apiFqn} are not numbered from 0 in order`
     }
     return (
-      (A.some(api.overloads, (overload) => DocOverloadForm.is["data-first"](overload.form)) &&
-        A.some(api.overloads, (overload) => DocOverloadForm.is["data-last"](overload.form))) ||
+      (A.some(api.overloads, (overload) => DocOverloadForm.is.DataFirst(overload.form)) &&
+        A.some(api.overloads, (overload) => DocOverloadForm.is.DataLast(overload.form))) ||
       `the dual ${api.apiFqn} needs a data-first and a data-last overload`
     )
   },
@@ -1034,7 +1052,7 @@ const namedAs =
 const twinsRule = S.makeFilter(
   (api: DocApiFields) => {
     if (A.isReadonlyArrayEmpty(api.twins)) return true
-    if (!O.exists(api.bucket, DocBucket.is.value)) return `${api.apiFqn} is not a value and holds twins`
+    if (!O.exists(api.bucket, DocBucket.is.Value)) return `${api.apiFqn} is not a value and holds twins`
     return (
       A.every(api.twins, namedAs(api.localName)) || `a twin of ${api.apiFqn} does not have the name ${api.localName}`
     )
@@ -1046,7 +1064,7 @@ const annotationsRule = S.makeFilter(
   (api: DocApiFields) =>
     O.isNone(api.annotations) ||
     !O.exists(api.form, S.is(Unannotated)) ||
-    `${api.apiFqn} is a ${O.getOrElse(api.form, () => "member")} and carries a schema's annotation`,
+    `${api.apiFqn} is a ${O.match(api.form, { onNone: () => "member", onSome: docFormWords })} and carries a schema's annotation`,
   { expected: "a schema's annotation only on a declaration that can be a schema" }
 )
 
@@ -1055,7 +1073,7 @@ const apiRules = [idRule, overloadsRule, twinsRule, annotationsRule] as const
 // A drawn record made to keep the rules, for a test's draw: random fields rarely do.
 const keepApiRules = (api: DocApiFields): DocApiFields => {
   const dual = isDual(api) && api.overloads.length >= 2
-  const form: O.Option<DocForm> = isDual(api) && !dual ? O.some("function") : api.form
+  const form: O.Option<DocForm> = isDual(api) && !dual ? O.some("Function") : api.form
   return {
     ...api,
     id: apiIdOf(api),
@@ -1064,10 +1082,10 @@ const keepApiRules = (api: DocApiFields): DocApiFields => {
       ? A.map(api.overloads, (overload, index) => ({
           ...overload,
           index,
-          form: index % 2 === 0 ? "data-last" : "data-first"
+          form: index % 2 === 0 ? "DataLast" : "DataFirst"
         }))
       : [],
-    twins: O.exists(api.bucket, DocBucket.is.value)
+    twins: O.exists(api.bucket, DocBucket.is.Value)
       ? A.map(api.twins, (twin) => ({
           ...twin,
           source: { ...twin.source, path: [...A.dropRight(twin.source.path, 1), api.localName] }
@@ -1240,6 +1258,7 @@ export declare namespace DocModule {
 // The fields of the model, before the rules that join its records.
 const docModelFields = {
   version: S.Literal(1).pipe(S.annotateKey({ description: "The model's version, raised when its shape changes" })),
+  // literal-case: a package name
   generatedBy: S.Literal("@beep/repo-cli").pipe(S.annotateKey({ description: "The tool that wrote the model" })),
   generatedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the model was written" })),
   inputHash: S.String.pipe(
@@ -1386,7 +1405,7 @@ const keepModelRules = (model: DocModelFields): DocModelFields => {
           onNone: () =>
             O.match(first, {
               onSome: (api) => ({ ...resolved, apiId: api.id, apiFqn: api.apiFqn }),
-              onNone: () => DocLinkResolution.cases.Unresolved.make({ reason: "not-found", candidates: [] })
+              onNone: () => DocLinkResolution.cases.Unresolved.make({ reason: "NotFound", candidates: [] })
             })
         }),
       Unresolved: (unresolved): DocLinkResolution => ({

@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { findFooter, readTwin, renderFooter } from "../src/commands/Pr/Provenance.rules.ts"
 import type { Footer } from "../src/commands/Pr/Provenance.schema.ts"
@@ -44,10 +45,10 @@ const everyKey = A.join(
     '      "sessionId": "session-1",',
     '      "threadTitle": "Footer words",',
     '      "sessionName": "words-1",',
-    '      "harness": "claude-code",',
+    '      "harness": "ClaudeCode",',
     '      "entrypoint": "cli",',
     '      "model": "claude-opus-5-5",',
-    '      "role": "opened",',
+    '      "role": "Opened",',
     '      "stampedAt": "2026-12-02T00:00:00.000Z"',
     "    }",
     "  ]",
@@ -80,10 +81,10 @@ const everyWordUnknown = A.join(
     '  "packets": [],',
     '  "sessions": [',
     "    {",
-    '      "harness": "unknown",',
+    '      "harness": "Unknown",',
     '      "entrypoint": "unknown",',
     '      "model": "unknown",',
-    '      "role": "pushed",',
+    '      "role": "Pushed",',
     '      "stampedAt": "2026-12-02T00:00:01.000Z"',
     "    }",
     "  ]",
@@ -119,10 +120,10 @@ const t3Code = A.join(
     "    {",
     '      "threadId": "thread-3",',
     '      "threadTitle": "Codex under T3",',
-    '      "harness": "codex",',
+    '      "harness": "Codex",',
     '      "entrypoint": "t3-code",',
     '      "model": "gpt-6.2-sol",',
-    '      "role": "opened",',
+    '      "role": "Opened",',
     '      "stampedAt": "2026-12-02T00:00:02.000Z"',
     "    }",
     "  ]",
@@ -165,6 +166,21 @@ describe("the footer's words", () => {
   it.effect("a Codex session under T3 keeps t3-code and renders to the same bytes", () =>
     Effect.map(renderedBack(t3Code), (footer) => {
       assertSome(A.getUnsafe(footer.sessions, 0).entrypoint, "t3-code")
+    })
+  )
+
+  it.effect(
+    "a footer written before its words were PascalCase reads its harness and part as the members",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const older = Str.replace(
+        '"role": "Opened"',
+        '"role": "opened"'
+      )(Str.replace('"harness": "ClaudeCode"', '"harness": "claude-code"')(everyKey))
+      const footer = O.getOrThrow(read(older))
+      const session = A.getUnsafe(footer.sessions, 0)
+      expect([session.harness, session.role]).toEqual(["ClaudeCode", "Opened"])
+      const rendered = yield* renderFooter(footer)
+      expect(rendered).toBe(everyKey)
     })
   )
 

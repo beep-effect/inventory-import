@@ -205,6 +205,7 @@ export const membersOf =
     })
   }
 
+// literal-case: JSON's own bracket characters, not words
 const blockOf: {
   (close: "]" | "}"): (open: "[" | "{") => (key: string) => (text: string) => O.Option<FoundBlock>
   (open: "[" | "{", close: "]" | "}"): (key: string) => (text: string) => O.Option<FoundBlock>

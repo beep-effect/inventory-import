@@ -185,6 +185,7 @@ export declare namespace CollapsedLine {
  *
  * @category schemas
  */
+// literal-case: file endings, as file names write them
 export const CodeExtension = LiteralKit(["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"]).pipe(
   $I.annoteSchema("CodeExtension", { description: "The extension of a TypeScript or JavaScript file" })
 )

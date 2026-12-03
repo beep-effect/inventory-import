@@ -333,12 +333,12 @@ describe("the corpus reader, a document's frontmatter", () => {
 
   it("reads a block that is one value, a list or nothing as no mapping", () => {
     expect(frontmatterOf("---\njust words\n---\n")).toEqual(
-      Frontmatter.cases.NotMapping.make({ line: 2, holds: "scalar" })
+      Frontmatter.cases.NotMapping.make({ line: 2, holds: "Scalar" })
     )
     expect(frontmatterOf("---\n- one\n- two\n---\n")).toEqual(
-      Frontmatter.cases.NotMapping.make({ line: 2, holds: "list" })
+      Frontmatter.cases.NotMapping.make({ line: 2, holds: "List" })
     )
-    expect(frontmatterOf("---\n---\n")).toEqual(Frontmatter.cases.NotMapping.make({ line: 2, holds: "empty" }))
+    expect(frontmatterOf("---\n---\n")).toEqual(Frontmatter.cases.NotMapping.make({ line: 2, holds: "Empty" }))
   })
 
   it("finds a block whose fences have white space after them, and refuses it at the fence: OKF 0.3 asks for ---", () => {
@@ -414,7 +414,7 @@ describe("the corpus reader, a document's frontmatter", () => {
 
   it("names a block that is no mapping at the line its value is on", () => {
     expect(frontmatterOf("---\n\n\njust words\n---\n")).toEqual(
-      Frontmatter.cases.NotMapping.make({ line: 4, holds: "scalar" })
+      Frontmatter.cases.NotMapping.make({ line: 4, holds: "Scalar" })
     )
   })
 

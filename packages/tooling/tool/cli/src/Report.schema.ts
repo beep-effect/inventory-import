@@ -19,11 +19,11 @@ import { CheckFailed } from "./Cli.errors.ts"
 const $I = $RepoCliId.create("Report.schema")
 
 /**
- * Where a line goes: `out` is standard output, `err` standard error.
+ * Where a line goes: `Out` is standard output, `Err` standard error.
  *
  * @category schemas
  */
-export const Stream = LiteralKit(["out", "err"]).pipe(
+export const Stream = LiteralKit(["Out", "Err"]).pipe(
   $I.annoteSchema("Stream", { description: "Standard output or standard error" })
 )
 
@@ -32,7 +32,7 @@ export type Stream = typeof Stream.Type
 
 /** The encoded value of `Stream`, written out. */
 export declare namespace Stream {
-  export type Encoded = "out" | "err"
+  export type Encoded = "Out" | "Err"
 }
 
 /**
@@ -78,10 +78,10 @@ export declare namespace Report {
 }
 
 /** A line for standard output. */
-export const out = (text: string): Line => Line.make({ to: "out", text })
+export const out = (text: string): Line => Line.make({ to: "Out", text })
 
 /** A line for standard error. */
-export const err = (text: string): Line => Line.make({ to: "err", text })
+export const err = (text: string): Line => Line.make({ to: "Err", text })
 
 /**
  * The one renderer: a rule's findings as the lines they print, each by the rule's own `sentence`. A rule failed when
@@ -93,7 +93,7 @@ export const render =
   <Finding>(sentence: (finding: Finding) => Line) =>
   (findings: ReadonlyArray<Finding>): Report => {
     const lines = A.map(findings, sentence)
-    return Report.make({ lines, failed: A.some(lines, (line) => line.to === "err") })
+    return Report.make({ lines, failed: A.some(lines, (line) => line.to === "Err") })
   }
 
 /**
@@ -107,7 +107,7 @@ export const emit = <Finding>(sentence: (finding: Finding) => Line) => {
     const answer = toReport(findings)
     yield* Effect.forEach(
       answer.lines,
-      (line) => (line.to === "out" ? Console.log(line.text) : Console.error(line.text)),
+      (line) => (line.to === "Out" ? Console.log(line.text) : Console.error(line.text)),
       { concurrency: 1, discard: true }
     )
     if (answer.failed) return yield* CheckFailed.make({})
