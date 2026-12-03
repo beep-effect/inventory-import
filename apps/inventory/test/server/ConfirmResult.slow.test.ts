@@ -157,6 +157,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       ConfirmErrors,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items"> | Models | SqlClient.SqlClient | Scope.Scope
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])

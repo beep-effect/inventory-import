@@ -51,6 +51,7 @@ const browserWith = (input: { readonly kept: Record<string, string>; readonly de
 const paintedBy = Effect.fnUntraced(function* (input: {
   readonly kept: Record<string, string>
   readonly deviceDark: boolean
+  // literal-case: the theme classes written on the document.
 }): Effect.fn.Return<"dark" | "light"> {
   const classes = browserWith(input)
   vi.resetModules()
@@ -64,6 +65,7 @@ const paintedBy = Effect.fnUntraced(function* (input: {
 const shownBy = Effect.fnUntraced(function* (input: {
   readonly kept: Record<string, string>
   readonly deviceDark: boolean
+  // literal-case: the theme classes written on the document.
 }): Effect.fn.Return<"dark" | "light"> {
   browserWith(input)
   vi.resetModules()

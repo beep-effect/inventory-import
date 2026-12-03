@@ -133,7 +133,7 @@ const SteppedD1 = Layer.effect(
   })
 )
 
-type Step = "decide"
+type Step = "Decide"
 type Between = {
   readonly before: Step
   readonly run: (store: ImportStore["Service"]) => Effect.Effect<unknown, StorageUnavailable>
@@ -176,7 +176,7 @@ const leaveEverythingWaiting = () => {
   MutableRef.set(inside, true)
   MutableRef.set(
     between,
-    O.some({ before: "decide", run: () => Effect.die(Invariant.make({ message: "a save of the test before" })) })
+    O.some({ before: "Decide", run: () => Effect.die(Invariant.make({ message: "a save of the test before" })) })
   )
 }
 
@@ -239,7 +239,7 @@ const Around = Layer.effect(
         const perform = Effect.fn("Around.decide")(function* (
           ...args: Parameters<ImportStoreShape["decide"]>
         ): Effect.fn.Return<Decided, StorageUnavailable> {
-          yield* first("decide")
+          yield* first("Decide")
           return yield* inner.decide(...args)
         })
         return perform(self, actor, delta, read, expected)
@@ -283,8 +283,11 @@ const App = testAppAround(Around)
 
 const prairie = OrganizationId.make("org_prairie")
 const person: {
+  // literal-case: Better Auth organization roles.
   (name: string, role: "admin" | "editor"): (id: string) => Member
+  // literal-case: Better Auth organization roles.
   (id: string, name: string, role: "admin" | "editor"): Member
+  // literal-case: Better Auth organization roles.
 } = dual(3, (id: string, name: string, role: "admin" | "editor"): Member =>
   Member.make({
     id: MemberId.make(id),
@@ -345,6 +348,7 @@ const staged = Effect.gen(function* () {
   return { client, view, params: { id: view.id }, other, store }
 })
 
+// literal-case: the CSV test file headers.
 const headings = [
   "sku",
   "name",
@@ -458,11 +462,10 @@ interface JudgedImport {
  * "List cost"; and `stock`, the confirm of a staged import that stocks the SKU at 3. With nothing stored a Replace made
  * before the match compares the same under both columns and stands; with the item stored it compares otherwise.
  */
-const judgedAgainst = Effect.fn("judgedAgainst")(function* (
-  sku: string
-): Effect.fn.Return<
+const judgedAgainst = Effect.fn("judgedAgainst")(function* (sku: string): Effect.fn.Return<
   JudgedImport,
   Effect.Error<ReturnType<typeof upload>> | Effect.Error<ReturnType<TestClient["imports"]["match"]>>,
+  // literal-case: HttpApi group names.
   TestApiNeeds<"imports" | "items">
 > {
   const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -515,6 +518,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const { client, view, params, other, store } = yield* staged
@@ -551,7 +555,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           })
         })
         .pipe(as("mem_marcus"))
-      expect(saved.notApplied).toEqual([{ rowId: "row-55", field: "unitCost", kind: "accept" }])
+      expect(saved.notApplied).toEqual([{ rowId: "row-55", field: "unitCost", kind: "Accept" }])
       const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
       expect([R.get(after.decisions, "row-55"), R.get(after.decisions, "row-3")]).toEqual([
         O.some(decisionFromFlags({})),
@@ -578,11 +582,12 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const { client, view, params, other } = yield* staged
       // Dana's match lands once Marcus's save has been checked against the choices and is about to be written.
-      yield* putBetween("decide", (inner) =>
+      yield* putBetween("Decide", (inner) =>
         Effect.flatMap(inner.find(view.id, prairie), (draft) => {
           const valueOption = draft
           assertTrue(O.isSome(valueOption), "expected value to be present")
@@ -607,7 +612,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           })
         })
         .pipe(as("mem_marcus"))
-      expect(saved.notApplied).toEqual([{ rowId: "row-55", field: "unitCost", kind: "accept" }])
+      expect(saved.notApplied).toEqual([{ rowId: "row-55", field: "unitCost", kind: "Accept" }])
       const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
       expect(R.get(after.decisions, "row-55")).toEqual(O.some(decisionFromFlags({})))
       expect(after.revision).toBe(saved.revision)
@@ -633,6 +638,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const { client, view, params, other, store } = yield* staged
@@ -698,6 +704,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -743,10 +750,10 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       const out = O.some(decisionFromFlags({ out: true }))
       expect(A.map(["row-2", "row-3", "row-5"], (row) => R.get(matched.decisions, row))).toEqual([out, out, out])
       expect(A.map(matched.takenBack, (entry) => [entry.field, entry.kind, entry.rows])).toEqual([
-        ["sku", "stored", ["row-2"]],
-        ["sku", "twin", ["row-3"]],
-        ["uom", "accept", ["row-2"]],
-        ["uom", "undo", ["row-5"]]
+        ["sku", "Stored", ["row-2"]],
+        ["sku", "Twin", ["row-3"]],
+        ["uom", "Accept", ["row-2"]],
+        ["uom", "Undo", ["row-5"]]
       ])
     })
   )
@@ -772,6 +779,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -862,6 +870,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -944,6 +953,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -1008,8 +1018,8 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       expect(MutableRef.get(sent)).toBe(2)
       expect(R.get(matched.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
       expect(A.map(matched.takenBack, (entry) => [entry.by, entry.field, entry.kind, entry.rows])).toEqual([
-        ["Marcus Oyelaran", "unitCost", "stored", ["row-2"]],
-        ["Dana Whitfield", "unitCost", "stored", ["row-2"]]
+        ["Marcus Oyelaran", "unitCost", "Stored", ["row-2"]],
+        ["Dana Whitfield", "unitCost", "Stored", ["row-2"]]
       ])
     })
   )
@@ -1030,6 +1040,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const { client, view, params, other, store } = yield* staged
@@ -1076,6 +1087,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"items" | "imports">
     > {
       const { client, view, params, stock } = yield* judgedAgainst("EEE-0001")
@@ -1120,6 +1132,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"items" | "imports">
     > {
       const { client, view, params, matched, stock } = yield* judgedAgainst("EEE-0002")
@@ -1166,6 +1179,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -1272,6 +1286,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       SuggestionStore | TestApiNeeds<"items" | "imports">
     > {
       const { client, view, params } = yield* judgedAgainst("EEE-0003")
@@ -1318,6 +1333,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       SuggestionStore | TestApiNeeds<"items" | "imports">
     > {
       const { client, view, params, matched } = yield* judgedAgainst("EEE-0004")
@@ -1372,6 +1388,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -1450,6 +1467,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items"> | SuggestionStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -1507,7 +1525,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         .pipe(as("mem_marcus"))
       expect([MutableRef.get(sent), saved.notApplied]).toEqual([
         2,
-        [{ rowId: "row-2", field: "unitCost", kind: "stored" }]
+        [{ rowId: "row-2", field: "unitCost", kind: "Stored" }]
       ])
       const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
       expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
@@ -1532,6 +1550,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -1593,7 +1612,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         O.some(decisionFromFlags({})),
         O.some(decisionFromFlags({ stored: "Replace" }))
       ])
-      expect(A.map(matched.takenBack, (entry) => [entry.kind, entry.rows])).toEqual([["stored", ["row-2"]]])
+      expect(A.map(matched.takenBack, (entry) => [entry.kind, entry.rows])).toEqual([["Stored", ["row-2"]]])
     })
   )
 
@@ -1624,6 +1643,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const { client, view, params, store } = yield* staged
@@ -1667,6 +1687,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const { client, view, params, other } = yield* staged
@@ -1703,6 +1724,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const { client, view, params } = yield* staged
@@ -1747,6 +1769,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const { client, view, params, store } = yield* staged
@@ -1794,6 +1817,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const { client, view, params, store } = yield* staged
@@ -1853,6 +1877,7 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])

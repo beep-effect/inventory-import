@@ -24,6 +24,7 @@ import { describeDocument } from "../../src/api/v1/Document.rules.ts"
 /** A part of a document as drawn: a JSON value, or one a generator may leave that JSON cannot hold. */
 type Drawn =
   | { readonly _tag: "Leaf"; readonly value: null | boolean | number | string }
+  // literal-case: the JavaScript values represented by the specimen.
   | { readonly _tag: "Odd"; readonly odd: "undefined" | "NaN" | "Infinity" }
   | { readonly _tag: "List"; readonly items: ReadonlyArray<Drawn> }
   | { readonly _tag: "Object"; readonly entries: ReadonlyArray<readonly [string, Drawn]> }
@@ -31,10 +32,11 @@ type Drawn =
 const Inner = S.suspend((): S.Codec<Drawn> => Drawn)
 class Leaf extends S.Opaque<Leaf, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Leaf", {
-    value: S.Union([S.Null, S.Boolean, S.Int.check(S.isBetween({ minimum: 0, maximum: 3 })), S.Literals(["s", "t"])])
+    value: S.Union([S.Null, S.Boolean, S.Int.check(S.isBetween({ minimum: 0, maximum: 3 })), S.Literals(["S", "T"])])
   }).annotate({ description: "A primitive drawn for the document comparison." })
 ) {}
 class Odd extends S.Opaque<Odd, { readonly brand: unique symbol }>()(
+  // literal-case: the JavaScript values represented by the specimen.
   S.TaggedStruct("Odd", { odd: S.Literals(["undefined", "NaN", "Infinity"]) }).annotate({
     description: "A value that JSON cannot hold."
   })
@@ -57,7 +59,7 @@ class Pair extends S.Opaque<Pair, { readonly brand: unique symbol }>()(
   S.Struct({
     original: Drawn,
     other: Drawn,
-    copy: S.Literals(["drawn", "reordered", "listsAsObjects"])
+    copy: S.Literals(["Drawn", "Reordered", "ListsAsObjects"])
   }).annotate({ description: "Two drawn values and how the copy is made." })
 ) {}
 
@@ -122,9 +124,9 @@ describe("the document's components", () => {
     [Arbitrary.schema(Pair)],
     Effect.fnUntraced(function* ([pair]): Effect.fn.Return<void, S.SchemaError> {
       const copy =
-        pair.copy === "drawn"
+        pair.copy === "Drawn"
           ? pair.other
-          : pair.copy === "reordered"
+          : pair.copy === "Reordered"
             ? reordered(pair.original)
             : listsAsObjects(pair.original)
       const [first, second] = [valueOf(pair.original), valueOf(copy)]

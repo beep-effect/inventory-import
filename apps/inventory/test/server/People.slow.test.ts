@@ -66,6 +66,7 @@ layer(TypedApp)("people", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       void,
+      // literal-case: HttpApi group names.
       SqlClient.SqlClient | TestApiNeeds<"activity" | "people">
     > {
       const client = yield* HttpApiTest.groups(Api, ["people", "activity"])

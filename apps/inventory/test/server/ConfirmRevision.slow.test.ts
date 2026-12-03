@@ -87,6 +87,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -173,6 +174,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -216,7 +218,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
           })
         })
       const stale = yield* store.commit(write(staged.revision))
-      expect(stale).toEqual({ kind: "moved", revision: moved.revision })
+      expect(stale).toEqual({ kind: "Moved", revision: moved.revision })
       const still = yield* client.imports.get({ params }).pipe(marcus)
       expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", moved.revision, ["row-2"]])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(before)
@@ -225,7 +227,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       expect(written.kind).toBe("Confirmed")
       const after = yield* client.imports.get({ params }).pipe(marcus)
       expect([after.status, after.revision, R.keys(after.decisions)]).toEqual([
-        "imported",
+        "Imported",
         moved.revision + 1,
         ["row-3"]
       ])
@@ -247,6 +249,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -324,6 +327,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items"> | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -376,6 +380,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items"> | Models | SqlClient.SqlClient
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -393,13 +398,12 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
           .pipe(marcus)
 
       // Confirmed and opened again: the model is past its first change, so the rows can be one behind it.
-      const reopened = Effect.fnUntraced(function* (
-        fileName: string
-      ): Effect.fn.Return<
+      const reopened = Effect.fnUntraced(function* (fileName: string): Effect.fn.Return<
         ImportView,
         | Effect.Error<ReturnType<typeof stage>>
         | Effect.Error<ReturnType<typeof upload>>
         | Effect.Error<ReturnType<typeof confirmOf>>,
+        // literal-case: HttpApi group names.
         TestApiNeeds<"imports" | "items"> | Models
       > {
         const staged = yield* upload({ client, table: yield* stage(new File([clean], fileName)) }).pipe(marcus)

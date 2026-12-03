@@ -84,7 +84,7 @@ const load: {
     )
     const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: Layer.empty })
     yield* settle
-    answerAt(page, 0, signedInAs({ who: "dana", organization: "prairie" }), 200)
+    answerAt(page, 0, signedInAs({ who: "Dana", organization: "Prairie" }), 200)
     yield* AtomRegistry.getResult(registry, session.session, { suspendOnWaiting: true }).pipe(Effect.orDie)
     const drawn = Effect.suspend(() => {
       mounted.length = 0

@@ -55,14 +55,14 @@ const Waiting = () => <Skeleton className="mx-auto h-80 w-full max-w-sm" aria-la
 
 /**
  * Signs in as the first test account once, in development, when nobody is signed in and nobody signed out here: an
- * atom that does it when read, then asks who is signed in again. "failed" draws the sign-in page instead, with the
+ * atom that does it when read, then asks who is signed in again. "Failed" draws the sign-in page instead, with the
  * test accounts on it; the reason is for whoever is debugging.
  */
 /** Signing out from the page that asks for a first organization. A refusal leaves the person where they are. */
 const signOutHere = Atom.fn((_: void) => Effect.ignore(signOut, { log: "Warn", message: "Signing out was refused" }))
 
 /** Where the development sign-in as the first test account stands. */
-const DevelopmentSignIn = LiteralKit(["idle", "failed", "signing-in"]).annotate({
+const DevelopmentSignIn = LiteralKit(["Idle", "Failed", "SigningIn"]).annotate({
   description: "The development sign-in: not wanted or ended, failed, or on its way"
 })
 
@@ -74,16 +74,16 @@ const developmentSignIn = Atom.make((get) => {
     (offer) => O.map(A.head(offer.accounts), (account) => ({ email: account.email, password: offer.password }))
   )
   if (!import.meta.env.DEV || !SessionView.guards.SignedOut(view) || O.isNone(first)) {
-    return Effect.succeed(DevelopmentSignIn.Enum.idle)
+    return Effect.succeed(DevelopmentSignIn.Enum.Idle)
   }
-  if (signedOutHere()) return Effect.succeed(DevelopmentSignIn.Enum.idle)
+  if (signedOutHere()) return Effect.succeed(DevelopmentSignIn.Enum.Idle)
   const { email, password } = first.value
   return signInWithPassword({ email, password }).pipe(
     Effect.andThen(Effect.sync(() => get.set(refreshSession, undefined))),
-    Effect.as(DevelopmentSignIn.Enum.idle),
+    Effect.as(DevelopmentSignIn.Enum.Idle),
     Effect.catch((cause) =>
       Effect.logError("Signing in as the first test account failed", cause).pipe(
-        Effect.as(DevelopmentSignIn.Enum.failed)
+        Effect.as(DevelopmentSignIn.Enum.Failed)
       )
     )
   )
@@ -149,9 +149,9 @@ export function SignedIn(props: { readonly title: string; readonly children: Rea
   const leave = useAtomSet(signOutHere)
   const signingIn = useAtomValue(developmentSignIn)
   const drawnFor = useAtomValue(memberKey)
-  // On its way while the sign-in runs; "idle" or "failed" once it has ended or was not wanted.
+  // On its way while the sign-in runs; "Idle" or "Failed" once it has ended or was not wanted.
   const development =
-    AsyncResult.isSuccess(signingIn) && !signingIn.waiting ? signingIn.value : DevelopmentSignIn.Enum["signing-in"]
+    AsyncResult.isSuccess(signingIn) && !signingIn.waiting ? signingIn.value : DevelopmentSignIn.Enum.SigningIn
   // Drawn anew for each member: keyed by the member's key, and by an empty key while the page has none yet.
   if (SessionView.guards.Ready(view))
     return O.match(drawnFor, {
@@ -193,7 +193,7 @@ export function SignedIn(props: { readonly title: string; readonly children: Rea
             </div>
           </AlertDescription>
         </Alert>
-      ) : DevelopmentSignIn.is["signing-in"](development) ? (
+      ) : DevelopmentSignIn.is.SigningIn(development) ? (
         <Waiting />
       ) : (
         SessionView.match(view, {

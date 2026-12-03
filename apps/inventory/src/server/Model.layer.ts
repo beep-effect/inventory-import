@@ -63,7 +63,7 @@ export const aiStatusOf = (status: ModelStatus): AiStatus =>
     Off: ({ why, model }) =>
       AiStatus.make({
         available: false,
-        provider: "none",
+        provider: "None",
         model,
         routes: [],
         reason: OffReason.match(why, {

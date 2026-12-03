@@ -139,6 +139,7 @@ const make = Effect.fnUntraced(function* (
   /** The tool started with these streams, for as long as the scope lasts. */
   const spawned = (input: {
     readonly tool: ToolRun
+    // literal-case: property names on the referenced type.
     readonly streams: Pick<ChildProcess.CommandOptions, "stdin" | "stdout" | "stderr" | "detached" | "forceKillAfter">
   }) =>
     spawner

@@ -84,6 +84,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
   (it) => {
     it.effect(
       "say the upload's sizes, the confirm's rows by outcome, what was stored, and the take-back",
+      // literal-case: HttpApi group names.
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, TestApiNeeds<"imports" | "items"> | Models> {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
         const marcus = as("mem_marcus")
@@ -213,6 +214,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
 
     it.effect(
       "say a search of Items in counts, with no word of it on any span",
+      // literal-case: HttpApi group names.
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, TestApiNeeds<"imports" | "items">> {
         const client = yield* HttpApiTest.groups(Api, ["items"])
         const before = recording.spans().length

@@ -189,7 +189,7 @@ const seeded: {
       sourceRow, createdById, createdBy, createdAt)
     SELECT printf('00000000-0000-4000-8000-%012d', i), ${org}, 'AA' || char(65 + i / 10000) || printf('-%04d', i % 10000),
       'AA' || char(65 + i / 10000) || printf('-%04d', i % 10000),
-      'Oak Crate', 'packaging', 'EA', '1', 10, ${from}, ${from}, i + 2, 'mem_marcus', 'Marcus Oyelaran', ${at} FROM n`
+      'Oak Crate', 'Packaging', 'EA', '1', 10, ${from}, ${from}, i + 2, 'mem_marcus', 'Marcus Oyelaran', ${at} FROM n`
   })
 )
 
@@ -292,7 +292,7 @@ layer(App)("the most rows one save may name", (it) => {
       const clear = counted(maxStagedRows, (n) => `row-${n + 2 + maxStagedRows}`)
       const saved = yield* store.decide(draft, marcus, DecisionDelta.make({ set, clear }), noItemsRead, O.none())
       const held = yield* savedFor(id)
-      expect([saved, held]).toEqual([{ kind: "saved", revision: 2, changed: true }, [[maxStagedRows, 0]]])
+      expect([saved, held]).toEqual([{ kind: "Saved", revision: 2, changed: true }, [[maxStagedRows, 0]]])
     })
   )
 })
@@ -324,7 +324,7 @@ layer(App)("a save of long typed values", (it) => {
         O.none()
       )
       const held = yield* savedFor(id)
-      expect([saved.kind, held]).toEqual(["saved", [[2000, 0]]])
+      expect([saved.kind, held]).toEqual(["Saved", [[2000, 0]]])
     })
   )
 })
@@ -619,7 +619,7 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
       const afterDraftOption = after
       assertTrue(O.isSome(afterDraftOption), "expected afterDraft to be present")
       const afterDraft = afterDraftOption.value
-      expect([answer, afterDraft.revision, held]).toEqual(["saved", 3, [[1, 0]]])
+      expect([answer, afterDraft.revision, held]).toEqual(["Saved", 3, [[1, 0]]])
     })
   )
 

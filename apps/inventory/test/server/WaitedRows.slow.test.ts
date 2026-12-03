@@ -56,6 +56,7 @@ import { upload } from "./support/upload.ts"
 
 type SaveAnswer = HttpApiEndpoint.Success<(typeof Api.groups.imports.endpoints)["decide"]>["Type"]
 
+// literal-case: the CSV test file headers.
 const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "Alt code", "Net cost"] as const
 const letters = ["A", "B", "C", "D", "E", "F", "G", "H"]
 type Line = Record<(typeof headings)[number], string>
@@ -156,6 +157,7 @@ const seeded = Effect.gen(function* () {
     params,
     marcusSaves: Effect.fnUntraced(function* (
       save: Omit<SaveInput, "on">
+      // literal-case: HttpApi endpoint names.
     ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
       const now = yield* client.imports.get({ params }).pipe(marcus)
       return yield* client.imports.decide({ params, payload: request({ ...save, on: now.revision }) }).pipe(marcus)
@@ -327,7 +329,7 @@ layer(TypedApp)("a row that waited across a match", (it) => {
       })
       expect([saved.decidedSince, saved.notApplied]).toEqual([
         [{ rowId: "row-2", theirs: O.none() }],
-        [{ rowId: "row-4", field: "unitCost", kind: "accept" }]
+        [{ rowId: "row-4", field: "unitCost", kind: "Accept" }]
       ])
       const now = yield* stored(["row-2", "row-3", "row-4"])
       expect(now).toEqual([some({}), some({ out: true }), some({ out: true })])
@@ -426,6 +428,7 @@ const seededSacks = Effect.gen(function* () {
     danaSaves: (save: SaveInput) => client.imports.decide({ params, payload: request(save) }).pipe(dana),
     marcusSaves: Effect.fnUntraced(function* (
       save: Omit<SaveInput, "on">
+      // literal-case: HttpApi endpoint names.
     ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
       const now = yield* client.imports.get({ params }).pipe(marcus)
       return yield* client.imports.decide({ params, payload: request({ ...save, on: now.revision }) }).pipe(marcus)
@@ -545,7 +548,7 @@ layer(TypedApp)("a row that waited across a match, its item taken back since", (
       yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
       const match = yield* matched()
       expect(A.map(match.takenBack, ({ field, kind, rows }) => [field, kind, rows])).toEqual([
-        ["unitCost", "stored", ["row-2"]]
+        ["unitCost", "Stored", ["row-2"]]
       ])
       yield* stocked.takeBack
       const saved = yield* danaSaves(waitedOverMine(view.revision))
@@ -724,7 +727,7 @@ layer(TypedApp)("a row that waited across a match that took a colleague's Keep-s
       yield* marcusSaves({ set: { "row-2": keepSack } })
       const match = yield* matched()
       expect(A.map(match.takenBack, ({ field, kind, rows }) => [field, kind, rows])).toEqual([
-        ["unitCost", "stored", ["row-2"]]
+        ["unitCost", "Stored", ["row-2"]]
       ])
       const saved = yield* danaSaves(waitedOverMine(view.revision))
       expect(named(saved.decidedSince)).toEqual([["row-2", some({ edits: { name: "Sack" } })]])
@@ -887,7 +890,7 @@ layer(TypedApp)("a row that waited, her own save not applying its Replace", (it)
       const first = yield* danaSaves({ on: view.revision, set: { "row-2": mine }, over: { "row-2": [O.none()] } })
       expect([first.decidedSince, first.notApplied]).toEqual([
         [],
-        [{ rowId: "row-2", field: "unitCost", kind: "stored" }]
+        [{ rowId: "row-2", field: "unitCost", kind: "Stored" }]
       ])
       yield* stocked.takeBack
       const saved = yield* danaSaves(waitedOverMine(view.revision))
@@ -912,6 +915,7 @@ const sacksStocked = Effect.gen(function* () {
   const presses = (who: Person) =>
     Effect.fnUntraced(function* (
       save: Omit<SaveInput, "on">
+      // literal-case: HttpApi endpoint names.
     ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
       const now = yield* client.imports.get({ params }).pipe(who.act)
       return yield* sends(who)({ ...save, on: now.revision })
@@ -1183,7 +1187,7 @@ layer(TypedApp)(
         })
         expect([first.decidedSince, first.notApplied]).toEqual([
           [],
-          [{ rowId: "row-2", field: "unitCost", kind: "stored" }]
+          [{ rowId: "row-2", field: "unitCost", kind: "Stored" }]
         ])
         yield* stocked.takeBack
         yield* stock

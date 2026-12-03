@@ -47,8 +47,8 @@ const refusedRequest = (prompt: string) => ({
   payload: ViewRequest.make({ prompt, table: "Items", columns: items, searchable: false }, { disableChecks: true })
 })
 /** Who read a request, in a word: the rules or a model. */
-const who = (answer: { readonly answeredBy: AnsweredBy }): "rules" | "model" =>
-  AnsweredBy.match(answer.answeredBy, { Rules: () => "rules" as const, Model: () => "model" as const })
+const who = (answer: { readonly answeredBy: AnsweredBy }): "Rules" | "Model" =>
+  AnsweredBy.match(answer.answeredBy, { Rules: () => "Rules" as const, Model: () => "Model" as const })
 /** The model that read it, when one did. */
 const modelOf = (answer: { readonly answeredBy: AnsweredBy }): string | null =>
   AnsweredBy.match(answer.answeredBy, { Model: (model) => model.model, Rules: () => null })
@@ -65,6 +65,7 @@ layer(TestApp)("the table assistant with no AI key", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "assistant">
     > {
       const client = yield* HttpApiTest.groups(Api, ["assistant", "activity"])
@@ -168,6 +169,7 @@ layer(
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "assistant">
     > {
       const client = yield* HttpApiTest.groups(Api, ["assistant", "activity"])
@@ -253,7 +255,7 @@ layer(TestApp)("the table assistant filling a table's search box, with no AI key
       const read = yield* client.assistant.view(searchable("find the steel brackets")).pipe(as("mem_priya"))
       assertTrue(Result.isSuccess(read), "expected readValue to be present")
       const readValue = read.success
-      expect([who(readValue), readValue.changes]).toEqual(["rules", [{ kind: "Search", text: "steel brackets" }]])
+      expect([who(readValue), readValue.changes]).toEqual(["Rules", [{ kind: "Search", text: "steel brackets" }]])
       const none = yield* client.assistant.view(request("find the steel brackets")).pipe(as("mem_priya"))
       assertTrue(Result.isFailure(none), "expected noneValue to be present")
       const noneValue = none.failure
@@ -283,7 +285,7 @@ layer(testAppWith(answering({ changes: [{ kind: "Search", text: "  steel bracket
         assertTrue(Result.isSuccess(read), "expected readValue to be present")
         const readValue = read.success
         expect([who(readValue), modelOf(readValue), readValue.changes]).toEqual([
-          "model",
+          "Model",
           "scripted/model",
           [{ kind: "Search", text: "steel bracket" }]
         ])
@@ -291,7 +293,7 @@ layer(testAppWith(answering({ changes: [{ kind: "Search", text: "  steel bracket
         assertTrue(Result.isFailure(none), "expected noneValue to be present")
         const noneValue = none.failure
         expect([who(noneValue), noneValue.reason]).toEqual([
-          "model",
+          "Model",
           "This table has no search box; ask for a filter on a column instead, so nothing was changed."
         ])
       })
@@ -318,13 +320,14 @@ layer(testAppWith(answering({ changes: [{ kind: "Sort", column: "name", directio
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
+        // literal-case: HttpApi group names.
         TestApiNeeds<"system" | "assistant">
       > {
         const client = yield* HttpApiTest.groups(Api, ["assistant", "system"])
         const ask = client.assistant.view(request("sort by name")).pipe(as("mem_priya"))
         const answers = yield* Effect.forEach(A.range(1, dailyModelCalls + 1), () => ask, { concurrency: 1 })
         const by = A.map(answers, (answer) => Result.match(answer, { onSuccess: who, onFailure: who }))
-        expect(A.filter(by, (who) => who === "model").length).toBe(dailyModelCalls)
+        expect(A.filter(by, (who) => who === "Model").length).toBe(dailyModelCalls)
         const lastOption = A.last(answers)
         assertTrue(O.isSome(lastOption), "expected last to be present")
         const last = lastOption.value
@@ -342,12 +345,12 @@ layer(testAppWith(answering({ changes: [{ kind: "Sort", column: "name", directio
         const elsewhere = yield* client.assistant.view(request("sort by name")).pipe(as("mem_tom"))
         assertTrue(Result.isSuccess(elsewhere), "expected elsewhereValue to be present")
         const elsewhereValue = elsewhere.success
-        expect(who(elsewhereValue)).toBe("model")
+        expect(who(elsewhereValue)).toBe("Model")
         yield* TestClock.adjust("25 hours")
         const later = yield* ask
         assertTrue(Result.isSuccess(later), "expected laterValue to be present")
         const laterValue = later.success
-        expect(who(laterValue)).toBe("model")
+        expect(who(laterValue)).toBe("Model")
       })
     )
   }

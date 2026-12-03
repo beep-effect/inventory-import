@@ -20,6 +20,7 @@ import { JourneyFailed } from "./Journey.errors.ts"
  *
  * @category schemas
  */
+// literal-case: the --expect command-line values.
 export const Expectation = LiteralKit(["chosen", "former"]).annotate({
   description: "What both screens must show after the reload"
 })
@@ -155,6 +156,7 @@ const toldStays = (told: string): boolean => found(staysSentence)(told)
 const wantedTold = Expectation.match({ chosen: () => true, former: () => false })
 
 /** One thing an expectation wants: the row, what is said about it, and whether it holds. */
+// literal-case: property names on the two judged rows.
 type Wanted = readonly ["changed" | "untouched", keyof Judged, boolean]
 
 /** What each expectation says the two rows show on both screens after the reload. */

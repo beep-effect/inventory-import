@@ -89,7 +89,7 @@ describe("the model, as the app sees it", () => {
         const status = aiStatusOf(openRouter.status)
         expect([status.available, status.provider, status.reason]).toEqual([
           false,
-          "none",
+          "None",
           "AI suggestions are off: no AI key is set."
         ])
         const error = yield* ask.pipe(Effect.flip)
@@ -112,7 +112,7 @@ describe("the model, as the app sees it", () => {
         const status = aiStatusOf(openRouter.status)
         expect([status.available, status.provider, status.reason]).toEqual([
           false,
-          "none",
+          "None",
           "AI suggestions are off: no AI key is set."
         ])
       })
