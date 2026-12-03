@@ -29,7 +29,10 @@ import type { Waiting } from "./values/Waiting.value.ts"
 
 // -- The person's own presses ----------------------------------------------------------------------------------------
 
-const earlierSends = (book: Book, rowId: string) => R.get(book.sentBefore, rowId).pipe(O.toArray, A.flatten)
+const earlierSends: {
+  (book: Book, rowId: string): Side["seen"]
+  (rowId: string): (book: Book) => Side["seen"]
+} = dual(2, (book: Book, rowId: string): Side["seen"] => R.get(book.sentBefore, rowId).pipe(O.toArray, A.flatten))
 
 /** The person decided one row: it waits, or it is this tab's side of the row's line where a closed tab's still asks. */
 export const deciding: {
@@ -123,10 +126,7 @@ export const picking: {
   // What is saved stays: the line goes, and what its sides may have put on the server is remembered.
   const keepSaved = (): void => {
     book.sentBefore[rowId] = A.takeRight(
-      eachDecision([
-        ...earlierSends(book, rowId),
-        ...A.flatMap(sides, mayHold)
-      ]),
+      eachDecision([...earlierSends(book, rowId), ...A.flatMap(sides, mayHold)]),
       overBound
     )
     delete book.lines[rowId]
