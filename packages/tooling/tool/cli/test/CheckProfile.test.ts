@@ -465,7 +465,7 @@ layer(here)("on this repository", (it) => {
       )
       const words = A.flatMap(asked, (word): ReadonlyArray<string> => (word === "${{" ? profiles : A.of(word)))
       expect(asked.length).toBeGreaterThanOrEqual(5)
-      // The fold and the sample of mutants each on a runner, both asking the fold's profile (goals/ci-speed, step 20).
+      // The fold and the sample of mutants each on a runner, both asking the fold's profile.
       expect(parts).toEqual(["prove", "verify", "fold", "mutants"])
       expect(profiles).toEqual(["prove", "verify", "fold", "fold"])
       for (const word of words) expect(S.is(ProfileJob)(word), word).toBe(true)

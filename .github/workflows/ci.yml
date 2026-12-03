@@ -411,7 +411,7 @@ jobs:
   # proofs, the search and the mutants rerun when the model's files, its stories or proofs, the mutants, the kernel,
   # the pinned library or a version the lockfile resolves for the package change; the fold reruns on any change to
   # the web package or what it imports. The four start at once, a runner each: the proofs, the search, the
-  # fold and the mutants (goals/ci-speed, step 20). Their results are in the shared cache with everything else, written by main's
+  # fold and the mutants. Their results are in the shared cache with everything else, written by main's
   # pushes and the workstation, so a pull request that leaves those files alone, or whose commit passed them
   # locally, replays them in seconds. The search is the exception: its hash holds `CI` (under CI it writes no lock),
   # so it replays what a push to main wrote and never a workstation's run without `CI=true`. Main does not force
@@ -437,10 +437,10 @@ jobs:
             name: The search of the model
             tasks: verify
             profile: verify
-          # The fold and the sample of mutants each on a runner of their own (Benjamin, 2026-12-03: goals/ci-speed,
-          # step 20). On one runner, a cold fold beside the catalog's sample loaded four cores 12 to 14 deep, and on a
-          # slow runner two of its properties passed their 600 s limit (runs 47098286641, 47104794681). Both parts ask
-          # `check profile fold`, which names the two tasks, so each runs on the same changes as before.
+          # The fold and the sample of mutants each on a runner of their own: on one runner, a cold fold beside the
+          # catalog's sample loaded four cores 12 to 14 deep, and on a slow runner two of its properties passed their
+          # 600 s limit. Both parts ask `check profile fold`, which names the two tasks, so each runs on the same
+          # changes as before.
           - part: fold
             name: The model against the review region
             tasks: fold
