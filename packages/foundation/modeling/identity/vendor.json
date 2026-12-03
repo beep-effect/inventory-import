@@ -2,7 +2,7 @@
   "$comment": "Written by bun run beep vendor sync; checked by bun run beep vendor check. sha256 is of each file without its first (provenance) line; it equals sourceSha256 unless the file lists rewrites (tests) or patches (deliberate source patches, each with its reason, against source.commit). local files are written here, not copied.",
   "source": {
     "repository": "beep-effect",
-    "commit": "c10795d399a9a0b9dcbb1b2ee02d562fcc722896",
+    "commit": "27cb31276e38ac7b510b7ec6aadd6157c2422f74",
     "path": "packages/foundation/modeling/identity",
     "license": "MIT"
   },
@@ -61,8 +61,8 @@
     },
     {
       "path": "src/PnLocal.ts",
-      "sourceSha256": "da5f277287b00bed26977a6e239eb93b016b06afe371f0ebe0885bdbe5d5eb20",
-      "sha256": "da5f277287b00bed26977a6e239eb93b016b06afe371f0ebe0885bdbe5d5eb20",
+      "sourceSha256": "15e0afe0cf3199a6a59e5793de87f2068ca707c5e957cc892d4f13a3b0a986c4",
+      "sha256": "15e0afe0cf3199a6a59e5793de87f2068ca707c5e957cc892d4f13a3b0a986c4",
       "rewrites": []
     },
     {
@@ -157,8 +157,8 @@
     },
     {
       "path": "test/PnLocal.test.ts",
-      "sourceSha256": "bb2259dc1ed038763cac4e6bde5f09d62eafc5e6270c8dd570c5c94589f27b20",
-      "sha256": "4d66968abe0c173ca96ea75e40a4ec5048cd04d0bf2c95747597109138a73ef8",
+      "sourceSha256": "bcedfc3010f8ab99c9cfd9431a823905e8e2a0ad7337edfad34a10db1e41a949",
+      "sha256": "9218c94e4b69e0da097e0d5a5b3e7435bd750248022f6be74052cba8e5b6470f",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest",
         "@beep/fc-runs -> ./support/fcRuns.ts"

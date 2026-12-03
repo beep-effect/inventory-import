@@ -1,4 +1,4 @@
-// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/identity/test/PnLocal.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect 27cb31276e38:packages/foundation/modeling/identity/test/PnLocal.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { fcRuns } from "./support/fcRuns.ts";
 import {
   acceptsEscapedLocal,
@@ -76,6 +76,13 @@ describe("PnLocal", () => {
     expect(acceptsEscapedLocal("claim\\#1")).toBe(true);
     expect(acceptsEscapedLocal("bad\\z")).toBe(false);
     expect(acceptsEscapedLocal("bad%0Z")).toBe(false);
+  });
+
+  it("rejects an escape or percent sequence completed by an astral character", () => {
+    for (const value of ["a\\𐀀", "a%𐀀", "a%4𐀀", "\\𐀀x"]) {
+      expect(acceptsEscapedLocal(value), value).toBe(false);
+    }
+    expect(acceptsEscapedLocal("𐀀\\-%4a𐀀")).toBe(true);
   });
 
   it("rejects a local name ending in a lone backslash", () => {
