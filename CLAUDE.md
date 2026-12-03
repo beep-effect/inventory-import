@@ -60,8 +60,8 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   ported every script it listed. An exception is Benjamin's to give: ask, never add one.
 - **Commit at each working step** with a conventional message (`feat:`, `fix:`, `test:`, `docs:`, `chore:`,
   `refactor:`) that describes the change to the app. Run `bun run check:changed` before every commit and
-  `bun run check` before every push, and
-  `bun run format -- <your files>` if the format check fails. If you commit while the check fails, say so with the
+  the [publication checks](docs/publication.md) before publishing. The pre-push hook covers `bun run check` and the
+  checks CI selects for the prospective merge. Run `bun run format -- <your files>` if the format check fails. If you commit while the check fails, say so with the
   reason in the commit message.
 - **Prove it, then say it.** Check a change in the running app or with a test before calling it done. Report what you
   checked and what you did not. "Not verified" is an acceptable sentence. A claim you did not check is not.
@@ -111,7 +111,7 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   threshold, how an ambiguous value is read, what a second load does to a changed record: each is his, not a default,
   even one that only holds rows back.
 - **Finished work becomes a pull request, without being asked** (Benjamin, 2026-11-26). Work is done on a branch,
-  never on `main`. When it is done and `bun run check` passes, push the branch (`git push -u origin <branch>`) and
+  never on `main`. When it is done, let the [publication gate](docs/publication.md) check the branch as you push it (`git push -u origin <branch>`) and
   open a pull request into `main` with `bun run beep pr open --title <title> --body-file <md>`: a title in the
   commit style, and a body that says what changed, what was checked and what was not. It ends the body with a
   provenance footer naming the session that owns the pull request. A branch that already has a pull request is

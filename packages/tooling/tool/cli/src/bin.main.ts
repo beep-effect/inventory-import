@@ -19,6 +19,7 @@
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Stdio from "effect/Stdio"
@@ -46,7 +47,13 @@ const call = (args: ReadonlyArray<string>) =>
 
 // The entry point: the arguments decide what is loaded; Bun's services and the digest are given to each.
 Stdio.Stdio.use(({ args }) =>
-  Effect.flatMap(args, (args) => (asksVersionOnly(args) ? version(args) : call(args)))
+  Effect.flatMap(args, (args) =>
+    asksVersionOnly(args)
+      ? version(args)
+      : Config.option(Config.String("BEEP_GIT_PRE_PUSH")).pipe(
+          Effect.flatMap((hook) => call(O.contains(hook, "1") ? ["ci", "pre-push", "--", ...args] : args))
+        )
+  )
 ).pipe(
   Effect.scoped,
   Effect.provide([BunServices.layer, Digest.layerWebCrypto]),

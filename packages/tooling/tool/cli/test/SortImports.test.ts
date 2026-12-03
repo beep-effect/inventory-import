@@ -28,6 +28,7 @@ const checked = Effect.fn("checked")(function* (): Effect.fn.Return<
   const answer = yield* repo.run(real("node_modules/.bin/oxlint"), [
     "--disable-nested-config",
     "--deny-warnings",
+    "--format=unix",
     "-c",
     sortImportsProfileSource,
     "."

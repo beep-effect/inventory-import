@@ -162,7 +162,6 @@
   "packages/tooling/tool/cli/src/commands/Patches/PatchesProve.task.ts": 22,
   "packages/tooling/tool/cli/src/commands/Patches/PatchesRead.task.ts": 3,
   "packages/tooling/tool/cli/src/commands/Pr/GitHub.service.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Pr/Pr.command.ts": 1,
   "packages/tooling/tool/cli/src/commands/Pr/Pr.task.ts": 2,
   "packages/tooling/tool/cli/src/commands/Pr/PrHook.schema.ts": 11,
   "packages/tooling/tool/cli/src/commands/Pr/PrMerge.schema.ts": 41,
