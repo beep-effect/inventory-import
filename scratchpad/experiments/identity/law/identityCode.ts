@@ -65,6 +65,11 @@ export const IdentityRule = LiteralKit(["R0", "R1", "R2", "R3", "R4", "R4b", "R5
 /** One rule of the identity law. */
 export type IdentityRule = typeof IdentityRule.Type
 
+/** `IdentityRule` as it is written. */
+export declare namespace IdentityRule {
+  export type Encoded = "R0" | "R1" | "R2" | "R3" | "R4" | "R4b" | "R5"
+}
+
 /**
  * What a declaration is, by what declares it.
  *
@@ -88,6 +93,23 @@ export const DeclarationKind = LiteralKit([
 /** One kind of declaration. */
 export type DeclarationKind = typeof DeclarationKind.Type
 
+/** `DeclarationKind` as it is written. */
+export declare namespace DeclarationKind {
+  export type Encoded = 
+    | "class"
+    | "tagged-class"
+    | "error"
+    | "opaque"
+    | "schema-export"
+    | "schema-local"
+    | "service"
+    | "reference"
+    | "middleware"
+    | "block"
+    | "check"
+    | "factory"
+}
+
 /**
  * How a declaration is named: by the composer's verbs, by the composer this package replaces (`annoteSchema`,
  * `annote`, `annoteError`, `make`, the template tag), by a literal written by hand, or not at all.
@@ -101,6 +123,11 @@ export const Naming = LiteralKit(["composer", "old-composer", "literal", "none"]
 /** One way of being named. */
 export type Naming = typeof Naming.Type
 
+/** `Naming` as it is written. */
+export declare namespace Naming {
+  export type Encoded = "composer" | "old-composer" | "literal" | "none"
+}
+
 /**
  * Whether a declaration's record says what it is: a string literal, an expression, or nothing.
  *
@@ -112,6 +139,11 @@ export const Described = LiteralKit(["literal", "computed", "missing"]).pipe(
 
 /** One state of a description. */
 export type Described = typeof Described.Type
+
+/** `Described` as it is written. */
+export declare namespace Described {
+  export type Encoded = "literal" | "computed" | "missing"
+}
 
 /** One declaration the file makes, as the census counts it. */
 export interface Declaration {
@@ -331,7 +363,10 @@ const middlewareModules: ReadonlyArray<string> = ["effect/http-api/HttpApiMiddle
 const functionModule = "effect/Function"
 const domainModules: ReadonlyArray<string> = ["@alchemy.run/domain", "@alchemy.run/domain/index"]
 
-/** The library's block makers (`blocksCode.ts`). */
+/**
+ * The library's block makers that take a name and a record (`blocksCode.ts`'s, less two): `Relation` takes neither (its
+ * name is the key it is written under in a model's `relations`), and `RequestContext` takes a key, read as a service's.
+ */
 const blockMakers: ReadonlyArray<string> = [
   "View",
   "Query",
@@ -348,9 +383,7 @@ const blockMakers: ReadonlyArray<string> = [
   "Aggregate",
   "Decision",
   "Event",
-  "Rejection",
-  "RequestContext",
-  "Relation"
+  "Rejection"
 ]
 
 /** The schema class makers whose first call takes the identifier, and where the second call keeps the record. */
@@ -1060,7 +1093,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
                   ]
                 }
                 // Context.Service<X, S>()(key), a middleware's Service<X>()(key, options).
-                const service = isModule(object, [contextModule], context) && property === "Service"
+                // A request context is a service key too: `Domain.RequestContext<X>()(key, schema)`.
+                const service =
+                  (isModule(object, [contextModule], context) && property === "Service") ||
+                  (isModule(object, domainModules, context) && property === "RequestContext")
                 const middleware = isModule(object, middlewareModules, context) && property === "Service"
                 if (service || middleware) {
                   const slot = O.match(argumentAt(heritage, 0), { onNone: () => unnamed, onSome: slotOf(context) })
@@ -1259,6 +1295,8 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
 
   /** A block of @alchemy.run/domain: its maker, under a namespace, a picked name or its own module. */
   const isBlockCall = (call: Node): boolean =>
+    // `RequestContext<X>()` is the first call of a service key, read with the class (classSeen).
+    !A.isReadonlyArrayEmpty(argumentsOf(call)) &&
     O.exists(bareAt(call, "callee"), (callee) => {
       const picked = O.flatMap(identifierOf(callee), (name) => HashMap.get(imports, name))
       if (O.exists(picked, (imported) => A.contains(domainModules, imported.module) && O.exists(imported.imported, (n) => A.contains(blockMakers, n))))
@@ -1588,53 +1626,54 @@ export const readIdentityFile = (input: { readonly source: string; readonly pack
   const parsed = parseSync("identity.ts", input.source)
   const program: unknown = parsed.program
   const instead = `export const $I = Identity.make(${quoted(input.packageName)})`
-  const refuse = (message: string, line: number, text: string): IdentityFinding => ({
+  const lineAt = linesOf(input.source)
+  const textAt = (node: Node) =>
+    Str.trim(O.getOrElse(A.head(Str.split(Str.slice(node.start, node.end)(input.source), "\n")), () => ""))
+  /** A refusal at a statement, or at the top of the file when there is none to point at. */
+  const refuse = (at: { readonly message: string; readonly node: O.Option<Node> }): IdentityFinding => ({
     rule: "R0",
-    line,
-    text,
+    line: O.match(at.node, { onNone: () => 1, onSome: (node) => lineAt(node.start) }),
+    text: O.match(at.node, { onNone: () => "", onSome: textAt }),
     instead,
-    message,
+    message: at.message,
     mechanical: true
   })
   if (!isNode(program) || !A.isReadonlyArrayEmpty(parsed.errors))
-    return [refuse("src/internal/identity.ts does not parse", 1, "")]
-  const lineAt = linesOf(input.source)
-  const textAt = (node: Node) => Str.trim(O.getOrElse(A.head(Str.split(Str.slice(node.start, node.end)(input.source), "\n")), () => ""))
+    return [refuse({ message: "src/internal/identity.ts does not parse", node: O.none() })]
   const statements = A.filter(list(program, "body"), (statement) => statement.type !== "ImportDeclaration")
   const identityImports = HashMap.filter(importsOf(program), (imported) => isIdentityModule(imported.module))
+  const oneStatement = `src/internal/identity.ts is one statement: export const $I = Identity.make("<package.json name>")`
   const one = (statement: Node): ReadonlyArray<IdentityFinding> => {
     const declarator = O.flatMap(
       O.filter(field(statement, "declaration"), (d) => d.type === "VariableDeclaration" && d["kind"] === "const"),
       (d) => (A.length(list(d, "declarations")) === 1 ? A.head(list(d, "declarations")) : O.none())
     )
     const call = O.filter(O.flatMap(declarator, bareAt("init")), (init) => init.type === "CallExpression")
-    const isMake = O.exists(O.flatMap(call, bareAt("callee")), (callee) =>
-      O.exists(memberNames(callee), ({ object, property }) => property === "make" && HashMap.has(identityImports, object)) ||
-      O.exists(identifierOf(callee), (name) => O.exists(HashMap.get(identityImports, name), (i) => O.contains(i.imported, "make")))
+    const isMake = O.exists(
+      O.flatMap(call, bareAt("callee")),
+      (callee) =>
+        O.exists(memberNames(callee), ({ object, property }) => property === "make" && HashMap.has(identityImports, object)) ||
+        O.exists(identifierOf(callee), (name) =>
+          O.exists(HashMap.get(identityImports, name), (i) => O.contains(i.imported, "make"))
+        )
     )
     const named$I = O.exists(O.flatMap(declarator, field("id")), (id) => O.contains(identifierOf(id), "$I"))
-    if (statement.type !== "ExportNamedDeclaration" || !named$I || !isMake || A.length(O.match(call, { onNone: () => [], onSome: argumentsOf })) !== 1)
-      return [refuse("src/internal/identity.ts is one statement: export const $I = Identity.make(\"<package.json name>\")", lineAt(statement.start), textAt(statement))]
+    const oneArgument = A.length(O.match(call, { onNone: () => [], onSome: argumentsOf })) === 1
+    if (statement.type !== "ExportNamedDeclaration" || !named$I || !isMake || !oneArgument)
+      return [refuse({ message: oneStatement, node: O.some(statement) })]
     const literal = O.flatMap(O.flatMap(call, argumentAt(0)), textOf)
     if (O.contains(literal, input.packageName)) return []
     return [
-      refuse(
-        O.match(literal, {
+      refuse({
+        message: O.match(literal, {
           onNone: () => "the package name is a string literal",
           onSome: (written) => `the composer names ${quoted(written)}, and package.json names ${quoted(input.packageName)}`
         }),
-        lineAt(statement.start),
-        textAt(statement)
-      )
+        node: O.some(statement)
+      })
     ]
   }
   if (A.length(statements) !== 1)
-    return [
-      refuse(
-        `src/internal/identity.ts is one statement: export const $I = Identity.make("<package.json name>"); it has ${A.length(statements)}`,
-        O.match(A.get(statements, 1), { onNone: () => 1, onSome: (s) => lineAt(s.start) }),
-        O.match(A.get(statements, 1), { onNone: () => "", onSome: textAt })
-      )
-    ]
+    return [refuse({ message: `${oneStatement}; it has ${A.length(statements)}`, node: A.get(statements, 1) })]
   return A.flatMap(statements, one)
 }

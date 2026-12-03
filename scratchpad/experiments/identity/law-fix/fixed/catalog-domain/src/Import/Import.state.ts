@@ -1,0 +1,510 @@
+/**
+ * Where an import is in its life, and the rules that hold of every state of it. Read as a namespace named
+ * `ImportState`: `ImportState.State`, `ImportState.Open`, `ImportState.guards.Open`.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import type * as Types from "effect/Types"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $I } from "../internal/identity.ts"
+import { Change } from "../values/Change.value.ts"
+import { Columns } from "./values/Columns.value.ts"
+import { ConfirmPlanHistory, unrecordedPlanHistory } from "./values/ConfirmPlanHistory.value.ts"
+
+/** Where every count of an open import starts. */
+const zero = Effect.succeed(0)
+const unrecorded = Effect.succeed(ConfirmPlanHistory.make({ accepted: unrecordedPlanHistory, fenced: "" }))
+const decodedPlanHistory = ConfirmPlanHistory.pipe(S.withDecodingDefaultTypeKey(unrecorded))
+const planHistory = decodedPlanHistory.pipe(S.withConstructorDefault(unrecorded))
+
+/**
+ * What every import that was staged and not removed keeps, whatever its status. `replaced` adds each confirm's
+ * `updated`, the sender's count, so an item replaced by two confirms counts twice, and nothing bounds it but what the
+ * senders said.
+ */
+const staged = {
+  planHistory,
+  organizationId: S.String.pipe(S.annotateKey({ description: "The organization the import belongs to" })),
+  rows: S.Natural.pipe(S.annotateKey({ description: "How many rows the file has" })),
+  confirms: S.Int.pipe(
+    S.annotateKey({
+      description:
+        "How many times it was confirmed: an act names it, so one made before a confirm is not taken after a reopen"
+    })
+  ),
+  matching: S.Int.pipe(S.annotateKey({ description: "The number of its last match" })),
+  columns: Columns.pipe(S.annotateKey({ description: "Which column fills each field" })),
+  // Changes are numbered from 1 and 0 is none yet: the change that takes a group back is the next one, and `Undone`
+  // refuses an `at` below 1.
+  changes: Change.check(S.isGreaterThanOrEqualTo(0)).pipe(
+    S.annotateKey({ description: "The number of its last change; 0 before the first" })
+  ),
+  confirmedAt: Change.pipe(
+    S.annotateKey({ description: "The number of the last confirm that stands; 0 when none does" })
+  ),
+  confirmedPlan: S.String.pipe(
+    S.annotateKey({ description: "The staged plan id of the last confirm that stands" }),
+    S.OptionFromOptionalKey
+  ),
+  writtenAt: Change.pipe(
+    S.annotateKey({ description: "The change of the most recent confirm marked written; 0 when none stands" }),
+    S.withDecodingDefaultTypeKey(zero)
+  ),
+  tookBackAt: Change.pipe(
+    S.annotateKey({ description: "The change of the import's last take-back; 0 when there was none" }),
+    S.withDecodingDefaultTypeKey(zero)
+  ),
+  walkedAt: Change.pipe(
+    S.annotateKey({
+      description: "The change of the last take-back whose walk of its items is recorded; 0 when none is"
+    }),
+    S.withDecodingDefaultTypeKey(zero)
+  ),
+  inForce: S.Natural.pipe(S.annotateKey({ description: "Items its confirms created that are in force" })),
+  replaced: S.Natural.pipe(
+    S.annotateKey({
+      description: "Replacements its confirms made that were not put back: a count of replacements, not of items"
+    })
+  ),
+  standing: S.Natural.pipe(S.annotateKey({ description: "Its confirms not taken back" })),
+  lastGroup: Change.pipe(
+    S.annotateKey({ description: "The number of the last act on a group, its undo included; 0 when there was none" })
+  ),
+  topGroup: Change.pipe(
+    S.annotateKey({ description: "The change of the last group still in force; 0 when there is none" })
+  )
+}
+
+/** The fields shared by staged imports on the wire. */
+declare namespace Staged {
+  export interface Encoded {
+    readonly planHistory?: ConfirmPlanHistory.Encoded
+    readonly organizationId: string
+    readonly rows: number
+    readonly confirms: number
+    readonly matching: number
+    readonly columns: Columns.Encoded
+    readonly changes: Change.Encoded
+    readonly confirmedAt: Change.Encoded
+    readonly confirmedPlan?: string
+    readonly writtenAt?: Change.Encoded
+    readonly tookBackAt?: Change.Encoded
+    readonly walkedAt?: Change.Encoded
+    readonly inForce: number
+    readonly replaced: number
+    readonly standing: number
+    readonly lastGroup: Change.Encoded
+    readonly topGroup: Change.Encoded
+  }
+}
+
+/**
+ * **Details**
+ *
+ * It is the aggregate's initial state, and the only one `StageImport` accepts.
+ *
+ * **Example** (Start an import with no file)
+ *
+ * ```ts
+ * import * as ImportState from "./Import.state.ts"
+ *
+ * const initial = ImportState.Unstaged.make({})
+ *
+ * initial.status // => "Unstaged"
+ * ```
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class Unstaged extends S.Opaque<Unstaged, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.tag("Unstaged")
+  }).pipe($I.annotate("Unstaged", { description: "An import no file was staged for" }))
+) {}
+/** `Unstaged` on the wire. */
+export declare namespace Unstaged {
+  export interface Encoded {
+    readonly status: "Unstaged"
+  }
+}
+
+/**
+ * **Details**
+ *
+ * Staging names its organization, its rows and its columns; every count starts at zero, so `Open.make` of those
+ * three is a staged import. `suggestions` counts this opening only: a reopen starts it at zero again.
+ *
+ * **Example** (Stage an import with its counts at zero)
+ *
+ * ```ts
+ * import * as ImportState from "./Import.state.ts"
+ *
+ * const staged = ImportState.Open.make({ organizationId: "org-1", rows: 120, columns: "sku=A;name=B" })
+ *
+ * staged.status // => "Open"
+ * staged.changes // => 0
+ * staged.confirms // => 0
+ * staged.suggestions // => 0
+ * ```
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.tag("Open"),
+    ...staged,
+    planHistory: decodedPlanHistory.pipe(
+      S.withConstructorDefault(Effect.succeed(ConfirmPlanHistory.make({ accepted: "", fenced: "" })))
+    ),
+    confirms: staged.confirms.pipe(S.withConstructorDefault(zero)),
+    matching: staged.matching.pipe(S.withConstructorDefault(zero)),
+    changes: staged.changes.pipe(S.withConstructorDefault(zero)),
+    confirmedAt: staged.confirmedAt.pipe(S.withConstructorDefault(zero)),
+    confirmedPlan: staged.confirmedPlan.pipe(S.withConstructorDefault(Effect.succeedNone)),
+    writtenAt: staged.writtenAt.pipe(S.withConstructorDefault(zero)),
+    tookBackAt: staged.tookBackAt.pipe(S.withConstructorDefault(zero)),
+    walkedAt: staged.walkedAt.pipe(S.withConstructorDefault(zero)),
+    inForce: staged.inForce.pipe(S.withConstructorDefault(zero)),
+    replaced: staged.replaced.pipe(S.withConstructorDefault(zero)),
+    standing: staged.standing.pipe(S.withConstructorDefault(zero)),
+    lastGroup: staged.lastGroup.pipe(S.withConstructorDefault(zero)),
+    topGroup: staged.topGroup.pipe(S.withConstructorDefault(zero)),
+    pendingCreates: S.Natural.pipe(
+      S.annotateKey({ description: "The last standing confirm's planned creates while writes are pending" }),
+      S.withConstructorDefault(zero),
+      S.withDecodingDefaultTypeKey(zero)
+    ),
+    pendingUpdates: S.Natural.pipe(
+      S.annotateKey({ description: "The last standing confirm's planned replacements while writes are pending" }),
+      S.withConstructorDefault(zero),
+      S.withDecodingDefaultTypeKey(zero)
+    ),
+    suggestions: S.Int.pipe(
+      S.annotateKey({ description: "How many suggestions were recorded in this opening" }),
+      S.withConstructorDefault(zero)
+    )
+  }).pipe($I.annotate("Open", { description: "An import that is open for review" }))
+) {}
+/** `Open` on the wire. */
+export declare namespace Open {
+  export interface Encoded extends Staged.Encoded {
+    readonly status: "Open"
+    readonly suggestions: number
+    readonly pendingCreates?: number
+    readonly pendingUpdates?: number
+  }
+}
+
+/**
+ * **Gotchas**
+ *
+ * No count has a constructor default: each is carried from the state before, so a field left out of `make` is a type
+ * error, not a silent zero.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class Imported extends S.Opaque<Imported, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.tag("Imported"),
+    ...staged,
+    created: S.Natural.pipe(S.annotateKey({ description: "Rows its confirm created an item for" })),
+    updated: S.Natural.pipe(S.annotateKey({ description: "Rows its confirm replaced an item with" })),
+    already: S.Natural.pipe(S.annotateKey({ description: "Rows whose item was already as the file says" })),
+    notImported: S.Natural.pipe(S.annotateKey({ description: "Rows its confirm did not import" }))
+  }).pipe($I.annotate("Imported", { description: "An import that was confirmed: what its confirm did with each row" }))
+) {}
+/** `Imported` on the wire. */
+export declare namespace Imported {
+  export interface Encoded extends Staged.Encoded {
+    readonly status: "Imported"
+    readonly created: number
+    readonly updated: number
+    readonly already: number
+    readonly notImported: number
+  }
+}
+
+/**
+ * **Details**
+ *
+ * Only a take-back of a confirmed import leads here; a take-back of an open import leaves it open. Nothing stands
+ * after it, and what is in force is what it kept.
+ *
+ * **Gotchas**
+ *
+ * No count has a constructor default: each is carried from the state before, so a field left out of `make` is a type
+ * error, not a silent zero.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.tag("TakenBack"),
+    ...staged,
+    removed: S.Natural.pipe(S.annotateKey({ description: "Items the take-back removed" })),
+    kept: S.Natural.pipe(S.annotateKey({ description: "Items the take-back kept in force" }))
+  }).pipe($I.annotate("TakenBack", { description: "An import that was taken back: what was removed and what was kept" }))
+) {}
+/** `TakenBack` on the wire. */
+export declare namespace TakenBack {
+  export interface Encoded extends Staged.Encoded {
+    readonly status: "TakenBack"
+    readonly removed: number
+    readonly kept: number
+  }
+}
+
+/**
+ * **Details**
+ *
+ * It keeps only its organization, and no step leaves it.
+ *
+ * **Example** (Remove an import, keeping its organization)
+ *
+ * ```ts
+ * import * as ImportState from "./Import.state.ts"
+ *
+ * const removed = ImportState.Removed.make({ organizationId: "org-1" })
+ *
+ * removed.status // => "Removed"
+ * removed.organizationId // => "org-1"
+ * ```
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.tag("Removed"),
+    planHistory: staged.planHistory,
+    organizationId: staged.organizationId
+  }).pipe($I.annotate("Removed", { description: "An import that was removed" }))
+) {}
+/** `Removed` on the wire. */
+export declare namespace Removed {
+  export interface Encoded {
+    readonly status: "Removed"
+    readonly planHistory?: ConfirmPlanHistory.Encoded
+    readonly organizationId: string
+  }
+}
+
+/**
+ * **Details**
+ *
+ * The cases are told by `status`. Whatever its status, a staged import that was not removed holds the number of its
+ * last act on a group and of the last group still in force.
+ *
+ * **Example** (Say where an import is)
+ *
+ * ```ts
+ * import * as ImportState from "./Import.state.ts"
+ *
+ * const summary = ImportState.State.match({
+ *   Unstaged: () => "no file",
+ *   Open: (open) => `open at change ${open.changes}`,
+ *   Imported: (imported) => `${imported.created} created`,
+ *   TakenBack: (takenBack) => `${takenBack.removed} removed`,
+ *   Removed: () => "removed"
+ * })
+ *
+ * summary(ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })) // => "open at change 0"
+ * summary(ImportState.Unstaged.make({})) // => "no file"
+ * ```
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export const State = S.Union([Unstaged, Open, Imported, TakenBack, Removed]).pipe(
+  $I.annotate("State", { description: "Where one import is in its life, with its counts and the number of its last change" }),
+  S.toTaggedUnion("status")
+)
+/**
+ * One import's state as `State` decodes it: one of its five cases.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type State = typeof State.Type
+/** `State` on the wire. */
+export declare namespace State {
+  export type Encoded = Unstaged.Encoded | Open.Encoded | Imported.Encoded | TakenBack.Encoded | Removed.Encoded
+}
+/**
+ * The guards, the cases and `isAnyOf` of `State`, so the file read as a namespace reads as the state does:
+ * `ImportState.guards.Open(s)`.
+ *
+ * **Details**
+ *
+ * Each guard checks the whole case against its schema, not only `status`.
+ *
+ * **Example** (Tell a state's case)
+ *
+ * ```ts
+ * import * as ImportState from "./Import.state.ts"
+ *
+ * const s: ImportState.State = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
+ *
+ * ImportState.guards.Open(s) // => true
+ * ImportState.isAnyOf(["Imported", "TakenBack"])(s) // => false
+ *
+ * if (ImportState.guards.Open(s)) {
+ *   s.suggestions // => 0
+ * }
+ * ```
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export const { guards, cases, isAnyOf } = State
+
+/**
+ * **Details**
+ *
+ * A read that shows where an import is takes its status from here, so it cannot name a status no case has.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export const Status = LiteralKit(["Unstaged", "Open", "Imported", "TakenBack", "Removed"]).pipe($I.annotate("Status", {
+  description: "Where an import is in its life, as a status"
+}))
+/**
+ * The decoded value of `Status`: the `status` of one of `State`'s five cases.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type Status = typeof Status.Type
+
+const statusMatchesState: Types.Equals<Status, State["status"]> = true
+void statusMatchesState
+/** `Status` on the wire. */
+export declare namespace Status {
+  export type Encoded = "Unstaged" | "Open" | "Imported" | "TakenBack" | "Removed"
+}
+
+/**
+ * Whether a confirm of the import stands: one was made and not taken back since.
+ *
+ * **Details**
+ *
+ * `confirmedAt` is the number of the last confirm that stands, and 0 says none does: a change is numbered from 1
+ * (Benjamin, 2026-11-25: the 0 stays, and is read by name). A reopened import still has its confirm standing; an
+ * import no file was staged for, and a removed one, have none. `ImportStatus` gives it to a screen as one of its
+ * `computed` readers, so no screen compares the number with 0.
+ *
+ * **Example** (A confirm stands until it is taken back)
+ *
+ * ```ts
+ * import * as ImportState from "./Import.state.ts"
+ *
+ * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
+ *
+ * ImportState.confirmStands(open) // => false
+ * ImportState.confirmStands(ImportState.Open.make({ ...open, changes: 2, confirmedAt: 2 })) // => true
+ * ImportState.confirmStands(ImportState.Unstaged.make({})) // => false
+ * ```
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const confirmStands = (s: State): boolean =>
+  !State.guards.Unstaged(s) && !State.guards.Removed(s) && s.confirmedAt !== 0
+
+/**
+ * Whether an act on a group of rows of the import is still in force: one was decided and not taken back since.
+ *
+ * **Details**
+ *
+ * `topGroup` is the change of the last group still in force, and 0 says there is none. An import no file was staged
+ * for, and a removed one, have none. It says nothing of which group that is, nor whether its sender may take it
+ * back: an undo is still decided by `UndoGroup`.
+ *
+ * **Example** (A group is in force once one is counted)
+ *
+ * ```ts
+ * import * as ImportState from "./Import.state.ts"
+ *
+ * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
+ *
+ * ImportState.hasGroupInForce(open) // => false
+ * ImportState.hasGroupInForce(ImportState.Open.make({ ...open, changes: 1, lastGroup: 1, topGroup: 1 })) // => true
+ * ```
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const hasGroupInForce = (s: State): boolean =>
+  !State.guards.Unstaged(s) && !State.guards.Removed(s) && s.topGroup !== 0
+
+/**
+ * Whether the items of the import's last take-back are still being walked: the take-back is recorded, and what its walk
+ * did to the items is not yet.
+ *
+ * **Details**
+ *
+ * `tookBackAt` is the change of the last take-back and `walkedAt` the change of the last one whose walk is recorded,
+ * each 0 for none, so the two differ only while a walk is under way. `ImportStatus` gives it to a screen as one of its
+ * `computed` readers, so the Result step can say the import is being taken back until the walk's numbers are stored.
+ *
+ * **Example** (A take-back's items are being walked until its walk is recorded)
+ *
+ * ```ts
+ * import * as ImportState from "./Import.state.ts"
+ *
+ * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
+ *
+ * ImportState.itemsBeingTakenBack(open) // => false
+ * ImportState.itemsBeingTakenBack(ImportState.Open.make({ ...open, changes: 2, tookBackAt: 2 })) // => true
+ * ImportState.itemsBeingTakenBack(ImportState.Open.make({ ...open, changes: 2, tookBackAt: 2, walkedAt: 2 })) // => false
+ * ```
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const itemsBeingTakenBack = (s: State): boolean =>
+  !State.guards.Unstaged(s) && !State.guards.Removed(s) && s.tookBackAt !== s.walkedAt
+
+/**
+ * A confirmed import's four outcomes add up to the rows in its file, as its command stated them: created, updated,
+ * already as the file says, and not imported.
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const OutcomesAddUpToTheRows = (s: State): boolean =>
+  !State.guards.Imported(s) || s.created + s.updated + s.already + s.notImported === s.rows
+
+/**
+ * A staged import never has more items in force than its file has rows.
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const NoMoreInForceThanRows = (s: State): boolean =>
+  State.guards.Unstaged(s) || State.guards.Removed(s) || s.inForce <= s.rows
+
+/**
+ * What says "taken back" has no confirm standing.
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const NothingStandsThatWasTakenBack = (s: State): boolean => !State.guards.TakenBack(s) || s.standing === 0
+
+/**
+ * What a taken-back import has in force is what its take-back kept.
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const WhatIsInForceThenIsWhatWasKept = (s: State): boolean => !State.guards.TakenBack(s) || s.inForce === s.kept

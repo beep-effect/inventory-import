@@ -1,0 +1,336 @@
+/**
+ * What the Review step opens on: one import's review as `DraftRows` stored it, asked once with the import's place and
+ * followed from there. Every row that holds a decision, as it reads through the groups in force over it, with the
+ * change and the member of the act that last shaped it; the parts the import's matches took back; the columns at each
+ * matching and the choices a person made, read back from them; what its review is compared against (the stored items
+ * under the file's keys, the rows an earlier confirm created, the stored suggestions); what `review` makes of all of
+ * it (the mapping, the columns no field reads, the progress); and the place, the last change all of it includes. It
+ * is one answer, not paged:
+ * the screen reads the rows once, with their place (whether a file of 50,000 decided rows fits one answer is measured
+ * on a stage, and the fallback is a paged query with the place on its first page).
+ *
+ * The handler runs the one `review`, over the staged table `DraftStore.compared` gives, the rows' decisions carried as
+ * every review carries them (`carryDecisions`) and the choices `choicesAt` reads from the columns, so "N rows need a
+ * decision" is the number every other screen works out from the same rows. It never judges a row of its own. The
+ * table's rows are not in the answer: `GET /imports/:id/table` stays HTTP (decision 31). A query has no total, so the
+ * count is `review`'s.
+ *
+ * Who may read it: every member of the import's organization, whatever their role, while the organization's record
+ * still holds them (decision 22), as `ImportStatus` lets them. A query's handler does its own check: it reads the
+ * import's organization from the import itself, never from the input. Anybody else is answered `ImportNotFound`, the
+ * same for another organization's import, for one never staged and for a member removed since their session was read
+ * (Benjamin, 2026-11-27). The one thing not to break: a caller passes a command's receipt as `atLeast` and the read
+ * waits for `DraftRows` to have handled it; a decision's receipt names its first stream only as `stream`, so a reader
+ * of a group act's rows passes each of `receipt.commits`, the group's with the import's.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
+
+import { CurrentActor } from "../Actor/Actor.context.ts"
+import { Session } from "../Actor/Session.middleware.ts"
+import { Import } from "../Import/Import.aggregate.ts"
+import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
+import { mayRead, notThere, organizationOf } from "../Import/ImportReader.rules.ts"
+import { ImportStatus } from "../Import/ImportStatus.view.ts"
+import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
+import { ColumnsAt } from "../Import/values/ColumnsAt.value.ts"
+import { TakenBack } from "../Import/values/TakenBack.value.ts"
+import { Part } from "../Review/values/Part.value.ts"
+import { $I } from "../internal/identity.ts"
+import { Change } from "../values/Change.value.ts"
+import { ImportKey } from "../values/ImportKey.id.ts"
+import { Step } from "../values/Step.value.ts"
+import { needsAtStartOf, reviewDraft } from "./DraftReview.rules.ts"
+import { DraftRows, reviewFoldAt } from "./DraftRows.projection.ts"
+import { DraftStore } from "./DraftStore.port.ts"
+import { DecisionRow } from "./values/DecisionRow.value.ts"
+import { DraftPlace } from "./values/DraftPlace.value.ts"
+
+/**
+ * How far an import's review is: the rows that needed the person when the file was staged, and now, by outcome.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class ReviewProgress extends S.Opaque<ReviewProgress, { readonly brand: unique symbol }>()(
+  S.Struct({
+    needsAtStart: S.Natural.pipe(
+      S.annotateKey({ description: "Rows that needed the person when the file was staged" })
+    ),
+    needs: S.Natural.pipe(
+      S.annotateKey({ description: "Rows that still need the person: decision and cannot together" })
+    ),
+    decision: S.Natural.pipe(
+      S.annotateKey({ description: "Rows that wait for a proposal or a choice: Needs a decision" })
+    ),
+    cannot: S.Natural.pipe(S.annotateKey({ description: "Rows that wait for a typed value: Cannot import" })),
+    ready: S.Natural.pipe(S.annotateKey({ description: "Rows a confirm would write now" })),
+    fixedRows: S.Natural.pipe(
+      S.annotateKey({ description: "Rows with a value a form-only rule changed, still in force" })
+    ),
+    fixedCells: S.Natural.pipe(S.annotateKey({ description: "Values a form-only rule changed, still in force" })),
+    rows: S.Natural.pipe(S.annotateKey({ description: "Record rows in the file: every row but blank and total rows" }))
+  }).pipe($I.annotate("ReviewProgress", { description: "How far the review is: rows that needed the person at first, and now" }))
+) {}
+/**
+ * The encoded side of `ReviewProgress`: the same fields.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace ReviewProgress {
+  export interface Encoded {
+    readonly needsAtStart: number
+    readonly needs: number
+    readonly decision: number
+    readonly cannot: number
+    readonly ready: number
+    readonly fixedRows: number
+    readonly fixedCells: number
+    readonly rows: number
+  }
+}
+
+/**
+ * **Details**
+ *
+ * One import's review as it is stored, up to its place: every row that holds a decision, the parts its matches took
+ * back, the columns at each matching and the choices read from them, what its review is compared against, what
+ * `review` makes of it, and the place.
+ *
+ * **Gotchas**
+ *
+ * `place`, `columnsAt` and `progress` carry no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct. An
+ * act on a group is two events that may arrive in either order, and the rows a group names are written when its rows
+ * arrive, so `decisions` may hold a group act's rows past `place` while the import's count of it is on its way.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly brand: unique symbol }>()(
+  S.Struct({
+    place: DraftPlace,
+    decisions: S.Array(DecisionRow).pipe(
+      S.annotateKey({ description: "Every row that holds a decision, as it reads through the groups in force" })
+    ),
+    own: S.Record(
+      S.String,
+      S.Struct({
+        change: Change,
+        madeOn: S.Natural.annotateKey({ description: "The matching on which the decision was made" }),
+        by: S.String.annotateKey({ description: "The member who made the decision" }),
+        decision: RowDecision
+      })
+    ).annotateKey({ description: "Each row's own decision before any group is laid over it, by row id" }),
+    namesByChange: S.Record(S.String, S.String).annotateKey({
+      description: "Display names recorded with review acts and column matches, by change"
+    }),
+    undone: S.Record(S.String, Change).annotateKey({
+      description: "The change most recently undone on each row, even when it now holds no decision"
+    }),
+    lastGroup: Change.pipe(S.annotateKey({ description: "The latest group decision or undo at this place" })),
+    opening: S.Natural.annotateKey({ description: "The number of confirms counted by this place" }),
+    groups: S.Array(
+      S.Struct({
+        step: Step,
+        change: Change,
+        madeOn: S.Natural.annotateKey({ description: "The matching on which the group was made" }),
+        by: S.String.annotateKey({ description: "The member who made the group" }),
+        parts: S.Array(Part).annotateKey({ description: "The rows split by the exact patch each got" })
+      })
+    ).annotateKey({ description: "The groups in force at the read's place, oldest first" }),
+    takenBack: S.Array(TakenBack).pipe(
+      S.annotateKey({ description: "The parts the import's matches took back, oldest match first" })
+    ),
+    columnsAt: ColumnsAt,
+    fileName: S.String.pipe(S.annotateKey({ description: "The file's name as it was chosen" })),
+    choices: S.Array(MappingChoice).pipe(
+      S.annotateKey({
+        description: "The columns a person chose, read from the columns at each matching; `at` is a matching"
+      })
+    ),
+    mapping: S.Array(ColumnMatch).pipe(S.annotateKey({ description: "Which file column fills each field, and how" })),
+    unusedColumns: S.Array(UnusedColumn).pipe(
+      S.annotateKey({ description: "File columns no field reads, each with how many rows hold a value in it" })
+    ),
+    progress: ReviewProgress,
+    storedItems: S.Array(ItemFields).pipe(
+      S.annotateKey({
+        description: "The organization's stored items under the file's keys, which the rows compare with"
+      })
+    ),
+    createdIds: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The rows an earlier confirm of this import created, by row id: already there" })
+    ),
+    suggestions: S.Array(Suggestion).pipe(
+      S.annotateKey({ description: "The import's stored suggestions, each a proposal that waits on its row" })
+    )
+  }).pipe($I.annotate("ImportReviewRead", { description: "One import's review as it is stored, up to its place" }))
+) {}
+/**
+ * The encoded side of `ImportReviewRead`: the same fields, each encoded.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace ImportReviewRead {
+  export interface Encoded {
+    readonly place: DraftPlace.Encoded
+    readonly decisions: ReadonlyArray<DecisionRow.Encoded>
+    readonly own: Readonly<
+      Record<
+        string,
+        {
+          readonly change: Change.Encoded
+          readonly madeOn: number
+          readonly by: string
+          readonly decision: RowDecision.Encoded
+        }
+      >
+    >
+    readonly namesByChange: Readonly<Record<string, string>>
+    readonly undone: Readonly<Record<string, Change.Encoded>>
+    readonly lastGroup: Change.Encoded
+    readonly opening: number
+    readonly groups: ReadonlyArray<{
+      readonly step: Step.Encoded
+      readonly change: Change.Encoded
+      readonly madeOn: number
+      readonly by: string
+      readonly parts: ReadonlyArray<Part.Encoded>
+    }>
+    readonly takenBack: ReadonlyArray<TakenBack.Encoded>
+    readonly columnsAt: ColumnsAt.Encoded
+    readonly fileName: string
+    readonly choices: ReadonlyArray<MappingChoice.Encoded>
+    readonly mapping: ReadonlyArray<ColumnMatch.Encoded>
+    readonly unusedColumns: ReadonlyArray<UnusedColumn.Encoded>
+    readonly progress: ReviewProgress.Encoded
+    readonly storedItems: ReadonlyArray<ItemFields.Encoded>
+    readonly createdIds: ReadonlyArray<string>
+    readonly suggestions: ReadonlyArray<Suggestion.Encoded>
+  }
+}
+
+/**
+ * One import's review as a member's screen opens on it.
+ *
+ * **Details**
+ *
+ * Asked with a command's receipt as `atLeast`, it waits until `DraftRows` has handled that command's events, and fails
+ * `ConsistencyTimeout` after 10 seconds when it has not, with the command still committed.
+ *
+ * **Gotchas**
+ *
+ * `NotPermitted` is declared and never answered today: every role may read an import. It is here so that a role rule
+ * on this read, if Benjamin makes one, changes no client's contract.
+ *
+ * @category queries
+ * @since 0.0.0
+ */
+export class ImportReview extends Domain.Query(
+  "ImportReview",
+  {
+    input: { importId: ImportKey },
+    success: ImportReviewRead,
+    waitsFor: [DraftRows],
+    middleware: [Session],
+    rejects: [ImportNotFound, NotPermitted, StorageUnavailable]
+  },
+  $I.named("ImportReview", {
+    description:
+      "One import's review as it is stored: each row's decision with whose act shaped it, what its matches took back, its columns and choices, the review's mapping and progress, and the last change it includes, with its own row decisions and the groups in force"
+  })
+) {}
+
+/**
+ * The handler of `ImportReview`: it checks the caller against the import, then reads what `DraftRows` wrote. The
+ * import's organization comes from the import's own state, read as of its latest commit, and the member record through
+ * the kernel's `SessionLookup`, both resolved when the Layer is built.
+ *
+ * @category layers
+ * @since 0.0.0
+ */
+export const ImportReviewLive = ImportReview.toLayer(
+  Effect.gen(function* () {
+    const store = yield* DraftStore
+    const sessions = yield* SessionLookup
+    const imports = yield* Import
+    const status = yield* ImportStatus
+    return Effect.fn("ImportReview.read")(function* ({
+      importId
+    }): Effect.fn.Return<ImportReviewRead, ImportNotFound | StorageUnavailable, CurrentActor> {
+      const actor = yield* CurrentActor
+      const life = yield* imports.get(Import.ref(importId))
+      if (!(yield* mayRead({ organization: organizationOf(life), actor, sessions }))) return yield* notThere
+      const written = yield* store.read(importId)
+      const facts = yield* store.facts(importId)
+      // Before DraftRows writes the draft, read the upload named by the committed event.
+      const staged = yield* O.match(written.start, {
+        onSome: () => Effect.succeedNone,
+        onNone: Effect.fnUntraced(function* (): Effect.fn.Return<
+          O.Option<ImportStaged.Event>,
+          ImportNotFound | StorageUnavailable
+        > {
+          const page = yield* status.list(Import.ref(importId), { take: 1 })
+          const first = A.head(page.entries)
+          if (O.isNone(first) || !S.is(ImportStaged.Event)(first.value.event)) return yield* notThere
+          return O.some(first.value.event)
+        })
+      })
+      const compared = yield* store.compared({ importId, staging: staged })
+      // `staged` is read exactly when nothing is written of the start, so the start or the staging names the file.
+      const named = O.orElse(
+        O.map(written.start, (start) => start.fileName),
+        () => O.map(staged, (event) => event.fileName)
+      )
+      if (O.isNone(named)) return yield* notThere
+      const fileName = named.value
+      const neededAtStart = O.match(written.start, {
+        onSome: (start) => start.needsAtStart,
+        onNone: () => needsAtStartOf(compared.table)
+      })
+      const { current, columnsAt, choices } = reviewDraft({ written, facts, compared })
+      return ImportReviewRead.make({
+        place: written.place,
+        decisions: written.decisions,
+        ...reviewFoldAt(facts, written.place.change),
+        takenBack: written.takenBack,
+        columnsAt,
+        fileName,
+        choices,
+        mapping: current.mapping,
+        unusedColumns: current.unusedColumns,
+        progress: ReviewProgress.make({
+          needsAtStart: neededAtStart,
+          needs: current.counts.needs,
+          decision: current.counts.decision,
+          cannot: current.counts.cannot,
+          ready: current.counts.ready,
+          fixedRows: current.fixed.rows,
+          fixedCells: current.fixed.cells,
+          rows: current.counts.rows
+        }),
+        storedItems: compared.storedItems,
+        createdIds: compared.createdIds,
+        suggestions: compared.suggestions
+      })
+    })
+  })
+)

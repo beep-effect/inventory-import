@@ -1,0 +1,45 @@
+/**
+ * What one import's confirms wrote that is still theirs to take back: the items they created that are still stored,
+ * and the copies their replaces put aside that no take-back has put back. The saga that walks a take-back's items
+ * (`TakeBackItems`) reads it first. The one thing not to break: it is read from what `ItemRows` stored of the items'
+ * own events, so an item a confirm planned and did not write (already there, changed since) is not in it.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { $I } from "../../internal/identity.ts"
+import { ItemRow } from "./ItemRow.value.ts"
+import { ReplacedCopy } from "./ReplacedCopy.value.ts"
+
+/**
+ * **Details**
+ *
+ * `created` holds the row of every stored item one of the import's confirms created, whoever changed it since.
+ * `replaced` holds every copy one of the import's replaces put aside and no take-back put back, in the order the
+ * replaces were written.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class HeldByImport extends S.Opaque<HeldByImport, { readonly brand: unique symbol }>()(
+  S.Struct({
+    created: S.Array(ItemRow).annotateKey({ description: "The stored items the import's confirms created" }),
+    replaced: S.Array(ReplacedCopy).annotateKey({
+      description: "The copies the import's replaces put aside and no take-back put back, oldest first"
+    })
+  }).pipe($I.annotate("HeldByImport", { description: "What one import's confirms wrote that a take-back can still reach" }))
+) {}
+/**
+ * The encoded side of `HeldByImport`.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace HeldByImport {
+  export interface Encoded {
+    readonly created: ReadonlyArray<ItemRow.Encoded>
+    readonly replaced: ReadonlyArray<ReplacedCopy.Encoded>
+  }
+}

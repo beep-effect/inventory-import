@@ -1,0 +1,83 @@
+/**
+ * How an item's money and counts read on screen, from their digits and never through a float: the Items table, the
+ * editor, the review's columns and the review's sentences that compare Items with the file all say a cost, a count
+ * and a total the same way. Text that is not what the field expects comes back as it is, so the person sees what is
+ * wrong with it. Moved here from catalog-web so the review's sentences can say values as Items shows them.
+ *
+ * @packageDocumentation
+ */
+
+import { pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+/** Regex captures of a decimal cell: the whole text, required whole digits and optional fractional digits. */
+const AmountParts = S.Tuple([
+  S.String.annotateKey({ description: "The whole matched amount" }),
+  S.String.annotateKey({ description: "Whole digits, guaranteed by the reader's expression" }),
+  S.OptionFromUndefinedOr(S.String).annotateKey({
+    description: "Fractional digits when the amount contains a decimal point"
+  })
+]).annotate({ description: "A money cell's regex captures; no decimal point means no fractional digits" })
+const amountParts = S.decodeUnknownOption(AmountParts)
+
+/**
+ * A unit cost as money, from its digits and never through a float: at least two decimals, at most the four an item
+ * may have. Text that is not a plain amount stays as it is.
+ *
+ * @example costText("4.5") // "$4.50"
+ * @example costText("1234.0125") // "$1,234.0125"
+ * @example costText("TBD") // "TBD"
+ */
+export const costText = (text: string): string => {
+  const parts = amountParts(/^(\d+)(?:\.(\d{1,4}))?$/.exec(Str.trim(text)))
+  return O.match(parts, {
+    onNone: () => text,
+    onSome: ([, whole, fractional]) => {
+      const dollars = pipe(whole, Str.replace(/^0+(?=\d)/, ""), Str.replace(/\B(?=(\d{3})+$)/g, ","))
+      return O.match(fractional, {
+        onNone: () => `$${dollars}.00`,
+        onSome: (digits) => `$${dollars}.${Str.padEnd(2, "0")(Str.replace(/0+$/, "")(digits))}`
+      })
+    }
+  })
+}
+
+/**
+ * A whole-number count with thousands separators, as the Items table shows a quantity. Text that is not a plain whole
+ * number stays as it is, so the person sees what is wrong with it.
+ *
+ * @example countText("3911") // "3,911"
+ * @example countText("12.5") // "12.5"
+ */
+export const countText = (text: string): string => {
+  const trimmed = Str.trim(text)
+  return /^\d+$/.test(trimmed)
+    ? pipe(trimmed, Str.replace(/^0+(?=\d)/, ""), Str.replace(/\B(?=(\d{3})+$)/g, ","))
+    : text
+}
+
+/**
+ * A sum of money to the cent, rounded half up from its digits and never through a float: a stock value, which is a
+ * total and not a price. Text that is not a plain amount stays as it is.
+ *
+ * @example totalText("40259038.2675") // "$40,259,038.27"
+ */
+export const totalText = (text: string): string => {
+  const parts = amountParts(/^(\d+)(?:\.(\d+))?$/.exec(Str.trim(text)))
+  return O.match(parts, {
+    onNone: () => text,
+    onSome: ([, whole, fractional]) => {
+      const cents = O.match(fractional, {
+        onNone: () => BigInt(whole) * 100n,
+        onSome: (fractional) => {
+          const decimals = Str.padEnd(3, "0")(fractional)
+          return BigInt(`${whole}${Str.slice(0, 2)(decimals)}`) + (Number(decimals[2]) >= 5 ? 1n : 0n)
+        }
+      })
+      const digits = Str.padStart(3, "0")(cents.toString())
+      return `$${Str.replace(/\B(?=(\d{3})+$)/g, ",")(Str.slice(0, -2)(digits))}.${Str.slice(-2)(digits)}`
+    }
+  })
+}

@@ -1,0 +1,195 @@
+/**
+ * The rejections more than one command of the review returns, `whose`, a record of fields that one of them and
+ * two of `DecideRow`'s own rejections spread, and how a decide of the review opens (`openReview`, `openRowReview`).
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
+import type { Actor, CurrentActor } from "../Actor/Actor.context.ts"
+import type { Import } from "../Import/Import.aggregate.ts"
+import type { MatchedSince, OpenImportRefusal } from "../Import/Import.rejection.ts"
+import { ConfirmedSince, ImportNotFound, NoImportThere, openImport } from "../Import/Import.rejection.ts"
+import type * as ImportState from "../Import/Import.state.ts"
+import type { Row } from "../Row/Row.aggregate.ts"
+import * as RowState from "../Row/Row.state.ts"
+import { $I } from "../internal/identity.ts"
+import { Change } from "../values/Change.value.ts"
+import type { ImportKey } from "../values/ImportKey.id.ts"
+
+/** Refuse a row already owned by a different import or organization. */
+export const requireRowOfImport = Effect.fn("Review.requireRowOfImport")(function* ({
+  row,
+  importId,
+  organizationId
+}: {
+  readonly row: RowState.State
+  readonly importId: ImportKey
+  readonly organizationId: string
+}): Effect.fn.Return<void, ImportNotFound> {
+  if (!RowState.guards.Untouched(row) && (row.importId !== importId || row.organizationId !== organizationId)) {
+    return yield* ImportNotFound.make({ reason: NoImportThere })
+  }
+})
+
+/**
+ * Whose a decision or an undo on a row is, and the change that recorded it: what a refusal that names one hands back.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export const whose = {
+  by: S.String.pipe(S.annotateKey({ description: "The member whose act it is" })),
+  change: Change.pipe(S.annotateKey({ description: "The change that recorded it" }))
+}
+
+/**
+ * **Details**
+ *
+ * It hands back no number: the screen learns the last group act only by receiving it, so nothing it is told here lets
+ * the same act pass.
+ *
+ * @category rejections
+ * @since 0.0.0
+ */
+export class GroupedSince extends Domain.Rejection(
+  "GroupedSince",
+  {},
+  $I.named("GroupedSince", { description: "An act on a group of rows landed that the sender's screen had not received" })
+) {}
+
+/**
+ * **Details**
+ *
+ * The later act is in force over what is being taken back. `last` is the import's last group in force, the one to
+ * take back first: groups are taken back last first. For a group's undo it is the group over this one. For a row's
+ * undo, whose sender says a group covers the row since its decision, it is that group or one made after it: the model
+ * keeps no reading of a group's rows, so it cannot say which. In both, the later act was drawn on a screen that had
+ * this one.
+ *
+ * @category rejections
+ * @since 0.0.0
+ */
+export class GroupedAfter extends Domain.Rejection(
+  "GroupedAfter",
+  { last: Change },
+  $I.named("GroupedAfter", { description: "A later act on a group is still in force: the number of the import's last group in force" })
+) {}
+
+/**
+ * **Details**
+ *
+ * `by` is who took the undo and `change` is the change it took back. A press drawn before the undo may name exactly
+ * what the row holds again, so the number of the row's decision does not tell it from a press made after: the last
+ * undo the screen has received does.
+ *
+ * @category rejections
+ * @since 0.0.0
+ */
+export class UndoneSince extends Domain.Rejection("UndoneSince", whose, $I.named("UndoneSince", {
+  description: "An undo landed on the row that the sender's screen had not received: whose, and of which change"
+})) {}
+
+/**
+ * **Details**
+ *
+ * `UndoGroup` returns it too: the group is not decided, is not the sender's, was not recorded by the change named, or
+ * was taken back already.
+ *
+ * @category rejections
+ * @since 0.0.0
+ */
+export class NotYourStep extends Domain.Rejection(
+  "NotYourStep",
+  {},
+  $I.named("NotYourStep", { description: "The row does not hold that change as the sender's own decision" })
+) {}
+
+/**
+ * **Details**
+ *
+ * A confirm that stands was made after the decision: the row is decided again, the item edited, or the import taken
+ * back. What a standing confirm wrote is taken back with the import, not by an undo.
+ *
+ * @category rejections
+ * @since 0.0.0
+ */
+export class DecidedBeforeTheConfirm extends Domain.Rejection(
+  "DecidedBeforeTheConfirm",
+  {},
+  $I.named("DecidedBeforeTheConfirm", { description: "The decision was made before a confirm that stands, so it is not undone here" })
+) {}
+
+/** An open import is required, and its confirmation count must match what the reviewer saw. */
+export type ReviewRefusal = OpenImportRefusal | ConfirmedSince
+
+/** A row action also checks the group, the matching and the last undo the reviewer saw. */
+export type RowReviewRefusal = ReviewRefusal | GroupedSince | MatchedSince | UndoneSince
+
+/** What a decide of the review opens with: the sender, and the import they act on, open, with its `record`. */
+type Opened = {
+  readonly actor: Actor
+  readonly life: {
+    readonly state: ImportState.Open
+    readonly record: Domain.Decision.Read<typeof Import>["record"]
+  }
+}
+
+/** Open a decide of the review: read the sender and require the import open for them, as `openImport` does. */
+export const openReview = Effect.fn("Review.openReview")(function* (
+  read: Domain.Decision.Read<typeof Import>
+): Effect.fn.Return<Opened, OpenImportRefusal, CurrentActor> {
+  const { actor, state } = yield* openImport(read.state)
+  return { actor, life: { state, record: read.record } }
+})
+
+/** What a decide of the review on one row opens on: the import and the row it read, and the command's marks. */
+type RowOpening = {
+  readonly read: Domain.Decision.Read<typeof Import>
+  readonly row: Domain.Decision.Read<typeof Row>
+  readonly cmd: { readonly importId: ImportKey; readonly opening: number; readonly sawGroup: number }
+}
+
+/** Whether the row holds this very act already, from the sender `by`. */
+type SentAgain = (by: string) => boolean
+
+/** What `openRowReview` refuses. */
+type RowOpeningRefusal = OpenImportRefusal | ConfirmedSince | GroupedSince
+
+/**
+ * Open a decide of the review on one row: `openReview`, then refuse a row of another import or organization, an act of
+ * another opening (`ConfirmedSince`) and one sent before the last act on a group (`GroupedSince`).
+ *
+ * `sentAgain` says whether the row holds this very act already, from the sender `by`. It is asked only inside each of
+ * the two refusals, where a copy is answered as the first time, with nothing new: `O.none()`. Asked once before them,
+ * its comparisons would multiply every way through the decide for the prover.
+ */
+export const openRowReview: {
+  (sentAgain: SentAgain): (self: RowOpening) => Effect.Effect<O.Option<Opened>, RowOpeningRefusal, CurrentActor>
+  (self: RowOpening, sentAgain: SentAgain): Effect.Effect<O.Option<Opened>, RowOpeningRefusal, CurrentActor>
+} = dual(
+  2,
+  Effect.fn("Review.openRowReview")(function* (
+    { read, row, cmd }: RowOpening,
+    sentAgain: SentAgain
+  ): Effect.fn.Return<O.Option<Opened>, RowOpeningRefusal, CurrentActor> {
+    const opened = yield* openReview(read)
+    const { actor, life } = opened
+    yield* requireRowOfImport({ row: row.state, importId: cmd.importId, organizationId: life.state.organizationId })
+    if (cmd.opening !== life.state.confirms) {
+      if (sentAgain(actor.memberId)) return O.none()
+      return yield* ConfirmedSince.make({})
+    }
+    if (cmd.sawGroup !== life.state.lastGroup) {
+      if (sentAgain(actor.memberId)) return O.none()
+      return yield* GroupedSince.make({})
+    }
+    return O.some(opened)
+  })
+)

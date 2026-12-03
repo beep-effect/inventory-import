@@ -1,0 +1,21 @@
+/**
+ * A group's `rows` text: the rows that got each of its patches, as the JSON the group holds. The one thing not to
+ * break: the lists are in the order of `GroupPatches`, one list for each patch.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { $I } from "../../internal/identity.ts"
+
+/** A group's `rows` text: the rows that got each patch, in the order of `GroupPatches`, as JSON. */
+export const GroupRows = S.String.pipe(S.Array, S.Array, S.fromJsonString, $I.annotate("GroupRows", {
+  description: "The rows that got each of a group's patches, as the text the group holds"
+}))
+/** The decoded value of `GroupRows`. */
+export type GroupRows = typeof GroupRows.Type
+/** `GroupRows` on the wire. */
+export declare namespace GroupRows {
+  export type Encoded = string
+}
