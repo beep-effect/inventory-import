@@ -52,6 +52,7 @@ import { AppShell } from "@/components/app/AppShell.component"
 import { JobsReview } from "./gallery/JobsReview.screen.tsx"
 
 /** The gallery's cases, one at a time in the region. */
+// literal-case: the state query parameter in bookmarked gallery URLs.
 const GalleryState = LiteralKit([
   "default",
   "stored",

@@ -167,7 +167,7 @@ describe("a stored suggestion", () => {
       const takenItemOption = taken.item
       assertTrue(O.isSome(takenItemOption), "expected takenItem to be present")
       const takenItem = takenItemOption.value
-      expect([taken.status, takenItem.name]).toEqual(["ready", "Nylon Coil"])
+      expect([taken.status, takenItem.name]).toEqual(["Ready", "Nylon Coil"])
       expect(taken.changes).toMatchObject([
         { how: "AcceptedProposal", field: "name", to: "Nylon Coil", source: "Model" }
       ])

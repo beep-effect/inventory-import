@@ -100,8 +100,8 @@ const CountingSessions = Layer.sync(SessionLookup, () => {
 const App = TestFetch.layer(ModelRoute.pipe(Layer.provide(Layer.merge(RecordingModels, CountingSessions))))
 
 /** A request as a page of `from` sends it: `Sec-Fetch-Site` and `Origin` as a browser sets them. */
-const from = (site: "own" | "other") =>
-  site === "own"
+const from = (site: "Own" | "Other") =>
+  site === "Own"
     ? { "sec-fetch-site": "same-origin", origin: testOrigin }
     : { "sec-fetch-site": "cross-site", origin: "https://elsewhere.example" }
 
@@ -115,6 +115,7 @@ interface RouteAnswer {
 }
 
 interface RouteRequest {
+  // literal-case: HTTP method names.
   readonly method: "GET" | "POST"
   readonly headers: Record<string, string>
 }
@@ -145,10 +146,10 @@ layer(App)("the route a page reaches the models by", (it) => {
   it.effect(
     "refuses a call and a live read from another site, before any session is read, and forwards neither",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
-      const call = yield* sent("/api/model/usage/member", { method: "POST", headers: from("other") })
+      const call = yield* sent("/api/model/usage/member", { method: "POST", headers: from("Other") })
       const read = yield* sent("/api/model/usage/member/mem_dana", {
         method: "GET",
-        headers: { ...from("other"), ...upgrade }
+        headers: { ...from("Other"), ...upgrade }
       })
       // A browser too old to send Sec-Fetch-Site: its Origin decides.
       const oldBrowser = yield* sent("/api/model/usage/member/mem_dana", {
@@ -173,10 +174,10 @@ layer(App)("the route a page reaches the models by", (it) => {
   it.effect(
     "forwards the app's own call and live read to the member Api, and nowhere else",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
-      const call = yield* sent("/api/model/usage/member", { method: "POST", headers: from("own") })
+      const call = yield* sent("/api/model/usage/member", { method: "POST", headers: from("Own") })
       const read = yield* sent("/api/model/usage/member/mem_dana", {
         method: "GET",
-        headers: { ...from("own"), ...upgrade }
+        headers: { ...from("Own"), ...upgrade }
       })
       expect([call.status, call.forwarded, call.lookups]).toEqual([
         204,
@@ -189,8 +190,8 @@ layer(App)("the route a page reaches the models by", (it) => {
         1
       ])
       // The server Api has no address here, and a plain GET is no call.
-      const server = yield* sent("/api/model/usage/server", { method: "POST", headers: from("own") })
-      const plainGet = yield* sent("/api/model/usage/member", { method: "GET", headers: from("own") })
+      const server = yield* sent("/api/model/usage/server", { method: "POST", headers: from("Own") })
+      const plainGet = yield* sent("/api/model/usage/member", { method: "GET", headers: from("Own") })
       expect([server.status, server.forwarded]).toEqual([404, []])
       expect([plainGet.status, plainGet.forwarded]).toEqual([405, []])
     })
@@ -199,10 +200,10 @@ layer(App)("the route a page reaches the models by", (it) => {
   it.effect(
     "forwards the app's own call and live read to the catalog's member Api, refuses another site's, and never its server",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
-      const call = yield* sent("/api/model/catalog/member", { method: "POST", headers: from("own") })
+      const call = yield* sent("/api/model/catalog/member", { method: "POST", headers: from("Own") })
       const read = yield* sent("/api/model/catalog/member/mem_dana", {
         method: "GET",
-        headers: { ...from("own"), ...upgrade }
+        headers: { ...from("Own"), ...upgrade }
       })
       expect([call.status, call.forwarded, call.lookups]).toEqual([
         204,
@@ -214,10 +215,10 @@ layer(App)("the route a page reaches the models by", (it) => {
         [{ model: "catalog", path: "/api/model/catalog/member/mem_dana", pageMember: O.none() }],
         1
       ])
-      const elsewhere = yield* sent("/api/model/catalog/member", { method: "POST", headers: from("other") })
+      const elsewhere = yield* sent("/api/model/catalog/member", { method: "POST", headers: from("Other") })
       expect([elsewhere.status, elsewhere.forwarded, elsewhere.lookups]).toEqual([403, [], 0])
       // `StageImport`, `ConfirmImport` and the other server commands have no address a page reaches.
-      const server = yield* sent("/api/model/catalog/server", { method: "POST", headers: from("own") })
+      const server = yield* sent("/api/model/catalog/server", { method: "POST", headers: from("Own") })
       expect([server.status, server.forwarded]).toEqual([404, []])
     })
   )
@@ -225,21 +226,21 @@ layer(App)("the route a page reaches the models by", (it) => {
   it.effect(
     "answers a model it does not host, and usage's address before host-14, as not found, and forwards neither",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
-      const unknownCall = yield* sent("/api/model/nobody/member", { method: "POST", headers: from("own") })
+      const unknownCall = yield* sent("/api/model/nobody/member", { method: "POST", headers: from("Own") })
       const unknownRead = yield* sent("/api/model/nobody/member/mem_dana", {
         method: "GET",
-        headers: { ...from("own"), ...upgrade }
+        headers: { ...from("Own"), ...upgrade }
       })
-      const oldCall = yield* sent("/api/model/member", { method: "POST", headers: from("own") })
+      const oldCall = yield* sent("/api/model/member", { method: "POST", headers: from("Own") })
       const oldRead = yield* sent("/api/model/member/mem_dana", {
         method: "GET",
-        headers: { ...from("own"), ...upgrade }
+        headers: { ...from("Own"), ...upgrade }
       })
       for (const notFound of [unknownCall, unknownRead, oldCall, oldRead]) {
         expect([notFound.status, notFound.forwarded, notFound.lookups]).toEqual([404, [], 0])
       }
       // Judged before the name is read: another site is refused, and not told which models there are.
-      const crossSite = yield* sent("/api/model/nobody/member", { method: "POST", headers: from("other") })
+      const crossSite = yield* sent("/api/model/nobody/member", { method: "POST", headers: from("Other") })
       expect([crossSite.status, crossSite.forwarded]).toEqual([403, []])
     })
   )
@@ -249,7 +250,7 @@ layer(App)("the route a page reaches the models by", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const elsewhere = yield* sent("/api/model/usage/member/mem_marcus", {
         method: "GET",
-        headers: { ...from("own"), ...upgrade }
+        headers: { ...from("Own"), ...upgrade }
       })
       expect([elsewhere.status, elsewhere.forwarded]).toEqual([
         204,
@@ -257,7 +258,7 @@ layer(App)("the route a page reaches the models by", (it) => {
       ])
       const nobody = yield* sent("/api/model/usage/member", {
         method: "GET",
-        headers: { ...from("own"), ...upgrade }
+        headers: { ...from("Own"), ...upgrade }
       })
       expect([nobody.status, nobody.forwarded]).toEqual([404, []])
     })
@@ -269,7 +270,7 @@ layer(App)("the route a page reaches the models by", (it) => {
       MutableRef.set(someoneSignedIn, false)
       const read = yield* sent("/api/model/usage/member/mem_dana", {
         method: "GET",
-        headers: { ...from("own"), ...upgrade }
+        headers: { ...from("Own"), ...upgrade }
       }).pipe(Effect.ensuring(Effect.sync(() => MutableRef.set(someoneSignedIn, true))))
       expect([read.status, read.forwarded, read.lookups]).toEqual([
         204,
@@ -284,7 +285,7 @@ layer(App)("the route a page reaches the models by", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const read = yield* sent("/api/model/usage/member/not.a.member", {
         method: "GET",
-        headers: { ...from("own"), ...upgrade }
+        headers: { ...from("Own"), ...upgrade }
       })
       expect([read.status, read.forwarded, read.lookups]).toEqual([404, [], 0])
     })

@@ -48,7 +48,7 @@ import { recorded } from "./support/model.ts"
 import { upload } from "./support/upload.ts"
 
 /** How the next `RecordSuggestion` is answered instead of by the model: refused `NotOpen`, or not reached. */
-const Armed = LiteralKit(["refused", "unreached"]).annotate({
+const Armed = LiteralKit(["Refused", "Unreached"]).annotate({
   description: "How the next RecordSuggestion is answered instead of by the model"
 })
 type Armed = typeof Armed.Type
@@ -76,8 +76,8 @@ const ArmedModels = Layer.effect(
         return O.match(now, {
           onNone: () => client.RecordSuggestion(...args),
           onSome: Armed.match({
-            refused: () => Effect.fail(NotOpen.make({})),
-            unreached: () => Effect.fail(unreached)
+            Refused: () => Effect.fail(NotOpen.make({})),
+            Unreached: () => Effect.fail(unreached)
           })
         })
       }
@@ -109,6 +109,7 @@ type Failure =
 layer(testAppOn(ArmedModels))("a request for suggestions, recorded in the catalog's model", (it) => {
   it.effect(
     "records one SuggestionRecorded naming the person and the Suggestions agent, under the line's id, and once",
+    // literal-case: HttpApi group names.
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, TestApiNeeds<"activity" | "imports"> | Models> {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
@@ -137,13 +138,14 @@ layer(testAppOn(ArmedModels))("a request for suggestions, recorded in the catalo
 
   it.effect(
     "refused by the model, says what it says today, keeps the suggestions and their line, and logs the disagreement",
+    // literal-case: HttpApi group names.
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, TestApiNeeds<"activity" | "imports"> | Models> {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([messy], "refused.csv"))
       const staged = yield* upload({ client, table }).pipe(marcus)
       const mark = yield* logMark
-      yield* arm("refused")
+      yield* arm("Refused")
       const answered = yield* client.imports.suggest({ params: { id: staged.id } }).pipe(marcus)
       const logged = yield* loggedSince(mark)
       expect(answered.made).toHaveLength(2)
@@ -161,13 +163,14 @@ layer(testAppOn(ArmedModels))("a request for suggestions, recorded in the catalo
 
   it.effect(
     "with the model's Worker not reached, says what it says today, keeps the suggestions and logs the fault",
+    // literal-case: HttpApi group names.
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, TestApiNeeds<"activity" | "imports"> | Models> {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([messy], "unreached.csv"))
       const staged = yield* upload({ client, table }).pipe(marcus)
       const mark = yield* logMark
-      yield* arm("unreached")
+      yield* arm("Unreached")
       const answered = yield* client.imports.suggest({ params: { id: staged.id } }).pipe(marcus)
       const logged = yield* loggedSince(mark)
       expect(answered.made).toHaveLength(2)

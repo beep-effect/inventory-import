@@ -691,6 +691,7 @@ export const signInApp = (options: {
   )
 
 interface BrowserRequest {
+  // literal-case: HTTP method names.
   readonly method: "GET" | "POST" | "PUT" | "DELETE"
   readonly body: O.Option<unknown>
   readonly extra: Record<string, string>

@@ -42,6 +42,7 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
       | ImportView
       | Cause.NoSuchElementError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])

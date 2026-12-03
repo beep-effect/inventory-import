@@ -56,7 +56,7 @@ import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 /** Which call to a model's Worker fails next: the catalog's Confirm or Take back, or the usage model's count. */
-const Armed = LiteralKit(["confirm", "takeBack", "take"]).annotate({
+const Armed = LiteralKit(["Confirm", "TakeBack", "Take"]).annotate({
   description: "Which call to a model's Worker fails next"
 })
 type Armed = typeof Armed.Type
@@ -86,14 +86,14 @@ const FailingModels = Layer.effect(
     const catalogServer: ModelsShape["catalogServer"] = Effect.map(real.catalogServer, (client) => ({
       ...client,
       ConfirmImport: (...args: Parameters<typeof client.ConfirmImport>) =>
-        fires("confirm") ? Effect.fail(unreached) : client.ConfirmImport(...args),
+        fires("Confirm") ? Effect.fail(unreached) : client.ConfirmImport(...args),
       TakeBackImport: (...args: Parameters<typeof client.TakeBackImport>) =>
-        fires("takeBack") ? Effect.fail(unreached) : client.TakeBackImport(...args)
+        fires("TakeBack") ? Effect.fail(unreached) : client.TakeBackImport(...args)
     }))
     const usageServer: ModelsShape["usageServer"] = Effect.map(real.usageServer, (client) => ({
       ...client,
       TakeCall: (...args: Parameters<typeof client.TakeCall>) =>
-        fires("take") ? Effect.fail(unreached) : client.TakeCall(...args)
+        fires("Take") ? Effect.fail(unreached) : client.TakeCall(...args)
     }))
     const catalogMember: ModelsShape["catalogMember"] = real.catalogMember
     const member: ModelsShape["member"] = real.member
@@ -131,6 +131,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
+        // literal-case: HttpApi group names.
         TestApiNeeds<"activity" | "imports" | "items">
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -144,7 +145,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
           set: {},
           clear: []
         })
-        yield* arm("confirm")
+        yield* arm("Confirm")
         const refused = yield* client.imports.commit({ params, payload }).pipe(marcus, Effect.exit)
         expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
         const trail = yield* client.activity.recent().pipe(marcus)
@@ -179,6 +180,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
+        // literal-case: HttpApi group names.
         TestApiNeeds<"activity" | "imports" | "items">
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -194,7 +196,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         })
         const confirmed = yield* client.imports.commit({ params, payload }).pipe(marcus)
         const itemsBefore = yield* client.items.list().pipe(marcus)
-        yield* arm("takeBack")
+        yield* arm("TakeBack")
         const refused = yield* client.imports
           .takeBack({ params, payload: takeBackOf(confirmed) })
           .pipe(marcus, Effect.exit)
@@ -227,7 +229,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         TestApiNeeds<"system">
       > {
         const client = yield* HttpApiTest.groups(Api, ["system"])
-        yield* arm("take")
+        yield* arm("Take")
         const refused = yield* client.system.checkAi().pipe(as("mem_marcus"), Effect.exit)
         expect(Exit.findErrorOption(refused)).toEqual(O.some(ModelCallsUncounted.make({ reason: uncountedSentence })))
         expect(uncountedSentence).toBe(

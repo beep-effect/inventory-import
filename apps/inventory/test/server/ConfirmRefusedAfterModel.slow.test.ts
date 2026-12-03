@@ -151,6 +151,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>
       | ImportView
       | Cause.NoSuchElementError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "activity">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
@@ -219,6 +220,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>
       | ImportView
       | Cause.NoSuchElementError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "activity">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])

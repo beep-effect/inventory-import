@@ -122,6 +122,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
+        // literal-case: HttpApi group names.
         TestApiNeeds<"imports" | "items">
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items"])

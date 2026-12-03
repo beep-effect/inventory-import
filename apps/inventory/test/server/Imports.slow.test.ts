@@ -76,6 +76,7 @@ layer(TypedApp)("an import of items", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])

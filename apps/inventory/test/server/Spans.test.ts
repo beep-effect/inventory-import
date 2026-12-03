@@ -43,6 +43,7 @@ layer(
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"system" | "activity" | "assistant">
     > {
       const client = yield* HttpApiTest.groups(Api, ["activity", "assistant", "system"])

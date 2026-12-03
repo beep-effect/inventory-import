@@ -79,6 +79,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items"> | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -105,7 +106,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       // Listed among the past imports at once, its items counted from what is stored.
       const listed = yield* client.imports.past().pipe(marcus)
       expect(A.map(listed.imports, (past) => [past.id, past.status, past.items, past.notImported])).toEqual([
-        [staged.id, "imported", 155, 45]
+        [staged.id, "Imported", 155, 45]
       ])
       // Opened again, one answer given (the decimal comma on row 55), confirmed again: one more item.
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
@@ -168,13 +169,12 @@ interface Replacement {
 }
 
 // The clean sample, then a copy whose row 2 (SKU SHH-9574) has another name and cost, replaced as the person chose.
-const importWithReplacement = Effect.fn("test.importWithReplacement")(function* (
-  createAlso: boolean
-): Effect.fn.Return<
+const importWithReplacement = Effect.fn("test.importWithReplacement")(function* (createAlso: boolean): Effect.fn.Return<
   Replacement,
   | Effect.Error<ReturnType<typeof upload>>
   | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
   | Effect.Error<ReturnType<TestClient["items"]["list"]>>,
+  // literal-case: HttpApi group names.
   TestApiNeeds<"imports" | "items" | "activity">
 > {
   const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -240,6 +240,7 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"items" | "imports" | "activity"> | Models
     > {
       const { client, marcus, first, second, replaced } = yield* replaceRow2()
@@ -307,6 +308,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"items" | "imports" | "activity"> | Models
     > {
       const { client, marcus, second, insert } = yield* replaceRow2()
@@ -364,6 +366,7 @@ layer(TypedApp)("take-back counts from D1", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<ReturnType<typeof importWithReplacement>> | Effect.Error<ReturnType<TestClient["items"]["edit"]>>,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items" | "activity"> | ImportStore
     > {
       const { client, marcus, second, insert } = yield* importWithReplacement(true)
@@ -402,6 +405,7 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         Effect.Error<ReturnType<typeof importWithReplacement>> | Effect.Error<ReturnType<TestClient["items"]["edit"]>>,
+        // literal-case: HttpApi group names.
         TestApiNeeds<"imports" | "items" | "activity"> | ImportStore | TakeBackPreviewStore
       > {
         const { client, marcus, second, insert } = yield* importWithReplacement(true)
@@ -478,6 +482,7 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"items" | "imports" | "activity"> | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -569,6 +574,7 @@ layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) =
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items"> | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -632,6 +638,7 @@ layer(TypedApp)("an item edited on the Items page, then a take-back walked by th
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items"> | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])

@@ -69,12 +69,12 @@ declare namespace AnswerLost {
 }
 
 /** How the next confirm's or take-back's batch breaks: part-way inside D1, or after it landed. */
-const Break = LiteralKit(["midway", "afterward"]).annotate({
+const Break = LiteralKit(["Midway", "Afterward"]).annotate({
   description: "How the next batch breaks: part-way inside D1, or after it landed"
 })
 type Break = typeof Break.Type
 /** Which write's batch breaks: a confirm's or a take-back's. */
-const BatchAt = LiteralKit(["commit", "takeBack"]).annotate({ description: "Which write's batch breaks" })
+const BatchAt = LiteralKit(["Commit", "TakeBack"]).annotate({ description: "Which write's batch breaks" })
 type BatchAt = typeof BatchAt.Type
 /** What a test asked for, waiting for the store's next confirm or take-back. */
 class Armed extends S.Opaque<Armed, { readonly brand: unique symbol }>()(
@@ -136,7 +136,7 @@ const BreakingD1 = Layer.effect(
         return O.match(how, {
           onNone: () => d1.batch(queries),
           onSome: (how) =>
-            Break.is.midway(how)
+            Break.is.Midway(how)
               ? Effect.andThen(
                   d1.batch(failingBeforeLast({ queries, failing })),
                   Effect.die(AnswerLost.make({ message: "the batch with a failing statement answered" }))
@@ -197,8 +197,8 @@ const Around = Layer.effect(
     const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
     const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
     const items: ImportStoreShape["items"] = inner.items
-    const commit: ImportStoreShape["commit"] = (write) => Effect.andThen(begin("commit"), inner.commit(write))
-    const takeBack: ImportStoreShape["takeBack"] = (write) => Effect.andThen(begin("takeBack"), inner.takeBack(write))
+    const commit: ImportStoreShape["commit"] = (write) => Effect.andThen(begin("Commit"), inner.commit(write))
+    const takeBack: ImportStoreShape["takeBack"] = (write) => Effect.andThen(begin("TakeBack"), inner.takeBack(write))
     return ImportStore.of({
       beginUpload,
       findUpload,
@@ -267,6 +267,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -274,7 +275,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
       const params = { id: staged.id }
       const itemsBefore = yield* client.items.list().pipe(marcus)
-      yield* arm({ at: "commit", how: "midway" })
+      yield* arm({ at: "Commit", how: "Midway" })
       const exit = yield* client.imports
         .commit({ params, payload: confirmOf(staged, staged.revision) })
         .pipe(marcus, Effect.exit)
@@ -321,13 +322,14 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "landed.csv")) }).pipe(marcus)
       const before = yield* client.activity.recent().pipe(marcus)
-      yield* arm({ at: "commit", how: "afterward" })
+      yield* arm({ at: "Commit", how: "Afterward" })
       const exit = yield* client.imports
         .commit({ params: { id: staged.id }, payload: confirmOf(staged, staged.revision) })
         .pipe(marcus, Effect.exit)
@@ -369,6 +371,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -379,7 +382,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
         .commit({ params, payload: confirmOf(staged, staged.revision) })
         .pipe(marcus)
       const itemsBefore = yield* client.items.list().pipe(marcus)
-      yield* arm({ at: "takeBack", how: "midway" })
+      yield* arm({ at: "TakeBack", how: "Midway" })
       const exit = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus, Effect.exit)
       expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
       const trail = yield* client.activity.recent().pipe(marcus)
@@ -413,6 +416,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
