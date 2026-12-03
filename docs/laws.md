@@ -50,10 +50,7 @@ copied tests included, with no override.
   `state: superseded` exactly where a mark names the whole, so `rg '^superseded_by:'` finds every superseded decision.
   The one value written before the freeze that would be refused now, the sentence under `supersedes:` in
   `explorations/merge-conflicts/decisions/2026-11-29-no-law-registry.md`, stays, named with its day in `legacyValues`
-  (`Decisions/Decisions.data.ts`); adding one is Benjamin's decision. Two more such sentences reached `main` before
-  the freeze (in `2026-12-03-a-kinds-copy-file-and-laws-live-in-a-file-beside-the-registry.md` and
-  `2026-12-03-the-map-names-no-goal-or-exploration-and-links-their-indexes.md`, both under
-  `explorations/ideal-architecture/decisions/`); the check refuses them until he answers what becomes of them. The frozen logs
+  (`Decisions/Decisions.data.ts`); adding one is Benjamin's decision. The frozen logs
   stay held by their hash. Its tests are `packages/tooling/tool/cli/test/DecisionsFrozen.test.ts`, the nine edits
   made to decisions on `main` after they landed among them.
 - **A defect is named at its place** (decided for Benjamin by the orchestrator, 2026-12-01;

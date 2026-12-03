@@ -316,3 +316,22 @@ small findings are fixed:
 - The rule names the key by `LinkKey.Enum` and not by a bare string.
 - The doc comment of `docs check` now names `governs:` among what the freeze lets change, and two doc comments are
   rewrapped at 120 columns.
+
+### His answer on the two sentences, and the close
+
+Benjamin chose to rewrite the two sentences before the freeze landed
+([decision](../../../explorations/knowledge-format/decisions/2026-12-03-two-supersedes-sentences-are-rewritten-before-the-freeze.md)).
+Pull request 873 did it on `main`: each `supersedes:` became a list naming the older decision and the part. `main` was
+then merged into this branch, and `bun run beep decisions supersede` was run on the two files. It wrote
+`superseded_by:` into three older decisions, each replaced in part, so each stays `answered`:
+
+- `2026-12-03-each-kind-names-the-one-file-to-copy` and `2026-12-03-each-kind-lists-the-laws-that-hold-it`, by
+  `2026-12-03-a-kinds-copy-file-and-laws-live-in-a-file-beside-the-registry`, part "the in-the-registry clause";
+- `2026-12-03-the-map-is-a-generated-docs-map-md`, by
+  `2026-12-03-the-map-names-no-goal-or-exploration-and-links-their-indexes`, part "the goals and explorations section
+  of docs/map.md".
+
+`legacyValues` holds the one sentence of 2026-11-29 and nothing else. The sentence about the two files is gone from
+`docs/laws.md`, and the description of `docs check` names the freeze, `governs:` and the open decision. The step's
+status is `done`. What the checks printed on the real tree after this is in the pull request's body.
+
