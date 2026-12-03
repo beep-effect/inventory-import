@@ -49,7 +49,7 @@ import {
 } from "@inventory/catalog-web/ReviewDraft.atoms"
 import { settle, testTime } from "@inventory/client/TestWorld"
 
-import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
+import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
 
 // The page: where the person is taken, and what is said to them.
 const page = vi.hoisted(() => {

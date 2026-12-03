@@ -22,7 +22,8 @@ import type { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBac
 import { member } from "@inventory/client/Member.atoms"
 import { hasRole } from "@inventory/kernel/Role"
 
-import { dismissalsKey, takeBackDismissals } from "./Draft.atoms.ts"
+import { dismissalsKey } from "./Draft/Dismissals.rules.ts"
+import { takeBackDismissalsOf } from "./Draft/Draft.atoms.ts"
 import { decidedAgain, inFileOrder, matchSentence } from "./Draft/LeftOver.rules.ts"
 import { MemberRef } from "./Draft/values/MemberRef.value.ts"
 import { liveReview } from "./LiveReview.atoms.ts"
@@ -96,7 +97,7 @@ export const modelMatchNoticesOf = perKey((id: ImportId) =>
       onSome: ({ actor, review }) =>
         matchNoticesOf({
           review,
-          dismissed: O.match(get(takeBackDismissals(dismissalsKey({ actor: MemberRef.of(actor), id }))), {
+          dismissed: O.match(get(takeBackDismissalsOf(dismissalsKey({ actor: MemberRef.of(actor), id }))), {
             onNone: A.empty,
             onSome: (keys) => keys
           }),
@@ -112,7 +113,7 @@ export const dismissModelMatchNoticeOf = perKey((id: ImportId) =>
     () => undefined,
     (ctx, notice: string) => {
       O.map(ctx.get(member), (actor) => {
-        const dismissed = takeBackDismissals(dismissalsKey({ actor: MemberRef.of(actor), id }))
+        const dismissed = takeBackDismissalsOf(dismissalsKey({ actor: MemberRef.of(actor), id }))
         ctx.set(
           dismissed,
           O.some(

@@ -43,10 +43,10 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import { noticesFromText } from "../src/Notices/values/NoticesKept.value.ts"
-import { TabIdentity } from "./support/TabIdentity.schema.ts"
-import { ModuleNotLoaded, notLoaded } from "./support/promised.ts"
-import { makeWebLocks } from "./support/webLocks.adapter.ts"
+import { noticesFromText } from "../../src/Notices/values/NoticesKept.value.ts"
+import { TabIdentity } from "../support/TabIdentity.schema.ts"
+import { ModuleNotLoaded, notLoaded } from "../support/promised.ts"
+import { makeWebLocks } from "../support/webLocks.adapter.ts"
 
 // The browser: storage every tab shares, the storage of the tab being loaded, the locks, the leave question, and the
 // server every tab reads the import from.
@@ -137,7 +137,7 @@ Object.defineProperty(globalThis, "navigator", {
 })
 
 /**
- * The take-up's claim is kept `claimKept` (`src/Draft.atoms.ts`) after the take-up is done, on the catalog's runtime,
+ * The take-up's claim is kept `claimKept` (`src/Draft/Draft.runtime.ts`) after the take-up is done, on the catalog's runtime,
  * which keeps the test's clock: it is let go once the test moves the clock that far, and the locks it held with it.
  */
 const claimLetGo = Effect.andThen(TestClock.adjust("500 millis"), settle)
@@ -205,8 +205,8 @@ const tab: {
         Effect.all(
           [
             Effect.tryPromise({
-              try: () => import("@inventory/catalog-web/Draft.atoms"),
-              catch: notLoaded("@inventory/catalog-web/Draft.atoms")
+              try: () => import("@inventory/catalog-web/Draft/Leaving.atoms"),
+              catch: notLoaded("@inventory/catalog-web/Draft/Leaving.atoms")
             }),
             Effect.tryPromise({
               try: () => import("@inventory/catalog-web/ReviewDraft.atoms"),
@@ -224,7 +224,10 @@ const tab: {
               try: () => import("@inventory/client/Tab.atoms"),
               catch: notLoaded("@inventory/client/Tab.atoms")
             }),
-            Effect.tryPromise({ try: () => import("./support/catalog.ts"), catch: notLoaded("./support/catalog.ts") }),
+            Effect.tryPromise({
+              try: () => import("../support/catalog.ts"),
+              catch: notLoaded("../support/catalog.ts")
+            }),
             Effect.tryPromise({
               try: () => import("@inventory/catalog-web/Notices/Notices.atoms"),
               catch: notLoaded("@inventory/catalog-web/Notices/Notices.atoms")
@@ -236,7 +239,7 @@ const tab: {
       Effect.zip(testTime),
       Effect.flatMap(
         Effect.fnUntraced(function* ([
-          [drafts, review, imports, machine, tabs, support, noticed],
+          [leaving, review, imports, machine, tabs, support, noticed],
           time
         ]): Effect.fn.Return<Tab, never, Scope.Scope> {
           const saves: Array<SaveRequest> = []
@@ -323,7 +326,7 @@ const tab: {
             },
             readsAgain: (id: ImportId) => imports.importView(id).askAgain(registry, O.none()),
             asks: () => {
-              registry.mount(drafts.askBeforeLeaving)
+              registry.mount(leaving.askBeforeLeaving)
               let asked = false
               for (const listener of O.match(R.get(browser.listeners, "beforeunload"), {
                 onNone: A.empty,
@@ -337,7 +340,7 @@ const tab: {
               }
               return asked
             },
-            mountsAskAgain: () => registry.mount(drafts.askBeforeLeaving),
+            mountsAskAgain: () => registry.mount(leaving.askBeforeLeaving),
             /** The person removes the import, from this tab. */
             remove: (id: ImportId) => {
               registry.mount(imports.removeImport(id))

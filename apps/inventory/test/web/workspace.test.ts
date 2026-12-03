@@ -48,6 +48,7 @@ interface LoadedWorkspace {
   readonly page: ReturnType<typeof openPage>
   readonly registry: AtomRegistry.AtomRegistry
   readonly imports: typeof import("@inventory/catalog-web/Imports")
+  readonly leaving: typeof import("@inventory/catalog-web/Draft/Leaving.atoms")
   readonly member: typeof import("@inventory/client/Member.runtime")
   readonly drawn: Effect.Effect<string>
 }
@@ -69,12 +70,13 @@ const load: {
       tab: { "inventory:tab": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d" }
     })
     vi.resetModules()
-    const [root, atomReact, workspace, imports, member, session] = yield* Effect.all(
+    const [root, atomReact, workspace, imports, leaving, member, session] = yield* Effect.all(
       [
         Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
         Effect.promise(() => import("@effect/atom-react")),
         Effect.promise(() => import("../../src/web/Workspace.component.tsx")),
         Effect.promise(() => import("@inventory/catalog-web/Imports")),
+        Effect.promise(() => import("@inventory/catalog-web/Draft/Leaving.atoms")),
         Effect.promise(() => import("@inventory/client/Member.runtime")),
         Effect.promise(() => import("@inventory/access-web/Session/Session.atoms"))
       ],
@@ -95,7 +97,7 @@ const load: {
         )
       )
     }).pipe(Effect.flatMap(({ prelude }) => Effect.promise(() => new Response(prelude).text())))
-    return { page, registry, imports, member, drawn }
+    return { page, registry, imports, leaving, member, drawn }
   })
 )
 
@@ -152,7 +154,7 @@ describe("the workspace", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* load("/people", {})
       yield* t.drawn
-      expect(A.some(mounted, (atom) => atom === t.imports.askBeforeLeaving)).toBe(true)
+      expect(A.some(mounted, (atom) => atom === t.leaving.askBeforeLeaving)).toBe(true)
     })
   )
 })

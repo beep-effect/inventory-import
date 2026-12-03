@@ -54,7 +54,7 @@ import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.val
 
 import { catalogKeys } from "./Catalog.data.ts"
 import { catalogModel } from "./Catalog.runtime.ts"
-import { rememberReviewWaiting } from "./Draft.atoms.ts"
+import { rememberReviewWaiting } from "./Draft/Draft.runtime.ts"
 import type { LineShown } from "./Draft/DraftHolds.rules.ts"
 import { retryQueuedReviewAct } from "./Draft/RetryQueuedReviewAct.rules.ts"
 import { acknowledgeAct, resumeActs } from "./Draft/ReviewActQueue.rules.ts"

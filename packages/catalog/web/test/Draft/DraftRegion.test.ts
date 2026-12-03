@@ -26,7 +26,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { draftOf } from "@inventory/catalog-web/Draft.atoms"
+import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import {
@@ -44,7 +44,7 @@ import { saved } from "@inventory/review/Draft/DraftStart.rules"
 import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
-import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
+import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []

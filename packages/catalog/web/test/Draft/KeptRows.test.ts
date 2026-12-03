@@ -30,7 +30,8 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
-import { askBeforeLeaving, importView, importViewShown, removeImport } from "@inventory/catalog-web/Imports"
+import { askBeforeLeaving } from "@inventory/catalog-web/Draft/Leaving.atoms"
+import { importView, importViewShown, removeImport } from "@inventory/catalog-web/Imports"
 import { dismissNotice, notices } from "@inventory/catalog-web/Notices/Notices.atoms"
 import { noticeWords } from "@inventory/catalog-web/Notices/Notices.rules"
 import {
@@ -54,9 +55,9 @@ import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules
 import { leavingApp } from "@inventory/ui/Route.data"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import type { SaveAnswer } from "./support/catalog.ts"
-import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
-import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
+import type { SaveAnswer } from "../support/catalog.ts"
+import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
+import { memberOf, memberStart, sessionStandIn } from "../support/session.ts"
 
 // The browser: its storage, which outlives a page, the tab's own storage (every page here is one tab, loaded again),
 // and the listeners a page adds to its window. It has no locks: a page loaded again is one whose old page is gone.

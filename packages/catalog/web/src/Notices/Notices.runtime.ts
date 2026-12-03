@@ -1,7 +1,7 @@
 /**
  * What became of the person's unsaved decisions while this tab was away, said in this tab until the person dismisses
  * it: taken up by another tab of theirs (this one was discarded by the browser, closed or not loaded yet), or let go
- * because their import was removed. Kept in this browser beside the kept rows (`Draft.atoms.ts`), one record per member
+ * because their import was removed. Kept in this browser beside the kept rows (`Draft/Draft.atoms.ts`), one record per member
  * and tab, so it is said when that tab loads again and to nobody else.
  *
  * The one thing not to break: a record is written for the tab it is about, under the member whose rows they were, and

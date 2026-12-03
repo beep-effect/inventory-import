@@ -21,24 +21,19 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { beforeEach, vi } from "vitest"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import {
-  claimDraft,
-  dismissalsKey,
-  keepWaiting,
-  keptWaiting,
-  takeBackDismissals,
-  takeUpGoneTabs
-} from "@inventory/catalog-web/Draft.atoms"
+import { dismissalsKey } from "@inventory/catalog-web/Draft/Dismissals.rules"
+import { takeBackDismissalsOf } from "@inventory/catalog-web/Draft/Draft.atoms"
+import { claimDraft, keepWaiting, keptWaiting, takeUpGoneTabs } from "@inventory/catalog-web/Draft/Draft.runtime"
 import { reviewUntickedAt } from "@inventory/catalog-web/ReviewDraft.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import { MemberRef } from "../src/Draft/values/MemberRef.value.ts"
-import { Side } from "../src/Draft/values/Side.value.ts"
-import { Waiting } from "../src/Draft/values/Waiting.value.ts"
-import { importId, registryFor, registryStart } from "./support/catalog.ts"
-import { memberOf, memberStart } from "./support/session.ts"
+import { MemberRef } from "../../src/Draft/values/MemberRef.value.ts"
+import { Side } from "../../src/Draft/values/Side.value.ts"
+import { Waiting } from "../../src/Draft/values/Waiting.value.ts"
+import { importId, registryFor, registryStart } from "../support/catalog.ts"
+import { memberOf, memberStart } from "../support/session.ts"
 
 // The browser: the storage every tab shares, this tab's own (its id is "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"), and its locks, which a test turns
 // on. The locks give every lock asked for but a take-up's claim, which they refuse: what is claimed is only named.
@@ -204,7 +199,7 @@ describe("the take-backs a member dismissed", () => {
       })
       expect(key).toBe("progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3AtakenBack")
       const registry = yield* page()
-      registry.set(takeBackDismissals(key), O.some(["4:unitCost:accept"]))
+      registry.set(takeBackDismissalsOf(key), O.some(["4:unitCost:accept"]))
       expect(browser.kept).toEqual({ [key]: `["4:unitCost:accept"]` })
     })
   )
@@ -215,7 +210,7 @@ describe("the take-backs a member dismissed", () => {
       const key = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3AtakenBack"
       const registry = yield* page()
       browser.kept[key] = `["4:unitCost:accept"]`
-      expect(registry.get(takeBackDismissals(key))).toEqual(O.some(["4:unitCost:accept"]))
+      expect(registry.get(takeBackDismissalsOf(key))).toEqual(O.some(["4:unitCost:accept"]))
     })
   )
 })

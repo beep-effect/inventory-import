@@ -49,10 +49,10 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { MemberKey } from "@inventory/kernel/Member"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import { openedOf } from "../src/internal/result.ts"
-import type { SaveAnswer } from "./support/catalog.ts"
-import { importNo, registryFor, registryOnTestClock, registryStart, viewAt } from "./support/catalog.ts"
-import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
+import { openedOf } from "../../src/internal/result.ts"
+import type { SaveAnswer } from "../support/catalog.ts"
+import { importNo, registryFor, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import { memberOf, memberStart, sessionStandIn } from "../support/session.ts"
 
 // The browser: its storage, which outlives a page, and the tab's own.
 const browser = vi.hoisted(() => {

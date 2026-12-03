@@ -21,7 +21,8 @@ import { onTestFinished, vi } from "vitest"
 import { throwInTest } from "@beep/test-throw"
 
 import * as ConversationState from "@inventory/catalog-web/Conversation"
-import { askBeforeLeaving, takeUpGoneTabs } from "@inventory/catalog-web/Draft.atoms"
+import { takeUpGoneTabs } from "@inventory/catalog-web/Draft/Draft.runtime"
+import { askBeforeLeaving } from "@inventory/catalog-web/Draft/Leaving.atoms"
 import { notices } from "@inventory/catalog-web/Notices/Notices.atoms"
 import { leaveTakenUp } from "@inventory/catalog-web/Notices/Notices.runtime"
 
