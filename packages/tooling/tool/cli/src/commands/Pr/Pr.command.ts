@@ -12,6 +12,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { example, examples } from "../../Door.data.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { openPr, openRequest, outcomeLines, previewFooter, replaceBody } from "./Pr.task.ts"
 import { mergeThroughGate } from "./PrMerge.task.ts"
@@ -67,6 +68,13 @@ export const prOpenCommand = Command.make(
   Command.withDescription(
     "Open the branch's pull request with a provenance footer naming this session, or stamp the open one again. Never pushes"
   ),
+  examples([
+    {
+      words: '--title "feat: say what changed" --body-file body.md',
+      does: "Opens the branch's pull request into main with this session's provenance footer"
+    },
+    { does: "Stamps the branch's open pull request again, after a push" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -92,6 +100,10 @@ export const prBodyCommand = Command.make(
     )
 ).pipe(
   Command.withDescription("Replace a pull request's body, keeping its provenance footer and stamping this session"),
+  example({
+    words: "812 --body-file body.md",
+    does: "Replaces pull request 812's body with body.md, keeping its footer"
+  }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -117,6 +129,7 @@ export const prFooterCommand = Command.make(
   Command.withDescription(
     "Print the provenance footer this session would write for the branch checked out. Writes nothing, reaches no GitHub"
   ),
+  example({ does: "Prints the footer this session would write for the branch, reaching no GitHub" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -153,6 +166,10 @@ export const prMergeCommand = Command.make(
   Command.withDescription(
     "Merge a pull request now, through the gate: refused while main or the pull request's own CI run is red, checked here merged with the current main when main has moved since that run, merged with --match-head-commit and never --auto"
   ),
+  example({
+    words: '812 --wait --head "$(git rev-parse HEAD)"',
+    does: "Waits for pull request 812's run, then merges it through the gate if its head is still this checkout's"
+  }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -164,5 +181,6 @@ export const prMergeCommand = Command.make(
 
 export const prCommand = Command.make("pr").pipe(
   Command.withDescription("Pull requests with a provenance footer naming the session that owns them"),
+  example({ words: "--help", does: "Lists the pull request commands" }),
   Command.withSubcommands(A.make(prOpenCommand, prBodyCommand, prFooterCommand, prMergeCommand))
 )

@@ -19,6 +19,7 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import type { Page, Route } from "playwright-core"
 
 import { CommandFailed } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
 import { noBrowser } from "./GridKeys.rules.ts"
 import type { BrowserMissing } from "./Journey.errors.ts"
 import { StepThrew } from "./Journey.errors.ts"
@@ -131,5 +132,9 @@ const origin = Flag.String("origin").pipe(
 
 /** Drives Save, Edit again, and Save in Chromium. */
 export const itemEditorCommand = Command.make("item-editor", { origin }, ({ origin }) => journey(origin)).pipe(
-  Command.withDescription("Refuse an item edit, reopen its marked box, then save a correction")
+  Command.withDescription("Refuse an item edit, reopen its marked box, then save a correction"),
+  example({
+    words: "--origin http://localhost:5173",
+    does: "Refuses an item edit, reopens it and saves a correction, in the app running at that address"
+  })
 )

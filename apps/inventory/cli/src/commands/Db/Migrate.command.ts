@@ -22,6 +22,7 @@ import * as Base64 from "effect/encoding/Base64"
 import type { ToolAnswer } from "../../App.service.ts"
 import { App } from "../../App.service.ts"
 import { CommandFailed, ToolExited, ToolUnstarted } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
 import {
   appliedCount,
   appliedSentence,
@@ -111,5 +112,6 @@ export const migrate = Effect.fn("db.migrate")(function* (): Effect.fn.Return<
  * @category commands
  */
 export const migrateCommand = Command.make("migrate", {}, () => migrate()).pipe(
-  Command.withDescription("Apply the migrations and the seeds to the local database, and write a development secret")
+  Command.withDescription("Apply the migrations and the seeds to the local database, and write a development secret"),
+  example({ does: "Applies the migrations and the seeds to the local database, and writes a development secret" })
 )

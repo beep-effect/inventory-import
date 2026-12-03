@@ -20,6 +20,7 @@ import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { example, examples } from "../../Door.data.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { alchemyCheck, readPin } from "./AlchemyCheck.check.ts"
@@ -51,6 +52,10 @@ export const alchemyCheckCommand = Command.make(
   Command.withDescription(
     "Check that the Alchemy files kept match sources.json, and the overrides, workspaces, lockfile and README agree"
   ),
+  examples([
+    { does: "Checks the kept Alchemy files against sources.json, and that the rest agrees with them" },
+    { words: "--install", does: "The same, then installs a copy with an empty cache, refused the library's registry" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "check",
@@ -73,6 +78,10 @@ export const alchemyRepinCommand = Command.make("repin", { commit, noFullCheck }
   alchemyRepin({ commit: flags.commit, fullCheck: !flags.noFullCheck })
 ).pipe(
   Command.withDescription("Move the Alchemy packages kept as files to another commit of the library's main"),
+  example({
+    words: "main",
+    does: "Moves the kept Alchemy packages to the library's current main, then runs check:full"
+  }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -85,5 +94,6 @@ export const alchemyRepinCommand = Command.make("repin", { commit, noFullCheck }
 /** The `vendor alchemy` group. */
 export const alchemyCommand = Command.make("alchemy").pipe(
   Command.withDescription("The Alchemy packages kept as files in vendor/alchemy"),
+  example({ words: "--help", does: "Lists the commands for the Alchemy packages kept as files" }),
   Command.withSubcommands([alchemyCheckCommand, alchemyRepinCommand])
 )

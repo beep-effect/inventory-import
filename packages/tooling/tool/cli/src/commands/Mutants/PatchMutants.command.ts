@@ -10,6 +10,7 @@ import * as Console from "effect/Console"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { examples } from "../../Door.data.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { patchMutantsLine } from "./PatchMutants.rules.ts"
 import type { PatchMutantsFinding } from "./PatchMutants.schema.ts"
@@ -29,6 +30,10 @@ export const patchMutantsCommand = Command.make("patches", { only, list }, (flag
   Command.withDescription(
     "Run the mutants of the patches to the prover (packages/patches), each one wrong reading in a copy of the package"
   ),
+  examples([
+    { does: "Runs every mutant of the patches to the prover" },
+    { words: "--list", does: "Lists those mutants, and runs nothing" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",

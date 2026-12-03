@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
@@ -27,6 +28,10 @@ export const depsUpdateCommand = Command.make("update", { dryRun }, (flags) =>
   Command.withDescription(
     "Move every dependency of every package to its newest version, except the ones .syncpackrc.json holds back"
   ),
+  examples([
+    { words: "--dry-run", does: "Says which dependencies would move and which are held, and writes nothing" },
+    { does: "Moves every dependency to its newest version, but the ones held back" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -43,6 +48,7 @@ export const depsLockfileCommand = Command.make("lockfile", {}, () =>
   Command.withDescription(
     "Resolve a copy of every package.json offline and fail when the lockfile bun writes differs from bun.lock"
   ),
+  example({ does: "Fails when an offline resolve writes a lockfile other than bun.lock" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "check",
@@ -57,6 +63,7 @@ export const depsLintCommand = Command.make("lint", {}, () => runTool(tools.deps
   Command.withDescription(
     "Every shared dependency's version once, in the root's catalog, and none written as a version (syncpack lint)"
   ),
+  example({ does: "Checks that every shared dependency's version is written once, in the root's catalog" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -71,6 +78,7 @@ export const depsOutdatedCommand = Command.make("outdated", {}, () => runTool(to
   Command.withDescription(
     "Which dependencies have a newer version on the registry (syncpack update --check); nothing is written"
   ),
+  example({ does: "Lists the dependencies with a newer version on the registry, and writes nothing" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -83,5 +91,6 @@ export const depsOutdatedCommand = Command.make("outdated", {}, () => runTool(to
 /** The `deps` group. */
 export const depsCommand = Command.make("deps").pipe(
   Command.withDescription("The dependencies of every package"),
+  example({ words: "--help", does: "Lists the dependency commands" }),
   Command.withSubcommands([depsUpdateCommand, depsLockfileCommand, depsLintCommand, depsOutdatedCommand])
 )

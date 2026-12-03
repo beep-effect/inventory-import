@@ -34,6 +34,7 @@ import { authOptions } from "@inventory/access-host/AuthOptions"
 
 import { App } from "../../App.service.ts"
 import { CheckFailed, CommandFailed } from "../../Cli.errors.ts"
+import { examples } from "../../Door.data.ts"
 import type { AuthPlan } from "./AuthSchema.rules.ts"
 import { authSchemaLines, checkFails } from "./AuthSchema.rules.ts"
 
@@ -117,5 +118,9 @@ const check = Flag.Boolean("check").pipe(
  * @category commands
  */
 export const authSchemaCommand = Command.make("schema", { check }, (flags) => authSchema(flags)).pipe(
-  Command.withDescription("Print the SQL Better Auth still needs after migrations/, or say that nothing is missing")
+  Command.withDescription("Print the SQL Better Auth still needs after migrations/, or say that nothing is missing"),
+  examples([
+    { does: "Prints the SQL Better Auth still needs after migrations/, or says nothing is missing" },
+    { words: "--check", does: "Exits 1 when Better Auth needs anything the migrations do not have" }
+  ])
 )

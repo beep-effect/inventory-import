@@ -102,6 +102,12 @@ copied tests included, with no override.
   exception (`collectionsSpec` in `Laws/Collections.check.ts`) is Oxigraph's solutions, which the library returns as a
   native `Map`. Adding one is Benjamin's decision. In a Claude Code session it reads each file as it is edited
   (`bun run beep hook idioms`).
+- **Every command has its help** (Benjamin, 2026-12-03,
+  explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md; `docs:check`):
+  every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has
+  a description, and every command at least one example. Set the example with the CLI's `example` or `examples`
+  (`src/Door.data.ts` beside its root), which write the line from the CLI's door and the command's path. `beep` reads
+  its own help in its process and the other two through their unlisted `help-tree` command (`@beep/cli-help`).
 - **Every Effect runs**: an Effect that is built and not yielded, returned or assigned is an error (the work never
   happens). `return yield*` a failure; `yield*`, never a bare `yield`.
 - **Every service and error is accounted for**: a missing Layer shows as a type error in `worker.main.ts`; no `any` or

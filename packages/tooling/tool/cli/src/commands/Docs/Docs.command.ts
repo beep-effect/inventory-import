@@ -13,10 +13,12 @@ import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
 import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
 import { CommandsRow, CommandsRows } from "./CommandsPage.schema.ts"
+import { help, helpSentence } from "./Help.check.ts"
 import { lawsPageOrder, lawsPageSentence } from "./LawsPage.check.ts"
 import { okf, okfSentence } from "./Okf.check.ts"
 import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
@@ -34,7 +36,9 @@ const write = Flag.Boolean("write").pipe(
 
 /**
  * `docs check`: the frozen logs are unchanged and each decision file is whole, a plan's status cells are one word
- * and a plan main holds changes only in them and new rows, `docs/commands.md` is current, `docs/laws.md`'s lists are in name order, then `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle.
+ * and a plan main holds changes only in them and new rows, `docs/commands.md` is current, every command, flag and
+ * argument of the three CLIs has a description and every command an example, `docs/laws.md`'s lists are in name
+ * order, then `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle.
  *
  * @param root - The root command, read when the check runs.
  * @returns The command.
@@ -45,6 +49,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
       Effect.andThen(Effect.flatMap(planStatus(), emit(planStatusSentence))),
       Effect.andThen(Effect.flatMap(planChanges(), emit(planChangesSentence))),
       Effect.andThen(Effect.flatMap(commandsPage({ root: root(), write: false }), emit(commandsPageSentence))),
+      Effect.andThen(Effect.flatMap(help(root()), emit(helpSentence))),
       Effect.andThen(Effect.flatMap(lawsPageOrder(), emit(lawsPageSentence))),
       Effect.andThen(Effect.flatMap(okf(flags.verbose), emit(okfSentence)))
     )
@@ -52,6 +57,10 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
     Command.withDescription(
       "docs/, explorations/ and goals/ are each a conformant OKF v0.2 bundle, and docs/commands.md is current"
     ),
+    examples([
+      { does: "Checks the three document bundles, and that docs/commands.md is current" },
+      { words: "--verbose", does: "The same, with the validator's full report for every bundle" }
+    ]),
     Command.annotate(CommandsRows, [
       CommandsRow.make({
         table: "root",
@@ -78,6 +87,10 @@ const docsCommandsCommand = (root: () => Command.Command.Any) =>
     Effect.flatMap(commandsPage({ root: root(), write: flags.write }), emit(commandsPageSentence))
   ).pipe(
     Command.withDescription("docs/commands.md is what the commands' own words make of it; --write writes it"),
+    examples([
+      { does: "Checks that docs/commands.md is what the commands' own words make" },
+      { words: "--write", does: "Writes docs/commands.md when it differs" }
+    ]),
     Command.annotate(CommandsRows, [
       CommandsRow.make({
         table: "root",
@@ -96,5 +109,6 @@ const docsCommandsCommand = (root: () => Command.Command.Any) =>
 export const docsCommand = (root: () => Command.Command.Any) =>
   Command.make("docs").pipe(
     Command.withDescription("The repository's documents"),
+    example({ words: "--help", does: "Lists the documents' commands" }),
     Command.withSubcommands([docsCheckCommand(root), docsCommandsCommand(root)])
   )

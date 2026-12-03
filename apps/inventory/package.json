@@ -39,6 +39,7 @@
     "@base-ui/react": "catalog:",
     "@beep/better-auth": "workspace:*",
     "@beep/browser": "workspace:*",
+    "@beep/cli-help": "workspace:*",
     "@beep/csv": "workspace:*",
     "@beep/d1": "workspace:*",
     "@beep/observability": "workspace:*",

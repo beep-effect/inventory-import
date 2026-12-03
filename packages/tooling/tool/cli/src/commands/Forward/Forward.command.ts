@@ -10,6 +10,7 @@
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 
+import { example, examples } from "../../Door.data.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { forwardTargets } from "./Forward.data.ts"
 import type { Forwarded } from "./Forward.schema.ts"
@@ -34,6 +35,10 @@ const forwarding = <const Cli extends Forwarded>(cli: Cli) =>
  * @category commands
  */
 export const appCommand = forwarding("app").pipe(
+  examples([
+    { words: "--help", does: "Lists the app's CLI's groups" },
+    { words: "db migrate", does: "Hands db migrate to the app's CLI: applies the migrations to the local database" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -49,6 +54,7 @@ export const appCommand = forwarding("app").pipe(
  * @category commands
  */
 export const ontologyCommand = forwarding("ontology").pipe(
+  example({ words: "--help", does: "Lists the ontology's CLI's commands" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",

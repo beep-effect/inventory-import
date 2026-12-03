@@ -1,0 +1,34 @@
+{
+  "name": "@beep/cli-help",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The help of a command tree as data: its schema, the walk that reads it from an effect/cli command, the command that prints it and the rule that names what it lacks",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./HelpTree": "./src/HelpTree.schema.ts",
+    "./Mount": "./src/Mount.command.ts",
+    "./Walk": "./src/Walk.rules.ts"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/identity": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "foundation",
+    "kind": "primitive"
+  }
+}
