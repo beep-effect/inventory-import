@@ -515,18 +515,20 @@ const reservedOf = (path: string): O.Option<ReservedName> =>
 /** Whether a document is its bundle's root `index.md`: `<folder>/index.md`. */
 const isRootIndex = (document: Document): boolean => document.path === `${document.folder}/index.md`
 
-/** A value YAML gave, said for a refusal: text in quotes, anything else with what it is. */
-const valueSaid = (value: unknown): string =>
-  P.isString(value)
-    ? `"${value}"`
-    : P.isNumber(value)
-      ? `${value} (a number, not text in quotes)`
-      : P.isBoolean(value)
-        ? `${value} (true or false, not text)`
-        : "that is not text"
-
 /** Whether a value counts as given: OKF reads null and empty text as absent (§11.2). */
 const isGiven = (value: unknown): boolean => !(P.isNullish(value) || (P.isString(value) && Str.isEmpty(value)))
+
+/** A value YAML gave, said for a refusal: nothing for null or empty text, text in quotes, anything else with what it is. */
+const valueSaid = (value: unknown): string =>
+  !isGiven(value)
+    ? "nothing"
+    : P.isString(value)
+      ? `"${value}"`
+      : P.isNumber(value)
+        ? `${value} (a number, not text in quotes)`
+        : P.isBoolean(value)
+          ? `${value} (true or false, not text)`
+          : "that is not text"
 
 /** A frontmatter key's line, the opening fence's when the reader gave it none. */
 const lineOfKey = (input: { readonly keys: { readonly [key: string]: number }; readonly key: string }): number =>
@@ -663,14 +665,17 @@ export const statusesNamed = (readme: string): ReadonlyArray<string> =>
     )
   )
 
-/** The document's `status` and its line, when it is held: a document of a folder that names statuses, not reserved. */
+/**
+ * The document's `status` and its line, when it is held: a document of a folder that names statuses, not reserved,
+ * whose frontmatter has the key, even with no value, which no README names.
+ */
 const statusOf = (
   document: Document
 ): O.Option<{ readonly folder: StatusFolder; readonly line: number; readonly value: unknown }> => {
   const frontmatter = document.frontmatter
   if (O.isSome(reservedOf(document.path)) || !Frontmatter.guards.Mapping(frontmatter)) return O.none()
   return O.flatMap(S.decodeUnknownOption(StatusFolder)(document.folder), (folder) =>
-    O.map(O.filter(R.get(frontmatter.fields, "status"), isGiven), (value) => ({
+    O.map(R.get(frontmatter.fields, "status"), (value) => ({
       folder,
       line: lineOfKey({ keys: frontmatter.keys, key: "status" }),
       value

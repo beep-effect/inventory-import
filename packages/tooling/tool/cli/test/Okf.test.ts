@@ -292,6 +292,25 @@ describe("docs check, OKF 0.3", () => {
   )
 
   it.effect(
+    "refuses a goal's `status` key with no value, empty text or null, as a status its folder's README does not name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const blank = yield* checked({
+        ...whole,
+        "goals/g/SPEC.md": "---\ntype: Goal\nstatus:\n---\n",
+        "goals/g/PLAN.md": '---\ntype: Plan\nstatus: ""\n---\n',
+        "explorations/e/README.md": "---\ntype: Exploration\nstatus: ~\n---\n"
+      })
+      expect(blank.failed).toBe(true)
+      expect(refusedAt(blank)).toEqual(["explorations/e/README.md:3", "goals/g/PLAN.md:3", "goals/g/SPEC.md:3"])
+      expect(A.head(A.filter(printed(blank), Str.includes("goals/g/SPEC.md")))).toEqual(
+        O.some(
+          "err: docs:check FAIL  goals/g/SPEC.md:3 gives `status` nothing, which goals/README.md does not name: a document of goals/\n    is active, done or dropped (docs/laws.md)."
+        )
+      )
+    })
+  )
+
+  it.effect(
     "refuses a README of the goals or the explorations that names no status once a document there gives one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const unnamed = yield* checked({

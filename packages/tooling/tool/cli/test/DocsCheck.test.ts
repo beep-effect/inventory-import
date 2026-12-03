@@ -81,7 +81,7 @@ const passing: Tree = {
   "docs/reference.md": "---\ntype: Reference\n---\n\nThe commit to read the map at.\n",
   "docs/standards/index.md": "# Standards\n\n* [S](s.md) - a standard\n",
   "docs/standards/s.md":
-    "---\ntype: Standard\ntitle: S\ndescription: One rule.\n---\n\n## SR-1. One\n\nWords.\n\nCheck: `bun run docs:check`\n",
+    "---\ntype: Standard\ntitle: S\ndescription: One rule.\nreach: own\n---\n\n## SR-1. One\n\nWords.\n\nCheck: `bun run docs:check`\n",
   "goals/README.md": "---\ntype: Readme\n---\n\nThe goals: `status` (`active`, `done` or `dropped`).\n",
   "explorations/README.md":
     "---\ntype: Readme\n---\n\nThe explorations: `status` (`active`, `parked`, `graduated` or\n`dropped`).\n",

@@ -48,7 +48,7 @@ copied tests included, with no override.
   reserves, needs no `type`: an `index.md` has a section under a heading and frontmatter only at its folder's root,
   where it may hold `okf_version: "0.3"`, `title`, `description`, `license` and keys of our own, never a key the
   format gives a concept; a `log.md` has no frontmatter, and its level-two headings are days written `YYYY-MM-DD`,
-  newest first. A goal's or an exploration's `status`, in any document of `goals/` or `explorations/` that gives one,
+  newest first. A goal's or an exploration's `status`, in any document of `goals/` or `explorations/` that has the key (empty too),
   is one its folder's README names in backticks after `status`, and a README that names none is refused once a
   document there gives one. Each refusal names the file and the line. Otherwise an unknown type, key or status is not
   refused (the format leaves them to readers; the types are step 4's), and a folder whose root declares no
