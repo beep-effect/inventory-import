@@ -31,7 +31,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual, pipe } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -42,7 +42,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { isDecisionFile, isNamed } from "../Decisions/Decisions.rules.ts"
+import { isDecisionFile, isNamed, slugOfFile } from "../Decisions/Decisions.rules.ts"
 import { GovernsLine, governsLines } from "./Comments.schema.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
 import { foundIn } from "./internal/budget.ts"
@@ -133,16 +133,6 @@ export interface DecisionAt {
   readonly slug: string
   readonly governs: ReadonlyArray<{ readonly line: number; readonly written: string }>
 }
-
-/** The slug of a decision file, `<date>-<slug>.md`. */
-const slugOf = (file: string): string =>
-  pipe(
-    Str.split("/")(file),
-    A.last,
-    O.getOrElse(() => file),
-    Str.replace(/^\d{4}-\d{2}-\d{2}-/, ""),
-    Str.replace(/\.md$/, "")
-  )
 
 /** Whether the `governs:` list of `decision` lists the pointer at `at` in `file`. */
 const lists = (input: {
@@ -238,7 +228,7 @@ export const decisionFiles = Effect.fn("Comments.decisionFiles")(function* (): E
     (file) =>
       Effect.map(repo.text(repo.join(repo.root, file)), (text) => ({
         file,
-        slug: slugOf(file),
+        slug: slugOfFile(file),
         governs: governsLines(text)
       })),
     { concurrency: 16 }

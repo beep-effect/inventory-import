@@ -23,7 +23,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { baseName, field, isDecisionFile, isLog, isNamed, logNames } from "./Decisions.rules.ts"
+import { baseName, field, isDecisionFile, isLog, isNamed, logNames, slugOfFile } from "./Decisions.rules.ts"
 import { DecisionState, DecisionsFinding, Frozen } from "./Decisions.schema.ts"
 
 /** Where the frozen logs are named, from the repository's root. */
@@ -59,11 +59,12 @@ export const decisionsSentence: (finding: DecisionsFinding) => Line = DecisionsF
       `${file} has no usable '${name}' in its frontmatter. A decision says type: Decision, title:, date: (the day in its\n` +
         "    name) and state: (open, answered or superseded)."
     ),
-  SharedName: ({ name, files }) =>
+  SharedName: ({ slug, files }) =>
     fail(
-      `${A.length(files)} decision files are named ${name}: ${A.join(files, ", ")}. A decision file's name is the\n` +
-        "    repository's only one of it: add the packet's name to each slug (2026-12-03-the-documentation-brief-matches.md)\n" +
-        "    with git mv, and follow every link to it."
+      `${A.length(files)} decision files have the slug ${slug}: ${A.join(files, ", ")}. A decision's slug, its file\n` +
+        "    name without the date, is the repository's only one of it, so a `decision: <slug>` pointer names one file: add\n" +
+        "    the packet's name to each slug (2026-12-03-the-documentation-brief-matches.md) with git mv, and follow every\n" +
+        "    link to it."
     ),
   Held: ({ frozen, decisions: count }) =>
     out(
@@ -144,8 +145,8 @@ export const decisions = Effect.fn("Decisions.check")(function* (): Effect.fn.Re
     { concurrency: 1 }
   )
   const shared = A.map(
-    A.filter(R.toEntries(A.groupBy(own, baseName)), ([, named]) => A.length(named) > 1),
-    ([name, named]) => DecisionsFinding.cases.SharedName.make({ name, files: named })
+    A.filter(R.toEntries(A.groupBy(own, slugOfFile)), ([, named]) => A.length(named) > 1),
+    ([slug, named]) => DecisionsFinding.cases.SharedName.make({ slug, files: named })
   )
   const refused = A.flatten([A.flatten(frozen), fresh, A.flatten(unwhole), shared])
   return A.isReadonlyArrayNonEmpty(refused)

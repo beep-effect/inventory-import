@@ -125,7 +125,9 @@ export const DecisionsFinding = S.TaggedUnion({
     field: S.String.pipe(S.annotateKey({ description: "The frontmatter field that is missing or wrong" }))
   },
   SharedName: {
-    name: S.String.pipe(S.annotateKey({ description: "The file name, `<date>-<slug>.md`, that more than one has" })),
+    slug: S.String.pipe(
+      S.annotateKey({ description: "The slug, the file name without its date and `.md`, that more than one has" })
+    ),
     files: S.Array(fileKey).pipe(S.annotateKey({ description: "Each decision file of that name, from the root" }))
   },
   Held: {
@@ -153,7 +155,7 @@ export declare namespace DecisionsFinding {
     | { readonly _tag: "NewLog"; readonly file: string }
     | { readonly _tag: "Misnamed"; readonly file: string }
     | { readonly _tag: "Unreadable"; readonly file: string; readonly field: string }
-    | { readonly _tag: "SharedName"; readonly name: string; readonly files: ReadonlyArray<string> }
+    | { readonly _tag: "SharedName"; readonly slug: string; readonly files: ReadonlyArray<string> }
     | { readonly _tag: "Held"; readonly frozen: number; readonly decisions: number }
 }
 

@@ -142,10 +142,32 @@ describe("docs check, the decisions", () => {
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
         expect.stringMatching(
-          /^err: docs:check FAIL {2}3 decision files are named 2026-11-29-one-thing\.md: explorations\/a\/decisions\/2026-11-29-one-thing\.md, explorations\/b\/decisions\/2026-11-29-one-thing\.md, goals\/c\/decisions\/2026-11-29-one-thing\.md\. /
+          /^err: docs:check FAIL {2}3 decision files have the slug one-thing: explorations\/a\/decisions\/2026-11-29-one-thing\.md, explorations\/b\/decisions\/2026-11-29-one-thing\.md, goals\/c\/decisions\/2026-11-29-one-thing\.md\. /
         )
       ])
-      expect(printed(report)[0]).toContain("add the packet's name to each slug")
+      expect(printed(report)[0]).toContain("the packet's name to each slug")
+    })
+  )
+
+  it.effect(
+    "refuses one slug two decisions/ folders share on two days, since a pointer names the slug without its date",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          "explorations/a/decisions/2026-11-29-the-brief-matches.md": decision("answered"),
+          "explorations/b/decisions/2026-12-03-the-brief-matches.md": Str.replace(
+            "2026-11-29",
+            "2026-12-03"
+          )(decision("answered"))
+        },
+        checked
+      )
+      expect(report.failed).toBe(true)
+      expect(printed(report)).toEqual([
+        expect.stringMatching(
+          /^err: docs:check FAIL {2}2 decision files have the slug the-brief-matches: explorations\/a\/decisions\/2026-11-29-the-brief-matches\.md, explorations\/b\/decisions\/2026-12-03-the-brief-matches\.md\. /
+        )
+      ])
     })
   )
 })

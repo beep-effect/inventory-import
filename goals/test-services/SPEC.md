@@ -96,7 +96,7 @@ All in [explorations/effect-test-services/decisions](../../explorations/effect-t
 - [sayError's spies fixed, and "once" asserted](../../explorations/effect-test-services/decisions/2026-11-29-sayerror-spies-fixed-and-once-asserted.md)
 - [A ported command keeps its output proof as a test](../../explorations/effect-test-services/decisions/2026-11-29-a-ported-command-keeps-its-output-proof-as-a-test.md)
 - [The outcome rows' budget in processor time](../../explorations/effect-test-services/decisions/2026-11-29-the-outcome-rows-budget-in-processor-time.md)
-- [The brief matches](../../explorations/effect-test-services/decisions/2026-11-29-the-brief-matches.md)
+- [The brief matches](../../explorations/effect-test-services/decisions/2026-11-29-the-effect-test-services-brief-matches.md)
 - [The law has named exceptions](../../explorations/effect-test-services/decisions/2026-11-29-the-law-has-named-exceptions.md),
   which widens the second above
 - [Three commands left out of the seams](../../explorations/effect-test-services/decisions/2026-11-29-three-commands-left-out-of-the-seams.md),
