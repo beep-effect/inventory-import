@@ -111,7 +111,7 @@ export const makeContext = (input: {
     const found = input.itemsOf({ row, file })
     const held: ReadonlyArray<RowItem> = A.isReadonlyArrayNonEmpty(found)
       ? found
-      : [RowItem.make({ part: O.none(), file }, { disableChecks: true })]
+      : [RowItem.make({ part: O.none(), file })]
     return A.map(held, (item) => ({ row, item }))
   })
   const rows = A.map(parts, ({ row, item }, order): FileRow =>
@@ -166,12 +166,11 @@ export const makeContext = (input: {
     totals: A.filter(input.table.rows, (row) => A.contains(totalNumbers, row.rowNumber)),
     unusedColumns: A.map(
       A.filter(input.table.columns, (column) => !A.contains(used, column.index)),
-      // A column of the table as it was staged: not checked again.
       (column) =>
-        UnusedColumn.make(
-          { ...column, filled: A.filter(fileRows, (row) => O.isSome(filledAt(row, column.index))).length },
-          { disableChecks: true }
-        )
+        UnusedColumn.make({
+          ...column,
+          filled: A.filter(fileRows, (row) => O.isSome(filledAt(row, column.index))).length
+        })
     )
   }
 }

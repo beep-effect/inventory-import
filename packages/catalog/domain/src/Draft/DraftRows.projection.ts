@@ -218,7 +218,7 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
             0,
             (latest, one) => Math.max(latest, one.change)
           ),
-          parts: A.zipWith(patches, rows, (patch, named) => Part.make({ patch, rows: named }, { disableChecks: true }))
+          parts: A.zipWith(patches, rows, (patch, named) => Part.make({ patch, rows: named }))
         }))
       )
   )

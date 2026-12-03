@@ -1084,13 +1084,10 @@ export const heldToTries = (input: {
   readonly questions: ReadonlyArray<ComparisonQuestion>
   readonly changed: ReadonlyArray<ComparisonChanged>
 }): { readonly changed: ReadonlyArray<ComparisonChanged>; readonly held: HeldTries } => {
-  const columns = ColumnsAsked.make(
-    {
-      reads: A.map(fields, columnsOf({ head: input.head, choices: input.choices })),
-      moves: input.moves
-    },
-    { disableChecks: true }
-  )
+  const columns = ColumnsAsked.make({
+    reads: A.map(fields, columnsOf({ head: input.head, choices: input.choices })),
+    moves: input.moves
+  })
   const earlier = O.match(
     O.filter(input.earlier, (held) => sameColumns(held.columns, columns)),
     { onNone: A.empty<Answered>, onSome: (held) => held.answered }
@@ -1194,8 +1191,7 @@ export const takenBackOfMatch = (input: {
                       )
                     )
                   )
-                }),
-                { disableChecks: true }
+                })
               )
             ]
       })

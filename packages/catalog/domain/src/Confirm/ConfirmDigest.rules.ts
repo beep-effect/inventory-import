@@ -133,13 +133,12 @@ export const confirmPicture = (input: {
       reasons: row.reasons,
       leftOutFor: row.leftOutFor
     }
-    const unchecked = { disableChecks: true }
     return ReviewedRow.match(row, {
-      ready: ({ item, update }) => ReadyPictureRow.make({ ...fields, item, update }, unchecked),
-      decision: ({ item }) => DecisionPictureRow.make({ ...fields, item }, unchecked),
-      cannot: ({ item }) => CannotPictureRow.make({ ...fields, item }, unchecked),
-      out: ({ item }) => OutPictureRow.make({ ...fields, item }, unchecked),
-      already: ({ item }) => AlreadyPictureRow.make({ ...fields, item }, unchecked)
+      ready: ({ item, update }) => ReadyPictureRow.make({ ...fields, item, update }),
+      decision: ({ item }) => DecisionPictureRow.make({ ...fields, item }),
+      cannot: ({ item }) => CannotPictureRow.make({ ...fields, item }),
+      out: ({ item }) => OutPictureRow.make({ ...fields, item }),
+      already: ({ item }) => AlreadyPictureRow.make({ ...fields, item })
     })
   })
 }
