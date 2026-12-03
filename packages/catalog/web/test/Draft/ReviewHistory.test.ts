@@ -30,7 +30,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
-import { followDraft, reviewLocal, reviewState } from "@inventory/catalog-web/ReviewDraft.atoms"
+import { followDraftOf, reviewLocalOf, reviewStateOf } from "@inventory/catalog-web/Review/ReviewDraft.atoms"
 import { libraryClockFaked, settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -171,23 +171,23 @@ const visit: {
         server.current = { ...server.current, decisions: decisions }
         registry.set(importViewOf(id), viewAt({ id, revision, decisions }))
         registry.mount(importViewShownOf(id))
-        registry.mount(reviewLocal(id))
-        registry.mount(followDraft(id))
-        registry.mount(reviewState(id))
+        registry.mount(reviewLocalOf(id))
+        registry.mount(followDraftOf(id))
+        registry.mount(reviewStateOf(id))
       }),
-      state: () => registry.get(reviewState(id)),
+      state: () => registry.get(reviewStateOf(id)),
       /** The person takes a step on the region. */
       run: (action: Action) => {
         const next = act({
           columns: reviewColumns,
           rows: A.map(["row-2", "row-3"], (rowId, index) => ReviewRow.make({ id: rowId, line: index + 2, cells: {} })),
-          state: registry.get(reviewState(id)),
+          state: registry.get(reviewStateOf(id)),
           action,
           recheck: O.none(),
           fixable: () => false,
           rejects: false
         }).state
-        registry.set(reviewState(id), next)
+        registry.set(reviewStateOf(id), next)
         return next
       }
     }

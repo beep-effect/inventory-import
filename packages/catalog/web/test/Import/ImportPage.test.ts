@@ -1,6 +1,7 @@
 import { RegistryContext, useAtomMount } from "@effect/atom-react"
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 // What the import page draws of an import its address names, and what it follows while it is drawn. A read that failed
 // with an answer from before keeps the step drawn (the same one, with whatever is typed in it) under a line that says
@@ -21,6 +22,7 @@ import { vi } from "vitest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { readAgain, readAgainWhenBackOf } from "@inventory/catalog-web/Import/ImportPage.atoms"
 import { ImportPage } from "@inventory/catalog-web/Import/ImportPage.screen"
 import {
@@ -58,7 +60,8 @@ const mounted = vi.mocked(useAtomMount)
 vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, success: () => 0, error: () => 0 })
 }))
-vi.mock("../../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => "THE REVIEW" }))
+vi.mock("../../src/Review/ReviewStep.screen.tsx", () => ({ ReviewStep: () => "THE REVIEW" }))
+vi.mock("../../src/Result/ResultStep.screen.tsx", () => ({ ResultStep: () => "THE RESULT" }))
 vi.mock("../../src/Upload/UploadStep.screen.tsx", () => ({ UploadStep: () => "THE UPLOAD" }))
 
 type Refusal = ImportNotFound | HttpApiError.InternalServerErrorProblem
@@ -142,6 +145,34 @@ describe("the import page", () => {
       const t = yield* world(pageStart)
       const html = yield* drawn(t.registry)
       expect(html).toContain("THE UPLOAD")
+    })
+  )
+
+  it.effect(
+    "opens the Result step with the stored result of a confirmed import",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+      const search = window.location.search
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          window.location.search = search
+        })
+      )
+      window.location.search = `?import=${id}&step=result`
+      const result = ImportResult.make({
+        importedBy: "Dana",
+        importedAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
+        created: 0,
+        updated: 0,
+        already: 0,
+        notImported: 0,
+        takenBack: 0,
+        fixed: { cells: 0, rows: 0 },
+        rows: []
+      })
+      const t = yield* world(Effect.succeed(viewAt({ id, revision: 4, status: "Imported", result: O.some(result) })))
+      yield* readsAnswer
+      const html = yield* drawn(t.registry)
+      expect(html).toContain("THE RESULT")
     })
   )
 

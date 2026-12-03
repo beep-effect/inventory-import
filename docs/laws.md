@@ -119,6 +119,9 @@ copied tests included, with no override.
   `terms/<slug>`. The graph prints counts and gives each unresolved value with its file, line and allowed
   kinds. The frozen prose value of `supersedes` stays a finding. Code declarations under `governs` belong to the
   decision-pointers law.
+- **A generated glossary matches its term files.** Run
+  `bun run beep docs glossary --write` after changing a term. The migration command accepts the reviewed
+  hand-written glossary and preserves each entry’s label, definition, section and mistake.
 - **A literal member and a tag are PascalCase** (Benjamin, 2026-12-03, "Law + trait";
   `docs/standards/schema-first.md`, SF-12; goals/pascal-case-literals, step 4): in any code file under `apps/` and
   `packages/`, tests included, every string member of a `LiteralKit`, `S.Literals` or `S.Literal`, every tag of

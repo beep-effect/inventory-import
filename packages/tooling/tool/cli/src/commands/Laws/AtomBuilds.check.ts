@@ -69,7 +69,7 @@ const standard = `docs/ui.md, "State is atoms"`
  * Whether the law reads a file, from the root: a UI file (`isUiFile`, the vendored folders left out) in a package's
  * `src/` or an app's `src/web/`, not a test and not a declaration.
  *
- * @example atomBuildsRead(packages)("packages/catalog/web/src/ReviewStep.screen.tsx") // true
+ * @example atomBuildsRead(packages)("packages/catalog/web/src/ItemsPage.screen.tsx") // true
  */
 export const atomBuildsRead =
   (packages: ReadonlyArray<UiPackage>) =>

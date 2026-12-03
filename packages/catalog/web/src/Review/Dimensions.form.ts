@@ -1,0 +1,92 @@
+/**
+ * The form of the dimensions popover: length, width and height, each a box read as the import reads a dimensions
+ * cell, and their unit, a choice of cm or in. Save writes the cell's JSON, in the brief's own keys, as the popover
+ * always has. The one thing not to break: a box is read by `readDimensions` itself, on the cell the popover would
+ * write, so its sentence is the reader's word for word; no rule of a box is written here.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
+import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
+import { Read, readDimensions } from "@inventory/catalog-domain/Review/CellReading.rules"
+import { fieldCodec } from "@inventory/form/Form.rules"
+import { stringify } from "@inventory/ui/Json.rules"
+
+import { catalogForms } from "../Catalog/CatalogForms.runtime.ts"
+import { dimensionsCell } from "./CellDrafts.rules.ts"
+import type { DimensionsDraft } from "./values/DimensionsDraft.value.ts"
+
+/** Dimensions as the cell's JSON text: what Save writes once every box reads. */
+export const dimensionsText = (sizes: Dimensions): string =>
+  stringify({ length: sizes.length, width: sizes.width, height: sizes.height, unit: sizes.unit })
+
+/** Boxes that read: the others a box is read beside, so the reader's sentence is about that box alone. */
+const readingBoxes: DimensionsDraft.Encoded = { length: "1", width: "1", height: "1", unit: "cm" }
+
+/** The reader's sentence for the cell these boxes write, or none when it reads. */
+const sentenceOf = (boxes: DimensionsDraft.Encoded): O.Option<string> =>
+  Read.$match({ Ok: () => O.none<string>(), Bad: ({ message }) => O.some(message) })(
+    readDimensions(dimensionsCell(boxes))
+  )
+
+/** One measurement's box: read by `readDimensions` on the cell it writes, beside two boxes that read. */
+const measureBox = (key: "length" | "width" | "height") =>
+  fieldCodec(S.Finite)({
+    read: (text) =>
+      O.match(sentenceOf({ ...readingBoxes, [key]: text }), {
+        onSome: (sentence) => Result.fail(sentence),
+        // The cell read, so the box held a number: the one the cell holds, as `numberOrText` wrote it (`Number` reads
+        // past the spaces around it, as that trim does).
+        onNone: () => Result.succeed(Number(text))
+      }),
+    show: (size) => `${size}`
+  })
+
+/** The four boxes, each read into what the item stores. */
+export class DimensionsBoxes extends S.Opaque<DimensionsBoxes, { readonly brand: unique symbol }>()(
+  S.Struct({
+    length: measureBox("length").annotateKey({ description: "The length as typed" }),
+    width: measureBox("width").annotateKey({ description: "The width as typed" }),
+    height: measureBox("height").annotateKey({ description: "The height as typed" }),
+    unit: Dimensions.fields.unit.pipe(
+      S.annotateKey({ description: "The unit chosen, cm or in" }),
+      S.withConstructorDefault(Effect.succeed("cm" as const))
+    )
+  }).annotate({ description: "The dimensions popover's boxes, each read as the import reads the cell" })
+) {}
+
+/** What the dimensions popover holds as typed: the text of each measurement and the unit chosen. */
+export declare namespace DimensionsBoxes {
+  export interface Encoded {
+    readonly length: string
+    readonly width: string
+    readonly height: string
+    // literal-case: unit symbols stored with the dimension
+    readonly unit: "cm" | "in"
+  }
+}
+
+/** The popover's boxes read into the item's dimensions, which the contract checks once more. */
+export const DimensionsForm = DimensionsBoxes.pipe(S.decodeTo(Dimensions))
+
+/** The item's dimensions the popover's boxes read into. */
+export type DimensionsForm = typeof DimensionsForm.Type
+
+/** What the dimensions popover holds as typed: the text of each measurement and the unit chosen. */
+export declare namespace DimensionsForm {
+  export type Encoded = DimensionsBoxes.Encoded
+}
+
+/** The dimensions popover's form: its submit gives the cell's JSON, which the popover's `save` writes. */
+export const dimensionsForm = catalogForms.make({
+  schema: DimensionsForm,
+  submit: dual(2, (sizes: DimensionsForm, _context: { readonly values: DimensionsForm.Encoded }) =>
+    Effect.succeed(dimensionsText(sizes))
+  )
+})

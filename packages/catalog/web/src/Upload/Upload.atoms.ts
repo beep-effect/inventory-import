@@ -158,7 +158,7 @@ const set: {
     )
   }
   // While the rows are saving, fetch the review's code, so it is ready when the import is.
-  if (UploadState.guards.Saving(next)) prefetchChunk(() => import("../ReviewStep.screen.tsx"))
+  if (UploadState.guards.Saving(next)) prefetchChunk(() => import("../Review/ReviewStep.screen.tsx"))
 })
 
 /** How an upload ended, for a caller that keeps something until it does (the chosen file, for Continue). */

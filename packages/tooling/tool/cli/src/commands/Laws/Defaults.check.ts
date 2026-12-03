@@ -222,11 +222,6 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "the text a file cell gives the review: its trim is a proposal the person sees as before and after (Benjamin, 2026-11-23)"
   },
   {
-    file: "packages/catalog/web/src/internal/CellForms.tsx",
-    kinds: ["Normalise"],
-    why: "the repair box of a reviewed cell: the trim reads what the person typed over the file's value, shown as before and after (Benjamin, 2026-11-26)"
-  },
-  {
     file: "packages/catalog/web/src/internal/itemText.ts",
     kinds: ["Normalise"],
     why: "how a reviewed cell's number, vendors and tags are shown: the trim is for display of the file's own text (Benjamin, 2026-11-26)"
@@ -237,12 +232,12 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "how a cost, a count and a total are shown, moved from itemText.ts so the review's question reads them as Items does: the trim is for display of the file's own text (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/catalog/web/src/internal/WhyFlagged.tsx",
+    file: "packages/catalog/web/src/Review/WhyFlagged.component.tsx",
     kinds: ["Normalise"],
     why: "the file's own name and SKU shown beside why a row was flagged: the trim is for display of a reviewed cell (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/catalog/web/src/internal/cellDrafts.ts",
+    file: "packages/catalog/web/src/Review/CellDrafts.rules.ts",
     kinds: ["Normalise"],
     why: "the reader of what the person typed into a reviewed cell's repair box (Benjamin, 2026-11-26)"
   },

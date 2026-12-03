@@ -400,7 +400,7 @@ A package not yet swept still uses the old composer.
 
 A confirmed import can be taken back while the records it created are unchanged. The import has the whole shape:
 `POST /api/v1/imports/:id/commit` is the Confirm, `POST /api/v1/imports/:id/take-back` the take-back, and the Result
-step (`packages/catalog/web/src/ResultStep.screen.tsx`) says what it will do and shows what it did. Files:
+step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will do and shows what it did. Files:
 `migrations/20261118191225_0001_init/migration.sql` (`importBatch`, `record.batchId` and `revision`), `packages/catalog/host/src/ImportStore.adapter.ts` (`commit`,
 `takeBack`, the `TakeBackState` in each view), `packages/catalog/host/src/ItemStore.adapter.ts` (`edit`), `test/server/Imports.slow.test.ts`.
 
@@ -458,7 +458,7 @@ A file with a row per item and a quantity column per month, or a row that lists 
 one row. The import does this end to end: one function says how a row becomes records, and the review, the screen,
 the confirm, the result and the take-back key each record on its own id. Files: `packages/catalog/domain/src/Review/Review.rules.ts`
 (`ItemsOfRow`, `recordsOfRow`, `rowId`, `rowPlace`), `packages/catalog/domain/src/Review/ItemsOfRow.reference.ts`, `packages/catalog/host/src/ImportStore.adapter.ts`,
-`migrations/20261118191225_0001_init/migration.sql` (`part`, `sourcePart`) and `packages/catalog/web/src/ImportReview.rules.ts`. The gallery's "One line, several records"
+`migrations/20261118191225_0001_init/migration.sql` (`part`, `sourcePart`) and `packages/catalog/web/src/Review/ImportReview.rules.ts`. The gallery's "One line, several records"
 (`/gallery/review?state=months`) shows the region with it.
 
 - **Say it once, in the domain.** `itemsOfRow` in `packages/catalog/domain/src/Review/Review.rules.ts` says how a row becomes items; the review screen

@@ -47,7 +47,8 @@ import {
 } from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
 import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
 import { ActWaiting } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
-import { liveReview, liveReviewPress, liveReviewWaiting } from "@inventory/catalog-web/LiveReview.atoms"
+import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
+import { liveReviewPressOf, liveReviewWaitingOf } from "@inventory/catalog-web/Review/LiveReview.atoms"
 import { forgetReads } from "@inventory/client/Api.runtime"
 import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -535,14 +536,14 @@ it.effect(
     const world = yield* staged
     const client = yield* world.memberAs(ana)
     const registry = yield* world.registryAs(ana)
-    const read = liveReview(importId)
+    const read = importReviewOf(importId)
     yield* Effect.acquireRelease(
       Effect.sync(() => registry.mount(read)),
       (release) => Effect.sync(release)
     )
     yield* AtomRegistry.getResult(registry, read, { suspendOnWaiting: true }).pipe(Effect.orDie)
     registry.set(
-      liveReviewPress(importId),
+      liveReviewPressOf(importId),
       Act.cases.Row.make({
         type: "Row",
         step: "live-edit",
@@ -554,7 +555,7 @@ it.effect(
     yield* world.drain
     const offered = yield* client.MySteps({ importId }).pipe(Effect.orDie)
     expect(offered.entries).toContainEqual(expect.objectContaining({ step: "live-edit", inForce: true }))
-    yield* AtomRegistry.toStream(registry, liveReviewWaiting(importId)).pipe(
+    yield* AtomRegistry.toStream(registry, liveReviewWaitingOf(importId)).pipe(
       Stream.filter((waiting) => waiting === 0),
       Stream.take(1),
       Stream.runDrain
