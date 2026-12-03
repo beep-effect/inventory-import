@@ -1071,6 +1071,58 @@ describe("laws assertions", () => {
     })
   )
 
+  it.effect(
+    "puts a mark that names nothing where a comment inside code was, since the page shows the comment there, so it never joins a path or a reason",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const decided = (body: string) =>
+        inTree(
+          { ...boundBaseline, [bothDecision]: decisionText({ type: "Decision", state: "answered", body }) },
+          inRepository(citing(bothDecision))
+        )
+      const failed = `err: assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`
+      const noPath = `err:   ${boundHead} ${bothDecision}, answered, whose text does not hold the path ${bound}. Add to ${bothDecision}: the path ${bound} ${unseen}${asStaged}`
+      const noReason = `err:   ${boundHead} ${bothDecision}, answered, whose text does not hold the reason word for word. Add to ${bothDecision}: the reason, word for word ${spacing}${asStaged}`
+      const splitPath = Str.replace(".ts", "<!-- -->.ts")(bound)
+      const reason = `the reason "${boundReason}".`
+      // The page shows `gap<!-- -->.ts` in each, never `gap.ts`: a code span, one of a longer run, one over two lines,
+      // one after an escaped backtick, one after a comment that holds a backtick, a fenced block and an indented one.
+      for (const body of [
+        `- Answer: approved for \`${splitPath}\`, ${reason}`,
+        `- Answer: approved for \`\` ${splitPath} \`\`, ${reason}`,
+        `- Answer: approved for \`see\n${splitPath}\`, ${reason}`,
+        `- Answer: approved for \\\` and \`${splitPath}\`, ${reason}`,
+        `- Answer: <!-- a \` --> approved for \`${splitPath}\`, ${reason}`,
+        `Answer: ${reason}\n\n\`\`\`text\n${splitPath}\n\`\`\``,
+        `Answer: ${reason}\n\n    ${splitPath}`
+      ]) {
+        const said = yield* decided(body)
+        expect(said).toEqual([failed, noPath])
+      }
+      // The page shows `typing<!-- --> gap` in the reason's code span, never `typing gap`.
+      const splitReason = yield* decided(
+        `- Answer: approved for \`${bound}\`, the reason \`${Str.replace("typing gap", "typing<!-- --> gap")(boundReason)}\`.`
+      )
+      expect(splitReason).toEqual([failed, noReason])
+      // A comment in prose beside a code span, or holding a backtick, is still taken out with nothing in its place.
+      for (const body of [
+        `- Answer: approved for \`${bound}\`<!-- a note -->, ${reason}`,
+        `- Answer: <!-- a \` --> approved for \`${bound}\`, ${reason}`,
+        `- Answer: approved for \`${bound}\`, the reason "${Str.replace("typing gap", "typing<!-- a note --> gap")(boundReason)}".`
+      ]) {
+        const said = yield* decided(body)
+        expect(said).toEqual([ok])
+      }
+    })
+  )
+
+  it("counts a path as a link's target only where the target is written from the root, as the ledger's key is", () => {
+    expect(holdsPath(`[the gap](${bound})`, bound)).toBe(true)
+    expect(holdsPath(`[the gap](${bound}#L3)`, bound)).toBe(true)
+    expect(holdsPath(`[the gap](../../../${bound})`, bound)).toBe(false)
+    expect(holdsPath(`[the gap](./${bound})`, bound)).toBe(false)
+    expect(holdsPath(`[${bound}](../../../${bound})`, bound)).toBe(true)
+  })
+
   it("takes a letter, mark or digit of any script, or an invisible format character, beside the path as carrying it on", () => {
     for (const text of [
       `é${bound}`,

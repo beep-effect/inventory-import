@@ -334,11 +334,17 @@ copied tests included, with no override.
   hyphen), `_`, `.`, `/` or `-` just before it, and none of those but `.`, nor a `.` before a letter, digit, `_` or
   format character, just after it, so a backtick, a quote, a space, a comma, a colon, a full stop or the text's end may
   close it, while `src/Identity.tsx` does not name `src/Identity.ts` and `packages/x/a/b.ts` does not name `a/b.ts`;
-  every place the path occurs is tried, places that overlap included, and a path inside a Markdown link's target counts
-  as named. The reason is contained text. What sits inside an HTML comment is not read, since the page never shows it: a
-  literal `<!--` anywhere, a code span included, hides what follows it to its `-->` or `--!>`, or to the text's end,
-  `<!-->` and `<!--->` are empty, as HTML reads them, and a comment is taken out with nothing in its place, so the words
-  on either side are read joined, as the page shows them. Both sides are read in Unicode's composed form (NFC), with
+  every place the path occurs is tried, places that overlap included. A Markdown link's target names the path only when
+  it is written from the root, `[gap](packages/x/src/gap.ts)`; a relative target, `(../../../packages/x/src/gap.ts)` or
+  `(./packages/...)`, has a `/` or `.` just before the path, so the path must also stand whole elsewhere in the text, as
+  the link's text for one. The reason is contained text. What sits inside an HTML comment is not read: a literal `<!--`
+  anywhere, code included, hides what follows it to its `-->` or `--!>`, or to the text's end, and `<!-->` and
+  `<!--->` are empty, as HTML reads them. In prose, where the page never shows a comment, it is taken out with nothing
+  in its place, so the words on either side are read joined, as the page shows them. Inside code (a code span, a fenced
+  or an indented block), the page shows the comment as written, so a mark that names nothing stands in its place: what
+  it hides stays unread, and `` `packages/x/src/gap<!-- -->.ts` `` names no path, nor does a reason split there match.
+  Where the law cannot tell code from prose (a line indented four columns in a list, a backtick a comment holds), it
+  reads code, which can refuse an honest decision but never joins what the page shows apart. Both sides are read in Unicode's composed form (NFC), with
   every run of whitespace as JavaScript's `\s` reads it (spaces, tabs, line breaks, the non-breaking space, U+2028,
   U+FEFF and the other Unicode spaces) as one space, so a reason wrapped over lines, or written with a non-breaking
   space or a decomposed accent, matches; nothing else is eased, neither case, punctuation, a typographic quote nor

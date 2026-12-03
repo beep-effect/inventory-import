@@ -10,16 +10,20 @@
  * The decision is a file git's index holds as a file at stage 0 (a link, a folder, a file never added and one still
  * unmerged are refused, each in its sentence), in a decisions log: the root's, an exploration's or a goal's. Read as
  * the index holds it, its frontmatter says `type: Decision`, a title, a date and `state: answered`, and its text, each
- * HTML comment taken out with nothing left in its place, names the entry's source file path whole, as the ledger's
- * key writes it, and contains its exact reason. A literal `<!--` anywhere, a code span included, hides what follows
- * it to its `-->` or `--!>`, or to the text's end; `<!-->` and `<!--->` are empty, as HTML reads them. The path stands
- * whole where no letter, mark or digit of any script, no invisible format character, `_`, `.`, `/` or `-` stands just
- * before it, and none of those but `.`, nor a `.` before a letter, digit, `_` or format character, stands just after
- * it: a file is not named by a longer name that starts with it, nor a path by a longer path that ends with it, and a
- * path inside a Markdown link's target counts as named. Both are read in Unicode's composed form with every run of
- * whitespace, as JavaScript's `\s` reads it (the non-breaking space and U+2028 and U+FEFF among it), as one space;
- * case, punctuation, typographic quotes and every other invisible character stay exact. A base with no part anywhere
- * holds no approval, so every entry is new against it.
+ * HTML comment taken out, names the entry's source file path whole, as the ledger's key writes it, and contains its
+ * exact reason. A literal `<!--` anywhere, code included, hides what follows it to its `-->` or `--!>`, or to the
+ * text's end; `<!-->` and `<!--->` are empty, as HTML reads them. In prose nothing is left in a comment's place, so the
+ * words on either side are read joined, as the page shows them; inside code (a code span, a fenced or an indented
+ * block), where the page shows the comment as written, a mark that names nothing stands in its place, so a comment
+ * there never joins a path or a reason. The path stands whole where no letter, mark or digit of any script, no
+ * invisible format character, `_`, `.`, `/` or `-` stands just before it, and none of those but `.`, nor a `.` before
+ * a letter, digit, `_` or format character, stands just after it: a file is not named by a longer name that starts
+ * with it, nor a path by a longer path that ends with it. A Markdown link's target names the path only when it is
+ * written from the repository's root; a relative target, one opening with `../` or `./`, has a `/` or `.` just before
+ * the path, so the path must stand whole elsewhere in the text, as the link's text for one. Both are read in Unicode's
+ * composed form with every run of whitespace, as JavaScript's `\s` reads it (the non-breaking space and U+2028 and
+ * U+FEFF among it), as one space; case, punctuation, typographic quotes and every other invisible character stay
+ * exact. A base with no part anywhere holds no approval, so every entry is new against it.
  *
  * The law does not hold what the decision means, and review does: the reason is matched as contained text, so a
  * shorter reason that is a phrase of the decision's text passes, as does a decision that names the path and the
@@ -75,6 +79,7 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
+import { shownText } from "./internal/shownText.ts"
 import type { Node } from "./internal/tryCode.ts"
 import { children, isNode, parsedAs } from "./internal/tryCode.ts"
 
@@ -858,18 +863,11 @@ export const holdsPath: {
 })
 
 /**
- * A text with each HTML comment taken out and nothing left in its place, as a reader of the page sees it: a comment
- * opens at a literal `<!--` wherever it stands, a code span included, and ends at the first `-->` or `--!>` after it,
- * or at the text's end; `<!-->` and `<!--->` are empty comments, as HTML reads them. Nothing is put where a comment
- * was, so two words it stood between are read joined, as the page shows them.
- */
-const uncommented = Str.replace(/<!--(?:-?>|[\s\S]*?(?:--!?>|$))/gu, "")
-
-/**
  * What the decision `approval` names says of it: the file's place, then the stage-0 entry git's index holds at that
  * path exactly, its frontmatter, read from that entry with the reader `decisions list` uses, and its text, its HTML
- * comments taken out (`uncommented`), which must name `file` whole (the ledger's key, from the root: the entry's path
- * now; `holdsPath`) and contain `reason` word for word, whitespace and Unicode form apart (`holdsWords`). A decision
+ * comments taken out (`shownText`: in prose with nothing in their place, inside code with a mark that names nothing),
+ * which must name `file` whole (the ledger's key, from the root: the entry's path now; `holdsPath`) and contain
+ * `reason` word for word, whitespace and Unicode form apart (`holdsWords`). A decision
  * comes in as git's index holds it, since CI reads only what is committed: a file never added, a folder, a link or a
  * file with only the stages of a conflict is no decision here, even when what the working tree holds reads as one. A
  * file git ignores counts once it is added by force, since the index then holds it.
@@ -915,9 +913,9 @@ const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* 
   if (O.isNone(read)) return DecisionStanding.NotDecision({ decision })
   const { state } = read.value
   if (state !== "answered") return DecisionStanding.Unanswered({ decision, state })
-  const shownText = uncommented(text)
-  const path = holdsPath(shownText, file)
-  const said = holdsWords(shownText, reason)
+  const seen = shownText(text)
+  const path = holdsPath(seen, file)
+  const said = holdsWords(seen, reason)
   return path && said ? DecisionStanding.Answered() : DecisionStanding.Unbound({ decision, path, reason: said })
 })
 
