@@ -47,7 +47,7 @@ const reviewed = review({
 
 describe("a vendor lead time over the cap", () => {
   it("reads the cap itself as a lead time", () => {
-    expect(A.map(reviewed.rows, (row) => row.outcome)).toEqual(["ready", "ready", "cannot"])
+    expect(A.map(reviewed.rows, (row) => row.outcome)).toEqual(["Ready", "Ready", "Cannot"])
   })
 
   it("puts the row over the cap in Cannot import, counted before Confirm", () => {

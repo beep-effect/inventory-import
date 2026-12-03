@@ -145,7 +145,7 @@ const leftOut = '{"out":true}'
 const kept = '{"kept":true}'
 const typed = '{"edits":{"name":"Hex bolt M8"}}'
 // A group's texts as the screen writes them (`GroupPatches`, `GroupRows`): `DraftRows` reads them.
-const patch = '[{"kind":"accept","column":"unitCost","lift":false}]'
+const patch = '[{"kind":"Accept","column":"unitCost","lift":false}]'
 const rowsThreeAndTwelve = '[["row-3","row-12"]]'
 
 // What a story's act holds unless it says otherwise: opened at revision 0, nothing seen of a group or an undo, not
@@ -1136,10 +1136,10 @@ it.effect("an act made on an older matching is refused, whatever it decides", ()
       ColumnMatched.Event.make({ change: 1, matching: 1, columns: skuInB, by: "dana", byName: O.some("Dana") })
     ),
     Story.provide(CurrentActor, ana),
-    Story.when(act({ row: "row-12", step: "a1", saw: 0, flags: '{"stored":"replace"}', madeOn: 0 })),
+    Story.when(act({ row: "row-12", step: "a1", saw: 0, flags: '{"stored":"Replace"}', madeOn: 0 })),
     Story.rejected(MatchedSince.make({ matching: 1 })),
-    Story.when(act({ row: "row-12", step: "a2", saw: 0, flags: '{"stored":"replace"}', madeOn: 1 })),
-    ...recorded({ change: 2, by: "ana", step: "a2", flags: '{"stored":"replace"}', madeOn: 1 }, row12, "row-12"),
+    Story.when(act({ row: "row-12", step: "a2", saw: 0, flags: '{"stored":"Replace"}', madeOn: 1 })),
+    ...recorded({ change: 2, by: "ana", step: "a2", flags: '{"stored":"Replace"}', madeOn: 1 }, row12, "row-12"),
     // Nor is one that decides nothing on a row that holds nothing.
     Story.when(act({ row: "row-3", step: "a3", saw: 0, flags: "{}", madeOn: 0 })),
     Story.rejected(MatchedSince.make({ matching: 1 }))

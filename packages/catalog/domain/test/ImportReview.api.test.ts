@@ -118,7 +118,7 @@ const elena: Actor = Actor.make({
 
 // The texts as the screen writes them: a decision's flags, a group's patch and the rows that got it.
 const typed = '{"edits":{"name":"Hex bolt M8"}}'
-const leaveOutPatch = '[{"kind":"leaveOut"}]'
+const leaveOutPatch = '[{"kind":"LeaveOut"}]'
 const rowsThreeAndFour = '[["row-3","row-4"]]'
 
 /** What the import's review is compared against: a file of its own, and a row an earlier confirm created. */
@@ -499,7 +499,7 @@ describe("ImportReview, read right after the act it follows", () => {
             change: 2,
             madeOn: 0,
             by: "ana",
-            parts: [{ patch: { kind: "leaveOut" }, rows: ["row-3", "row-4"] }]
+            parts: [{ patch: { kind: "LeaveOut" }, rows: ["row-3", "row-4"] }]
           }
         ]
       })
@@ -570,10 +570,10 @@ describe("ImportReview, the review it runs", () => {
         (match) => [match.field, match.how, O.map(matchedColumn(match), (column) => column.index)] as const
       )
       expect(A.filter(how, ([, kind]) => kind !== "None")).toEqual([
-        ["sku", "heading", O.some(2)],
-        ["name", "heading", O.some(0)],
-        ["uom", "person", O.some(6)],
-        ["unitCost", "heading", O.some(1)]
+        ["sku", "Heading", O.some(2)],
+        ["name", "Heading", O.some(0)],
+        ["uom", "Person", O.some(6)],
+        ["unitCost", "Heading", O.some(1)]
       ])
       expect(read.fileName).toBe("items.csv")
       expect(A.map(read.unusedColumns, (column) => column.index)).toEqual([3, 4, 5, 7, 8, 9])

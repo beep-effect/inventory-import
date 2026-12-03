@@ -19,8 +19,8 @@ describe("the five outcome words the spans and the metric count rows by", () => 
       yield* decoding.succeedEffect("left_out", "Out")
       yield* decoding.succeedEffect("already_there", "Already")
       yield* decoding.failEffect("needs a decision", "Expected OutcomeWord")
-      yield* encoding.succeedEffect("decision", "needs_a_decision")
-      yield* encoding.succeedEffect("already", "already_there")
+      yield* encoding.succeedEffect("Decision", "needs_a_decision")
+      yield* encoding.succeedEffect("Already", "already_there")
     })
   )
 

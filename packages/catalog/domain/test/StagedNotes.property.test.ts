@@ -36,7 +36,7 @@ import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 
 const LayoutKind = NoteKind.check(
-  S.makeFilter((kind: string) => kind !== "formatNotShown", { expected: "a kind of note other than a number format's" })
+  S.makeFilter((kind: string) => kind !== "FormatNotShown", { expected: "a kind of note other than a number format's" })
 )
 type LayoutKind = typeof LayoutKind.Type
 const LayoutKinds = S.NonEmptyArray(LayoutKind)
@@ -153,13 +153,13 @@ describe("a staged file's notes", () => {
       expect(A.take(out.notes, room)).toEqual(kept)
       // A total row's warning is kept with every row it names.
       if (counts.warning > 0) {
-        expect(A.map(A.take(out.notes, 1), (note) => [note.kind, note.rows])).toEqual([["totalRow", totalRows]])
+        expect(A.map(A.take(out.notes, 1), (note) => [note.kind, note.rows])).toEqual([["TotalRow", totalRows]])
       }
       expect(out.notes.length).toBe(maxNotes)
       const warningsLeft = Math.max(counts.warning - room, 0)
       const summary = A.takeRight(out.notes, 1)
       expect(A.map(summary, (note) => [note.kind, note.level])).toEqual([
-        ["notesNotKept", warningsLeft > 0 ? "warning" : "info"]
+        ["NotesNotKept", warningsLeft > 0 ? "Warning" : "Info"]
       ])
       for (const note of summary) {
         // The two numbers it says, read out of its sentence: the notes not kept, and the warnings among them.
