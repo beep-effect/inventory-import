@@ -258,9 +258,9 @@ describe("laws scripts", () => {
 
   it("reads a run block of five lines as glue and one of six as a script", () => {
     expect(workflowPlaces(workflow)).toEqual([
-      { line: 7, kind: "github-script" },
-      { line: 12, kind: "inline-eval" },
-      { line: 23, kind: "long-run" }
+      { line: 7, kind: "GitHubScript" },
+      { line: 12, kind: "InlineEval" },
+      { line: 23, kind: "LongRun" }
     ])
     expect(lineRuns("vite build && node scripts/check.mjs")).toEqual(O.some("node"))
     expect(lineRuns("bun run --cwd apps/inventory dev")).toEqual(O.none())

@@ -261,7 +261,7 @@ const keepFor: {
     }).pipe(Atom.setIdleTTL(Duration.zero))
     // On the page's runtime with the API runtime's services, so the five minutes pass on its clock.
     const timer = pageRuntime().runFork(
-      Effect.sleep(Keeping.match(keeping, { page: () => Duration.infinity, unwatched: () => keepUnwatched })).pipe(
+      Effect.sleep(Keeping.match(keeping, { Page: () => Duration.infinity, Unwatched: () => keepUnwatched })).pipe(
         Effect.andThen(
           Effect.sync(() => {
             active = false
@@ -363,7 +363,7 @@ export const makeHolds = (read: {
           letGo(member)
           read.leave(member)
         })
-        const keep = keepFor(registry, held, "unwatched", () => {
+        const keep = keepFor(registry, held, "Unwatched", () => {
           stop()
           MutableHashMap.remove(kept, member)
           read.leave(member)
@@ -541,7 +541,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
             later(registry, () => {
               takenUp(registry, taken)
               if (
-                Keeping.is.unwatched(keeping) &&
+                Keeping.is.Unwatched(keeping) &&
                 Duration.isGreaterThan(age, freshEnough) &&
                 registry.getNodes().has(asked)
               ) {
@@ -567,7 +567,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
               // Something newer was learned while it was out (an answer a screen gave, or a write this answer may not
               // include): asked once more, and what the screen gave stays on screen until that answer lands, so the
               // screen never steps back to what the server held when this request left.
-              const again = Keeping.is.unwatched(keeping) && landedAt.newer !== start.newer
+              const again = Keeping.is.Unwatched(keeping) && landedAt.newer !== start.newer
               later(registry, () => {
                 if (!registry.getNodes().has(asked)) return
                 if (again) return onceMore(registry)
@@ -628,8 +628,8 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
       // answer under a second old counts as fresh, or a read answered before its first look would be asked twice. An
       // answer kept for the page is never asked again.
       const fresh = Keeping.match(keeping, {
-        page: () => held,
-        unwatched: () => Atom.swr(held, { staleTime: freshEnough })
+        Page: () => held,
+        Unwatched: () => Atom.swr(held, { staleTime: freshEnough })
       })
       return {
         asked,

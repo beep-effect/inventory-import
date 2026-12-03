@@ -39,11 +39,11 @@ export const columns: ReadonlyArray<RecordColumn<RowOutcome>> = [
     // Why, for a row that was already there or not imported; and who left it out, when someone did.
     cell: (row) => {
       const reason = O.match(outcomeReasonOf(row), { onNone: () => null, onSome: (said) => said })
-      return RowOutcome.guards.notImported(row)
+      return RowOutcome.guards.NotImported(row)
         ? DecidedBy.match(row.decidedBy, {
-            person: (person) =>
+            Person: (person) =>
               `${englishFailure(row.reason)} (${O.match(person.name, { onNone: () => importWords.notRecorded, onSome: (name) => name })})`,
-            nobody: () => reason
+            Nobody: () => reason
           })
         : reason
     }

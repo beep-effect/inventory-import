@@ -13,7 +13,7 @@ import { PencilIcon } from "lucide-react"
 
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
-import { categories } from "@inventory/catalog-contract/values/Category.value"
+import { categories, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { Code } from "@inventory/ui/Code.component"
 import { NotSet } from "@inventory/ui/NotSet.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
@@ -114,7 +114,13 @@ function ItemEditorDialog({ base, initial, problems, notice }: EditorState.Open)
           <form.AppField name="name">{(field) => <field.TextField label="Name" />}</form.AppField>
           <div className="grid grid-cols-2 gap-4">
             <form.AppField name="category">
-              {(field) => <field.ChoiceField label="Category" choices={categories} />}
+              {(field) => (
+                <field.ChoiceField
+                  label="Category"
+                  choices={categories}
+                  labelOf={(category) => categoryWords[category]}
+                />
+              )}
             </form.AppField>
             <form.AppField name="uom">
               {(field) => <field.ChoiceField label="Unit of measure" choices={uoms} />}
@@ -158,7 +164,7 @@ function ItemEditorDialog({ base, initial, problems, notice }: EditorState.Open)
 }
 
 /** Changes an item from a pencil in its row or an Edit button on its phone card. */
-export type ItemEditorProps = { readonly item: StoredItem; readonly trigger: "icon" | "button" }
+export type ItemEditorProps = { readonly item: StoredItem; readonly trigger: "Icon" | "Button" }
 
 export function ItemEditor(props: ItemEditorProps) {
   const itemId = props.item.id
@@ -176,7 +182,7 @@ export function ItemEditor(props: ItemEditorProps) {
       }}
     >
       <DialogTrigger asChild>
-        {props.trigger === "button" ? (
+        {props.trigger === "Button" ? (
           <Button variant="outline" size="touch" disabled={saving} data-edit-item={itemId}>
             {saving ? "Saving" : "Edit"}
             <span className="sr-only"> {props.item.name}</span>

@@ -28,8 +28,8 @@ const views = viewRows({
   state: emptyState,
   recheck: O.some(recheck)
 })
-const asking: ReadonlyArray<Entry> = A.map(A.filter(views, RowView.guards.needs), (view): Entry => ({
-  type: "row",
+const asking: ReadonlyArray<Entry> = A.map(A.filter(views, RowView.guards.Needs), (view): Entry => ({
+  type: "Row",
   view
 }))
 

@@ -5,7 +5,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertFailure, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
@@ -28,6 +28,7 @@ import { ConfirmPlanExpiryPage } from "@inventory/catalog-domain/Confirm/values/
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import * as AuthorizeConfirmPlanExpiry from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import { ConfirmPlanExpired } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
@@ -38,6 +39,7 @@ import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenI
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ConfirmPlanFenced from "@inventory/catalog-domain/Import/events/ConfirmPlanFenced.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import { ConfirmPlanHistory } from "@inventory/catalog-domain/Import/values/ConfirmPlanHistory.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -48,6 +50,28 @@ const expired = ConfirmId.make("00000000-0000-4000-8000-000000000026")
 const used = ConfirmId.make("00000000-0000-4000-8000-000000000027")
 const organizationId = "org_prairie"
 const actor = Actor.make({ organizationId, memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+
+it.effect(
+  "refuses expiry when the import has either unknown-history sentinel",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const staged = ImportStaged.evolve(
+      ImportState.Unstaged.make({}),
+      ImportStaged.Event.make({ organizationId, fileName: "items.csv", rows: 1, columns: "by heading", by: "ana" })
+    )
+    assertTrue(ImportState.guards.Open(staged))
+    for (const accepted of ["unrecorded", "Unrecorded"]) {
+      const state = ImportState.Open.make({ ...staged, planHistory: ConfirmPlanHistory.make({ accepted, fenced: "" }) })
+      const result = yield* AuthorizeConfirmPlanExpiry.decide(
+        state,
+        AuthorizeConfirmPlanExpiry.Command.make({
+          importId,
+          plan: expired
+        })
+      ).pipe(Effect.provideService(CurrentActor, actor), Effect.result)
+      assertFailure(result, ImportNotFound.make({ reason: NoImportThere }))
+    }
+  })
+)
 
 it.effect(
   "an unused plan is fenced before deletion and an accepted plan stays protected",

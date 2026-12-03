@@ -131,7 +131,7 @@ export declare namespace Decided {
  * @category predicates
  * @since 0.0.0
  */
-export const inForce = (group: Decided): boolean => ActStanding.guards.inForce(group.standing)
+export const inForce = (group: Decided): boolean => ActStanding.guards.InForce(group.standing)
 
 /**
  * **Details**

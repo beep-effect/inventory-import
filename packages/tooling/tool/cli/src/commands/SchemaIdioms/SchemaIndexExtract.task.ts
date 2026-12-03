@@ -63,9 +63,9 @@ const PROBE_PRELUDE = A.join(
     'import type * as SchemaTransformation from "effect/SchemaTransformation";',
     "type Ret<R> = R extends S.Codec<infer T, infer E, any, any> ? { schema: { t: T; e: E } }",
     "  : R extends AST.Check<infer I> ? { check: I } : { other: 1 };",
-    'declare function probe<T, E>(s: S.Codec<T, E, any, any>): { kind: "schema"; t: T; e: E };',
-    'declare function probe<A extends ReadonlyArray<any>, R>(f: (...a: A) => R): { kind: "fn"; r: Ret<R> };',
-    'declare function probe(x: unknown): { kind: "other" };',
+    'declare function probe<T, E>(s: S.Codec<T, E, any, any>): { kind: "Schema"; t: T; e: E };',
+    'declare function probe<A extends ReadonlyArray<any>, R>(f: (...a: A) => R): { kind: "Fn"; r: Ret<R> };',
+    'declare function probe(x: unknown): { kind: "Other" };',
     "export type Modules = [typeof SchemaGetter, typeof SchemaTransformation];"
   ],
   "\n"
@@ -244,7 +244,7 @@ const propertyType: {
 const typeText = (type: Type): string => normalizeTypeText(type.getText(undefined, TYPE_TEXT_FLAGS))
 
 /** What the probe says a value is: a schema with its two sides, a function with its result, or anything else. */
-const ProbeKind = LiteralKit(["schema", "fn", "other"])
+const ProbeKind = LiteralKit(["Schema", "Fn", "Other"])
 type ProbeKind = typeof ProbeKind.Type
 
 const probeKind: {
@@ -271,7 +271,7 @@ const entryOf: {
         probeKind(type, declaration),
         O.flatMap((kind) =>
           ProbeKind.match(kind, {
-            schema: (): O.Option<SchemaIndexEntry> =>
+            Schema: (): O.Option<SchemaIndexEntry> =>
               O.map(
                 O.all([propertyType(type, "t", declaration), propertyType(type, "e", declaration)]),
                 ([decoded, encoded]) =>
@@ -282,13 +282,13 @@ const entryOf: {
                     ...doc
                   })
               ),
-            fn: (): O.Option<SchemaIndexEntry> =>
+            Fn: (): O.Option<SchemaIndexEntry> =>
               pipe(
                 propertyType(type, "r", declaration),
                 O.flatMap((result) => propertyType(result, "check", declaration)),
                 O.map((input) => SchemaIndexCheck.make({ name, input: typeText(input), ...doc }))
               ),
-            other: (): O.Option<SchemaIndexEntry> => O.none()
+            Other: (): O.Option<SchemaIndexEntry> => O.none()
           })
         )
       )

@@ -22,7 +22,7 @@ import { isNode, nodesIn, readStatements, scanWords } from "./tryCode.ts"
 export const throwHelper = "@beep/test-throw"
 
 /** What is found: a `throw` statement, or a module that names the helper (an import, a re-export, an `import()`). */
-export const ThrowForm = LiteralKit(["throw", "helper"]).pipe(
+export const ThrowForm = LiteralKit(["Throw", "Helper"]).pipe(
   $RepoCliId
     .create("commands/Laws/internal/throwCode")
     .annoteSchema("ThrowForm", { description: "The statement or helper reference found by the throw scanner" })
@@ -31,7 +31,7 @@ export const ThrowForm = LiteralKit(["throw", "helper"]).pipe(
 export type ThrowForm = typeof ThrowForm.Type
 /** The encoded value of `ThrowForm`, written out. */
 export declare namespace ThrowForm {
-  export type Encoded = "throw" | "helper"
+  export type Encoded = "Throw" | "Helper"
 }
 
 /** Whether a node names `throwHelper` as the module it reads from. */
@@ -52,7 +52,11 @@ const inTree = (program: Node): ReadonlyArray<Statement<ThrowForm>> =>
   nodesIn({
     program,
     pick: (node): O.Option<ThrowForm> =>
-      node.type === "ThrowStatement" ? O.some("throw") : namesHelper(node) ? O.some("helper") : O.none()
+      node.type === "ThrowStatement"
+        ? O.some(ThrowForm.Enum.Throw)
+        : namesHelper(node)
+          ? O.some(ThrowForm.Enum.Helper)
+          : O.none()
   })
 
 /** In example code that does not parse: the word `throw`, not a member's name (`generator.throw`). */
@@ -61,7 +65,7 @@ const inScan = (code: string): ReadonlyArray<Statement<ThrowForm>> => {
   scanWords({
     code,
     visit: ({ at, before, word }) => {
-      if (word === "throw" && before !== ".") found.push({ at, form: "throw" })
+      if (word === "throw" && before !== ".") found.push({ at, form: ThrowForm.Enum.Throw })
     }
   })
   return found
@@ -71,7 +75,7 @@ const inScan = (code: string): ReadonlyArray<Statement<ThrowForm>> => {
  * Every `throw` statement of `source` and every place it names the helper, in its code and in its doc comments'
  * examples, or where and why it was not read.
  *
- * @example readThrow({ file: "Root.ts", source: 'throw new Error("no root")' }).found // [{ line: 1, form: "throw", inExample: false }]
+ * @example readThrow({ file: "Root.ts", source: 'throw new Error("no root")' }).found // [{ line: 1, form: "Throw", inExample: false }]
  */
 export const readThrow = (input: { readonly file: string; readonly source: string }): StatementsRead<ThrowForm> =>
   readStatements({ ...input, find: { inTree, inScan } })

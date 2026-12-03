@@ -107,6 +107,7 @@ const none: ReadonlyArray<ReadRow> = []
  * What the `t` attribute of a cell says it holds (ECMA-376 part 1, 18.18.11): a shared string, a formula's string,
  * a boolean, an error, an ISO date, inline text, or a number. A cell with no `t`, or one nobody knows, is a number.
  */
+// literal-case: SpreadsheetML (ECMA-376) values of a cell's t attribute
 const CellType = LiteralKit(["s", "str", "b", "e", "d", "inlineStr", "n"]).pipe(
   $XlsxId.annoteSchema("CellType", { description: "Worksheet XML tokens that identify the kind of cell value" })
 )
@@ -121,6 +122,7 @@ const XmlNumber = S.Trim.pipe(
 )
 const XmlBoolean = S.Trim.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
+  // literal-case: the xsd:boolean tokens SpreadsheetML writes
   S.decodeTo(S.Literals(["0", "1", "false", "true"])),
   S.decodeTo(
     S.Boolean,
@@ -213,6 +215,7 @@ export class SheetReader {
   private readonly cellType = MutableRef.make<CellType>("n")
   private readonly cellStyle = MutableRef.make<O.Option<number>>(O.none())
   private readonly cellReference = MutableRef.make("")
+  // literal-case: SpreadsheetML element names (<v>, <f>, <t>)
   private readonly target = MutableRef.make<"" | "v" | "f" | "t">("")
   private readonly targetDepth = MutableRef.make(-1)
   private readonly skipDepth = MutableRef.make(-1)
@@ -366,7 +369,7 @@ export class SheetReader {
     // The part a workbook names as a sheet opens with <worksheet>, in any prefix; anything else is not a sheet, and
     // reading it as an empty one would show a sheet the file does not have. Every reader of a sheet comes here.
     if (depth === 1) {
-      if (name !== "worksheet") this.refuse("notAWorksheet")
+      if (name !== "worksheet") this.refuse("NotAWorksheet")
       return
     }
     if (this.skipDepth.current !== -1) return
@@ -430,7 +433,7 @@ export class SheetReader {
     }
     this.rowCount.current += 1
     if (number > MAX_ROW || this.rowCount.current > this.limits.maxRows) {
-      this.fail("rows")
+      this.fail("Rows")
       return
     }
     if (number <= this.previousRow.current) {
@@ -482,7 +485,7 @@ export class SheetReader {
         this.warn(BadAddress.make({ sheet: this.sheet, row: this.rowNumber.current, raw: Str.slice(0, 255)(written) }))
     }
     if (column >= this.limits.maxColumns) {
-      this.fail("columns")
+      this.fail("Columns")
       return
     }
     this.inCell.current = true
@@ -537,7 +540,7 @@ export class SheetReader {
         }
       }
       if (text.length > MAX_FORMULA_CHARS * 4) {
-        this.fail("cellChars")
+        this.fail("CellChars")
         return
       }
       formula = O.some(XlsxCell.isFormulaText(text) ? text : "")
@@ -546,7 +549,7 @@ export class SheetReader {
     let value: XlsxValue = blank
     const raw = this.hasInline.current ? this.inlineText.current : this.valueText.current
     if (raw.length > writtenCellChars(this.limits.maxCellChars) || unescaped(raw).length > this.limits.maxCellChars) {
-      this.fail("cellChars")
+      this.fail("CellChars")
       return
     }
     const unreadable = (reason: UnreadableCell["reason"]): XlsxValue => {
@@ -566,14 +569,14 @@ export class SheetReader {
           s: () => {
             const written = Str.trim(raw)
             const text = sharedIndex.test(written) ? this.strings[Number(written)] : undefined
-            return text === undefined ? unreadable("sharedString") : XlsxText.make({ kind: "Text", text })
+            return text === undefined ? unreadable("SharedString") : XlsxText.make({ kind: "Text", text })
           },
           str: () => XlsxText.make({ kind: "Text", text: detached(unescaped(raw)) }),
           b: () => {
             const decoded = decodeBoolean(raw)
-            return O.match(decoded, { onNone: () => unreadable("boolean"), onSome: (value) => (value ? yes : no) })
+            return O.match(decoded, { onNone: () => unreadable("Boolean"), onSome: (value) => (value ? yes : no) })
           },
-          e: (): XlsxValue => (S.is(XlsxErrorCode)(raw) ? XlsxError.make({ code: raw }) : unreadable("errorCode")),
+          e: (): XlsxValue => (S.is(XlsxErrorCode)(raw) ? XlsxError.make({ code: raw }) : unreadable("ErrorCode")),
           d: () => {
             // A clock past 23:59:59 is no time of day: it would roll into another valid-looking date, so it is
             // unreadable. The fraction of a second is kept: rounding it is the format's to do, when it renders.
@@ -596,8 +599,8 @@ export class SheetReader {
                   date1904: this.date1904
                 })
             )
-            if (O.isNone(serial) || serial.value > maxSerialOf(this.date1904 ? "1904" : "1900"))
-              return unreadable("date")
+            if (O.isNone(serial) || serial.value > maxSerialOf(this.date1904 ? "Date1904" : "Date1900"))
+              return unreadable("Date")
             if (!style.dated) style = shortDate
             return XlsxDate.make({ kind: "Date", serial: serial.value })
           }
@@ -607,9 +610,11 @@ export class SheetReader {
           const text = Str.trim(raw)
           if (Str.isEmpty(text)) return blank
           const decoded = decodeNumber(raw)
-          if (O.isNone(decoded)) return unreadable("number")
+          if (O.isNone(decoded)) return unreadable("Number")
           const number = decoded.value
-          return style.dated && S.is(XlsxSerial)(number) && number <= maxSerialOf(this.date1904 ? "1904" : "1900")
+          return style.dated &&
+            S.is(XlsxSerial)(number) &&
+            number <= maxSerialOf(this.date1904 ? "Date1904" : "Date1900")
             ? XlsxDate.make({ kind: "Date", serial: number })
             : XlsxNumber.make({ kind: "Number", value: number })
         }

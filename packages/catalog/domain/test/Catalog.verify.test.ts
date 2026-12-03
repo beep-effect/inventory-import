@@ -139,7 +139,7 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
   const patchOf = (text: string): string =>
     O.getOrThrow(
       S.encodeOption(GroupPatches)([
-        Patch.cases.edit.make({ kind: "edit", column: "name", value: `verify-${indexOf(text)}` })
+        Patch.cases.Edit.make({ kind: "Edit", column: "name", value: `verify-${indexOf(text)}` })
       ])
     )
   const rowsOf = (text: string): string => O.getOrThrow(S.encodeOption(GroupRows)([[`row-${indexOf(text) + 1}`]]))

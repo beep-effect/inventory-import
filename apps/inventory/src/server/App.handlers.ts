@@ -61,9 +61,9 @@ const systemEndpoints = Effect.gen(function* () {
     // It spends the key: an editor or above, like any write, and one of the day's model calls.
     yield* requireRole("editor")
     if (modelIsOn(openRouter.status)) {
-      const call = yield* allowance.take("check")
-      if (AllowanceAnswer.guards.usedUp(call)) return yield* ModelCallsUsedUp.make({ reason: call.reason })
-      if (AllowanceAnswer.guards.uncounted(call)) return yield* ModelCallsUncounted.make({ reason: call.reason })
+      const call = yield* allowance.take("Check")
+      if (AllowanceAnswer.guards.UsedUp(call)) return yield* ModelCallsUsedUp.make({ reason: call.reason })
+      if (AllowanceAnswer.guards.Uncounted(call)) return yield* ModelCallsUncounted.make({ reason: call.reason })
     }
     const [took, answer] = yield* Effect.timed(
       askModel(openRouter, {

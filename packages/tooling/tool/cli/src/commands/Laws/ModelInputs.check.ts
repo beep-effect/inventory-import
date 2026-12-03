@@ -66,15 +66,21 @@ const $I = $RepoCliId.create("commands/Laws/ModelInputs.rules")
  *
  * @category schemas
  */
-export const ReachedBy = LiteralKit(["imports", "names"]).pipe(
+export const ReachedBy = LiteralKit(["Imports", "Names"]).pipe(
   $I.annoteSchema("ReachedBy", { description: "Whether a file is imported, or named by a mutants file" })
 )
 export type ReachedBy = typeof ReachedBy.Type
 
 /** The encoded value of `ReachedBy`, written out. */
 export declare namespace ReachedBy {
-  export type Encoded = "imports" | "names"
+  export type Encoded = "Imports" | "Names"
 }
+
+/** The verb each way of reaching a file is printed as, in the sentence that names the file it was reached from. */
+const reachedWords: (by: ReachedBy) => string = ReachedBy.match({
+  Imports: () => "imports",
+  Names: () => "names"
+})
 
 /**
  * What `laws model-inputs` finds: every file a model reaches in the inputs of each task that reads it, or each one that
@@ -247,15 +253,15 @@ export const modelInputsSentence: (finding: ModelInputsFinding) => Line = ModelI
     ),
   Unmatched: ({ task, file, from, by, turbo, glob }) =>
     err(
-      `  ${file}${file === from ? "" : `, which ${from} ${by},`} is in no input of ${task} in ${turbo}: add "${glob}" to its inputs`
+      `  ${file}${file === from ? "" : `, which ${from} ${reachedWords(by)},`} is in no input of ${task} in ${turbo}: add "${glob}" to its inputs`
     ),
   Outside: ({ task, file, from, by, turbo, dir, glob }) =>
     err(
-      `  ${file}${file === from ? "" : `, which ${from} ${by},`} is outside ${dir}, and ${task} in ${turbo} names no inputs, so it reads only the package's own files: write its inputs as "${turboDefault}" and "${glob}"`
+      `  ${file}${file === from ? "" : `, which ${from} ${reachedWords(by)},`} is outside ${dir}, and ${task} in ${turbo} names no inputs, so it reads only the package's own files: write its inputs as "${turboDefault}" and "${glob}"`
     ),
   TakenOut: ({ task, file, from, by, turbo, glob }) =>
     err(
-      `  ${file}${file === from ? "" : `, which ${from} ${by},`} is taken out of the inputs of ${task} in ${turbo} by "${glob}": remove that glob, or narrow it so it leaves this file in`
+      `  ${file}${file === from ? "" : `, which ${from} ${reachedWords(by)},`} is taken out of the inputs of ${task} in ${turbo} by "${glob}": remove that glob, or narrow it so it leaves this file in`
     ),
   Unresolved: ({ file, specifier }) =>
     err(`  ${file} imports "${specifier}", which names no file: write the path of the file it means`),
@@ -390,12 +396,12 @@ const globFor: {
 })
 
 /** The two kinds of walk: from the whole model, or from the blocks a proof runs. */
-type Side = "model" | "proof"
+type Side = "Model" | "Proof"
 
 /** Where each task's walk starts: the whole model for Verify and the mutants, the blocks a proof runs for `prove`. */
 const startsOf: Readonly<Record<Side, (file: string) => boolean>> = {
-  model: (file: string): boolean => O.isSome(Str.match(/\.(model|api)\.tsx?$/)(file)),
-  proof: (file: string): boolean => O.isSome(Str.match(/\.(aggregate|decision)\.tsx?$/)(file))
+  Model: (file: string): boolean => O.isSome(Str.match(/\.(model|api)\.tsx?$/)(file)),
+  Proof: (file: string): boolean => O.isSome(Str.match(/\.(aggregate|decision)\.tsx?$/)(file))
 }
 
 const isCode = S.is(CodeFile)
@@ -535,7 +541,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
     const walk: Omit<Walk, "start"> = {
       found: seen,
       unresolved,
-      files: A.map(seen, (file): Reached => ({ file, from: start, by: ReachedBy.Enum.imports }))
+      files: A.map(seen, (file): Reached => ({ file, from: start, by: ReachedBy.Enum.Imports }))
     }
     return walk
   })
@@ -580,10 +586,10 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
       const text = yield* repo.text(turboFile)
       const turbo = yield* decodeJsonc(ModelTurbo)(turboFile, text)
       const tasks = [
-        { task: "verify", side: "model", runsMutants: false, declared: turbo.tasks.verify },
-        { task: "mutants", side: "model", runsMutants: true, declared: turbo.tasks.mutants },
-        { task: "mutants:sample", side: "model", runsMutants: true, declared: turbo.tasks["mutants:sample"] },
-        { task: "prove", side: "proof", runsMutants: false, declared: turbo.tasks.prove }
+        { task: "verify", side: "Model", runsMutants: false, declared: turbo.tasks.verify },
+        { task: "mutants", side: "Model", runsMutants: true, declared: turbo.tasks.mutants },
+        { task: "mutants:sample", side: "Model", runsMutants: true, declared: turbo.tasks["mutants:sample"] },
+        { task: "prove", side: "Proof", runsMutants: false, declared: turbo.tasks.prove }
       ] as const
       const held = A.filter(tasks, (one) => O.isSome(one.declared))
       if (!A.isReadonlyArrayNonEmpty(held)) return none
@@ -664,7 +670,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
             (walk: Walk): ReadonlyArray<Reached> =>
               A.map(walk.files, (one) =>
                 mutantsTask && one.file === start && A.contains(named, start)
-                  ? { file: start, from: mutantsPath, by: ReachedBy.Enum.names }
+                  ? { file: start, from: mutantsPath, by: ReachedBy.Enum.Names }
                   : one
               )
           )

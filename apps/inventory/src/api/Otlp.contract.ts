@@ -17,6 +17,7 @@ export const otlpPrefix = "/api/otlp"
 export const otlpStatusPath = `${otlpPrefix}/status`
 
 /** The OTLP signals the page posts, each at `${otlpPrefix}/v1/<signal>`. */
+// literal-case: OTLP signal path segments.
 export const OtlpSignal = LiteralKit(["traces", "logs", "metrics"]).annotate({
   description: "The OTLP signals the page posts"
 })
@@ -26,6 +27,7 @@ export type OtlpSignal = typeof OtlpSignal.Type
 
 /** The encoded value of `OtlpSignal`, written out. */
 export declare namespace OtlpSignal {
+  // literal-case: OTLP signal path segments.
   export type Encoded = "traces" | "logs" | "metrics"
 }
 

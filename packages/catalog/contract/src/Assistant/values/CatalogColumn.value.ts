@@ -16,10 +16,10 @@ import { ViewOperator } from "./ViewOperator.value.ts"
  * only ever "is yes" or "is no", and a list column is compared only with its own values.
  */
 export const operatorsFor: Readonly<Record<ColumnType, ReadonlyArray<ViewOperator>>> = {
-  text: ["iLike", "notILike", "eq", "ne"],
-  number: ["eq", "ne", "lt", "lte", "gt", "gte", "isEmpty", "isNotEmpty"],
-  boolean: ["eq"],
-  select: ["inArray", "notInArray"]
+  Text: ["iLike", "notILike", "eq", "ne"],
+  Number: ["eq", "ne", "lt", "lte", "gt", "gte", "isEmpty", "isNotEmpty"],
+  Boolean: ["eq"],
+  Select: ["inArray", "notInArray"]
 }
 
 /**
@@ -41,7 +41,7 @@ export const offersWhatItsTypeAllows = S.makeFilter(
 /** Only a select column has values to choose from: any other column sends `values: []`. */
 export const valuesOnlyOnSelect = S.makeFilter(
   (column: { readonly type: ColumnType; readonly values: ReadonlyArray<string> }) =>
-    ColumnType.is.select(column.type) || A.isReadonlyArrayEmpty(column.values),
+    ColumnType.is.Select(column.type) || A.isReadonlyArrayEmpty(column.values),
   {
     identifier: "ValuesOnlyOnSelect",
     title: "Values only on a select column",

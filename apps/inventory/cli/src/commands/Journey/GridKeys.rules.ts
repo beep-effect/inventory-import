@@ -19,6 +19,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category constants
  */
+// literal-case: the editor columns are named by these keys.
 export const editors = ["text", "number", "url", "long"] as const
 
 /** One editor of {@link editors}. */
@@ -123,6 +124,7 @@ export const caseCount = A.length(cases) * A.length(editors) * 2 * A.length(dela
  *
  * @category schemas
  */
+// literal-case: Playwright key names.
 export const NamedKey = LiteralKit(["F2", "Escape", "Control+z"]).annotate({
   description: "A key the journey presses rather than types"
 })

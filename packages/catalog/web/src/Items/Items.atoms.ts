@@ -104,6 +104,6 @@ export const itemsPage = shown(
         Effect.tap((answer) => Effect.sync(() => correctAddress(asked, O.some(answer.pageCount))))
       )
     },
-    { keep: "unwatched", reactivityKeys: O.some(catalogKeys.items) }
+    { keep: "Unwatched", reactivityKeys: O.some(catalogKeys.items) }
   )
 )

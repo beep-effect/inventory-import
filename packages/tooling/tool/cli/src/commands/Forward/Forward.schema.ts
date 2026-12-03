@@ -21,6 +21,7 @@ const $I = $RepoCliId.create("commands/Forward/Forward.schema")
  *
  * @category schemas
  */
+// literal-case: typed on the command line: the group word of `bun run beep agents|app|ontology`
 export const Forwarded = LiteralKit(["agents", "app", "ontology"]).pipe(
   $I.annoteSchema("Forwarded", { description: "A CLI beep forwards a call to, by the group that names it" })
 )

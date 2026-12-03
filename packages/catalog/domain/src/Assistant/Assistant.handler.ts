@@ -137,8 +137,8 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   const allowance = yield* ModelAllowance
   const log = yield* AssistantLog
   const random = yield* SecureRandom.SecureRandom
-  if (!ModelAvailability.is.on(answerer.status)) {
-    return answerByRules({ request, why: ModelAvailability.is.off(answerer.status) ? turnedOff : noKey })
+  if (!ModelAvailability.is.On(answerer.status)) {
+    return answerByRules({ request, why: ModelAvailability.is.Off(answerer.status) ? turnedOff : noKey })
   }
   const catalog = yield* toJson(
     PromptCatalog.make({ table: request.table, searchable: request.searchable, columns: request.columns })
@@ -149,12 +149,12 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
     return answerByRules({ request, why: tooLarge })
   }
   // One call from the day's allowance, taken before the call is made, so a call that fails still counts.
-  const call = yield* allowance.take("view")
-  if (AllowanceAnswer.guards.usedUp(call)) {
+  const call = yield* allowance.take("View")
+  if (AllowanceAnswer.guards.UsedUp(call)) {
     return answerByRules({ request, why: usedUpSentence(call.reason) })
   }
   // The calls could not be counted: the model is not asked, and the rules answer with the sentence that says so.
-  if (AllowanceAnswer.guards.uncounted(call)) {
+  if (AllowanceAnswer.guards.Uncounted(call)) {
     return answerByRules({ request, why: call.reason })
   }
   const asked = yield* answerer
@@ -189,7 +189,7 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
       organizationId: actor.organizationId,
       actorId: actor.id,
       actorName: actor.name,
-      action: "Asked for a view",
+      action: "AskedForAView",
       detail: `${request.table}: ${n} ${n === 1 ? "change" : "changes"} to the view, answered by ${model}`,
       agent: O.some(viewReader.agent),
       createdAt

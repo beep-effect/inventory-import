@@ -230,7 +230,7 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
   )
   const direct = A.flatMap(read, (screen) =>
     A.flatMap(screen.refs, (handed) =>
-      Verdict.guards.refused(handed.verdict) ? [at(screen.file, handed, `${handed.as}: ${handed.verdict.why}`)] : []
+      Verdict.guards.Refused(handed.verdict) ? [at(screen.file, handed, `${handed.as}: ${handed.verdict.why}`)] : []
     )
   )
   // A prop handed to a ref is steady only if every caller hands it something steady: the names of such props, those
@@ -238,7 +238,7 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
   const handedDown = (names: HashSet.HashSet<string>): HashSet.HashSet<string> => {
     const more = A.flatMap(read, (screen) =>
       A.flatMap(screen.attributes, (handed) =>
-        Verdict.guards.prop(handed.verdict) && HashSet.has(names, handed.as) && !HashSet.has(names, handed.verdict.name)
+        Verdict.guards.Prop(handed.verdict) && HashSet.has(names, handed.as) && !HashSet.has(names, handed.verdict.name)
           ? [handed.verdict.name]
           : []
       )
@@ -248,13 +248,13 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
   const carried = handedDown(
     HashSet.fromIterable(
       A.flatMap(read, (screen) =>
-        A.flatMap(screen.refs, (handed) => (Verdict.guards.prop(handed.verdict) ? [handed.verdict.name] : []))
+        A.flatMap(screen.refs, (handed) => (Verdict.guards.Prop(handed.verdict) ? [handed.verdict.name] : []))
       )
     )
   )
   const through = A.flatMap(read, (screen) =>
     A.flatMap(screen.attributes, (handed) =>
-      Verdict.guards.refused(handed.verdict) && HashSet.has(carried, handed.as)
+      Verdict.guards.Refused(handed.verdict) && HashSet.has(carried, handed.as)
         ? [at(screen.file, handed, `${handed.as} is handed down to a ref: ${handed.verdict.why}`)]
         : []
     )

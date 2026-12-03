@@ -53,7 +53,7 @@ describe("review history keeps the newest 200 steps, and labels shorten the valu
       const rowId = group.rowIds[0]
       assertDefined(rowId)
       const edits = A.makeBy(undoStepsKept + 1, (i) =>
-        Action.cases.edit.make({ rowId, column: "unit", value: `v${i}` })
+        Action.cases.Edit.make({ rowId, column: "unit", value: `v${i}` })
       )
       const state = A.reduce(edits, emptyState, (state, action) => run(state, action).state)
       expect(state.undo).toHaveLength(undoStepsKept)
@@ -72,7 +72,7 @@ describe("review history keeps the newest 200 steps, and labels shorten the valu
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
       const group = yield* Effect.fromOption(eachGroup)
       const value = Str.repeat(201)("x")
-      const chosen = run(emptyState, Action.cases.chooseGroup.make({ groupId: group.id, value, except: [] }))
+      const chosen = run(emptyState, Action.cases.ChooseGroup.make({ groupId: group.id, value, except: [] }))
       const label = labelOf(chosen)
       expect(Str.length(label)).toBeLessThanOrEqual(undoLabelMax)
       assertTrue(Str.endsWith("…")(label))

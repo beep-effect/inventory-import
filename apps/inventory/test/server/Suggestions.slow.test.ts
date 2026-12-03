@@ -70,10 +70,10 @@ layer(TypedApp)("suggestions for an import", (it) => {
       const first = yield* client.imports.suggest({ params: { id: staged.id } }).pipe(marcus)
       expect(SuggestionAnswer.guards.Rules(first.answeredBy)).toBe(true)
       expect(
-        A.map(first.made, (s) => (s.kind === "column" ? [] : [s.rowId, s.kind, s.to, s.by.kind, s.confidence]))
+        A.map(first.made, (s) => (s.kind === "Column" ? [] : [s.rowId, s.kind, s.to, s.by.kind, s.confidence]))
       ).toEqual([
-        ["row-7", "name", "Nylon Coil", "rule", "low"],
-        ["row-83", "name", "Copper Plate 1/4in", "rule", "low"]
+        ["row-7", "Name", "Nylon Coil", "Rule", "Low"],
+        ["row-83", "Name", "Copper Plate 1/4in", "Rule", "Low"]
       ])
       for (const made of first.made) {
         expect(A.findFirst(first.suggestions, (stored) => stored.id === made.id)).toEqual(O.some(made))
@@ -87,7 +87,7 @@ layer(TypedApp)("suggestions for an import", (it) => {
         .get({ query: { row: [RowId.make("row-7")] }, params: { id: staged.id } })
         .pipe(marcus)
       expect(view.suggestions).toEqual(first.suggestions)
-      const forRow = O.getOrThrow(A.findFirst(view.suggestions, (one) => one.kind === "name" && one.rowId === "row-7"))
+      const forRow = O.getOrThrow(A.findFirst(view.suggestions, (one) => one.kind === "Name" && one.rowId === "row-7"))
       expect(view.rowDetails).toMatchObject([
         { id: "row-7", proposals: [{ suggestionId: O.some(forRow.id), basis: forRow.basis }] }
       ])

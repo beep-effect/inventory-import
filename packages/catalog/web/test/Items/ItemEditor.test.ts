@@ -113,7 +113,7 @@ const item = StoredItem.make({
   sku: "HXB-0616",
   name: "Hex bolt M6",
   description: O.none(),
-  category: "components",
+  category: "Components",
   uom: "BX",
   unitCost: BigDecimal.make(19n, 2),
   quantityOnHand: 500,

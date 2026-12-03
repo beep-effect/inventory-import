@@ -11,26 +11,26 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Where a row stands by the person's own word. */
-export const RowPlaceKind = LiteralKit(["open", "kept", "leftOut"]).annotate({
+export const RowPlaceKind = LiteralKit(["Open", "Kept", "LeftOut"]).annotate({
   identifier: "RowPlaceKind",
-  description: "open: nothing said. kept: kept over the rows that share its SKU. leftOut: left out"
+  description: "open: nothing said. Kept: kept over the rows that share its SKU. LeftOut: left out"
 })
 /** The decoded value of `RowPlaceKind`. */
 export type RowPlaceKind = typeof RowPlaceKind.Type
 /** The encoded value of `RowPlaceKind`, written out. */
 export declare namespace RowPlaceKind {
-  export type Encoded = "open" | "kept" | "leftOut"
+  export type Encoded = "Open" | "Kept" | "LeftOut"
 }
 
 class PlaceOpen extends S.Opaque<PlaceOpen, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("open") }).annotate({
+  S.Struct({ kind: S.tag("Open") }).annotate({
     identifier: "PlaceOpen",
     description: "The person has not placed the row"
   })
 ) {}
 
 class PlaceKept extends S.Opaque<PlaceKept, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("kept") }).annotate({
+  S.Struct({ kind: S.tag("Kept") }).annotate({
     identifier: "PlaceKept",
     description: "Kept over the other rows that share its SKU"
   })
@@ -38,7 +38,7 @@ class PlaceKept extends S.Opaque<PlaceKept, { readonly brand: unique symbol }>()
 
 class PlaceLeftOut extends S.Opaque<PlaceLeftOut, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("leftOut"),
+    kind: S.tag("LeftOut"),
     wasKept: S.Boolean.pipe(
       S.annotateKey({ description: "True when the row had been kept before it was left out: putting it back keeps it" })
     )

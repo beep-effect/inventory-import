@@ -9,7 +9,7 @@
 import * as Metric from "effect/Metric"
 
 /**
- * Model calls ended, by `gen_ai.request.model`, `app.outcome` (ok or refused) and, for an answer, `app.ai.fallback`.
+ * Model calls ended, by `gen_ai.request.model`, `app.outcome` (Ok or Refused) and, for an answer, `app.ai.fallback`.
  * A call that did not answer carries `error.type`, the trouble it ended in.
  *
  * @category metrics

@@ -93,7 +93,7 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
     } = dual(3, (state: ImportBatchesState, batch: ImportBatch, rows: ReadonlyArray<BatchOutcome>): FixedCounts => {
       const wrote = HashSet.fromIterable(
         A.map(
-          A.filter(rows, (row) => OutcomeKind.is.created(row.outcome) || OutcomeKind.is.updated(row.outcome)),
+          A.filter(rows, (row) => OutcomeKind.is.Created(row.outcome) || OutcomeKind.is.Updated(row.outcome)),
           (row) => `${row.rowNumber}.${row.part}`
         )
       )
@@ -102,7 +102,7 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
         (one) =>
           one.importId === batch.importId &&
           one.batch === batch.id &&
-          Change.guards.appliedByRule(one.change) &&
+          Change.guards.AppliedByRule(one.change) &&
           HashSet.has(wrote, `${one.rowNumber}.${one.part}`)
       )
       return FixedCounts.make({

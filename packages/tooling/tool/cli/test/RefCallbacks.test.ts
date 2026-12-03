@@ -5,6 +5,7 @@ import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import type { Stream } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import { refCallbacks, refCallbacksSentence } from "../src/commands/Laws/RefCallbacks.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -18,7 +19,7 @@ const inRepository = Effect.gen(function* () {
 })
 
 /** The places a report refuses, each as "file:line  the first words of why". */
-const refusals = (report: { readonly lines: ReadonlyArray<{ readonly to: string; readonly text: string }> }) =>
+const refusals = (report: { readonly lines: ReadonlyArray<{ readonly to: Stream; readonly text: string }> }) =>
   A.map(A.drop(printed(report), 1), (line) => A.join(A.take(Str.split(" ")(line), 6), " "))
 
 const steady = `import { useAtomSubscribe, useAtomValue } from "@effect/atom-react"

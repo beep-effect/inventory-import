@@ -21,13 +21,13 @@ import { DraftUploadActivity } from "./DraftUploadActivity.value.ts"
  * @category models
  * @since 0.0.0
  */
-export const DraftActivityKind = LiteralKit(["upload", "import", "match"]).annotate({
+export const DraftActivityKind = LiteralKit(["Upload", "Import", "Match"]).annotate({
   identifier: "DraftActivityKind",
   description: "An upload's Activity line, a reopen's or a removal's, or a match's"
 })
 export type DraftActivityKind = typeof DraftActivityKind.Type
 export declare namespace DraftActivityKind {
-  export type Encoded = "upload" | "import" | "match"
+  export type Encoded = "Upload" | "Import" | "Match"
 }
 
 /**

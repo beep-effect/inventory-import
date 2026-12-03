@@ -84,7 +84,7 @@ export interface DraftStoreShape {
    * Writes one import's writes, in order, each at most once by its place. A removing write records Activity, then
    * deletes the import's rows in foreign-key order. On D1 that is importSuggestion, importDecision, importChunk,
    * importChange, importOutcome, importReplaced, importBatch, and then importDraft. Activity and the marker survive.
-   * A match's "Matched a column" line is kept by its own key, whatever the place: handed again, it adds nothing.
+   * A match's "MatchedAColumn" line is kept by its own key, whatever the place: handed again, it adds nothing.
    */
   readonly write: (writes: ReadonlyArray<DraftWrite>) => Effect.Effect<void, StorageUnavailable>
 }

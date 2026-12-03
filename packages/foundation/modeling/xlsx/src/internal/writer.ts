@@ -203,7 +203,7 @@ export const partsOf = (
     `<Relationship Id="rId1" Type="${relationships}/officeDocument" Target="xl/workbook.xml"/></Relationships>`
   const workbookXml =
     `${head}<workbook xmlns="${main}" xmlns:r="${relationships}">` +
-    (workbook.dateSystem === "1904" ? '<workbookPr date1904="1"/>' : "") +
+    (workbook.dateSystem === "Date1904" ? '<workbookPr date1904="1"/>' : "") +
     "<sheets>" +
     A.join(
       A.map(

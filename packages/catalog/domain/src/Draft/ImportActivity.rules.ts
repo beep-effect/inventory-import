@@ -31,7 +31,7 @@ import { plural } from "../Words.rules.ts"
  * @since 0.0.0
  */
 export const reopenedLine = ({ fileName, takenBack }: { readonly fileName: string; readonly takenBack: boolean }) => ({
-  action: "Reopened an import" as const,
+  action: "ReopenedAnImport" as const,
   detail: takenBack
     ? `${fileName}: to review again after it was taken back`
     : `${fileName}: to fix the rows that were not imported`
@@ -52,7 +52,7 @@ export const removedLine = ({
   readonly rowCount: number
   readonly imported: boolean
 }) => ({
-  action: "Removed an import" as const,
+  action: "RemovedAnImport" as const,
   detail: `${fileName}: ${plural(rowCount, "row", "rows")}, ${imported ? "every item it created had been taken back" : "nothing had been imported"}`
 })
 
@@ -87,7 +87,7 @@ export const nameUuidOf = (name: string): O.Option<string> =>
   })
 
 /**
- * The id of a match's "Matched a column" line: worked out from the import and the match's matching, so one match has one
+ * The id of a match's "MatchedAColumn" line: worked out from the import and the match's matching, so one match has one
  * line on every store, however often its write is handed. Activity reads every line's id as a UUID, so the key is
  * written as one: `nameUuidOf` of `DraftRows:Import/<import>:matching:<n>`, never equal for two matches of any import.
  *
@@ -119,7 +119,7 @@ const pressedOf: {
   (before: FieldColumns, after: FieldColumns): ReadonlyArray<Field>
 } = dual(2, (before: FieldColumns, after: FieldColumns): ReadonlyArray<Field> => {
   const moved = A.filter(fields, (field) => !sameColumn(before[field], after[field]))
-  const given = A.filter(moved, (field) => FieldColumn.guards.column(after[field]))
+  const given = A.filter(moved, (field) => FieldColumn.guards.Column(after[field]))
   return A.isReadonlyArrayNonEmpty(given) ? given : moved
 })
 
@@ -148,7 +148,7 @@ const countsOf = (
  *
  * @category formatting
  * @example matchedLine({ fileName: "items.csv", columns, before, after, takenBack })
- * // { action: "Matched a column", detail: 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals' }
+ * // { action: "MatchedAColumn", detail: 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals' }
  *
  * @since 0.0.0
  */
@@ -161,7 +161,7 @@ export const matchedLine = (input: {
 }) => {
   const said = A.map(pressedOf(input.before, input.after), (field) => {
     const now = input.after[field]
-    const found = FieldColumn.guards.column(now)
+    const found = FieldColumn.guards.Column(now)
       ? A.findFirst(input.columns, (column) => column.index === now.index)
       : O.none<StagedColumn>()
     const label = fieldLabels[field]
@@ -171,7 +171,7 @@ export const matchedLine = (input: {
     })
   })
   return {
-    action: "Matched a column" as const,
+    action: "MatchedAColumn" as const,
     detail: `${A.join(said, "; ")}${takenBackWords(countsOf(input.takenBack))}`
   }
 }

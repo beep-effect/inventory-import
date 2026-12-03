@@ -93,9 +93,9 @@ describe("the fences of a doc block", () => {
       code: fence.code
     }))
     expect(found).toEqual([
-      { line: 7, title: O.some("Add one"), mode: "run", code: "addOne(1) // => 2" },
-      { line: 13, title: O.some("Needs a database"), mode: "check", code: "const rows = yield* sql`select 1`" },
-      { line: 17, title: O.none(), mode: "broken", code: "nothing()" }
+      { line: 7, title: O.some("Add one"), mode: "Run", code: "addOne(1) // => 2" },
+      { line: 13, title: O.some("Needs a database"), mode: "Check", code: "const rows = yield* sql`select 1`" },
+      { line: 17, title: O.none(), mode: "Broken", code: "nothing()" }
     ])
     expect(A.map(fences(source), ({ fence }) => testName(fence))).toEqual([
       "Add one (line 7)",
@@ -206,6 +206,25 @@ describe("docs examples", () => {
         writing(ExamplesRun.make({ write: true, only: O.none() }))
       )
       expect(broken.files).toEqual([])
+    })
+  )
+
+  it.effect(
+    "replaces obsolete examples with a cacheable empty result for a workspace that runs the task",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const run = ExamplesRun.make({ write: true, only: O.some("packages/a") })
+      const result = yield* inTree(
+        {
+          ...tree("export const a = 1\n"),
+          "packages/a/package.json": json({
+            name: "@x/a",
+            scripts: { "examples:write": "beep-cli docs examples --write --package ." }
+          }),
+          "packages/a/test/doc-examples/a.test.ts": "// obsolete\n"
+        },
+        writing(run)
+      )
+      expect(result.files).toEqual(["packages/a/test/doc-examples/empty.txt"])
     })
   )
 

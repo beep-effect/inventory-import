@@ -20,18 +20,24 @@ import { Theme } from "./values/Theme.value.ts"
 
 export type { Theme }
 
-/** The theme the page shows: light or dark, never "system". */
-export type Resolved = Exclude<Theme, "system">
+/** The theme the page shows: light or dark, never System. */
+export type Resolved = Exclude<Theme, "System">
 
 const storageKey = "theme"
 const media = () => window.matchMedia("(prefers-color-scheme: dark)")
 // --background of each theme in index.css, for the browser's own bar on a phone. Constants on purpose: reading it with
 // getComputedStyle here forces a style pass inside the first render and made that task 70 ms longer (Lighthouse TBT).
-const pageColour = { light: "#ffffff", dark: "#09090b" } as const
+const pageColour = { Light: "#ffffff", Dark: "#09090b" } as const
 
-const StoredTheme = Theme.pipe(S.catchDecoding(() => Effect.succeedSome(Theme.Enum.light))).annotate({
-  description: "Use Light when the stored choice is missing, refused or unrecognized."
-})
+// literal-case: the words a browser stored before the theme's words were PascalCase, still read as the words they are now
+const EarlierTheme = S.Literals(["light", "dark", "system"]).transform(["Light", "Dark", "System"])
+
+const StoredTheme = S.Union([Theme, EarlierTheme])
+  .pipe(S.catchDecoding(() => Effect.succeedSome(Theme.Enum.Light)))
+  .annotate({
+    description:
+      "Read a stored choice in its word or the word used before, and use Light when it is missing, refused or unrecognized."
+  })
 const readStored = S.decodeUnknownResult(StoredTheme)
 
 /**
@@ -61,10 +67,10 @@ const deviceDark: Atom.Atom<boolean> = Atom.readable((get) => {
   return query.matches
 })
 
-/** The theme the page shows: the person's choice, or the device's when they chose "system". */
+/** The theme the page shows: the person's choice, or the device's when they chose System. */
 export const resolvedTheme: Atom.Atom<Resolved> = Atom.readable((get) => {
   const chosen = get(theme)
-  return chosen === "system" ? (get(deviceDark) ? "dark" : "light") : chosen
+  return Theme.is.System(chosen) ? (get(deviceDark) ? Theme.Enum.Dark : Theme.Enum.Light) : chosen
 })
 
 /**
@@ -75,7 +81,7 @@ export const themeOnPage: Atom.Atom<void> = Atom.readable((get) => {
   get.subscribe(
     resolvedTheme,
     (shown) => {
-      document.documentElement.classList.toggle("dark", shown === "dark")
+      document.documentElement.classList.toggle("dark", Theme.is.Dark(shown))
       document.querySelector('meta[name="theme-color"]')?.setAttribute("content", pageColour[shown])
     },
     { immediate: true }

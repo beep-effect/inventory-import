@@ -19,7 +19,7 @@ import { Row } from "../Row/Row.aggregate.ts"
 import * as RowState from "../Row/Row.state.ts"
 import * as RowDecided from "../Row/events/RowDecided.event.ts"
 import * as StepUndone from "../Row/events/StepUndone.event.ts"
-import { CUT } from "../values/Below.value.ts"
+import { isCut } from "../values/Below.value.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { letGo, noLevel } from "../values/Level.value.ts"
@@ -62,7 +62,7 @@ const noBelow = ""
 const notUndone = 0
 
 const underOf = (row: RowHistory): UndoLevel["next"] =>
-  row.state.below === CUT
+  isCut(row.state.below)
     ? letGo
     : O.match(row.under, {
         onNone: () => noLevel,
@@ -70,7 +70,7 @@ const underOf = (row: RowHistory): UndoLevel["next"] =>
       })
 
 const belowOf = (row: RowHistory): string =>
-  row.state.below === CUT
+  isCut(row.state.below)
     ? noBelow
     : O.match(row.under, {
         onNone: () => noBelow,
@@ -164,7 +164,7 @@ export const decisionHistoryOf = ({
 
   const { rows, undone, redo, decisions } = A.reduce(inputsOf(facts, through), initial, (replay, act): Replay => {
     if (DraftFact.guards.Stood(act)) {
-      return act.standing === "imported" ? { ...replay, redo: HashMap.empty() } : replay
+      return act.standing === "Imported" ? { ...replay, redo: HashMap.empty() } : replay
     }
     if (DraftFact.guards.Undone(act)) {
       const group = HashMap.get(replay.groups, act.step)
@@ -218,7 +218,7 @@ export const decisionHistoryOf = ({
     const rows = RowState.guards.Decided(state)
       ? HashMap.set(replay.rows, act.row, {
           state,
-          under: prior.state.below === CUT ? O.none() : O.flatMap(prior.under, (row) => row.under)
+          under: isCut(prior.state.below) ? O.none() : O.flatMap(prior.under, (row) => row.under)
         })
       : HashMap.remove(replay.rows, act.row)
     return { ...next, rows }

@@ -33,6 +33,6 @@ export const importWriteList = sqliteTable(
       foreignColumns: [importDraft.organizationId, importDraft.id]
     }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
-    check("importWriteList_list_known", sql`${t.list} IN ('sets', 'clears', 'keys', 'items', 'created', 'suggestions')`)
+    check("importWriteList_list_known", sql`${t.list} IN ('Sets', 'Clears', 'Keys', 'Items', 'Created', 'Suggestions')`)
   ]
 )

@@ -36,7 +36,7 @@ it.effect.prop(
   { picks: Picks, presses: Presses },
   Effect.fnUntraced(function* ({ picks, presses }): Effect.fn.Return<void, StoryFailure> {
     const table = yield* stage(sample("items_messy.csv"))
-    const walked = yield* walk(table, { picks: A.take(picks, presses), ...walkStart, people: "two" })
+    const walked = yield* walk(table, { picks: A.take(picks, presses), ...walkStart, people: "Two" })
     twoRuns += 1
     twoTally = addUp(twoTally, walked)
     // The story names each refusal exactly (GroupedAfter with the group in force, NotYourStep, and for a screen

@@ -5,11 +5,12 @@
  */
 
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { createColumnHelper } from "@tanstack/react-table"
@@ -20,11 +21,13 @@ import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values
 import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { Category, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 import {
   ItemCellActive,
   ItemCellAdded,
+  ItemCellCategory,
   ItemCellDimensions,
   ItemCellDiscontinued,
   ItemCellEdit,
@@ -121,57 +124,59 @@ const valuesOf = (listed: Counted) =>
     A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => entry.value),
     100
   )
+export const categoryLabel = (value: string): string => (S.is(Category)(value) ? categoryWords[value] : value)
+
 export const itemsCatalog = (facets: O.Option<ItemFacets>): ColumnCatalog => [
-  catalogColumn("name", "Name", "text", { sortable: true, hideable: false, filterable: true, values: [] }),
-  catalogColumn("sku", "SKU", "text", { sortable: true, hideable: true, filterable: true, values: [] }),
-  catalogColumn("category", "Category", "select", {
+  catalogColumn("name", "Name", "Text", { sortable: true, hideable: false, filterable: true, values: [] }),
+  catalogColumn("sku", "SKU", "Text", { sortable: true, hideable: true, filterable: true, values: [] }),
+  catalogColumn("category", "Category", "Select", {
     sortable: true,
     hideable: true,
     filterable: true,
-    values: valuesOf(O.map(facets, (found) => found.category))
+    values: A.map(valuesOf(O.map(facets, (found) => found.category)), categoryLabel)
   }),
-  catalogColumn("uom", "UoM", "select", {
+  catalogColumn("uom", "UoM", "Select", {
     sortable: true,
     hideable: true,
     filterable: true,
     values: valuesOf(O.map(facets, (found) => found.uom))
   }),
-  catalogColumn("unitCost", "Unit cost", "number", { sortable: true, hideable: true, filterable: true, values: [] }),
-  catalogColumn("quantityOnHand", "Qty on hand", "number", {
+  catalogColumn("unitCost", "Unit cost", "Number", { sortable: true, hideable: true, filterable: true, values: [] }),
+  catalogColumn("quantityOnHand", "Qty on hand", "Number", {
     sortable: true,
     hideable: true,
     filterable: true,
     values: []
   }),
-  catalogColumn("reorderPoint", "Reorder point", "text", {
+  catalogColumn("reorderPoint", "Reorder point", "Text", {
     sortable: true,
     hideable: true,
     filterable: false,
     values: []
   }),
-  catalogColumn("isActive", "Active", "text", { sortable: false, hideable: true, filterable: false, values: [] }),
-  catalogColumn("lotTracked", "Lot tracked", "text", {
+  catalogColumn("isActive", "Active", "Text", { sortable: false, hideable: true, filterable: false, values: [] }),
+  catalogColumn("lotTracked", "Lot tracked", "Text", {
     sortable: false,
     hideable: true,
     filterable: false,
     values: []
   }),
-  catalogColumn("tags", "Tags", "text", { sortable: false, hideable: true, filterable: false, values: [] }),
-  catalogColumn("firstReceivedOn", "First received", "text", {
+  catalogColumn("tags", "Tags", "Text", { sortable: false, hideable: true, filterable: false, values: [] }),
+  catalogColumn("firstReceivedOn", "First received", "Text", {
     sortable: true,
     hideable: true,
     filterable: false,
     values: []
   }),
-  catalogColumn("discontinuedOn", "Discontinued", "text", {
+  catalogColumn("discontinuedOn", "Discontinued", "Text", {
     sortable: false,
     hideable: true,
     filterable: false,
     values: []
   }),
-  catalogColumn("dimensions", "Dimensions", "text", { sortable: false, hideable: true, filterable: false, values: [] }),
-  catalogColumn("vendors", "Vendors", "text", { sortable: false, hideable: true, filterable: false, values: [] }),
-  catalogColumn("createdAt", "Added", "text", { sortable: true, hideable: true, filterable: false, values: [] })
+  catalogColumn("dimensions", "Dimensions", "Text", { sortable: false, hideable: true, filterable: false, values: [] }),
+  catalogColumn("vendors", "Vendors", "Text", { sortable: false, hideable: true, filterable: false, values: [] }),
+  catalogColumn("createdAt", "Added", "Text", { sortable: true, hideable: true, filterable: false, values: [] })
 ]
 /** A number of a range filter's ends, from the lowest and highest value there is. */
 const range = (
@@ -223,6 +228,7 @@ export const buildColumns = (canImport: boolean) => {
     col.accessor("category", {
       id: "category",
       header: ItemCellHeader,
+      cell: ItemCellCategory,
       meta: { label: labels.category },
       size: widths.category[0]
     }),
@@ -308,10 +314,10 @@ export const buildColumns = (canImport: boolean) => {
     ...edit
   ])
 }
-export const options = (listed: Counted) =>
+export const options = (text: (value: string) => string) => (listed: Counted) =>
   A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => ({
-    label: entry.value,
-    value: entry.value,
+    label: text(entry.value),
+    value: text(entry.value),
     count: entry.count
   }))
 // A flag is stored as "true" or "false" and read as Yes or No, as its cells say.
@@ -345,8 +351,8 @@ export const withFilterValues: {
     found: O.Option<ItemFacets>
   ): ReadonlyArray<ReturnType<typeof buildColumns>[number]> => {
     const values: Readonly<Record<string, object>> = {
-      category: { options: options(O.map(found, (facets) => facets.category)) },
-      uom: { options: options(O.map(found, (facets) => facets.uom)) },
+      category: { options: options(categoryLabel)(O.map(found, (facets) => facets.category)) },
+      uom: { options: options(identity)(O.map(found, (facets) => facets.uom)) },
       isActive: { options: flagOptions(O.map(found, (facets) => facets.isActive)) },
       lotTracked: { options: flagOptions(O.map(found, (facets) => facets.lotTracked)) },
       // A range in whole numbers, wide enough to hold the lowest and the highest value there is.

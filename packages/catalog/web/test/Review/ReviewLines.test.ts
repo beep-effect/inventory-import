@@ -27,7 +27,7 @@ afterAll(() => vi.unstubAllGlobals())
 it("shows the first ten waiting rows, the remaining count and the save notice above the review", () => {
   const registry = AtomRegistry.make()
   const group = LineGroup.make({
-    asked: "since",
+    asked: "Since",
     all: [],
     lines: A.makeBy(11, (index) => ({ rowId: String(index), text: `Waiting row ${index + 1}`, actions: [] }))
   })

@@ -14,12 +14,11 @@ import * as Str from "effect/String"
 import { textWidth } from "@inventory/ui/TextWidth.browser"
 
 import { RowAnswer, answerOf } from "../Draft/Answers.rules.ts"
-import { askFor, choicesOf, rowName, shownWith, valueText } from "../Draft/DraftWords.rules.ts"
+import { askFor, choicesOf, decidedWord, rowName, shownWith, valueText } from "../Draft/DraftWords.rules.ts"
 import { spellingOf } from "../Draft/Groups.rules.ts"
 import { ReviewText } from "../Draft/ReviewText.rules.ts"
 import { appliedFix } from "../Draft/values/AppliedHow.value.ts"
 import { CellMark, markSourceOf } from "../Draft/values/CellMark.value.ts"
-import { Decided } from "../Draft/values/Decided.value.ts"
 import { Entry } from "../Draft/values/Entry.value.ts"
 import { MarkSource } from "../Draft/values/MarkSource.value.ts"
 import { RowView, rivalOf } from "../Draft/values/RowView.value.ts"
@@ -36,12 +35,12 @@ import { longValue } from "../Row/CellValue.data.ts"
 import { actionsChrome, expander, fillLeast } from "./GridWidths.data.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
-const isCellMarkProposed = CellMark.guards.proposed
-const isEntryRow = Entry.guards.row
-const isNeeds = RowView.guards.needs
-const isOut = RowView.guards.out
+const isCellMarkProposed = CellMark.guards.Proposed
+const isEntryRow = Entry.guards.Row
+const isNeeds = RowView.guards.Needs
+const isOut = RowView.guards.Out
 
-/** The Status column's most: it is measured from the tags in view, like a `fit` column. */
+/** The Status column's most: it is measured from the tags in view, like a `Fit` column. */
 const statusMost = 200
 /** The actions column's least width; it grows to what the rows' answers need (`actionsFit`), up to the most. */
 const actionsLeast = 240
@@ -63,7 +62,7 @@ const arrowGap = 6 + 12 + 6
 const chipChrome = 12 + 2 + 4 + 12
 const sparkle = 4 + 12
 const whyButton = 6 + 44
-/** A `fit` column never grows past this for one value: past it the value is cut, and the row's detail shows it whole. */
+/** A `Fit` column never grows past this for one value: past it the value is cut, and the row's detail shows it whole. */
 const fitMost = 480
 // The first cell's own space: its gutter (36 px on a desk), the row number and its gap, and the cell's end padding.
 const firstChrome = 36 + 28 + 10 + 8
@@ -103,14 +102,14 @@ export const statusFit = (input: {
     widest = Math.max(
       widest,
       RowView.match(view, {
-        needs: problemTag,
-        cannot: problemTag,
-        out: () => pill(words.out, false),
-        stored: () => pill(words.stored, false),
-        ready: (view) =>
+        Needs: problemTag,
+        Cannot: problemTag,
+        Out: () => pill(words.out, false),
+        Stored: () => pill(words.stored, false),
+        Ready: (view) =>
           O.match(view.decided, {
             onNone: () => 0,
-            onSome: (decided) => pill(Decided.is.auto(decided) ? words.auto : words[decided], true)
+            onSome: (decided) => pill(decidedWord(words, decided), true)
           })
       })
     )
@@ -146,8 +145,8 @@ const longest: {
 })
 
 /**
- * What each column needs: a `fit` column as wide as its header and the widest value it shows in any loaded row,
- * a proposed change included ("empty", an arrow and the new value in a chip, and its "Why?"); a `fill` column its
+ * What each column needs: a `Fit` column as wide as its header and the widest value it shows in any loaded row,
+ * a proposed change included ("empty", an arrow and the new value in a chip, and its "Why?"); a `Fill` column its
  * least width. Measured on a canvas (`@/lib/text-width`), never on an element.
  */
 export const measureNeeds = (input: {
@@ -172,10 +171,10 @@ export const measureNeeds = (input: {
       headerChrome +
       (index === 0 ? 30 : 0)
     const least = O.match(column.width, {
-      onNone: () => (ColumnSize.is.fill(column.size) ? fillLeast : 0),
+      onNone: () => (ColumnSize.is.Fill(column.size) ? fillLeast : 0),
       onSome: (width) => width
     })
-    if (ColumnSize.is.fill(column.size)) return least
+    if (ColumnSize.is.Fill(column.size)) return least
     let widest = 0
     for (const value of longest(
       A.map(views, (view) =>
@@ -194,7 +193,7 @@ export const measureNeeds = (input: {
       const from = textWidth(spellingOf(shownWith(column, mark.from, view.cells)), { mono, medium: false })
       const guess = isCellMarkProposed(mark) && O.isSome(choicesOf(mark.fix))
       // A mark that draws an icon: a model's sparkle, or the question mark of a suggestion nobody was named for.
-      const icon = O.exists(markSourceOf(mark), (by) => !MarkSource.is.rule(by)) ? sparkle : 0
+      const icon = O.exists(markSourceOf(mark), (by) => !MarkSource.is.Rule(by)) ? sparkle : 0
       const to = shownWith(column, mark.to, view.cells)
       const chip = textWidth(to, { mono, medium: true }) + chipChrome + icon
       const value = guess

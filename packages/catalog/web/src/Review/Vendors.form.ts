@@ -54,6 +54,7 @@ export type VendorsValues = VendorsForm.Encoded
 /** A rule of the line at `at`, said on its box (`vendors[1].cost`) while that line is in the popover. */
 const lineRule = (rule: {
   readonly at: number
+  // literal-case: the field names in the vendor form
   readonly box: "name" | "cost" | "lead"
   readonly said: typeof nameSentence
 }): Across<VendorsValues> =>

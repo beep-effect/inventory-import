@@ -155,8 +155,8 @@ export const referencesIn = (input: {
 
 /** The variable a source names, or none for a source that is nowhere. */
 const variablesOf = PlanSource.match({
-  nowhere: (): ReadonlyArray<string> => [],
-  environment: ({ variable }) => [variable]
+  Nowhere: (): ReadonlyArray<string> => [],
+  Environment: ({ variable }) => [variable]
 })
 
 /**
@@ -171,10 +171,10 @@ const variablesOf = PlanSource.match({
 export const secretNamesOf = (plan: StagePlan): ReadonlyArray<string> => [
   ...variablesOf(plan.modelKey),
   ...TestPassword.match(testPasswordOf(plan), {
-    none: (): ReadonlyArray<string> => [],
-    minted: () => [],
-    given: () => [previewPasswordVariable]
+    None: (): ReadonlyArray<string> => [],
+    Minted: () => [],
+    Given: () => [previewPasswordVariable]
   }),
   ...variablesOf(plan.access),
-  ...StagePlan.matchOrElse(plan, { production: ({ signUp }): ReadonlyArray<string> => [signUp.variable] }, () => [])
+  ...StagePlan.matchOrElse(plan, { Production: ({ signUp }): ReadonlyArray<string> => [signUp.variable] }, () => [])
 ]

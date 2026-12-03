@@ -14,6 +14,8 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { syntaxNodeTypes } from "./tryCode.ts"
+
 /** A node of oxc's tree. */
 export type Node = Readonly<Record<string, unknown>> & {
   readonly type: string
@@ -75,13 +77,13 @@ export const argumentAt: {
 } = dual(2, (call: Node, index: number): O.Option<Node> => A.get(argumentsOf(call), index))
 
 export const identifierOf = (node: Node): O.Option<string> =>
-  (node.type === "Identifier" || node.type === "IdentifierName") && P.isString(node["name"])
+  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") && P.isString(node["name"])
     ? O.some(node["name"])
     : O.none()
 
 /** The text a node writes out: a string, or a template with nothing put into it. */
 export const textOf = (node: Node): O.Option<string> => {
-  if (node.type === "Literal") return O.liftPredicate(node["value"], P.isString)
+  if (node.type === syntaxNodeTypes.Literal) return O.liftPredicate(node["value"], P.isString)
   if (node.type !== "TemplateLiteral" || !A.isReadonlyArrayEmpty(list(node, "expressions"))) return O.none()
   return O.flatMap(A.head(list(node, "quasis")), (quasi) =>
     P.isObject(quasi["value"]) && P.isString(quasi["value"]["cooked"]) ? O.some(quasi["value"]["cooked"]) : O.none()
@@ -106,7 +108,7 @@ export const memberNames = (node: Node): O.Option<{ readonly object: string; rea
 /** The identifier a chain of members and calls starts from: `$KernelId` of `$KernelId.create("A").annoteSchema`. */
 export const rootOf = (node: Node): O.Option<string> => {
   const at = bare(node)
-  if (at.type === "Identifier") return identifierOf(at)
+  if (at.type === syntaxNodeTypes.Identifier) return identifierOf(at)
   if (at.type === "MemberExpression") return O.flatMap(bareAt(at, "object"), rootOf)
   if (at.type === "CallExpression") return O.flatMap(bareAt(at, "callee"), rootOf)
   if (at.type === "TaggedTemplateExpression") return O.flatMap(bareAt(at, "tag"), rootOf)
@@ -179,7 +181,7 @@ export const propertyIn: {
 } = dual(2, (object: Node, key: string): O.Option<Node> =>
   A.findFirst(
     list(object, "properties"),
-    (property) => property.type === "Property" && O.contains(propertyName(property), key)
+    (property) => property.type === syntaxNodeTypes.Property && O.contains(propertyName(property), key)
   )
 )
 
@@ -234,7 +236,7 @@ export const bindingsOf = (program: Node) => {
       O.map(identifierOf(param), (name) => {
         MutableHashMap.set(local.values, name, param)
       })
-    if (node.type === "Identifier") scopes = HashMap.set(scopes, node, local)
+    if (node.type === syntaxNodeTypes.Identifier) scopes = HashMap.set(scopes, node, local)
     for (const child of children(node)) index({ node: child, frame: local })
   }
   index({ node: program, frame: { outer: O.none(), values: MutableHashMap.empty() } })
@@ -252,7 +254,7 @@ export const bindingsOf = (program: Node) => {
   const resolve = (node: Node): Node => {
     let current = bare(node)
     let visited = HashSet.empty<Node>()
-    while (current.type === "Identifier" && !HashSet.has(visited, current)) {
+    while (current.type === syntaxNodeTypes.Identifier && !HashSet.has(visited, current)) {
       visited = HashSet.add(visited, current)
       const next = binding(current)
       if (O.isNone(next)) break

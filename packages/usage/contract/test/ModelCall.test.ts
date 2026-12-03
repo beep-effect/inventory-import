@@ -20,8 +20,8 @@ describe("ModelCallPurpose", () => {
   })
 
   it("is the three purposes, and nothing else", () => {
-    expect(A.sort(ModelCallPurpose.literals, Order.String)).toEqual(["check", "suggest", "view"])
-    expect(A.map(["view", "check", "suggest", "other", ""], S.is(ModelCallPurpose))).toEqual([
+    expect(A.sort(ModelCallPurpose.literals, Order.String)).toEqual(["Check", "Suggest", "View"])
+    expect(A.map(["View", "Check", "Suggest", "other", ""], S.is(ModelCallPurpose))).toEqual([
       true,
       true,
       true,

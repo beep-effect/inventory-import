@@ -43,7 +43,7 @@ export declare namespace Rule {
  *
  * @category models
  */
-export const Trust = LiteralKit(["recorded", "derived", "inferred"]).pipe(
+export const Trust = LiteralKit(["Recorded", "Derived", "Inferred"]).pipe(
   $I.annoteSchema("Trust", { description: "How far a claim's source is trusted" })
 )
 export type Trust = typeof Trust.Type
@@ -51,7 +51,7 @@ export declare namespace Trust {
   export type Encoded = Trust
 }
 
-const ClaimKind = LiteralKit(["sameRun", "partOf", "spawnedBy"]).pipe(
+const ClaimKind = LiteralKit(["SameRun", "PartOf", "SpawnedBy"]).pipe(
   $I.annoteSchema("ClaimKind", { description: "What a claim says of two witness records" })
 )
 
@@ -66,7 +66,7 @@ const trust = Trust.pipe(S.annotateKey({ description: "How far its source is tru
  * @category models
  */
 export class SameRun extends S.Opaque<SameRun, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(ClaimKind.Enum.sameRun), left, right, rule, trust }).pipe(
+  S.Struct({ kind: S.tag(ClaimKind.Enum.SameRun), left, right, rule, trust }).pipe(
     $I.annoteSchema("SameRun", { description: "Two records are one run" })
   )
 ) {}
@@ -74,7 +74,7 @@ export class SameRun extends S.Opaque<SameRun, { readonly brand: unique symbol }
 /** `SameRun` on the wire. */
 export declare namespace SameRun {
   export interface Encoded {
-    readonly kind: "sameRun"
+    readonly kind: "SameRun"
     readonly left: SessionKey.Encoded
     readonly right: SessionKey.Encoded
     readonly rule: Rule.Encoded
@@ -88,7 +88,7 @@ export declare namespace SameRun {
  * @category models
  */
 export class PartOf extends S.Opaque<PartOf, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(ClaimKind.Enum.partOf), left, right, rule, trust }).pipe(
+  S.Struct({ kind: S.tag(ClaimKind.Enum.PartOf), left, right, rule, trust }).pipe(
     $I.annoteSchema("PartOf", { description: "One record is part of another" })
   )
 ) {}
@@ -96,7 +96,7 @@ export class PartOf extends S.Opaque<PartOf, { readonly brand: unique symbol }>(
 /** `PartOf` on the wire. */
 export declare namespace PartOf {
   export interface Encoded {
-    readonly kind: "partOf"
+    readonly kind: "PartOf"
     readonly left: SessionKey.Encoded
     readonly right: SessionKey.Encoded
     readonly rule: Rule.Encoded
@@ -110,7 +110,7 @@ export declare namespace PartOf {
  * @category models
  */
 export class SpawnedBy extends S.Opaque<SpawnedBy, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(ClaimKind.Enum.spawnedBy), left, right, rule, trust }).pipe(
+  S.Struct({ kind: S.tag(ClaimKind.Enum.SpawnedBy), left, right, rule, trust }).pipe(
     $I.annoteSchema("SpawnedBy", { description: "One record was spawned by another" })
   )
 ) {}
@@ -118,7 +118,7 @@ export class SpawnedBy extends S.Opaque<SpawnedBy, { readonly brand: unique symb
 /** `SpawnedBy` on the wire. */
 export declare namespace SpawnedBy {
   export interface Encoded {
-    readonly kind: "spawnedBy"
+    readonly kind: "SpawnedBy"
     readonly left: SessionKey.Encoded
     readonly right: SessionKey.Encoded
     readonly rule: Rule.Encoded

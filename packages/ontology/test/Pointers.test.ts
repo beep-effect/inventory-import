@@ -108,15 +108,15 @@ const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]>
   [activity, "id", aboutClass("inv:AuditEntry")],
   [activity, "organizationId", aboutProperty("inv:inTenant")],
   [activity, "actorId", aboutProperty("inv:recordedActor")],
-  [activity, "actorName", noTerm("screen")],
+  [activity, "actorName", noTerm("Screen")],
   [activity, "action", aboutProperty("inv:action")],
-  [activity, "detail", noTerm("screen")],
+  [activity, "detail", noTerm("Screen")],
   [
     activity,
     "agent",
     aboutPath([{ property: "inv:recordedAgentRun", node: "inv:AgentRun" }, { property: "inv:agentName" }])
   ],
-  [activity, "reference", noTerm("error")],
+  [activity, "reference", noTerm("Error")],
   [activity, "createdAt", aboutProperty("inv:recordedAt")],
   [person, "memberId", aboutClass("inv:Member")],
   [person, "name", personName],
@@ -253,6 +253,18 @@ describe("gate 5, record pointers", () => {
 
 describe("gate 5's negatives, one rule each", () => {
   it.effect(
+    "P8: an explicit concept notation still has to name a concept in the scheme",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const misplacedPurpose = S.Literals(["View", "Check"]).annotate({
+        ...aboutScheme("inv:ModelCallPurposeScheme"),
+        conceptNotations: { View: "unknown", Check: "check" }
+      })
+      const found = yield* gate({ enrolled: { ...enrolled, [modelCallPurpose]: misplacedPurpose } })
+      expect(found).toEqual([["P8", modelCallPurpose, ""]])
+    })
+  )
+
+  it.effect(
     "P1: Enrolled.data.ts leaves out an export enrolment.json lists",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       // OrganizationChoice, whose terms other records name too: left out, it is missed by P1 alone. Person is the only
@@ -266,6 +278,7 @@ describe("gate 5's negatives, one rule each", () => {
   it.effect(
     "P2: a union of literals in Role's place points at no scheme",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      // literal-case: these fixtures use MemberRoleScheme or AccessLevelScheme concept notations
       const unpointed = S.Literals(["viewer", "editor", "admin"])
       const found = yield* gate({ enrolled: { ...enrolled, [role]: unpointed } })
       expect(found).toEqual([["P2", role, ""]])
@@ -430,6 +443,7 @@ describe("gate 5's negatives, one rule each", () => {
   it.effect(
     "P8: a union in Role's place allows a literal its scheme has no notation for",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      // literal-case: these fixtures use MemberRoleScheme or AccessLevelScheme concept notations
       const widened = S.Literals(["viewer", "owner"]).pipe(S.annotate(aboutScheme("inv:MemberRoleScheme")))
       const found = yield* gate({ enrolled: { ...enrolled, [role]: widened } })
       expect(found).toEqual([["P8", role, ""]])
@@ -439,7 +453,7 @@ describe("gate 5's negatives, one rule each", () => {
   it.effect(
     "P9: a field deferred to a slice the gate does not know",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const mark = noTermFor<"catalogue">()("deferred", "catalogue")
+      const mark = noTermFor<"catalogue">()("Deferred", "catalogue")
       const planted = memberWith({ name: DisplayName.pipe(S.annotateKey(mark)) })
       const findings = yield* gate({
         enrolled: { ...enrolled, [member]: planted },
@@ -641,7 +655,7 @@ describe("gate 5's negatives, one rule each", () => {
       })
       expect(named(missing)).toEqual([["P13", member, "name"]])
       expect(A.map(missing, (finding) => finding.detail)).toEqual(["the table gives this field no mark"])
-      const phantom = Placement.make({ entry: member, field: "phantom", mark: reading(noTerm("screen")) })
+      const phantom = Placement.make({ entry: member, field: "phantom", mark: reading(noTerm("Screen")) })
       const extra = yield* inspect({ placements: A.append(placements, phantom) })
       expect(named(extra)).toEqual([["P13", member, "phantom"]])
       expect(A.map(extra, (finding) => finding.detail)).toEqual(["the table names a field the record does not have"])
@@ -651,7 +665,7 @@ describe("gate 5's negatives, one rule each", () => {
   it.effect(
     "P13: a table row for Role, which is enrolled as a scheme, not a record",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const stray = Placement.make({ entry: role, field: "viewer", mark: reading(noTerm("screen")) })
+      const stray = Placement.make({ entry: role, field: "viewer", mark: reading(noTerm("Screen")) })
       const found = yield* gate({ placements: [...placements, stray] })
       expect(found).toEqual([["P13", role, "viewer"]])
     })
@@ -677,8 +691,8 @@ const partied = {
       prefLabel: "party grant",
       definition: "Links a party to a grant it holds, a relation of this test's own.",
       domain: "Party",
-      range: { kind: "class", key: "Grant" },
-      evidence: "fixture",
+      range: { kind: "Class", key: "Grant" },
+      evidence: "Fixture",
       ratification: { decision: 12 }
     }
   },
@@ -689,7 +703,7 @@ const partied = {
       definition: "The name a party is known by, an attribute of this test's own.",
       domain: "Party",
       datatype: "xsd:string",
-      evidence: "fixture",
+      evidence: "Fixture",
       ratification: { decision: 12 }
     }
   }
@@ -709,8 +723,8 @@ const retiring = {
       definition:
         "Linked a grant to the kind of its scope, before grant scope replaced it, a relation of this test's own.",
       domain: "Grant",
-      range: { kind: "scheme", key: "GrantScopeKindScheme" },
-      deprecation: { kind: "replaced", replacedBy: "grantScope", since: partied.version },
+      range: { kind: "Scheme", key: "GrantScopeKindScheme" },
+      deprecation: { kind: "Replaced", replacedBy: "grantScope", since: partied.version },
       ratification: { decision: 33 }
     }
   }
@@ -729,7 +743,7 @@ const lapsedScheme = {
       prefLabel: "access level",
       definition: "Links a grant to the access level it gives, a relation of this test's own.",
       domain: "Grant",
-      range: { kind: "scheme", key: "AccessLevelScheme" },
+      range: { kind: "Scheme", key: "AccessLevelScheme" },
       ratification: { decision: 33 }
     }
   },
@@ -760,9 +774,9 @@ const unkeyed = {
     Run: {
       prefLabel: "Run",
       definition: "A stretch of work an agent does for one person, a class of this test's own.",
-      tag: "event",
-      parent: { kind: "gist", name: "TemporalRelation" },
-      identity: { kind: "stated", criterion: "the work itself, which no record of this test keys." },
+      tag: "Event",
+      parent: { kind: "Gist", name: "TemporalRelation" },
+      identity: { kind: "Stated", criterion: "the work itself, which no record of this test keys." },
       storesId: false,
       ratification: { decision: 135 }
     }
@@ -773,8 +787,8 @@ const unkeyed = {
       prefLabel: "acted through",
       definition: "Links an audit entry to the run that made its change, a relation of this test's own.",
       domain: "AuditEntry",
-      range: { kind: "class", key: "Run" },
-      evidence: "fixture",
+      range: { kind: "Class", key: "Run" },
+      evidence: "Fixture",
       ratification: { decision: 135 }
     }
   },
@@ -785,7 +799,7 @@ const unkeyed = {
       definition: "The name of the agent that does a run, an attribute of this test's own.",
       domain: "Run",
       datatype: "xsd:string",
-      evidence: "fixture",
+      evidence: "Fixture",
       ratification: { decision: 135 }
     }
   }
@@ -908,6 +922,7 @@ const reached = `${plantedFile}#Reached`
 it.effect(
   "P7: a live concept is refused when the fixing relation ranges over another scheme",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    // literal-case: these fixtures name ontology terms by their CURIEs
     const roleWithScope = (concept: "inv:MemberRoleScheme-admin" | "inv:GrantScopeKindScheme-organization") =>
       memberRoleAs(
         aboutPath([
@@ -1035,6 +1050,7 @@ describe("gate 5 on the party slice's constructs", () => {
     "P14: a union in Role's place points at AccessLevelScheme, a retired scheme",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(live)
+      // literal-case: these fixtures use MemberRoleScheme or AccessLevelScheme concept notations
       const retired = S.Literals(["full"]).pipe(S.annotate(plantedScheme("inv:AccessLevelScheme")))
       const found = yield* gate({ vocabulary: decoded, enrolled: { ...enrolled, [role]: retired } })
       expect(found).toEqual([["P14", role, ""]])
@@ -1045,6 +1061,7 @@ describe("gate 5 on the party slice's constructs", () => {
     "P8 passes owner, a retired notation of the live MemberRoleScheme kept in Role's literals (V12)",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(live)
+      // literal-case: these fixtures use MemberRoleScheme or AccessLevelScheme concept notations
       const kept = S.Literals(["viewer", "editor", "admin", "owner"]).pipe(
         S.annotate(plantedScheme("inv:MemberRoleScheme"))
       )
@@ -1280,7 +1297,7 @@ describe("gate 5, an export enrolled as standing for no term", () => {
     "near miss: a struct of screen words marked noTerm screen, its role field pointed at the role scheme",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
-        S.Struct(wordsFields).pipe(S.annotate({ description: "Words", ...noTerm("screen") }))
+        S.Struct(wordsFields).pipe(S.annotate({ description: "Words", ...noTerm("Screen") }))
       ) {}
       const planted = yield* withNoTerm("Words", schema)
       const found = yield* gate(planted)
@@ -1313,7 +1330,7 @@ describe("gate 5, an export enrolled as standing for no term", () => {
     "P2: the struct deferred to the party slice, whose slice enrols it when it places it (decision 99)",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
-        S.Struct(wordsFields).pipe(S.annotate(noTerm("deferred", "party")))
+        S.Struct(wordsFields).pipe(S.annotate(noTerm("Deferred", "party")))
       ) {}
       const planted = yield* withNoTerm("Words", schema)
       const found = yield* gate(planted)
@@ -1344,7 +1361,7 @@ describe("gate 5, an export enrolled as standing for no term", () => {
   it.effect(
     "P9: the struct deferred to a slice with no name, a malformed noTerm the helper still writes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const mark = noTermFor<"">()("deferred", "")
+      const mark = noTermFor<"">()("Deferred", "")
       const planted = yield* withNoTerm("Words", S.Struct(wordsFields).pipe(S.annotate(mark)))
       const found = yield* gate(planted)
       expect(found).toEqual([["P9", words, ""]])
@@ -1355,7 +1372,7 @@ describe("gate 5, an export enrolled as standing for no term", () => {
     "P2: the struct's annotations carry a noTerm mark and a class's both",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
-        S.Struct(wordsFields).pipe(S.annotate({ ...noTerm("screen"), ...aboutClass("inv:Member") }))
+        S.Struct(wordsFields).pipe(S.annotate({ ...noTerm("Screen"), ...aboutClass("inv:Member") }))
       ) {}
       const planted = yield* withNoTerm("Words", schema)
       const found = yield* gate(planted)
@@ -1368,9 +1385,9 @@ describe("gate 5, an export enrolled as standing for no term", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
         S.Struct({
-          organizationName: DisplayName.pipe(S.annotateKey(noTerm("screen"))),
+          organizationName: DisplayName.pipe(S.annotateKey(noTerm("Screen"))),
           role: Role.pipe(S.annotateKey(aboutProperty("inv:grantsRole")))
-        }).pipe(S.annotate(noTerm("screen")))
+        }).pipe(S.annotate(noTerm("Screen")))
       ) {}
       const planted = yield* withNoTerm("Words", schema)
       const found = yield* gate(planted)
@@ -1384,9 +1401,10 @@ describe("gate 5, an export enrolled as standing for no term", () => {
   it.effect(
     "P8: the struct's role field allows a literal the role scheme has no notation for",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      // literal-case: these fixtures use MemberRoleScheme or AccessLevelScheme concept notations
       const widened = S.Literals(["viewer", "owner"]).pipe(S.annotate(aboutScheme("inv:MemberRoleScheme")))
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
-        S.Struct({ ...wordsFields, role: widened }).pipe(S.annotate(noTerm("screen")))
+        S.Struct({ ...wordsFields, role: widened }).pipe(S.annotate(noTerm("Screen")))
       ) {}
       const planted = yield* withNoTerm("Words", schema)
       const found = yield* gate(planted)
@@ -1398,10 +1416,10 @@ describe("gate 5, an export enrolled as standing for no term", () => {
     "P13 and P10: a placement row and a variants table for it, which a record alone has",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
-        S.Struct(wordsFields).pipe(S.annotate(noTerm("screen")))
+        S.Struct(wordsFields).pipe(S.annotate(noTerm("Screen")))
       ) {}
       const planted = yield* withNoTerm("Words", schema)
-      const stray = Placement.make({ entry: words, field: "role", mark: reading(noTerm("screen")) })
+      const stray = Placement.make({ entry: words, field: "role", mark: reading(noTerm("Screen")) })
       const found = yield* gate({
         ...planted,
         placements: [...placements, stray],

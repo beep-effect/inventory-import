@@ -40,13 +40,13 @@ export const readsOf = (kit: ImportStoreKit) => {
     Request: S.Struct({ org: OrganizationId, limit: S.Int }),
     Result: Draft,
     execute: ({ org, limit }) =>
-      sql`SELECT ${draftColumns} FROM importDraft WHERE organizationId = ${org} AND status = 'open'
+      sql`SELECT ${draftColumns} FROM importDraft WHERE organizationId = ${org} AND status = 'Open'
           ORDER BY createdAt DESC, rowid DESC LIMIT ${limit}`
   })
   const countOpen = SqlSchema.findOne({
     Request: OrganizationId,
     Result: S.Struct({ n: S.Int }),
-    execute: (org) => sql`SELECT COUNT(*) AS n FROM importDraft WHERE organizationId = ${org} AND status = 'open'`
+    execute: (org) => sql`SELECT COUNT(*) AS n FROM importDraft WHERE organizationId = ${org} AND status = 'Open'`
   })
   const findDecisions = SqlSchema.findAll({
     Request: Scope,
@@ -115,7 +115,7 @@ export const readsOf = (kit: ImportStoreKit) => {
     Result: S.Struct({ rowNumber: S.Int, part: S.Int }),
     execute: ({ org, id }) =>
       sql`SELECT rowNumber, part FROM importOutcome
-          WHERE organizationId = ${org} AND importId = ${id} AND outcome = 'created' ORDER BY rowNumber, part`
+          WHERE organizationId = ${org} AND importId = ${id} AND outcome = 'Created' ORDER BY rowNumber, part`
   })
   const findStored = SqlSchema.findAll({
     Request: S.Struct({ org: OrganizationId, keys: piece(S.String) }),

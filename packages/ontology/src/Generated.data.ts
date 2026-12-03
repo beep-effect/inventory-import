@@ -34,9 +34,9 @@ const graphSources =
   "packages/ontology/fixtures/cq/CQ-P06.fixture.ttl and packages/ontology/fixtures/cq/CQ-P06.members.json"
 
 const destinations = {
-  owl: "generated/inventory.owl.ttl",
-  skos: "generated/inventory.skos.ttl",
-  graph: "generated/fixtures/CQ-P06.graph.ttl"
+  Owl: "generated/inventory.owl.ttl",
+  Skos: "generated/inventory.skos.ttl",
+  Graph: "generated/fixtures/CQ-P06.graph.ttl"
 } as const
 
 const fileContents = {
@@ -48,24 +48,27 @@ const fileContents = {
 
 class OwlFile extends S.Opaque<OwlFile, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("owl"),
-    path: S.tag(destinations.owl).pipe(S.annotateKey({ description: "The destination in the package" })),
+    kind: S.tag("Owl"),
+    // literal-case: the generated file's repository path
+    path: S.tag(destinations.Owl).pipe(S.annotateKey({ description: "The destination in the package" })),
     ...fileContents
   }).pipe($I.annoteSchema("OwlFile", { description: "The generated OWL ontology" }))
 ) {}
 
 class SkosFile extends S.Opaque<SkosFile, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("skos"),
-    path: S.tag(destinations.skos).pipe(S.annotateKey({ description: "The destination in the package" })),
+    kind: S.tag("Skos"),
+    // literal-case: the generated file's repository path
+    path: S.tag(destinations.Skos).pipe(S.annotateKey({ description: "The destination in the package" })),
     ...fileContents
   }).pipe($I.annoteSchema("SkosFile", { description: "The generated SKOS taxonomy" }))
 ) {}
 
 class GraphFile extends S.Opaque<GraphFile, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("graph"),
-    path: S.tag(destinations.graph).pipe(S.annotateKey({ description: "The destination in the package" })),
+    kind: S.tag("Graph"),
+    // literal-case: the generated file's repository path
+    path: S.tag(destinations.Graph).pipe(S.annotateKey({ description: "The destination in the package" })),
     ...fileContents
   }).pipe($I.annoteSchema("GraphFile", { description: "The generated competency-question graph" }))
 ) {}
@@ -112,8 +115,8 @@ export const generatedFiles = Effect.fnUntraced(function* (): Effect.fn.Return<
 > {
   const context = yield* Effect.map(threadContext, ProjectContext.make)
   const graph = yield* threadGraph()
-  const owl = yield* fileOf("owl", owlProjection(context, vocabularySource))
-  const skos = yield* fileOf("skos", skosProjection(context, vocabularySource))
-  const fixture = yield* fileOf("graph", graphProjection(context, graphSources, graph))
+  const owl = yield* fileOf("Owl", owlProjection(context, vocabularySource))
+  const skos = yield* fileOf("Skos", skosProjection(context, vocabularySource))
+  const fixture = yield* fileOf("Graph", graphProjection(context, graphSources, graph))
   return [owl, skos, fixture] as const
 })

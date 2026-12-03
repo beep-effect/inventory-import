@@ -52,7 +52,7 @@ export const answerOf: {
   (view: RowView): (problem: Problem) => RowAnswer
   (problem: Problem, view: RowView): RowAnswer
 } = dual(2, (problem: Problem, view: RowView): RowAnswer => {
-  if (ProblemAnswer.guards.pick(problem.answer))
+  if (ProblemAnswer.guards.Pick(problem.answer))
     return RowAnswer.Pick({ column: problem.answer.column, choices: problem.answer.choices })
   const subject = Problem.columnOf(problem)
   // The proposal in the problem's own cell: a row whose problem names no cell has none to offer.
@@ -96,9 +96,9 @@ export function otherAnswers(input: {
   readonly extra: O.Option<RowAction>
 }): O.Option<ReadonlyArray<OtherAnswer>> {
   const { view, extra } = input
-  if (!RowView.guards.needs(view) || O.isNone(extra)) return O.none()
+  if (!RowView.guards.Needs(view) || O.isNone(extra)) return O.none()
   const typing =
-    !ProblemAnswer.guards.pick(view.problem.answer) && O.isSome(proposedMark(view, Problem.columnOf(view.problem)))
+    !ProblemAnswer.guards.Pick(view.problem.answer) && O.isSome(proposedMark(view, Problem.columnOf(view.problem)))
   return O.some([
     ...(typing ? [OtherAnswer.Type()] : []),
     OtherAnswer.LeaveOut({ label: `Leave row ${rowName(view.row)} out` }),

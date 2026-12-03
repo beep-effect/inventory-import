@@ -48,7 +48,7 @@ import {
   unnamed
 } from "./identityChains.ts"
 import type { Declaration, Given, IdentityFinding, IdentityRead, IdentityRule, PackageOf } from "./identityModels.ts"
-import { DeclarationKind } from "./identityModels.ts"
+import { DeclarationKind, declarationLabel } from "./identityModels.ts"
 import type { Node } from "./identitySyntax.ts"
 import {
   argumentAt,
@@ -71,6 +71,7 @@ import {
   textOf,
   wrappers
 } from "./identitySyntax.ts"
+import { syntaxNodeTypes } from "./tryCode.ts"
 
 export const quoted = (name: string): string => `"${name}"`
 
@@ -341,7 +342,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     if (at.verb === "id" && O.isSome(slot.node) && O.contains(composerVerb(slot.node.value, context), "id"))
       idPositions.push(slot.node.value.start)
     if (
-      slot.naming === "composer" &&
+      slot.naming === "Composer" &&
       O.exists(slot.node, (node) => {
         const verb = composerVerb(node, context)
         return O.isSome(verb) && verb.value !== at.verb
@@ -357,7 +358,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           mechanical: false
         })
       )
-    if (slot.naming === "composer") {
+    if (slot.naming === "Composer") {
       // A name that is not a literal is R2's, said once where the verb is called (generalSeen).
       if (
         O.isSome(slot.given) &&
@@ -381,16 +382,16 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       const differs = O.isSome(slot.given) && O.isSome(expected) && !O.contains(slot.given, name)
       const noName = O.isNone(expected)
       const needsDescription =
-        slot.naming === "none" &&
+        slot.naming === "None" &&
         at.verb !== "id" &&
-        declaration.described === "missing" &&
-        !DeclarationKind.is.service(declaration.kind) &&
-        !DeclarationKind.is.reference(declaration.kind) &&
-        !DeclarationKind.is.middleware(declaration.kind)
+        declaration.described === "Missing" &&
+        !DeclarationKind.is.Service(declaration.kind) &&
+        !DeclarationKind.is.Reference(declaration.kind) &&
+        !DeclarationKind.is.Middleware(declaration.kind)
       const why =
-        slot.naming === "old-composer"
+        slot.naming === "OldComposer"
           ? "takes its name from the composer this package replaces"
-          : slot.naming === "literal"
+          : slot.naming === "Literal"
             ? "has a name written by hand"
             : "is not named"
       const decided = noName
@@ -405,19 +406,16 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       const repair = (): O.Option<{ readonly node: Node; readonly with: string }> => {
         if (noName) return O.none()
         if (at.verb === "annotate") {
-          const schema = DeclarationKind.is.opaque(declaration.kind)
+          const schema = DeclarationKind.is.Opaque(declaration.kind)
             ? O.getOrElse(argumentAt(at.node, 0), () => at.node)
             : at.node
           const chain = chainOf(schema, context)
-          const step = A.findLast(
-            chain.steps,
-            (step) => step.name === "annotate" || step.slot.naming === "old-composer"
-          )
+          const step = A.findLast(chain.steps, (step) => step.name === "annotate" || step.slot.naming === "OldComposer")
           const record = O.flatMap(step, (step) => A.last(argumentsOf(step.node)))
           if (O.isSome(step) && O.isSome(record) && record.value.type === "ObjectExpression") {
             const plain = withoutIdentifier(record.value)
             const retained =
-              describedIn(record) === "literal" ? plain : "{ ⟪retain other fields⟫, description: ⟪quoted description⟫ }"
+              describedIn(record) === "Literal" ? plain : "{ ⟪retain other fields⟫, description: ⟪quoted description⟫ }"
             const annotation = `$I.annotate(${quoted(name)}, ${retained})`
             const receiver = O.flatMap(bareAt(step.value.node, "callee"), bareAt("object"))
             const method = O.exists(receiver, (r) => r.start === schema.start)
@@ -433,7 +431,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           if (argumentsOf(at.node).length >= 3 && O.isSome(record)) {
             const plain = resolve(record.value)
             const annotation =
-              describedIn(O.some(plain)) === "literal"
+              describedIn(O.some(plain)) === "Literal"
                 ? `$I.named(${quoted(name)}, ${plain === record.value ? withoutIdentifier(plain) : sourceOf(record.value)})`
                 : call(name)
             return O.some({ node: record.value, with: annotation })
@@ -443,7 +441,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
             with: Str.slice(at.node.start, at.node.end - 1)(source) + ", " + call(name) + ")"
           })
         }
-        const schemaClass = A.contains(["class", "error", "tagged-class", "model-class"], declaration.kind)
+        const schemaClass = A.contains(["Class", "Error", "TaggedClass"], declaration.kind)
         const holder = schemaClass ? O.getOrElse(bareAt(at.node, "callee"), () => at.node) : at.node
         const key = argumentAt(holder, 0)
         if (O.isSome(key)) return O.some({ node: key.value, with: call(name) })
@@ -453,12 +451,12 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         finding({
           node: O.getOrElse(slot.node, () => at.node),
           rule: "R5",
-          message: `${declaration.kind} ${name || "(no name)"} ${why}: it takes its name from the composer${decided}`,
+          message: `${declarationLabel[declaration.kind]} ${name || "(no name)"} ${why}: it takes its name from the composer${decided}`,
           ...(noName ? {} : { proposedName: name }),
           replace: repair(),
           instead: noName
             ? `Extract a named const: const ⟪name⟫ = ${sourceOf(at.node)}.pipe(${call("")})`
-            : DeclarationKind.is["schema-export"](declaration.kind)
+            : DeclarationKind.is.SchemaExport(declaration.kind)
               ? sourceOf(at.node) + ".pipe(" + call(name) + ")"
               : call(name),
           mechanical: !noName && !differs && !declaration.inFunction && !needsDescription
@@ -531,18 +529,18 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
                   markRecord(recordNode)
                   const recordSlotRead = O.match(recordNode, { onNone: () => unnamed, onSome: slotOf(context) })
                   const slot =
-                    idSlot.naming !== "none" || recordSlotRead.naming === "composer" ? idSlot : recordSlotRead
+                    idSlot.naming !== "None" || recordSlotRead.naming === "Composer" ? idSlot : recordSlotRead
                   const described = O.match(recordNode, {
-                    onNone: (): "missing" => "missing",
+                    onNone: (): "Missing" => "Missing",
                     onSome: (record) =>
-                      recordSlotRead.naming === "old-composer" ? recordSlotRead.described : describedIn(O.some(record))
+                      recordSlotRead.naming === "OldComposer" ? recordSlotRead.described : describedIn(O.some(record))
                   })
                   const declaration: Declaration = {
                     ...base,
                     kind: schemaMaker.value.kind,
                     given: slot.given,
                     naming:
-                      slot.naming === "none" && recordSlotRead.naming !== "none" ? recordSlotRead.naming : slot.naming,
+                      slot.naming === "None" && recordSlotRead.naming !== "None" ? recordSlotRead.naming : slot.naming,
                     described,
                     line: placed(node.start).line
                   }
@@ -559,10 +557,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
                   const read = O.match(chain, { onNone: () => ({ slot: unnamed, after: [] }), onSome: namedIn })
                   const declaration: Declaration = {
                     ...base,
-                    kind: "opaque",
+                    kind: "Opaque",
                     given: read.slot.given,
                     naming: read.slot.naming,
-                    described: read.slot.naming === "none" ? read.slot.described : read.slot.described,
+                    described: read.slot.naming === "None" ? read.slot.described : read.slot.described,
                     line: placed(node.start).line
                   }
                   return [
@@ -595,11 +593,11 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
                     Seen.Declared({
                       declaration: {
                         ...base,
-                        kind: "request-context",
+                        kind: "RequestContext",
                         given: key,
-                        naming: O.isSome(key) ? "literal" : "none",
+                        naming: O.isSome(key) ? "Literal" : "None",
                         persistedKey: valid,
-                        described: "missing",
+                        described: "Missing",
                         line: placed(node.start).line
                       },
                       findings: valid
@@ -623,10 +621,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
                   const slot = O.match(argumentAt(heritage, 0), { onNone: () => unnamed, onSome: slotOf(context) })
                   const declaration: Declaration = {
                     ...base,
-                    kind: service ? "service" : "middleware",
+                    kind: service ? "Service" : "Middleware",
                     given: slot.given,
                     naming: slot.naming,
-                    described: "missing",
+                    described: "Missing",
                     line: placed(node.start).line
                   }
                   return [
@@ -677,7 +675,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     readonly heritage: Node
   }): ReadonlyArray<IdentityFinding> => {
     const { declaration, record } = at
-    if (at.recordSlot.naming === "composer")
+    if (at.recordSlot.naming === "Composer")
       return [
         finding({
           node: O.getOrElse(record, () => at.heritage),
@@ -690,7 +688,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         })
       ]
     // An old composer's record is the R5 finding's to replace; a hand-written identifier in the record is R5's too.
-    if (at.recordSlot.naming === "old-composer")
+    if (at.recordSlot.naming === "OldComposer")
       return [
         finding({
           node: O.getOrElse(record, () => at.heritage),
@@ -701,16 +699,16 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           mechanical: true
         })
       ]
-    if (declaration.described === "literal") return []
+    if (declaration.described === "Literal") return []
     const plain = "{ ⟪retain other fields⟫, description: ⟪write a quoted description last⟫ }"
     return [
       finding({
         node: O.getOrElse(record, () => at.heritage),
         rule: "R6",
         message:
-          declaration.described === "computed"
-            ? `${declaration.kind} ${O.getOrElse(declaration.name, () => "")}'s effective description must be a nonblank string literal; put it after any spread or computed key`
-            : `${declaration.kind} ${O.getOrElse(declaration.name, () => "")} has no description`,
+          declaration.described === "Computed"
+            ? `${declarationLabel[declaration.kind]} ${O.getOrElse(declaration.name, () => "")}'s effective description must be a nonblank string literal; put it after any spread or computed key`
+            : `${declarationLabel[declaration.kind]} ${O.getOrElse(declaration.name, () => "")} has no description`,
         replace: O.none(),
         instead: plain,
         mechanical: false
@@ -762,7 +760,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         mechanical: true
       })
     )
-    if (at.slot.naming === "none") return viaNamed
+    if (at.slot.naming === "None") return viaNamed
     const dropping = A.filter(at.after, (step) => !preservesName({ node: step.node, imports, bindings }))
     return A.appendAll(
       annotations.length > 1
@@ -833,10 +831,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       const slot = O.match(O.flatMap(call, argumentAt(0)), { onNone: () => unnamed, onSome: slotOf(context) })
       const declaration: Declaration = {
         ...base,
-        kind: O.exists(member, (maker) => maker.property === "Reference") ? "reference" : "service",
+        kind: O.exists(member, (maker) => maker.property === "Reference") ? "Reference" : "Service",
         given: slot.given,
         naming: slot.naming,
-        described: "missing",
+        described: "Missing",
         covered: true
       }
       return [
@@ -850,7 +848,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       const declaration: Declaration = {
         ...base,
         name: O.some(checkName(name)),
-        kind: "check",
+        kind: "Check",
         given: slot.given,
         naming: slot.naming,
         described: slot.described,
@@ -862,18 +860,18 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     if (O.exists(O.flatMap(call, argumentAt(0)), (first) => O.exists(identifierOf(first), isComposer(context)))) {
       const nameNode = O.flatMap(call, argumentAt(1))
       const slot: Slot = {
-        naming: "composer",
+        naming: "Composer",
         given: O.flatMap(nameNode, textOf),
         node: call,
         nameNode,
-        described: "literal"
+        described: "Literal"
       }
       const declaration: Declaration = {
         ...base,
-        kind: "factory",
+        kind: "Factory",
         given: slot.given,
-        naming: "composer",
-        described: "literal",
+        naming: "Composer",
+        described: "Literal",
         covered: false
       }
       return [
@@ -904,7 +902,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     const read = namedIn(chain)
     const declaration: Declaration = {
       ...base,
-      kind: isExported ? "schema-export" : "schema-local",
+      kind: isExported ? "SchemaExport" : "SchemaLocal",
       given: read.slot.given,
       naming: read.slot.naming,
       described: read.slot.described,
@@ -969,12 +967,12 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     markRecord(record)
     const name = decision ? scope.binding : own
     const declaration: Declaration = {
-      kind: "block",
-      bareRecord: O.isSome(record) && (slot.naming === "none" || slot.naming === "literal"),
+      kind: "Block",
+      bareRecord: O.isSome(record) && (slot.naming === "None" || slot.naming === "Literal"),
       name,
       given: slot.given,
       naming: slot.naming,
-      described: slot.naming === "none" ? describedIn(record) : slot.described,
+      described: slot.naming === "None" ? describedIn(record) : slot.described,
       line: placed(call.start).line,
       exported: scope.top && O.exists(scope.binding, (n) => HashSet.has(exported, n)),
       inFunction: scope.inFunction,
@@ -1205,7 +1203,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       )
     // The composer's own name used anywhere but a verb's object or a factory's first argument.
     if (
-      node.type === "Identifier" &&
+      node.type === syntaxNodeTypes.Identifier &&
       O.exists(identifierOf(node), (name) => name === "$I" && isComposer(name, context))
     ) {
       const allowed = O.exists(parent, (above) => {

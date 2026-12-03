@@ -12,11 +12,11 @@ import { $ReviewId } from "../../internal/identity.ts"
 const $I = $ReviewId.create("ReviewRegion")
 
 /**
- * How a column takes its width. `fit`: as wide as its longest value and its header, measured from the loaded rows,
- * and never cut (a code, a unit, a price, a short choice, a proposed old → new value). `fill`: shares the room the
- * `fit` columns leave and ends in an ellipsis, the whole text one hover or tap away (a name, a reason, a description).
+ * How a column takes its width. `Fit`: as wide as its longest value and its header, measured from the loaded rows,
+ * and never cut (a code, a unit, a price, a short choice, a proposed old → new value). `Fill`: shares the room the
+ * `Fit` columns leave and ends in an ellipsis, the whole text one hover or tap away (a name, a reason, a description).
  */
-export const ColumnSize = LiteralKit(["fit", "fill"]).pipe(
+export const ColumnSize = LiteralKit(["Fit", "Fill"]).pipe(
   $I.annoteSchema("ColumnSize", {
     description: "fit: as wide as its longest value, never cut. fill: shares the room left and ends in an ellipsis."
   })
@@ -26,5 +26,5 @@ export const ColumnSize = LiteralKit(["fit", "fill"]).pipe(
 export type ColumnSize = typeof ColumnSize.Type
 /** The encoded value of `ColumnSize`, written out. */
 export declare namespace ColumnSize {
-  export type Encoded = "fit" | "fill"
+  export type Encoded = "Fit" | "Fill"
 }

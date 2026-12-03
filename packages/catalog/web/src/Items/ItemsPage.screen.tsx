@@ -255,7 +255,7 @@ export function ItemsPage() {
             empty={empty}
             blank={blank}
             hide={["edit"]}
-            {...(canImport ? { actions: (item: StoredItem) => <ItemEditor item={item} trigger="button" /> } : {})}
+            {...(canImport ? { actions: (item: StoredItem) => <ItemEditor item={item} trigger="Button" /> } : {})}
           />
           <div className="px-4 py-2">
             <DataTablePagination table={table} />

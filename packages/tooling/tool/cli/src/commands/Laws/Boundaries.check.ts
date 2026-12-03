@@ -1131,11 +1131,11 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
     return O.exists(
       readModuleSpecifier(specifier),
       ModuleSpecifierParts.match({
-        package: ({ name }) => O.contains(scratchName, name),
-        relative: ({ path }) => Str.startsWith(`${scratchDir}/`)(`${repo.resolve(repo.dirname(file), path)}/`),
-        alias: ({ path }) => climbs(path),
-        absolute: ({ written }) => climbs(written),
-        builtin: () => false
+        Package: ({ name }) => O.contains(scratchName, name),
+        Relative: ({ path }) => Str.startsWith(`${scratchDir}/`)(`${repo.resolve(repo.dirname(file), path)}/`),
+        Alias: ({ path }) => climbs(path),
+        Absolute: ({ written }) => climbs(written),
+        Builtin: () => false
       })
     )
   })

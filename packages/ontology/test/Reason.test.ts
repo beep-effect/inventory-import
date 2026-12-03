@@ -307,7 +307,7 @@ const unrun = (given: ReadonlyArray<Run>): ReadonlyArray<string> =>
   A.map(
     A.filter(
       handWrittenFixtures,
-      ([, text]) => !A.some(given, (run) => run.must === "consistent" && O.contains(A.last(run.files), text))
+      ([, text]) => !A.some(given, (run) => run.must === "Consistent" && O.contains(A.last(run.files), text))
     ),
     ([name]) => name
   )
@@ -564,7 +564,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   it.effect(
     "round-trips a run with one file",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const encoded = { name: "one", ban: "fixture", files: ["<s> <p> <o> ."], must: "consistent" } as const
+      const encoded = { name: "one", ban: "fixture", files: ["<s> <p> <o> ."], must: "Consistent" } as const
       const run = Run.make(encoded)
       const asserts = new TestSchema.Asserts(Run)
       yield* asserts.decoding().succeedEffect(encoded, run)
@@ -579,7 +579,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
         name: "empty",
         ban: "fixture",
         files: [],
-        must: "consistent"
+        must: "Consistent"
       }).pipe(Effect.flip)
       expect(failure).toBeInstanceOf(S.SchemaError)
     })
@@ -837,22 +837,22 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
 
   it("each run joins the generated ontology and its files: the thread's graph, or one fixture of the slice", () => {
     expect(A.map(runs, (run) => [run.name, run.must, run.files.length])).toStrictEqual([
-      ["the thread's graph", "consistent", 2],
-      ["fixtures/reason/entry-names-member.ttl", "consistent", 3],
-      ["fixtures/reason/person-is-tenant.ttl", "inconsistent", 3],
-      ["fixtures/reason/entry-is-person.ttl", "inconsistent", 3],
-      ["fixtures/reason/entry-is-tenant.ttl", "inconsistent", 3],
-      ["explorations/erp-ontology/assets/requirements/cq/bare-type.fixture.ttl", "consistent", 2],
-      ["explorations/erp-ontology/assets/requirements/cq/CQ-P01.fixture.ttl", "consistent", 2],
-      ["explorations/erp-ontology/assets/requirements/cq/CQ-P02.fixture.ttl", "consistent", 2],
-      ["explorations/erp-ontology/assets/requirements/cq/CQ-P09.fixture.ttl", "consistent", 2],
-      ["explorations/erp-ontology/assets/requirements/cq/CQ-P04.fixture.ttl", "consistent", 2],
-      ["explorations/erp-ontology/assets/requirements/cq/CQ-P05.fixture.ttl", "consistent", 3],
-      ["explorations/erp-ontology/assets/requirements/cq/model-call.ttl", "consistent", 2],
-      ["explorations/erp-ontology/assets/requirements/cq/CQ-P07.fixture.ttl", "consistent", 2],
-      ["explorations/erp-ontology/assets/requirements/cq/CQ-P03.fixture.ttl", "consistent", 2],
-      ["explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl", "consistent", 2],
-      ["fixtures/reason/record-is-organization.ttl", "inconsistent", 3]
+      ["the thread's graph", "Consistent", 2],
+      ["fixtures/reason/entry-names-member.ttl", "Consistent", 3],
+      ["fixtures/reason/person-is-tenant.ttl", "Inconsistent", 3],
+      ["fixtures/reason/entry-is-person.ttl", "Inconsistent", 3],
+      ["fixtures/reason/entry-is-tenant.ttl", "Inconsistent", 3],
+      ["explorations/erp-ontology/assets/requirements/cq/bare-type.fixture.ttl", "Consistent", 2],
+      ["explorations/erp-ontology/assets/requirements/cq/CQ-P01.fixture.ttl", "Consistent", 2],
+      ["explorations/erp-ontology/assets/requirements/cq/CQ-P02.fixture.ttl", "Consistent", 2],
+      ["explorations/erp-ontology/assets/requirements/cq/CQ-P09.fixture.ttl", "Consistent", 2],
+      ["explorations/erp-ontology/assets/requirements/cq/CQ-P04.fixture.ttl", "Consistent", 2],
+      ["explorations/erp-ontology/assets/requirements/cq/CQ-P05.fixture.ttl", "Consistent", 3],
+      ["explorations/erp-ontology/assets/requirements/cq/model-call.ttl", "Consistent", 2],
+      ["explorations/erp-ontology/assets/requirements/cq/CQ-P07.fixture.ttl", "Consistent", 2],
+      ["explorations/erp-ontology/assets/requirements/cq/CQ-P03.fixture.ttl", "Consistent", 2],
+      ["explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl", "Consistent", 2],
+      ["fixtures/reason/record-is-organization.ttl", "Inconsistent", 3]
     ])
     expect(A.every(runs, (run) => O.exists(A.head(run.files), Str.includes("inv:Tenant a owl:Class")))).toBe(true)
   })
@@ -940,7 +940,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       // Planted: CQ-P04's run left out, its text is still a file of CQ-P05's run, which holds CQ-P05's consistent.
       expect(unrun(without(inPacket("CQ-P04.fixture.ttl")))).toStrictEqual(["CQ-P06.fixture.ttl", "CQ-P04.fixture.ttl"])
       // Planted: CQ-P01's own run made one that must be inconsistent holds it consistent no more.
-      expect(unrun(withRun(runs, nearMissName, (run) => Run.make({ ...run, must: "inconsistent" })))).toStrictEqual([
+      expect(unrun(withRun(runs, nearMissName, (run) => Run.make({ ...run, must: "Inconsistent" })))).toStrictEqual([
         "CQ-P06.fixture.ttl",
         "CQ-P01.fixture.ttl"
       ])

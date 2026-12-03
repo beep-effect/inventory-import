@@ -102,7 +102,7 @@ export class InfraStage extends Context.Service<InfraStage, StagePlan>()($I`Infr
     function* () {
       const stage = yield* Alchemy.Stage
       const plan = yield* Effect.fromResult(planFor(stage))
-      if (StagePlan.guards.personal(plan)) return yield* StageNotDeployed.make({ stage: plan.stage })
+      if (StagePlan.guards.Personal(plan)) return yield* StageNotDeployed.make({ stage: plan.stage })
       return plan
     }
   ).pipe(Effect.withSpan("InfraStage.plan"))
@@ -116,7 +116,7 @@ export class InfraStage extends Context.Service<InfraStage, StagePlan>()($I`Infr
       const stage = yield* Alchemy.Stage
       const { dev } = yield* AlchemyContext
       const plan = yield* Effect.fromResult(planFor(stage))
-      if (!StagePlan.guards.personal(plan) || !dev) return yield* NotOnThisMachine.make({ stage: plan.stage })
+      if (!StagePlan.guards.Personal(plan) || !dev) return yield* NotOnThisMachine.make({ stage: plan.stage })
       return plan
     }).pipe(Effect.withSpan("InfraStage.personal"))
 

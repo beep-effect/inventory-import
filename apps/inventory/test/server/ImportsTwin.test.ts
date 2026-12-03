@@ -105,7 +105,7 @@ import { marcus } from "./support/members.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
-layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId.make("test/model")) }))(
+layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")) }))(
   "the messy sample, over the twins",
   (it) => {
     it.effect(
@@ -129,6 +129,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
+        // literal-case: HttpApi group names.
         TestApiNeeds<"imports" | "items">
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -206,9 +207,9 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         expect([result.created, result.updated, result.already, result.notImported]).toEqual([155, 0, 0, 45])
         expect(result.fixed).toEqual({ rows: 16, cells: 19 })
         const row18 = A.findFirst(result.rows, (row) => row.rowNumber === 18)
-        expect(O.map(row18, (row) => (row.outcome === "notImported" ? [row.decidedBy, row.reason] : row))).toEqual(
+        expect(O.map(row18, (row) => (row.outcome === "NotImported" ? [row.decidedBy, row.reason] : row))).toEqual(
           O.some([
-            { kind: "nobody" },
+            { kind: "Nobody" },
             OutcomeReason.cases.AsWritten.make({ text: 'Unit of measure "bx" is not one of EA, BX, KG, M, L.' })
           ])
         )
@@ -221,11 +222,11 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         assertTrue(O.isSome(vendor), "expected the second vendor")
         expect([crate.name, crate.stocking, digits(vendor.value.unitCost)]).toEqual([
           "Fiberglass Crate",
-          { kind: "discontinued", on: "2025-02-26" },
+          { kind: "Discontinued", on: "2025-02-26" },
           "3.87"
         ])
         const past = yield* client.imports.past()
-        expect(A.map(past.imports, (row) => [row.status, row.items, row.notImported])).toEqual([["imported", 155, 45]])
+        expect(A.map(past.imports, (row) => [row.status, row.items, row.notImported])).toEqual([["Imported", 155, 45]])
         const facets = yield* client.items.facets()
         expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
         const page = yield* client.items.page({
@@ -241,7 +242,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
           })
         })
         expect(page.total).toBeGreaterThan(0)
-        expect(A.every(page.data, (item) => item.category === "finished-goods" && Str.includes("Oak")(item.name))).toBe(
+        expect(A.every(page.data, (item) => item.category === "FinishedGoods" && Str.includes("Oak")(item.name))).toBe(
           true
         )
 
@@ -263,13 +264,13 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         const taken = A.filter(back.history, ImportEvent.guards.TakenBack)
         expect(A.map(taken, (event) => [event.removed, event.kept])).toEqual([[155, 0]])
         const left = yield* client.items.list()
-        expect([back.status, left.length]).toEqual(["takenBack", 1])
+        expect([back.status, left.length]).toEqual(["TakenBack", 1])
       })
     )
   }
 )
 
-layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId.make("test/model")) }))(
+layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")) }))(
   "the messy sample confirmed, taken back and confirmed again, over the twins",
   (it) => {
     it.effect(
@@ -500,7 +501,7 @@ it.effect(
     })
     // What the confirm said it would do is what was stored: the Result step's counts and the item rows.
     expect(once.said).toEqual({ created: 155, updated: 0, already: 0, notImported: 45 })
-    expect(once.result).toMatchObject({ kind: "written", ...once.said, takenBack: 0, rows: 200 })
+    expect(once.result).toMatchObject({ kind: "Written", ...once.said, takenBack: 0, rows: 200 })
     const storedFirst = yield* storedRows
     expect(A.countBy(storedFirst, (row) => row.importId === firstImport)).toBe(155)
 
@@ -516,7 +517,7 @@ it.effect(
       storedItems: stock
     })
     expect(twice.said).toEqual({ created: 1, updated: 0, already: 155, notImported: 44 })
-    expect(twice.result).toMatchObject({ kind: "written", ...twice.said, takenBack: 0, rows: 200 })
+    expect(twice.result).toMatchObject({ kind: "Written", ...twice.said, takenBack: 0, rows: 200 })
     const storedBoth = yield* storedRows
     expect([storedBoth.length, A.countBy(storedBoth, (row) => row.importId === secondImport)]).toEqual([156, 1])
 
@@ -536,7 +537,7 @@ it.effect(
       .ImportResultCounts({ importId: firstImport }, { atLeast: back.commits })
       .pipe(Effect.orDie)
     expect(afterBack).toMatchObject({
-      kind: "written",
+      kind: "Written",
       created: 0,
       already: 0,
       notImported: 45,

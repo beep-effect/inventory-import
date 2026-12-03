@@ -382,8 +382,8 @@ const worded: {
         said(
           sayFailure(FailureText.cases.SessionTitle.make({})),
           NotSignedInCause.match(refused.cause, {
-            "another member": () => sayFailure(FailureText.cases.AnotherMember.make({})),
-            "no session": () => sayFailure(FailureText.cases.NoSession.make({}))
+            AnotherMember: () => sayFailure(FailureText.cases.AnotherMember.make({})),
+            NoSession: () => sayFailure(FailureText.cases.NoSession.make({}))
           })
         ),
       Forbidden: () =>
@@ -556,17 +556,17 @@ type Met = typeof Met.Type
 /** What an HTTP status says: too many requests (429), a server's failure of its own (from 500), or any other. */
 export const httpStatusKind = (status: number): HttpStatusKind =>
   S.is(TooManyStatus)(status)
-    ? HttpStatusKind.Enum.tooMany
+    ? HttpStatusKind.Enum.TooMany
     : S.is(ServerStatus)(status)
-      ? HttpStatusKind.Enum.serverFailed
-      : HttpStatusKind.Enum.other
+      ? HttpStatusKind.Enum.ServerFailed
+      : HttpStatusKind.Enum.Other
 
 /** Whether an HTTP response status can pass on a later attempt: too many requests, or a server's failure. */
 export const statusMayPass = (status: number): boolean =>
   HttpStatusKind.match(httpStatusKind(status), {
-    tooMany: () => true,
-    serverFailed: () => true,
-    other: () => false
+    TooMany: () => true,
+    ServerFailed: () => true,
+    Other: () => false
   })
 
 /** What to say and whether to retry. A lost live read reconnects through its own atom. */
@@ -575,9 +575,9 @@ const metDecision = Met.match({
   LiveReadLost: () => ({ words: unreached, retry: false }),
   Answered: ({ status }) =>
     HttpStatusKind.match(httpStatusKind(status), {
-      tooMany: () => ({ words: tooMany, retry: true }),
-      serverFailed: () => ({ words: ourSide, retry: true }),
-      other: () => ({ words: unreadable, retry: false })
+      TooMany: () => ({ words: tooMany, retry: true }),
+      ServerFailed: () => ({ words: ourSide, retry: true }),
+      Other: () => ({ words: unreadable, retry: false })
     }),
   Unreadable: () => ({ words: unreadable, retry: false })
 })
@@ -641,7 +641,10 @@ const metOf = (error: unknown): O.Option<Met> => {
  * error): node_modules/@alchemy.run/domain/src/internal.ts, `internalError`, read whole by its message.
  */
 class Undeclared extends S.Opaque<Undeclared, { readonly brand: unique symbol }>()(
-  S.Struct({ message: S.tag("Internal server error") }).annotate({
+  S.Struct({
+    // literal-case: the message returned by Alchemy's internalError
+    message: S.tag("Internal server error")
+  }).annotate({
     description: "The defect a model's server sends for a failure its Api does not declare."
   })
 ) {}

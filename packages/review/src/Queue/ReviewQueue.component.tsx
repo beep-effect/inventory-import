@@ -151,11 +151,11 @@ type CardProps = {
 function Decision(props: CardProps & { readonly entry: QueueEntry }) {
   const { entry, ...card } = props
   return Entry.match(entry, {
-    group: ({ group }) => <GroupCard {...card} group={group} />,
-    row: ({ view }) => <RowCard {...card} view={view} />,
+    Group: ({ group }) => <GroupCard {...card} group={group} />,
+    Row: ({ view }) => <RowCard {...card} view={view} />,
     // A heading is never a decision.
-    kind: () => null,
-    rest: () => null
+    Kind: () => null,
+    Rest: () => null
   })
 }
 
@@ -194,9 +194,9 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
             onNone: () => (
               <Button size="touch" {...first} disabled={n === 0} onClick={() => groupActions.accept(group.id)}>
                 {GroupHeading.match(group.heading, {
-                  mixed: () => `Accept for ${n}`,
-                  labelled: ({ label }) => `Use ${label} for ${n}`,
-                  value: () => `Use ${group.to} for ${n}`
+                  Mixed: () => `Accept for ${n}`,
+                  Labelled: ({ label }) => `Use ${label} for ${n}`,
+                  Value: () => `Use ${group.to} for ${n}`
                 })}
               </Button>
             ),
@@ -649,29 +649,29 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
                 <ItemContent className="min-w-0">
                   <ItemTitle>{nameOf(view, A.head(columns))}</ItemTitle>
                   <ItemDescription>
-                    {RowView.isAnyOf(["needs", "cannot"])(view) || O.isSome(leftOutReasonOf(view))
+                    {RowView.isAnyOf(["Needs", "Cannot"])(view) || O.isSome(leftOutReasonOf(view))
                       ? reasonOf({ view, kinds: kinds, words: words })
                       : contextOf(view, columns, undefined)}
                   </ItemDescription>
                 </ItemContent>
-                {O.match(RowView.isAnyOf(["needs", "cannot"])(view) ? openProblem(view) : O.none(), {
+                {O.match(RowView.isAnyOf(["Needs", "Cannot"])(view) ? openProblem(view) : O.none(), {
                   onNone: () => <DecisionTag view={view} words={words} />,
                   onSome: (problem) => (
                     <ReasonTag kind={HashMap.get(kinds, problem.kind)} tone={problem.tone} fallback={problem.kind} />
                   )
                 })}
                 {readOnly ||
-                RowView.isAnyOf(["needs", "stored", "cannot"])(view) ||
+                RowView.isAnyOf(["Needs", "Stored", "Cannot"])(view) ||
                 O.isSome(leftOutReasonOf(view)) ? null : (
                   <Button
                     variant="quiet"
                     size="touch"
                     data-first-action=""
                     onClick={() =>
-                      RowView.guards.out(view) ? actions.putBack(view.row.id) : actions.leaveOut(view.row.id)
+                      RowView.guards.Out(view) ? actions.putBack(view.row.id) : actions.leaveOut(view.row.id)
                     }
                   >
-                    {RowView.guards.out(view) ? "Put back" : "Leave out"}
+                    {RowView.guards.Out(view) ? "Put back" : "Leave out"}
                     <span className="sr-only"> {nameOf(view, A.head(columns))}</span>
                   </Button>
                 )}

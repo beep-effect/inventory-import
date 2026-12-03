@@ -120,7 +120,7 @@ type Walked = {
  * is there to look at.
  */
 const walkedAfter = Effect.fnUntraced(function* (
-  edit: "created" | "replaced" | "none"
+  edit: "Created" | "Replaced" | "None"
 ): Effect.fn.Return<Walked, StorageUnavailable, Scope.Scope> {
   const memory = yield* Effect.clockWith((clock) =>
     Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
@@ -146,8 +146,8 @@ const walkedAfter = Effect.fnUntraced(function* (
   const imports = Context.get(model, Import)
   const items = Context.get(model, Item)
   const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
-  const update = yield* A.findFirst(plan.rows, PlannedRow.guards.update).pipe(Effect.fromOption, Effect.orDie)
-  const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.ready).pipe(Effect.fromOption, Effect.orDie)
+  const update = yield* A.findFirst(plan.rows, PlannedRow.guards.Update).pipe(Effect.fromOption, Effect.orDie)
+  const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.Ready).pipe(Effect.fromOption, Effect.orDie)
   const bolt = yield* A.findFirst(confirmStock, (item) => item.sku === update.sku).pipe(Effect.fromOption, Effect.orDie)
   const original = yield* S.encodeEffect(itemText)(fieldsOf(bolt)).pipe(Effect.orDie)
   yield* items
@@ -219,12 +219,12 @@ const walkedAfter = Effect.fnUntraced(function* (
   const created = ready.sku
   const replaced = update.sku
   // Dana edits one of the items the import wrote: it is on a version the import did not make.
-  if (edit !== "none") {
-    const sku = edit === "created" ? created : replaced
+  if (edit !== "None") {
+    const sku = edit === "Created" ? created : replaced
     const stored = yield* items.get(Item.ref(`${organizationId}/${sku}`))
     const version = stored.status === "Stored" ? stored.version : ""
     const fields = yield* S.encodeEffect(itemText)(
-      ItemFields.make({ ...(edit === "created" ? ready.item : fieldsOf(bolt)), name: "Edited by Dana" })
+      ItemFields.make({ ...(edit === "Created" ? ready.item : fieldsOf(bolt)), name: "Edited by Dana" })
     ).pipe(Effect.orDie)
     yield* items
       .send(
@@ -246,8 +246,8 @@ const walkedAfter = Effect.fnUntraced(function* (
       TakeBackImport.Command.make({
         importId,
         seen: 1,
-        kept: edit === "created" ? 1 : 0,
-        keptReplaced: edit === "replaced" ? 1 : 0
+        kept: edit === "Created" ? 1 : 0,
+        keptReplaced: edit === "Replaced" ? 1 : 0
       })
     )
     .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
@@ -272,13 +272,13 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
   it.effect(
     "an edited replacement is kept and named by its row; the created item is removed; the numbers are the walk's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
-      const run = yield* walkedAfter("replaced")
+      const run = yield* walkedAfter("Replaced")
       const walked = {
         removed: 1,
         restored: 0,
         kept: 0,
         keptReplaced: 1,
-        keptRows: [{ row: "row-3", why: "replacedChangedSince" }]
+        keptRows: [{ row: "row-3", why: "ReplacedChangedSince" }]
       }
       expect(run.status).toMatchObject({ result: walked })
       // `ItemsTakenBack` carried the walk's numbers: the import holds them, and the walk is recorded.
@@ -295,12 +295,12 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
       expect(DateTime.Equivalence(takeBack.at, run.pressedAt)).toBe(true)
       const outcomes = O.getOrThrow(HashMap.get(run.batches.outcomes, importId))
       expect(A.map(A.take(outcomes, 2), ({ outcome, reason }) => [outcome, reason])).toEqual([
-        ["takenBack", ""],
-        ["updated", keptChangedSince(run.replaced)]
+        ["TakenBack", ""],
+        ["Updated", keptChangedSince(run.replaced)]
       ])
       const line = O.getOrThrow(A.last(run.batches.lines))
       expect([line.action, line.byName, line.detail]).toEqual([
-        "Took back an import",
+        "TookBackAnImport",
         "Member ana",
         `${confirmTable.fileName}: removed 1 item, kept 1 that had changed since`
       ])
@@ -314,13 +314,13 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
   it.effect(
     "with nothing edited, the created item is removed and the replaced one put back as it was",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
-      const run = yield* walkedAfter("none")
+      const run = yield* walkedAfter("None")
       expect(run.status).toMatchObject({
         result: { removed: 1, restored: 1, kept: 0, keptReplaced: 0, keptRows: [] }
       })
       expect(HashMap.get(run.rows, `${organizationId}/${run.replaced}`)).toMatchObject(O.some({ version: "reviewed" }))
       const outcomes = O.getOrThrow(HashMap.get(run.batches.outcomes, importId))
-      expect(A.map(A.take(outcomes, 2), ({ outcome }) => outcome)).toEqual(["takenBack", "takenBack"])
+      expect(A.map(A.take(outcomes, 2), ({ outcome }) => outcome)).toEqual(["TakenBack", "TakenBack"])
       expect(O.map(A.last(run.batches.lines), ({ detail }) => detail)).toEqual(
         O.some(`${confirmTable.fileName}: removed 1 item, restored 1 item it had replaced`)
       )
@@ -330,22 +330,22 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
   it.effect(
     "an edited created item is kept, counted kept and named by its row, never counted removed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
-      const run = yield* walkedAfter("created")
+      const run = yield* walkedAfter("Created")
       expect(run.status).toMatchObject({
         result: {
           removed: 0,
           restored: 1,
           kept: 1,
           keptReplaced: 0,
-          keptRows: [{ row: "row-2", why: "createdChangedSince" }]
+          keptRows: [{ row: "row-2", why: "CreatedChangedSince" }]
         }
       })
       expect(run.life).toMatchObject({ removed: 0, kept: 1, inForce: 1 })
       expect(HashMap.get(run.rows, `${organizationId}/${run.created}`)).toMatchObject(O.some({ version: "edited" }))
       const outcomes = O.getOrThrow(HashMap.get(run.batches.outcomes, importId))
       expect(A.map(A.take(outcomes, 2), ({ outcome, reason }) => [outcome, reason])).toEqual([
-        ["created", keptChangedSince(run.created)],
-        ["takenBack", ""]
+        ["Created", keptChangedSince(run.created)],
+        ["TakenBack", ""]
       ])
     })
   )
@@ -428,7 +428,7 @@ describe("TakeBackItems, a walk longer than one piece", () => {
       ).pipe(Effect.orDie)
       const imports = Context.get(model, Import)
       const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
-      expect(A.filter(manyPlan.rows, PlannedRow.guards.ready)).toHaveLength(70)
+      expect(A.filter(manyPlan.rows, PlannedRow.guards.Ready)).toHaveLength(70)
       yield* Context.get(model, ConfirmPlanStore).stage({
         organizationId,
         plan: StagedConfirmPlan.make({

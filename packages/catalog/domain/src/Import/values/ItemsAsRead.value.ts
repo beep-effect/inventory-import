@@ -56,7 +56,7 @@ export declare namespace CreatedAsRead {
 
 class SkippedComparison extends S.Opaque<SkippedComparison, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("skipped"),
+    kind: S.tag("Skipped"),
     asked: S.tag(false),
     keys: S.Tuple([]),
     items: S.Tuple([]),
@@ -70,7 +70,7 @@ class SkippedComparison extends S.Opaque<SkippedComparison, { readonly brand: un
 
 class PerformedComparison extends S.Opaque<PerformedComparison, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("performed"),
+    kind: S.tag("Performed"),
     asked: S.tag(true),
     keys: S.Array(S.String).annotateKey({ description: "Every SKU key the review looked up, as `skuKey` makes them" }),
     items: S.Array(ItemAsRead).annotateKey({
@@ -105,7 +105,7 @@ export const ItemsAsRead = S.Union([SkippedComparison, PerformedComparison]).pip
 export type ItemsAsRead = typeof ItemsAsRead.Type
 export declare namespace ItemsAsRead {
   interface Skipped {
-    readonly kind: "skipped"
+    readonly kind: "Skipped"
     readonly asked: false
     readonly keys: readonly []
     readonly items: readonly []
@@ -114,7 +114,7 @@ export declare namespace ItemsAsRead {
   }
 
   interface Performed {
-    readonly kind: "performed"
+    readonly kind: "Performed"
     readonly asked: true
     readonly keys: ReadonlyArray<string>
     readonly items: ReadonlyArray<ItemAsRead.Encoded>
@@ -130,7 +130,7 @@ export declare namespace ItemsAsRead {
  *
  * @category constructors
  */
-export const noItemsRead: ItemsAsRead = ItemsAsRead.cases.skipped.make({
+export const noItemsRead: ItemsAsRead = ItemsAsRead.cases.Skipped.make({
   keys: [],
   items: [],
   created: [],

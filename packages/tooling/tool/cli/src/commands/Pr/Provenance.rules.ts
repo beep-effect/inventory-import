@@ -33,7 +33,9 @@ import {
   Session,
   SessionFacts,
   footerWord,
-  harnessOwnName
+  harnessOwnName,
+  harnessWords,
+  roleWords
 } from "./Provenance.schema.ts"
 
 const $I = $RepoCliId.create("commands/Pr/Provenance.rules")
@@ -136,9 +138,11 @@ const sessionItem = (session: Session): ReadonlyArray<string> => {
       O.filter((name) => name !== title),
       O.map((name) => `${harnessOwnName(session.harness)} "${inlineText(name)}"`)
     ),
-    O.some(`${code(session.harness)} (${session.entrypoint.pipe(footerWord, entrypointText, inlineText)})`),
+    O.some(
+      `${code(harnessWords(session.harness))} (${session.entrypoint.pipe(footerWord, entrypointText, inlineText)})`
+    ),
     O.some(session.model.pipe(footerWord, code)),
-    O.some(session.role)
+    O.some(roleWords(session.role))
   ])
   // The backslash is a hard line break: GitHub shows the second line under the title, inside the same item.
   return [`  - **${inlineText(title)}**\\`, `    ${A.join(parts, " · ")}`]
@@ -342,7 +346,7 @@ export const merged: {
         harness: context.facts.harness,
         entrypoint: O.orElse(context.facts.entrypoint, () => old.entrypoint),
         model: O.orElse(context.facts.model, () => old.model),
-        role: old.role === "opened" ? "opened" : context.role,
+        role: old.role === "Opened" ? "Opened" : context.role,
         stampedAt: old.stampedAt
       })
       return sameSession(refreshed, old)
@@ -362,7 +366,7 @@ export const merged: {
 })
 
 /** What the live body's footer was when a stamp read it. */
-const TwinState = LiteralKit(["none", "read", "unreadable"]).pipe(
+const TwinState = LiteralKit(["None", "Read", "Unreadable"]).pipe(
   $I.annoteSchema("TwinState", { description: "Whether the old body had a readable footer twin" })
 )
 type TwinState = typeof TwinState.Type
@@ -408,7 +412,7 @@ export const stamp = Effect.fn("Provenance.stamp")(function* (
   const input = StampInput.make(request)
   const place = findFooter(input.live)
   const previous = O.flatMap(place, readTwin)
-  const twin: TwinState = O.isNone(place) ? "none" : O.isSome(previous) ? "read" : "unreadable"
+  const twin: TwinState = O.isNone(place) ? "None" : O.isSome(previous) ? "Read" : "Unreadable"
   const footer = merged(previous, input.context)
   const rendered = yield* renderFooter(footer)
   const body = O.match(input.replacement, {

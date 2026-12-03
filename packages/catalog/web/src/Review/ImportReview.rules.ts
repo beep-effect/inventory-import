@@ -36,10 +36,12 @@ import type { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecisi
 import type { SavedDecisions as RegionDecisions } from "@inventory/review/Draft/values/SavedDecisions.value"
 import { Choice } from "@inventory/review/Region/values/Choice.value"
 import { ColumnMatch as RegionColumnMatch } from "@inventory/review/Region/values/ColumnMatch.value"
+import { Confidence as RegionConfidence } from "@inventory/review/Region/values/Confidence.value"
 import { Fix } from "@inventory/review/Region/values/Fix.value"
+import { FixSource } from "@inventory/review/Region/values/FixSource.value"
 import { Problem as RegionProblem } from "@inventory/review/Region/values/Problem.value"
 import type { ProblemAnswer } from "@inventory/review/Region/values/ProblemAnswer.value"
-import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ProblemKind, ProblemTone } from "@inventory/review/Region/values/ProblemKind.value"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import type { RowStanding } from "@inventory/review/Region/values/RowStanding.value"
@@ -48,12 +50,25 @@ import { dimensionsCellText, tagsCellText, vendorsCellText } from "../Items/Item
 import { storedChoice, storedWords } from "./ImportReview.data.ts"
 import { StoredAnswer, isStoredAnswer } from "./values/StoredAnswer.value.ts"
 
+// The catalog's own words for a problem's tone, a proposal's source and its confidence, in the review region's words:
+// the catalog keeps its words until its own kits are renamed.
+const regionTone: Record<Problem["tone"], ProblemTone> = {
+  Blocker: ProblemTone.Enum.Blocker,
+  Decision: ProblemTone.Enum.Decision
+}
+const regionSource: Record<Proposal["by"], FixSource> = { Model: FixSource.Enum.Model, Rule: FixSource.Enum.Rule }
+const regionConfidence: Record<Proposal["confidence"], RegionConfidence> = {
+  High: RegionConfidence.Enum.High,
+  Medium: RegionConfidence.Enum.Medium,
+  Low: RegionConfidence.Enum.Low
+}
+
 /** The problem kinds in the region's shape, in the order their headings show. */
 export const regionKinds: ReadonlyArray<ProblemKind> = A.map(problemKinds, (kind) =>
   ProblemKind.make({
     id: kind.id,
     label: kind.label,
-    tone: kind.tone,
+    tone: regionTone[kind.tone],
     // Every kind of the import is one the person can settle on the review screen.
     fixable: true
   })
@@ -72,11 +87,11 @@ const toFix: {
     reason,
     column: proposal.field,
     to: proposal.to,
-    by: O.some(proposal.by),
-    confidence: O.some(proposal.confidence),
+    by: O.some(regionSource[proposal.by]),
+    confidence: O.some(regionConfidence[proposal.confidence]),
     kind: proposal.kind,
-    group: O.some(ProblemKindId.is.spaces(proposal.kind) ? `${proposal.field}:trim` : proposal.group),
-    label: ProblemKindId.is.spaces(proposal.kind) ? O.some(trimLabel) : O.none(),
+    group: O.some(ProblemKindId.is.Spaces(proposal.kind) ? `${proposal.field}:trim` : proposal.group),
+    label: ProblemKindId.is.Spaces(proposal.kind) ? O.some(trimLabel) : O.none(),
     why: {
       basis: englishEvidence(proposal.basis),
       // What each value means, when the values do not speak for themselves ("2024-04-06 (month first)"): the words on
@@ -93,6 +108,8 @@ const toFix: {
 /** The most fields a keep-or-replace button names; the row's question names every one (decision 2026-12-01). */
 const fieldsOnAButton = 3
 
+type StoredDifferenceSide = keyof Omit<StoredDifference.Encoded, "field">
+
 /**
  * One side of a stored item that differs, on the button that keeps that side: each field with its value as Items
  * holds it (`stored`) or as the file has it (`file`), at most three, then how many more.
@@ -101,9 +118,9 @@ const fieldsOnAButton = 3
  * // Some("Name “Oak Foam Insert, edited”")
  */
 const sideNote: {
-  (side: "stored" | "file"): (differences: ReadonlyArray<StoredDifference>) => O.Option<string>
-  (differences: ReadonlyArray<StoredDifference>, side: "stored" | "file"): O.Option<string>
-} = dual(2, (differences: ReadonlyArray<StoredDifference>, side: "stored" | "file"): O.Option<string> => {
+  (side: StoredDifferenceSide): (differences: ReadonlyArray<StoredDifference>) => O.Option<string>
+  (differences: ReadonlyArray<StoredDifference>, side: StoredDifferenceSide): O.Option<string>
+} = dual(2, (differences: ReadonlyArray<StoredDifference>, side: StoredDifferenceSide): O.Option<string> => {
   if (A.isReadonlyArrayEmpty(differences)) return O.none()
   const named = A.map(
     A.take(differences, fieldsOnAButton),
@@ -114,10 +131,10 @@ const sideNote: {
 })
 
 // The side of the stored item each answer keeps, said on its button.
-const sideOf: Readonly<Record<string, "stored" | "file">> = {
-  keep: "stored",
-  replace: "file"
-} satisfies Record<StoredAnswer, "stored" | "file">
+const sideOf: Readonly<Record<string, StoredDifferenceSide>> = {
+  Keep: "stored",
+  Replace: "file"
+} satisfies Record<StoredAnswer, StoredDifferenceSide>
 
 /**
  * The values a person picks from when a cell has to be one of a short list and no rule has a reading of it: the
@@ -141,7 +158,7 @@ const choicesFor: {
   ): O.Option<{ readonly ask: string; readonly choices: ReadonlyArray<Choice> }> => {
     if (O.isSome(problem.proposal) || A.isReadonlyArrayEmpty(problem.choices)) return O.none()
     return O.map(problem.field, (field) => ({
-      ask: ProblemKindId.is.changed(problem.kind)
+      ask: ProblemKindId.is.Changed(problem.kind)
         ? "Keep or replace"
         : O.match(problem.ask, {
             onNone: () => `Choose ${field === "sku" ? "sku" : fieldWords[field]}`,
@@ -151,7 +168,7 @@ const choicesFor: {
         Choice.make({
           value,
           label: O.match(R.get(storedWords, value), { onNone: () => value, onSome: (label) => label }),
-          note: ProblemKindId.is.changed(problem.kind)
+          note: ProblemKindId.is.Changed(problem.kind)
             ? O.flatMap(R.get(sideOf, value), (side) => sideNote(differences, side))
             : O.none()
         })
@@ -180,23 +197,23 @@ export const toRegionProblem: {
     options: { readonly withoutRivals: boolean; readonly stored: ReadonlyArray<StoredDifference> }
   ): RegionProblem => {
     const pick = choicesFor(problem, options.stored)
-    const column = ProblemKindId.is.changed(problem.kind) ? O.some(storedChoice) : problem.field
+    const column = ProblemKindId.is.Changed(problem.kind) ? O.some(storedChoice) : problem.field
     // A pick between equal buttons, else the proposal, else a value to type into its column.
     const answer = O.match(O.all({ pick, column }), {
-      onSome: ({ pick, column }): ProblemAnswer => ({ kind: "pick", column, choices: pick.choices }),
+      onSome: ({ pick, column }): ProblemAnswer => ({ kind: "Pick", column, choices: pick.choices }),
       onNone: () =>
         O.match(problem.proposal, {
-          onSome: (proposal): ProblemAnswer => ({ kind: "fix", column, fix: toFix(proposal, O.none()) }),
+          onSome: (proposal): ProblemAnswer => ({ kind: "Fix", column, fix: toFix(proposal, O.none()) }),
           onNone: () =>
             O.match(column, {
-              onSome: (column): ProblemAnswer => ({ kind: "type", column }),
-              onNone: (): ProblemAnswer => ({ kind: "none" })
+              onSome: (column): ProblemAnswer => ({ kind: "Type", column }),
+              onNone: (): ProblemAnswer => ({ kind: "None" })
             })
         })
     })
     return RegionProblem.make({
       kind: problem.kind,
-      tone: O.some(problem.tone),
+      tone: O.some(regionTone[problem.tone]),
       reason: O.some(englishReason(problem.reason)),
       answer,
       ask: O.orElse(
@@ -229,8 +246,8 @@ export const reasonShown: {
  */
 export const leftOutOffer = (kept: string): RegionProblem =>
   RegionProblem.make({
-    kind: "clash",
-    answer: { kind: "type", column: "sku" },
+    kind: ProblemKindId.Enum.Clash,
+    answer: { kind: "Type", column: "sku" },
     ask: O.some("Type another SKU"),
     rivals: O.some([kept])
   })
@@ -246,8 +263,8 @@ const toRegionRow: {
     label: O.map(row.part, (part) => rowPlace({ rowNumber: row.rowNumber, label: O.some(part.label) }))
   }
   // Already stored: nothing to decide and nothing written; the region counts it apart under All with its tag.
-  if (ReviewedRow.guards.already(row))
-    return ReviewRow.make({ ...where, cells: row.file, standing: { kind: "stored" } })
+  if (ReviewedRow.guards.Already(row))
+    return ReviewRow.make({ ...where, cells: row.file, standing: { kind: "Stored" } })
   const decided = decisionOfRow(decisions, row.id)
   const accepted = decided.accepted
   // A lossless rule fix is always offered through `applied` (the region holds it back or puts it in force from
@@ -287,17 +304,17 @@ const toRegionRow: {
     // Left out because another row with its SKU was kept: the review's own sentence, which names the kept row.
     O.flatMap(row.leftOutFor, () => row.reason),
     {
-      onSome: (reason): RowStanding => ({ kind: "leftOut", reason: englishReason(reason), problem }),
+      onSome: (reason): RowStanding => ({ kind: "LeftOut", reason: englishReason(reason), problem }),
       onNone: () =>
         O.match(problem, {
-          onNone: (): RowStanding => ({ kind: "open" }),
+          onNone: (): RowStanding => ({ kind: "Open" }),
           // Where the domain counts the row: Cannot import when any problem needs a typed value, however the first
           // reads.
           onSome: (problem): RowStanding => ({
-            kind: "problem",
+            kind: "Problem",
             problem,
-            blocked: ReviewedRow.isAnyOf(["decision", "cannot"])(row)
-              ? O.some(ReviewedRow.guards.cannot(row))
+            blocked: ReviewedRow.isAnyOf(["Decision", "Cannot"])(row)
+              ? O.some(ReviewedRow.guards.Cannot(row))
               : O.none()
           })
         })
@@ -335,8 +352,8 @@ export const toServerDecision = (decision: ReviewDecision): RowDecision => {
       ...row,
       edits: R.remove(row.edits, storedChoice),
       stored: StoredAnswer.match(answer, {
-        keep: (): StoredChoice => StoredChoice.cases.keep.make({}),
-        replace: (): StoredChoice => StoredChoice.cases.replace.make({})
+        Keep: (): StoredChoice => StoredChoice.cases.Keep.make({}),
+        Replace: (): StoredChoice => StoredChoice.cases.Replace.make({})
       })
     })
   })
@@ -351,7 +368,7 @@ export const toRegionDecisions = (decisions: SavedDecisions): RegionDecisions =>
     const { stored, ...flags } = decisionToFlags(decision)
     return fromFlags(
       DecisionFlags.make(
-        stored === "undecided" ? flags : { ...flags, edits: { ...flags.edits, [storedChoice]: stored } }
+        stored === "Undecided" ? flags : { ...flags, edits: { ...flags.edits, [storedChoice]: stored } }
       )
     )
   })
@@ -361,7 +378,7 @@ export const toRegionDecisions = (decisions: SavedDecisions): RegionDecisions =>
 // moves into the row's detail and the SKU under the name. What is drawn for a cost, the tags, the dimensions and the
 // vendors is what the Items page draws; the file's text is what the checks and the edits see.
 const layout: Record<Field, Omit<Parameters<typeof ReviewColumn.make>[0], "id" | "label" | "match">> = {
-  name: { display: identity, size: "fill", width: O.some(200), core: true },
+  name: { display: identity, size: "Fill", width: O.some(200), core: true },
   sku: { display: identity, search: true, under: true, context: true, code: true, priority: O.some(9) },
   category: { display: identity, core: true, facet: true, priority: O.some(8) },
   uom: { display: identity, core: true, facet: true, context: true, priority: O.some(8) },
@@ -382,7 +399,7 @@ const layout: Record<Field, Omit<Parameters<typeof ReviewColumn.make>[0], "id" |
   discontinuedOn: { display: identity, priority: O.some(4) },
   dimensions: { priority: O.some(1), display: dimensionsCellText },
   vendors: { priority: O.some(5), display: vendorsCellText },
-  description: { display: identity, size: "fill", width: O.some(200), hidden: true }
+  description: { display: identity, size: "Fill", width: O.some(200), hidden: true }
 }
 
 // The fields in the screens' order, the name moved first and the description last: a new field gets a column.
@@ -462,15 +479,15 @@ const itemColumns: {
         ...layout[field],
         match: O.orElse(
           O.map(column, (column) =>
-            RegionColumnMatch.cases.matched.make({
+            RegionColumnMatch.cases.Matched.make({
               source: column.header,
-              by: "name",
+              by: "Name",
               samples: column.examples
             })
           ),
           () =>
             missing
-              ? RegionColumnMatch.cases.unmatched.makeOption({
+              ? RegionColumnMatch.cases.Unmatched.makeOption({
                   candidates: A.map(unused, (column) => ({
                     source: column.label,
                     samples: samplesOf(table, column.index)

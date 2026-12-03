@@ -92,6 +92,7 @@ export declare namespace SchemeKey {
   export type Encoded = string
 }
 
+// literal-case: RDF and RDFS local names, refused as property keys because they are the W3C's words
 const RdfKeyword = LiteralKit(["domain", "range", "label", "type", "comment", "subClassOf"]).pipe(
   $I.annoteSchema("RdfKeyword", { description: "A reserved RDF keyword excluded from local property keys" })
 )
@@ -185,19 +186,19 @@ export declare namespace Definition {
 
 /**
  * The ontological category a class's instances fall under: the nine values of decision 18, on classes only. A
- * `category` gathers classes of different kinds and supplies no identity criterion (decision 12); which criterion
+ * `Category` gathers classes of different kinds and supplies no identity criterion (decision 12); which criterion
  * each other tag carries is gate 4's rule C7.
  */
 export const KindTag = LiteralKit([
-  "kind",
-  "subkind",
-  "role",
-  "phase",
-  "relator",
-  "event",
-  "information",
-  "category",
-  "value"
+  "Kind",
+  "Subkind",
+  "Role",
+  "Phase",
+  "Relator",
+  "Event",
+  "Information",
+  "Category",
+  "Value"
 ]).pipe($I.annoteSchema("KindTag", { description: "The ontological category a class's instances fall under" }))
 /** Runtime type of {@link KindTag}. */
 export type KindTag = typeof KindTag.Type
@@ -205,15 +206,15 @@ export type KindTag = typeof KindTag.Type
 /** `KindTag` on the wire. */
 export declare namespace KindTag {
   export type Encoded =
-    | "kind"
-    | "subkind"
-    | "role"
-    | "phase"
-    | "relator"
-    | "event"
-    | "information"
-    | "category"
-    | "value"
+    | "Kind"
+    | "Subkind"
+    | "Role"
+    | "Phase"
+    | "Relator"
+    | "Event"
+    | "Information"
+    | "Category"
+    | "Value"
 }
 
 /**
@@ -222,6 +223,7 @@ export declare namespace KindTag {
  *
  * @example "xsd:dateTime"
  */
+// literal-case: XML Schema datatype local names (W3C), written into the projected Turtle as written
 export const XsdDatatype = S.TemplateLiteral(["xsd:", S.Literals(RdfVocab.xsd.terms)]).pipe(
   $I.annoteSchema("XsdDatatype", { description: "A literal datatype the RDF registry holds, as an xsd CURIE" })
 )
@@ -258,7 +260,7 @@ export declare namespace Ratification {
 // A term's retirement (decision 33)
 // ---------------------------------------------------------------------------------------------------------------
 
-const DeprecationKind = LiteralKit(["replaced", "withdrawn"])
+const DeprecationKind = LiteralKit(["Replaced", "Withdrawn"])
 
 const since = S.SemVerFromString.pipe(
   S.annotateKey({ description: "The vocabulary version from which the term is retired, never later than the module's" })
@@ -270,7 +272,7 @@ const since = S.SemVerFromString.pipe(
  */
 export class ReplacedTerm extends S.Opaque<ReplacedTerm, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("replaced"),
+    kind: S.tag("Replaced"),
     replacedBy: TermKey.pipe(
       S.annotateKey({
         description: "The immediate successor at retirement, a key of the same table (dcterms:isReplacedBy)"
@@ -283,7 +285,7 @@ export class ReplacedTerm extends S.Opaque<ReplacedTerm, { readonly brand: uniqu
 /** `ReplacedTerm` on the wire. */
 export declare namespace ReplacedTerm {
   export interface Encoded {
-    readonly kind: "replaced"
+    readonly kind: "Replaced"
     readonly replacedBy: TermKey.Encoded
     readonly since: string
   }
@@ -292,7 +294,7 @@ export declare namespace ReplacedTerm {
 /** A term retired with nothing in its place, and why: a retirement with no successor always says its reason. */
 export class WithdrawnTerm extends S.Opaque<WithdrawnTerm, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("withdrawn"),
+    kind: S.tag("Withdrawn"),
     reason: Definition.pipe(S.annotateKey({ description: "Why the term is retired with no successor" })),
     since
   }).pipe($I.annoteSchema("WithdrawnTerm", { description: "A term retired with no successor, and why" }))
@@ -301,7 +303,7 @@ export class WithdrawnTerm extends S.Opaque<WithdrawnTerm, { readonly brand: uni
 /** `WithdrawnTerm` on the wire. */
 export declare namespace WithdrawnTerm {
   export interface Encoded {
-    readonly kind: "withdrawn"
+    readonly kind: "Withdrawn"
     readonly reason: Definition.Encoded
     readonly since: string
   }
@@ -327,12 +329,12 @@ export declare namespace Deprecation {
 // A class's parent and identity
 // ---------------------------------------------------------------------------------------------------------------
 
-const ParentKind = LiteralKit(["gist", "local", "none"])
+const ParentKind = LiteralKit(["Gist", "Local", "None"])
 
 /** A class directly under one gist class the vocabulary's gist projection admits. */
 export class GistParent extends S.Opaque<GistParent, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("gist"),
+    kind: S.tag("Gist"),
     name: GistName.pipe(S.annotateKey({ description: "A gist class the vocabulary's gist projection lists" }))
   }).pipe($I.annoteSchema("GistParent", { description: "A class under one projected gist class" }))
 ) {}
@@ -340,7 +342,7 @@ export class GistParent extends S.Opaque<GistParent, { readonly brand: unique sy
 /** `GistParent` on the wire. */
 export declare namespace GistParent {
   export interface Encoded {
-    readonly kind: "gist"
+    readonly kind: "Gist"
     readonly name: GistName.Encoded
   }
 }
@@ -348,7 +350,7 @@ export declare namespace GistParent {
 /** A class directly under another class of the same vocabulary. */
 export class LocalParent extends S.Opaque<LocalParent, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("local"),
+    kind: S.tag("Local"),
     key: ClassKey.pipe(S.annotateKey({ description: "The class of this vocabulary this one narrows" }))
   }).pipe($I.annoteSchema("LocalParent", { description: "A subclass of a class of the same vocabulary" }))
 ) {}
@@ -356,7 +358,7 @@ export class LocalParent extends S.Opaque<LocalParent, { readonly brand: unique 
 /** `LocalParent` on the wire. */
 export declare namespace LocalParent {
   export interface Encoded {
-    readonly kind: "local"
+    readonly kind: "Local"
     readonly key: ClassKey.Encoded
   }
 }
@@ -367,7 +369,7 @@ export declare namespace LocalParent {
  */
 export class NoParent extends S.Opaque<NoParent, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("none"),
+    kind: S.tag("None"),
     reason: Definition.pipe(S.annotateKey({ description: "Why no gist class fits, as the exception list states it" }))
   }).pipe($I.annoteSchema("NoParent", { description: "A top class with no gist parent, and why" }))
 ) {}
@@ -375,7 +377,7 @@ export class NoParent extends S.Opaque<NoParent, { readonly brand: unique symbol
 /** `NoParent` on the wire. */
 export declare namespace NoParent {
   export interface Encoded {
-    readonly kind: "none"
+    readonly kind: "None"
     readonly reason: Definition.Encoded
   }
 }
@@ -393,7 +395,7 @@ export declare namespace ParentLink {
   export type Encoded = GistParent.Encoded | LocalParent.Encoded | NoParent.Encoded
 }
 
-const IdentityKind = LiteralKit(["stated", "inherited"])
+const IdentityKind = LiteralKit(["Stated", "Inherited"])
 
 /**
  * What makes two instances of the class the same one, written out, and the properties of the vocabulary it rests on.
@@ -403,7 +405,7 @@ const IdentityKind = LiteralKit(["stated", "inherited"])
  */
 export class StatedIdentity extends S.Opaque<StatedIdentity, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("stated"),
+    kind: S.tag("Stated"),
     criterion: Definition.pipe(S.annotateKey({ description: "What makes two instances the same one" })),
     restsOn: S.Array(PropertyKey.annotateKey({ description: "A property of the vocabulary the criterion reads" })).pipe(
       S.annotateKey({
@@ -418,7 +420,7 @@ export class StatedIdentity extends S.Opaque<StatedIdentity, { readonly brand: u
 /** `StatedIdentity` on the wire. */
 export declare namespace StatedIdentity {
   export interface Encoded {
-    readonly kind: "stated"
+    readonly kind: "Stated"
     readonly criterion: Definition.Encoded
     readonly restsOn?: ReadonlyArray<PropertyKey.Encoded>
   }
@@ -426,7 +428,7 @@ export declare namespace StatedIdentity {
 
 /** The class takes its identity criterion from its parent, which must then be a class of the same vocabulary. */
 export class InheritedIdentity extends S.Opaque<InheritedIdentity, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("inherited") }).pipe(
+  S.Struct({ kind: S.tag("Inherited") }).pipe(
     $I.annoteSchema("InheritedIdentity", { description: "The identity criterion of the class's parent" })
   )
 ) {}
@@ -434,7 +436,7 @@ export class InheritedIdentity extends S.Opaque<InheritedIdentity, { readonly br
 /** `InheritedIdentity` on the wire. */
 export declare namespace InheritedIdentity {
   export interface Encoded {
-    readonly kind: "inherited"
+    readonly kind: "Inherited"
   }
 }
 
@@ -455,12 +457,12 @@ export declare namespace IdentityCriterion {
 // A property's range
 // ---------------------------------------------------------------------------------------------------------------
 
-const RangeKind = LiteralKit(["class", "scheme"])
+const RangeKind = LiteralKit(["Class", "Scheme"])
 
 /** The values of an object property are instances of one class of the vocabulary. */
 export class ClassRange extends S.Opaque<ClassRange, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("class"),
+    kind: S.tag("Class"),
     key: ClassKey.pipe(S.annotateKey({ description: "The class of the property's values" }))
   }).pipe($I.annoteSchema("ClassRange", { description: "Values that are instances of one class" }))
 ) {}
@@ -468,7 +470,7 @@ export class ClassRange extends S.Opaque<ClassRange, { readonly brand: unique sy
 /** `ClassRange` on the wire. */
 export declare namespace ClassRange {
   export interface Encoded {
-    readonly kind: "class"
+    readonly kind: "Class"
     readonly key: ClassKey.Encoded
   }
 }
@@ -476,7 +478,7 @@ export declare namespace ClassRange {
 /** The values of an object property are concepts of one scheme of the vocabulary; no `rdfs:range` is written. */
 export class SchemeRange extends S.Opaque<SchemeRange, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("scheme"),
+    kind: S.tag("Scheme"),
     key: SchemeKey.pipe(S.annotateKey({ description: "The scheme the property's values are concepts of" }))
   }).pipe($I.annoteSchema("SchemeRange", { description: "Values that are concepts of one scheme" }))
 ) {}
@@ -484,7 +486,7 @@ export class SchemeRange extends S.Opaque<SchemeRange, { readonly brand: unique 
 /** `SchemeRange` on the wire. */
 export declare namespace SchemeRange {
   export interface Encoded {
-    readonly kind: "scheme"
+    readonly kind: "Scheme"
     readonly key: SchemeKey.Encoded
   }
 }
@@ -508,7 +510,7 @@ export declare namespace RangeTarget {
  */
 export class GistPropertyParent extends S.Opaque<GistPropertyParent, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("gist"),
+    kind: S.tag("Gist"),
     name: GistPropertyName.pipe(S.annotateKey({ description: "A gist property the vocabulary's gist list holds" }))
   }).pipe($I.annoteSchema("GistPropertyParent", { description: "The gist property a property sits under" }))
 ) {}
@@ -516,16 +518,16 @@ export class GistPropertyParent extends S.Opaque<GistPropertyParent, { readonly 
 /** `GistPropertyParent` on the wire. */
 export declare namespace GistPropertyParent {
   export interface Encoded {
-    readonly kind: "gist"
+    readonly kind: "Gist"
     readonly name: GistPropertyName.Encoded
   }
 }
 
 /**
- * Where a property's use is shown when no record fills it: `fixture`, a test graph only. Absent, a record must name
+ * Where a property's use is shown when no record fills it: `Fixture`, a test graph only. Absent, a record must name
  * the property.
  */
-export const Evidence = LiteralKit(["fixture"]).pipe(
+export const Evidence = LiteralKit(["Fixture"]).pipe(
   $I.annoteSchema("Evidence", { description: "Where a property no record fills is shown in use" })
 )
 /** Runtime type of {@link Evidence}. */
@@ -533,16 +535,16 @@ export type Evidence = typeof Evidence.Type
 
 /** `Evidence` on the wire. */
 export declare namespace Evidence {
-  export type Encoded = "fixture"
+  export type Encoded = "Fixture"
 }
 
 /**
  * What kind of label a property's values are, when they are one that is given to a thing rather than one that tells
- * it apart: a `name` people call it by, or an `email` address it is reached at. Two parties may share a name and one
+ * it apart: a `Name` people call it by, or an `Email` address it is reached at. Two parties may share a name and one
  * party may change its address, so no identity criterion may rest on such a property (rule C16, report 05's V18,
  * decision 146). The property carries the fact, so the rule names no term of any vocabulary.
  */
-export const Designation = LiteralKit(["name", "email"]).pipe(
+export const Designation = LiteralKit(["Name", "Email"]).pipe(
   $I.annoteSchema("Designation", { description: "A label no identity criterion may rest on: a name or an email" })
 )
 /** Runtime type of {@link Designation}. */
@@ -550,7 +552,7 @@ export type Designation = typeof Designation.Type
 
 /** `Designation` on the wire. */
 export declare namespace Designation {
-  export type Encoded = "name" | "email"
+  export type Encoded = "Name" | "Email"
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -604,7 +606,7 @@ const propertyFields = {
 
 /**
  * One OWL class: its one identity-bearing parent, the local categories it also falls under (decision 12), its kind
- * tag and its identity criterion. A category supplies no criterion, so a class tagged `category` states none and every
+ * tag and its identity criterion. A category supplies no criterion, so a class tagged `Category` states none and every
  * other class states or inherits one (rule C7). A class whose records store no id (decision 135) says so with
  * `storesId`: a record of it names it on its own annotations alone, and the lift mints no node of it, since an IRI made
  * from another record's id would say something nobody decided.
@@ -826,7 +828,7 @@ export declare namespace GistClass {
   }
 }
 
-const GistPropertyKind = LiteralKit(["object", "datatype"])
+const GistPropertyKind = LiteralKit(["Object", "Datatype"])
 
 const gistDomain = GistName.pipe(
   S.annotateKey({ description: "The gist class gist declares as its domain, held for rule C9 and never projected" }),
@@ -841,7 +843,7 @@ const gistDomain = GistName.pipe(
  */
 export class GistObjectProperty extends S.Opaque<GistObjectProperty, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("object"),
+    kind: S.tag("Object"),
     domain: gistDomain,
     range: GistName.pipe(
       S.annotateKey({ description: "The gist class gist declares as its range, held for rule C9 and never projected" }),
@@ -854,7 +856,7 @@ export class GistObjectProperty extends S.Opaque<GistObjectProperty, { readonly 
 /** `GistObjectProperty` on the wire. */
 export declare namespace GistObjectProperty {
   export interface Encoded {
-    readonly kind: "object"
+    readonly kind: "Object"
     readonly domain?: GistName.Encoded
     readonly range?: GistName.Encoded
   }
@@ -863,7 +865,7 @@ export declare namespace GistObjectProperty {
 /** One gist attribute the vocabulary's properties may sit under, with the domain and the datatype gist declares. */
 export class GistDatatypeProperty extends S.Opaque<GistDatatypeProperty, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("datatype"),
+    kind: S.tag("Datatype"),
     domain: gistDomain,
     range: XsdDatatype.pipe(
       S.annotateKey({ description: "The datatype gist declares as its range, held for rule C9 and never projected" }),
@@ -876,7 +878,7 @@ export class GistDatatypeProperty extends S.Opaque<GistDatatypeProperty, { reado
 /** `GistDatatypeProperty` on the wire. */
 export declare namespace GistDatatypeProperty {
   export interface Encoded {
-    readonly kind: "datatype"
+    readonly kind: "Datatype"
     readonly domain?: GistName.Encoded
     readonly range?: XsdDatatype.Encoded
   }

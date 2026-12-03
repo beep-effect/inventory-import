@@ -46,6 +46,7 @@ Rule 1 checks this file.
   the struct inside it: `S.Opaque<Shelf, Brand>()(S.Struct(fields).pipe($I.annotate("Shelf", { description })))`.
 
   ```ts
+  // literal-case: Better Auth organization roles
   const Role = LiteralKit(["admin", "viewer"]).pipe($I.annotate("Role", { description: "What a member may do" }))
   ```
 

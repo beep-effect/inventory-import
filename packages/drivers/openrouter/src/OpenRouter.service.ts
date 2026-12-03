@@ -87,7 +87,7 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
         OpenRouter,
         Effect.gen(function* () {
           const access = modelAccessOf(settings)
-          if (ModelAccess.guards.off(access)) {
+          if (ModelAccess.guards.Off(access)) {
             const off = offService(access)
             const status: OpenRouterShape["status"] = off.status
             const generateObject: OpenRouterShape["generateObject"] = off.generateObject

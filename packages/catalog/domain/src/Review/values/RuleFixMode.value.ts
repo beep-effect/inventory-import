@@ -11,11 +11,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const RuleFixMode = LiteralKit(["propose", "apply"]).annotate({
+export const RuleFixMode = LiteralKit(["Propose", "Apply"]).annotate({
   identifier: "RuleFixMode",
   description: "Whether the lossless rule fixes are proposed to the person or applied for them"
 })
 export type RuleFixMode = typeof RuleFixMode.Type
 export declare namespace RuleFixMode {
-  export type Encoded = "propose" | "apply"
+  export type Encoded = "Propose" | "Apply"
 }

@@ -133,9 +133,9 @@ export declare namespace EventPropsFinding {
 /** What each kind of prop is, and what to write instead. */
 const insteadOf = (at: { readonly prop: string; readonly kind: EventPropKind; readonly written: string }): string =>
   EventPropKind.match(at.kind, {
-    atom: () =>
+    Atom: () =>
       `the prop ${at.prop} takes an atom (${at.written}), and a prop named on<X> is a function the component calls when something happens: name the prop for the atom it takes, or give it a function type; see ${standard}`,
-    "not-function": () =>
+    NotFunction: () =>
       `the prop ${at.prop} is not a function (${at.written}), and a prop named on<X> is a function the component calls when something happens: give it a function type ((…) => void), or name it for the value it holds; see ${standard}`
   })
 

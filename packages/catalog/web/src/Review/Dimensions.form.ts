@@ -32,7 +32,7 @@ const readingBoxes: DimensionsDraft.Encoded = { length: "1", width: "1", height:
 
 /** The reader's sentence for the cell these boxes write, or none when it reads. */
 const sentenceOf = (boxes: DimensionsDraft.Encoded): O.Option<string> =>
-  Read.$match({ ok: () => O.none<string>(), bad: ({ reason }) => O.some(englishReason(reason)) })(
+  Read.$match({ Ok: () => O.none<string>(), Bad: ({ reason }) => O.some(englishReason(reason)) })(
     readDimensions(dimensionsCell(boxes))
   )
 
@@ -68,6 +68,7 @@ export declare namespace DimensionsBoxes {
     readonly length: string
     readonly width: string
     readonly height: string
+    // literal-case: unit symbols stored with the dimension
     readonly unit: "cm" | "in"
   }
 }

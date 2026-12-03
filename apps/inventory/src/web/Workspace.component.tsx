@@ -57,6 +57,7 @@ import type { AppPage } from "@/components/app/AppSidebar.component"
 import { AppSidebar, appPages } from "@/components/app/AppSidebar.component"
 
 /** The path of one of the workspace's pages: the sidebar's links, and the page and skeleton the workspace draws. */
+// literal-case: the application URL paths.
 const AppPath = LiteralKit(["/", "/items", "/activity", "/people"]).annotate({
   description: "The path of one of the workspace's pages"
 })
@@ -66,6 +67,7 @@ export type AppPath = typeof AppPath.Type
 
 /** The encoded value of `AppPath`, written out. */
 export declare namespace AppPath {
+  // literal-case: the application URL paths.
   export type Encoded = "/" | "/items" | "/activity" | "/people"
 }
 

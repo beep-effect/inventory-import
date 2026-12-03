@@ -134,7 +134,7 @@ describe("the shapes an ordinary file is made of are judged, not refused", () =>
   it("the refs law: a record a function writes into at ten thousand keys, read at another", () => {
     const writes = pieces(10_000, (index) => `big.k${index} = f; `)
     const read = readScreen({ file: "a.tsx", source: screen(`const big = {}\nfunction g() { ${writes} }`, "big.x") })
-    expect(A.map(screenRefsOf(read), ({ verdict }) => verdict.kind)).toEqual(["steady"])
+    expect(A.map(screenRefsOf(read), ({ verdict }) => verdict.kind)).toEqual(["Steady"])
   })
 
   it("the tags law: a tag handed on by a hundred and thirty functions, and by three hundred", () => {
@@ -154,28 +154,28 @@ const longShapes: ReadonlyArray<readonly [string, number, Shape, ReadonlyArray<s
     "a call chain",
     300,
     (n) => screen(`if (a${pieces(n, (i) => `.m${i}()`)}._tag === "A") f()`, `a${pieces(n, (i) => `.m${i}()`)}`),
-    ["refused"],
+    ["Refused"],
     1
   ],
   [
     "a member chain",
     300,
     (n) => screen(`if (a${pieces(n, (i) => `.m${i}`)}._tag === "A") f()`, `a${pieces(n, (i) => `.m${i}`)}`),
-    ["steady"],
+    ["Steady"],
     1
   ],
   [
     "a concatenation",
     300,
     (n) => screen(`const t = x._tag\nconst s = ${pieces(n, () => `"c, " + t`, " + ")}\nif (s === "A") f()`, "s"),
-    ["steady"],
+    ["Steady"],
     1
   ],
   [
     "a + chain",
     300,
     (n) => screen(`const v = ${pieces(n, (i) => `a${i}`, " + ")} + x._tag\nif (v === "A") f()`, "v"),
-    ["steady"],
+    ["Steady"],
     1
   ],
   [
@@ -183,7 +183,7 @@ const longShapes: ReadonlyArray<readonly [string, number, Shape, ReadonlyArray<s
     300,
     (n) =>
       `import { useRef } from "react"\nexport const L = (x) => {\n  if (x._tag === "A") return null\n${pieces(n, (i) => `  else if (x.k === ${i}) return null\n`)}  else return <p ref={x.r} />\n}\n`,
-    ["prop"],
+    ["Prop"],
     1
   ],
   [
@@ -191,7 +191,7 @@ const longShapes: ReadonlyArray<readonly [string, number, Shape, ReadonlyArray<s
     300,
     (n) =>
       `import { useRef } from "react"\nconst r = {}\nexport const L = (x) => ${pieces(n, () => "<div>")}<p ref={r.a} onClick={() => x._tag === "A"} />${pieces(n, () => "</div>")}\n`,
-    ["steady"],
+    ["Steady"],
     1
   ],
   [
@@ -202,7 +202,7 @@ const longShapes: ReadonlyArray<readonly [string, number, Shape, ReadonlyArray<s
         `const k = ${pieces(n, (i) => `c${i} ? x._tag : `)}x.k\nif (k === "A") f()`,
         `${pieces(n, (i) => `c${i} ? a : `)}b`
       ),
-    ["refused"],
+    ["Refused"],
     1
   ],
   [
@@ -213,7 +213,7 @@ const longShapes: ReadonlyArray<readonly [string, number, Shape, ReadonlyArray<s
         `const h = ${pieces(n, (i) => `x._tag === "${i}" ? ${i} : `)}-1`,
         `${pieces(n, (i) => `a === ${i} ? h${i} : `)}h`
       ),
-    ["refused"],
+    ["Refused"],
     250
   ]
 ]
@@ -337,8 +337,8 @@ describe("a law refuses what it cannot read within its depths, and never throws"
     expect(whyOf(stoppedIn(readTags({ file: "a.ts", source: choices(990) })))).toBe("Nested")
     expect(
       A.map(screenRefsOf(readScreen({ file: "a.tsx", source: pattern(300) })), ({ verdict }) => verdict.kind)
-    ).toEqual(["steady"])
-    expect(tagsFound(readTags({ file: "a.ts", source: choices(300) }))).toEqual([{ line: 2, how: "argument" }])
+    ).toEqual(["Steady"])
+    expect(tagsFound(readTags({ file: "a.ts", source: choices(300) }))).toEqual([{ line: 2, how: "Argument" }])
   })
 
   it("counts every read inside another, and a judgement that follows a name in both", () => {
@@ -372,7 +372,7 @@ describe("a law refuses what it cannot read within its depths, and never throws"
         screenRefsOf(readScreen({ file: "a.tsx", source: screen(`const v = ${records}`, "v.a") })),
         ({ verdict }) => verdict.kind
       )
-    ).toEqual(["steady"])
+    ).toEqual(["Steady"])
     const choices = nested(900, (inner) => `(y ?? ${inner})`, "x._tag")
     expect(stoppedIn(readTags({ file: "a.ts", source: `const v = ${choices}\nf(v)` }))).toEqual(
       O.some({ line: 1, unread: Unread.cases.Nested.make({}) })
@@ -436,7 +436,7 @@ describe("the tags law tells a tag through what holds it", () => {
     expect(found(`const n0 = x._tag, n1 = 1\n${chosen}if (n31 === "A") f()`)).toEqual(["==="])
     expect(found(`const n0 = 1, n1 = 1\n${chosen}if (n31 === "A") f()`)).toEqual([])
     const kept = pieces(30, (index) => `const n${index + 2} = { a: n${index}, b: n${index + 1} }\n`)
-    expect(found(`const n0 = { k: x._tag }, n1 = {}\n${kept}f(n31)`)).toEqual(["argument"])
+    expect(found(`const n0 = { k: x._tag }, n1 = {}\n${kept}f(n31)`)).toEqual(["Argument"])
     // It calls itself before it hands the tag back: what is judged before that is known is judged again.
     const itself = "function kind(x) { const t = kind(x.next); if (t) return t; return x._tag }"
     expect(found(`${itself}\nif (kind(x) === "A") f()`)).toEqual(["==="])
@@ -447,14 +447,14 @@ describe("the tags law tells a tag through what holds it", () => {
     expect(found(`${handedOn(300, "x.k")}if (g0(x) === "A") f()`)).toEqual([])
     // A tag only where the function was called, the name set again since.
     const called = `const v = (() => { ${handedOn(300, "r")} return g0(x) })()`
-    expect(found(`var r = x._tag\n${called}\nvar r = 1\nf(v)`)).toEqual(["argument"])
+    expect(found(`var r = x._tag\n${called}\nvar r = 1\nf(v)`)).toEqual(["Argument"])
   })
 })
 
 describe("the refs law gives the verdicts it gave before it had a budget", () => {
   const verdicts: {
-    (ref: string): (code: string) => ReadonlyArray<"steady" | "prop" | "refused">
-    (code: string, ref: string): ReadonlyArray<"steady" | "prop" | "refused">
+    (ref: string): (code: string) => ReadonlyArray<"Steady" | "Prop" | "Refused">
+    (code: string, ref: string): ReadonlyArray<"Steady" | "Prop" | "Refused">
   } = dual(2, (code: string, ref: string) =>
     A.map(screenRefsOf(readScreen({ file: "a.tsx", source: screen(code, ref) })), ({ verdict }) => verdict.kind)
   )
@@ -464,13 +464,13 @@ describe("the refs law gives the verdicts it gave before it had a budget", () =>
   } = dual(2, (name: string, from: number) => pieces(8 - from, (index) => `${name} = ${name}.k${index}\n`))
 
   it("refuses a record written into after a name was given eight parts of itself", () => {
-    expect(verdicts(`let node = {}\n${eight("node", 0)}function g() { node.a = f }`, "node.k7.a")).toEqual(["refused"])
+    expect(verdicts(`let node = {}\n${eight("node", 0)}function g() { node.a = f }`, "node.k7.a")).toEqual(["Refused"])
   })
 
   it("refuses a write through a name given another, whatever else the function writes before it", () => {
     const given = `let b = {}, cc = {}\n${eight("b", 1)}b = cc\ncc = b.z\n`
     for (const writes of ["cc.a = f", "cc.a = f; b.q = f", "b.a = f; cc.a = f"]) {
-      expect(verdicts(`${given}function g() { ${writes} }`, "b.z.a")).toEqual(["refused"])
+      expect(verdicts(`${given}function g() { ${writes} }`, "b.z.a")).toEqual(["Refused"])
     }
   })
 
@@ -478,7 +478,7 @@ describe("the refs law gives the verdicts it gave before it had a budget", () =>
     const put = `${pieces(8, (index) => `c${index} ? O.p${index} : `)}O.assign`
     expect(
       verdicts(`const O = Object\nconst refs = {}\nfunction g() { const put = ${put}; put(refs, {}) }`, "refs.a")
-    ).toEqual(["refused"])
+    ).toEqual(["Refused"])
   })
 
   it("leaves a part no write reaches, among nine parts a name is given one at a time or by a choice", () => {
@@ -486,16 +486,16 @@ describe("the refs law gives the verdicts it gave before it had a budget", () =>
     const each = pieces(9, (index) => `function s${index}() { current = handlers.step${index} }\n`)
     const chosen = `function s() { current = ${pieces(9, (index) => `c${index} ? handlers.step${index} : `)}handlers.end }\n`
     for (const given of [each, chosen]) {
-      expect(verdicts(`${handlers}${given}function w() { current[k] = f }`, "handlers.lead")).toEqual(["steady"])
+      expect(verdicts(`${handlers}${given}function w() { current[k] = f }`, "handlers.lead")).toEqual(["Steady"])
     }
   })
 
   it("refuses a name given a part of itself, and its parts, and leaves the rest", () => {
     const turned = "let node = {}\nnode = node.next\nfunction g() { node.a = f }"
     expect(A.flatMap(["node.a", "node.next.a", "node.b"], (ref) => verdicts(turned, ref))).toEqual([
-      "refused",
-      "refused",
-      "steady"
+      "Refused",
+      "Refused",
+      "Steady"
     ])
   })
 })

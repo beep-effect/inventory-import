@@ -304,7 +304,7 @@ export const memoryConfirms = ({
           A.filter(
             state.outcomes,
             (row) =>
-              row.organizationId === organizationId && row.importId === importId && OutcomeKind.is.created(row.outcome)
+              row.organizationId === organizationId && row.importId === importId && OutcomeKind.is.Created(row.outcome)
           ),
           (row) => ({ rowNumber: row.rowNumber, part: row.part })
         )
@@ -409,8 +409,8 @@ export const memoryConfirms = ({
             entry.organizationId === organizationId &&
             entry.importId === importId &&
             O.exists(inForce, (confirm) => confirm.id === entry.confirm) &&
-            changeDecidedBy(entry.change) === "rule" &&
-            Change.guards.appliedByRule(entry.change) &&
+            changeDecidedBy(entry.change) === "Rule" &&
+            Change.guards.AppliedByRule(entry.change) &&
             A.some(
               state.outcomes,
               (row) =>
@@ -418,7 +418,7 @@ export const memoryConfirms = ({
                 row.importId === importId &&
                 row.rowNumber === entry.rowNumber &&
                 row.part === entry.part &&
-                (OutcomeKind.is.created(row.outcome) || OutcomeKind.is.updated(row.outcome))
+                (OutcomeKind.is.Created(row.outcome) || OutcomeKind.is.Updated(row.outcome))
             )
         )
         return {
@@ -452,8 +452,8 @@ export const memoryConfirms = ({
       const org = write.line.organizationId
       const ofOrg = A.filter(state.confirms, (confirm) => confirm.organizationId === org)
       const landed = FailedWrite.match(write, {
-        confirm: (tried) => A.some(ofOrg, (confirm) => A.contains(tried.confirms, confirm.id)),
-        takeBack: (tried) =>
+        Confirm: (tried) => A.some(ofOrg, (confirm) => A.contains(tried.confirms, confirm.id)),
+        TakeBack: (tried) =>
           A.some(ofOrg, (confirm) => O.exists(confirm.takeBack, (taken) => taken.id === tried.takeBack))
       })
       const draft = A.findFirst(state.drafts, sameDraft(org, write.draft))
@@ -470,7 +470,7 @@ export const memoryConfirms = ({
         (line) =>
           line.organizationId === input.organizationId &&
           line.id === input.confirm &&
-          line.action === failedAction.confirm
+          line.action === failedAction.Confirm
       )
     )
   const history: ImportStoreShape["history"] = dual(2, (self: string, organizationId: OrganizationId) =>

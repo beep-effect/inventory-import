@@ -13,7 +13,7 @@ import { SheetChoice } from "./SheetChoice.value.ts"
 import { SheetSummary } from "./SheetSummary.value.ts"
 
 class WorkbookFields extends S.Opaque<WorkbookFields, { readonly brand: unique symbol }>()(
-  S.TaggedStruct("xlsx", {
+  S.TaggedStruct("Xlsx", {
     sheets: S.Array(SheetSummary).check(S.isNonEmpty()),
     chosen: SheetChoice
   }).annotate({ identifier: "WorkbookFields", description: "The listed sheets and selected sheet" })
@@ -82,7 +82,7 @@ export class WorkbookFormat extends S.Opaque<WorkbookFormat, { readonly brand: u
 }
 export declare namespace WorkbookFormat {
   export interface Encoded {
-    readonly _tag: "xlsx"
+    readonly _tag: "Xlsx"
     readonly sheets: ReadonlyArray<SheetSummary.Encoded>
     readonly chosen: SheetChoice.Encoded
   }

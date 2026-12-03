@@ -41,11 +41,11 @@ const aiAnswer = <A>(codec: S.Codec<A, Record<string, unknown>>) => {
 export type AiAnswer<A> = ReturnType<typeof aiAnswer<A>>["Type"]
 
 /** True when a model can be asked; with none, a feature goes straight to its rules and takes no call. */
-export const modelIsOn = (status: ModelStatus): boolean => ModelStatus.guards.on(status)
+export const modelIsOn = (status: ModelStatus): boolean => ModelStatus.guards.On(status)
 
 /** Who answered, in the contract's words. */
 export const answeredByModel = (answered: ModelAnswered): AiAnswer<unknown>["answeredBy"] =>
-  AnsweredBy.cases.Model.make({ provider: "openrouter", model: answered.model, fallback: answered.fallback })
+  AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: answered.model, fallback: answered.fallback })
 
 /** A failure as the contract words it: the trouble, its sentence (`modelSentences`), and whether trying again helps. */
 export const aiUnavailableOf = (error: ModelUnavailable): AiUnavailable =>
@@ -101,8 +101,8 @@ export const AnswererOpenRouter = Layer.effect(
   Effect.gen(function* () {
     const openRouter = yield* OpenRouter
     const status: AnswererShape["status"] = ModelStatus.match(openRouter.status, {
-      on: () => "on" as const,
-      off: ({ why }) => OffReason.match(why, { noKey: () => "noKey" as const, disabled: () => "off" as const })
+      On: () => "On" as const,
+      Off: ({ why }) => OffReason.match(why, { NoKey: () => "NoKey" as const, Disabled: () => "Off" as const })
     })
     const ask: AnswererShape["ask"] = dual(
       2,

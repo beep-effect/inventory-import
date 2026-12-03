@@ -296,6 +296,7 @@ export interface ErrorsHolder {
  * Where a problem is put. `onServer` holds a refusal, from a submit just refused or a form opened again on one: kept
  * when a box is left, cleared as the form is corrected. `onSubmit` is cleared by TanStack on any check, a blur's too.
  */
+// literal-case: TanStack Form's errorMap keys, which these must equal
 export type ProblemsKey = "onSubmit" | "onServer"
 
 /** Whether the form draws the box at `path` now: a registered box whose field is live, not one left after unmount. */

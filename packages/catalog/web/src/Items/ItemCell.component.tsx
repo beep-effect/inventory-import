@@ -12,6 +12,7 @@ import type { Column } from "@tanstack/react-table"
 
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { registryOf } from "@inventory/client/Api.atoms"
 import { apiNow } from "@inventory/client/Api.runtime"
 import { Code } from "@inventory/ui/Code.component"
@@ -44,7 +45,7 @@ export const ItemCellEditHeader = () => <span className="sr-only">Edit</span>
 
 /** The pencil at the end of an item's row. */
 export type ItemCellEditProps = ItemCellRow
-export const ItemCellEdit = (props: ItemCellEditProps) => <ItemEditor item={props.row.original} trigger="icon" />
+export const ItemCellEdit = (props: ItemCellEditProps) => <ItemEditor item={props.row.original} trigger="Icon" />
 // A long name ends in an ellipsis, with the whole name on hover, instead of being cut by the next column.
 export type ItemCellNameProps = ItemCellRow
 export const ItemCellName = ({ row }: ItemCellNameProps) => (
@@ -52,6 +53,8 @@ export const ItemCellName = ({ row }: ItemCellNameProps) => (
     {row.original.name}
   </span>
 )
+export type ItemCellCategoryProps = ItemCellRow
+export const ItemCellCategory = ({ row }: ItemCellCategoryProps) => categoryWords[row.original.category]
 export type ItemCellSkuProps = ItemCellRow
 export const ItemCellSku = ({ row }: ItemCellSkuProps) => <Code>{row.original.sku}</Code>
 export type ItemCellUnitCostProps = ItemCellRow

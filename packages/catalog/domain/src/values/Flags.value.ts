@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { flagsVocabulary } from "../internal/pascalReviewText.ts"
+
 /**
  * A row's decision as text: the flags the `importDecision` table holds today, read through the contract's
  * `RowDecision` by the screen and by the server's `review`. Bounded as the contract bounds what a person may type into
@@ -13,7 +15,7 @@ import * as S from "effect/Schema"
  *
  * @category models
  */
-export const Flags = S.String.check(S.isMaxLength(600_000)).annotate({
+export const Flags = S.String.pipe(S.decodeTo(S.String.check(S.isMaxLength(600_000)), flagsVocabulary)).annotate({
   description: "A row's decision as text: the flags the contract's RowDecision is stored as"
 })
 export type Flags = typeof Flags.Type

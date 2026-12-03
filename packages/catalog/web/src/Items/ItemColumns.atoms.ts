@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -17,11 +18,11 @@ import { keptVisibility } from "../Assistant/Conversation.browser.ts"
 import { catalogKeys } from "../Catalog.data.ts"
 import { catalogApi } from "../Catalog.runtime.ts"
 import { editorColumns, viewerColumns } from "./ItemColumns.data.ts"
-import { fitting, itemsCatalog, options, withFilterValues } from "./ItemColumns.rules.ts"
+import { categoryLabel, fitting, itemsCatalog, options, withFilterValues } from "./ItemColumns.rules.ts"
 
 /** What the filters offer (each column's values, the range of numbers) and how many items there are in all. */
 export const itemFacets = catalogApi.query((api) => api.items.facets(), {
-  keep: "unwatched",
+  keep: "Unwatched",
   reactivityKeys: O.some(catalogKeys.itemFacets)
 })
 /**
@@ -41,8 +42,8 @@ export const itemColumnsOf = perKey((canImport: boolean) =>
 export const quickFilterOptions = Atom.readable((get) => {
   const found = get(itemFacetValues)
   return {
-    category: options(O.map(found, (facets) => facets.category)),
-    uom: options(O.map(found, (facets) => facets.uom))
+    category: options(categoryLabel)(O.map(found, (facets) => facets.category)),
+    uom: options(identity)(O.map(found, (facets) => facets.uom))
   }
 })
 /** What the assistant knows of the columns, built from the filters' values. */

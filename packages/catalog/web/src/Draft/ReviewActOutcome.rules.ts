@@ -16,10 +16,10 @@ import type * as UndoRowStep from "@inventory/catalog-domain/Review/commands/Und
 import { Outcome } from "./values/Outcome.value.ts"
 
 type Rejections = {
-  readonly row: S.Schema.Type<(typeof DecideRow.Command.rejects)[number]>
-  readonly rowUndo: S.Schema.Type<(typeof UndoRowStep.Command.rejects)[number]>
-  readonly group: S.Schema.Type<(typeof DecideGroup.Command.rejects)[number]>
-  readonly groupUndo: S.Schema.Type<(typeof UndoGroup.Command.rejects)[number]>
+  readonly Row: S.Schema.Type<(typeof DecideRow.Command.rejects)[number]>
+  readonly RowUndo: S.Schema.Type<(typeof UndoRowStep.Command.rejects)[number]>
+  readonly Group: S.Schema.Type<(typeof DecideGroup.Command.rejects)[number]>
+  readonly GroupUndo: S.Schema.Type<(typeof UndoGroup.Command.rejects)[number]>
 }
 
 type Kind = keyof Rejections
@@ -34,7 +34,7 @@ const staysUntil = constant(Outcome.Enum.StaysUntil)
 const namedAndDropped = constant(Outcome.Enum.NamedAndDropped)
 const notSaved = constant(Outcome.Enum.NotSaved)
 
-const row = Match.type<Rejections["row"]>().pipe(
+const row = Match.type<Rejections["Row"]>().pipe(
   Match.withReturnType<Outcome>(),
   Match.tagsExhaustive({
     NotPermitted: notSaved,
@@ -50,7 +50,7 @@ const row = Match.type<Rejections["row"]>().pipe(
   })
 )
 
-const rowUndo = Match.type<Rejections["rowUndo"]>().pipe(
+const rowUndo = Match.type<Rejections["RowUndo"]>().pipe(
   Match.withReturnType<Outcome>(),
   Match.tagsExhaustive({
     NotPermitted: notSaved,
@@ -68,7 +68,7 @@ const rowUndo = Match.type<Rejections["rowUndo"]>().pipe(
   })
 )
 
-const group = Match.type<Rejections["group"]>().pipe(
+const group = Match.type<Rejections["Group"]>().pipe(
   Match.withReturnType<Outcome>(),
   Match.tagsExhaustive({
     NotPermitted: notSaved,
@@ -81,7 +81,7 @@ const group = Match.type<Rejections["group"]>().pipe(
   })
 )
 
-const groupUndo = Match.type<Rejections["groupUndo"]>().pipe(
+const groupUndo = Match.type<Rejections["GroupUndo"]>().pipe(
   Match.withReturnType<Outcome>(),
   Match.tagsExhaustive({
     NotPermitted: notSaved,
@@ -97,8 +97,8 @@ const groupUndo = Match.type<Rejections["groupUndo"]>().pipe(
 
 /** Classify the refusal in the command's own context. The caller keeps the refusal for its details. */
 export const outcomeOf = (...[kind, rejection]: ActRefusal): Outcome => {
-  if (kind === "row") return row(rejection)
-  if (kind === "rowUndo") return rowUndo(rejection)
-  if (kind === "group") return group(rejection)
+  if (kind === "Row") return row(rejection)
+  if (kind === "RowUndo") return rowUndo(rejection)
+  if (kind === "Group") return group(rejection)
   return groupUndo(rejection)
 }

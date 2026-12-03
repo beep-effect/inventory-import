@@ -1,8 +1,8 @@
 {
   "table": {
     "fileName": "strays.csv",
-    "kind": "csv",
-    "format": { "_tag": "csv", "delimiter": ",", "encoding": "utf-8" },
+    "kind": "Csv",
+    "format": { "_tag": "Csv", "delimiter": ",", "encoding": "utf-8" },
     "headerRowNumber": 1,
     "columns": [
       { "index": 0, "letter": "A", "header": "SKU", "label": "SKU" },
@@ -13,47 +13,47 @@
       {
         "rowNumber": 2,
         "cells": [
-          { "type": "text", "text": "A-1" },
-          { "type": "text", "text": "ab\"c" },
-          { "type": "text", "text": "x" }
+          { "type": "Text", "text": "A-1" },
+          { "type": "Text", "text": "ab\"c" },
+          { "type": "Text", "text": "x" }
         ]
       },
       {
         "rowNumber": 3,
         "cells": [
-          { "type": "text", "text": "A-2" },
-          { "type": "text", "text": "q" },
-          { "type": "text", "text": "y" }
+          { "type": "Text", "text": "A-2" },
+          { "type": "Text", "text": "q" },
+          { "type": "Text", "text": "y" }
         ]
       },
       {
         "rowNumber": 4,
         "cells": [
-          { "type": "text", "text": "A-3" },
-          { "type": "text", "text": "r\" s,\"t" },
-          { "type": "empty", "text": "" }
+          { "type": "Text", "text": "A-3" },
+          { "type": "Text", "text": "r\" s,\"t" },
+          { "type": "Empty", "text": "" }
         ]
       },
       {
         "rowNumber": 7,
         "cells": [
-          { "type": "empty", "text": "" },
-          { "type": "text", "text": "x" },
-          { "type": "empty", "text": "" }
+          { "type": "Empty", "text": "" },
+          { "type": "Text", "text": "x" },
+          { "type": "Empty", "text": "" }
         ]
       }
     ],
     "notes": [
       {
-        "kind": "strayQuote",
-        "level": "warning",
+        "kind": "StrayQuote",
+        "level": "Warning",
         "message": "Rows 4 and 4 have a quote (\") in an odd place; check how they were split into columns.",
         "rows": [4, 4]
       },
-      { "kind": "blankRows", "level": "info", "message": "Skipped 2 blank rows: rows 5 and 6.", "rows": [5, 6] },
+      { "kind": "BlankRows", "level": "Info", "message": "Skipped 2 blank rows: rows 5 and 6.", "rows": [5, 6] },
       {
-        "kind": "shortRows",
-        "level": "warning",
+        "kind": "ShortRows",
+        "level": "Warning",
         "message": "Row 4 has fewer cells than there are column names (3); the missing cells are read as empty.",
         "rows": [4]
       }

@@ -20,7 +20,7 @@ import { RowView } from "./RowView.value.ts"
 const $I = $ReviewId.create("ReviewRegion")
 
 /** The four lines a table or a phone queue is made of. */
-export const EntryType = LiteralKit(["kind", "group", "rest", "row"]).pipe(
+export const EntryType = LiteralKit(["Kind", "Group", "Rest", "Row"]).pipe(
   $I.annoteSchema("EntryType", { description: "A kind's heading, a group of fixes, the end of the groups, or a row" })
 )
 
@@ -28,11 +28,11 @@ export const EntryType = LiteralKit(["kind", "group", "rest", "row"]).pipe(
 export type EntryType = typeof EntryType.Type
 /** The encoded value of `EntryType`, written out. */
 export declare namespace EntryType {
-  export type Encoded = "kind" | "group" | "rest" | "row"
+  export type Encoded = "Kind" | "Group" | "Rest" | "Row"
 }
 
 const KindEntry = S.Struct({
-  type: S.tag("kind"),
+  type: S.tag("Kind"),
   kind: ProblemKind,
   rowIds: S.Array(RowKey).pipe(S.annotateKey({ description: "The rows of that kind" })),
   safe: S.Array(RowKey).pipe(
@@ -44,13 +44,13 @@ const KindEntry = S.Struct({
 }).pipe($I.annoteSchema("KindEntry", { description: "A heading for a problem kind" }))
 
 const GroupEntry = S.Struct({
-  type: S.tag("group"),
+  type: S.tag("Group"),
   group: FixGroup,
   applied: S.Boolean.pipe(S.annotateKey({ description: "True when the group's fixes are in force" }))
 }).pipe($I.annoteSchema("GroupEntry", { description: "A group of identical fixes" }))
 
 const RestEntry = S.Struct({
-  type: S.tag("rest"),
+  type: S.tag("Rest"),
   count: Count.pipe(S.annotateKey({ description: "How many rows follow, in no group" }))
 }).pipe(
   $I.annoteSchema("RestEntry", {
@@ -59,7 +59,7 @@ const RestEntry = S.Struct({
 )
 
 const RowEntry = S.Struct({
-  type: S.tag("row"),
+  type: S.tag("Row"),
   view: RowView
 }).pipe($I.annoteSchema("RowEntry", { description: "One row" }))
 
@@ -77,17 +77,17 @@ export type Entry = typeof Entry.Type
 /** Each case of `Entry`, and `Entry` as it is encoded. */
 export declare namespace Entry {
   /** A heading for a problem kind. */
-  export type Kind = Extract<Entry, { readonly type: "kind" }>
+  export type Kind = Extract<Entry, { readonly type: "Kind" }>
   /** A group of identical fixes. */
-  export type Group = Extract<Entry, { readonly type: "group" }>
+  export type Group = Extract<Entry, { readonly type: "Group" }>
   /** Where a kind's groups end. */
-  export type Rest = Extract<Entry, { readonly type: "rest" }>
+  export type Rest = Extract<Entry, { readonly type: "Rest" }>
   /** One row. */
-  export type Row = Extract<Entry, { readonly type: "row" }>
+  export type Row = Extract<Entry, { readonly type: "Row" }>
   export type Encoded = Kind.Encoded | Group.Encoded | Rest.Encoded | Row.Encoded
   export namespace Kind {
     export interface Encoded {
-      readonly type: "kind"
+      readonly type: "Kind"
       readonly kind: ProblemKind.Encoded
       readonly rowIds: ReadonlyArray<RowKey.Encoded>
       readonly safe: ReadonlyArray<RowKey.Encoded>
@@ -96,20 +96,20 @@ export declare namespace Entry {
   }
   export namespace Group {
     export interface Encoded {
-      readonly type: "group"
+      readonly type: "Group"
       readonly group: FixGroup.Encoded
       readonly applied: boolean
     }
   }
   export namespace Rest {
     export interface Encoded {
-      readonly type: "rest"
+      readonly type: "Rest"
       readonly count: number
     }
   }
   export namespace Row {
     export interface Encoded {
-      readonly type: "row"
+      readonly type: "Row"
       readonly view: RowView.Encoded
     }
   }

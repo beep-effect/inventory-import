@@ -15,7 +15,7 @@ import { VendorDraft } from "./values/VendorDraft.value.ts"
 
 /** The reader's sentence for the cell these lines write, or none when it reads. */
 const sentenceOf = (lines: ReadonlyArray<VendorDraft.Encoded>): O.Option<string> =>
-  Read.$match({ ok: () => O.none<string>(), bad: ({ reason }) => O.some(englishReason(reason)) })(
+  Read.$match({ Ok: () => O.none<string>(), Bad: ({ reason }) => O.some(englishReason(reason)) })(
     readVendors(vendorsCell(lines))
   )
 

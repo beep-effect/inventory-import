@@ -13,11 +13,11 @@ import { notImportedColumn } from "@inventory/catalog-web/Import/ImportWords.rul
 describe("the import's words", () => {
   it("names each status once, as the result's pills and tabs read it", () => {
     expect(importWords).toEqual({
-      created: "Imported",
-      updated: "Updated",
-      already: "Already there",
-      notImported: "Not imported",
-      takenBack: "Taken back",
+      Created: "Imported",
+      Updated: "Updated",
+      Already: "Already there",
+      NotImported: "Not imported",
+      TakenBack: "Taken back",
       all: "All",
       notRecorded: "Not recorded"
     })

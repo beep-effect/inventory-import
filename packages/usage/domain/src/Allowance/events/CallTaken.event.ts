@@ -6,6 +6,7 @@
 
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -13,6 +14,27 @@ import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/Mod
 
 import { IdText } from "../../values/IdText.value.ts"
 import * as AllowanceState from "../Allowance.state.ts"
+
+// literal-case: historical usage events still carry these case spellings
+const PriorPurpose = S.Literals(["view", "check", "suggest"])
+type PriorPurpose = typeof PriorPurpose.Type
+const purposeOf = {
+  View: "View",
+  Check: "Check",
+  Suggest: "Suggest",
+  view: "View",
+  check: "Check",
+  suggest: "Suggest"
+} as const
+const recordedPurpose = S.Union([ModelCallPurpose, PriorPurpose]).pipe(
+  S.decodeTo(
+    ModelCallPurpose,
+    SchemaTransformation.transform({
+      decode: (purpose) => purposeOf[purpose],
+      encode: (purpose): ModelCallPurpose | PriorPurpose => purpose
+    })
+  )
+)
 
 /**
  * One call counted, against the day it counts for: a later day's first call names its own day.
@@ -32,7 +54,7 @@ export class Event extends Domain.Event(
       S.annotateKey({ description: "The UTC day it counts against, as days since 1970-01-01" })
     ),
     by: IdText.pipe(S.annotateKey({ description: "The member who asked for the call" })),
-    purpose: ModelCallPurpose.pipe(S.annotateKey({ description: "What the call was for" }))
+    purpose: recordedPurpose.pipe(S.annotateKey({ description: "What the call was for" }))
   },
   { description: "One model call was taken from an organization's allowance for the day" }
 ) {}

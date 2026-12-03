@@ -52,7 +52,7 @@ const reviewed = review({
 
 describe("a vendor lead time over the cap", () => {
   it("reads the cap itself as a lead time", () => {
-    expect(A.map(reviewed.rows, (row) => row.outcome)).toEqual(["ready", "ready", "cannot"])
+    expect(A.map(reviewed.rows, (row) => row.outcome)).toEqual(["Ready", "Ready", "Cannot"])
   })
 
   it("puts the row over the cap in Cannot import, counted before Confirm", () => {
@@ -103,7 +103,7 @@ describe("a vendor cost in a JSON cell", () => {
 
   it("recognizes an escaped cost key and refuses a real array in its place", () => {
     expect(wasRead(readVendors('[{"vendor_name":"Acme","unit_\\u0063ost":999999999999.0003}]'))).toBe(true)
-    const unreadable = Read.bad({ reason: RowReason.cases.UnreadableVendors.make({}) })
+    const unreadable = Read.Bad({ reason: RowReason.cases.UnreadableVendors.make({}) })
     expect(readVendors('[{"vendor_name":"Acme","unit_cost":["999999999999.0003"]}]')).toEqual(unreadable)
     expect(readVendors('[{"vendor_name":"Acme","unit_cost":012}]')).toEqual(unreadable)
   })

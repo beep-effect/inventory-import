@@ -231,12 +231,14 @@ describe("ruleOf and the SQL it writes", () => {
     [
       "a union of literals and a length, with NULL",
       t.order,
+      // literal-case: text inserted in the expected SQLite CHECK expression.
       S.NullOr(S.Union([S.Literal("a"), S.String.check(S.isMinLength(3)), S.Literal(2)])),
       `"order" IS NULL OR (typeof("order") = 'text' AND "order" IN ('a')) OR (typeof("order") = 'integer' AND "order" IN (2)) OR (typeof("order") = 'text' AND length(CAST("order" AS BLOB)) >= 3)`
     ],
     [
       "a list of text and numbers: each type with its own literals, so a text '1' is not the number 1",
       t.order,
+      // literal-case: text constants in the expected SQLite CHECK expression.
       S.Literals(["a", 1, 2.5, "b"]),
       `(typeof("order") = 'text' AND "order" IN ('a', 'b')) OR (typeof("order") = 'integer' AND "order" IN (1)) OR (typeof("order") = 'real' AND "order" IN (2.5))`
     ],

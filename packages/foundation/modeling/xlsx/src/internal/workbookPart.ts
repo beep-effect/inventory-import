@@ -84,8 +84,8 @@ class WorkbookProperties extends S.Opaque<WorkbookProperties, { readonly brand: 
 
 const workbookPropertiesFromXml = S.Option(S.String).pipe(
   S.decodeTo(WorkbookProperties, {
-    decode: SchemaGetter.transform((token) => (O.exists(token, isTrue) ? { dateSystem: "1904" } : {})),
-    encode: SchemaGetter.transform(({ dateSystem }) => (dateSystem === "1904" ? O.some("1") : O.none()))
+    decode: SchemaGetter.transform((token) => (O.exists(token, isTrue) ? { dateSystem: "Date1904" } : {})),
+    encode: SchemaGetter.transform(({ dateSystem }) => (dateSystem === "Date1904" ? O.some("1") : O.none()))
   }),
   $XlsxId.annoteSchema("WorkbookPropertiesFromXml", {
     description: "Workbook properties decoded from the date1904 attribute"
@@ -199,7 +199,7 @@ const stringsOf = Effect.fnUntraced(function* (input: {
   let phoneticAt = -1
   let textAt = -1
   let text = ""
-  let failed: O.Option<"sharedStrings" | "cellChars"> = O.none()
+  let failed: O.Option<"SharedStrings" | "CellChars"> = O.none()
   // Each kind of event, told by its case (built once for the table: one is sent per tag and per text).
   const step = Match.typeTags<XmlEvent>()({
     StartElement: (event): void => {
@@ -221,8 +221,8 @@ const stringsOf = Effect.fnUntraced(function* (input: {
       else if (depth === entryAt) {
         entryAt = -1
         const read = unescaped(text)
-        if (strings.length >= input.limits.maxSharedStrings) failed = O.some("sharedStrings")
-        else if (read.length > input.limits.maxCellChars) failed = O.some("cellChars")
+        if (strings.length >= input.limits.maxSharedStrings) failed = O.some("SharedStrings")
+        else if (read.length > input.limits.maxCellChars) failed = O.some("CellChars")
         else strings.push(detached(read))
       }
       depth -= 1
@@ -231,7 +231,7 @@ const stringsOf = Effect.fnUntraced(function* (input: {
       if (textAt === -1) return
       text += event.text
       // The limit is on the text as read; what is held while it is written out is bounded by its longest spelling.
-      if (text.length > writtenCellChars(input.limits.maxCellChars)) failed = O.some("cellChars")
+      if (text.length > writtenCellChars(input.limits.maxCellChars)) failed = O.some("CellChars")
     },
     Declaration: (): void => undefined,
     Doctype: (): void => undefined,
@@ -254,16 +254,16 @@ const stringsOf = Effect.fnUntraced(function* (input: {
 
 const droppedKindOf = (path: string): XlsxDroppedKind => {
   const has = (piece: string): boolean => Str.includes(piece)(path)
-  if (has("/theme/")) return "theme"
-  if (has("vbaProject")) return "macros"
-  if (has("/charts/") || has("/chartsheets/")) return "chart"
-  if (has("/drawings/") || has("/media/")) return "drawing"
-  if (has("omments")) return "comments"
-  if (has("/tables/")) return "table"
-  if (has("pivot")) return "pivot"
-  if (has("/externalLinks/")) return "externalLink"
-  if (Str.startsWith("docProps/")(path)) return "properties"
-  return "other"
+  if (has("/theme/")) return "Theme"
+  if (has("vbaProject")) return "Macros"
+  if (has("/charts/") || has("/chartsheets/")) return "Chart"
+  if (has("/drawings/") || has("/media/")) return "Drawing"
+  if (has("omments")) return "Comments"
+  if (has("/tables/")) return "Table"
+  if (has("pivot")) return "Pivot"
+  if (has("/externalLinks/")) return "ExternalLink"
+  if (Str.startsWith("docProps/")(path)) return "Properties"
+  return "Other"
 }
 
 /** The content types of a spreadsheet's main part: a workbook and a template, each with and without macros. */
@@ -308,18 +308,18 @@ export const open = Effect.fnUntraced(function* (input: {
 }): Effect.fn.Return<Opened, XlsxFatal> {
   const { bytes, limits } = input
   if (bytes.length > bytesOf(limits.maxInputBytes)) {
-    return yield* Effect.fail(stop(LimitExceeded.make({ limit: "inputBytes", path: "" })))
+    return yield* Effect.fail(stop(LimitExceeded.make({ limit: "InputBytes", path: "" })))
   }
   const container = sniffContainer(bytes)
   // A zip whose bytes name no workbook part may still be one: its main part can have another name, which only its
   // root relationships and its content types say. So such a zip is opened, and refused below unless they say so.
-  if (container !== "workbook" && container !== "macroWorkbook" && container !== "otherZip") {
+  if (container !== "Workbook" && container !== "MacroWorkbook" && container !== "OtherZip") {
     return yield* Effect.fail(stop(NotAWorkbook.make({ container })))
   }
   // Until its root relationships say otherwise, a zip that names no workbook part is no workbook: an archive that
   // cannot be read that far is said to be what its bytes showed, not a damaged workbook.
   const unproven = <A>(read: Effect.Effect<A, XlsxFatal>): Effect.Effect<A, XlsxFatal> =>
-    container === "otherZip" ? Effect.mapError(read, () => stop(NotAWorkbook.make({ container }))) : read
+    container === "OtherZip" ? Effect.mapError(read, () => stop(NotAWorkbook.make({ container }))) : read
   const first = yield* unproven(
     census({
       bytes,
@@ -358,7 +358,7 @@ export const open = Effect.fnUntraced(function* (input: {
     A.findFirst(rootRelationships, (r) => endsWith(r.type, "officeDocument")),
     (r) => r.path
   )
-  if (container === "otherZip") {
+  if (container === "OtherZip") {
     const typed = O.isSome(main) && (yield* unproven(spreadsheetTyped({ kept: first.kept, part: main.value, limits })))
     if (!typed) return yield* Effect.fail(stop(NotAWorkbook.make({ container })))
   }
@@ -435,7 +435,7 @@ export const open = Effect.fnUntraced(function* (input: {
     )
     MutableHashSet.add(read, link.value.path)
     if (sheets.length > limits.maxSheets)
-      return yield* Effect.fail(stop(LimitExceeded.make({ limit: "sheets", path: "" })))
+      return yield* Effect.fail(stop(LimitExceeded.make({ limit: "Sheets", path: "" })))
   }
   if (!A.isArrayNonEmpty(sheets)) return yield* Effect.fail(stop(NoSheets.make({})))
   const styled = O.isSome(stylesPath)
@@ -456,7 +456,7 @@ export const open = Effect.fnUntraced(function* (input: {
   for (const path of first.paths) {
     if (path.length > 1024 || Str.endsWith(".rels")(path) || path === "[Content_Types].xml") continue
     if (MutableHashSet.has(read, path)) {
-      if (styled.more && O.contains(stylesPath, path)) dropped.push(XlsxDroppedPart.make({ path, kind: "styles" }))
+      if (styled.more && O.contains(stylesPath, path)) dropped.push(XlsxDroppedPart.make({ path, kind: "Styles" }))
       continue
     }
     dropped.push(XlsxDroppedPart.make({ path, kind: droppedKindOf(path) }))

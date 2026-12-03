@@ -211,7 +211,7 @@ describe("the model's Worker", () => {
           Effect.provideService(HttpClient.HttpClient, client)
         )
         const taken = yield* server.TakeCall(
-          TakeCall.make({ organizationId: ana.organizationId, purpose: "view" }),
+          TakeCall.make({ organizationId: ana.organizationId, purpose: "View" }),
           as(ana)
         )
         const read = yield* member.AllowanceToday.get(ana.organizationId, { ...as(ana), atLeast: [taken] })
@@ -231,7 +231,7 @@ describe("the model's Worker", () => {
         const misrouted = yield* UsageServerApi.clientHttp(at(usageMember)).pipe(
           Effect.provideService(HttpClient.HttpClient, client)
         )
-        const input = TakeCall.make({ organizationId: hal.organizationId, purpose: "view" })
+        const input = TakeCall.make({ organizationId: hal.organizationId, purpose: "View" })
         const actor = as(hal)
         const sent = yield* misrouted.TakeCall(input, actor).pipe(Effect.exit)
         assertSuccess(Exit.findDefect(sent), "Unknown request tag: TakeCall")

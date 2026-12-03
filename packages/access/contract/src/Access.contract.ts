@@ -39,17 +39,21 @@ export const actingAsHeader = "x-acting-as"
 export const pageMemberHeader = "x-page-member"
 
 /** Who the caller is, and the people in their organization. */
+// literal-case: HttpApi accessor name
 export class IdentityApi extends HttpApiGroup.make("identity")
   .add(
+    // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("session", "/session", { success: SessionState, error: StorageUnavailable })
       .annotate(OpenApi.Summary, "Who is signed in, as which member, and what the sign-in page offers")
       .annotate(
         OpenApi.Description,
         "Open: it answers for nobody too, so the page can show sign-in without a failed request. Always 200; `status` says whether nobody is signed in, someone is signed in but in no organization, or a member is ready to act."
       ),
+    // literal-case: HttpApi accessor name
     HttpApiEndpoint.put("setLanguage", "/language", { payload: Shipped, error: StorageUnavailable })
       .middleware(Identity)
       .annotate(OpenApi.Summary, "Save the signed-in person's language"),
+    // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("members", "/members", {
       success: S.Array(
         S.suspend(() => Member).annotateKey({ description: "One member of the caller's organization" })
@@ -59,6 +63,7 @@ export class IdentityApi extends HttpApiGroup.make("identity")
       .middleware(Identity)
       .annotate(OpenApi.Summary, "The people in the actor's organization")
       .annotate(OpenApi.Description, "Every member of the caller's organization. Any member may read it."),
+    // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("me", "/me", { success: Member, error: StorageUnavailable })
       .middleware(Identity)
       .annotate(OpenApi.Summary, "The member this request acts as")
@@ -84,8 +89,10 @@ const memberId = {
  * Who is in the organization. Every member can read the list; adding a person, changing a role and removing a
  * member need the admin role. A person is added by the email they signed up with: no email is sent.
  */
+// literal-case: HttpApi accessor name
 export class PeopleApi extends HttpApiGroup.make("people")
   .add(
+    // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("list", "/", {
       success: S.Array(
         S.suspend(() => Person).annotateKey({ description: "One person on the organization's People page" })
@@ -97,6 +104,7 @@ export class PeopleApi extends HttpApiGroup.make("people")
         OpenApi.Description,
         "Who is in the caller's organization, with each person's role. Any member may read it."
       ),
+    // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("add", "/", {
       payload: AddPerson,
       success: AddPersonOutcome,
@@ -107,6 +115,7 @@ export class PeopleApi extends HttpApiGroup.make("people")
         OpenApi.Description,
         "Adds a person by the email they signed up with; no email is sent. Answers 200 either way: the person added (or already there with that role), or why not (`AddPersonProblem`: nobody signed up with that email, or they are already a member with another role). Needs the admin role."
       ),
+    // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("setRole", "/:memberId/role", {
       params: memberId,
       payload: ChangeRole,
@@ -118,6 +127,7 @@ export class PeopleApi extends HttpApiGroup.make("people")
         OpenApi.Description,
         "Changes a member's role. Refused with 409 `LastAdmin` when it would leave the organization with no admin. Needs the admin role."
       ),
+    // literal-case: HttpApi accessor name
     HttpApiEndpoint.delete("remove", "/:memberId", {
       params: memberId,
       success: HttpApiSchema.NoContent,
@@ -142,8 +152,10 @@ export class PeopleApi extends HttpApiGroup.make("people")
  * things it records (an upload, an import, a take-back, a change of role), in the same batch, never by a request of
  * its own.
  */
+// literal-case: HttpApi accessor name
 export class ActivityApi extends HttpApiGroup.make("activity")
   .add(
+    // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("recent", "/", {
       success: AuditTrail,
       error: StorageUnavailable

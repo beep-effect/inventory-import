@@ -314,8 +314,8 @@ describe("what the Items filters offer", () => {
 const sent = {
   total: 3,
   category: [
-    { value: "components", count: 2 },
-    { value: "packaging", count: 1 }
+    { value: "Components", count: 2 },
+    { value: "Packaging", count: 1 }
   ],
   uom: [{ value: "EA", count: 3 }],
   isActive: [

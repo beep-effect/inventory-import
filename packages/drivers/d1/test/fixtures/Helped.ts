@@ -24,6 +24,7 @@ import { $D1Id } from "../../src/internal/identity.ts"
 const $I = $D1Id.create("D1TestFixtures")
 
 /** Units, one with a quote in it and one written to break out of its quotes. */
+// literal-case: raw unit codes and SQL quoting specimens for the D1 round-trip.
 export const Unit = LiteralKit(["EA", "BX", "it's", "'); DROP TABLE helpedUnit; --"]).pipe(
   $I.annoteSchema("HelpedUnit", { description: "A unit the fixture table knows, two of them awkward to quote" })
 )
@@ -92,6 +93,7 @@ export declare namespace Label {
 export const Flag = S.BooleanFromBit.pipe($I.annoteSchema("HelpedFlag", { description: "A flag stored as 0 or 1" }))
 
 /** Literals with quotes, in a column whose name has a double quote in it. */
+// literal-case: raw text used to check SQLite quote handling.
 export const Quoted = LiteralKit(["a'b", "''"]).pipe(
   $I.annoteSchema("HelpedQuoted", { description: "Literals with single quotes in them" })
 )
@@ -126,6 +128,7 @@ export declare namespace Whole {
 }
 
 /** A list of a text and a number: the number 1 is in it, the text "1" is not. */
+// literal-case: the text constant distinguished from a number in the SQLite fixture.
 export const Mixed = LiteralKit(["a", 1]).pipe(
   $I.annoteSchema("HelpedMixed", { description: "The text a or the number 1" })
 )

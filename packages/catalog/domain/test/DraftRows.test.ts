@@ -301,12 +301,12 @@ describe("DraftRows, through the handler its Layer builds", () => {
       expect(HashMap.get(state.starts, id)).toMatchObject({
         value: { fileName: "items.csv", organizationId: "org_prairie", needsAtStart: 0 }
       })
-      expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ standing: "open", change: 0 })))
+      expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ standing: "Open", change: 0 })))
       expect(HashMap.get(state.activity, id)).toEqual(
         O.some([
           DraftUploadActivity.make({
             by: "ana",
-            action: "Uploaded a file",
+            action: "UploadedAFile",
             detail: "items.csv: 20 rows staged, nothing imported yet"
           })
         ])
@@ -334,12 +334,12 @@ describe("DraftRows, through the handler its Layer builds", () => {
         O.some([
           DraftUploadActivity.make({
             by: "ana",
-            action: "Uploaded a file",
+            action: "UploadedAFile",
             detail: "items.csv: 1 rows staged, nothing imported yet"
           }),
           DraftActivity.make({
             by: "ben",
-            action: "Removed an import",
+            action: "RemovedAnImport",
             detail: "items.csv: 1 row, nothing had been imported"
           })
         ])
@@ -368,17 +368,17 @@ describe("DraftRows, through the handler its Layer builds", () => {
       )
       const reopen = ofImport(ImportReopened.Event.make({ change: 2, by: "ben" }), 3)
       const state = yield* handedWithFile([start, confirmed, reopen], [reopen])
-      expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "open" })))
+      expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "Open" })))
       expect(HashMap.get(state.activity, id)).toEqual(
         O.some([
           DraftUploadActivity.make({
             by: "ana",
-            action: "Uploaded a file",
+            action: "UploadedAFile",
             detail: "items.csv: 1 rows staged, nothing imported yet"
           }),
           DraftActivity.make({
             by: "ben",
-            action: "Reopened an import",
+            action: "ReopenedAnImport",
             detail: "items.csv: to fix the rows that were not imported"
           })
         ])
@@ -417,7 +417,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
         )
       ).toEqual(O.some(["B", leftOut]))
       expect(HashSet.size(state.marks)).toBe(3)
-      expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "open" })))
+      expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "Open" })))
     })
   )
 
@@ -435,10 +435,10 @@ describe("DraftRows, through the handler its Layer builds", () => {
       "the import's count first: the place waits for the group's rows, then both give the group's rows",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const counted = yield* handed(before, [counts])
-        expect(placeOf(counted)).toEqual(O.some(DraftPlace.make({ change: 1, standing: "open" })))
+        expect(placeOf(counted)).toEqual(O.some(DraftPlace.make({ change: 1, standing: "Open" })))
         const both = yield* handed(before, [counts], [rows])
         expect(rowsOf(both)).toEqual(O.some(expected))
-        expect(placeOf(both)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "open" })))
+        expect(placeOf(both)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "Open" })))
       })
     )
 
@@ -446,7 +446,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
       "two group acts counted, neither's rows come: the place waits before the earlier, whichever was counted first",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const later = ofImport(groupCounted(3, 2), 4)
-        const waiting = O.some(DraftPlace.make({ change: 1, standing: "open" }))
+        const waiting = O.some(DraftPlace.make({ change: 1, standing: "Open" }))
         const laterFirst = yield* handed(before, [later, counts])
         const earlierFirst = yield* handed(before, [counts, later])
         expect(placeOf(laterFirst)).toEqual(waiting)
@@ -459,10 +459,10 @@ describe("DraftRows, through the handler its Layer builds", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const early = yield* handed(before, [rows])
         expect(rowsOf(early)).toEqual(O.some(expected))
-        expect(placeOf(early)).toEqual(O.some(DraftPlace.make({ change: 1, standing: "open" })))
+        expect(placeOf(early)).toEqual(O.some(DraftPlace.make({ change: 1, standing: "Open" })))
         const both = yield* handed(before, [rows], [counts])
         expect(rowsOf(both)).toEqual(O.some(expected))
-        expect(placeOf(both)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "open" })))
+        expect(placeOf(both)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "Open" })))
       })
     )
 
@@ -472,7 +472,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
         const undo = ofImport(groupCounted(3, 0), 4)
         const state = yield* handed(before, [counts, undo], [rows])
         expect(rowsOf(state)).toEqual(O.some([decisionRow("row-3", { edits: { name: "Hex bolt M8" } }, 1, "dana")]))
-        expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 3, standing: "open" })))
+        expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 3, standing: "Open" })))
         const inOrder = yield* handed(before, [counts, rows, undo])
         expect(rowsOf(inOrder)).toEqual(rowsOf(state))
       })
@@ -571,21 +571,21 @@ describe("DraftRows, through the handler its Layer builds", () => {
       TakenBack.make({
         rowId: "row-2",
         field: "unitCost",
-        kind: "accept",
+        kind: "Accept",
         matching: 1,
         group: O.none()
       }),
       TakenBack.make({
         rowId: "row-3",
         field: "unitCost",
-        kind: "accept",
+        kind: "Accept",
         matching: 1,
         group: O.some(3)
       }),
       TakenBack.make({
         rowId: "row-4",
         field: "unitCost",
-        kind: "accept",
+        kind: "Accept",
         matching: 1,
         group: O.some(3)
       })
@@ -601,7 +601,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
         // The group's accept is out of force on its rows; a row it named holds nothing else, so it holds none.
         expect(rowOf(state, "row-3")).toEqual(O.none())
         expect(rowOf(state, "row-5")).toEqual(O.some(decisionRow("row-5", { out: true }, 2, "dana")))
-        expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 4, standing: "open" })))
+        expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 4, standing: "Open" })))
       })
     )
 
@@ -614,7 +614,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
         const state = yield* handedFile(before, [match], [group])
         expect(O.map(takenBackOf(state), byPart)).toEqual(O.some(named))
         expect(rowOf(state, "row-3")).toEqual(O.none())
-        expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 4, standing: "open" })))
+        expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 4, standing: "Open" })))
       })
     )
 
@@ -636,7 +636,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
         DraftMatchActivity.make({
           id: O.getOrThrow(matchedLineId({ importId: id, matching: 1 })),
           by: "ana",
-          action: "Matched a column",
+          action: "MatchedAColumn",
           ...fields
         })
 
@@ -700,7 +700,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
           const again = DraftWrite.make({
             importId: id,
             place: InputPlace.make({ stream: importStream, seq: 99 }),
-            at: DraftPlace.make({ change: 4, standing: "open" }),
+            at: DraftPlace.make({ change: 4, standing: "Open" }),
             kind: ActedWrite.make({}),
             matched: lines,
             facts: [],
@@ -775,7 +775,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
         const inOrder = yield* handedFile([...before, group, match, again])
         expect(O.map(takenBackOf(inOrder), byPart)).toEqual(O.some(named))
         expect(rowOf(late, "row-2")).toEqual(O.some(decisionRow("row-2", { accepted: ["unitCost"] }, 5, "dana")))
-        expect(placeOf(late)).toEqual(O.some(DraftPlace.make({ change: 5, standing: "open" })))
+        expect(placeOf(late)).toEqual(O.some(DraftPlace.make({ change: 5, standing: "Open" })))
       })
     )
   })
@@ -894,7 +894,7 @@ describe("DraftRows on the memory host, from the review's own commands", () => {
           decisionRow("row-4", { out: true }, 2, "ana")
         ])
       )
-      expect(placeOf(afterGroup)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "open" })))
+      expect(placeOf(afterGroup)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "Open" })))
       expect(O.map(historyOf(afterGroup), (rows) => rows.length)).toEqual(O.some(1))
     }, Effect.scoped)
   )

@@ -84,7 +84,7 @@ const baseline: {
 } = dual(
   2,
   (files: Readonly<Record<string, ReadonlyArray<number>>>, { reads = whatIsCounted }: BaselineOptions): string =>
-    json({ counts: ["fallback", "absence", "unwrap", "normalise"], reads, files })
+    json({ counts: ["Fallback", "Absence", "Unwrap", "Normalise"], reads, files })
 )
 
 const held = "packages/a/src/held.ts"
@@ -107,12 +107,12 @@ const UppercaseHelper = (props: Props) => props.title === undefined`,
         {}
       ),
       [
-        '6 fallback props.title ?? ""',
-        "6 absence props.title === null",
-        "6 absence other === undefined",
-        "7 absence props.title === undefined",
-        "9 absence props.title === undefined",
-        "10 absence props.title === undefined"
+        '6 Fallback props.title ?? ""',
+        "6 Absence props.title === null",
+        "6 Absence other === undefined",
+        "7 Absence props.title === undefined",
+        "9 Absence props.title === undefined",
+        "10 Absence props.title === undefined"
       ]
     )
     // A static computed key reads a prop as a dotted one does; a key held in a name does not.
@@ -122,7 +122,7 @@ const UppercaseHelper = (props: Props) => props.title === undefined`,
   <b>{props["aria-label"] === undefined ? "" : props[key] === undefined}</b>`,
         {}
       ),
-      ["2 absence props[key] === undefined"]
+      ["2 Absence props[key] === undefined"]
     )
     // A factory that returns a renderer draws nothing itself.
     deepStrictEqual(
@@ -133,7 +133,7 @@ const UppercaseHelper = (props: Props) => props.title === undefined`,
 }`,
         {}
       ),
-      ["2 absence options.title === undefined"]
+      ["2 Absence options.title === undefined"]
     )
     // A catch clause or a loop that binds the name again reads its own value, not the prop.
     deepStrictEqual(
@@ -147,19 +147,19 @@ const UppercaseHelper = (props: Props) => props.title === undefined`,
         {}
       ),
       [
-        "2 absence props.title === undefined",
-        "3 absence props.title === undefined",
-        "4 absence props.title === undefined"
+        "2 Absence props.title === undefined",
+        "3 Absence props.title === undefined",
+        "4 Absence props.title === undefined"
       ]
     )
     deepStrictEqual(places(`const Card = (props: Props) => props.title === undefined`, { file: "a.ts" }), [
-      "1 absence props.title === undefined"
+      "1 Absence props.title === undefined"
     ])
   })
 
   it("counts an Option's valueOrUndefined as the unwrap it is", () => {
     deepStrictEqual(places(`export const f = (o: O.Option<string>) => Result.getSuccess(o).valueOrUndefined`, {}), [
-      "1 unwrap Result.getSuccess(o).valueOrUndefined"
+      "1 Unwrap Result.getSuccess(o).valueOrUndefined"
     ])
   })
 
@@ -182,25 +182,25 @@ export const g = (o: O.Option<string>, s: string, t: Array<string>) => {
         {}
       ),
       [
-        '2 fallback x ?? "d"',
-        '3 fallback y ??= "e"',
-        "4 absence x === undefined",
-        "4 absence null != x",
-        "4 absence (x as string)! == null",
-        '5 absence typeof x === "undefined"',
-        "6 normalise x.trim().toLowerCase",
-        "6 normalise x.trim",
-        "6 normalise Str.toUpperCase",
-        "6 normalise Str.trim",
-        "7 unwrap O.getOrUndefined",
-        "7 unwrap O.getOrNull",
-        '7 fallback x ?? "t"',
-        '10 fallback s || "none"',
-        "11 fallback u ||= `n${s}`",
-        "12 fallback O.getOrElse",
-        "12 fallback O.getOrElse",
-        "12 fallback t || []",
-        "12 fallback s || ({})"
+        '2 Fallback x ?? "d"',
+        '3 Fallback y ??= "e"',
+        "4 Absence x === undefined",
+        "4 Absence null != x",
+        "4 Absence (x as string)! == null",
+        '5 Absence typeof x === "undefined"',
+        "6 Normalise x.trim().toLowerCase",
+        "6 Normalise x.trim",
+        "6 Normalise Str.toUpperCase",
+        "6 Normalise Str.trim",
+        "7 Unwrap O.getOrUndefined",
+        "7 Unwrap O.getOrNull",
+        '7 Fallback x ?? "t"',
+        '10 Fallback s || "none"',
+        "11 Fallback u ||= `n${s}`",
+        "12 Fallback O.getOrElse",
+        "12 Fallback O.getOrElse",
+        "12 Fallback t || []",
+        "12 Fallback s || ({})"
       ]
     )
   })
@@ -228,10 +228,10 @@ export const either = (a: boolean, b: boolean, n = 0, { m = 1 } = {}) => (a || b
   return [n, m, k]
 }`
     deepStrictEqual(places(source, { file: "a.ts" }), [
-      "1 fallback n = 0",
-      "1 fallback { m = 1 } = {}",
-      "1 fallback m = 1",
-      '2 fallback k = "a"'
+      "1 Fallback n = 0",
+      "1 Fallback { m = 1 } = {}",
+      "1 Fallback m = 1",
+      '2 Fallback k = "a"'
     ])
     deepStrictEqual(places(source, { file: "a.tsx" }), [])
   })
@@ -250,12 +250,12 @@ if (ready) O.isSome(x)
 const callback = () => O.isSome(x)
 while (O.isSome(x)) break`
     const expected = [
-      "1 absence O.isSome(x)",
-      "2 absence O.isNone(x)",
-      "3 absence Result.isSuccess(x)",
-      "4 absence Result.isFailure(x)",
-      "5 absence Exit.isSuccess(x)",
-      "6 absence Exit.isFailure(x)"
+      "1 Absence O.isSome(x)",
+      "2 Absence O.isNone(x)",
+      "3 Absence Result.isSuccess(x)",
+      "4 Absence Result.isFailure(x)",
+      "5 Absence Exit.isSuccess(x)",
+      "6 Absence Exit.isFailure(x)"
     ]
     deepStrictEqual(places(source, { file: "packages/a/domain/test/A.test.ts" }), expected)
     deepStrictEqual(places(source, { file: "apps/a/test/helper.tsx" }), expected)
@@ -298,13 +298,13 @@ const b = pipe(x, O.match({ onNone: () => "", onSome: (v) => v }))
 const c = O.match(x, { onNone: () => 0, onSome: (v) => v + 1 })
 `
     const identities = [
-      "1 fallback O.match(x, { onNone: () => 0, onSome: identity })",
-      '2 fallback O.match({ onNone: () => "", onSome: (v) => v })'
+      "1 Fallback O.match(x, { onNone: () => 0, onSome: identity })",
+      '2 Fallback O.match({ onNone: () => "", onSome: (v) => v })'
     ]
     deepStrictEqual(places(source, { file: "apps/inventory/src/a.ts" }), identities)
     deepStrictEqual(places(source, { file: "packages/catalog/domain/src/a.ts" }), [
       ...identities,
-      "3 fallback onNone: () => 0"
+      "3 Fallback onNone: () => 0"
     ])
   })
 
@@ -337,15 +337,15 @@ const y = { onNone: () => \`\` }
 const z = { onNone: () => ({ value: 1 }) }`
     for (const layer of ["contract", "domain", "host"])
       deepStrictEqual(places(source, { file: `packages/a/${layer}/src/a.ts` }), [
-        "1 fallback onNone: () => 0",
-        '2 fallback onNone: () => ""',
-        '3 fallback "onNone": () => []',
-        "4 fallback onNone: () => ({})",
-        "7 fallback onNone: () => null",
-        "8 fallback onNone: () => undefined",
-        "9 fallback onNone: () => -1",
-        "22 fallback onNone: () => +2",
-        "23 fallback onNone: () => 1.5"
+        "1 Fallback onNone: () => 0",
+        '2 Fallback onNone: () => ""',
+        '3 Fallback "onNone": () => []',
+        "4 Fallback onNone: () => ({})",
+        "7 Fallback onNone: () => null",
+        "8 Fallback onNone: () => undefined",
+        "9 Fallback onNone: () => -1",
+        "22 Fallback onNone: () => +2",
+        "23 Fallback onNone: () => 1.5"
       ])
     for (const file of [
       "packages/a/web/src/a.ts",
@@ -378,14 +378,14 @@ const text = "Result.getOrThrow(result), Effect.runSync(effect)"
 const i = O.getOrThrow(option)
 const j = option.pipe(O.getOrThrow)`
     const counted = [
-      "1 fallback Result.getOrThrow(result)",
-      "2 fallback Effect.runSync(effect)",
-      "3 fallback Result.getOrThrow",
-      "4 fallback Effect.runSync",
-      "5 fallback Result.getOrThrow",
-      "6 fallback Effect.runSync",
-      "19 fallback O.getOrThrow(option)",
-      "20 fallback O.getOrThrow"
+      "1 Fallback Result.getOrThrow(result)",
+      "2 Fallback Effect.runSync(effect)",
+      "3 Fallback Result.getOrThrow",
+      "4 Fallback Effect.runSync",
+      "5 Fallback Result.getOrThrow",
+      "6 Fallback Effect.runSync",
+      "19 Fallback O.getOrThrow(option)",
+      "20 Fallback O.getOrThrow"
     ]
     for (const file of [
       "src/a.ts",
@@ -435,14 +435,14 @@ const o = S.optionalKey(S.String).pipe(S.decodeTo(Read, { encode: SchemaGetter.w
 const p = S.optionalKey(S.String).pipe(S.decodeTo(Read, { decode: SchemaGetter.transform(read) }))
 const q = S.optionalKey(S.String).pipe(S.check(() => S.withDecodingDefaultKey(Effect.succeed(""))))`
     deepStrictEqual(places(source, { file: "packages/catalog/contract/src/a.ts" }), [
-      "1 absence S.optionalKey",
-      "2 absence S.optionalKey",
-      "3 absence S.optionalKey",
-      "4 absence S.optionalKey",
-      "5 absence S.optionalKey",
-      "22 absence S.optionalKey",
-      "23 absence S.optionalKey",
-      "24 absence S.optionalKey"
+      "1 Absence S.optionalKey",
+      "2 Absence S.optionalKey",
+      "3 Absence S.optionalKey",
+      "4 Absence S.optionalKey",
+      "5 Absence S.optionalKey",
+      "22 Absence S.optionalKey",
+      "23 Absence S.optionalKey",
+      "24 Absence S.optionalKey"
     ])
     deepStrictEqual(places(source, { file: "packages/catalog/web/src/a.ts" }), [])
   })
@@ -659,7 +659,7 @@ describe("the exemptions", () => {
       strictEqual(exempt.length, 1)
       deepStrictEqual(
         A.flatMap(exempt, (one) => one.kinds),
-        ["absence"]
+        ["Absence"]
       )
       const clean = yield* inTree({ [spreadsheet]: absence, [baselineFile]: baseline({}, {}) }, run(false, { exempt }))
       deepStrictEqual(clean, [
@@ -693,7 +693,7 @@ describe("the exemptions", () => {
     "packages/a/src/other.ts": `export const a = 1\n`,
     [baselineFile]: baseline({ [reader]: [1, 0, 0, 0] }, {})
   }
-  const exempt = [{ file: reader, kinds: ["normalise" as const], why: "a cell's reader" }]
+  const exempt = [{ file: reader, kinds: ["Normalise" as const], why: "a cell's reader" }]
 
   it.effect(
     "a file named keeps the kinds named and no other, and the same code elsewhere is refused",
@@ -723,7 +723,7 @@ describe("the exemptions", () => {
   it.effect(
     "an exemption for a file that is not there fails the run over the tree, and not one over a named file",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
-      const gone = [{ file: "packages/a/src/gone.ts", kinds: ["normalise" as const], why: "was a reader" }]
+      const gone = [{ file: "packages/a/src/gone.ts", kinds: ["Normalise" as const], why: "was a reader" }]
       const said = yield* inTree(tree, run(false, { exempt: [...exempt, ...gone] }))
       deepStrictEqual(said, [
         `err: defaults:check FAIL  ${baselineFile}, or what the law reads, does not hold:`,
@@ -952,7 +952,7 @@ describe("--write", () => {
       deepStrictEqual(said.first, ["out: defaults:check OK  defaults-baseline.json lowered: it names 1 files"])
       strictEqual(
         said.stored,
-        `{\n  "counts": ["fallback", "absence", "unwrap", "normalise"],\n  "reads": [\n    ${A.join(
+        `{\n  "counts": ["Fallback", "Absence", "Unwrap", "Normalise"],\n  "reads": [\n    ${A.join(
           A.map(whatIsCounted, (one) => `"${one}"`),
           ",\n    "
         )}\n  ],\n  "files": {\n    "${held}": [2, 0, 0, 0]\n  }\n}\n`
@@ -1454,7 +1454,7 @@ describe("a carried line", () => {
     yield* repo.write(repo.join(repo.root, right), half("right"))
     yield* repo.write(
       repo.join(repo.root, baselineFile),
-      json({ counts: ["fallback", "absence", "unwrap", "normalise"], reads: whatIsCounted, files: lines })
+      json({ counts: ["Fallback", "Absence", "Unwrap", "Normalise"], reads: whatIsCounted, files: lines })
     )
     const checked = yield* defaults([], { write: false, exempt: [] })
     const check = printed(render(defaultsSentence)(checked))

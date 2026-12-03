@@ -1,5 +1,5 @@
 {
-  "counts": ["fallback", "absence", "unwrap", "normalise"],
+  "counts": ["Fallback", "Absence", "Unwrap", "Normalise"],
   "reads": [
     "??",
     "??=",

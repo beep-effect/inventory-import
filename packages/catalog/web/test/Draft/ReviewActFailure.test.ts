@@ -78,7 +78,7 @@ it.effect(
     expect(sayReviewActFailure({ command: row, rejection }).sentence).toBe(
       "Undo on row 7.2. Someone else took this step. You can only undo your own steps."
     )
-    expect(outcomeOf("groupUndo", rejection)).toBe("NotSaved")
-    expect(outcomeOf("rowUndo", rejection)).toBe("NotSaved")
+    expect(outcomeOf("GroupUndo", rejection)).toBe("NotSaved")
+    expect(outcomeOf("RowUndo", rejection)).toBe("NotSaved")
   })
 )

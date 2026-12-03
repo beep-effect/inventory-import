@@ -57,4 +57,4 @@ export const generatedPages = [
  * @category data
  */
 export const driverKindOf = (path: string): DriverKind =>
-  A.some(generatedPages, (page) => page.path === Str.trim(path)) ? "generated" : "plan"
+  A.some(generatedPages, (page) => page.path === Str.trim(path)) ? "Generated" : "Plan"

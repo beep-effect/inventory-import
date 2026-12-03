@@ -111,15 +111,15 @@ const reviewed = confirmPlan({
 /** The name Dana typed on a row that writes an item: a value the confirm records as changed from the file. */
 const typedOn = (row: { readonly name: string }) =>
   PlannedChange.make({
-    change: Change.cases.typed.make({ field: "name", from: row.name, to: `${row.name} M8` }),
+    change: Change.cases.Typed.make({ field: "name", from: row.name, to: `${row.name} M8` }),
     decidedByName: O.some("Dana")
   })
 const plan = ConfirmPlan.make({
   ...reviewed,
   rows: A.map(reviewed.rows, (row): PlannedRow =>
-    PlannedRow.guards.ready(row)
+    PlannedRow.guards.Ready(row)
       ? PlannedReady.make({ ...row, changes: [typedOn(row)] })
-      : PlannedRow.guards.update(row)
+      : PlannedRow.guards.Update(row)
         ? PlannedUpdate.make({ ...row, changes: [typedOn(row)] })
         : row
   )
@@ -146,7 +146,7 @@ const changesOf = ({
   status,
   at
 }: {
-  readonly status: "ready" | "update"
+  readonly status: "Ready" | "Update"
   readonly at: DateTime.Utc
 }): ReadonlyArray<BatchChange> =>
   A.flatMap(
@@ -181,7 +181,7 @@ const outcome = (input: {
     name: row.name,
     outcome: input.outcome,
     reason: input.reason,
-    decidedBy: PlannedRow.guards.notImported(row) ? row.decidedBy : DecidedBy.cases.nobody.make({})
+    decidedBy: PlannedRow.guards.NotImported(row) ? row.decidedBy : DecidedBy.cases.Nobody.make({})
   })
 }
 
@@ -260,7 +260,7 @@ const walkedEvent = ItemsTakenBack.Event.make({
   restored: 0,
   kept: 0,
   keptReplaced: 1,
-  keptRows: [ItemKept.make({ row: rowOf(3), why: "replacedChangedSince" })],
+  keptRows: [ItemKept.make({ row: rowOf(3), why: "ReplacedChangedSince" })],
   by: "ana"
 })
 const takenBackEvent = ImportTakenBack.Event.make({
@@ -299,22 +299,22 @@ describe("ImportBatches on an isolated model, from the import's own events", () 
       // One outcome a row of the file, and the outcomes add up to them.
       expect(outcomes.length).toBe(fileRows)
       expect(outcomes).toEqual([
-        outcome({ rowNumber: 2, outcome: "created", reason: "" }),
-        outcome({ rowNumber: 3, outcome: "updated", reason: "" }),
+        outcome({ rowNumber: 2, outcome: "Created", reason: "" }),
+        outcome({ rowNumber: 3, outcome: "Updated", reason: "" }),
         outcome({
           rowNumber: 4,
-          outcome: "already",
-          reason: plan.rows[2]?.status === "already" ? plan.rows[2].reason : ""
+          outcome: "Already",
+          reason: plan.rows[2]?.status === "Already" ? plan.rows[2].reason : ""
         }),
         outcome({
           rowNumber: 5,
-          outcome: "notImported",
-          reason: plan.rows[3]?.status === "notImported" ? plan.rows[3].reason : ""
+          outcome: "NotImported",
+          reason: plan.rows[3]?.status === "NotImported" ? plan.rows[3].reason : ""
         })
       ])
       const values = [
-        ...changesOf({ status: "ready", at: writtenAt }),
-        ...changesOf({ status: "update", at: writtenAt })
+        ...changesOf({ status: "Ready", at: writtenAt }),
+        ...changesOf({ status: "Update", at: writtenAt })
       ]
       expect(A.isReadonlyArrayNonEmpty(values)).toBe(true)
       expect(written.changes).toEqual(values)
@@ -327,7 +327,7 @@ describe("ImportBatches on an isolated model, from the import's own events", () 
           organizationId: org,
           by: "ana",
           byName: "Member ana",
-          action: "Imported items",
+          action: "ImportedItems",
           detail: `Created 1 items and replaced 1 from ${confirmTable.fileName}`,
           at: writtenAt
         })
@@ -346,7 +346,7 @@ describe("ImportBatches on an isolated model, from the import's own events", () 
           plan: planId,
           created: 1,
           updated: 0,
-          skipped: [ItemWriteSkip.make({ row: rowOf(3), why: "changedSince" })]
+          skipped: [ItemWriteSkip.make({ row: rowOf(3), why: "ChangedSince" })]
         })
       )
       expect(O.getOrThrow(batchOf(written)).counts).toEqual(
@@ -433,15 +433,15 @@ describe("ImportBatchStore, from what the saga reports it did", () => {
           created: 0,
           updated: 0,
           skipped: [
-            ItemWriteSkip.make({ row: rowOf(2), why: "alreadyThere" }),
-            ItemWriteSkip.make({ row: rowOf(3), why: "changedSince" })
+            ItemWriteSkip.make({ row: rowOf(2), why: "AlreadyThere" }),
+            ItemWriteSkip.make({ row: rowOf(3), why: "ChangedSince" })
           ]
         })
       )
       const outcomes = O.getOrThrow(outcomesOf(written))
       expect(A.take(outcomes, 2)).toEqual([
-        outcome({ rowNumber: 2, outcome: "already", reason: alreadyThere }),
-        outcome({ rowNumber: 3, outcome: "notImported", reason: changedAfterConfirm(storedBolt) })
+        outcome({ rowNumber: 2, outcome: "Already", reason: alreadyThere }),
+        outcome({ rowNumber: 3, outcome: "NotImported", reason: changedAfterConfirm(storedBolt) })
       ])
       // The outcomes still add up to the file's rows.
       expect(outcomes.length).toBe(fileRows)
@@ -464,8 +464,8 @@ describe("ImportBatchStore, from what the saga reports it did", () => {
         O.some(BatchCounts.make({ created: 1, updated: 1, already: 1, notImported: 1 }))
       )
       expect(written.changes).toEqual([
-        ...changesOf({ status: "ready", at: storeAt }),
-        ...changesOf({ status: "update", at: storeAt })
+        ...changesOf({ status: "Ready", at: storeAt }),
+        ...changesOf({ status: "Update", at: storeAt })
       ])
     })
   )
@@ -542,8 +542,8 @@ describe("ImportBatches behind CreateItems", () => {
       const written = yield* Ref.get(Context.get(model, ImportBatchesMemory).ref)
       const outcomes = O.getOrThrow(outcomesOf(written))
       expect(A.take(outcomes, 2)).toEqual([
-        outcome({ rowNumber: 2, outcome: "already", reason: alreadyThere }),
-        outcome({ rowNumber: 3, outcome: "notImported", reason: changedAfterConfirm(storedBolt) })
+        outcome({ rowNumber: 2, outcome: "Already", reason: alreadyThere }),
+        outcome({ rowNumber: 3, outcome: "NotImported", reason: changedAfterConfirm(storedBolt) })
       ])
       expect(outcomes.length).toBe(fileRows)
       expect(O.getOrThrow(batchOf(written)).counts).toEqual(
@@ -669,14 +669,14 @@ describe("ImportBatches, through the handler its Layer builds", () => {
         O.map(outcomesOf(twice), (rows) => A.map(A.take(rows, 2), ({ outcome, reason }) => [outcome, reason]))
       ).toEqual(
         O.some([
-          ["takenBack", ""],
+          ["TakenBack", ""],
           // His words for a row a take-back kept (2026-11-30, "a row a take-back kept says why").
-          ["updated", "AAA-0002 had changed since, so it was kept"]
+          ["Updated", "AAA-0002 had changed since, so it was kept"]
         ])
       )
       expect(A.map(twice.lines, ({ action, detail }) => [action, detail])).toEqual([
-        ["Imported items", `Created 1 items and replaced 1 from ${confirmTable.fileName}`],
-        ["Took back an import", `${confirmTable.fileName}: removed 1 item, kept 1 that had changed since`]
+        ["ImportedItems", `Created 1 items and replaced 1 from ${confirmTable.fileName}`],
+        ["TookBackAnImport", `${confirmTable.fileName}: removed 1 item, kept 1 that had changed since`]
       ])
     })
   )

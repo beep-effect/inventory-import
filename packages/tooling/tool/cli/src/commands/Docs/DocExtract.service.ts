@@ -305,7 +305,7 @@ const modelOf = (input: {
           Resolved: () => O.none<string>(),
           Unresolved: ({ reason, candidates }) =>
             O.some(
-              reason === "ambiguous"
+              reason === "Ambiguous"
                 ? `@see link ${link.raw} is ambiguous; it must resolve to exactly one record. Candidates: ${A.join(candidates, ", ")}`
                 : `@see link ${link.raw} does not resolve to a record of the model`
             )

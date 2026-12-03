@@ -15,6 +15,7 @@ const $I = $RepoCliId.create("commands/Pr/PrHook.schema")
  */
 export class PrHookInput extends S.Opaque<PrHookInput, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: Claude Code's tool name
     tool_name: S.tag("Bash").pipe(S.annotateKey({ description: "The tool Claude Code is about to call" })),
     tool_input: S.Struct({
       command: S.String.pipe(S.annotateKey({ description: "The command it is about to run" }))

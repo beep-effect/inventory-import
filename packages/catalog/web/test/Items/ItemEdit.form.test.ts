@@ -60,7 +60,7 @@ const revision = 3
 
 const good: ItemBoxes.Encoded = itemEditForm.blank({
   name: "Steel Coil",
-  category: "raw-materials",
+  category: "RawMaterials",
   uom: "KG",
   unitCost: "15.47",
   quantityOnHand: "1952"
@@ -162,7 +162,7 @@ describe("the item form against the recorded reader verdicts", () => {
         { concurrency: 1 }
       )
       const recorded = yield* fingerprint(verdicts)
-      expect(recorded).toBe("572507e88758aecd7db8c9ec934eb2d518958edb05e75019180bf5f73bac718f")
+      expect(recorded).toBe("71e76ffc0afc8d1d4bbc7a84eea14c0aab17c24ce6a82a82f9a428e6fc826257")
     })
   )
 })
@@ -172,7 +172,7 @@ const stored = StoredItem.make({
   sku: "HXB-0616",
   name: "Hex bolt M6",
   description: O.none(),
-  category: "components",
+  category: "Components",
   uom: "BX",
   unitCost: BigDecimal.make(19n, 2),
   quantityOnHand: 500,
@@ -234,7 +234,7 @@ describe("a stored item's boxes against formOf", () => {
         { concurrency: 1 }
       )
       const recorded = yield* fingerprint(verdicts)
-      expect(recorded).toBe("3eb0105df1671e02f3e1c6c9004d51eb28fe9edb3469e35df955a81d80883528")
+      expect(recorded).toBe("e89c508e1812aa8e715b28f37db1d4e28b5fea1a5cb1c348e5d50c66e6489f91")
       // An item within what an edit may hold reads back as it is stored.
       yield* Effect.forEach(
         A.filter(items, (item) => !O.exists(item.description, (text) => Str.length(text) > maxDescriptionLength)),

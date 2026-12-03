@@ -150,12 +150,12 @@ describe("cells", () => {
         O.none()
       ])
       const later = yield* readOf({ ...recipe, workbookPr: '<workbookPr date1904="1"/>' }, XlsxReadOptions.default)
-      expect(later.workbook.dateSystem).toBe("1904")
+      expect(later.workbook.dateSystem).toBe("Date1904")
       const laterRow = first(later).rows[0]
       assertDefined(laterRow)
       const date = laterRow.cells[4]
       assertDefined(date)
-      expect(XlsxCell.shown(date, "1904")).toEqual(O.some("2030-03-05"))
+      expect(XlsxCell.shown(date, "Date1904")).toEqual(O.some("2030-03-05"))
     })
   )
 
@@ -163,13 +163,13 @@ describe("cells", () => {
     "only enables the 1904 date system for its two exact XML tokens",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const cases = [
-        ["", "1900", "2026-03-04"],
-        ["<workbookPr/>", "1900", "2026-03-04"],
-        ['<workbookPr date1904="0"/>', "1900", "2026-03-04"],
-        ['<workbookPr date1904="false"/>', "1900", "2026-03-04"],
-        ['<workbookPr date1904="True"/>', "1900", "2026-03-04"],
-        ['<workbookPr date1904="1"/>', "1904", "2030-03-05"],
-        ['<workbookPr date1904="true"/>', "1904", "2030-03-05"]
+        ["", "Date1900", "2026-03-04"],
+        ["<workbookPr/>", "Date1900", "2026-03-04"],
+        ['<workbookPr date1904="0"/>', "Date1900", "2026-03-04"],
+        ['<workbookPr date1904="false"/>', "Date1900", "2026-03-04"],
+        ['<workbookPr date1904="True"/>', "Date1900", "2026-03-04"],
+        ['<workbookPr date1904="1"/>', "Date1904", "2030-03-05"],
+        ['<workbookPr date1904="true"/>', "Date1904", "2030-03-05"]
       ] as const
       for (const [workbookPr, system, shown] of cases) {
         const found = yield* readOf(
@@ -212,9 +212,9 @@ describe("cells", () => {
       ])
       expect(first(found).rows[0]?.cells[0]?.value).toEqual(XlsxNumber.make({ value: -0 }))
       expect(A.map(found.warnings, (warning) => warning.finding)).toMatchObject([
-        { kind: "UnreadableCell", reason: "number", address: { column: 3, row: 1 } },
-        { kind: "UnreadableCell", reason: "number", address: { column: 4, row: 1 } },
-        { kind: "UnreadableCell", reason: "boolean", address: { column: 8, row: 1 } }
+        { kind: "UnreadableCell", reason: "Number", address: { column: 3, row: 1 } },
+        { kind: "UnreadableCell", reason: "Number", address: { column: 4, row: 1 } },
+        { kind: "UnreadableCell", reason: "Boolean", address: { column: 8, row: 1 } }
       ])
     })
   )
@@ -299,7 +299,7 @@ describe("cells", () => {
       )
       const row = first(found).rows[0]
       assertDefined(row)
-      const shown = A.map(row.cells, (cell) => XlsxCell.shown(cell, "1900"))
+      const shown = A.map(row.cells, (cell) => XlsxCell.shown(cell, "Date1900"))
       expect(shown).toEqual(A.map(["1900-02-28", "1900-02-29", "1900-03-01"], O.some))
       expect(A.map(found.warnings, (warning) => warning.finding)).toMatchObject([
         { kind: "FictitiousLeapDay", sheet: "S", address: { column: 1, row: 1 } }
@@ -359,7 +359,7 @@ describe("cells", () => {
       const failure = yield* Effect.flip(Xlsx.parse(bytes, XlsxReadOptions.default))
       expect(failure.fatal.finding).toMatchObject({
         kind: "LimitExceeded",
-        limit: "cellChars",
+        limit: "CellChars",
         path: "xl/worksheets/sheet1.xml"
       })
     })
@@ -405,11 +405,11 @@ describe("cells", () => {
         ]
       ])
       expect(A.map(found.warnings, (warning) => warning.finding)).toMatchObject([
-        { kind: "UnreadableCell", reason: "sharedString", address: { column: 0, row: 1 } },
-        { kind: "UnreadableCell", reason: "number" },
-        { kind: "UnreadableCell", reason: "boolean" },
-        { kind: "UnreadableCell", reason: "errorCode" },
-        { kind: "UnreadableCell", reason: "date" },
+        { kind: "UnreadableCell", reason: "SharedString", address: { column: 0, row: 1 } },
+        { kind: "UnreadableCell", reason: "Number" },
+        { kind: "UnreadableCell", reason: "Boolean" },
+        { kind: "UnreadableCell", reason: "ErrorCode" },
+        { kind: "UnreadableCell", reason: "Date" },
         { kind: "UnknownStyle", style: 9, address: { column: 5, row: 1 } }
       ])
     })
@@ -561,7 +561,7 @@ describe("layout", () => {
       const layout = yield* Xlsx.sheetLayout(bytes, "s", XlsxReadOptions.default)
       expect([layout.rows, layout.merges, layout.hiddenColumns]).toEqual([[], found.merges, [2, 3, 1]])
       const outline = yield* Xlsx.outline(bytes, XlsxReadOptions.default)
-      expect(outline.dateSystem).toBe("1904")
+      expect(outline.dateSystem).toBe("Date1904")
       expect(A.map(outline.sheets, (entry) => entry.count.info.name)).toEqual(["S", "Second"])
       expect(outline.sheets[0]).toMatchObject({
         merges: [{ first: { column: 0, row: 1 }, last: { column: 1, row: 1 } }],
@@ -733,7 +733,7 @@ describe("the file's own form", () => {
         )
       const exact = yield* withId('r:id="missing" id="rId1"')
       const found = yield* read(exact, XlsxReadOptions.default)
-      expect(found.workbook.dateSystem).toBe("1900")
+      expect(found.workbook.dateSystem).toBe("Date1900")
       expect(grid(first(found))).toEqual([[1, "0:37"]])
       expect(found.warnings).toEqual([])
       const missing = yield* withId("")
@@ -772,8 +772,8 @@ describe("the file's own form", () => {
       assertDefined(date)
       const timed = date.value
       assertTrue(timed.kind === "Date")
-      expect(XlsxCalendar.fromSerial(timed.serial, "1900")).toMatchObject({ hour: 14, minute: 30, second: 0 })
-      expect(XlsxCell.shown(date, "1900")).toEqual(O.some("3/4/26"))
+      expect(XlsxCalendar.fromSerial(timed.serial, "Date1900")).toMatchObject({ hour: 14, minute: 30, second: 0 })
+      expect(XlsxCell.shown(date, "Date1900")).toEqual(O.some("3/4/26"))
     })
   )
 
@@ -790,7 +790,7 @@ describe("the file's own form", () => {
       expect(invalid.value).toMatchObject({ kind: "Unreadable", raw: "2026-02-30" })
       expect(XlsxCell.shown(valid, found.workbook.dateSystem)).toEqual(O.some("2/28/26"))
       expect(A.map(found.warnings, (warning) => warning.finding)).toMatchObject([
-        { kind: "UnreadableCell", reason: "date", address: { column: 0, row: 1 } }
+        { kind: "UnreadableCell", reason: "Date", address: { column: 0, row: 1 } }
       ])
     })
   )
@@ -813,7 +813,7 @@ describe("the file's own form", () => {
       expect(first(plain).rows[0]?.cells[0]?.format).toMatchObject({ id: 164, code: "0.00" })
       expect(extra.workbook.sheets).toEqual(plain.workbook.sheets)
       expect(plain.workbook.dropped).toEqual([])
-      expect(extra.workbook.dropped).toEqual([XlsxDroppedPart.make({ path: "xl/styles.xml", kind: "styles" })])
+      expect(extra.workbook.dropped).toEqual([XlsxDroppedPart.make({ path: "xl/styles.xml", kind: "Styles" })])
 
       const parts = yield* partsOf(recipe)
       const relocated = yield* archive(
@@ -846,9 +846,9 @@ describe("the file's own form", () => {
           ["xl/comments1.xml", "<a/>"]
         ]
       })
-      expect(Xlsx.container(bytes)).toBe("macroWorkbook")
+      expect(Xlsx.container(bytes)).toBe("MacroWorkbook")
       const all = yield* read(bytes, XlsxReadOptions.default)
-      expect(A.map(all.workbook.dropped, (part) => part.kind)).toEqual(["theme", "properties", "macros", "comments"])
+      expect(A.map(all.workbook.dropped, (part) => part.kind)).toEqual(["Theme", "Properties", "Macros", "Comments"])
       expect(A.map(all.workbook.sheets, (s) => [s.info.name, s.info.state, grid(s)])).toEqual([
         ["One", "visible", [[1, "0:1"]]],
         ["Two", "hidden", [[1, "0:2"]]],
@@ -957,7 +957,7 @@ describe("one sheet at a time", () => {
       expect(seen).toEqual([1])
       expect(failure.fatal.finding).toMatchObject({
         kind: "LimitExceeded",
-        limit: "rows",
+        limit: "Rows",
         path: "xl/worksheets/sheet1.xml"
       })
     })
@@ -988,15 +988,15 @@ describe("what a file is", () => {
       Xlsx.container(bytesOf(ole, "PowerPoint Document", true)),
       Xlsx.container(bytesOf([0x53, 0x4b, 0x55], ",Name", false))
     ]).toEqual([
-      "workbook",
-      "binaryWorkbook",
-      "openDocument",
-      "word",
-      "otherZip",
-      "encrypted",
-      "legacyXls",
-      "otherOle",
-      "notAnArchive"
+      "Workbook",
+      "BinaryWorkbook",
+      "OpenDocument",
+      "Word",
+      "OtherZip",
+      "Encrypted",
+      "LegacyXls",
+      "OtherOle",
+      "NotAnArchive"
     ])
   })
 
@@ -1007,7 +1007,7 @@ describe("what a file is", () => {
         Effect.map(Effect.flip(Xlsx.parse(bytes, XlsxReadOptions.default)), (error) => error.fatal.finding)
       const builtKindOf = (recipe: RecipeInput) => Effect.flatMap(workbook(recipe), kindOf)
       const old = yield* kindOf(bytesOf(ole, "Workbook", true))
-      expect(old).toMatchObject({ kind: "NotAWorkbook", container: "legacyXls" })
+      expect(old).toMatchObject({ kind: "NotAWorkbook", container: "LegacyXls" })
       const empty = yield* builtKindOf({ sheets: [] })
       expect(empty).toMatchObject({ kind: "NoSheets" })
       const parts = yield* partsOf({ sheets: [{ name: "S", xml: sheet("") }] })

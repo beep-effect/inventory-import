@@ -5,7 +5,7 @@ What the contract's tests are worth, measured by breaking its rules on purpose. 
 are the review's: `packages/catalog/domain/mutants/README.md`. This page says only what is here.
 
 No proof reads a contract, so no mutant names one: each runs the two test files `mutants.json` names in `stories`
-alone (`test/AllowanceAnswer.test.ts`, `test/ModelCall.test.ts`), each is kept as `expect: "story"`, and only a test
+alone (`test/AllowanceAnswer.test.ts`, `test/ModelCall.test.ts`), each is kept as `expect: "Story"`, and only a test
 can hold it.
 
 `mutants.json` holds 11 mutants:

@@ -41,7 +41,7 @@ class Reader {
       data: ReadMessage.Head({
         head: {
           fileName: "items.csv",
-          kind: "csv",
+          kind: "Csv",
           headerRowNumber: 1,
           sheet: null,
           columns: [{ index: 0, letter: "A", label: "SKU" }],
@@ -76,7 +76,7 @@ const serverFailure = new HttpClientError.HttpClientError({
 })
 const refused = UploadNotFound.make({ detail: ReviewFailure.cases.MissingUpload.make({}) })
 
-const Stage = LiteralKit(["begin", "chunk", "finish"])
+const Stage = LiteralKit(["Begin", "Chunk", "Finish"])
 type Stage = typeof Stage.Type
 type Attempts = Readonly<Record<Stage, number>>
 
@@ -96,7 +96,7 @@ const upload = Effect.fnUntraced(function* (
   Scope.Scope
 > {
   const session = sessionStandIn(memberOf({ ...memberStart, id: "mem_dana", account: "mem_dana" }))
-  const attempts = { begin: 0, chunk: 0, finish: 0 }
+  const attempts = { Begin: 0, Chunk: 0, Finish: 0 }
   const ended: Array<UploadEnd> = []
   const discards: Array<typeof importId> = []
   const step = <A>({ stage, answer }: { readonly stage: Stage; readonly answer: A }) =>
@@ -112,9 +112,9 @@ const upload = Effect.fnUntraced(function* (
     asked: O.some(session.asked),
     endpoints: {
       imports: {
-        beginUpload: () => step({ stage: "begin", answer: { id: importId } }),
-        putChunk: () => step({ stage: "chunk", answer: { seq: 0, rows: 1 } }),
-        finishUpload: () => step({ stage: "finish", answer: viewAt({ revision: 1, rowCount: 1 }) }),
+        beginUpload: () => step({ stage: "Begin", answer: { id: importId } }),
+        putChunk: () => step({ stage: "Chunk", answer: { seq: 0, rows: 1 } }),
+        finishUpload: () => step({ stage: "Finish", answer: viewAt({ revision: 1, rowCount: 1 }) }),
         discardUpload: ({ params }) =>
           Effect.sync(() => {
             discards.push(params.id)
@@ -155,18 +155,18 @@ describe("staging an upload", () => {
         number === 1 ? O.some(networkFailure) : number === 2 ? O.some(serverFailure) : O.none()
       )
       yield* settle
-      expect(attempts).toEqual({ begin: 1, chunk: 0, finish: 0 })
+      expect(attempts).toEqual({ Begin: 1, Chunk: 0, Finish: 0 })
 
-      yield* advanceToRetry({ delay: 400, attempts, stage: "begin", before: 1 })
-      yield* advanceToRetry({ delay: 800, attempts, stage: "begin", before: 2 })
-      expect(attempts).toEqual({ begin: 3, chunk: 1, finish: 0 })
+      yield* advanceToRetry({ delay: 400, attempts, stage: "Begin", before: 1 })
+      yield* advanceToRetry({ delay: 800, attempts, stage: "Begin", before: 2 })
+      expect(attempts).toEqual({ Begin: 3, Chunk: 1, Finish: 0 })
 
-      yield* advanceToRetry({ delay: 400, attempts, stage: "chunk", before: 1 })
-      yield* advanceToRetry({ delay: 800, attempts, stage: "chunk", before: 2 })
-      expect(attempts).toEqual({ begin: 3, chunk: 3, finish: 1 })
+      yield* advanceToRetry({ delay: 400, attempts, stage: "Chunk", before: 1 })
+      yield* advanceToRetry({ delay: 800, attempts, stage: "Chunk", before: 2 })
+      expect(attempts).toEqual({ Begin: 3, Chunk: 3, Finish: 1 })
 
-      yield* advanceToRetry({ delay: 400, attempts, stage: "finish", before: 1 })
-      yield* advanceToRetry({ delay: 800, attempts, stage: "finish", before: 2 })
+      yield* advanceToRetry({ delay: 400, attempts, stage: "Finish", before: 1 })
+      yield* advanceToRetry({ delay: 800, attempts, stage: "Finish", before: 2 })
       expect(ended).toEqual([UploadEnd.cases.Arrived.make({})])
       yield* Effect.promise(() => vi.dynamicImportSettled())
       expect(loadedReview).toHaveBeenCalledOnce()
@@ -178,17 +178,17 @@ describe("staging an upload", () => {
     "stops after three retries if a staging request keeps failing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { attempts, ended, discards } = yield* upload(({ stage }) =>
-        Stage.is.finish(stage) ? O.some(serverFailure) : O.none()
+        Stage.is.Finish(stage) ? O.some(serverFailure) : O.none()
       )
       yield* settle
-      expect(attempts).toEqual({ begin: 1, chunk: 1, finish: 1 })
-      yield* advanceToRetry({ delay: 400, attempts, stage: "finish", before: 1 })
-      yield* advanceToRetry({ delay: 800, attempts, stage: "finish", before: 2 })
-      yield* advanceToRetry({ delay: 1_600, attempts, stage: "finish", before: 3 })
-      expect(ended).toEqual([UploadEnd.cases.Failed.make({ step: "save" })])
+      expect(attempts).toEqual({ Begin: 1, Chunk: 1, Finish: 1 })
+      yield* advanceToRetry({ delay: 400, attempts, stage: "Finish", before: 1 })
+      yield* advanceToRetry({ delay: 800, attempts, stage: "Finish", before: 2 })
+      yield* advanceToRetry({ delay: 1_600, attempts, stage: "Finish", before: 3 })
+      expect(ended).toEqual([UploadEnd.cases.Failed.make({ step: "Save" })])
       yield* TestClock.adjust(3_200)
       yield* settle
-      expect(attempts).toEqual({ begin: 1, chunk: 1, finish: 4 })
+      expect(attempts).toEqual({ Begin: 1, Chunk: 1, Finish: 4 })
       expect(discards).toEqual([importId])
     })
   )
@@ -197,13 +197,13 @@ describe("staging an upload", () => {
     "ends on a final refusal without retrying the staging request",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { attempts, ended, discards } = yield* upload(({ stage }) =>
-        Stage.is.finish(stage) ? O.some(refused) : O.none()
+        Stage.is.Finish(stage) ? O.some(refused) : O.none()
       )
       yield* settle
-      expect(ended).toEqual([UploadEnd.cases.Failed.make({ step: "save" })])
+      expect(ended).toEqual([UploadEnd.cases.Failed.make({ step: "Save" })])
       yield* TestClock.adjust(2_800)
       yield* settle
-      expect(attempts).toEqual({ begin: 1, chunk: 1, finish: 1 })
+      expect(attempts).toEqual({ Begin: 1, Chunk: 1, Finish: 1 })
       expect(discards).toEqual([importId])
     })
   )

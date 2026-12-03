@@ -2,7 +2,7 @@
 type: Goal
 title: "terms"
 description: "A glossary of one file a term for the repository's working words and the trade words, each with an identifier a document can point at, the glossary page generated, and an ERP word pointing at its vocabulary entry."
-status: active
+status: done
 from: explorations/knowledge-format
 ---
 
@@ -39,7 +39,7 @@ its own packet. No SKOS or other RDF is generated. No single table or module hol
 - [x] `docs/terms/<slug>.md` of type `Term` is held by a schema; a term with no label or no definition fails
       `bun run beep docs check`.
 - [x] The working words Benjamin accepted are term files, each with the sentence he accepted.
-- [ ] `docs/glossary.md` is generated from the term files and refused by `bun run beep docs check` when out of date;
+- [x] `docs/glossary.md` is generated from the term files and refused by `bun run beep docs check` when out of date;
       every word and every "Mistake" of the page as it was on `main` is in the generated one.
 - [x] A term that names an entry of the ERP vocabulary that does not exist fails the check, and such a term has no
       definition of its own.
@@ -63,3 +63,9 @@ All in [the packet's decisions](../../explorations/knowledge-format/decisions/),
 [a term is a file and the glossary is generated](../../explorations/knowledge-format/decisions/2026-12-03-a-term-is-a-file-and-the-glossary-is-generated.md)
 and [one glossary for working words and trade words](../../explorations/knowledge-format/decisions/2026-12-03-one-glossary-for-working-words-and-trade-words.md).
 A step that meets a new question writes it there.
+
+## Closing note
+
+Each working or trade term has a file and a stable identifier. The glossary is generated from those files,
+and the document check verifies its contents and its typed references. The [closing history](history/2026-12-03-close.md)
+records the original trade rows, the ERP vocabulary lookup and the incoming-link check.

@@ -19,6 +19,7 @@ describe("new facet groups and comparison text", () => {
   })
   it.prop(
     "comparison keeps the text between the spaces it takes off",
+    // literal-case: whitespace characters entered into a cell
     [Arbitrary.schema(S.Trimmed), Arbitrary.schema(S.Literals(["", " ", "\t", "\n ", "\u00A0"]))],
     ([text, space]) => {
       strictEqual(ReviewText.comparison(`${space}${text}${space}`), text)

@@ -45,7 +45,7 @@ const resultWith = Effect.fnUntraced(function* (fixed: {
     notImported: 0,
     takenBack: 0,
     fixed: { rows: 1, cells: 1 },
-    rows: [RowOutcome.cases.created.make(row), ...A.replicate(RowOutcome.cases.updated.make(row), 2)]
+    rows: [RowOutcome.cases.Created.make(row), ...A.replicate(RowOutcome.cases.Updated.make(row), 2)]
   })
   const wire = yield* S.encodeEffect(ImportResult)(result)
   return { ...wire, fixed }
@@ -85,7 +85,7 @@ const pastImport: PastImport.Encoded = {
   id: confirm,
   fileName: "items.csv",
   rowCount: 200,
-  status: "imported",
+  status: "Imported",
   confirmedByName: "Marcus Oyelaran",
   confirmedAt: at,
   items: 155,
@@ -98,7 +98,7 @@ const facetsOfOne = (ends: {
 }) =>
   ({
     total: 1,
-    category: [{ value: "components", count: 1 }],
+    category: [{ value: "Components", count: 1 }],
     uom: [{ value: "EA", count: 1 }],
     isActive: [{ value: "true", count: 1 }],
     lotTracked: [{ value: "false", count: 1 }],

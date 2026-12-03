@@ -46,7 +46,7 @@ describe("the page's registry", () => {
       )
       yield* Effect.addFinalizer(() => disposeRoot(root.pageRegistry))
       yield* settle
-      answerAt(page, 0, signedInAs({ who: "dana", organization: "prairie" }), 200)
+      answerAt(page, 0, signedInAs({ who: "Dana", organization: "Prairie" }), 200)
       yield* AtomRegistry.getResult(root.pageRegistry, session.session, { suspendOnWaiting: true }).pipe(Effect.orDie)
       const drawn = root.Root()
       // Made by `rootRegistry`: its member is the session's, and this tab's lock was taken as it was made.

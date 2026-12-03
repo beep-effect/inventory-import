@@ -19,7 +19,7 @@ and the decisions behind them in `DECISIONS.md`.
 | Choose the file | `FileUpload` (Dice UI): a labelled file input, drag and drop on its box, Enter opens the picker; a file dropped anywhere else on the page goes to the same input (`fileOverPage` in the upload atoms); `startUpload` starts the worker read and sends the rows in chunks, with progress and Cancel | `packages/foundation/ui-system/ui/src/components/file-upload.tsx`, `packages/catalog/web/src/Upload/Upload.atoms.ts`, `packages/catalog/web/src/Upload/UploadStep.screen.tsx` |
 | Which sheet of a workbook | `SheetChooser`: "Sheet 3 of 6: Records", why, and a select; nothing when one sheet has data | `packages/catalog/web/src/Upload/SheetChooser.component.tsx` |
 | A refresh loses nothing | `useSavedProgress(scope, catalogRuntime())`: the chosen file until the server has it, and the review's undo history beside the decisions the server keeps, for one person in one organization; cleared on Confirm | `packages/review/src/SavedProgress/SavedProgress.hook.ts` |
-| A table of rows to decide on | `ReviewRegion`: one card with one toolbar (search, views, Undo and Redo, column, filter, row height, download and activity icons, the counted Import button), a work list of the problem kinds beside the table, columns sized to their values (`fit`) or sharing the rest (`fill`), cut text in a hover card, one decision per group, one decision at a time on a phone. Read [the review region](review-table.md) | `packages/review/src/` |
+| A table of rows to decide on | `ReviewRegion`: one card with one toolbar (search, views, Undo and Redo, column, filter, row height, download and activity icons, the counted Import button), a work list of the problem kinds beside the table, columns sized to their values (`Fit`) or sharing the rest (`Fill`), cut text in a hover card, one decision per group, one decision at a time on a phone. Read [the review region](review-table.md) | `packages/review/src/` |
 | A list the server pages (records, anything a second import adds to) | `DataTable` + `useDataTable` with `urlState`, the toolbar's one search box (`TableSearch`), sort and filter menus, the table assistant | `packages/foundation/ui-system/ui/src/components/data-table/`, `packages/catalog/web/src/Items/ItemsPage.screen.tsx` |
 | A list the page already holds (people, a result's rows) | `RecordsTable`: the same data table in client mode, cards on a phone | `packages/foundation/ui-system/ui/src/components/data-table/data-table-records.tsx` |
 | A spreadsheet to edit in bulk | `DataGrid` + `useDataGrid` from the tablecn registry (TanStack Table 9, virtualised) | `packages/foundation/ui-system/ui/src/components/data-grid/` |
@@ -89,15 +89,15 @@ message points to the download. Viewers see “Download items_messy.csv” and �
 toast("Accepted 6 changes", { action: { label: "Undo", onClick: undo } })
 ```
 
-`source="rule" | "model" | "person"` adds a small label after the new value (its mark, with `state`) when proposals from different sources mix
+`source="Rule" | "Model" | "Person"` adds a small label after the new value (its mark, with `state`) when proposals from different sources mix
 on one screen; leave it out when the bar already says who prepared them.
 
 ## Run log and walkthrough
 
 ```tsx
 <AgentRun title="What the review did" producer={aiAvailable ? "AI (model name)" : "Rules (no AI key)"} steps={[
-  { id: "read", label: "Read 13 rows from items_messy.csv", status: "done", input: "items_messy.csv", output: "8 columns" },
-  { id: "flag", label: "Flagging rows that need a decision", status: "running" }]} />
+  { id: "read", label: "Read 13 rows from items_messy.csv", status: "Done", input: "items_messy.csv", output: "8 columns" },
+  { id: "flag", label: "Flagging rows that need a decision", status: "Running" }]} />
 
 <Button variant="outline" onClick={() => setTourOpen(true)}>Show me around</Button>
 <Tour open={tourOpen} onOpenChange={setTourOpen} stepFooter={
@@ -286,7 +286,7 @@ return (
 
 `e.preventDefault()` keeps the selection (and the bar) open while the action's answer shows. Put that answer in a
 `role="status"` line above the grid that names the lines it is about. A suggested change is data, not an edit:
-render it with `<ProposedValue from="21.50 m" to="22.00 m" source="rule" state="proposed" />` in the column's `cell`,
+render it with `<ProposedValue from="21.50 m" to="22.00 m" source="Rule" state="Proposed" />` in the column's `cell`,
 offer Accept all, Step through and Dismiss in the title row, and confirm with
 `toast("Accepted 12 changes", { action: { label: "Undo", onClick: restore } })`. Without a key, the same proposals
 come from rules and say `rule`; the model's say `AI`.
