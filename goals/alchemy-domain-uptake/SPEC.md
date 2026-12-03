@@ -25,12 +25,18 @@ found 221 places. They are in [INVENTORY](INVENTORY.md), one item each, ordered 
 
 Every item in the inventory is either **built**, with its **Fails without it** check passing in `bun run check` or
 `check:full`, or **closed**, with the reason it did not hold up when tried or the decision of his that ruled it out.
-When the last one is settled, every block of the library but Foldkit is in use here or listed under "Blocks with no
+When the last one is settled, every block of the library but Foldkit and `EffectUI` is in use here or listed under "Blocks with no
 use here" with a reason that still holds.
 
 ## Non-goals
 
 - **Foldkit.** His answer of 2026-11-26. The admin page that watches the allowance is a React screen on atoms.
+- **`EffectUI`.** His answer of 2026-12-03
+  ([decision](../../explorations/alchemy-domain/decisions/2026-12-03-effect-ui-is-not-used.md)). The screens stay React on
+  atoms.
+- **Sealing a group's rows.** His answer of 2026-12-03
+  ([decision](../../explorations/alchemy-domain/decisions/2026-12-03-a-group-s-rows-are-not-sealed.md)). Sealed, Vault,
+  KeyStore and KeyWrap have no use here.
 - **A second design.** [The brief](../../explorations/alchemy-domain/BRIEF.md) is the design of what is built
   (which blocks, their rules, the order of moves) and its order of moves is this goal's order. An item that
   disagrees with it on any of those is a question for him, never a quiet change to it. Where a file lives is not the
@@ -72,7 +78,7 @@ use here" with a reason that still holds.
 - [ ] `bun run --cwd packages/catalog/model verify` passes, with the lock committed.
 - [ ] The messy sample imported through Confirm on a fresh database stores 155 items, and the Result step, the Items
       table and the stored rows agree, seen on screen after moves 3, 4 and 5.
-- [ ] Every block the library exports at the pinned commit, Foldkit apart, is imported somewhere in `packages/` or
+- [ ] Every block the library exports at the pinned commit, Foldkit and `EffectUI` apart, is imported somewhere in `packages/` or
       `apps/`, or listed under "Blocks with no use here" with a reason that still holds.
 - [ ] `bun run docs:check` passes.
 
