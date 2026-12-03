@@ -5,7 +5,6 @@ description: What the identity package looks like when it is designed for one co
 status: graduated
 stage: graduated
 next: graduated to goals/identity; step 1 (the package, under the provisional name) can start, and this folder keeps taking the decisions the goal asks for
-goals: [identity]
 ---
 
 # Identity
@@ -63,3 +62,7 @@ The designs are tried in the scratchpad experiment `scratchpad/experiments/ident
 - 2026-12-03: Benjamin said [the brief matches](decisions/2026-12-03-the-identity-brief-matches.md). Graduated to the goal
   [identity](../../goals/identity/SPEC.md). Its sweeps
   [merge through the gate](decisions/2026-12-03-sweeps-merge-through-the-gate.md); steps 1, 2 and 30 wait for him.
+
+## Goals
+
+List this packet’s goals and their status with `bun run beep docs links explorations/identity`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/identity[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.

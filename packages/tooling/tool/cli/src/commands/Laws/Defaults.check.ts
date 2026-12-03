@@ -131,7 +131,7 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "TanStack virtual items may be empty while counts catch up, and getScrollElement explicitly requires a nullable DOM element (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/catalog/web/src/internal/dataTable.adapter.ts",
+    file: "packages/catalog/web/src/Items/DataTable.rules.ts",
     kinds: ["Fallback"],
     why: "The vendored table hook requires numeric pageCount zero until the server supplies its first answer (Benjamin, 2026-11-26)"
   },
@@ -222,7 +222,7 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "the text a file cell gives the review: its trim is a proposal the person sees as before and after (Benjamin, 2026-11-23)"
   },
   {
-    file: "packages/catalog/web/src/internal/itemText.ts",
+    file: "packages/catalog/web/src/Items/ItemText.rules.ts",
     kinds: ["Normalise"],
     why: "how a reviewed cell's number, vendors and tags are shown: the trim is for display of the file's own text (Benjamin, 2026-11-26)"
   },

@@ -9,7 +9,7 @@ description: How an exploration packet is laid out, its stages, and the rule for
 An exploration is a question being shaped before anyone builds. Each lives in `explorations/<slug>/`:
 
 - `README.md`: frontmatter `type: Exploration`, `title`, `description`, `status` (`active`, `parked`, `graduated` or
-  `dropped`), `stage` (`capture`, `research`, `shape` or `graduated`), `next` and `goals: []`. The body names the next
+  `dropped`), `stage` (`capture`, `research`, `shape` or `graduated`) and `next`. The body names the next
   open question and keeps a Trail of dated one-liners.
 - `CAPTURE.md` (optional): append-only, Benjamin's words verbatim.
 - `research/NN-<topic>.md`: numbered reports.
@@ -124,14 +124,11 @@ An exploration graduates when all four hold:
 3. The Map names the goal, its first vertical slice, and cites existing code or NET-NEW for every part.
 4. Benjamin says the brief matches, and that sentence is logged as a decision.
 
-Then `goals/<slug>/SPEC.md` is seeded from the brief, the exploration is set to `graduated` with `goals: [<slug>]`,
+Then `goals/<slug>/SPEC.md` is seeded from the brief, the exploration is set to `graduated`,
 and the goal links to the research and decisions rather than copying them.
 
 A goal Benjamin asks for by name, or that a logged decision opens, is valid without a brief when its SPEC cites that
-request or decision; it names the exploration whose decisions it logs in `from:`. A goal’s `from:` holds the packet identifier, such as `explorations/ideal-architecture`. A goal that continues another also gives its predecessor in `carriedFrom:`. References and notes name their subject in `about:`; plans, histories, research reports and captures take their packet from the folder. The graph resolves a bare slug in the packet’s `goals:` list as `goals/<slug>`. A packet's `goals:` lists every
-goal whose `from:` names it, and its README says which came from a brief (ideal-architecture DECISIONS.md, "goals
-without a brief", 2026-11-29). A brief Benjamin signed stands as signed: a later correction is a dated status line
-at its top ("the briefs signed as written").
+request or decision; it names the exploration whose decisions it logs in `from:`. A goal’s `from:` holds the packet identifier, such as `explorations/ideal-architecture`. A goal that continues another also gives its predecessor in `carriedFrom:`. References and notes name their subject in `about:`; plans, histories, research reports and captures take their packet from the folder. The goal SPEC links to the brief, request or decision that opened it. List the packet’s goals and their current status with `bun run beep docs links explorations/<slug>`. Each goal writes its own forward link. The packet README gives the command and a search of the goal specifications.
 
 `bun run beep docs check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
 that is a YAML mapping and names its `type`, links that lead somewhere, and an `index.md` or `log.md` held to the

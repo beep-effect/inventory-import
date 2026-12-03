@@ -1,6 +1,6 @@
 /**
  * The Items page's read: the question the address asks the server, and the page of items it answers, one atom that the
- * page draws and that an item's edit (`ItemEditor.screen.tsx`) shows its save through before the server answers. The
+ * page draws and that an item's edit (`ItemEditor`) shows its save through before the server answers. The
  * table assistant's one request is the assistant's own (`askAssistant`).
  *
  * @packageDocumentation
@@ -22,45 +22,11 @@ import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value
 import { shown } from "@inventory/client/Optimistic.atoms"
 import { location } from "@inventory/ui/Route.atoms"
 import { navigate } from "@inventory/ui/Route.browser"
-import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
 
-import { catalogKeys } from "./Catalog.data.ts"
-import { catalogApi } from "./Catalog.runtime.ts"
-import { filterTooLongSentence, searchTooLongSentence } from "./Items/ItemsAsked.rules.ts"
-
-/**
- * What the Items table can be sorted and filtered by, and how its state reads in the address
- * (`?page=2&sort=...&category=...`). The ids are the server's (`packages/catalog/contract/src/Item/ItemQuery.payload.ts`): a column listed here with a
- * `variant` can be filtered, and one with `enableSorting: false` gets no sort menu.
- */
-const tableOptions = {
-  columns: {
-    name: { variant: "text" },
-    sku: { variant: "text" },
-    category: { variant: "select" },
-    uom: { variant: "select" },
-    unitCost: { variant: "number" },
-    quantityOnHand: { variant: "number" },
-    reorderPoint: {},
-    isActive: { variant: "select", enableSorting: false },
-    lotTracked: { variant: "select", enableSorting: false },
-    tags: { enableSorting: false },
-    firstReceivedOn: {},
-    discontinuedOn: { enableSorting: false },
-    dimensions: { enableSorting: false },
-    vendors: { enableSorting: false },
-    createdAt: {},
-    edit: { enableSorting: false }
-  },
-  defaultPageSize: 20,
-  pageSizeOptions: itemPageSizes,
-  // The one search box: its words are in the address as `search`, like the filters.
-  enableGlobalFilter: true
-} as const
-// The order the server gives when it is asked for none, said out loud so the SKU heading shows it.
-export const itemsTable = createDataTableConfig({ ...tableOptions, defaultSorting: [{ id: "sku", desc: false }] })
-// While searching, no order chosen means best matches first: no heading claims an order the rows do not have.
-const searchedTable = createDataTableConfig({ ...tableOptions, defaultSorting: [] })
+import { catalogKeys } from "../Catalog.data.ts"
+import { catalogApi } from "../Catalog.runtime.ts"
+import { filterTooLongSentence, searchTooLongSentence } from "./ItemsAsked.rules.ts"
+import { itemsTable, searchedTable } from "./ItemsTable.data.ts"
 
 /**
  * The question the address asks the server: the page, its size, the order, the filters and the search, read the way

@@ -212,14 +212,6 @@ export const linkFields = [
     property: O.some("prov:wasDerivedFrom")
   },
   {
-    name: "goals",
-    schema: WordList,
-    kind: "Goals",
-    targets: ["Goal"],
-    inverse: "OpenedFrom",
-    property: O.none<string>()
-  },
-  {
     name: "supersedes",
     schema: TextOrList,
     kind: "Supersedes",
@@ -530,11 +522,6 @@ export class ExplorationFrontmatter extends S.Opaque<ExplorationFrontmatter, { r
       S.annotateKey({ description: "How far its question is shaped: capture, research, shape or graduated" })
     ),
     next: DocumentText.pipe(S.annotateKey({ description: "What comes next, in a sentence" })),
-    goals: WordList.pipe(
-      S.annotateKey({ description: "The goals it graduated to, until they are printed from the goals" }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
     ...termReferenceFields
   }).pipe(
     closedFields,
@@ -551,7 +538,6 @@ export declare namespace ExplorationFrontmatter {
     readonly status: ExplorationStatus.Encoded
     readonly stage: ExplorationStage.Encoded
     readonly next: string
-    readonly goals?: ReadonlyArray<string>
     readonly terms?: ReadonlyArray<string>
   }
 }

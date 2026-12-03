@@ -248,7 +248,6 @@ describe("docs check, whole", () => {
         "field links  from: 1 value, 1 resolved",
         "field links  about: 0 values, 0 resolved",
         "field links  carriedFrom: 0 values, 0 resolved",
-        "field links  goals: 0 values, 0 resolved",
         "field links  supersedes: 0 values, 0 resolved",
         "field links  superseded_by: 0 values, 0 resolved",
         "field links  confirms: 0 values, 0 resolved",
@@ -260,6 +259,30 @@ describe("docs check, whole", () => {
         "docs:check OK  12 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 1 Glossary, 0 Term"
       ]
       expect(A.takeRight(out, report.length)).toEqual(report)
+    })
+  )
+
+  it.effect(
+    "lists packet goals with current status and refuses hand-written inverse fields and tables",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const listed = yield* runCommand(["links", "explorations/e"])({})
+      expect(listed.passed).toBe(true)
+      expect(listed.out).toEqual(["goals/g/SPEC.md  active"])
+      const incomplete = yield* runCommand(["links", "explorations/e"])({ "docs/broken.md": "---\ntype: [\n---\n" })
+      expect(incomplete.passed).toBe(false)
+      expect(A.join(incomplete.err, "\n")).toContain("docs/broken.md:")
+      const missing = yield* runCommand(["links", "explorations/missing"])({})
+      expect(missing.passed).toBe(false)
+      const field = yield* run({
+        "explorations/e/README.md": Str.replace("next: Ask it.", "next: Ask it.\ngoals: [g]")
+      })
+      expect(field.passed).toBe(false)
+      expect(A.join(field.err, "\n")).toContain("the key `goals`")
+      const table = yield* run({
+        "explorations/e/README.md": (page) => page + "\n## Goals\n\nGoal | Status\n--- | ---\ng | active\n"
+      })
+      expect(table.passed).toBe(false)
+      expect(A.join(table.err, "\n")).toContain("hand-written goals table")
     })
   )
 
@@ -459,7 +482,6 @@ describe("docs check, whole", () => {
     "reports each written list entry through both document commands",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
       const fixture = {
-        "explorations/e/README.md": Str.replace("next: Ask it.", "next: Ask it.\ngoals:\n  - g\n  - nowhere\n  - 42"),
         "decisions/2026-12-03-a.md": Str.replace(
           "state: answered",
           "state: answered\nsupersedes:\n  - decisions/2026-12-03-b#one clause\n  - decisions/gone\nsuperseded_by:\n  - decisions/absent\nconfirms:\n  - 'decisions/2026-12-03-b'\n  - 'decisions/absent'\n  - 'decisions/2026-12-03-b#one'"
@@ -472,7 +494,6 @@ describe("docs check, whole", () => {
         const { passed, out, err } = yield* runCommand(command)(fixture)
         expect(passed).toBe(command === "graph")
         for (const count of [
-          "goals: 3 values, 1 resolved",
           "supersedes: 3 values, 1 resolved",
           "superseded_by: 1 value, 0 resolved",
           "confirms: 3 values, 1 resolved"
@@ -483,8 +504,6 @@ describe("docs check, whole", () => {
         )
         const findings = command === "graph" ? out : err
         for (const finding of [
-          "explorations/e/README.md:10  goals: nowhere — no such goal at goals/nowhere/SPEC.md; takes Goal",
-          "explorations/e/README.md:11  goals: 42 — expected a text identifier; takes Goal",
           "decisions/2026-12-03-a.md:8  supersedes: decisions/gone — no such decision at decisions/gone.md; takes Decision",
           "decisions/2026-12-03-a.md:10  superseded_by: decisions/absent — no such decision at decisions/absent.md; takes Decision",
           ...(command === "graph"

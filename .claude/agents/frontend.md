@@ -44,8 +44,8 @@ The app's own parts are in `src/web/components/app`: `AppShell` and `AppSidebar`
 only pages that exist) and `ThemeToggle`. The shared screen pieces are in `packages/foundation/ui-system/ui/src`, each its own export of
 `@inventory/ui`: `PageHeader` (a page's title row), `StatusPill` (status as words and colour), `TableSearch` and
 `Code`. `TableAssistant` is the catalog's (`packages/catalog/web/src/Assistant/TableAssistant.component.tsx`). The pages to copy
-from: in `packages/catalog/web/src`, `ItemsPage.screen.tsx` (a list the server pages, with search and the assistant),
-`ItemEditor.screen.tsx` (an optimistic edit) and the import's four steps (`Upload/UploadStep.screen.tsx`,
+from: in `packages/catalog/web/src`, `Items/ItemsPage.screen.tsx` (a list the server pages, with search and the assistant),
+`Items/ItemEditor.component.tsx` (an optimistic edit) and the import's four steps (`Upload/UploadStep.screen.tsx`,
 `Match/MatchStep.screen.tsx`, `Review/ReviewStep.screen.tsx`, `Result/ResultStep.screen.tsx`, put together by `Import/ImportPage.screen.tsx`);
 in `packages/access/web/src`, `People/PeoplePage.screen.tsx` (its table's cells in `People/PeopleTable.component.tsx`, its columns in `People/PeopleTable.atoms.ts`); in `src/web/pages`, `ActivityPage.screen.tsx`.
 `@inventory/review` (`packages/review`) holds the review grid and the one-decision-at-a-time queue for a phone: use it before
@@ -124,7 +124,7 @@ Server data comes through the typed client as atoms (`docs/building.md`, "Adding
 step 5). A read is an atom, made once in the module's `.atoms.ts`: `catalogApi.query((api) => api.group.endpoint(...), {
 reactivityKeys })` (`packages/catalog/web/src/Catalog.runtime.ts`, from `makeApiAtoms` in `@inventory/client/Api.runtime`),
 read with `useAtomValue`; what a write changed is said with `invalidate(keys)`. A write of a value the person chose is
-optimistic through `optimisticWrite` (`@inventory/client/Optimistic.atoms`; copy `ItemEditor.screen.tsx`); a write
+optimistic through `optimisticWrite` (`@inventory/client/Optimistic.atoms`; copy `Items/ItemEditor.component.tsx`); a write
 whose outcome only the server knows (a confirm, a take-back) is `catalogApi.ask` and shows its progress. A screen's
 own state is an atom too (`docs/ui.md`, "State is atoms"): no `useState`, `useMemo` or `useEffect`. Never `fetch` by
 hand. Show the typed error the endpoint returns, in words.

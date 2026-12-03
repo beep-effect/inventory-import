@@ -122,14 +122,13 @@ const edgesOf = (input: {
         written,
         target: missing("expected a list of whole decision identifiers")
       })
-    const value = field.name === "goals" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(written) ? `goals/${written}` : written
     const kept = A.some(
       legacyValues,
       (one) => one.file === document.path && one.key === field.name && one.value === written && raw === written
     )
     const target = kept
       ? FieldTarget.cases.Legacy.make({ reason: "frozen prose predates decision identifiers" })
-      : resolveIdentifier({ value, byPath, targets })
+      : resolveIdentifier({ value: written, byPath, targets })
     return Edge.cases.Field.make({ from: document.path, line, field: field.name, written, target })
   })
 }

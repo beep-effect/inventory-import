@@ -20,84 +20,29 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { toast } from "sonner"
 
 import { query } from "@beep/browser/Dom.browser"
+import { perKey } from "@beep/browser/PerKey.runtime"
 
-import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { fitsPastThePage, invalidate, outlivesThePage } from "@inventory/client/Api.runtime"
 import { keptOfMember, memberKey } from "@inventory/client/Member.atoms"
 import { optimisticWrite } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
-import { Problems, noProblems } from "@inventory/form/values/Problems.value"
+import { noProblems } from "@inventory/form/values/Problems.value"
 import { sameMemberKey } from "@inventory/kernel/Member"
 import { navigate } from "@inventory/ui/Route.browser"
 
-import { catalogKeys } from "./Catalog.data.ts"
-import type { CatalogClient } from "./Catalog.runtime.ts"
-import { catalogApi } from "./Catalog.runtime.ts"
+import { catalogKeys } from "../Catalog.data.ts"
+import type { CatalogClient } from "../Catalog.runtime.ts"
+import { catalogApi } from "../Catalog.runtime.ts"
 import type { ItemSaveFailure, ItemSaving } from "./ItemEdit.form.ts"
-import { ItemBoxes, boxesOf, encodeBoxesOf, itemEditForm, keepChangedBoxes } from "./ItemEdit.form.ts"
+import type { ItemBoxes } from "./ItemEdit.form.ts"
+import { boxesOf, encodeBoxesOf, itemEditForm, keepChangedBoxes } from "./ItemEdit.form.ts"
+import { changedMeanwhile, newerOf, putItem, withEdit } from "./ItemEditor.rules.ts"
 import { itemsPage } from "./Items.atoms.ts"
-
-/** An editor is closed, or open on its base, typed boxes, and opening problems. */
-export const EditorState = S.TaggedUnion({
-  Closed: {},
-  Open: {
-    base: S.Opaque<StoredItem>()(StoredItem.annotateKey({ description: "The item and revision this form edits" })),
-    opened: S.toEncoded(ItemBoxes).annotateKey({ description: "The stored values shown before the person typed" }),
-    initial: S.toEncoded(ItemBoxes).annotateKey({ description: "All fields as entered" }),
-    problems: S.Opaque<Problems>()(Problems.annotateKey({ description: "The refusal that the editor opens with" })),
-    notice: S.Option(S.String).annotateKey({ description: "Why another person changed the item before this save" })
-  }
-}).annotate({ description: "An item editor is closed, or open with its required item and typed form" })
-export type EditorState = typeof EditorState.Type
-export declare namespace EditorState {
-  export type Closed = Extract<EditorState, { readonly _tag: "Closed" }>
-  export namespace Closed {
-    export interface Encoded {
-      readonly _tag: "Closed"
-    }
-  }
-  export type Open = Extract<EditorState, { readonly _tag: "Open" }>
-  export namespace Open {
-    export interface Encoded {
-      readonly _tag: "Open"
-      readonly base: StoredItem.Encoded
-      readonly opened: ItemBoxes.Encoded
-      readonly initial: ItemBoxes.Encoded
-      readonly problems: Problems.Encoded
-      readonly notice: O.Option<string>
-    }
-  }
-  export type Encoded = Closed.Encoded | Open.Encoded
-}
-
-export type OpenEditor = EditorState.Open
-
-/** The item with an edit's values in it: what the table shows the moment the person saves. */
-const withEdit: {
-  (edit: ItemEdit): (item: StoredItem) => StoredItem
-  (item: StoredItem, edit: ItemEdit): StoredItem
-} = dual(2, (item: StoredItem, edit: ItemEdit): StoredItem => {
-  const { revision: _revision, ...values } = edit
-  return StoredItem.make({ ...item, ...values }, { disableChecks: true })
-})
-
-/** Every fetched page of items, with `item` in place of the row that has its id. */
-const putItem: {
-  (item: StoredItem): (page: ItemPage) => ItemPage
-  (page: ItemPage, item: StoredItem): ItemPage
-} = dual(2, (page: ItemPage, item: StoredItem): ItemPage => ({
-  ...page,
-  data: A.map(page.data, (row) => (row.id === item.id ? item : row))
-}))
-
-const isItemChanged = S.is(ItemChanged)
-
-/** `ItemChanged`: someone saved this item between the person opening it and saving it. */
-const changedMeanwhile = (error: unknown): O.Option<StoredItem> =>
-  O.map(O.liftPredicate(isItemChanged)(error), (changed) => changed.item)
+import { EditorState } from "./values/EditorState.value.ts"
+import { ItemSave } from "./values/ItemSave.value.ts"
 
 /** An editor with nothing in it. */
 export const closedEditor = EditorState.cases.Closed.make({})
@@ -108,7 +53,7 @@ export const closedEditor = EditorState.cases.Closed.make({})
  * on a save that failed must find its editor whether or not the row is drawn; held with the row, it was gone. What an
  * editor opens on is one member's: another member, or another organization, has none open.
  */
-const openEditors = keptOfMember(() => HashMap.empty<string, OpenEditor>())
+const openEditors = keptOfMember(() => HashMap.empty<string, EditorState.Open>())
 
 /**
  * What the server answered to the last save of each item: the item as stored, at its new revision. Kept while the same
@@ -120,19 +65,11 @@ const openEditors = keptOfMember(() => HashMap.empty<string, OpenEditor>())
  */
 const savedItems = keptOfMember(() => HashMap.empty<string, StoredItem>())
 
-/** The newer of the item an editor was opened on and the server's answer to its last save: the base of the next. */
-const newerOf: {
-  (saved: O.Option<StoredItem>): (base: StoredItem) => StoredItem
-  (base: StoredItem, saved: O.Option<StoredItem>): StoredItem
-} = dual(2, (base: StoredItem, saved: O.Option<StoredItem>): StoredItem =>
-  O.match(saved, { onNone: () => base, onSome: (answer) => (answer.revision > base.revision ? answer : base) })
-)
-
 /**
  * One item's editor: closed with nothing in it until it is opened, and again once it is closed. Its base is never
  * older than the last save's answer, whether that answer came before the editor opened or while it was open.
  */
-export const itemEditor = Atom.family((id: string) =>
+export const itemEditorOf = perKey((id: string) =>
   Atom.writable(
     (get) => {
       const saved = HashMap.get(get(savedItems), id)
@@ -155,14 +92,20 @@ export const itemEditor = Atom.family((id: string) =>
  * Opens one item's editor on the item as it stands: its boxes as the form's codec writes them, nothing marked and no
  * notice. Pressed from the row's Edit.
  */
-export const openEditor = Atom.family((id: string) =>
+export const openEditorOf = perKey((id: string) =>
   Atom.fn<StoredItem>()(
     Effect.fnUntraced(function* (item: StoredItem): Effect.fn.Return<void, S.SchemaError, AtomRegistry.AtomRegistry> {
       const registry = yield* AtomRegistry.AtomRegistry
       const initial = yield* boxesOf(item)
       registry.set(
-        itemEditor(id),
-        EditorState.cases.Open.make({ base: item, opened: initial, initial, problems: noProblems, notice: O.none() })
+        itemEditorOf(id),
+        EditorState.cases.Open.make({
+          base: item,
+          opened: initial,
+          initial,
+          problems: noProblems,
+          notice: O.none()
+        })
       )
     })
   )
@@ -176,26 +119,7 @@ export const openEditor = Atom.family((id: string) =>
 const savesOut = Atom.make(HashMap.empty<string, number>()).pipe(Atom.keepAlive)
 
 /** True while a save of this item is on its way, wherever it was pressed from. */
-export const saveOut = Atom.family((id: string) => Atom.map(savesOut, HashMap.has(id)))
-
-/** One save of an item: the base revision, the edit, and the encoded boxes before and after typing. */
-export class ItemSave extends S.Opaque<ItemSave, { readonly brand: unique symbol }>()(
-  S.Struct({
-    base: StoredItem,
-    edit: ItemEdit,
-    opened: S.toEncoded(ItemBoxes),
-    typed: S.toEncoded(ItemBoxes)
-  }).annotate({ identifier: "ItemSave", description: "The item edit, its base item and both encoded form snapshots" })
-) {}
-
-export declare namespace ItemSave {
-  export interface Encoded {
-    readonly base: StoredItem.Encoded
-    readonly edit: ItemEdit.Encoded
-    readonly opened: ItemBoxes.Encoded
-    readonly typed: ItemBoxes.Encoded
-  }
-}
+export const saveOutOf = perKey((id: string) => Atom.map(savesOut, HashMap.has(id)))
 
 /** Where the Items table is, and how its address names a search. */
 const itemsAddress = "/items"
@@ -211,7 +135,7 @@ const itemChangedNotice =
  */
 const editAgain = (input: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly editor: OpenEditor
+  readonly editor: EditorState.Open
 }): (() => void) => {
   const { editor, registry } = input
   const { base } = editor
@@ -223,7 +147,7 @@ const editAgain = (input: {
       })
       return
     }
-    registry.set(itemEditor(base.id), editor)
+    registry.set(itemEditorOf(base.id), editor)
     const drawn = O.isSome(query({ selector: `[data-edit-item="${CSS.escape(base.id)}"]`, root: document }))
     if (!drawn) navigate(`${itemsAddress}?search=${encodeURIComponent(base.sku)}`, { replace: false })
   }
@@ -261,7 +185,7 @@ const sendEdit = (id: StoredItem["id"]) =>
  * (whether it can still be taken back), the filters' values and the audit trail are asked again. Someone else's save
  * in between supplies the revision and values for every box the person left alone.
  */
-export const editItem = Atom.family((id: StoredItem["id"]) =>
+export const editItemOf = perKey((id: StoredItem["id"]) =>
   optimisticWrite({
     send: sendEdit(id),
     changes: [
@@ -325,14 +249,14 @@ export const editItem = Atom.family((id: StoredItem["id"]) =>
 )
 
 /** Saves from the editor's current base, including any revision the server answered while it was open. */
-export const saveEditor = Atom.family((id: StoredItem["id"]) =>
+export const saveEditorOf = perKey((id: StoredItem["id"]) =>
   Atom.fnSync<ItemSaving>()((save, ctx) => {
-    const editor = ctx.registry.get(itemEditor(id))
+    const editor = ctx.registry.get(itemEditorOf(id))
     if (EditorState.guards.Open(editor)) {
       const { base, opened } = editor
-      ctx.set(itemEditor(id), closedEditor)
+      ctx.set(itemEditorOf(id), closedEditor)
       ctx.set(
-        editItem(id),
+        editItemOf(id),
         ItemSave.make({
           base,
           edit: ItemEdit.make({ ...save.edited, revision: base.revision }),
@@ -345,9 +269,9 @@ export const saveEditor = Atom.family((id: StoredItem["id"]) =>
 )
 
 /** Keeps the whole typed draft when an open editor's row leaves and comes back. */
-export const keepDraft = Atom.family((id: StoredItem["id"]) =>
+export const keepDraftOf = perKey((id: StoredItem["id"]) =>
   Atom.fnSync<ItemBoxes.Encoded>()((initial, ctx) => {
-    const editor = ctx.registry.get(itemEditor(id))
-    if (EditorState.guards.Open(editor)) ctx.set(itemEditor(id), { ...editor, initial })
+    const editor = ctx.registry.get(itemEditorOf(id))
+    if (EditorState.guards.Open(editor)) ctx.set(itemEditorOf(id), { ...editor, initial })
   })
 )

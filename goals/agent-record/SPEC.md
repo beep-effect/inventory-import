@@ -146,3 +146,5 @@ All in [the packet's decisions](../../explorations/agent-metrics/decisions/), on
   all the time; export is a later goal.
 
 A step that meets a new question writes it there.
+
+Opened from [the packet brief](../../explorations/agent-metrics/BRIEF.md). The model, Claude Code capture, redaction, the ingest Worker, rebuilt tables, receipts and the watcher. Waits on: Benjamin's word to start.

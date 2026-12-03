@@ -5,7 +5,6 @@ description: Which standard the repository's documents follow (Open Knowledge Fo
 status: graduated
 stage: graduated
 next: The three goals are being built in order, a pull request a step; the questions each step deferred are asked as it is reached and filed in decisions/.
-goals: [documents-graph, decisions-frozen, terms]
 ---
 
 # Knowledge format
@@ -46,13 +45,9 @@ count and how it was made. The list is that day's snapshot: since step 3 of
 ## Goals
 
 Graduated on 2026-12-03 from [the brief](BRIEF.md), which Benjamin signed that day
-([decision](decisions/2026-12-03-the-knowledge-format-brief-matches.md)). All three came from the brief.
+([decision](decisions/2026-12-03-the-knowledge-format-brief-matches.md)).
 
-| Goal | What it is | Waits on |
-| --- | --- | --- |
-| [documents-graph](../../goals/documents-graph/SPEC.md) | The four folders read as one checked graph: a schema per type, typed links, identifiers, questions | nothing |
-| [decisions-frozen](../../goals/decisions-frozen/SPEC.md) | A decision cannot change once answered; supersession and confirmation are new files | `documents-graph` 1 |
-| [terms](../../goals/terms/SPEC.md) | One file a term, the glossary page generated | `documents-graph` 5 |
+List this packet’s goals and their status with `bun run beep docs links explorations/knowledge-format`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/knowledge-format[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.
 
 The defects the research found on `main` are fixed apart from this packet, in pull request 799.
 

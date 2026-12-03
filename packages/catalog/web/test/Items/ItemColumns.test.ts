@@ -21,12 +21,13 @@ import { vi } from "vitest"
 
 import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { itemColumns, itemFacets, itemsTableConfig, quickFilterOptions } from "@inventory/catalog-web/ItemsPage"
+import { itemColumnsOf, itemFacets, quickFilterOptions } from "@inventory/catalog-web/Items/ItemColumns.atoms"
+import { itemsTable } from "@inventory/catalog-web/Items/ItemsTable.data"
 import { settle } from "@inventory/client/TestWorld"
 import { applyColumnConfig } from "@inventory/ui/components/data-table/data-table-config"
 import type { UseDataTableProps } from "@inventory/ui/hooks/use-data-table"
 
-import { emptyFacets, registryOnTestClock, registryStart } from "./support/catalog.ts"
+import { emptyFacets, registryOnTestClock, registryStart } from "../support/catalog.ts"
 
 // The page's module asks how wide the window is when it is first read, and its toasts want a document: a desk-wide
 // page with no sidebar cookie, and toasts that say nothing.
@@ -70,13 +71,13 @@ describe("the Items table's columns", () => {
         endpoints: { items: { facets: () => Effect.sync(() => answer) } }
       })
       registry.mount(itemFacets)
-      registry.mount(itemColumns(true))
+      registry.mount(itemColumnsOf(true))
       registry.mount(quickFilterOptions)
       yield* settle
       // What the table holds: the page's columns as `useDataTable` takes them.
       const taken = () => {
-        const columns: UseDataTableProps<StoredItem>["columns"] = registry.get(itemColumns(true))
-        return A.map(columns, (column) => applyColumnConfig(column, itemsTableConfig.columns))
+        const columns: UseDataTableProps<StoredItem>["columns"] = registry.get(itemColumnsOf(true))
+        return A.map(columns, (column) => applyColumnConfig(column, itemsTable.columns))
       }
       const before = taken()
       const column = (id: string) => (columns: typeof before) => {
@@ -98,10 +99,10 @@ describe("the Items table's columns", () => {
       expect(column("unitCost")(before).meta).toMatchObject({ min: 1, max: 10 })
 
       // Asked again with the same answer: the very same columns.
-      const held = registry.get(itemColumns(true))
+      const held = registry.get(itemColumnsOf(true))
       registry.refresh(itemFacets)
       yield* settle
-      expect(registry.get(itemColumns(true))).toBe(held)
+      expect(registry.get(itemColumnsOf(true))).toBe(held)
 
       // A save moved an item to a new category and raised the highest cost: the filters are asked again.
       answer = facets(
@@ -140,9 +141,9 @@ describe("the Items table's columns", () => {
         endpoints: { items: { facets: () => Effect.succeed(facets([], [0, 0])) } }
       })
       registry.mount(itemFacets)
-      registry.mount(itemColumns(false))
+      registry.mount(itemColumnsOf(false))
       yield* settle
-      expect(A.some(registry.get(itemColumns(false)), (column) => column.id === "edit")).toBe(false)
+      expect(A.some(registry.get(itemColumnsOf(false)), (column) => column.id === "edit")).toBe(false)
     })
   )
 })

@@ -542,7 +542,7 @@ describe("the corpus reader, the graph", () => {
     ).toEqual([false, false, true, false, false])
     const edge = Edge.cases.Field.make({
       from: "docs/a.md",
-      field: "goals",
+      field: "from",
       written: "g",
       line: 2,
       target: FieldTarget.cases.Missing.make({ reason: "gone" })
@@ -601,13 +601,12 @@ describe("the corpus reader, the graph", () => {
       read({ path, text: `---\ntype: ${type}\n${fields}\n---\n` })
     )
     const edges = A.filter(graphOf({ documents, unread: [] }).edges, Edge.guards.Field)
-    expect(edges).toHaveLength(4)
+    expect(edges).toHaveLength(3)
     expect(A.map(edges, ({ field, written, target }) => [field, written, target])).toEqual(
       expect.arrayContaining(
         A.map(
           [
             ["from", "explorations/e", "explorations/e/README.md", O.none<string>()],
-            ["goals", "g", "goals/g/SPEC.md", O.none<string>()],
             ["supersedes", "decisions/b#one clause", "decisions/b.md", O.some("one clause")],
             ["superseded_by", "decisions/a", "decisions/a.md", O.none<string>()]
           ] as const,
@@ -628,7 +627,6 @@ describe("the corpus reader, the graph", () => {
       ["from", "OpenedFrom", ["Exploration"], "Goals", O.some("prov:wasDerivedFrom")],
       ["about", "About", ["Goal", "Exploration"], "SubjectOf", O.none()],
       ["carriedFrom", "CarriedFrom", ["Goal"], "ContinuedBy", O.some("prov:wasDerivedFrom")],
-      ["goals", "Goals", ["Goal"], "OpenedFrom", O.none()],
       ["supersedes", "Supersedes", ["Decision"], "SupersededBy", O.some("dcterms:replaces")],
       ["superseded_by", "SupersededBy", ["Decision"], "Supersedes", O.none()],
       ["confirms", "Confirms", ["Decision"], "ConfirmedBy", O.none()],

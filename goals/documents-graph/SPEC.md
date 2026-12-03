@@ -54,7 +54,7 @@ The 582 citations in code and an address for a ruling inside a frozen log are la
       `bun run beep docs check` with the list of what is allowed.
 - [x] A link field that names a document that does not exist, or one of a kind the field does not take (a goal's
       `from:` naming a decision), fails `bun run beep docs check` with the kinds it takes.
-- [ ] `from:` is on goals only; `rg -l '^from:' goals explorations docs` lists SPEC files and nothing else.
+- [x] `from:` is on goals only; `rg -l '^from:' goals explorations docs` lists SPEC files and nothing else.
 - [ ] `bun run beep docs links explorations/ideal-architecture` prints every goal whose `from:` names the packet,
       with its status; no exploration's frontmatter has `goals:`, and a hand-written one fails the check.
 - [x] `bun run beep docs packet goals/forms` prints the goal's own files and every decision that decides it,
@@ -72,8 +72,9 @@ quoted and its hash re-pinned in step 2
 ([decision](../../explorations/knowledge-format/decisions/2026-12-03-the-frozen-log-is-quoted-and-re-pinned.md));
 our statuses stay under OKF 0.3
 ([decision](../../explorations/knowledge-format/decisions/2026-12-03-our-statuses-stay-as-they-are.md), step 3);
-each of the three carried goals says `from: explorations/ideal-architecture`
-([decision](../../explorations/knowledge-format/decisions/2026-12-03-a-carried-goal-names-ideal-architecture.md),
+the four carried goals name `explorations/ideal-architecture` in `from`
+([the first three](../../explorations/knowledge-format/decisions/2026-12-03-a-carried-goal-names-ideal-architecture.md),
+[alchemy-off-the-pin](../../explorations/knowledge-format/decisions/2026-12-03-alchemy-off-the-pin-names-ideal-architecture.md),
 step 6); `decides:` names a goal, a step or a packet and a product decision may leave it out
 ([decision](../../explorations/knowledge-format/decisions/2026-12-03-what-a-decision-may-decide.md), step 8).
 
@@ -96,3 +97,5 @@ stands on: [our own schemas are the law](../../explorations/knowledge-format/dec
 [a packet's goals are printed](../../explorations/knowledge-format/decisions/2026-12-03-a-packets-goals-are-a-sentence-and-a-command.md)
 and [no RDF until something needs it](../../explorations/knowledge-format/decisions/2026-12-03-no-rdf-is-generated-until-something-needs-it.md).
 A step that meets a new question writes it there.
+
+Opened from [the packet brief](../../explorations/knowledge-format/BRIEF.md). The four folders read as one checked graph: a schema per type, typed links, identifiers, questions. Waits on: nothing.

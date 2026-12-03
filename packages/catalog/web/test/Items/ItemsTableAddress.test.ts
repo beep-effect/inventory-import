@@ -17,14 +17,14 @@ import { vi } from "vitest"
 
 import type { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { itemsPage } from "@inventory/catalog-web/Items.atoms"
-import { itemsTableConfig } from "@inventory/catalog-web/ItemsPage"
+import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
+import { itemsTable } from "@inventory/catalog-web/Items/ItemsTable.data"
 import { libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
 import { location } from "@inventory/ui/Route.atoms"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
 import { dataTableAtoms, dataTableStore } from "@inventory/ui/hooks/use-data-table"
 
-import { registryOnTestClock, registryStart } from "./support/catalog.ts"
+import { registryOnTestClock, registryStart } from "../support/catalog.ts"
 
 // The browser's address and history, as the app's navigation uses them.
 const browser = vi.hoisted(() => {
@@ -70,7 +70,7 @@ const table = (urlState: boolean) => {
     registry.mount(atoms.draft),
     registry.mount(atoms.pause)
   ]
-  const store = dataTableStore({ registry, instance: "items-table", config: itemsTableConfig, urlState })
+  const store = dataTableStore({ registry, instance: "items-table", config: itemsTable, urlState })
   return { store, leave: () => A.forEach(unmount, (off) => off()) }
 }
 
