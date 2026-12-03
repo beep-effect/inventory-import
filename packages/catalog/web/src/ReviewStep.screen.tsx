@@ -62,6 +62,8 @@ import { lineGroups, linesAsk, linesDrawn, linesTitle } from "./Draft/LeftOver.r
 import type { HeldBack } from "./Draft/values/HeldBack.value.ts"
 import type { LineGroup } from "./Draft/values/LineGroup.value.ts"
 import { LinePick } from "./Draft/values/LinePick.value.ts"
+import { reviewStepWords } from "./Import/ImportWords.data.ts"
+import { heldBackSentence, notImportedColumn } from "./Import/ImportWords.rules.ts"
 import {
   isStoredAnswer,
   regionColumns,
@@ -112,7 +114,6 @@ import {
 import { acceptsWords } from "./ReviewDraft.atoms.ts"
 import { DimensionsForm, VendorsForm } from "./internal/CellForms.tsx"
 import { WhyFlagged } from "./internal/WhyFlagged.tsx"
-import { heldBackSentence, notImportedColumn, reviewStepWords } from "./internal/format.tsx"
 import { importAddress } from "./internal/route.ts"
 
 const whole = new Intl.NumberFormat("en-US")

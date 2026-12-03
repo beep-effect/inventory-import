@@ -247,7 +247,7 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "the reader of what the person typed into a reviewed cell's repair box (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/catalog/web/src/internal/format.tsx",
+    file: "packages/catalog/web/src/Result/ResultTable.component.tsx",
     kinds: ["normalise"],
     why: "a reviewed cell's whitespace made visible: the trim tells a value with spaces from one without (Benjamin, 2026-11-26)"
   },

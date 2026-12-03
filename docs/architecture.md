@@ -158,7 +158,7 @@ no store uses the driver's Drizzle half.
 ## 2. One row through the import
 
 From `packages/catalog/domain/src/Review/Review.rules.ts` (`RowOutcome`, `Proposal.confidence`, `RowDecision`), `packages/catalog/host/src/ImportStore.adapter.ts` and the
-words in `packages/review/src/Region/ReviewWords.data.ts` and `packages/catalog/web/src/internal/format.tsx`.
+words in `packages/review/src/Region/ReviewWords.data.ts` and `packages/catalog/web/src/Import/ImportWords.data.ts`.
 
 ```mermaid
 stateDiagram-v2

@@ -14,7 +14,6 @@
     "./ReviewStep": "./src/ReviewStep.screen.tsx",
     "./ResultStep": "./src/ResultStep.screen.tsx",
     "./ImportReview": "./src/ImportReview.rules.ts",
-    "./ImportWords": "./src/internal/format.tsx",
     "./ItemText": "./src/internal/itemText.ts",
     "./CellDrafts": "./src/internal/cellDrafts.ts",
     "./ItemsPage": "./src/ItemsPage.screen.tsx",
@@ -86,9 +85,11 @@
       "Assistant",
       "Catalog",
       "Draft",
+      "Import",
       "Items",
       "Notices",
       "Reading",
+      "Result",
       "Review",
       "Upload"
     ]

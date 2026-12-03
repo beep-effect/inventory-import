@@ -54,6 +54,7 @@ import { pastImportRows, pastImportShortColumnList } from "./Activity/PastImport
 import { catalogRuntime } from "./Catalog.runtime.ts"
 import { resultOf } from "./Catalog/Drawn.rules.ts"
 import { NewerVersion } from "./Catalog/NewerVersion.component.tsx"
+import { leftToDecide } from "./Import/ImportWords.rules.ts"
 import { giveView, openImports as openImportsRead, pastImports, removeImport } from "./Imports.atoms.ts"
 import { UploadEnd, cancelUpload, startUpload, uploadState } from "./Upload.atoms.ts"
 import {
@@ -65,7 +66,6 @@ import {
   isStoppable,
   progressOf
 } from "./Upload.state.ts"
-import { leftToDecide } from "./internal/format.tsx"
 import { ImportStep, importAddress } from "./internal/route.ts"
 
 /**

@@ -33,7 +33,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
 import { takeBackSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
-import { heldBackSentence } from "@inventory/catalog-web/ImportWords"
+import { heldBackSentence } from "@inventory/catalog-web/Import/ImportWords.rules"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import {
   acceptsWords,

@@ -7,6 +7,5 @@
   "packages/catalog/web/src/internal/CellForms.tsx": 2,
   "packages/catalog/web/src/internal/SheetButton.tsx": 1,
   "packages/catalog/web/src/internal/SheetChooser.tsx": 1,
-  "packages/catalog/web/src/internal/WhyFlagged.tsx": 1,
-  "packages/catalog/web/src/internal/format.tsx": 2
+  "packages/catalog/web/src/internal/WhyFlagged.tsx": 1
 }

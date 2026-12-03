@@ -35,7 +35,7 @@ import { answerOf, registryOf } from "@inventory/client/Api.atoms"
 import { apiNow, invalidate, press } from "@inventory/client/Api.runtime"
 import { toastCause } from "@inventory/client/Toast.browser"
 import { Code } from "@inventory/ui/Code.component"
-import { whenShort } from "@inventory/ui/Dates.rules"
+import { when, whenShort } from "@inventory/ui/Dates.rules"
 import {
   PageHeader,
   PageHeaderActions,
@@ -44,6 +44,7 @@ import {
   PageHeaderTitle
 } from "@inventory/ui/PageHeader.component"
 import { navigate } from "@inventory/ui/Route.browser"
+import { saveCsv } from "@inventory/ui/SaveFile.browser"
 import { Views } from "@inventory/ui/Views.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
@@ -63,9 +64,11 @@ import { RecordsTable } from "@inventory/ui/components/data-table/data-table-rec
 
 import { catalogKeys } from "./Catalog.data.ts"
 import { leftOverLines } from "./Draft/LeftOver.rules.ts"
+import { importWords } from "./Import/ImportWords.data.ts"
+import { notImportedColumn } from "./Import/ImportWords.rules.ts"
 import { importView, reopenImport, takeBackImport } from "./Imports.atoms.ts"
+import { ResultTableOutcome, ResultTableText } from "./Result/ResultTable.component.tsx"
 import { followDraft, namingLeftOver, rowsLeftOver } from "./ReviewDraft.atoms.ts"
-import { OutcomePill, Text, download, importWords, notImportedColumn, when } from "./internal/format.tsx"
 import { importAddress } from "./internal/route.ts"
 
 /** The rows the result shows: all of them, or those of one outcome. */
@@ -75,12 +78,18 @@ const Filter = LiteralKit(["all", ...OutcomeKind.literals]).annotate({
 type Filter = typeof Filter.Type
 
 const columns: ReadonlyArray<RecordColumn<RowOutcome>> = [
-  { id: "name", label: "Name", width: 300, cell: (row) => <Text value={row.name} />, sort: (row) => row.name },
+  {
+    id: "name",
+    label: "Name",
+    width: 300,
+    cell: (row) => <ResultTableText value={row.name} />,
+    sort: (row) => row.name
+  },
   {
     id: "status",
     label: "Status",
     width: 140,
-    cell: (row) => <OutcomePill outcome={row.outcome} />,
+    cell: (row) => <ResultTableOutcome outcome={row.outcome} />,
     sort: (row) => row.outcome
   },
   {
@@ -105,7 +114,7 @@ const columns: ReadonlyArray<RecordColumn<RowOutcome>> = [
     width: 190,
     cell: (row) => (
       <Code>
-        <Text value={row.sku} />
+        <ResultTableText value={row.sku} />
       </Code>
     ),
     title: (row) => row.sku,
@@ -180,7 +189,7 @@ const saveNotImported = Atom.fn(
     }>
   }) =>
     Effect.promise(() => import("@inventory/catalog-domain/Review/NotImported.rules")).pipe(
-      Effect.flatMap((rules) => Effect.sync(() => download(input.fileName, rules.notImportedCsv(input)))),
+      Effect.flatMap((rules) => Effect.sync(() => saveCsv(input.fileName, rules.notImportedCsv(input)))),
       Effect.catchCause((cause) => Effect.sync(() => toastCause(cause, { lead: O.some("The file was not saved.") })))
     )
 )

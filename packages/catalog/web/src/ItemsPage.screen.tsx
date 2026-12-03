@@ -41,6 +41,7 @@ import { sayError } from "@inventory/client/SayError.rules"
 import { hasRole } from "@inventory/kernel/Role"
 import { Code } from "@inventory/ui/Code.component"
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
+import { day, when } from "@inventory/ui/Dates.rules"
 import { NotSet } from "@inventory/ui/NotSet.component"
 import {
   PageHeader,
@@ -75,7 +76,6 @@ import { ItemEditor } from "./ItemEditor.screen.tsx"
 import { itemsPage, itemsQuestion, itemsTable } from "./Items.atoms.ts"
 import { filterTooLongSentence, searchTooLongSentence } from "./Items/ItemsAsked.rules.ts"
 import { VendoredTable } from "./internal/dataTable.adapter.ts"
-import { day, when } from "./internal/format.tsx"
 import { costOf, dimensionsText, vendorsText } from "./internal/itemText.ts"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
 // rest of the page. They are fetched after the table is drawn; until then each is its own button, the same size and

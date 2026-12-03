@@ -479,7 +479,7 @@ layer(here)("laws words, on the pilot as it is", (it) => {
   )
 
   it.effect(
-    "passes the status words the documents name: defaultReviewWords in its .data.ts; importWords is listed",
+    "passes the status words the documents name: defaultReviewWords in its .data.ts; importWords in its .data.ts too",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const read = (file: string) =>
@@ -488,8 +488,8 @@ layer(here)("laws words, on the pilot as it is", (it) => {
         )
       const review = yield* read("packages/review/src/Region/ReviewWords.data.ts")
       expect(review).not.toContain("defaultReviewWords")
-      const format = yield* read("packages/catalog/web/src/internal/format.tsx")
-      expect(format).toContain("importWords")
+      const imports = yield* read("packages/catalog/web/src/Import/ImportWords.data.ts")
+      expect(imports).not.toContain("importWords")
     })
   )
 })

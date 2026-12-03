@@ -33,8 +33,8 @@ import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/nativ
 
 import { useColumnMatch } from "./ColumnMatch.hook.ts"
 import { modelColumnMapping } from "./ColumnMatch.rules.ts"
+import { notImportedColumn } from "./Import/ImportWords.rules.ts"
 import { followMatchReviewOf, importReviewOf } from "./Imports.atoms.ts"
-import { notImportedColumn } from "./internal/format.tsx"
 import { importAddress } from "./internal/route.ts"
 
 const howWords = ColumnMatch.match({
