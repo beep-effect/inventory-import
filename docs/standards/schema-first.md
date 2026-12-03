@@ -128,7 +128,7 @@ Check: `bun run beep laws defaults`
 Ask of every field what it starts as and what it is when the input leaves it out. When one value answers both, put it
 on the field: `S.withConstructorDefault(...)` for `make`, `S.withDecodingDefaultTypeKey(...)` (or
 `S.withDecodingDefaultKey`) for decoding. An array starts empty, a flag starts at its usual value, an `Option` starts
-as `Effect.succeedNone`, a tag is `S.tag("value")`. Never a default for an identity, an authority, provenance, money,
+as `Effect.succeedNone`, a tag is `S.tag("Value")`. Never a default for an identity, an authority, provenance, money,
 or a field whose empty value is the widest one. No `*Defaults` object, no `??` fallback in business code.
 
 ```ts

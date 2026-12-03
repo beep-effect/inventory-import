@@ -22,12 +22,25 @@ import { RedactionCount } from "@beep/agent-record-model/Evidence"
 import type { RedactorShape } from "@beep/agent-record-model/Redactor"
 import { Redacted } from "@beep/agent-record-model/Redactor"
 
+const secretWords = {
+  AnthropicKey: "anthropicKey",
+  OpenAiKey: "openaiKey",
+  GitHubToken: "githubToken",
+  AwsAccessKey: "awsAccessKey",
+  SlackToken: "slackToken",
+  OnePasswordToken: "onePasswordToken",
+  PrivateKey: "privateKey",
+  Jwt: "jwt",
+  HighEntropy: "highEntropy",
+  MachineSecret: "machineSecret"
+} as const satisfies Record<SecretKind, string>
+
 /**
  * The placeholder a secret of one kind is replaced by.
  *
  * @category combinators
  */
-export const placeholder = (kind: SecretKind): string => `[REDACTED:${kind}]`
+export const placeholder = (kind: SecretKind): string => `[REDACTED:${secretWords[kind]}]`
 
 /** A known secret format: its kind and the pattern of its text. */
 interface SecretFormat {
@@ -41,16 +54,16 @@ interface SecretFormat {
  */
 const formats: ReadonlyArray<SecretFormat> = [
   {
-    kind: "privateKey",
+    kind: "PrivateKey",
     pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g
   },
-  { kind: "anthropicKey", pattern: /(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]{20,}/g },
-  { kind: "onePasswordToken", pattern: /(?<![A-Za-z0-9])ops_[A-Za-z0-9_-]{20,}/g },
-  { kind: "openaiKey", pattern: /(?<![A-Za-z0-9])sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}/g },
-  { kind: "githubToken", pattern: /(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{22,})/g },
-  { kind: "awsAccessKey", pattern: /(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}/g },
-  { kind: "slackToken", pattern: /(?<![A-Za-z0-9])xox[abprs]-[A-Za-z0-9-]{10,}/g },
-  { kind: "jwt", pattern: /(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g }
+  { kind: "AnthropicKey", pattern: /(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]{20,}/g },
+  { kind: "OnePasswordToken", pattern: /(?<![A-Za-z0-9])ops_[A-Za-z0-9_-]{20,}/g },
+  { kind: "OpenAiKey", pattern: /(?<![A-Za-z0-9])sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}/g },
+  { kind: "GitHubToken", pattern: /(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{22,})/g },
+  { kind: "AwsAccessKey", pattern: /(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}/g },
+  { kind: "SlackToken", pattern: /(?<![A-Za-z0-9])xox[abprs]-[A-Za-z0-9-]{10,}/g },
+  { kind: "Jwt", pattern: /(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g }
 ]
 
 /**
@@ -196,13 +209,13 @@ export const makeRedactor = (options: {
   }> = [
     ...A.flatMap(options.machineSecrets, (value) =>
       A.map(A.dedupe([value, asJsonString(value)]), (form) => ({
-        kind: "machineSecret" as const,
+        kind: "MachineSecret" as const,
         pattern: exactly(form),
         takes: always
       }))
     ),
     ...A.map(formats, (format) => ({ ...format, takes: always })),
-    { kind: "highEntropy", pattern: candidate, takes: isHighEntropy }
+    { kind: "HighEntropy", pattern: candidate, takes: isHighEntropy }
   ]
   const redact: RedactorShape["redact"] = Effect.fn("Redactor.redact")((bytes: Uint8Array) => {
     const before = new TextDecoder().decode(bytes)

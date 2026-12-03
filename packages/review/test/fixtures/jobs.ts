@@ -407,7 +407,7 @@ const answerOf: {
   })
 )
 
-const JobStatus = LiteralKit(["ready", "waiting", "out"]).pipe(
+const JobStatus = LiteralKit(["Ready", "Waiting", "Out"]).pipe(
   $I.annoteSchema("JobStatus", { description: "Where a job stands after reviewing its lines" })
 )
 
@@ -424,7 +424,7 @@ export class JobReview extends S.Opaque<JobReview, { readonly brand: unique symb
 export declare namespace JobReview {
   export interface Encoded {
     readonly job: Job.Encoded
-    readonly status: "ready" | "waiting" | "out"
+    readonly status: "Ready" | "Waiting" | "Out"
     readonly reason: string
     readonly importing: number
     readonly waiting: number
@@ -443,7 +443,7 @@ export function reviewJobs(input: {
     if (A.contains(input.leftOut, job.code)) {
       return JobReview.make({
         job,
-        status: "out",
+        status: "Out",
         reason: "You left this job out: none of its lines will be imported.",
         importing: 0,
         waiting: 0
@@ -488,7 +488,7 @@ export function reviewJobs(input: {
       const reason = `${A.join(what, "; ")}.`
       return JobReview.make({
         job,
-        status: "waiting",
+        status: "Waiting",
         reason,
         importing,
         waiting: open.length
@@ -499,6 +499,6 @@ export function reviewJobs(input: {
       answered === 0 && out === 0
         ? `All ${lines(job.lines.length)} match an item on your list, in the unit it is stocked in.`
         : `${lines(importing)} will be imported${answered > 0 ? `, ${answered} answered by you` : ""}${out > 0 ? `; ${lines(out)} left out by you` : ""}.`
-    return JobReview.make({ job, status: "ready", reason, importing, waiting: 0 })
+    return JobReview.make({ job, status: "Ready", reason, importing, waiting: 0 })
   })
 }

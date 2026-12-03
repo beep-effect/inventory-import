@@ -511,11 +511,11 @@ import * as Tuple from "effect/Tuple";
 // Illustrative package composer; no registered workspace package is assumed.
 const { $ExampleId } = make("example");
 const $I = $ExampleId.create("SessionPrompt");
-const JobKind = LiteralKit(["queued", "completed"]);
+const JobKind = LiteralKit(["Queued", "Completed"]);
 
 class JobQueued extends S.Opaque<JobQueued, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("queued"),
+    kind: S.tag("Queued"),
     queuedAt: S.DateTimeUtcFromString,
   }).pipe(
     $I.annoteSchema("JobQueued", {
@@ -526,7 +526,7 @@ class JobQueued extends S.Opaque<JobQueued, { readonly brand: unique symbol }>()
 
 class JobCompleted extends S.Opaque<JobCompleted, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("completed"),
+    kind: S.tag("Completed"),
     completedAt: S.DateTimeUtcFromString,
     result: S.String,
   }).pipe(
@@ -544,8 +544,8 @@ export const Job = JobKind.mapMembers(() => Tuple.make(JobQueued, JobCompleted))
 export type Job = typeof Job.Type;
 
 export const summarizeJob = Job.match({
-  queued: ({ queuedAt }) => `queued at ${DateTime.formatIso(queuedAt)}`,
-  completed: ({ result }) => `completed: ${result}`,
+  Queued: ({ queuedAt }) => `queued at ${DateTime.formatIso(queuedAt)}`,
+  Completed: ({ result }) => `completed: ${result}`,
 });
 ```
 
@@ -592,18 +592,18 @@ import * as Tuple from "effect/Tuple";
 const { $ExampleId } = make("example");
 const $I = $ExampleId.create("SessionPrompt");
 
-const AccessKind = LiteralKit(["full", "locked"]);
+const AccessKind = LiteralKit(["Full", "Locked"]);
 
 class AccessFull extends S.Opaque<AccessFull, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("full"),
+    kind: S.tag("Full"),
     urls: S.NonEmptyArray(S.URLFromString),
   }).pipe($I.annoteSchema("AccessFull", { description: "Every rendition can be fetched." }))
 ) {}
 
 class AccessLocked extends S.Opaque<AccessLocked, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("locked"),
+    kind: S.tag("Locked"),
   }).pipe($I.annoteSchema("AccessLocked", { description: "The item exists and nothing can be fetched." }))
 ) {}
 
@@ -612,18 +612,18 @@ export const Access = AccessKind.mapMembers(() => Tuple.make(AccessFull, AccessL
   S.toTaggedUnion("kind")
 );
 
-const MediaKind = LiteralKit(["image", "video"]);
+const MediaKind = LiteralKit(["Image", "Video"]);
 
 class MediaImage extends S.Opaque<MediaImage, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("image"),
+    kind: S.tag("Image"),
     access: Access,
   }).pipe($I.annoteSchema("MediaImage", { description: "A still image." }))
 ) {}
 
 class MediaVideo extends S.Opaque<MediaVideo, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("video"),
+    kind: S.tag("Video"),
     access: Access,
     duration: S.DurationFromMillis,
   }).pipe($I.annoteSchema("MediaVideo", { description: "A video and its running time." }))
@@ -635,13 +635,13 @@ export const Media = MediaKind.mapMembers(() => Tuple.make(MediaImage, MediaVide
 );
 
 const fetchable = Access.match({
-  full: ({ urls }) => `${A.length(urls)} files`,
-  locked: () => "locked",
+  Full: ({ urls }) => `${A.length(urls)} files`,
+  Locked: () => "locked",
 });
 
 export const describeMedia = Media.match({
-  image: ({ access }) => `image, ${fetchable(access)}`,
-  video: ({ access, duration }) => `video of ${Duration.toSeconds(duration)}s, ${fetchable(access)}`,
+  Image: ({ access }) => `image, ${fetchable(access)}`,
+  Video: ({ access, duration }) => `video of ${Duration.toSeconds(duration)}s, ${fetchable(access)}`,
 });
 ```
 

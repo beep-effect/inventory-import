@@ -359,9 +359,13 @@ type Counts = typeof Counts.Type
  */
 // literal-case: the words a baseline written before the rename holds, read so main's copy still opens
 const EarlierCounts = S.Tuple([
+  // literal-case: historical header member in the defaults baseline
   S.Literal("fallback"),
+  // literal-case: historical header member in the defaults baseline
   S.Literal("absence"),
+  // literal-case: historical header member in the defaults baseline
   S.Literal("unwrap"),
+  // literal-case: historical header member in the defaults baseline
   S.Literal("normalise")
 ])
 type EarlierCounts = typeof EarlierCounts.Type

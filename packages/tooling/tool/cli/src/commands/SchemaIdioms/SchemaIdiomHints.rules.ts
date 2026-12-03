@@ -59,6 +59,7 @@ import type {
 import { Visitor } from "oxc-parser"
 
 import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
+import { objectPropertyNodeType } from "../Laws/internal/tryCode.ts"
 import type { SchemaIdiomHintInput, SchemaIdiomTell, SchemaPrimitiveHead } from "./SchemaIdiomHints.schema.ts"
 import { HintablePath, SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
 import { SCHEMA_IDIOM_TELLS, SCHEMA_PRIMITIVE_HEADS } from "./SchemaIdiomTells.data.ts"
@@ -286,7 +287,7 @@ const fieldsOf: {
 })
 
 const isFieldProperty = (property: ObjectExpression["properties"][number]): property is ObjectProperty =>
-  property.type === "Property" && property.kind === "init" && !property.method && !property.computed
+  property.type === objectPropertyNodeType && property.kind === "init" && !property.method && !property.computed
 
 const boundNames = (node: BindingNode | null): ReadonlyArray<string> =>
   P.isNull(node)
@@ -351,7 +352,7 @@ const propertyName = (property: Pick<ObjectProperty, "key">): O.Option<string> =
   )(property.key)
 
 const isComputedProperty = (property: ObjectExpression["properties"][number]): boolean =>
-  property.type === "Property" && property.computed
+  property.type === objectPropertyNodeType && property.computed
 
 const isSpread = (property: ObjectExpression["properties"][number]): boolean => property.type === "SpreadElement"
 
@@ -362,7 +363,7 @@ const effectiveFields = (fields: ObjectExpression): ReadonlyArray<ObjectProperty
   const lastSpread = A.findLastIndex(fields.properties, isSpread)
   const named = occurrences(
     A.flatMap(fields.properties, (property) =>
-      property.type === "Property" ? A.fromOption(propertyName(property)) : A.empty<string>()
+      property.type === objectPropertyNodeType ? A.fromOption(propertyName(property)) : A.empty<string>()
     )
   )
   return A.filter(

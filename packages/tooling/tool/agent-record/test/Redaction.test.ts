@@ -25,19 +25,19 @@ const canary = (plant: { readonly kind: SecretKind; readonly parts: ReadonlyArra
 const machineValue = A.join(["canary", "-machine-", "value-", "7Q2x"], "")
 
 const plants = [
-  canary({ kind: "anthropicKey", parts: ["sk-", "ant-", "api03-", "CanaryCanaryCanary0123456789abcd"] }),
-  canary({ kind: "openaiKey", parts: ["sk-", "proj-", "CanaryCanaryCanary0123456789abcd"] }),
-  canary({ kind: "githubToken", parts: ["gh", "p_", "CanaryCanaryCanary0123456789abcdefgh"] }),
-  canary({ kind: "awsAccessKey", parts: ["AK", "IA", "CANARYCANARY0123"] }),
-  canary({ kind: "slackToken", parts: ["xo", "xb-", "0000000000-canarycanary"] }),
-  canary({ kind: "onePasswordToken", parts: ["op", "s_", "eyJjYW5hcnkiOiJjYW5hcnkifQ0123456789"] }),
-  canary({ kind: "jwt", parts: ["ey", "JhbGciOiJub25lIn0", ".", "eyJjYW5hcnkiOnRydWV9", ".", "Y2FuYXJ5Y2FuYXJ5"] }),
+  canary({ kind: "AnthropicKey", parts: ["sk-", "ant-", "api03-", "CanaryCanaryCanary0123456789abcd"] }),
+  canary({ kind: "OpenAiKey", parts: ["sk-", "proj-", "CanaryCanaryCanary0123456789abcd"] }),
+  canary({ kind: "GitHubToken", parts: ["gh", "p_", "CanaryCanaryCanary0123456789abcdefgh"] }),
+  canary({ kind: "AwsAccessKey", parts: ["AK", "IA", "CANARYCANARY0123"] }),
+  canary({ kind: "SlackToken", parts: ["xo", "xb-", "0000000000-canarycanary"] }),
+  canary({ kind: "OnePasswordToken", parts: ["op", "s_", "eyJjYW5hcnkiOiJjYW5hcnkifQ0123456789"] }),
+  canary({ kind: "Jwt", parts: ["ey", "JhbGciOiJub25lIn0", ".", "eyJjYW5hcnkiOnRydWV9", ".", "Y2FuYXJ5Y2FuYXJ5"] }),
   canary({
-    kind: "privateKey",
+    kind: "PrivateKey",
     parts: ["-----BEGIN ", "OPENSSH PRIVATE KEY-----\\n", "Y2FuYXJ5\\n", "-----END ", "OPENSSH PRIVATE KEY-----"]
   }),
-  canary({ kind: "highEntropy", parts: ["Zq7Lw2Xv9Kp4", "Rt6Ym1Nc8Bh3", "Gd5Fs0Jx"] }),
-  canary({ kind: "machineSecret", parts: [machineValue] })
+  canary({ kind: "HighEntropy", parts: ["Zq7Lw2Xv9Kp4", "Rt6Ym1Nc8Bh3", "Gd5Fs0Jx"] }),
+  canary({ kind: "MachineSecret", parts: [machineValue] })
 ]
 
 /** A made-up session: one JSON line a plant, as a tool's output would carry it, between ordinary lines. */
@@ -119,7 +119,7 @@ describe("the redactor", () => {
       const text = decode(redacted.bytes)
       assertFalse(Str.includes(escaped)(text))
       assertTrue(Str.includes(image)(text))
-      expect(A.map(redacted.redactions, (one) => one.kind)).toStrictEqual(["machineSecret"])
+      expect(A.map(redacted.redactions, (one) => one.kind)).toStrictEqual(["MachineSecret"])
     })
   )
 

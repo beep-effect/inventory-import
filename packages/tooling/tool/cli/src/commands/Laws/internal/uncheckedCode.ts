@@ -37,7 +37,7 @@ import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, nodes, parsedAs } from "./tryCode.ts"
+import { objectPropertyNodeType, isNode, nodes, parsedAs } from "./tryCode.ts"
 
 /** What reading one file gives: the lines of its places, or where and why the law stopped. */
 export interface UncheckedRead {
@@ -61,7 +61,7 @@ const keyOf = (property: Node): O.Option<string> => {
 
 /** Whether a node is an object literal's property with this key. */
 const isPropertyNamed = (input: { readonly node: Node; readonly key: string }): boolean =>
-  input.node.type === "Property" && O.exists(keyOf(input.node), (name) => name === input.key)
+  input.node.type === objectPropertyNodeType && O.exists(keyOf(input.node), (name) => name === input.key)
 
 /** Whether a call decodes through a schema: any of `SchemaTransformation`'s, `S.decodeTo` or `S.decode`. */
 const isDecodeCall = (call: Node): boolean => {

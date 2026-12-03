@@ -30,11 +30,11 @@ export declare namespace CommitId {
 }
 
 /**
- * How a check run ended; "unknown" when its result was not read.
+ * How a check run ended; "Unknown" when its result was not read.
  *
  * @category models
  */
-export const Conclusion = LiteralKit(["success", "failure", "cancelled", "skipped", "unknown"]).pipe(
+export const Conclusion = LiteralKit(["Success", "Failure", "Cancelled", "Skipped", "Unknown"]).pipe(
   $I.annoteSchema("Conclusion", { description: "How a check run ended" })
 )
 export type Conclusion = typeof Conclusion.Type
@@ -62,7 +62,7 @@ export declare namespace CheckRun {
   }
 }
 
-const OutcomeKind = LiteralKit(["merge", "rework", "revert", "unit"]).pipe(
+const OutcomeKind = LiteralKit(["Merge", "Rework", "Revert", "Unit"]).pipe(
   $I.annoteSchema("OutcomeKind", { description: "Which outcome a row records" })
 )
 
@@ -76,7 +76,7 @@ const merge = CommitId.pipe(S.annotateKey({ description: "The merge commit on th
  */
 export class Merge extends S.Opaque<Merge, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(OutcomeKind.Enum.merge),
+    kind: S.tag(OutcomeKind.Enum.Merge),
     repository,
     merge,
     mergedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When it merged" })),
@@ -91,7 +91,7 @@ export class Merge extends S.Opaque<Merge, { readonly brand: unique symbol }>()(
 /** `Merge` on the wire. */
 export declare namespace Merge {
   export interface Encoded {
-    readonly kind: "merge"
+    readonly kind: "Merge"
     readonly repository: string
     readonly merge: string
     readonly mergedAt: string
@@ -107,7 +107,7 @@ export declare namespace Merge {
  */
 export class Rework extends S.Opaque<Rework, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(OutcomeKind.Enum.rework),
+    kind: S.tag(OutcomeKind.Enum.Rework),
     repository,
     merge,
     by: CommitId.pipe(S.annotateKey({ description: "The commit that rewrote them" })),
@@ -119,7 +119,7 @@ export class Rework extends S.Opaque<Rework, { readonly brand: unique symbol }>(
 /** `Rework` on the wire. */
 export declare namespace Rework {
   export interface Encoded {
-    readonly kind: "rework"
+    readonly kind: "Rework"
     readonly repository: string
     readonly merge: string
     readonly by: string
@@ -135,7 +135,7 @@ export declare namespace Rework {
  */
 export class Revert extends S.Opaque<Revert, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(OutcomeKind.Enum.revert),
+    kind: S.tag(OutcomeKind.Enum.Revert),
     repository,
     merge,
     by: CommitId.pipe(S.annotateKey({ description: "The commit that reverted it" }))
@@ -145,7 +145,7 @@ export class Revert extends S.Opaque<Revert, { readonly brand: unique symbol }>(
 /** `Revert` on the wire. */
 export declare namespace Revert {
   export interface Encoded {
-    readonly kind: "revert"
+    readonly kind: "Revert"
     readonly repository: string
     readonly merge: string
     readonly by: string
@@ -160,7 +160,7 @@ export declare namespace Revert {
  */
 export class UnitOfWork extends S.Opaque<UnitOfWork, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(OutcomeKind.Enum.unit),
+    kind: S.tag(OutcomeKind.Enum.Unit),
     repository,
     unitKind: S.NonEmptyString.pipe(S.annotateKey({ description: "The kind, as the repository declares it" })),
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "The unit's id within the repository" })),
@@ -174,7 +174,7 @@ export class UnitOfWork extends S.Opaque<UnitOfWork, { readonly brand: unique sy
 /** `UnitOfWork` on the wire. */
 export declare namespace UnitOfWork {
   export interface Encoded {
-    readonly kind: "unit"
+    readonly kind: "Unit"
     readonly repository: string
     readonly unitKind: string
     readonly id: string

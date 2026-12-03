@@ -67,4 +67,4 @@ export const rewriteOf = (path: string): O.Option<string> =>
  *
  * @category data
  */
-export const driverKindOf = (path: string): DriverKind => (O.isSome(rewriteOf(Str.trim(path))) ? "generated" : "plan")
+export const driverKindOf = (path: string): DriverKind => (O.isSome(rewriteOf(Str.trim(path))) ? "Generated" : "Plan")

@@ -3,6 +3,13 @@ type: Decision
 title: "The trait literals-are-pascal-case is approved"
 date: 2026-12-03
 state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "Approve as drafted"
+  - "Approve, narrower scope"
+recommended: "Approve as drafted"
+answer: "Approve as drafted"
 ---
 
 Raised by Benjamin, who asked for a trait and documentation of his preference for PascalCase members

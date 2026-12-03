@@ -42,6 +42,7 @@ const effectWrite = Effect.fn("CsvOracle.effectWrite")((records: ReadonlyArray<C
 
 // Records without blank lines: Effect reads a blank line differently only in what it counts.
 const Records = CsvRecord.check(S.isMinLength(2)).pipe(S.Array)
+// literal-case: literal characters of the CSV input under test
 const quotey = Arbitrary.schema(S.Literals(['"', ",", "\n", "a", "b"]).pipe(S.Array))
 
 describe("strict mode agrees with effect/encoding/Csv", () => {

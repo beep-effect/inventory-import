@@ -176,7 +176,7 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
       const sources = yield* SessionSources
       const t3Thread: (typeof sources)["t3Thread"] = (lookup) =>
         Deferred.succeed(started, undefined).pipe(Effect.andThen(sources.t3Thread(lookup)))
-      const fiber = yield* detecting({ ...T3, ...CLAUDE }, { t3: { "child-thread": "hangs" } }).pipe(
+      const fiber = yield* detecting({ ...T3, ...CLAUDE }, { t3: { "child-thread": "Hangs" } }).pipe(
         Effect.provideService(SessionSources, { ...sources, t3Thread }),
         Effect.forkChild({ startImmediately: true })
       )

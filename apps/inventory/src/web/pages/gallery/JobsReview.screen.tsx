@@ -37,12 +37,12 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle }
 import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
 
 /** The two views of the jobs page: the jobs themselves, or the questions they wait on. */
-const View = LiteralKit(["jobs", "questions"]).annotate({
+const View = LiteralKit(["Jobs", "Questions"]).annotate({
   description: "The two views of the jobs page: the jobs, or the questions they wait on"
 })
 type View = typeof View.Type
 /** Which jobs the list shows. */
-const JobFilter = LiteralKit(["waiting", "ready", "out", "all"]).annotate({
+const JobFilter = LiteralKit(["Waiting", "Ready", "Out", "All"]).annotate({
   description: "Which jobs the list shows: one status, or all of them"
 })
 type JobFilter = typeof JobFilter.Type
@@ -54,19 +54,19 @@ const whole = new Intl.NumberFormat("en-US")
 // The page's words, once: its own tabs and pills and the region's tabs say these (`words` on the region).
 const pageWords = { needs: "Waiting on you", ready: "Ready", out: "Left out", all: "All" } as const
 const statusWords = JobStatus.match({
-  ready: () => pageWords.ready,
-  waiting: () => pageWords.needs,
-  out: () => pageWords.out
+  Ready: () => pageWords.ready,
+  Waiting: () => pageWords.needs,
+  Out: () => pageWords.out
 })
 const statusTone = JobStatus.match({
-  ready: () => "Info" as const,
-  waiting: () => "Warning" as const,
-  out: () => "Neutral" as const
+  Ready: () => "Info" as const,
+  Waiting: () => "Warning" as const,
+  Out: () => "Neutral" as const
 })
 
 /** Which view is open, which jobs it lists, the region's decisions and the jobs left out. */
-const jobsView = Atom.make<View>("jobs")
-const jobsFilter = Atom.make<JobFilter>("waiting")
+const jobsView = Atom.make<View>("Jobs")
+const jobsFilter = Atom.make<JobFilter>("Waiting")
 // The region's decisions with their undo: the region hands them here after every press, and they outlive the region, so switching
 // views and coming back finds every answer and "Undo last step" where they were.
 const jobState = Atom.make(restored({}))
@@ -107,7 +107,7 @@ const leaveJobAction = Atom.readable((get) =>
   )
 )
 const jobLineKinds = Atom.make(lineKinds)
-// A line's own "ready" is an answered question: the job it belongs to is what is Ready.
+// A line's own "Ready" is an answered question: the job it belongs to is what is Ready.
 const lineWords = Atom.make({ needs: pageWords.needs, ready: "Answered", out: pageWords.out })
 
 /**
@@ -125,16 +125,16 @@ export function JobsReview() {
   const reviews = useAtomValue(jobReviews)
 
   const counted = (status: JobReview["status"]) => A.countBy(reviews, (review) => review.status === status)
-  const tally = { ready: counted("ready"), waiting: counted("waiting"), out: counted("out") }
+  const tally = { ready: counted("Ready"), waiting: counted("Waiting"), out: counted("Out") }
   const questions = A.reduce(reviews, 0, (total, review) => total + review.waiting)
   const linesIn = A.reduce(reviews, 0, (total, review) => total + review.importing)
   const linesAll = A.reduce(jobs, 0, (total, job) => total + job.lines.length)
-  const shown = JobFilter.is.all(filter) ? reviews : A.filter(reviews, (review) => review.status === filter)
+  const shown = JobFilter.is.All(filter) ? reviews : A.filter(reviews, (review) => review.status === filter)
   const filters: ReadonlyArray<{ readonly id: JobFilter; readonly label: string; readonly n: number }> = [
-    { id: "waiting", label: pageWords.needs, n: tally.waiting },
-    { id: "ready", label: pageWords.ready, n: tally.ready },
-    ...(tally.out > 0 || JobFilter.is.out(filter) ? [{ id: "out" as const, label: pageWords.out, n: tally.out }] : []),
-    { id: "all", label: pageWords.all, n: reviews.length }
+    { id: "Waiting", label: pageWords.needs, n: tally.waiting },
+    { id: "Ready", label: pageWords.ready, n: tally.ready },
+    ...(tally.out > 0 || JobFilter.is.Out(filter) ? [{ id: "Out" as const, label: pageWords.out, n: tally.out }] : []),
+    { id: "All", label: pageWords.all, n: reviews.length }
   ]
   const held = tally.waiting + tally.out
 
@@ -161,14 +161,14 @@ export function JobsReview() {
             if (S.is(View)(next)) setView(next)
           }}
         >
-          <ToggleGroupItem value="jobs">
+          <ToggleGroupItem value="Jobs">
             Jobs <span className="text-muted-foreground tabular-nums">{whole.format(reviews.length)}</span>
           </ToggleGroupItem>
-          <ToggleGroupItem value="questions">
+          <ToggleGroupItem value="Questions">
             Questions <span className="text-muted-foreground tabular-nums">{whole.format(questions)}</span>
           </ToggleGroupItem>
         </ToggleGroup>
-        {View.is.jobs(view) ? (
+        {View.is.Jobs(view) ? (
           <ToggleGroup
             type="single"
             variant="outline"
@@ -189,7 +189,7 @@ export function JobsReview() {
       </div>
 
       {View.match(view, {
-        jobs: () =>
+        Jobs: () =>
           narrow ? (
             // A phone gets a list, not the table scrolled sideways: each job with its status, its reason and its answer.
             <div role="region" aria-label="Jobs in jobs.csv" className="min-h-0 flex-1 overflow-y-auto border-y">
@@ -205,13 +205,13 @@ export function JobsReview() {
                     <ItemActions className="flex-col items-end">
                       <StatusPill tone={statusTone(review.status)}>{statusWords(review.status)}</StatusPill>
                       {JobStatus.match(review.status, {
-                        waiting: () => (
-                          <Button variant="outline" size="touch" onClick={() => setView("questions")}>
+                        Waiting: () => (
+                          <Button variant="outline" size="touch" onClick={() => setView("Questions")}>
                             Answer {review.waiting}
                             <span className="sr-only"> for {review.job.code}</span>
                           </Button>
                         ),
-                        out: () => (
+                        Out: () => (
                           <Button
                             variant="ghost"
                             size="touch"
@@ -220,7 +220,7 @@ export function JobsReview() {
                             Bring back<span className="sr-only"> {review.job.code}</span>
                           </Button>
                         ),
-                        ready: () => null
+                        Ready: () => null
                       })}
                     </ItemActions>
                   </Item>
@@ -238,7 +238,7 @@ export function JobsReview() {
                 }
               )}
               columns={jobColumns({
-                onAnswer: () => setView("questions"),
+                onAnswer: () => setView("Questions"),
                 onLeaveOut: (code) =>
                   setLeftOut((before) =>
                     A.append(
@@ -253,14 +253,14 @@ export function JobsReview() {
               empty={
                 <>
                   No job here.{" "}
-                  <Button variant="link" size="sm" onClick={() => setFilter("all")}>
+                  <Button variant="link" size="sm" onClick={() => setFilter("All")}>
                     Show all {reviews.length}
                   </Button>
                 </>
               }
             />
           ),
-        questions: () => (
+        Questions: () => (
           <div className="min-h-0 flex-1">
             <ReviewRegion
               mode={RegionMode.Embedded()}
@@ -341,7 +341,7 @@ function jobColumns(actions: {
       label: "Lines",
       width: 96,
       align: "right",
-      cell: (review) => `${JobStatus.is.out(review.status) ? 0 : review.importing} of ${review.job.lines.length}`,
+      cell: (review) => `${JobStatus.is.Out(review.status) ? 0 : review.importing} of ${review.job.lines.length}`,
       sort: (review) => review.job.lines.length
     },
     {
@@ -365,18 +365,18 @@ function jobColumns(actions: {
       width: 136,
       cell: (review) =>
         JobStatus.match(review.status, {
-          waiting: () => (
+          Waiting: () => (
             <Button variant="outline" size="xs" onClick={actions.onAnswer}>
               Answer {review.waiting}
               <span className="sr-only"> for {review.job.code}</span>
             </Button>
           ),
-          out: () => (
+          Out: () => (
             <Button variant="ghost" size="xs" onClick={() => actions.onBringBack(review.job.code)}>
               Bring back<span className="sr-only"> {review.job.code}</span>
             </Button>
           ),
-          ready: () => (
+          Ready: () => (
             <Button variant="quiet" size="xs" onClick={() => actions.onLeaveOut(review.job.code)}>
               Leave out<span className="sr-only"> {review.job.code}</span>
             </Button>

@@ -25,7 +25,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode } from "./tryCode.ts"
+import { objectPropertyNodeType, isNode } from "./tryCode.ts"
 
 const nodeAt: {
   (key: string): (node: Node) => O.Option<Node>
@@ -204,7 +204,7 @@ const keyOf: {
   (options: { readonly lookup?: Lookup }): (property: Node) => O.Option<string>
   (property: Node, options: { readonly lookup?: Lookup }): O.Option<string>
 } = dual(2, (property: Node, { lookup = noLookup }: { readonly lookup?: Lookup }): O.Option<string> =>
-  property.type !== "Property"
+  property.type !== objectPropertyNodeType
     ? O.none()
     : O.flatMap(nodeAt(property, "key"), (key) => {
         if (property["computed"] !== true) return key.type === "Identifier" ? textAt(key, "name") : stringOf(key)
@@ -663,7 +663,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
           }
         }
       }
-      if (node.type === "Property" && node["computed"] !== true) skipped.push("key")
+      if (node.type === objectPropertyNodeType && node["computed"] !== true) skipped.push("key")
       if (node.type === "MemberExpression" && node["computed"] !== true) skipped.push("property")
       for (const [key, value] of R.toEntries(node)) {
         if (key === "parent" || A.contains(skipped, key)) continue

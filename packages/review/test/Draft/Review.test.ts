@@ -1777,14 +1777,14 @@ describe("records with a parent: label, choices, rowAction, and undo across view
       A.map(reviewJobs({ jobs, decisions: saved(state), leftOut }), (review) => review.status)
     )
     const statuses = (list: ReadonlyArray<string>) => [
-      A.filter(list, (status) => status === "ready").length,
-      A.filter(list, (status) => status === "waiting").length
+      A.filter(list, (status) => status === "Ready").length,
+      A.filter(list, (status) => status === "Waiting").length
     ]
     expect(statuses(tally(emptyState, []))).toEqual([16, 8])
     const comma = lineRun(emptyState, Action.cases.AcceptGroup.make({ groupId: "qty:comma", except: [] })).state
     expect(statuses(tally(comma, []))).toEqual([19, 5])
     const out = tally(emptyState, ["J-2045"])
-    expect([...statuses(out), A.filter(out, (status) => status === "out").length]).toEqual([16, 7, 1])
+    expect([...statuses(out), A.filter(out, (status) => status === "Out").length]).toEqual([16, 7, 1])
     expect(questionRows(jobs, ["J-2045"])).toHaveLength(7)
   })
 })

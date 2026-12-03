@@ -68,7 +68,17 @@ import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, parsedAs, sourceOf, specifierName } from "./tryCode.ts"
+import {
+  objectPropertyNodeType,
+  child,
+  children,
+  isNode,
+  nameOf,
+  nodes,
+  parsedAs,
+  sourceOf,
+  specifierName
+} from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/atomBuildsCode")
 
@@ -366,7 +376,7 @@ const defaultsIn = (binding: Node): ReadonlyArray<Node> => {
       ]
     case "ObjectPattern":
       return A.flatMap(nodes(binding["properties"]), (property) =>
-        property.type === "Property"
+        property.type === objectPropertyNodeType
           ? [
               ...(property["computed"] === true ? A.getSomes([child(property, "key")]) : []),
               ...O.match(child(property, "value"), { onNone: () => [], onSome: defaultsIn })
@@ -386,37 +396,33 @@ const defaultsIn = (binding: Node): ReadonlyArray<Node> => {
 
 /** The children of a node that hold values the law reads: names, types and a member's own name left out. */
 const readChildren = (node: Node): ReadonlyArray<Node> => {
-  switch (node.type) {
-    case "MemberExpression":
-      // `Atom.runtime.addGlobalLayer` reads a builder as an object: the builder is not built.
-      return A.flatMap(node["computed"] === true ? children(node) : A.getSomes([child(node, "object")]), (part) =>
-        part === node["object"] && O.isSome(memberOf(part)) ? A.getSomes([child(part, "object")]) : [part]
-      )
-    case "Property":
-    case "MethodDefinition":
-    case "PropertyDefinition":
-    case "AccessorProperty":
-      return A.getSomes([
-        node["computed"] === true ? child(node, "key") : O.none(),
-        child(node, "value"),
-        ...A.map(nodes(node["decorators"]), O.some)
-      ])
-    default:
-      return A.filter(
-        A.flatMap(R.toEntries(node), ([key, value]) =>
-          A.contains(notRead, key) || key === "parent"
-            ? []
-            : A.contains(bindings, key)
-              ? A.flatMap(A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [], defaultsIn)
-              : A.isArray(value)
-                ? A.filter(value, isNode)
-                : isNode(value)
-                  ? [value]
-                  : []
-        ),
-        (part) => !Str.startsWith("TS")(part.type) || A.contains(typedExpressions, part.type)
-      )
+  if (node.type === "MemberExpression") {
+    // `Atom.runtime.addGlobalLayer` reads a builder as an object: the builder is not built.
+    return A.flatMap(node["computed"] === true ? children(node) : A.getSomes([child(node, "object")]), (part) =>
+      part === node["object"] && O.isSome(memberOf(part)) ? A.getSomes([child(part, "object")]) : [part]
+    )
   }
+  if (A.contains([objectPropertyNodeType, "MethodDefinition", "PropertyDefinition", "AccessorProperty"], node.type)) {
+    return A.getSomes([
+      node["computed"] === true ? child(node, "key") : O.none(),
+      child(node, "value"),
+      ...A.map(nodes(node["decorators"]), O.some)
+    ])
+  }
+  return A.filter(
+    A.flatMap(R.toEntries(node), ([key, value]) =>
+      A.contains(notRead, key) || key === "parent"
+        ? []
+        : A.contains(bindings, key)
+          ? A.flatMap(A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [], defaultsIn)
+          : A.isArray(value)
+            ? A.filter(value, isNode)
+            : isNode(value)
+              ? [value]
+              : []
+    ),
+    (part) => !Str.startsWith("TS")(part.type) || A.contains(typedExpressions, part.type)
+  )
 }
 
 /** Every variable declarator under a node, at any depth, with its name and its value. */

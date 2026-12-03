@@ -120,14 +120,19 @@ const typedRules = [
 const Profile = S.fromJsonString(
   S.Struct({
     $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),
+    // literal-case: oxlint configuration value
     plugins: S.Tuple([S.Literal("typescript")]).pipe(S.annotateKey({ description: "The one plugin the rules are in" })),
     options: S.Struct({ typeAware: S.Literal(true) }).pipe(S.annotateKey({ description: "The rules read types" })),
+    // literal-case: oxlint configuration value
     categories: S.Record(S.String, S.Literal("off")).pipe(
       S.annotateKey({ description: "Every category of other rules, off" })
     ),
     rules: S.Struct({
+      // literal-case: oxlint configuration value
       "typescript/no-floating-promises": S.Tuple([S.Literal("error"), S.Struct({ ignoreVoid: S.Literal(false) })]),
+      // literal-case: oxlint configuration value
       "typescript/await-thenable": S.Literal("error"),
+      // literal-case: oxlint configuration value
       "typescript/no-misused-promises": S.Literal("error")
     }).pipe(S.annotateKey({ description: "The three typed rules, each an error" }))
   }).pipe($I.annoteSchema("PromisesProfile", { description: "The typed half of the Promise ban, as it must be" }))

@@ -18,13 +18,13 @@ the orchestrator merges the lanes of a wave into the branch before the next wave
 | 1 | This packet; the trait `literals-are-pascal-case`, its TR-3 row and SF-12 | agent | done |
 | 2 | Decisions: stored words renamed, acronyms as one word, a law and a trait, names, documents and addresses kept | Benjamin | done |
 | 3 | Census of every member, by where its word goes ([history](history/2026-12-03-census.md)) | agent | done |
-| 4 | Law `literal-case:check` with its tests and its mark, off `bun run check` until step 8 | agent | todo |
+| 4 | Law `literal-case:check` with its tests and its mark, off `bun run check` until step 8 | agent | done |
 | 5 | Wave A: foundation; ui-system and review; the CLI's laws; the rest of the CLI | agent | done |
-| 6 | Wave B: the stored and sent words (catalog contract, access, usage, kernel, drivers), with the D1 migration and the old words still read from Durable Object and browser storage; ontology, infra, client, `apps/model` | agent | todo |
+| 6 | Wave B: the stored and sent words (catalog contract, access, usage, kernel, drivers), with the D1 migration and the old words still read from Durable Object and browser storage; ontology, infra, client, `apps/model` | agent | doing |
 | 7 | Wave C: catalog domain, catalog web; wave D: catalog host, `apps/inventory` | agent | todo |
 | 8 | Law on in `bun run check` with no ledger; SF-6's example and the laws' advice in the new words; `bun run check` | agent | todo |
 | 9 | Seen on screen: sign in and sign up; the messy sample through review to the result; Items | agent | todo |
-| 10 | The trait against TR-5's pass bar, or the reason it was not run | agent | todo |
+| 10 | The trait against TR-5's pass bar, or the reason it was not run | agent | done |
 | 11 | Pull request opened, its body saying what was checked and what was not | agent | todo |
 
 Not steps, and Benjamin's: merging the pull request, and the deploy that runs the migration on staging and
@@ -47,5 +47,23 @@ worker time or processor budgets. On a fresh workstation checkout of the same co
 `WaitedRows.property`, `Draft.state`, `Startup` and `SchemaIdiomsCommand` files passed, including the
 full property runs. The inventory app passed all 250 tests.
 
-The UI lane's broader `check:changed` reached the worker's memory limit. A serial `check:changed` was
-started on the merged source. The law named in SF-12 lands in step 8.
+The UI lane's broader `check:changed` reached the worker's memory limit. The serial retry stopped when the integration checkout advanced. The law named in SF-12 lands in step 8.
+
+## Browser comparison on main
+
+On `1fc6ed0e7`, a fresh local database and a new browser session, I chose **Use items_messy.csv**, opened Match
+and read “15 of 15 fields matched”. I chose **Review 200 rows**. Review showed 20 values fixed, Needs a decision 24,
+Cannot import 21 and Ready 155. The import button read **Import 155, skip 45**. The confirmation showed 17 fixed by
+a rule and 138 unchanged from the file. I chose **Import 155 items**. Result showed **Not imported 45**, **Imported
+155**, **Already there 0** and **All 200**. Items listed 155 items. AAT-7076 was `components`, ABA-6174 was
+`supplies`, ADK-2379 was `raw-materials`, AME-7813 was `packaging` and BLM-7910 was `finished-goods`.
+These are the comparison values for step 9.
+
+## Trait check
+
+Two calls to the configured traits MCP server’s `check_traits`, with the approved trait and the sources at
+`1fc6ed0e7`, checked eight single-chunk files before their rename. Both runs flagged all eight, with no
+inconclusives. Reading each declaration confirmed all eight findings. The old members included `sign-in` in
+ShownForm, `sign-in-as` in AuthStep, `ready` in ReviewOutcome, `idle` in ConfirmPhase, `fit` in ColumnSize,
+`rail` in ListMode, `read` in ActivityStep and `wide` in Layout. The runs agreed on 8 of 8 chunks. This meets
+TR-5’s bars for known breaches, wrong findings and repeatability on this sample.

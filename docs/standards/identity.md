@@ -49,6 +49,7 @@ Check: held by the law from step 2 of goals/identity (rule 1 below).
   the struct inside it: `S.Opaque<Shelf, Brand>()(S.Struct(fields).pipe($I.annotate("Shelf", { description })))`.
 
   ```ts
+  // literal-case: Better Auth organization roles
   const Role = LiteralKit(["admin", "viewer"]).pipe($I.annotate("Role", { description: "What a member may do" }))
   ```
 

@@ -3,6 +3,14 @@ type: Decision
 title: "PascalCase members are held by a law, and by a trait for what a law cannot decide"
 date: 2026-12-03
 state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "Law + trait"
+  - "Trait only"
+  - "Law only"
+recommended: "Law + trait"
+answer: "Law + trait"
 ---
 
 Raised by [goals/pascal-case-literals](../../../goals/pascal-case-literals/SPEC.md). Benjamin asked for a trait; TR-1
