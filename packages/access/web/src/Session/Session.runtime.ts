@@ -16,7 +16,6 @@ import * as HttpClientError from "effect/http/HttpClientError"
 
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 import { Shipped } from "@beep/locale/LocaleTag"
-import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
 import { SessionState, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -155,7 +154,8 @@ const readSessionBody = (body: ReadableStream<Uint8Array>): Effect.Effect<string
 export const askSession = (received: (language: Shipped) => void): Effect.Effect<SessionState, SessionFailure> =>
   Effect.suspend(() => {
     const reader = startDecoder()
-    return request(setup.sessionPath, { credentials: "same-origin", headers: browserZoneHeaders(false) }).pipe(
+    // Match the HTML fetch preload, including same-origin credentials and no application headers.
+    return request(setup.sessionPath, { credentials: "same-origin" }).pipe(
       Effect.flatMap((response) => {
         if (response.ok) {
           const language = S.decodeUnknownOption(Shipped)(response.headers.get("content-language"))

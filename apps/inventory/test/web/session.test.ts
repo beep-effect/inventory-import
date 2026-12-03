@@ -205,7 +205,7 @@ const here = () => `${window.location.pathname}${window.location.search}`
 
 describe("the page's start", () => {
   it.effect(
-    "the registry selects the preview header even when the document language differs",
+    "leaves the session headers empty for preload reuse and sends the zone and selected preview on API reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs({ ...pageStart() }, nobody)
       const http = yield* Effect.promise(() => import("../../src/web/lib/OfThisPage.rules.ts"))
@@ -214,8 +214,11 @@ describe("the page's start", () => {
         Effect.provideService(AtomRegistry.AtomRegistry, t.registry),
         Effect.map((sent) => sent.headers)
       )
+      expect(A.map(t.page.asked, (request) => request.headers)).toEqual([{}])
       t.registry.set(t.session.readerLanguage, "en-XA")
-      expect((yield* headers)["x-reader-preview"]).toBe("en-XA")
+      const preview = yield* headers
+      expect(preview["x-reader-time-zone"]).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
+      expect(preview["x-reader-preview"]).toBe("en-XA")
       t.registry.set(t.session.readerLanguage, "es")
       expect((yield* headers)["x-reader-preview"]).toBeUndefined()
     })
