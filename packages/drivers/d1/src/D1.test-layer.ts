@@ -37,7 +37,7 @@ import { IndexPart, StoredTable } from "./StoredTable.schema.ts"
 import { $D1Id } from "./internal/identity.ts"
 import { partOf } from "./internal/indexPart.ts"
 import { inOrder } from "./internal/shapeOrder.ts"
-import { checksIn, indexPartsIn } from "./internal/sqlText.ts"
+import { checksIn, indexPartsIn, sqlText } from "./internal/sqlText.ts"
 
 const $I = $D1Id.create("D1Test")
 
@@ -319,7 +319,10 @@ export class D1Test {
           ...R.getSomes({
             where: O.flatMap(
               O.filter(O.some(statement), () => index.partial === 1),
-              (text) => O.flatMap(O.fromNullishOr(whereClause.exec(text)), (found) => O.fromNullishOr(found[1]))
+              (text) =>
+                O.flatMap(O.fromNullishOr(whereClause.exec(text)), (found) =>
+                  O.map(O.fromNullishOr(found[1]), (where) => sqlText(where, names))
+                )
             )
           })
         }
@@ -365,7 +368,10 @@ export class D1Test {
       }),
       indexes: madeIndexes,
       uniques,
-      checks: A.map(checksIn(created), (check) => ({ ...R.getSomes({ name: check.name }), sql: check.sql })),
+      checks: A.map(checksIn(created), (check) => ({
+        ...R.getSomes({ name: check.name }),
+        sql: sqlText(check.sql, names)
+      })),
       withoutRowid: withoutRowidWords.test(created)
     }
     return yield* S.decodeUnknownEffect(StoredTable)(read).pipe(

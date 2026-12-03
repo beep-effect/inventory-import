@@ -21,6 +21,7 @@
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import type * as S from "effect/Schema"
@@ -30,7 +31,7 @@ import * as Str from "effect/String"
 import type { SQL } from "drizzle-orm"
 import { sql } from "drizzle-orm"
 import type { AnySQLiteColumn, CheckBuilder, SQLiteTable } from "drizzle-orm/sqlite-core"
-import { check, getTableConfig } from "drizzle-orm/sqlite-core"
+import { SQLiteDialect, check, getTableConfig } from "drizzle-orm/sqlite-core"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -38,6 +39,7 @@ import type { Affinity, CheckLiteral, StoredType } from "./CheckRule.schema.ts"
 import { Bound, ColumnRule, ValueRule } from "./CheckRule.schema.ts"
 import type { CheckName } from "./D1Check.schema.ts"
 import { checkNameOf } from "./D1Check.schema.ts"
+import { mentionsColumn } from "./internal/sqlText.ts"
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The name
@@ -139,7 +141,7 @@ export const checkName = <const T extends string, const C extends string, const 
 
 /**
  * The names of the checks on `table` that the driver would not read back as its own: a name that is not a
- * `CheckName`, one whose table is another table, or one whose column the table does not have. A table's test asserts
+ * `CheckName`, one whose table is another table, or a duplicate, or one whose column is absent from the table or predicate. A table's test asserts
  * this is empty.
  *
  * @category rules
@@ -147,12 +149,23 @@ export const checkName = <const T extends string, const C extends string, const 
 export const misnamedChecks = (table: SQLiteTable): ReadonlyArray<string> => {
   const { name, columns, checks } = getTableConfig(table)
   const columnNames = HashSet.fromIterable(A.map(columns, (column) => column.name))
+  const seen = MutableHashSet.empty<string>()
+  const dialect = new SQLiteDialect()
   return A.map(
-    A.filter(
-      checks,
-      (built) =>
-        !O.exists(checkNameOf(built.name), (parts) => parts.table === name && HashSet.has(columnNames, parts.column))
-    ),
+    A.filter(checks, (built) => {
+      const repeated = MutableHashSet.has(seen, built.name)
+      MutableHashSet.add(seen, built.name)
+      return (
+        repeated ||
+        !O.exists(
+          checkNameOf(built.name),
+          (parts) =>
+            parts.table === name &&
+            HashSet.has(columnNames, parts.column) &&
+            mentionsColumn(dialect.sqlToQuery(built.value, "indexes").sql, parts.column)
+        )
+      )
+    }),
     (built) => built.name
   )
 }

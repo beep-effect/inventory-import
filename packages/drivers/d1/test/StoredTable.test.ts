@@ -49,7 +49,7 @@ describe("the stored shape's schemas", () => {
       const type = yield* S.decodeEffect(SqlWord)("text")
       expect(type).toBe("TEXT")
       const condition = yield* S.decodeEffect(SqlText)("\"role\"  IN ( 'a','b' )")
-      expect(condition).toBe("role IN ('a', 'b')")
+      expect(condition).toBe("\"role\" IN ('a', 'b')")
       const key = yield* S.decodeEffect(StoredForeignKey)({
         columns: ["userId"],
         foreignTable: "user",
@@ -67,9 +67,16 @@ describe("the stored shape's schemas", () => {
 })
 
 describe("sqlText", () => {
+  it("distinguishes the NULL keyword from a quoted non-column in a take-back check", () => {
+    const columns = ["takeBackId", "takenBackAt"]
+    const stored = "(takeBackId IS NULL) = (takenBackAt IS NULL)"
+    expect(sqlText('("takeBackId" IS NULL) = ("takenBackAt" IS NULL)', columns)).toBe(stored)
+    expect(sqlText('(takeBackId IS "NULL") = (takenBackAt IS "NULL")', columns)).not.toBe(stored)
+  })
+
   it("drops identifier quotes, comments and extra spaces and keeps a literal exactly", () => {
-    expect(sqlText("\"role\" IN ('admin',  'a \"b\"  c') -- a note")).toBe("role IN ('admin', 'a \"b\"  c')")
-    expect(sqlText("length( reference )\n  = 32 /* why */ AND x")).toBe("length(reference) = 32 AND x")
+    expect(sqlText("\"role\" IN ('admin',  'a \"b\"  c') -- a note", ["role"])).toBe("role IN ('admin', 'a \"b\"  c')")
+    expect(sqlText("length( reference )\n  = 32 /* why */ AND x", [])).toBe("length(reference) = 32 AND x")
   })
 })
 
