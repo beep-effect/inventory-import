@@ -24,7 +24,7 @@ import { decisions, decisionsSentence } from "../src/commands/Decisions/Decision
 import { decisionsListCommand } from "../src/commands/Decisions/Decisions.command.ts"
 import { isDecisionFile } from "../src/commands/Decisions/Decisions.rules.ts"
 import { ChoiceFinding, OfferedOptions, agreementOf } from "../src/commands/Decisions/Decisions.schema.ts"
-import { listAgainst, listDecisions } from "../src/commands/Decisions/Decisions.task.ts"
+import { listAgainst, listDecisions, listUnconfirmed } from "../src/commands/Decisions/Decisions.task.ts"
 import { freeze, freezeSentence } from "../src/commands/Decisions/Freeze.check.ts"
 import { frontmatterOf } from "../src/commands/Docs/Corpus.rules.ts"
 import { Frontmatter } from "../src/commands/Docs/Corpus.schema.ts"
@@ -603,5 +603,121 @@ describe("decision review cases", () => {
         expect(flaggedOutput).toContain("Cannot tell, without the who-chose fields (1):")
       })
     )
+  )
+})
+
+describe("confirming a delegated choice", () => {
+  const witness = "decisions/2026-12-04-witness.md"
+  const named = "explorations/a/decisions/2026-12-04-one-thing"
+  const delegated = five({ answer: "Fields", chose: "orchestrator", asked: "delegated" })
+  const byOwner = five({ answer: "Fields" })
+  const shape = "write a non-empty YAML list of different quoted whole decision paths without .md or #part."
+  const example = ' Example: confirms: ["decisions/2026-12-01-a-choice"].'
+  for (const [description, value, front, target, reason] of [
+    [
+      "missing target",
+      '["decisions/missing"]',
+      byOwner,
+      delegated,
+      "decisions/missing names no decision. Write the path of an existing delegated choice."
+    ],
+    ["sentence", "I confirm it", byOwner, delegated, shape],
+    ["part", `["${named}#one"]`, byOwner, delegated, shape],
+    ["extension", `["${named}.md"]`, byOwner, delegated, shape],
+    ["unquoted path", `[${named}]`, byOwner, delegated, shape],
+    ["empty list", "[]", byOwner, delegated, shape],
+    ["repeated target", `["${named}", "${named}"]`, byOwner, delegated, shape],
+    [
+      "orchestrator confirming",
+      `["${named}"]`,
+      delegated,
+      delegated,
+      "only Benjamin can confirm a delegated choice. Record his answer in a new decision with chose: benjamin."
+    ],
+    [
+      "open confirmation",
+      `["${named}"]`,
+      ["state: open"],
+      delegated,
+      "only an answered decision can confirm a choice. Remove confirms: until the confirmation says state: answered."
+    ],
+    [
+      "self confirmation",
+      '["decisions/2026-12-04-witness"]',
+      byOwner,
+      delegated,
+      "a decision cannot confirm itself. Name the earlier delegated choice."
+    ],
+    [
+      "owner's choice",
+      `["${named}"]`,
+      byOwner,
+      byOwner,
+      `${named} is not an orchestrator choice. Name a delegated choice or remove confirms:.`
+    ]
+  ] as const) {
+    it.effect(
+      `refuses ${description}`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        yield* inTree(
+          { [file]: decision({ front: target }) },
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            yield* onMain()
+            yield* repo.write(repo.join(repo.root, witness), decision({ front: [...front, `confirms: ${value}`] }))
+            const report = yield* Effect.map(decisions(), render(decisionsSentence))
+            expect(printed(report)).toEqual([
+              `err: docs:check FAIL  ${witness}:${front.length + 5}: confirms: ${reason}${example}`
+            ])
+          })
+        )
+      })
+    )
+  }
+
+  it.effect(
+    "lists a choice until another packet confirms it and keeps the frozen targets intact",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const legacy = oldText + "\nBenjamin delegated this decision to the orchestrator."
+      yield* inTree(
+        { [file]: decision({ front: delegated }), [old]: legacy },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          const before = yield* listUnconfirmed(["explorations/a"])
+          expect(before).toContain("Unconfirmed delegated choices (1):")
+          expect(before).toContain(`  ${file}  One thing  2026-12-04  answer: Fields`)
+          yield* repo.write(
+            repo.join(repo.root, witness),
+            decision({
+              front: [...byOwner, "confirms:", `  - "${named}"`, '  - "explorations/a/decisions/2026-11-29-old"']
+            })
+          )
+          expect((yield* Effect.map(decisions(), render(decisionsSentence))).failed).toBe(false)
+          expect((yield* Effect.map(choices(), render(choiceSentence))).failed).toBe(false)
+          expect((yield* Effect.map(freeze(), render(freezeSentence))).failed).toBe(false)
+          const oldAfter = yield* repo.text(repo.join(repo.root, old))
+          expect(oldAfter).toBe(legacy)
+          const delegatedAfter = yield* repo.text(repo.join(repo.root, file))
+          expect(delegatedAfter).toBe(decision({ front: delegated }))
+          const after = yield* listUnconfirmed(["explorations/a"])
+          expect(after).toEqual([
+            "Unconfirmed delegated choices (0):",
+            "Confirmed delegated choices (1):",
+            `  ${file}  One thing  2026-12-04  answer: Fields  confirmed by ${witness}`,
+            "Cannot tell who chose from fields; the body records or reports delegation (1):",
+            `  ${old}  confirmed by ${witness}`
+          ])
+          yield* repo.write(
+            repo.join(repo.root, old),
+            Str.replace("state: answered", `state: answered\nconfirms: ["${named}"]`)(legacy)
+          )
+          const changed = yield* Effect.map(freeze(), render(freezeSentence))
+          expect(printed(changed)).toContain(
+            `err: docs:check FAIL  ${old}:6: write confirms: in a new answered decision, for example confirms: ["decisions/2026-12-01-a-choice"]. Restore this frozen file.`
+          )
+        })
+      )
+    })
   )
 })

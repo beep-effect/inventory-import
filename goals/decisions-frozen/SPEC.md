@@ -54,7 +54,7 @@ that invents an answer or a recommendation for an old file. The typed links betw
       old decision.
 - [x] `bun run beep decisions list --against <packet>` (or the name step 2 gives it) prints the decisions taken
       against the recommendation, with those it cannot tell listed as unknown.
-- [ ] The choices made under delegation that Benjamin has not confirmed can be printed by one command.
+- [x] The choices made under delegation that Benjamin has not confirmed can be printed by one command.
 
 ## Open, Benjamin's
 

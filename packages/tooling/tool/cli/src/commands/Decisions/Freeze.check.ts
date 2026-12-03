@@ -82,6 +82,10 @@ export const freezeSentence: (finding: FreezeFinding) => Line = FreezeFinding.ma
         ? `${file}:${line} changes a decision main holds as answered: a blank line here was added or taken away.`
         : `${file}:${line} changes a decision main holds as answered: '${quoted(text)}'.`
     }),
+  ConfirmationAdded: ({ file, line }) =>
+    err(
+      `docs:check FAIL  ${file}:${line}: write confirms: in a new answered decision, for example confirms: ["decisions/2026-12-01-a-choice"]. Restore this frozen file.`
+    ),
   ChoiceAdded: ({ file, line, key }) =>
     err(
       `docs:check FAIL  ${file}:${line}: remove ${key}:; no old decision is given the who-chose fields; it reads unknown (2026-12-03-no-old-decision-is-given-the-who-chose-fields.md).`
@@ -280,7 +284,16 @@ export const decisionAgainstMain = (input: {
       ? [FreezeFinding.cases.ChoiceAdded.make({ file, line: O.getOrElse(R.get(after.value.keys, key), () => 1), key })]
       : []
   )
-  return A.flatten([values, added, body])
+  const confirmation =
+    !R.has(before.value.fields, "confirms") && R.has(after.value.fields, "confirms")
+      ? [
+          FreezeFinding.cases.ConfirmationAdded.make({
+            file,
+            line: O.getOrElse(R.get(after.value.keys, "confirms"), () => 2)
+          })
+        ]
+      : []
+  return A.flatten([values, added, confirmation, body])
 }
 
 /**

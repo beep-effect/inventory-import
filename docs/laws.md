@@ -32,12 +32,16 @@ copied tests included, with no override.
 
 **What fails the check.** Write to these from the start (in name order, which `docs:check` holds):
 
+- **A confirmation is a decision** (`docs:check`, `explorations/knowledge-format/decisions/2026-12-03-a-confirmation-is-a-decision-with-confirms.md`):
+  Benjamin records his confirmation in a new answered decision. Its `confirms:` lists distinct whole delegated
+  decisions by quoted path without `.md`. Older decisions without choice fields can be confirmed. The earlier files
+  stay intact. `bun run beep decisions list --unconfirmed [packet...]` prints outstanding choices, then each confirmed choice and the file that confirms it. Legacy prose appears separately.
 - **A decision is frozen once answered** (Benjamin, 2026-12-03,
   `explorations/knowledge-format/decisions/2026-12-03-a-decision-is-frozen-once-answered.md`; goals/decisions-frozen,
   step 1; `docs:check`): on a branch, a decision file `main` holds as answered (or superseded), in the root's
   `decisions/`, an exploration's or a goal's, keeps its body and every value of its frontmatter as `main` has them,
   compared with where the branch left `main` as the plan law is, on a branch of Markdown alone too. Four edits pass:
-  a key outside the who-chose fields that `main` lacks added, `governs:` changed, added or taken away (it follows the code that cites the decision:
+  a key outside `confirms:` and the who-chose fields that `main` lacks added, `governs:` changed, added or taken away (it follows the code that cites the decision:
   `explorations/knowledge-format/decisions/2026-12-03-the-freeze-skips-governs.md`), a link's destination changed (its
   text and every other character kept; an autolink's address is its text, and stays), and the marks
   `bun run beep decisions supersede` writes. A change of mind is a new decision whose `supersedes:` lists what it

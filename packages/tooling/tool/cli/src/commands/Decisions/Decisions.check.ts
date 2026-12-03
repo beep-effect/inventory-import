@@ -29,6 +29,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { confirmations } from "./Confirmation.rules.ts"
 import { baseName, field, isDecisionFile, isLog, isNamed, logNames } from "./Decisions.rules.ts"
 import { DecisionState, DecisionsFinding, Frozen } from "./Decisions.schema.ts"
 import { supersession } from "./Supersession.rules.ts"
@@ -97,6 +98,8 @@ export const decisionsSentence: (finding: DecisionsFinding) => Line = DecisionsF
       `${file}:${line}: supersedes: names this decision itself. A decision supersedes an earlier one; name that one, or\n` +
         "    take the entry out."
     ),
+  ConfirmationRefused: ({ file, line, said }) =>
+    fail(`${file}:${line}: confirms: ${said} Example: confirms: ["decisions/2026-12-01-a-choice"].`),
   OpenSupersedes: ({ file, line }) =>
     fail(
       `${file}:${line}: supersedes: on a decision whose state is open. An open decision supersedes nothing: what it names\n` +
@@ -245,13 +248,14 @@ export const decisions = Effect.fn("Decisions.check")(function* (): Effect.fn.Re
     { concurrency: 1 }
   )
   const unwhole = A.map(read, ({ file, text }) => lacks(file, text))
-  const linked = supersession(read)
+  const superseded = supersession(read)
   const refused = A.flatten([
     A.map(irregular, (file) => DecisionsFinding.cases.IrregularPath.make({ file })),
     A.flatten(frozen),
     fresh,
     A.flatten(unwhole),
-    linked.findings
+    superseded.findings,
+    confirmations(superseded.linked).findings
   ])
   return A.isReadonlyArrayNonEmpty(refused)
     ? refused
@@ -259,7 +263,7 @@ export const decisions = Effect.fn("Decisions.check")(function* (): Effect.fn.Re
         DecisionsFinding.cases.Held.make({
           frozen: A.length(R.keys(pins)),
           decisions: A.length(own),
-          supersessions: linked.answered
+          supersessions: superseded.answered
         })
       )
 })

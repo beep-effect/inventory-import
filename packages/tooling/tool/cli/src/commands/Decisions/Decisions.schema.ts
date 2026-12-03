@@ -115,6 +115,25 @@ export declare namespace DecisionId {
   export type Encoded = string
 }
 
+/** The distinct whole decisions named by a confirmation. */
+export const ConfirmedDecisions = S.NonEmptyArray(
+  DecisionId.pipe(S.annotateKey({ description: "A whole decision confirmed by this answer" }))
+)
+  .check(S.isUnique())
+  .pipe(
+    $I.annoteSchema("ConfirmedDecisions", {
+      description: "One or more distinct whole decisions confirmed by this answer"
+    })
+  )
+
+/** The decoded value of `ConfirmedDecisions`. */
+export type ConfirmedDecisions = typeof ConfirmedDecisions.Type
+
+/** The encoded value of `ConfirmedDecisions`. */
+export declare namespace ConfirmedDecisions {
+  export type Encoded = readonly [string, ...ReadonlyArray<string>]
+}
+
 /**
  * The name of one part of a decision, in the writer's words: a decision has no anchors, so any words do, but not none
  * and not only white space.
@@ -514,6 +533,9 @@ export class Linked extends S.Opaque<Linked, { readonly brand: unique symbol }>(
       S.annotateKey({ description: "Each top-level key with its value as the YAML parser gave it" })
     ),
     keys: S.Record(S.String, S.Int).pipe(S.annotateKey({ description: "The line of each top-level key in the file" })),
+    confirmsQuoted: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the confirmation list uses quoted YAML scalars" })
+    ),
     type: S.Option(S.String).pipe(S.annotateKey({ description: "What its type: says, when it says one" }))
   }).pipe($I.annoteSchema("Linked", { description: "A decision file read for its links" }))
 ) {}
@@ -524,6 +546,7 @@ export declare namespace Linked {
     readonly file: string
     readonly fields: { readonly [key: string]: unknown }
     readonly keys: { readonly [key: string]: number }
+    readonly confirmsQuoted: boolean
     readonly type: O.Option<string>
   }
 }
@@ -682,6 +705,11 @@ export const DecisionsFinding = S.TaggedUnion({
     entry: S.String.pipe(S.annotateKey({ description: "The entry of superseded_by: no supersedes: answers" }))
   },
   SelfNamed: { file: fileKey, line: lineKey },
+  ConfirmationRefused: {
+    file: fileKey,
+    line: lineKey,
+    said: S.String.pipe(S.annotateKey({ description: "Why this confirmation is refused and how to record it" }))
+  },
   OpenSupersedes: { file: fileKey, line: lineKey },
   Circular: {
     file: fileKey,
@@ -739,6 +767,7 @@ export declare namespace DecisionsFinding {
     | { readonly _tag: "Unmarked"; readonly file: string; readonly by: string; readonly entry: string }
     | { readonly _tag: "Unclaimed"; readonly file: string; readonly line: number; readonly entry: string }
     | { readonly _tag: "SelfNamed"; readonly file: string; readonly line: number }
+    | { readonly _tag: "ConfirmationRefused"; readonly file: string; readonly line: number; readonly said: string }
     | { readonly _tag: "OpenSupersedes"; readonly file: string; readonly line: number }
     | { readonly _tag: "Circular"; readonly file: string; readonly line: number; readonly named: string }
     | { readonly _tag: "StateStale"; readonly file: string; readonly line: number }
@@ -795,6 +824,7 @@ export const FreezeFinding = S.TaggedUnion({
     line: lineKey,
     text: S.String.pipe(S.annotateKey({ description: "The line as the branch writes it, or main's when it is gone" }))
   },
+  ConfirmationAdded: { file: fileKey, line: lineKey },
   ChoiceAdded: {
     file: fileKey,
     line: lineKey,
@@ -863,6 +893,7 @@ export declare namespace FreezeFinding {
         readonly line: number
         readonly text: string
       }
+    | { readonly _tag: "ConfirmationAdded"; readonly file: string; readonly line: number }
     | ChoiceAdded.Encoded
     | {
         readonly _tag: "ValueChanged"

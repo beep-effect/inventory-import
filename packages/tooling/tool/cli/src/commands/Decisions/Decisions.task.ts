@@ -19,9 +19,10 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { frontmatterOf } from "../Docs/Corpus.rules.ts"
+import { bodyOf, frontmatterOf } from "../Docs/Corpus.rules.ts"
 import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { choiceOf } from "./Choice.rules.ts"
+import { confirmations } from "./Confirmation.rules.ts"
 import { frozenPath, inventory, irregularSentence } from "./Decisions.check.ts"
 import type { Entry } from "./Decisions.rules.ts"
 import {
@@ -37,8 +38,17 @@ import {
   rowEntry,
   slugOf
 } from "./Decisions.rules.ts"
-import { Agreement, ChoiceRow, DecisionState, Frozen, MoveFinding, agreementOf, isOffered } from "./Decisions.schema.ts"
-import { stateOf } from "./Supersession.rules.ts"
+import {
+  Agreement,
+  ChoiceKey,
+  ChoiceRow,
+  DecisionState,
+  Frozen,
+  MoveFinding,
+  agreementOf,
+  isOffered
+} from "./Decisions.schema.ts"
+import { linkedOf, stateOf } from "./Supersession.rules.ts"
 
 /**
  * A packet's decisions folder: `<packet>/decisions`, or the root's own `decisions` when the packet named is it.
@@ -117,6 +127,76 @@ const againstLines = (row: ChoiceRow): ReadonlyArray<string> => {
   ]
 }
 
+const wantedFolders = (packets: ReadonlyArray<string>) =>
+  A.map(
+    A.filter(packets, (packet) => /^(?:decisions|(?:explorations|goals)\/(?!\.{1,2}$)[^/]+)$/.test(packet)),
+    decisionsFolderOf
+  )
+
+const choiceFiles = Effect.fn("Decisions.choiceFiles")(function* (packets: ReadonlyArray<string>): Effect.fn.Return<
+  {
+    readonly files: ReadonlyArray<{ readonly file: string; readonly text: string }>
+    readonly irregular: ReadonlyArray<string>
+  },
+  RepoError,
+  Repo | FileSystem.FileSystem
+> {
+  const repo = yield* Repo
+  const { files, irregular } = yield* inventory(A.isReadonlyArrayEmpty(packets) ? undefined : wantedFolders(packets))
+  const read = yield* Effect.forEach(
+    A.filter(files, isDecisionFile),
+    (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => ({ file, text })),
+    { concurrency: 1 }
+  )
+  return { files: read, irregular }
+})
+
+/** Print delegated answers with the decisions that confirm them, including confirmations outside the requested packets. */
+export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* (
+  packets: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
+  const { files, irregular } = yield* choiceFiles([])
+  const linked = linkedOf(files)
+  const { byTarget } = confirmations(linked)
+  const wanted = wantedFolders(packets)
+  const unconfirmed = A.empty<string>()
+  const confirmed = A.empty<string>()
+  const legacy = A.empty<string>()
+  const bodies = R.fromEntries(A.map(files, ({ file, text }) => [file, text] as const))
+  for (const one of linked) {
+    if (
+      !O.contains(one.type, "Decision") ||
+      (A.isReadonlyArrayNonEmpty(packets) && !A.contains(wanted, folderOf(one.file)))
+    )
+      continue
+    const by = A.map(byTarget[one.file] ?? [], (edge) => edge.by)
+    const witness = A.isReadonlyArrayNonEmpty(by) ? `  confirmed by ${A.join(by, ", ")}` : ""
+    if (one.fields.chose === "orchestrator") {
+      const line = `  ${one.file}  ${one.fields.title}  ${one.fields.date}  answer: ${one.fields.answer}${witness}`
+      if (A.isReadonlyArrayNonEmpty(by)) confirmed.push(line)
+      else unconfirmed.push(line)
+    } else if (!A.some(ChoiceKey.literals, (key) => R.has(one.fields, key))) {
+      const body = Str.replace(/\s+/g, " ")(bodyOf(bodies[one.file] ?? "").text)
+      if (
+        /\b(?:Benjamin delegated (?:this decision|these decisions|the night's decisions)|he had delegated that night's decisions) to the orchestrator\b/i.test(
+          body
+        ) ||
+        /\borchestrator session reported that Benjamin had delegated decisions to it\b/i.test(body)
+      )
+        legacy.push(`  ${one.file}${witness}`)
+    }
+  }
+  return A.flatten([
+    A.map(irregular, (path) => `Skipped ${irregularSentence(path)}`),
+    [`Unconfirmed delegated choices (${unconfirmed.length}):`],
+    unconfirmed,
+    [`Confirmed delegated choices (${confirmed.length}):`],
+    confirmed,
+    [`Cannot tell who chose from fields; the body records or reports delegation (${legacy.length}):`],
+    legacy
+  ])
+})
+
 /**
  * The answered decisions of the packets named (every decisions folder when none is), by their agreement with the
  * recommendation: those taken against it, each with what was recommended, what was answered and who chose; then how
@@ -128,30 +208,19 @@ const againstLines = (row: ChoiceRow): ReadonlyArray<string> => {
 export const listAgainst = Effect.fn("Decisions.listAgainst")(function* (
   packets: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
-  const repo = yield* Repo
-  const wanted = A.map(
-    A.filter(packets, (packet) => /^(?:decisions|(?:explorations|goals)\/(?!\.{1,2}$)[^/]+)$/.test(packet)),
-    decisionsFolderOf
-  )
-  const { files: found, irregular } = yield* inventory(A.isReadonlyArrayEmpty(packets) ? undefined : wanted)
-  const files = A.filter(found, isDecisionFile)
-  const read = yield* Effect.forEach(
-    files,
-    (file) =>
-      Effect.map(repo.text(repo.join(repo.root, file)), (text) => {
-        const frontmatter = frontmatterOf(text)
-        const fields = Frontmatter.guards.Mapping(frontmatter) ? frontmatter.fields : R.empty<string, unknown>()
-        return {
-          state: stateOf(fields),
-          row: ChoiceRow.make({
-            file,
-            title: typeof fields.title === "string" ? fields.title : baseName(file),
-            choice: choiceOf(fields).choice
-          })
-        }
-      }),
-    { concurrency: 1 }
-  )
+  const { files, irregular } = yield* choiceFiles(packets)
+  const read = A.map(files, ({ file, text }) => {
+    const frontmatter = frontmatterOf(text)
+    const fields = Frontmatter.guards.Mapping(frontmatter) ? frontmatter.fields : R.empty<string, unknown>()
+    return {
+      state: stateOf(fields),
+      row: ChoiceRow.make({
+        file,
+        title: typeof fields.title === "string" ? fields.title : baseName(file),
+        choice: choiceOf(fields).choice
+      })
+    }
+  })
   const answered = A.map(
     A.filter(read, (one) =>
       O.exists(one.state, (state) => DecisionState.is.answered(state) || DecisionState.is.superseded(state))

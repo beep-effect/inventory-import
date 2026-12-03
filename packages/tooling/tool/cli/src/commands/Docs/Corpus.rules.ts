@@ -22,6 +22,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { YAMLMap } from "yaml"
 import { LineCounter, isAlias, isMap, isScalar, isSeq, parseDocument } from "yaml"
 
 import {
@@ -164,8 +165,10 @@ const startOf = (node: unknown): O.Option<number> =>
  *
  * @category rules
  */
-export const frontmatterOf = (text: string): Frontmatter => {
-  const lines = linesOf(text)
+export const frontmatterOf = (
+  input: string | { readonly text: string; readonly inspectMapping: (mapping: YAMLMap) => void }
+): Frontmatter => {
+  const lines = linesOf(P.isString(input) ? input : input.text)
   return Block.$match(blockOf(lines), {
     None: () => Frontmatter.cases.Absent.make({}),
     Unclosed: () =>
@@ -203,6 +206,7 @@ export const frontmatterOf = (text: string): Frontmatter => {
               }),
               reason: `the key on this line is ${keySaid(untexted.value.key)}, not text`
             })
+          if (!P.isString(input)) input.inspectMapping(contents)
           const keys = A.filterMap(contents.items, (pair) =>
             isScalar(pair.key) && P.isString(pair.key.value)
               ? Result.succeed([pair.key.value, lineOf(pair.key)] as const)

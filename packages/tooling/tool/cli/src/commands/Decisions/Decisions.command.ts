@@ -17,7 +17,7 @@ import * as Flag from "effect/cli/Flag"
 import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { PacketFolder } from "./Decisions.schema.ts"
-import { listAgainst, listDecisions, moveDecisions, moveSentence } from "./Decisions.task.ts"
+import { listAgainst, listDecisions, listUnconfirmed, moveDecisions, moveSentence } from "./Decisions.task.ts"
 import { supersedeDecisions, supersedeSentence } from "./Supersede.task.ts"
 
 /** `decisions list`. */
@@ -31,6 +31,12 @@ export const decisionsListCommand = Command.make(
       ),
       Argument.variadic()
     ),
+    unconfirmed: Flag.Boolean("unconfirmed").pipe(
+      Flag.withDescription(
+        "Print delegated choices and their confirming decisions, then older decisions that report delegation in their body"
+      ),
+      Flag.withDefault(false)
+    ),
     against: Flag.Boolean("against").pipe(
       Flag.withDescription(
         "Print the answered decisions taken against the recommendation, with what was recommended, what was answered and who chose; then those it cannot tell (no who-chose fields), each file; then those that agree"
@@ -39,17 +45,26 @@ export const decisionsListCommand = Command.make(
     )
   },
   (args) =>
-    (args.against ? listAgainst(args.packets) : listDecisions(args.packets)).pipe(
+    (args.unconfirmed
+      ? listUnconfirmed(args.packets)
+      : args.against
+        ? listAgainst(args.packets)
+        : listDecisions(args.packets)
+    ).pipe(
       Effect.flatMap((lines) => Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true }))
     )
 ).pipe(
   Command.withShortDescription("Each decision file's date, state and title, a folder at a time. Writes nothing"),
   Command.withDescription(
-    "Each decision file's date, state and title, a folder at a time. Writes nothing. With `--against`, the answered decisions of the packets named (every decisions folder when none is) by whether the answer is the recommendation, computed from the fields `chose`, `asked`, `options`, `recommended` and `answer` (explorations/knowledge-format/decisions/2026-12-03-the-who-chose-fields.md): first those taken against it, each with its file, title, recommendation, answer (said when it is outside the options) and who chose; then how many it cannot tell, a decision without the fields, each file listed; then how many agree. An open decision has no answer yet and is only counted."
+    "Each decision file's date, state and title, a folder at a time. Writes nothing. With `--against`, the answered decisions of the packets named (every decisions folder when none is) by whether the answer is the recommendation, computed from the fields `chose`, `asked`, `options`, `recommended` and `answer` (explorations/knowledge-format/decisions/2026-12-03-the-who-chose-fields.md): first those taken against it, each with its file, title, recommendation, answer (said when it is outside the options) and who chose; then how many it cannot tell, a decision without the fields, each file listed; then how many agree. An open decision has no answer yet and is only counted. With `--unconfirmed`, list delegated choices awaiting confirmation, then confirmed choices with the files confirming them, then older decisions whose body reports delegation."
   ),
   examples([
     { does: "Prints every packet's decisions, each with its date, state and title" },
     { words: "explorations/merge-conflicts", does: "Prints one packet's decisions" },
+    {
+      words: "--unconfirmed explorations/ideal-architecture",
+      does: "Lists delegated choices in this packet and the decisions confirming them across all packets"
+    },
     { words: "--against decisions", does: "Lists root product decisions by agreement" },
     {
       words: "--against explorations/knowledge-format",
