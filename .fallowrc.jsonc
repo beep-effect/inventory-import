@@ -76,6 +76,8 @@
       "packages/drivers/openrouter/tsconfig.test.json",
       "packages/foundation/browser/browser/tsconfig.json",
       "packages/foundation/browser/browser/tsconfig.test.json",
+      "packages/foundation/modeling/agent-record-model/tsconfig.json",
+      "packages/foundation/modeling/agent-record-model/tsconfig.test.json",
       "packages/foundation/modeling/csv/tsconfig.json",
       "packages/foundation/modeling/csv/tsconfig.test.json",
       "packages/foundation/modeling/identity/tsconfig.json",
