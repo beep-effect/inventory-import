@@ -264,7 +264,7 @@ export const reasonShown: {
  */
 export const leftOutOffer = (kept: string): RegionProblem =>
   RegionProblem.make({
-    kind: "clash",
+    kind: ProblemKindId.Enum.Clash,
     answer: { kind: "Type", column: "sku" },
     ask: O.some("Type another SKU"),
     rivals: O.some([kept])

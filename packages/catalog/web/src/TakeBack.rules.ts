@@ -16,7 +16,7 @@ const rowsNamedInLine = 10
 /**
  * Name a match's affected rows and count, after the words that say what the match did.
  *
- * @example takenPartsSentence({ lead: "Marcus matched SKU again", kind: "stored", count: 2, rows: ["row-4", "row-9"] })
+ * @example takenPartsSentence({ lead: "Marcus matched SKU again", kind: "Stored", count: 2, rows: ["row-4", "row-9"] })
  * // "Marcus matched SKU again: 2 keep-or-replace answers were taken back, on rows 4 and 9."
  */
 export const takenPartsSentence = (taken: {

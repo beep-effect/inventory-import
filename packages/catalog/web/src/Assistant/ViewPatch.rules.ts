@@ -61,7 +61,7 @@ const valueSentence: {
 /**
  * The change in the past tense, for the list of applied changes.
  *
- * @example describe(columns, { kind: "sort", column: "name", direction: "desc" }) // "Sorted by Name, Z to A"
+ * @example describe(columns, { kind: "Sort", column: "name", direction: "Desc" }) // "Sorted by Name, Z to A"
  */
 export const describe: {
   (change: ViewChange): (columns: ColumnCatalog) => string
@@ -279,7 +279,7 @@ const touches: {
  * Whether a later change set the same part of the view (the order, one column's filter, one column's visibility):
  * then the earlier change no longer shows, and taking it back must not undo the later one.
  *
- * @example overtaken({ kind: "sort", column: "name", direction: "asc" }, [{ kind: "sort", column: "sku", direction: "asc" }]) // true
+ * @example overtaken({ kind: "Sort", column: "name", direction: "Asc" }, [{ kind: "Sort", column: "sku", direction: "Asc" }]) // true
  */
 export const overtaken: {
   (later: ReadonlyArray<ViewChange>): (change: ViewChange) => boolean
