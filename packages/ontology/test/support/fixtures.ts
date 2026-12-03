@@ -81,5 +81,5 @@ export const contacts = { query: contactsQuery, fixture: contactsFixture } as co
  */
 export const suttonParty: string = suttonPartyFixture
 
-/** The committed OWL file, as `bun run ontology:write` wrote it. */
+/** The committed OWL file, as `bun run beep ontology write` wrote it. */
 export const ontology: string = ontologyText
