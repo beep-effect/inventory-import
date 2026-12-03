@@ -68,9 +68,10 @@ describe("generated pages in merge commits", () => {
         yield* git("checkout", "-qb", "map-change", "HEAD^2")
         const standard = repo.join(repo.root, "docs/standards/after-confirm.md")
         const title = "Every imported row has an outcome"
+        const oldStandard = yield* repo.text(standard)
         yield* repo.write(
           standard,
-          Str.replace(yield* repo.text(standard), "title: The result tells the whole truth", "title: " + title)
+          Str.replace(oldStandard, "title: The result tells the whole truth", "title: " + title)
         )
         yield* repo.write(repo.join(repo.root, map), "stale map\n")
         yield* git("commit", "-qam", "stale map on one side")
@@ -79,7 +80,8 @@ describe("generated pages in merge commits", () => {
         expect(paused.code).toBe(1)
         expect(paused.stderr).toContain("git merge --continue")
         const stagedMap = yield* git("rev-parse", `:${map}`)
-        expect(yield* git("show", `:${map}`)).toContain(title)
+        const stagedText = yield* git("show", `:${map}`)
+        expect(stagedText).toContain(title)
         yield* git("-c", "core.editor=true", "merge", "--continue")
         const committedMap = yield* git("rev-parse", `HEAD:${map}`)
         expect(committedMap).toBe(stagedMap)
