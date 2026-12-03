@@ -37,7 +37,7 @@ export function ReaderWarnings(props: ReaderWarningsProps) {
         {warnings.length === 1 ? (
           <p>{warnings[0]?.message}</p>
         ) : (
-          <ul className="list-disc pl-4">
+          <ul className="list-disc ps-4">
             {A.map(warnings, (warning) => (
               <li key={warning.message}>{warning.message}</li>
             ))}

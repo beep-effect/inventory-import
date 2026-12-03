@@ -20,7 +20,7 @@ own pull request.
 | 2 | Why `main` fails: each failing job of the 21 failed runs sorted as a flake, a limit under load or two branches that met, in a table here; each flake fixed or its test rewritten ([the table](#step-2-why-main-failed)) | Trunk health, Test depth | agent | done |
 | 3 | The merge queue: `main`'s ruleset in `GitHub.stack.ts` gains it, the workflows run the required checks for the queue's own event, and a pair of pull requests that pass apart and fail together is shown refused; the stack's deploy is his. Waits for the repository's move to an organization and for his goals to be done | Trunk health, Enforcement | agent, then Benjamin | todo [waits](#step-3-the-merge-queue-waits) |
 | 3b | The check at merge, until the queue: `bun run beep pr merge <n>`, its schemas first, which refuses while `main` or the pull request's own run is red, checks the head merged with the current `main` when `main` has moved since that run, and merges at once; CI names the `main` each pull request's run tested; the hook refuses `gh pr merge` ([the design](#step-3b-the-check-at-merge)) | Trunk health, Enforcement | agent | done |
-| 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses anyone else's push, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | doing [waits](#step-4-the-reference-point) |
+| 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses deletion and rewrites, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | doing [evidence](#step-4-the-reference-point) |
 | 5 | Unchecked values: the rule (decode or prove) written into `docs/standards/schema-first.md`; a law that reads every `disableChecks`, landed with today's 163 places in its ledger; each place where a refusal would come earlier listed first; then the ledger emptied, a package a pull request | Type and schema discipline | agent, Benjamin where a person would see a change | doing [the law](#step-5-unchecked-values) |
 | 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | done |
 | 7 | Checks turned off: the two comments of ours gone, the kit's eight casts added to the list for beep-effect, the vendored components named as the one exception in the law that reads them | Type and schema discipline | agent | done |
@@ -171,8 +171,9 @@ The reference point is the branch `reference`, Benjamin's choice of 2026-12-01
   `main`'s history does not hold and a branch moved off `main`. The push is never forced.
 - `.github/workflows/reference.yml`: one job, run only when CI's push run of `main` in this repository concluded
   `success`, the one job of ours that may write.
-- The ruleset "reference point" in `GitHub.stack.ts`: creation, update, deletion and a rewrite refused to everyone,
-  GitHub Actions (app 15368) the one bypass, no admin bypass.
+- The ruleset "reference point" in `GitHub.stack.ts` refuses deletion and rewrites, with no bypass. A writer may
+  fast-forward the branch. Benjamin chose this after GitHub refused the Actions bypass
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-reference-point-moves-forward-only.md)).
 
 What was checked: `Ci.test.ts` runs the command against a real git with a bare origin, every case above, the older
 run that passes second among them; `ReferenceWorkflow.test.ts` reads the workflow as GitHub parses it (its trigger,
@@ -187,21 +188,19 @@ Seen on GitHub, 2026-12-01, after #479 merged (`a8daa7df`):
 | [46603707390](https://github.com/kriegcloud/inventory-import/actions/runs/46603707390) | `65e1a984`, merged before #479 | passed | failed: `Unknown subcommand "reference"`. The job checked out the commit CI checked and ran that commit's CLI, which had no such command |
 
 The last row is a defect of #479's workflow, fixed in the follow-up: the job checks out `main` as the workflow runs it,
-so the command is always `main`'s, and the commit it is given is looked up in that history. A push run of `main` that
-failed, rather than one cancelled, has not happened yet; when one does, its skipped run is added here.
+so the command is always `main`'s, and the commit it is given is looked up in that history.
 
-**Waits** for Benjamin's deploy of the GitHub stack, which he chose on 2026-12-01 to make later
-([decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-reference-points-ruleset-is-deployed-later.md)).
-Until then CI moves `reference` forward only, and nothing refuses a person's push to it. A push run of `main` that
-failed, rather than one cancelled, is added to the table above when one happens.
+On 2026-12-03 [push CI](https://github.com/beep-effect/inventory-import/actions/runs/47166698386) passed on
+`a4014770`. The [reference job](https://github.com/beep-effect/inventory-import/actions/runs/47168484020/job/144475051874)
+recorded the move from `3f4415b6` to that commit. Later the [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47168418180)
+failed at `1fc6ed0e`. Its [reference run](https://github.com/beep-effect/inventory-import/actions/runs/47169963590)
+skipped the move. The remote branch still pointed to `a4014770`.
 
-- The deploy, his, from a workstation: `bunx alchemy deploy packages/infra/src/GitHub.stack.ts --stage prod`. It also
-  shows whether GitHub takes its own app (GitHub Actions, 15368) as the only bypass on a repository a person owns; a
-  refusal there names the ruleset.
-- Then the check, the agent's, once: `gh api repos/kriegcloud/inventory-import/rulesets` lists "reference point", and
-  a push from a workstation, `git push origin origin/reference^:refs/heads/reference` (a move back, which git would
-  also call a rewrite), and `git push origin origin/main:refs/heads/reference` (a move forward), are both refused by
-  the ruleset, with what GitHub said written here. Neither is tried before the deploy.
+GitHub lists [ruleset 28639534](https://github.com/beep-effect/inventory-import/rules/28639534) as active on
+`refs/heads/reference`, with both rules and no bypass. GitHub's rule suite 5549311098 recorded
+`github-actions[bot]` advancing the branch from `3f4415b6` to `a4014770`. Both rules passed. The rule-suite
+query for failures on this ref returned none. A refused rewrite still needs evidence. A forward push by a writer is
+permitted by the decision above.
 
 ## Step 5, unchecked values
 

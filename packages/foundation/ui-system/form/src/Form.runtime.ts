@@ -16,12 +16,15 @@ import { useAtomMount, useAtomSet } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as F from "effect/Function"
 import { dual, identity } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaIssue from "effect/SchemaIssue"
 import type * as Scope from "effect/Scope"
 import * as Atom from "effect/reactivity/Atom"
@@ -69,7 +72,93 @@ const validationLogic: ValidationLogicFn = (props) =>
       })
   })
 
-const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
+/** The AST used for expected-type text. Union members are described in their encoded form. */
+const expectedType = F.memoize((ast: SchemaAST.AST): SchemaAST.AST => {
+  const schema = S.make<S.Top>(ast)
+  const twin = P.isString(S.resolveAnnotations(schema)?.identifier)
+    ? schema.annotate({ identifier: undefined }).ast
+    : ast
+  return Match.value(twin).pipe(
+    Match.tags({
+      Union: (union) =>
+        new SchemaAST.Union(
+          A.map(union.types, (member) => expectedType(SchemaAST.toEncoded(member))),
+          union.options,
+          union.annotations,
+          union.checks,
+          union.encoding,
+          union.context,
+          union.encodingChecks
+        ),
+      Suspend: (suspended) =>
+        new SchemaAST.Suspend(
+          () => expectedType(suspended.thunk()),
+          suspended.annotations,
+          suspended.checks,
+          suspended.encoding,
+          suspended.context
+        ),
+      // A union names the literal discriminants of a struct or tuple in its expected type.
+      Objects: (struct) =>
+        new SchemaAST.Objects(
+          A.map(struct.propertySignatures, (field) =>
+            SchemaAST.isLiteral(field.type)
+              ? new SchemaAST.PropertySignature(field.name, expectedType(field.type))
+              : field
+          ),
+          struct.indexSignatures,
+          struct.annotations,
+          struct.checks,
+          struct.encoding,
+          struct.context,
+          struct.encodingChecks
+        ),
+      Arrays: (tuple) =>
+        new SchemaAST.Arrays(
+          tuple.isMutable,
+          A.map(tuple.elements, (item) => (SchemaAST.isLiteral(item) ? expectedType(item) : item)),
+          tuple.rest,
+          tuple.annotations,
+          tuple.checks,
+          tuple.encoding,
+          tuple.context,
+          tuple.encodingChecks
+        )
+    }),
+    Match.orElse(() => twin)
+  )
+})
+
+const formatter = SchemaIssue.makeFormatterStandardSchemaV1()
+
+/** Keep each issue on its field and let the formatter apply schema and filter messages in their usual order. */
+const forDisplay = (issue: SchemaIssue.Issue): SchemaIssue.Issue => {
+  const options = { reportInput: SchemaIssue.hasInput(issue) }
+  return Match.value(issue).pipe(
+    Match.tags({
+      InvalidType: (leaf) =>
+        P.isString(leaf.ast.annotations?.message)
+          ? leaf
+          : new SchemaIssue.InvalidType(expectedType(leaf.ast), leaf.input, options),
+      AnyOf: (union) => {
+        if (A.isReadonlyArrayNonEmpty(union.issues))
+          return new SchemaIssue.AnyOf(union.ast, A.map(union.issues, forDisplay), union.input, options)
+        if (P.isString(union.ast.annotations?.message)) return union
+        const twin = expectedType(union.ast)
+        return SchemaAST.isUnion(twin) ? new SchemaIssue.AnyOf(twin, [], union.input, options) : union
+      },
+      Composite: (group) => new SchemaIssue.Composite(group.ast, A.map(group.issues, forDisplay), group.input, options),
+      Pointer: (pointer) => new SchemaIssue.Pointer(pointer.path, forDisplay(pointer.issue)),
+      Encoding: (encoding) =>
+        new SchemaIssue.Encoding(encoding.ast, forDisplay(encoding.issue), encoding.input, options),
+      Filter: (filter) => new SchemaIssue.Filter(filter.filter, forDisplay(filter.issue), filter.input, options)
+    }),
+    Match.orElse(() => issue)
+  )
+}
+
+/** Formats the decode failure for both form reads and Standard Schema validation. */
+const formatIssue = (issue: SchemaIssue.Issue) => formatter(forDisplay(issue))
 
 /**
  * What was typed could not be read: the problems, each on its field. The failure of a submit that never reached

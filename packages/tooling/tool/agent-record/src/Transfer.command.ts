@@ -1,0 +1,217 @@
+/**
+ * The administrator credential enters enrollment only through redacted configuration.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Config from "effect/Config"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
+import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
+import type * as HttpClient from "effect/http/HttpClient"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { TransferStopped } from "./AgentRecordTool.errors.ts"
+import { examples } from "./Door.data.ts"
+import { LocalEnrollment, LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
+import { enroll, send } from "./Transfer.task.ts"
+
+const enrollment = Flag.String("enrollment").pipe(
+  Flag.withDescription("Enrollment file (default ~/.config/agent-record/enrollment.json)"),
+  Flag.optional
+)
+const token = Flag.String("token-file").pipe(
+  Flag.withDescription("Location of the machine's private writer token (default ~/.config/agent-record/token)"),
+  Flag.optional
+)
+const worker = Flag.String("worker").pipe(
+  Flag.withDescription(
+    "Origin of the ingest Worker (HTTPS, or loopback for local work); defaults to the enrollment's worker"
+  ),
+  Flag.optional
+)
+
+const files = Effect.fn("agents.transferFiles")(function* (args: {
+  readonly enrollment: O.Option<string>
+  readonly token: O.Option<string>
+}): Effect.fn.Return<
+  { readonly tokenFile: string; readonly enrollmentFile: string; readonly data: string },
+  Config.ConfigError,
+  Path.Path
+> {
+  const path = yield* Path.Path
+  const home = yield* Config.String("HOME")
+  const config = path.join(home, ".config", "agent-record")
+  return {
+    tokenFile: O.getOrElse(args.token, () => path.join(config, "token")),
+    enrollmentFile: O.getOrElse(args.enrollment, () => path.join(config, "enrollment.json")),
+    data: path.join(home, ".local", "share", "agent-record")
+  }
+})
+const urlOf = (value: string | undefined) => {
+  const url = value !== undefined && URL.canParse(value) ? new URL(value) : undefined
+  const local =
+    url?.protocol === "http:" &&
+    (url.hostname === "127.0.0.1" || url.hostname === "localhost" || url.hostname === "[::1]")
+  return url !== undefined && (url.protocol === "https:" || local) && url.origin === value
+    ? Effect.succeed(url.origin)
+    : Effect.fail(TransferStopped.make({ reason: "Give the Worker HTTPS origin with --worker or in the enrollment." }))
+}
+type CommandError = Config.ConfigError | PlatformError.PlatformError | TransferStopped
+type Services = FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | ChildProcessSpawner.ChildProcessSpawner
+
+const resolveAdmin = Effect.fn("agents.resolveAdmin")(function* (
+  configured: Redacted.Redacted<string>
+): Effect.fn.Return<
+  Redacted.Redacted<string>,
+  TransferStopped | PlatformError.PlatformError,
+  ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+> {
+  const reference = Redacted.value(configured)
+  if (!Str.startsWith("op://")(reference)) return configured
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const child = yield* spawner.spawn(
+    ChildProcess.make("op", ["read", "--no-newline", reference], { stdin: "ignore", stderr: "ignore" })
+  )
+  const secret = yield* child.stdout.pipe(Stream.decodeText(), Stream.mkString, Effect.map(Redacted.make))
+  const code = yield* child.exitCode
+  if (code !== 0) return yield* TransferStopped.make({ reason: "The op shim could not resolve AGENT_RECORD_ADMIN." })
+  return secret
+})
+
+/** Enroll one machine and the clones whose sessions it captures. */
+export const enrollCommand = Command.make(
+  "enroll",
+  {
+    enrollment,
+    token,
+    worker,
+    person: Flag.String("person").pipe(Flag.withDescription("The person's GitHub login")),
+    machine: Flag.String("machine").pipe(Flag.withDescription("The enrolled machine name")),
+    repositories: Flag.String("repository").pipe(
+      Flag.withDescription("An owner/name=/absolute/clone pair; repeat for every clone"),
+      Flag.atLeast(1)
+    )
+  },
+  Effect.fnUntraced(function* (args): Effect.fn.Return<void, CommandError, Services> {
+    const locations = yield* files(args)
+    const repositories = yield* Effect.forEach(
+      args.repositories,
+      (pair) => {
+        const at = O.getOrElse(Str.indexOf("=")(pair), () => -1)
+        return at > 0
+          ? Effect.succeed({ repository: Str.slice(0, at)(pair), clone: Str.slice(at + 1)(pair) })
+          : Effect.fail(TransferStopped.make({ reason: "Use owner/name=/absolute/clone for each repository." }))
+      },
+      { concurrency: 1 }
+    )
+    const fs = yield* FileSystem.FileSystem
+    const fallback = O.isNone(args.worker)
+      ? yield* fs.readFileString(locations.enrollmentFile).pipe(
+          Effect.flatMap(S.decodeEffect(LocalEnrollmentFromJson)),
+          Effect.mapBoth({
+            onSuccess: (local) => local.worker,
+            onFailure: () => TransferStopped.make({ reason: "Give --worker for the first enrollment." })
+          })
+        )
+      : undefined
+    const url = yield* urlOf(O.getOrElse(args.worker, () => fallback))
+    const local = yield* S.decodeUnknownEffect(LocalEnrollment)({
+      person: args.person,
+      machine: args.machine,
+      worker: url,
+      repositories: groupClones(repositories)
+    }).pipe(Effect.mapError(() => TransferStopped.make({ reason: "Invalid person, machine or repository clone." })))
+    const configured = yield* Config.Redacted("AGENT_RECORD_ADMIN")
+    const admin = yield* pipe(configured, resolveAdmin, Effect.scoped)
+    yield* enroll({ ...locations, url, local, admin })
+    yield* Console.log("The machine is enrolled.")
+  })
+).pipe(
+  Command.withDescription(
+    "Issue a writer credential using AGENT_RECORD_ADMIN (an op:// reference or injected secret) and save this machine's repository list"
+  ),
+  examples([
+    {
+      words:
+        "--person octocat --machine laptop --repository octocat/example=/home/me/example --worker https://ingest.example.org",
+      does: "Enrolls one repository and saves the writer credential privately"
+    },
+    {
+      words:
+        "--enrollment /home/me/record/enrollment.json --token-file /home/me/record/token --person octocat --machine laptop --repository octocat/example=/home/me/example --worker https://ingest.example.org",
+      does: "Writes both enrollment files at the given locations"
+    }
+  ])
+)
+
+const groupClones = (pairs: ReadonlyArray<{ readonly repository: string; readonly clone: string }>) =>
+  A.map(R.toEntries(A.groupBy(pairs, (pair) => pair.repository)), ([repository, items]) => ({
+    repository,
+    clones: A.map(items, (item) => item.clone)
+  }))
+
+const quantity = (count: number) => (unit: string) => `${count} ${unit}${count === 1 ? "" : "s"}`
+
+/** Send queued capture runs. */
+export const sendCommand = Command.make(
+  "send",
+  {
+    enrollment,
+    token,
+    worker,
+    data: Flag.String("data").pipe(
+      Flag.withDescription("Folder holding outbox and sent (default ~/.local/share/agent-record)"),
+      Flag.optional
+    )
+  },
+  Effect.fnUntraced(function* (args): Effect.fn.Return<void, CommandError, Services> {
+    const locations = yield* files(args)
+    const fs = yield* FileSystem.FileSystem
+    const given = yield* O.match(args.worker, {
+      onSome: Effect.succeed,
+      onNone: () =>
+        fs.readFileString(locations.enrollmentFile).pipe(
+          Effect.flatMap(S.decodeEffect(LocalEnrollmentFromJson)),
+          Effect.mapBoth({
+            onSuccess: (local) => local.worker,
+            onFailure: () =>
+              TransferStopped.make({
+                reason: "Unable to read the enrollment; give --worker or check the enrollment."
+              })
+          })
+        )
+    })
+    const url = yield* urlOf(given)
+    const summary = yield* send({ ...locations, url, data: O.getOrElse(args.data, () => locations.data) })
+    yield* Console.log(
+      `Sent ${quantity(summary.runs)("run")}, ${quantity(summary.objects)("object")}, ${quantity(summary.bytes)("byte")}.`
+    )
+  })
+).pipe(
+  Command.withDescription("Send queued runs oldest first and archive each acknowledged run"),
+  examples([
+    {
+      words: "--enrollment /home/me/record/enrollment.json --token-file /home/me/record/token --data /home/me/record",
+      does: "Sends queued runs using the saved enrollment and writer token"
+    },
+    {
+      words: "--worker https://ingest.example.org",
+      does: "Sends to the given Worker using the default token and data folder"
+    }
+  ])
+)

@@ -15,6 +15,7 @@ import * as Str from "effect/String"
 
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
+import { countText } from "@inventory/catalog-domain/Review/ValueText.rules"
 import type { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { Code } from "@inventory/ui/Code.component"
 
@@ -53,7 +54,6 @@ export function WhyFlagged(props: WhyFlaggedProps) {
       )
     )
   )
-  const byKind = new Intl.NumberFormat("en-US")
   const counts = R.map(
     A.groupBy(
       A.flatMap(found, (row) => A.map(row.problems, (problem) => problem.kind)),
@@ -64,14 +64,14 @@ export function WhyFlagged(props: WhyFlaggedProps) {
   return (
     <div className="flex flex-col gap-4 text-sm">
       <p>
-        {byKind.format(found.length)} {found.length === 1 ? "row" : "rows"}:{" "}
+        {countText(String(found.length))} {found.length === 1 ? "row" : "rows"}:{" "}
         {A.join(
           A.map(
             A.sort(
               R.toEntries(counts),
               Order.mapInput(Order.flip(Order.Number), ([, count]: [string, number]) => count)
             ),
-            ([kind, n]) => `${kindLabel(kind)} ${byKind.format(n)}`
+            ([kind, n]) => `${kindLabel(kind)} ${countText(String(n))}`
           ),
           " · "
         )}
@@ -94,7 +94,7 @@ export function WhyFlagged(props: WhyFlaggedProps) {
                 </>
               )}
             </span>
-            <ul className="flex flex-col gap-1.5 pl-4">
+            <ul className="flex flex-col gap-1.5 ps-4">
               {A.map(row.problems, (problem, at) => (
                 <li
                   key={O.match(problem.field, {
@@ -121,8 +121,8 @@ export function WhyFlagged(props: WhyFlaggedProps) {
       </ol>
       {found.length <= listed ? null : (
         <p className="text-muted-foreground">
-          {byKind.format(found.length - listed)} more rows are not listed here. Choose a problem kind or search to ask
-          about fewer.
+          {countText(String(found.length - listed))} more rows are not listed here. Choose a problem kind or search to
+          ask about fewer.
         </p>
       )}
       <p className="text-xs text-muted-foreground">

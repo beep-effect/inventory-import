@@ -10,6 +10,7 @@
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
@@ -248,7 +249,7 @@ export function SignIn(props: SignInProps) {
               ) : (
                 <div role="list" className="flex flex-col gap-2">
                   {A.map(testAccounts.accounts, (account) => (
-                    <Item key={account.email} role="listitem" variant="outline" size="sm">
+                    <Item key={Redacted.value(account.email)} role="listitem" variant="outline" size="sm">
                       <ItemContent className="min-w-0">
                         <ItemTitle>{account.name}</ItemTitle>
                         {A.map(membershipsOf(account), (line) => (
@@ -265,7 +266,7 @@ export function SignIn(props: SignInProps) {
                             // The sign-in form's own sign-in, with this account: a refusal is said under the form
                             // shown, as it always was.
                             sendSignIn({
-                              values: { email: account.email, password: testAccounts.password },
+                              values: { email: Redacted.value(account.email), password: testAccounts.password },
                               form: shownBoxes
                             })
                           }}

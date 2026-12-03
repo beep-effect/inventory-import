@@ -24,7 +24,12 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import { sharedStorage } from "@beep/browser/Storage.browser"
+import type { LocaleTag } from "@beep/locale/LocaleTag"
+import { Shipped, readerTags } from "@beep/locale/LocaleTag"
+
 import { SessionState, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
+import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { answeredFor, askedOfAnswer, memberOfAnswer } from "@inventory/client/Member.rules"
 import { settledBeforeOwnSwitch } from "@inventory/client/Member.runtime"
@@ -79,7 +84,7 @@ const switchRun = Atom.make<O.Option<Fiber.Fiber<void, SwitchRefused | ChunkNotL
 export const switching: Atom.Atom<boolean> = Atom.map(switchingTo, O.isSome)
 
 /** The email of the account signed in, whatever it acts as; none while nobody is. */
-const emailOf = (state: SessionState): O.Option<string> =>
+const emailOf = (state: SessionState): O.Option<AccountEmail> =>
   SessionState.guards["signed-out"](state) ? O.none() : O.some(state.email)
 
 /** True when `answer` is the switch the person asked for: the same account, in the organization they chose. */
@@ -98,7 +103,10 @@ const isChosen = (input: {
 export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFailure>> = Atom.make((get) => {
   const before = O.flatMap(get.self<AsyncResult.AsyncResult<SessionState, SessionFailure>>(), AsyncResult.value)
   const had = O.flatMap(before, actorOfSession)
-  return askSession.pipe(
+  let language = O.none<Shipped>()
+  return askSession((resolved) => {
+    language = O.some(resolved)
+  }).pipe(
     Effect.flatMap((answer) => {
       const leave = () => {
         if (SessionState.guards["signed-out"](answer)) rememberEnded(had)
@@ -145,12 +153,39 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
           switchingTo,
           O.filter(get.registry.get(switchingTo), (pending) => !SwitchStep.is.answered(pending.step))
         )
+        if (get.registry.get(readerLanguage) !== readerTags.preview)
+          O.map(language, (tag) => showLanguage({ registry: get.registry, tag }))
+        if (SessionState.guards["signed-out"](answer)) sharedStorage.remove("reader-language")
         settled(answer)
       })
     ),
     withPageContext
   )
 }).pipe(Atom.keepAlive)
+
+declare global {
+  interface Window {
+    readonly initialReaderLanguage?: string
+  }
+}
+
+/** The language this page's reader sees. */
+export const readerLanguage = Atom.make<LocaleTag>(
+  O.getOrElse(S.decodeUnknownOption(Shipped)(globalThis.window?.initialReaderLanguage), () => Shipped.Enum.en)
+).pipe(Atom.keepAlive)
+
+/** Applies the same tag to the language selector and the document. */
+export const showLanguage = ({
+  registry,
+  tag
+}: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly tag: LocaleTag
+}): void => {
+  registry.set(readerLanguage, tag)
+  if (tag !== readerTags.preview) sharedStorage.write("reader-language", tag)
+  if (P.isNotNullish(globalThis.document?.documentElement)) document.documentElement.lang = tag
+}
 
 /**
  * The member this page is for: the session's, kept while the session is asked again and when it could not be read;

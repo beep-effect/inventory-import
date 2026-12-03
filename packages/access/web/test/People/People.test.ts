@@ -57,14 +57,14 @@ vi.hoisted(() => {
 const dana = Person.make({
   memberId: MemberId.make("mem_dana"),
   name: "Dana Whitfield",
-  email: O.some(AccountEmail.make("dana@example.test")),
+  email: S.decodeOption(AccountEmail)("dana@example.test"),
   role: "admin",
   joinedAt: O.none()
 })
 const sam = Person.make({
   memberId: MemberId.make("mem_sam"),
   name: "Sam Okafor",
-  email: O.some(AccountEmail.make("sam@example.test")),
+  email: S.decodeOption(AccountEmail)("sam@example.test"),
   role: "viewer",
   joinedAt: O.none()
 })

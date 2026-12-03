@@ -27,6 +27,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { toast } from "sonner"
 
 import { data, droppedFiles, query } from "@beep/browser/Dom.browser"
+import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -513,7 +514,11 @@ const start = (input: {
       ({ id, prefix }) => {
         // Run at once, so the request is sent before the page goes; `keepalive` lets it outlive the page.
         catalogRuntime().runFork(
-          request(`${prefix}/imports/uploads/${encodeURIComponent(id)}`, { method: "DELETE", keepalive: true }).pipe(
+          request(`${prefix}/imports/uploads/${encodeURIComponent(id)}`, {
+            method: "DELETE",
+            keepalive: true,
+            headers: browserZoneHeaders(false)
+          }).pipe(
             // The page is leaving: nothing can be said. The server deletes what arrived within the hour.
             Effect.catch((cause) => Effect.logDebug("The upload could not be deleted on leaving the page", cause))
           )

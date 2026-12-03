@@ -1,5 +1,7 @@
 # Repository Laws
 
+A package not yet swept still uses the old composer.
+
 This file is the policy reference for schema-first work in this repo.
 
 ## 1. Schema Is the Source of Truth
@@ -30,14 +32,13 @@ Prefer:
 
 ```ts
 import * as S from "effect/Schema";
-import { $SchemaId } from "@beep/identity/packages";
-const $I = $SchemaId.create("examples");
+import { $I } from "./internal/identity.ts";
 export class User extends S.Opaque<User, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String,
     name: S.String,
   }).pipe(
-    $I.annoteSchema("User", {
+    $I.annotate("User", {
       description: "Application user payload.",
     })
   )
@@ -72,7 +73,7 @@ it, which is why it is no longer the default for data.
 Every `S.Class`, `S.TaggedClass`, `S.Error`, `S.TaggedError`, and `S.Opaque`
 declaration carries `{ readonly brand: unique symbol }` as its brand type
 argument, for example
-``S.Class<X, { readonly brand: unique symbol }>($I`X`)(...)``. A structural
+`S.Class<X, { readonly brand: unique symbol }>($I.id("X"))(...)`. A structural
 `{}` brand needs a documented exception in
 `standards/schema-first.inventory.jsonc`.
 `schemaClassMissingBrand` is an error in the root compiler map
@@ -83,13 +84,12 @@ Avoid plain data as `S.Class`:
 
 ```ts
 import * as S from "effect/Schema";
-import { $SchemaId } from "@beep/identity/packages";
-const $I = $SchemaId.create("examples");
+import { $I } from "./internal/identity.ts";
 // Rejects structurally valid plain objects; no brand.
-export class User extends S.Class<User>($I`User`)({
+export class User extends S.Class<User>($I.id("User"))({
   id: S.String,
   name: S.String,
-}) {}
+}, { description: "An application user" }) {}
 ```
 
 Avoid:
@@ -106,8 +106,8 @@ export interface User {
 - Do not suffix schema values with `Schema`.
 - For non-class schemas, export the runtime type alias with the same identifier.
 - Annotate reusable non-class schemas, `LiteralKit` included, with
-  `.pipe($I.annoteSchema(...))`, never `.annotate($I.annote(...))`. Classes keep
-  `$I.annote(...)` / `$I.annoteError<X>(...)` as their trailing argument.
+  `.pipe($I.annotate("Name", { description }))`. Classes and errors take `$I.id("Name")`
+  and a plain trailing record with a literal description.
 - Use descriptions that explain intent, not descriptions that only repeat the
   symbol name.
 
@@ -115,10 +115,9 @@ Prefer:
 
 ```ts
 import * as S from "effect/Schema";
-import { $SchemaId } from "@beep/identity/packages";
-const $I = $SchemaId.create("examples");
+import { $I } from "./internal/identity.ts";
 export const Tenant = S.String.pipe(
-  $I.annoteSchema("Tenant", {
+  $I.annotate("Tenant", {
     description: "Logical tenant identifier used for partitioning.",
   })
 )
@@ -199,15 +198,14 @@ Prefer:
 
 ```ts
 import * as S from "effect/Schema";
-import { $SchemaId } from "@beep/identity/packages";
-const $I = $SchemaId.create("examples");
+import { $I } from "./internal/identity.ts";
 export class AccountInput extends S.Opaque<AccountInput, { readonly brand: unique symbol }>()(
   S.Struct({
     nickname: S.OptionFromNullishOr(S.String),
     bio: S.OptionFromNullOr(S.String),
     phone: S.OptionFromOptionalKey(S.String),
   }).pipe(
-    $I.annoteSchema("AccountInput", {
+    $I.annotate("AccountInput", {
       description: "Account input whose absent fields decode to Option.",
     })
   )
@@ -261,7 +259,7 @@ When you do need custom reusable checks:
 
 - Prefer built-in checks first.
 - If `S.makeFilter(...)` or `S.makeFilterGroup(...)` is still required, include
-  `identifier`, `title`, and `description`.
+  `title` and `description` in a plain record.
 - Keep `message` focused on user-facing decode failure.
 
 Prefer:
@@ -269,13 +267,11 @@ Prefer:
 ```ts
 import * as S from "effect/Schema";
 import * as Str from "effect/String";
-import { $SchemaId } from "@beep/identity/packages";
-const $I = $SchemaId.create("examples");
-S.makeFilter(Str.includes("/"), $I.annote("ContainsSlashCheck", {
+S.makeFilter(Str.includes("/"), {
   title: "Contains Slash",
   description: "A string that contains the slash character.",
   message: "Expected text to contain '/'",
-}))
+})
 ```
 
 ## 9. Literal Domains and Tagged Unions Follow Repo Style

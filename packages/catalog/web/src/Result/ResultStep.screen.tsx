@@ -286,7 +286,7 @@ export function ResultStep(props: ResultStepProps) {
                   The import was confirmed before {lines.length === 1 ? "it was" : "they were"} saved, so the rows were
                   imported as the review stood without {lines.length === 1 ? "it" : "them"}:
                 </p>
-                <ul className="list-disc pl-4">
+                <ul className="list-disc ps-4">
                   {A.map(lines, (line) => (
                     <li key={line.id}>
                       {line.row}: you {line.decided}

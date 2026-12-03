@@ -449,7 +449,7 @@ const Amount = S.String.check(S.isPattern(/^\d{1,12}(\.\d{1,6})?$/))
 /** The amount rounded half up to the cent through BigDecimal, written as `totalText` writes it. */
 const roundedByBigDecimal = (amount: BigDecimal.BigDecimal): string => {
   const cents = BigDecimal.scale(BigDecimal.round(amount, { scale: 2, mode: "half-from-zero" }), 2).value
-  return `$${(cents / 100n).toLocaleString("en-US")}.${Str.padStart(2, "0")(`${cents % 100n}`)}`
+  return `$${countText(String(cents / 100n))}.${Str.padStart(2, "0")(`${cents % 100n}`)}`
 }
 
 describe("a stock value in the review", () => {

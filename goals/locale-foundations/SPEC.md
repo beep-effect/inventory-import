@@ -59,7 +59,7 @@ the file's locale are the later goals of the brief's Map.
       Activity hold a case and its parameters; a row stored before this goal still reads as written, in English
       (a test with both kinds of row).
 - [ ] Each Confirm and download records the locale and the catalog's hash.
-- [ ] A person's language is stored on the user, the organization's default on the organization, and the order
+- [x] A person's language is stored on the user, the organization's default on the organization, and the order
       person, organization, `Accept-Language` is shown by a test of the middleware; the user menu has the switch and
       `html lang` follows it.
 - [ ] `bun run beep i18n fill --locale es` writes missing and stale entries, refuses an answer that does not parse,
@@ -95,4 +95,4 @@ All in [the exploration's `decisions/`](../../explorations/i18n/decisions/), all
 - [docs and CLI stay English](../../explorations/i18n/decisions/2026-12-03-docs-and-cli-stay-english.md)
 - [the first goal is the foundations and one screen](../../explorations/i18n/decisions/2026-12-03-first-goal-is-the-foundations-and-one-screen.md)
 - [the appetite](../../explorations/i18n/decisions/2026-12-03-first-goal-appetite.md)
-- [the brief matches](../../explorations/i18n/decisions/2026-12-03-the-brief-matches.md)
+- [the brief matches](../../explorations/i18n/decisions/2026-12-03-the-i18n-brief-matches.md)

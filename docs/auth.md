@@ -92,7 +92,7 @@ are in `.dev.vars.example`.
 | --- | --- | --- |
 | Password hashing | scrypt, Better Auth's default; in workerd it runs on `node:crypto` (`nodejs_compat`) | no hashing code of ours |
 | Password length | 12 to 128 | test "refuses a short password" |
-| Session cookie | `inventory.session_token`, HttpOnly, SameSite=Lax, Path=/, 7 days; production: `__Secure-` prefix and Secure | tests check HttpOnly and SameSite, and a production build's `__Secure-` and Secure; `curl -I` on `bun run preview` |
+| Session cookie | `inventory.session_token`, HttpOnly, SameSite=Lax, Path=/, 7 days; production: `__Secure-` prefix and Secure | tests check HttpOnly and SameSite, and a production build's `__Secure-` and Secure; `curl -I` on `bun run start` |
 | Session expiry | 7 days, extended once a day while used; no cookie cache, so sign-out applies at once in every tab | test "signs out, and the session ends at once" |
 | CSRF and origins | our cross-site check first (`RequestSource.allows` from `@inventory/kernel/SameOrigin`, as on the API), then Better Auth's origin, callback and Fetch Metadata checks, on even under test (`disableOriginCheck: false`); trusted origins from `BETTER_AUTH_URL` | test "refuses sign-in and sign-out sent from another site, and a foreign callback address" |
 | Rate limits | stored in D1 (`rateLimit` table; Workers keep no memory between isolates), per address from `cf-connecting-ip`: sign-in 10 a minute, sign-up 5 a minute, the rest 100 a minute | test "limits sign-in attempts" (the 11th is 429) |
@@ -101,7 +101,7 @@ are in `.dev.vars.example`.
 | Usage telemetry | off (`telemetry: { enabled: false }`): it reports to Better Auth's servers | `packages/access/host/src/AuthOptions.config.ts` |
 | Tracing | Better Auth's own instrumentation does nothing inside a Worker, so every call into it is an Effect span: `BetterAuth.handle` (SDK route template or `unknown`, HTTP method, and status) and `BetterAuth.session` | `@beep/better-auth` (`BetterAuth.service.ts`) |
 | Changing one's own name or picture | off: `POST /api/auth/update-user` answers 404 (`disabledPaths`) | test "refuses a rename through Better Auth's update-user" |
-| Headers | the API's security headers apply to `/api/auth/*` too | `curl -I` on `bun run preview` |
+| Headers | the API's security headers apply to `/api/auth/*` too | `curl -I` on `bun run start` |
 
 ## Keeping it fast
 

@@ -2,7 +2,7 @@
 type: Goal
 title: "decisions-frozen"
 description: "A decision cannot change once main holds it as answered: a change of mind is a new file with supersedes, a command marks the old one, and who chose and who confirmed are said in fields."
-status: active
+status: done
 from: explorations/knowledge-format
 ---
 
@@ -41,7 +41,7 @@ that invents an answer or a recommendation for an old file. The typed links betw
 ## Acceptance
 
 - [x] On a branch, changing the Answer of a decision `main` holds as answered fails `bun run beep docs check` with the
-      file, the line and the way to supersede it; adding a key `main` lacks, other than the five who-chose fields, does not; correcting a link's target
+      file, the line and the way to supersede it; adding a key the Decision schema declares and `main` lacks, other than the five who-chose fields and `confirms`, does not; correcting a link's target
       does not.
 - [x] A new decision's `supersedes:` naming a file that is not a decision fails the check; naming one part of a
       decision is accepted.
@@ -54,7 +54,7 @@ that invents an answer or a recommendation for an old file. The typed links betw
       old decision.
 - [x] `bun run beep decisions list --against <packet>` (or the name step 2 gives it) prints the decisions taken
       against the recommendation, with those it cannot tell listed as unknown.
-- [ ] The choices made under delegation that Benjamin has not confirmed can be printed by one command.
+- [x] The choices made under delegation that Benjamin has not confirmed can be printed by one command.
 
 ## Open, Benjamin's
 
@@ -79,3 +79,9 @@ All in [the packet's decisions](../../explorations/knowledge-format/decisions/),
 [a decision is frozen once answered](../../explorations/knowledge-format/decisions/2026-12-03-a-decision-is-frozen-once-answered.md)
 and [a link is written once](../../explorations/knowledge-format/decisions/2026-12-03-a-link-is-written-once-at-the-end-that-asserts-it.md).
 A step that meets a new question writes it there.
+
+## Closing note
+
+An answered decision keeps its original answer. A later decision records a change of mind with `supersedes`,
+or confirms a delegated choice with `confirms`. The [closing history](history/2026-12-03-close.md) links the
+three steps and records how to check those relationships.

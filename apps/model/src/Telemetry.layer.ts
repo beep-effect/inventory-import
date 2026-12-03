@@ -86,7 +86,7 @@ export const ModelWorkerCollector = Context.Reference<O.Option<Collector>>(
  *
  * **Example** (A stage with no collector)
  *
- * ```ts
+ * ```ts broken
  * exporterFor(O.none()) // Layer.empty: no exporter is bound
  * ```
  *

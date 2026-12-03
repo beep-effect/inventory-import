@@ -28,6 +28,7 @@ import {
   commentPathsSentence,
   decisionPointers,
   decisionPointersSentence,
+  firstLedger,
   hazards,
   hazardsSentence,
   ledgerWrittenSentence,
@@ -69,6 +70,7 @@ import {
 import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { formatHookMain } from "./FormatHook.task.ts"
+import { identityLaw } from "./Identity.check.ts"
 import {
   emptyChecks,
   emptyChecksSentence,
@@ -80,6 +82,7 @@ import {
 import { internals } from "./Internals.check.ts"
 import { InternalsRule, internalsSentence } from "./Internals.schema.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
+import { directionRule, directionSpecFor, formatSpec, messageSpec, pluralSpec } from "./Locale.check.ts"
 import {
   literalAliases,
   literalAliasesSentence,
@@ -129,8 +132,12 @@ import { trackedIgnored, trackedIgnoredSentence } from "./TrackedIgnored.check.t
 import { trySentence, tryStatements } from "./Try.check.ts"
 import { unchecked, uncheckedSentence } from "./Unchecked.check.ts"
 import { unions, unionsSentence } from "./Unions.check.ts"
+import { exampleLedger, unrunExamples } from "./UnrunExamples.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
 import { words, wordsSentence } from "./Words.check.ts"
+import type { ListedSpec } from "./internal/listed.ts"
+import { listedLaw, listedSentence } from "./internal/listed.ts"
+import { uiPackages } from "./internal/uiPackages.ts"
 
 const write = Flag.Boolean("write").pipe(
   Flag.withDescription("Repair the code that can be repaired mechanically, then check"),
@@ -448,6 +455,35 @@ export const formatHookCommand = Command.make("format-hook", {}, () => formatHoo
   })
 )
 
+/** Checks package identities, repairs mechanical cases or prints a workspace census. */
+export const identityCommand = Command.make(
+  "identity",
+  {
+    write,
+    tests: Flag.Boolean("tests").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Convert old composer calls in tests")
+    ),
+    census: Flag.Boolean("census").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Count declarations in all owned workspaces")
+    )
+  },
+  (flags) =>
+    Effect.flatMap(
+      identityLaw(flags),
+      emit((line: Line) => line)
+    )
+).pipe(
+  Command.withDescription("Checks that each declaration takes its name from its package composer"),
+  examples([
+    { does: "Checks source declarations in covered packages" },
+    { words: "--write", does: "Repairs mechanical naming changes" },
+    { words: "--write --tests", does: "Converts test calls of the old composer" },
+    { words: "--census", does: "Counts names and missing composers across workspaces" }
+  ])
+)
+
 /**
  * `laws imports [--write] [files]`: every Effect import from its own path under its own name, and every path and React
  * import as `docs/standards/imports.md` writes it.
@@ -647,6 +683,33 @@ export const commentLedgersCommand = Command.make("comment-ledgers", {}, () =>
   example({ does: "Writes each comment law's ledger from the tree, or leaves one main holds as it is" })
 )
 
+/** `laws unrun-examples`: every `ts` fence of a doc block runs as a test, but in the files its ledger lists. */
+export const unrunExamplesCommand = Command.make("unrun-examples", {}, () =>
+  Effect.flatMap(
+    unrunExamples,
+    emit((line: Line) => line)
+  )
+).pipe(
+  Command.withShortDescription(
+    "Every ts fence of a doc block runs as a test: one opened ts check or ts broken only where its ledger lists it"
+  ),
+  Command.withDescription(
+    "Every `ts` fence of a doc block runs as a test (`docs examples`); a fence opened `ts check` (type-checked only, for one that needs a service) or `ts broken` (failing today, neither type-checked nor run) only in the files its ledger lists (`docs/laws.md`)"
+  ),
+  example({ does: "Checks that no fence of a doc block is left out of the tests but where its ledger lists it" })
+)
+
+/** `laws example-ledger`: the ledger of the fences not run, written from the tree until main holds it. */
+export const exampleLedgerCommand = Command.make("example-ledger", {}, () =>
+  Effect.flatMap(exampleLedger, emit(ledgerWrittenSentence))
+).pipe(
+  Command.withShortDescription("Writes separate ledgers for type-check-only and broken fences until main holds them"),
+  Command.withDescription(
+    "Writes separate per-file counts for `ts check` and `ts broken` fences. Once main holds a ledger its counts can only fall (`docs/laws.md`)"
+  ),
+  example({ does: "Writes the ledger of the fences not run from the tree, or leaves one main holds as it is" })
+)
+
 /** `laws or-die`: no failure is made a defect unnamed (`Effect.orDie`), but in the files its ledger names. */
 export const orDieCommand = Command.make("or-die", {}, () => Effect.flatMap(orDie(), emit(orDieSentence))).pipe(
   Command.withShortDescription(
@@ -817,12 +880,14 @@ export const scriptsCommand = Command.make("scripts", {}, () =>
   Effect.flatMap(scripts(scriptsExceptions), emit(scriptsSentence(scriptsExceptions)))
 ).pipe(
   Command.withShortDescription(
-    "Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow"
+    "Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps only the names of its closed list"
   ),
   Command.withDescription(
-    "Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow (`docs/standards/commands-only.md`)"
+    "Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps only the names of its closed list, each other command reached as `bun run beep <group> <command>` (`docs/standards/commands-only.md`)"
   ),
-  example({ does: "Checks that nothing runnable is a script file, an interpreter line or an inline workflow script" })
+  example({
+    does: "Checks that nothing runnable is a script file, an interpreter line or an inline workflow script, and that the root keeps only the names of its closed list"
+  })
 )
 
 /**
@@ -985,6 +1050,44 @@ export const waitsCommand = Command.make("waits", {}, () =>
   example({ does: "Checks that no test sleeps and no source reads the clock with DateTime.nowUnsafe" })
 )
 
+const openingLedger = {
+  write: Flag.Boolean("write").pipe(
+    Flag.withDescription("Write the opening ledger while main holds no shard"),
+    Flag.withDefault(false)
+  )
+}
+const localeLaw = (spec: ListedSpec) => (write: boolean) =>
+  write
+    ? Effect.flatMap(firstLedger(spec), (result) => emit(ledgerWrittenSentence)([result]))
+    : Effect.flatMap(listedLaw(spec), emit(listedSentence(spec)))
+
+/** Run the locale-format law against its ledger. */
+const formatLawCommand = Command.make("locale-format", openingLedger, ({ write }) => localeLaw(formatSpec)(write)).pipe(
+  Command.withDescription(formatSpec.rule),
+  example({ does: "Reader formatting goes through @beep/locale and catalogs are checked against their cases" })
+)
+
+/** Run the plural-helpers law against its ledger. */
+const pluralLawCommand = Command.make("plural-helpers", openingLedger, ({ write }) =>
+  localeLaw(pluralSpec)(write)
+).pipe(Command.withDescription(pluralSpec.rule), example({ does: "Plural words come from the catalog" }))
+
+/** Run the schema-messages law against its ledger. */
+const messageLawCommand = Command.make("schema-messages", openingLedger, ({ write }) =>
+  localeLaw(messageSpec)(write)
+).pipe(
+  Command.withDescription(messageSpec.rule),
+  example({ does: "Schema annotations describe values and a catalog words their issues" })
+)
+
+/** Run the direction-classes law against its ledger. */
+const directionLawCommand = Command.make("direction-classes", openingLedger, ({ write }) =>
+  Effect.flatMap(uiPackages(), (packages) => {
+    const spec = directionSpecFor(packages)
+    return localeLaw(spec)(write)
+  })
+).pipe(Command.withDescription(directionRule), example({ does: "Screen layout uses logical directions" }))
+
 /** `laws words`: every `...Words` value is a table in a `.data.ts`, every `...Sentence` function in a `.rules.ts`. */
 export const wordsCommand = Command.make("words", {}, () => Effect.flatMap(words(), emit(wordsSentence))).pipe(
   Command.withDescription(
@@ -1074,10 +1177,12 @@ export const lawsCommand = Command.make("laws").pipe(
     deprecatedApisCommand.pipe(withReach("offered to beep-effect")),
     diagnosticsCommand.pipe(withReach("offered to beep-effect")),
     dieCommand.pipe(withReach("offered to beep-effect")),
+    directionLawCommand.pipe(withReach("own")),
     dualCommand.pipe(withReach("offered to beep-effect")),
     emptyChecksCommand.pipe(withReach("offered to beep-effect")),
     encodedCommand.pipe(withReach("offered to beep-effect")),
     eventPropsCommand.pipe(withReach("own")),
+    exampleLedgerCommand.pipe(withReach("offered to beep-effect")),
     exportsCommand.pipe(withReach("offered to beep-effect")),
     fallowProjectsCommand.pipe(withReach("own")),
     fastRefreshCommand.pipe(withReach("offered to the kit")),
@@ -1085,10 +1190,12 @@ export const lawsCommand = Command.make("laws").pipe(
     formatCommand.pipe(withReach("kit")),
     formatHookCommand.pipe(withReach("offered to the kit")),
     hazardsCommand.pipe(withReach("offered to beep-effect")),
+    identityCommand.pipe(withReach("offered to beep-effect")),
     importsCommand.pipe(withReach("offered to beep-effect")),
     internalsCommand.pipe(withReach("offered to beep-effect")),
     keysCommand.pipe(withReach("offered to the kit")),
     literalAliasesCommand.pipe(withReach("offered to beep-effect")),
+    formatLawCommand.pipe(withReach("own")),
     loggersCommand.pipe(withReach("offered to beep-effect")),
     lowerCommand.pipe(withReach("own")),
     metricsCommand.pipe(withReach("offered to beep-effect")),
@@ -1102,6 +1209,7 @@ export const lawsCommand = Command.make("laws").pipe(
     orDieCommand.pipe(withReach("offered to beep-effect")),
     patternKeysCommand.pipe(withReach("offered to beep-effect")),
     placesCommand.pipe(withReach("own")),
+    pluralLawCommand.pipe(withReach("own")),
     privatePathsCommand.pipe(withReach("offered to the kit")),
     promisesCommand.pipe(withReach("offered to beep-effect")),
     propsTypesCommand.pipe(withReach("own")),
@@ -1111,6 +1219,7 @@ export const lawsCommand = Command.make("laws").pipe(
     registryOrderCommand.pipe(withReach("own")),
     reportingCommand.pipe(withReach("offered to beep-effect")),
     runsCommand.pipe(withReach("own")),
+    messageLawCommand.pipe(withReach("own")),
     schemaTypesCommand.pipe(withReach("offered to beep-effect")),
     scopesCommand.pipe(withReach("offered to beep-effect")),
     screensCommand.pipe(withReach("own")),
@@ -1132,6 +1241,7 @@ export const lawsCommand = Command.make("laws").pipe(
     typeImportsCommand.pipe(withReach("offered to beep-effect")),
     uncheckedCommand.pipe(withReach("offered to beep-effect")),
     unionsCommand.pipe(withReach("offered to beep-effect")),
+    unrunExamplesCommand.pipe(withReach("offered to beep-effect")),
     waitsCommand.pipe(withReach("offered to beep-effect")),
     wordsCommand.pipe(withReach("own"))
   ])

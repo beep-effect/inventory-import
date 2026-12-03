@@ -20,21 +20,19 @@ import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { CrossSiteRequest } from "./AccessError.errors.ts"
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("SameOrigin")
+import { $I } from "./internal/identity.ts"
 
 const ReadMethod = LiteralKit(["GET", "HEAD", "OPTIONS"]).pipe(
-  $I.annoteSchema("ReadMethod", { description: "Uppercase request methods allowed for reads" })
+  $I.annotate("ReadMethod", { description: "Uppercase request methods allowed for reads" })
 )
 const OwnFetchSite = LiteralKit(["same-origin", "none"]).pipe(
-  $I.annoteSchema("OwnFetchSite", { description: "Sec-Fetch-Site values that allow a write" })
+  $I.annotate("OwnFetchSite", { description: "Sec-Fetch-Site values that allow a write" })
 )
 const FetchSite = LiteralKit(["same-origin", "same-site", "cross-site", "none"]).pipe(
-  $I.annoteSchema("FetchSite", { description: "The Sec-Fetch-Site values a browser sends (Fetch Metadata)" })
+  $I.annotate("FetchSite", { description: "The Sec-Fetch-Site values a browser sends (Fetch Metadata)" })
 )
 const OpaqueOrigin = LiteralKit(["null"]).pipe(
-  $I.annoteSchema("OpaqueOrigin", {
+  $I.annotate("OpaqueOrigin", {
     description: "The Origin a browser sends for an opaque origin: a sandboxed frame, or a redirect across sites"
   })
 )
@@ -48,19 +46,19 @@ const WebOrigin = S.String.check(
   // A scheme, a host of at most 253 characters and a port: anything longer is not a browser's Origin.
   S.isMaxLength(300),
   S.makeFilter(isWebOrigin, { description: "An http or https origin with no credentials, path, query or fragment" })
-).pipe($I.annoteSchema("WebOrigin", { description: "An Origin header as a browser writes it for a web page" }))
+).pipe($I.annotate("WebOrigin", { description: "An Origin header as a browser writes it for a web page" }))
 const SaidOrigin = S.Union([OpaqueOrigin, WebOrigin]).pipe(
-  $I.annoteSchema("SaidOrigin", { description: "An Origin header a browser could have sent" })
+  $I.annotate("SaidOrigin", { description: "An Origin header a browser could have sent" })
 )
 /** What a log writes in place of a header no browser would send: the sender wrote it, so it is never copied. */
 const unreadable = "unreadable"
 const Method = S.String.pipe(
   S.decodeTo(S.String.check(S.isUppercased()), SchemaTransformation.toUpperCase()),
-  $I.annoteSchema("Method", { description: "The request method compared without case" })
+  $I.annotate("Method", { description: "The request method compared without case" })
 )
 const Origin = S.String.pipe(
   S.decodeTo(S.String.check(S.isLowercased()), SchemaTransformation.toLowerCase()),
-  $I.annoteSchema("Origin", { description: "An origin compared without case, as before" })
+  $I.annotate("Origin", { description: "An origin compared without case, as before" })
 )
 class ComparedSource extends S.Opaque<ComparedSource, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -75,7 +73,7 @@ class ComparedSource extends S.Opaque<ComparedSource, { readonly brand: unique s
       S.annotateKey({ description: "The app's configured origins, lowercased for comparison with the Origin header" })
     )
   }).pipe(
-    $I.annoteSchema("ComparedSource", {
+    $I.annotate("ComparedSource", {
       description: "Only the request fields used for the same-origin decision, canonicalized for comparison"
     })
   )
@@ -117,7 +115,7 @@ export class RequestSource extends S.Opaque<RequestSource, { readonly brand: uni
     own: S.Array(S.String.pipe(S.annotateKey({ description: "One of the app's own origins" }))).pipe(
       S.annotateKey({ description: "The app's own origins: the address this request was sent to" })
     )
-  }).pipe($I.annoteSchema("RequestSource", { description: "What the cross-site rule reads from one request" }))
+  }).pipe($I.annotate("RequestSource", { description: "What the cross-site rule reads from one request" }))
 ) {
   /**
    * Whether a request may act. Reading is always allowed: a page on another site cannot see the answer, because no
@@ -170,4 +168,6 @@ export declare namespace RequestSource {
  *
  * @category middleware
  */
-export class SameOrigin extends HttpApiMiddleware.Service<SameOrigin>()($I`SameOrigin`, { error: CrossSiteRequest }) {}
+export class SameOrigin extends HttpApiMiddleware.Service<SameOrigin>()($I.id("SameOrigin"), {
+  error: CrossSiteRequest
+}) {}

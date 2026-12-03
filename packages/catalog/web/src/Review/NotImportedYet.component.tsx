@@ -37,7 +37,7 @@ export function NotImportedYet(props: NotImportedYetProps) {
         {A.isReadonlyArrayNonEmpty(replacing) ? (
           <>
             <p>Importing would replace:</p>
-            <ul className="list-disc pl-5">
+            <ul className="list-disc ps-5">
               {A.map(replacing, (line) => (
                 <li key={line}>{line}</li>
               ))}

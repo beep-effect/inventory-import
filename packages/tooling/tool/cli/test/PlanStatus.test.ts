@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
+import { planSteps } from "../src/commands/Docs/PlanChanges.check.ts"
 import { holds, planStatus, planStatusSentence, statusCells } from "../src/commands/Docs/PlanStatus.check.ts"
 import { inTree, printed } from "./support/tree.ts"
 
@@ -63,6 +64,26 @@ describe("docs check, a plan's status cells", () => {
       { line: 12, cell: "" },
       { line: 13, cell: "todo" }
     ])
+  })
+
+  it("finds the real table and its invalid status after Markdown examples", () => {
+    const table = ["| # | Status |", "| --- | --- |", "| 99 | doing |"]
+    const actual = ["| # | Status |", "| --- | --- |", "| 1 | invalid |"]
+    for (const example of [
+      ["~~~", ...table, "~~~"],
+      ["- ~~~", ...A.map(table, (line) => "  " + line), "  ~~~"],
+      ["1. ~~~", ...A.map(table, (line) => "   " + line)],
+      A.map(table, (line) => "    " + line),
+      ["    ~~~"],
+      ["<!--", ...table, "-->"]
+    ]) {
+      for (const ending of ["\n", "\r\n"]) {
+        const text = A.join([...example, "", ...actual], ending)
+        const line = example.length + 4
+        expect(planSteps({ text, first: 1 })).toEqual({ "1": [line] })
+        expect(statusCells(text)).toEqual([{ line, cell: "invalid" }])
+      }
+    }
   })
 
   it.effect(

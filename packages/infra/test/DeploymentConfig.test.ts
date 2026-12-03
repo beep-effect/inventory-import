@@ -5,12 +5,14 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertExitFailure, assertNone, assertSome } from "@effect/vitest/utils"
+import { assertExitFailure, assertFailure, assertNone, assertSome } from "@effect/vitest/utils"
 import * as Cause from "effect/Cause"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
@@ -26,6 +28,7 @@ import {
   redactedTextOf,
   refusalsAsConfig,
   secretOf,
+  signUpListOf,
   textOf
 } from "../src/internal/deployment.ts"
 
@@ -40,12 +43,32 @@ const provider = ConfigProvider.layer(
       YES: "yes",
       SPACES: " \t\u00a0 ",
       SECRET: "  synthetic secret\u00a0 ",
+      BAD_SIGN_UP: "first@example.test,,  second@localhost",
+      GOOD_SIGN_UP: " First@Example.Test,  second@example.test ",
       PADDED: "  https://cache.example.test "
     }
   })
 )
 
 layer(provider)("deploy settings", (it) => {
+  it.effect(
+    "preserves invitation bytes and refuses a bad entry by position",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
+      const accepted = yield* signUpListOf("GOOD_SIGN_UP")
+      expect(O.map(accepted, Redacted.value)).toEqual(O.some(" First@Example.Test,  second@example.test "))
+      const refusal = yield* Effect.result(signUpListOf("BAD_SIGN_UP"))
+      assertFailure(
+        Result.mapError(refusal, (error) => [
+          Str.includes(
+            error.message,
+            "SIGN_UP entry 2 is not a valid email address. Correct that entry and deploy again."
+          ),
+          Str.includes(error.message, "@")
+        ]),
+        [true, false]
+      )
+    })
+  )
   it.effect.each([
     { variable: "UNSET", enabled: false },
     { variable: "EMPTY", enabled: false },
@@ -275,6 +298,8 @@ describe("settings decoded where they are read, a refusal naming the variable", 
         env: {
           SECURE: "https://cache.example.test",
           PLAIN: "http://127.0.0.1:8080",
+          BAD_SIGN_UP: "first@example.test,,  second@localhost",
+          GOOD_SIGN_UP: " First@Example.Test,  second@example.test ",
           PADDED: "  https://cache.example.test ",
           EMPTY: "",
           SPACES: " \t "

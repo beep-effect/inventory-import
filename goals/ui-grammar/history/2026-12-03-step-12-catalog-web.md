@@ -2718,3 +2718,32 @@ new assertion. With both loaders restored, all 23 upload-owner tests and all fou
 The laws review traced the defaults and ledger entries to their sources and checked that the moved tests still run in their
 original projects. Its two documentation corrections point to the atom that calls the domain review and credit G4 for the
 earlier LiveReview allowance removal.
+
+### F after the locale laws landed
+
+The four list indents now use logical start padding. The direction ledger drops the four old occurrences.
+The Review body and flagged-row counts use the existing `countText` grouping for stock quantities and row counts.
+The stock-value property test still computes cents with BigDecimal and formats the whole-dollar digits with `countText`.
+The locale-format ledger drops the old Review screen, WhyFlagged, and review-honesty entries (two places each).
+
+The eleven Result plural expressions moved as ten on the screen and one in its rules. The two Review screen expressions
+moved one each to MatchTakeBacks and ReaderWarnings. The four on ReviewDraft, one on WhyFlagged and one in reviewParity
+followed their renamed files. These source and destination totals match.
+
+### The screen check of pull request F
+
+Dana Whitfield opened items_messy.csv on a fresh local database. Review read 200 rows and offered to import 155 and skip 45. Why flagged? showed two SKU clashes, including row 148 against row 43. On row 91, Dana typed 10, 20 and 30 in the dimensions dialog and kept cm. The Ready count rose to 156. Expanding Zinc-Plated Spring showed the original dimensions without a height, the new 10 × 20 × 30 cm and Dana's name.
+
+In the vendors dialog for row 80, adding an empty second vendor and pressing Save reported the first vendor's missing unit cost and the second vendor's missing name. After Dana typed 12.50 for the first cost, only the message under the second name remained. Escape closed the dialog. Separately, uploading a three-row Windows-1252 CSV showed the reader warning above Review. It named the encoding, identified row 2 and suggested saving as CSV UTF-8. Row 2 displayed Café bolt with its accent.
+
+The confirmation counted 156 to import and 44 to skip. The first confirmation received HTTP 401 and showed “We could not tell who you are.” Reload preserved the edit. Confirming again opened Result. Dana selected all four filters and read their counts: 44 not imported, 156 imported, zero already there and 200 in all. The downloaded CSV contained a header with the reason column and 44 data rows. On a fresh Result load, the browser fetched the not-imported writer after Dana pressed Download.
+
+From View items, Dana changed AAT-7076 to Brass Washer M6 checked. Back on Result, taking back the import removed 155 items and kept the edited washer. The history named Dana. Uploading the same sample again showed one stored difference. Its two choices displayed the stored and incoming names. Keeping the stored washer put one row under Already there. Undo brought the difference back and offered Redo.
+
+The save-again message appeared briefly after the choice. That choice did not show competing decisions requiring a choice between two screens. The HTTP 401 above occurred on import confirmation. The first attempt to undo the dimensions edit had no visible effect. Undo of the stored-item decision was observed separately.
+
+Dana also opened the same three-row Review in two tabs. After the second tab imported the rows, the first tab still offered Leave out. Pressing it for Café bolt briefly showed Save again and two to import. The tab then opened Result with all three rows imported, including Café bolt. Both tabs agreed on the result.
+
+In a separate browser run, Dana took the browser offline and pressed Leave out on Café bolt. The model requests failed with the browser's disconnected error. Pressing Save again while offline left “1 decision is not saved yet” visible alongside the connection warning. After reconnecting and retrying, the notice cleared. Reload still showed one row left out, Dana's name and the Put back button. This was a transport failure. A server refusal while connected was not seen on this walk.
+
+Two independent browser sessions then opened the same row with a missing height. One entered 10 × 20 × 30 cm while offline. The other saved 11 × 20 × 30 cm while connected. On reconnecting, the first browser showed “1 row waits for you.” The line for row 2 displayed both sets of dimensions and offered Use mine and Keep theirs. Pressing Import left the competing row on Review. Pressing Keep theirs cleared the line. After reload, all three rows were ready and row 2 was marked Edited by Dana.

@@ -6,14 +6,17 @@
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { AuthSession } from "@beep/better-auth/BetterAuthSession"
 
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
+import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { $AccessHostId } from "./identity.ts"
@@ -25,12 +28,14 @@ const $I = $AccessHostId.create("SignedIn")
  * never written from a signed-in user.
  */
 export const SignedInUserFromAuthSession = S.toType(AuthSession).pipe(
-  S.decodeTo(SignedInUser, {
-    decode: SchemaGetter.transform((session: AuthSession): SignedInUser.Encoded => ({
-      userId: session.userId,
-      email: session.email,
-      active: session.activeOrganizationId
-    })),
+  S.decodeTo(S.toType(SignedInUser), {
+    decode: SchemaGetter.transform((session: AuthSession) =>
+      SignedInUser.make({
+        userId: UserId.make(session.userId),
+        email: session.email,
+        active: O.map(session.activeOrganizationId, (id) => OrganizationId.make(id))
+      })
+    ),
     encode: SchemaGetter.forbidden(() => "a signed-in user is never written back as a Better Auth session")
   }),
   $I.annoteSchema("SignedInUserFromAuthSession", { description: "The signed-in user a Better Auth session names" })
@@ -57,3 +62,19 @@ export const signedIn = (session: O.Option<AuthSession>): Effect.Effect<O.Option
 
 /** A request's headers, as Effect holds them, in the form Better Auth's `getSession` takes. */
 export const webHeadersOf = (headers: Readonly<Record<string, string>>): Headers => new Headers(headers)
+
+/** The session the reader middleware already resolved for this request, including a signed-out result. */
+export interface RequestSessionShape {
+  readonly session: O.Option<AuthSession>
+}
+export class RequestSession extends Context.Service<RequestSession, RequestSessionShape>()($I`RequestSession`) {}
+
+/** Other entry points, including model calls, still resolve their own session. */
+export const requestSession = (input: { readonly auth: BetterAuthShape; readonly headers: Headers }) =>
+  Effect.flatMap(
+    Effect.serviceOption(RequestSession),
+    O.match({
+      onNone: () => input.auth.session(input.headers),
+      onSome: ({ session }) => Effect.succeed(session)
+    })
+  )

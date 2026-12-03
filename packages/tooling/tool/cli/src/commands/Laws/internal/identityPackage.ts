@@ -1,0 +1,135 @@
+/**
+ * Compares declarations across the source files owned by one package.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+
+import { readIdentity, readIdentityFile } from "./identityCode.ts"
+import type { Declaration, Given, IdentityFinding, PackageOf } from "./identityModels.ts"
+
+/** One file of a package's `src`: its path from the root and its text. */
+export interface SourceFile {
+  readonly file: string
+  readonly source: string
+}
+
+/** A finding with its file. */
+export interface FiledFinding extends IdentityFinding {
+  readonly file: string
+}
+
+/** A declaration with its file. */
+export interface FiledDeclaration extends Declaration {
+  readonly file: string
+}
+
+/** A name with its file. */
+export interface FiledName extends Given {
+  readonly file: string
+}
+
+/** What the law finds in one package. */
+export interface PackageRead {
+  readonly findings: ReadonlyArray<FiledFinding>
+  readonly declarations: ReadonlyArray<FiledDeclaration>
+  readonly names: ReadonlyArray<FiledName>
+  /** Each file the parser could not read, with its complaint. */
+  readonly unread: ReadonlyArray<{ readonly file: string; readonly complaint: string }>
+}
+
+const byPath = Order.mapInput(Order.String, (file: SourceFile) => file.file)
+
+/**
+ * The identity law over one package's `src` (tests, stories and fixtures are the runner's to leave out).
+ *
+ */
+export const readPackage = (input: {
+  readonly package: PackageOf
+  readonly files: ReadonlyArray<SourceFile>
+}): PackageRead => {
+  const identityPath = `${input.package.root}/src/internal/identity.ts`
+  const sorted = A.sort(input.files, byPath)
+  let seen = HashMap.empty<string, string>()
+  let counts = HashMap.empty<string, number>()
+  const read = {
+    findings: A.empty<FiledFinding>(),
+    declarations: A.empty<FiledDeclaration>(),
+    names: A.empty<FiledName>(),
+    unread: A.empty<{ readonly file: string; readonly complaint: string }>()
+  }
+  for (const { file, source } of sorted) {
+    const one = readIdentity({ file, source, package: input.package, seen })
+    for (const finding of one.findings) read.findings.push({ ...finding, file })
+    for (const declaration of one.declarations) {
+      read.declarations.push({ ...declaration, file })
+      if ((declaration.covered || declaration.naming === "composer") && O.isSome(declaration.name)) {
+        const name = Str.capitalize(declaration.name.value)
+        counts = HashMap.set(counts, name, 1 + O.getOrElse(HashMap.get(counts, name), () => 0))
+      }
+    }
+    for (const given of one.names) {
+      read.names.push({ ...given, file })
+      if (!HashMap.has(seen, given.name)) seen = HashMap.set(seen, given.name, `${file}:${given.line}`)
+    }
+    if (O.isSome(one.unread)) read.unread.push({ file, complaint: one.unread.value })
+  }
+  const identityFile = A.findFirst(sorted, ({ file }) => file === identityPath)
+  const requires = A.some(read.declarations, (declaration) => declaration.covered)
+  const identityFindings: ReadonlyArray<FiledFinding> = O.match(identityFile, {
+    onNone: (): ReadonlyArray<FiledFinding> =>
+      requires
+        ? [
+            {
+              rule: "R1",
+              line: 1,
+              text: "",
+              instead: `export const $I = Identity.make("${input.package.name}")`,
+              message: `${input.package.root} declares what takes a name and has no src/internal/identity.ts`,
+              mechanical: true,
+              file: identityPath
+            }
+          ]
+        : [],
+    onSome: ({ source }) =>
+      A.map(readIdentityFile({ source, packageName: input.package.name }), (finding) => ({
+        ...finding,
+        file: identityPath
+      }))
+  })
+  const pendingNames = A.groupBy(
+    A.getSomes(A.map(read.findings, (hit) => O.fromUndefinedOr(hit.proposedName))),
+    (name) => name
+  )
+  const findings = A.filter(
+    read.findings,
+    (hit) => hit.prefixFor === undefined || O.getOrElse(HashMap.get(counts, hit.prefixFor), () => 0) < 2
+  )
+  return {
+    findings: A.appendAll(
+      identityFindings,
+      A.map(findings, (hit) => {
+        const name = hit.proposedName
+        if (
+          name === undefined ||
+          (!HashMap.has(seen, name) && !O.exists(R.get(pendingNames, name), (hits) => hits.length > 1))
+        )
+          return hit
+        return {
+          ...hit,
+          mechanical: false,
+          instead: `Choose an unused PascalCase name ending in ${name} for this declaration.`
+        }
+      })
+    ),
+    declarations: read.declarations,
+    names: read.names,
+    unread: read.unread
+  }
+}

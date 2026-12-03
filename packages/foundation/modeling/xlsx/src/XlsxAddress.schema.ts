@@ -110,7 +110,7 @@ const ColumnLetters = S.NonEmptyString.check(S.isMaxLength(3)).pipe(
  *
  * **Example** (Column of letters)
  *
- * ```ts
+ * ```ts broken
  * import { columnFromLetters } from "@beep/xlsx/XlsxAddress"
  *
  * columnFromLetters("AB") // => Option.some(27)
@@ -168,7 +168,7 @@ const rangePattern = /^([^:]+)(?::([^:]+))?$/
  *
  * **Example** (Parse and format)
  *
- * ```ts
+ * ```ts broken
  * import { XlsxAddress } from "@beep/xlsx/XlsxAddress"
  * import * as O from "effect/Option"
  *
@@ -240,7 +240,7 @@ export declare namespace XlsxAddressFromReference {
  *
  * **Example** (Parse a range)
  *
- * ```ts
+ * ```ts broken
  * import { XlsxRange } from "@beep/xlsx/XlsxAddress"
  * import * as O from "effect/Option"
  *

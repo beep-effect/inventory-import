@@ -1,0 +1,123 @@
+/**
+ * Every evidence write carries its precondition into the bucket operation.
+ *
+ * @packageDocumentation
+ */
+
+import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Hex from "effect/encoding/Hex"
+import * as HttpApiError from "effect/http-api/HttpApiError"
+
+import type { R2Bucket } from "@cloudflare/workers-types"
+
+import { Harness } from "@beep/agent-record-model/Common"
+import { Enrollment } from "@beep/agent-record-model/Evidence"
+import { WriterGrant, evidenceKey } from "@beep/agent-record-model/Ingest"
+
+import type { WriterTokensShape } from "./WriterTokens.service.ts"
+import { WriterTokens } from "./WriterTokens.service.ts"
+
+const failed = () => HttpApiError.InternalServerError.make({})
+const refused = () => HttpApiError.Unauthorized.make({})
+const hash = (secret: string) =>
+  Effect.tryPromise({ try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret)), catch: failed })
+const digestOf = (secret: string) => hash(secret).pipe(Effect.map((buffer) => Hex.encode(new Uint8Array(buffer))))
+const grantJson = S.fromJsonString(WriterGrant)
+
+// Keeping grants in `R2Bucket` gives `identify` strongly consistent reads after `revoke`.
+const grantKey = (digest: string) => `tokens/${digest}.json`
+
+/** Bindings passed to the fetch entry point. */
+export interface IngestBindings {
+  readonly EVIDENCE: R2Bucket
+  readonly AGENT_RECORD_ADMIN: string
+}
+
+/** The grant store and evidence writes share the Worker's bucket. */
+export const bucketLayer = (env: IngestBindings) =>
+  Layer.effect(
+    WriterTokens,
+    Effect.gen(function* (): Effect.fn.Return<WriterTokensShape, Config.ConfigError> {
+      const admin = yield* Config.Redacted("AGENT_RECORD_ADMIN").parse(
+        ConfigProvider.fromUnknown({ AGENT_RECORD_ADMIN: env.AGENT_RECORD_ADMIN })
+      )
+      const authorize = Effect.fnUntraced(function* (
+        credential: Redacted.Redacted<string>
+      ): Effect.fn.Return<void, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
+        const expected = yield* pipe(admin, Redacted.value, hash)
+        const received = yield* pipe(credential, Redacted.value, hash)
+        const a = new Uint8Array(expected)
+        const b = new DataView(received)
+        let difference = 0
+        for (const [index, byte] of a.entries()) difference |= byte ^ b.getUint8(index)
+        if (difference !== 0 || pipe(admin, Redacted.value, Str.isEmpty)) return yield* refused()
+      })
+      const identify: WriterTokensShape["identify"] = Effect.fnUntraced(function* (credential): Effect.fn.Return<
+        Enrollment,
+        HttpApiError.Unauthorized | HttpApiError.InternalServerError
+      > {
+        const digest = yield* pipe(credential, Redacted.value, digestOf)
+        const object = yield* Effect.tryPromise({ try: () => env.EVIDENCE.get(grantKey(digest)), catch: failed }).pipe(
+          Effect.map(O.fromNullOr)
+        )
+        if (O.isNone(object)) return yield* refused()
+        const text = yield* Effect.tryPromise({ try: () => object.value.text(), catch: failed })
+        const grant = yield* S.decodeEffect(grantJson)(text).pipe(Effect.mapError(failed))
+        return Enrollment.make(grant.enrollment)
+      })
+      const issue: WriterTokensShape["issue"] = Effect.fnUntraced(function* ({
+        credential,
+        enrollment
+      }): Effect.fn.Return<Redacted.Redacted<string>, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
+        yield* authorize(credential)
+        const token = Hex.encode(crypto.getRandomValues(new Uint8Array(32)))
+        const digest = yield* digestOf(token)
+        const issuedAt = yield* DateTime.now
+        const text = yield* S.encodeEffect(grantJson)(
+          WriterGrant.make({ enrollment, issuedAt, harnesses: [Harness.Enum["claude-code"]] })
+        ).pipe(Effect.mapError(failed))
+        const stored = yield* Effect.tryPromise({
+          try: () => env.EVIDENCE.put(grantKey(digest), text, { onlyIf: { etagDoesNotMatch: "*" } }),
+          catch: failed
+        }).pipe(Effect.map(O.fromNullOr))
+        if (O.isNone(stored)) return yield* failed()
+        return Redacted.make(token)
+      })
+      const revoke: WriterTokensShape["revoke"] = Effect.fnUntraced(function* ({
+        credential,
+        digest
+      }): Effect.fn.Return<void, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
+        yield* authorize(credential)
+        yield* Effect.tryPromise({ try: () => env.EVIDENCE.delete(grantKey(digest)), catch: failed })
+      })
+      const append: WriterTokensShape["append"] = Effect.fnUntraced(function* ({
+        credential,
+        run,
+        file,
+        bytes
+      }): Effect.fn.Return<void, HttpApiError.Unauthorized | HttpApiError.InternalServerError | HttpApiError.Conflict> {
+        const sender = yield* identify(credential)
+        const key = evidenceKey({ sender, run, file })
+        const receivedAt = yield* Effect.map(DateTime.now, DateTime.formatIso)
+        const stored = yield* Effect.tryPromise({
+          try: () =>
+            env.EVIDENCE.put(key, bytes, {
+              onlyIf: { etagDoesNotMatch: "*" },
+              customMetadata: { person: sender.person, machine: sender.machine, receivedAt }
+            }),
+          catch: failed
+        }).pipe(Effect.map(O.fromNullOr))
+        if (O.isNone(stored)) return yield* HttpApiError.Conflict.make({})
+      })
+      return WriterTokens.of({ issue, revoke, identify, append })
+    })
+  )

@@ -55,7 +55,7 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { exactTrueOf, inWorkflow, redactedTextOf, refusalsAsConfig, secretOf, textOf } from "./internal/deployment.ts"
+import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 
 /**
  * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
@@ -72,7 +72,7 @@ const settingFrom =
       environment: ({ variable }) => read(variable)
     })
 
-const redactedTextFrom = settingFrom(redactedTextOf)
+const signUpFrom = settingFrom(signUpListOf)
 const secretFrom = settingFrom(secretOf)
 
 /**
@@ -110,6 +110,15 @@ export const GivenLocalSettings = Context.Reference<R.ReadonlyRecord<string, Red
  * @category references
  */
 export const KeptAcrossRestarts = Context.Reference<boolean>("@beep/infra/Inventory.stack/KeptAcrossRestarts", {
+  defaultValue: () => false
+})
+
+/**
+ * The local preview serves the checked production bundle using the same model and database bindings as the site.
+ *
+ * @category references
+ */
+export const ServeProductionBuild = Context.Reference<boolean>("@beep/infra/Inventory.stack/ServeProductionBuild", {
   defaultValue: () => false
 })
 
@@ -157,7 +166,7 @@ export const inventory = Effect.gen(function* () {
   )
   // Decision of 2026-11-30: the invited emails are a secret, so the Worker binds them as secret_text; only an empty
   // value counts as absent, as before.
-  const signUp = yield* redactedTextFrom(plan.signUp)
+  const signUp = yield* signUpFrom(plan.signUp)
   // Decision of 2026-11-26: a preview answers only the emails its environment's secret names, behind Cloudflare
   // Access, and stops without them. Read as a secret, so no log shows an email; no other stage reads the variable.
   const namedToOpen = yield* secretFrom(plan.access)
@@ -250,11 +259,16 @@ export const inventory = Effect.gen(function* () {
   // Durable Objects' records on disk where the last start left them (their folders are named after the Worker); any
   // other stage keeps the names Alchemy makes.
   const personal = StagePlan.guards.personal(plan)
+  const previewBuild = personal && dev && (yield* ServeProductionBuild)
   const kept = personal ? yield* KeptAcrossRestarts : false
   const localSettings = personal ? yield* GivenLocalSettings : {}
   const linkedWorktree = kept ? yield* LinkedWorktree : O.none()
   const named = (worker: string) =>
-    kept ? O.some(localWorkerName({ stage: plan.stage, worker, linkedWorktree })) : O.none()
+    kept
+      ? O.some(
+          localWorkerName({ stage: plan.stage, worker: previewBuild ? `preview-${worker}` : worker, linkedWorktree })
+        )
+      : O.none()
   const models = yield* ModelWorker.pipe(
     Effect.provideService(ModelWorkerName, named("model")),
     Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret, secureCookies: !dev })),
@@ -264,13 +278,10 @@ export const inventory = Effect.gen(function* () {
     )
   )
 
-  const website = yield* Cloudflare.Website.Vite("Website", {
+  const websiteProps = {
     ...O.match(named("website"), { onNone: () => ({}), onSome: (name) => ({ name }) }),
-    rootDir: app,
-    main: "src/server/worker.main.ts",
     // Written out: Better Auth's password hashing needs the flag, and Alchemy does not add it for this date.
-    compatibility: { date: "2026-11-01", flags: ["nodejs_compat", "enable_request_signal"] },
-    assets: { notFoundHandling: "single-page-application", runWorkerFirst: ["/api/*"] },
+    compatibility: { date: "2026-11-01", flags: ["nodejs_compat" as const, "enable_request_signal" as const] },
     observability: O.match(destinations, {
       onNone: () => ({ enabled: true, headSamplingRate }),
       onSome: (to) => ({
@@ -287,7 +298,11 @@ export const inventory = Effect.gen(function* () {
     ...O.match(mayOpen, {
       onNone: () => ({}),
       onSome: (emails) => ({
-        access: { policies: [{ decision: "allow" as const, include: A.map(emails, (email) => ({ email })) }] }
+        access: {
+          policies: [
+            { decision: "allow" as const, include: A.map(emails, (email) => ({ email: Redacted.value(email) })) }
+          ]
+        }
       })
     }),
     env: {
@@ -300,7 +315,7 @@ export const inventory = Effect.gen(function* () {
       // `wrangler.jsonc`. The namespace is one for the account, so the app keys each count by its own host.
       ABUSE_LIMIT: Cloudflare.RateLimit("ABUSE_LIMIT", { namespaceId: 1001, simple: { limit: 30, period: 60 } }),
       // Each stage trusts its own address; none is kept by hand.
-      BETTER_AUTH_URL: Cloudflare.Worker.URL,
+      BETTER_AUTH_URL: previewBuild ? "http://localhost:4173" : Cloudflare.Worker.URL,
       BETTER_AUTH_SECRET: signInSecret,
       ...modelIds,
       TELEMETRY_TRACE_SAMPLING_RATE: String(headSamplingRate),
@@ -322,7 +337,21 @@ export const inventory = Effect.gen(function* () {
       }),
       ...localSettings
     }
-  })
+  }
+  const assets = { notFoundHandling: "single-page-application" as const, runWorkerFirst: ["/api/*"] }
+  const website = yield* previewBuild
+    ? Cloudflare.Worker("Website", {
+        ...websiteProps,
+        main: path.join(app, "dist/inventory/index.js"),
+        assets: { ...assets, directory: path.join(app, "dist/client") },
+        dev: { port: 4174 }
+      })
+    : Cloudflare.Website.Vite("Website", {
+        ...websiteProps,
+        rootDir: app,
+        main: "src/server/worker.main.ts",
+        assets
+      })
 
   return {
     stage: plan.stage,

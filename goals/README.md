@@ -15,11 +15,13 @@ A goal is work with a definition of done. Each lives in `goals/<slug>/`:
   `party-slice`'s "Where the goal differs from the brief and the reports" and "Open, Benjamin's").
 - `PLAN.md`: the steps with their status, the current blocker, the choices made along the way, and a closing note
   (what changed, what was learned) when the goal is done; a plan may add sections of its own too (both goals' "What
-  the design left unchecked"). In a plan's table, a cell under **Status** is one word, `todo`, `doing`, `done` or
-  `dropped` (given up, or moved to another goal), and may be followed by one link; `bun run docs:check` refuses
+  the design left unchecked"). An identifier such as `goals/forms#7` takes its number from the first table outside a code fence
+  whose first column is `#` or `Step` and which has a `Status` column. A repeated number there names both rows in the refusal.
+  In a plan's table, a cell under **Status** is one word, `todo`, `doing`, `done` or
+  `dropped` (given up, or moved to another goal), and may be followed by one link; `bun run beep docs check` refuses
   anything longer. A status cell is the line two lanes most often both change, and one word merges. Once a plan is
   on `main`, a branch that changes more than Markdown changes it only in its status cells and in rows added to its
-  tables: no other cell, no line of prose changed and none added, which `bun run docs:check` refuses against where the
+  tables: no other cell, no line of prose changed and none added, which `bun run beep docs check` refuses against where the
   branch left `main`. The plan's owner reshapes it (a closing note, a new blocker, a re-planned step) in a branch
   whose changed files are all Markdown, which is not compared
   ([decision](../explorations/merge-conflicts/decisions/2026-12-03-plan-law-against-main.md)).
@@ -29,7 +31,7 @@ A goal is work with a definition of done. Each lives in `goals/<slug>/`:
 
 A goal is created when its exploration graduates (see [explorations](../explorations/README.md)), or when Benjamin
 asks for it by name or a logged decision opens it; such a goal needs no brief, and its SPEC cites the request or the
-decision (ideal-architecture DECISIONS.md, "goals without a brief", 2026-11-29). `from:` names the exploration whose
+decision (ideal-architecture DECISIONS.md, "goals without a brief", 2026-11-29). `from:` holds a document identifier. `goals/<slug>` resolves to the goal’s SPEC and `explorations/<slug>` to the exploration’s README. `from:` names the exploration whose
 decisions the goal logs; a goal carried on from another goal may name that goal instead (`package-quality-loop`,
 `from: goals/quality`). A goal links to the exploration's research and decisions and never copies them. `rg '^status:' goals` lists where every goal stands;
 git history is the archive.
@@ -48,7 +50,7 @@ Claude Code's cap of nine ends it ("A hook blocked the turn from ending 9 consec
 this on step 9 while it waited on the cache variable and the GitHub stack's deploy. So a plan names every step that is
 Benjamin's as his, and when only those are left the agent says which step, what it unblocks, and stops.
 
-`bun run docs:check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
+`bun run beep docs check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
 that is a YAML mapping and names its `type`, links that lead somewhere, and an `index.md` or `log.md` held to the
 format's rule for one (goals/documents-graph, step 3). It holds each file's frontmatter to the schema of its type too:
 the `type` is one of fifteen (`Decision`, `History`, `Reference`, `Research`, `Plan`, `Goal`, `Standard`, `Brief`,

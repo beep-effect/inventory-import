@@ -497,7 +497,7 @@ browser) and `.scratch/playwright-qa/` (`qa`'s), screenshots to `.scratch/shots/
 relative to the folder the server started in: a side session in a git worktree that should keep its files there
 starts in that worktree, not in the main checkout.
 
-**A production build** (`bun run preview`) opens on the sign-in page and offers no test accounts, as a deployed copy
+**A production build** (`bun run start`) opens on the sign-in page and offers no test accounts, as a deployed copy
 does. Its local database has the test accounts all the same (migrate applies `seeds/accounts.sql`): sign in
 with the first one's email and the test password (`README.md` lists them all). The dev server opens signed in.
 

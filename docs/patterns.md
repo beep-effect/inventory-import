@@ -167,7 +167,7 @@ Serve model-written HTML from a Worker route with its own policy (`Content-Secur
 default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none';
 form-action 'none'; frame-ancestors 'self'`) in an `<iframe sandbox="allow-scripts">`, never with
 `allow-same-origin`. `srcdoc` and `blob:` inherit this app's `script-src 'self'`: they work in `bun run dev` (which
-applies no policy) and are blocked in `bun run preview`. `Security.rules.ts` must give that route its own headers. The
+applies no policy) and are blocked in `bun run start`. `Security.rules.ts` must give that route its own headers. The
 frame gets data only by `postMessage` to the host, which checks `event.source` and an allow-list and calls the API as
 the current actor. `withSecurityHeaders` in `Security.rules.ts` already gives one route its own policy: the API reference page
 (pattern 14) gets a policy that allows its two inline scripts by hash. Copy that branch for a frame route, keyed on
@@ -371,17 +371,19 @@ The contract is versioned: it is served under `/api/v1` from `src/api/v1/`. Rout
 `/api/auth/*`) are never versioned. The OpenAPI document is generated from the contract at `/api/v1/openapi.json`, in
 development and in production. A development build also serves the API reference page (Scalar) at
 `http://localhost:1337/api/v1/docs` under `bun run dev`, from the bundled script under its own content security policy; a production
-build has no such page, and does not carry Scalar's 3 MB. The descriptions there are the `.annotate({ description })`
-on each schema and field: write them for the person who reads the page. An `annotateKey`'s `messageMissingKey` words
+build has no such page, and does not carry Scalar's 3 MB. The descriptions there are from `$I.annotate("Name", { description })` on a plain schema
+and `Schema.annotateKey({ description })` on a field: write them for the person who reads the page. An `annotateKey`'s `messageMissingKey` words
 the 400 for a missing field and does not reach the page. A description on the decoded side of a schema that
-transforms (a trim, digits to a number) does not either: put it on the wire side with `Schema.annotateEncoded`.
+transforms (a trim, digits to a number) does not either: put it on the wire side with `Schema.annotateEncoded($I.named("Name", { description }))`.
+
+A package not yet swept still uses the old composer.
 
 - **Every endpoint** has an `OpenApi.Summary` and an `OpenApi.Description`: what it does, what is safe to send
   again, what answers 200 with a problem as data, and the role a write needs ("Needs the editor role"). Every group
   has an `OpenApi.Title` (the tag a person reads; the operation id stays `group.endpoint`) and a description, and a
   success that is a bare array or struct carries its own description, or the page says only "Success".
-- **Names**: a struct used in more than one place gets `identifier` in its `.annotate`, so the document holds it once
-  as a component. Not on the schema a model is shown (`ViewCommand` and its changes): a model gets inline shapes.
+- **Names**: a struct used in more than one place takes `$I.annotate("Name", { description })` in its pipe, so the document holds it once
+  as a component. Keep the shapes shown to a model inline (`ViewCommand` and its changes).
 - **Fields**: a moment is `instant("When ...")`, a person's name `personName("Who ...")` and an error's reason
   `ReasonForPerson` (the first two in `packages/catalog/contract/src/internal/described.ts`, the reason in
   `packages/catalog/contract/src/values/ReasonForPerson.value.ts`); `examples` come from the sample file and the seeded accounts.

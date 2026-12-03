@@ -23,6 +23,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type { D1Shape } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { changeFromStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
@@ -42,7 +43,7 @@ import { Instant } from "@inventory/kernel/Text"
 
 import { ChangeInsert, storedChange } from "./changeInsert.ts"
 import { Acting, ItemInsert, OutcomeInsert } from "./importRows.ts"
-import { jsonPieces } from "./pieces.ts"
+import { jsonPieces, piece } from "./pieces.ts"
 
 const RowsJson = StagedRow.pipe(S.Array, S.fromJsonString)
 const DecisionJson = S.fromJsonString(RowDecision)
@@ -79,6 +80,26 @@ const Count = S.Array(S.Struct({ n: S.Int })).annotate({ description: "One COUNT
 class DecisionEntry extends S.Opaque<DecisionEntry, { readonly brand: unique symbol }>()(
   S.Struct({ rowId: S.String, json: DecisionJson })
 ) {}
+
+export const ListName = LiteralKit(["sets", "clears", "keys", "items", "created", "suggestions"]).pipe(
+  S.annotate({
+    identifier: "@beep/inventory/catalog/host/internal/importLists/ListName",
+    description: "Which list of values a save, match or confirm stages for its batch"
+  })
+)
+export type ListName = typeof ListName.Type
+export declare namespace ListName {
+  export type Encoded = "sets" | "clears" | "keys" | "items" | "created" | "suggestions"
+}
+
+export const listCodecs = {
+  sets: piece(DecisionEntry),
+  clears: piece(S.String),
+  keys: piece(S.String),
+  items: piece(ItemRead),
+  created: piece(CreatedRead),
+  suggestions: piece(S.String)
+} satisfies Record<ListName, S.Codec<unknown, string>>
 
 // The pieces the long lists travel in (`pieces.ts`): as many values as a statement reads well, and never more
 // bytes than a bound value may have.
@@ -149,12 +170,14 @@ const batchColumns = {
   restored: S.Int,
   kept: S.Int
 }
+/** The stored columns selected for confirm history. */
+export const batchReadFields = {
+  ...batchColumns,
+  takenBackByName: S.OptionFromNullOr(S.String),
+  takenBackAt: S.OptionFromNullOr(Instant)
+}
 class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...batchColumns,
-    takenBackByName: S.OptionFromNullOr(S.String),
-    takenBackAt: S.OptionFromNullOr(Instant)
-  }).pipe(
+  S.Struct(batchReadFields).pipe(
     S.decodeTo(
       S.toType(
         S.Struct({

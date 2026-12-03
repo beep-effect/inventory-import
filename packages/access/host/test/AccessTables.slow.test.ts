@@ -15,13 +15,15 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
+import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { eq } from "drizzle-orm"
 import type { AnySQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core"
-import { index, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { getTableConfig, index, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
@@ -29,6 +31,7 @@ import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import { Drizzle } from "@beep/d1/Drizzle"
 import { declaredShape } from "@beep/d1/DrizzleShape"
 import { IndexPart } from "@beep/d1/StoredTable"
+import { readerTags } from "@beep/locale/LocaleTag"
 
 import { account } from "@inventory/access-host/Account.table"
 import { activity } from "@inventory/access-host/Activity.table"
@@ -184,7 +187,8 @@ const organizationRow = OrganizationRow.make({
   slug: "round-trip",
   logo: O.none(),
   createdAt: DateTime.makeUnsafe(at),
-  metadata: O.some('{"plan":"test"}')
+  metadata: O.some('{"plan":"test"}'),
+  defaultLanguage: O.some(readerTags.mexicanSpanish)
 })
 const userRow = UserRow.make({
   id: UserId.make("usr_round"),
@@ -193,7 +197,9 @@ const userRow = UserRow.make({
   emailVerified: true,
   image: O.none(),
   createdAt: DateTime.makeUnsafe(at),
-  updatedAt: DateTime.makeUnsafe(later)
+  updatedAt: DateTime.makeUnsafe(later),
+  language: O.some(readerTags.spanish),
+  timeZone: O.none()
 })
 const memberRow = MemberRow.make({
   id: MemberId.make("mem_round"),
@@ -283,6 +289,19 @@ const roundTrip = Effect.fnUntraced(function* <
   D1Error | S.SchemaError,
   D1 | Drizzle | Row["EncodingServices"] | Row["DecodingServices"]
 > {
+  const encoded = S.toEncoded(trip.Row).ast
+  expect(
+    SchemaAST.isObjects(encoded) &&
+      A.sort(
+        A.map(encoded.propertySignatures, (p) => String(p.name)),
+        Str.Order
+      )
+  ).toEqual(
+    A.sort(
+      A.map(getTableConfig(trip.table).columns, (column) => column.name),
+      Str.Order
+    )
+  )
   const d1 = yield* D1
   const insert = yield* Drizzle.statement({
     Request: trip.Row,

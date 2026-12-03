@@ -19,7 +19,8 @@ built (step 4): `@beep/d1` depends on Drizzle and holds the `Drizzle` service wi
 (TB-15), the reader of a refused check's name and the driver's death by it (TB-16), and the `date` and `bigint` column types
 (TB-17). Step 5 built the check helper, `@beep/d1/DrizzleCheck`, which derives a column's named check from its schema
 (TB-8 to TB-10). Step 6 declared access's nine tables as stored today, one `*.table.ts` each in `access-host`, with
-`Auth.relations.ts` and the tests that hold them to the database (TB-2, TB-5, TB-10, TB-17). Nothing else is: no store
+`Auth.relations.ts` and the tests that hold them to the database (TB-2, TB-5, TB-10, TB-17). Step 7 declared
+catalog's 25 tables and compared each with migrated D1. The baseline in migration 0014 was generated from these 34 table declarations. No store
 queries through Drizzle, and Better Auth still runs on its
 Kysely dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
@@ -77,7 +78,8 @@ so `bun run beep laws block-files`, in `bun run check`, refuses a `.table.ts` or
 layer, and `bun run beep laws boundaries` refuses a `.table.ts` that re-exports anything but another `.table.ts`. That
 a file holds one table, exported under its SQL name, and exports nothing it imported from another file of its host,
 is held by its host's test (step 6): `packages/access/host/test/AuthTables.test.ts` reads every `*.table.ts` of the
-host and asserts each exports one table, under the file's name in camelCase, with that SQL name. No law reads a
+host and asserts each exports one table, under the file's name in camelCase, with that SQL name. Catalog's
+`CatalogTables.test.ts` holds the same rule for its 25 files and their exact package entries. No law reads a
 table's declaration.
 
 Check: `bun run beep laws block-files`, `bun run beep laws boundaries`
@@ -133,14 +135,15 @@ with no casing transform. A new migration folder is `<timestamp>_<snake_case nam
 one keeps its old name after the timestamp
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-stored-names-stay-and-migration-folders-are-named.md)).
 
-Built in part (step 6). A host's tests hold its table files to the database the migrations build:
+A host's tests hold its table files to the database the migrations build:
 `declaredShape(table)` (`@beep/d1/DrizzleShape`) reads what a Drizzle table declares, `D1Test.storedShape(name)`
 (`@beep/d1/D1Test`) reads the same shape from SQLite (`PRAGMA table_info`, `foreign_key_list`, `index_list` with
 `index_xinfo`, and the checks in `sqlite_master`), both decoded by `@beep/d1/StoredTable`; access's slow test
 (`AccessTables.slow.test.ts`) asserts they are equal for every table, and `AuthTables.test.ts` that every column key
-equals its stored name. Not built: step 8's `db make-migrations --name`, which requires the name, and its `--check`.
+equals its stored name. Catalog's `CatalogTables.slow.test.ts` and `CatalogTables.test.ts` hold the same two rules,
+including literal defaults, the partial expiry index and the NOCASE SKU index. Generation requires a name in snake_case. The read-only check compares snapshot entities and the shapes read from a freshly migrated D1. It compares check predicates because the names in the declarations have yet to be installed by a rebuild.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run db:make-migrations -- --check`
 
 ### TB-6. The row schema is the source; the table sits beside it
 
@@ -149,10 +152,9 @@ beside it, the check helper deriving what it can (TB-8). Schemas are never deriv
 gives plain structs, with no brands and null for Option
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-schema-is-the-source-the-table-sits-beside-it.md)).
 
-Not built yet. Step 8 adds the parity test in `apps/inventory` (each table's columns equal its row schema's
-encoded fields) and `db make-migrations --check` (the tables against a database built from the migrations).
+The host tests compare declared columns with the encoded fields of each complete stored row. The tests live in the owning hosts because the codecs are internal. Catalog checks each member of a union and exercises a stored fixture. Access also encodes a complete row as part of its D1 round trip.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run check:full`
 
 ### TB-7. A table carries every invariant it can hold
 
@@ -249,7 +251,8 @@ name). `misnamedChecks(table)` lists a table's checks whose name is not a `Check
 a column the table does not have; a table's test asserts it is empty (access's, step 6: `AuthTables.test.ts`). The two
 checks the migrations store on access's tables are unnamed; their table files declare them under this rule's names,
 and the database keeps them unnamed until step 12 rebuilds those tables. Not built: step 15's law refusing a check of
-another form.
+another form. Catalog's tests check all 48 existing conditions, their absent stored names and their TB-10
+declaration names.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
@@ -273,13 +276,13 @@ the plain-Vite local database. drizzle-kit generates migrations, checks them and
 never runs `migrate` or `push` against a database Alchemy manages
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-alchemy-applies-migrations-drizzle-kit-generates-them.md)).
 Each is a command of the app's CLI (`db migrate`, `db make-migrations --name <n> [--custom] [--check]`,
-`db studio [--target dev|vite]`), forwarded by the root's `db:` lines, never a `drizzle-kit` line of its own
+`db studio [--target dev|vite]`), with root forwarding names for migrate and make-migrations only, never a `drizzle-kit` line of its own
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-db-scripts-are-app-cli-commands.md);
 [Commands only](commands-only.md)).
 
-Not built yet: step 8 builds the commands, and `--check` runs in CI.
+Run `bun run db:make-migrations -- --check` to check the snapshot and all migrated tables. CI runs the app's `db:check` task before its type-check. Generate a named migration with `--name add_item_index` or a hand-written one with `--custom`. From the app, `bun run db:studio --target dev` selects Alchemy local and `--target vite` selects Wrangler local. Studio binds to 127.0.0.1 on port 4983 (overridable with `INVENTORY_STUDIO_PORT`) and refuses a missing or ambiguous database after excluding the runtime’s metadata.sqlite. For a rename the generator cannot resolve, use the named custom migration and write the intended SQL. Its snapshot records the new declarations.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run db:make-migrations -- --check`, `bun run check:full`
 
 ### TB-13. Nothing applied is rewritten
 
@@ -447,7 +450,10 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), and at step 16 of goals/dri
 | The FTS5 search table `itemSearch` | a migration | Drizzle has no virtual table |
 | The search triggers `item_search_insert`, `item_search_update` and `item_search_delete` | a migration (0001, made again in 0008) | Drizzle has no trigger |
 | The trigger `confirmPlanGeneration` on `confirmPlan` | a migration (0013) | Drizzle has no trigger |
-| The deferrable foreign key | a migration | Drizzle cannot declare `DEFERRABLE` |
+| The deferral of the cascading reference from `confirmPlanPiece` to `confirmPlan` | migration 0012, checked in `CatalogTables.slow.test.ts` | Drizzle cannot declare `DEFERRABLE` |
+| `itemSearch_data`, `itemSearch_idx`, `itemSearch_content`, `itemSearch_docsize`, `itemSearch_config` | SQLite | FTS5 owns its data blocks, index, content, document sizes and configuration, respectively |
+| `d1_migrations`, `__alchemy_migrations`, `__drizzle_migrations` | Migration tools | Wrangler, Alchemy and drizzle-kit own their respective ledgers. Generating a migration never creates a ledger. |
+| `modelCall` | Usage | Unused and scheduled for removal by the Alchemy uptake goal. Accounted for by name until the migration that removes it lands ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-migration-check-accounts-for-modelcall-by-name.md)). |
 | Every table rebuild | a `--custom` migration | TB-14 |
 
 ## The steps that build the checks

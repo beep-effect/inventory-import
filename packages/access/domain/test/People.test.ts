@@ -13,7 +13,9 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -23,11 +25,13 @@ import * as TestClock from "effect/testing/TestClock"
 import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
+import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccessMemoryRef, MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
 import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { noAccount } from "@inventory/access-domain/People/AddPerson.rules"
 import { addPerson, changeRole, listPeople, removePerson } from "@inventory/access-domain/People/People.handler"
 import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
 import {
@@ -70,7 +74,9 @@ const App = Layer.mergeAll(accessMemory(seed), SecureRandom.layerWebCrypto)
 const updatedMarcus = { ...marcusAccount, name: DisplayName.make("Marcus A. Oyelaran") }
 const renamedAccount = {
   ...seed,
-  accounts: A.map(seed.accounts, (account) => (account.userId === updatedMarcus.userId ? updatedMarcus : account))
+  accounts: A.map(seed.accounts, (account) =>
+    account.userId === updatedMarcus.userId ? { ...account, name: updatedMarcus.name } : account
+  )
 }
 const add: {
   (
@@ -129,6 +135,38 @@ const reads: {
 const lines = Effect.map(recentActivity(), (found) => A.map(found, (line) => `${line.action}: ${line.detail}`))
 
 describe("people", () => {
+  layer(App)("email privacy", (it) => {
+    it.effect(
+      "keeps the email out of JSON logs for a session, person and failed lookup",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        S.SchemaError | StorageUnavailable | Cause.NoSuchElementError | Forbidden,
+        MemberDirectory | PeopleStore | SecureRandom.SecureRandom
+      > {
+        const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
+        const user = O.some(signedIn({ ...danaAccount, active: dana.member.organizationId }))
+        const session = yield* sessionState({ user, features })
+        const people = yield* listPeople().pipe(as(dana))
+        const person = yield* Effect.fromOption(A.findFirst(people, (row) => O.isSome(row.email)))
+        const lookup = yield* add("Nobody@Example.test", "viewer").pipe(as(dana))
+        const searched = yield* S.decodeEffect(EmailToFind)("nobody@example.test")
+        assertFailure(lookup, noAccount(searched))
+        expect(Redacted.value(lookup.failure.problem)).toBe("Nobody has signed up with nobody@example.test yet.")
+        const lines: Array<string> = []
+        const logger = Logger.map(Logger.formatJson, (line) => {
+          lines.push(line)
+        })
+        yield* Effect.forEach([session, person, lookup.failure], (value) => Effect.logInfo(value), {
+          concurrency: 1
+        }).pipe(Effect.withLogger(logger))
+        expect(lines).toHaveLength(3)
+        for (const line of lines) {
+          expect(line).toContain("redacted")
+          expect(line).not.toContain("@")
+        }
+      })
+    )
+  })
   layer(Layer.mergeAll(accessMemory(renamedAccount), SecureRandom.layerWebCrypto))("adding", (it) => {
     it.effect(
       "everyone sees the list; only an admin adds, and an add is one audit line",
@@ -152,8 +190,8 @@ describe("people", () => {
         assertDefined(admin)
         assertDefined(editor)
         assertDefined(viewer)
-        assertSome(admin.email, danaAccount.email)
-        assertSome(editor.email, marcusAccount.email)
+        assertTrue(O.contains(admin.email, danaAccount.email))
+        assertTrue(O.contains(editor.email, marcusAccount.email))
         assertNone(viewer.email)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(priya)), Forbidden)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(marcus)), Forbidden)
@@ -163,7 +201,7 @@ describe("people", () => {
         // Typed with spaces and capitals, found whatever the case the account was made with.
         const sam = yield* add("  SAM@example.TEST ", "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
         expect([sam.name, sam.role]).toEqual(["Sam Okafor", "editor"])
-        assertSome(sam.email, samAccount.email)
+        assertTrue(O.contains(sam.email, samAccount.email))
         assertSome(sam.joinedAt, now)
         const people = yield* listPeople().pipe(as(dana))
         assertSome(
@@ -188,7 +226,7 @@ describe("people", () => {
           other,
           AddPersonProblem.make({
             kind: "alreadyMember",
-            problem: "Sam Okafor is already in Example Works (test) as an editor.",
+            problem: Redacted.make("Sam Okafor is already in Example Works (test) as an editor."),
             todo: "Change their role in the list instead."
           })
         )
@@ -197,7 +235,7 @@ describe("people", () => {
           nobody,
           AddPersonProblem.make({
             kind: "noAccount",
-            problem: "Nobody has signed up with nobody@example.test yet.",
+            problem: Redacted.make("Nobody has signed up with nobody@example.test yet."),
             todo: "Ask them to create an account, then add them here."
           })
         )
@@ -216,7 +254,10 @@ describe("people", () => {
         Forbidden | NotSignedIn | S.SchemaError | AddPersonProblem | Cause.NoSuchElementError | StorageUnavailable,
         MemberDirectory | PeopleStore | SecureRandom.SecureRandom
       > {
-        const added = yield* add(elenaAccount.email, "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
+        const added = yield* add(Redacted.value(elenaAccount.email), "editor").pipe(
+          as(dana),
+          Effect.flatMap(Effect.fromResult)
+        )
         const works = yield* actorOf(O.some(signedIn({ ...elenaAccount, active: dana.member.organizationId })))
         const supply = yield* actorOf(O.some(signedIn({ ...elenaAccount, active: elena.member.organizationId })))
         expect(added.memberId).not.toBe(elena.member.id)
@@ -244,7 +285,7 @@ describe("people", () => {
           other,
           AddPersonProblem.make({
             kind: "alreadyMember",
-            problem: "Sam Okafor is already in Example Works (test) as a viewer.",
+            problem: Redacted.make("Sam Okafor is already in Example Works (test) as a viewer."),
             todo: "Change their role in the list instead."
           })
         )
@@ -556,7 +597,10 @@ describe("people", () => {
         AccessMemoryRef | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         yield* removePerson(marcus.member.id).pipe(as(dana))
-        const added = yield* add(marcusAccount.email, "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
+        const added = yield* add(Redacted.value(marcusAccount.email), "editor").pipe(
+          as(dana),
+          Effect.flatMap(Effect.fromResult)
+        )
         expect(added.memberId).not.toBe(marcus.member.id)
 
         const ref = yield* AccessMemoryRef
@@ -688,7 +732,7 @@ describe("people", () => {
           result,
           AddPersonProblem.make({
             kind: "alreadyMember",
-            problem: "Sam Okafor is already in Example Works (test).",
+            problem: Redacted.make("Sam Okafor is already in Example Works (test)."),
             todo: "Change their role in the list instead."
           })
         )

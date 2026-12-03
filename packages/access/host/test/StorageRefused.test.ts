@@ -13,6 +13,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as HttpApi from "effect/http-api/HttpApi"
@@ -127,14 +128,14 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
       const activity = yield* AuditTrailStore
       const user = SignedInUser.make({
         userId: UserId.make("usr_dana"),
-        email: AccountEmail.make("dana@example-works.test"),
+        email: Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example-works.test")),
         active: OrganizationId.makeOption(prairie)
       })
       const refusals = yield* Effect.all(
         [
           refusal(people.list(prairie)),
           refusal(people.find({ organization: prairie, member: dana })),
-          refusal(people.accountByEmail(AccountEmail.make("dana@example-works.test"))),
+          refusal(people.accountByEmail(Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example-works.test")))),
           refusal(directory.byId(dana)),
           refusal(directory.stillIn({ id: dana, organizationId: prairie })),
           refusal(directory.actorFor(user)),

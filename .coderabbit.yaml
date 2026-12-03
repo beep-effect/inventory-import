@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  auto_approvals:
+    enabled: false
+    # Withhold approval from explicit approve and resolve commands on every path.
+    overrides:
+      - paths: ["**/*"]
+        enabled: false

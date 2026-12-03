@@ -25,7 +25,7 @@ import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Sugges
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Field, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import { shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
-import { totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
+import { countText, totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
 import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { registryOf } from "@inventory/client/Api.atoms"
 import { press } from "@inventory/client/Api.runtime"
@@ -98,8 +98,6 @@ import { ReviewStepSkeleton } from "./ReviewStepSkeleton.component.tsx"
 import { VendorsForm } from "./VendorsForm.component.tsx"
 import { WhyFlagged } from "./WhyFlagged.component.tsx"
 import { ReviewLocal } from "./values/ReviewLocal.value.ts"
-
-const whole = new Intl.NumberFormat("en-US")
 
 /** The two cells that hold JSON are fixed in a form of their own, not as raw text in one box. */
 const fieldOf = S.decodeUnknownOption(Field)
@@ -374,7 +372,7 @@ export function ReviewBody(props: ReviewBodyProps) {
           // added). The same value over every row of the file is in the activity.
           totals: [
             { label: "Stock value", value: totalText(sums.readyStockValue) },
-            ...A.map(sums.readyQuantities, (total) => ({ label: total.unit, value: whole.format(total.quantity) }))
+            ...A.map(sums.readyQuantities, (total) => ({ label: total.unit, value: countText(String(total.quantity)) }))
           ],
           importNote:
             "Each row becomes a new item. A SKU already there is skipped; if its values differ, you choose to keep or replace it.",

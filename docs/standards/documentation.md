@@ -128,12 +128,12 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), and the documentation loop 
 
 ### DOC-7. Every `ts` fence is type-checked and run
 
-A fence opened as `ts` is type-checked and run in the test tier, as a test. A line `// =>` after an expression
-states its value, and the run compares the two; a wrong value fails `bun run test`. An example imports what it uses
-the way code does: each module whole, from its own path ([effect-imports.md](effect-imports.md)), and the package's
-own exports by their published path. The runner is planned (step 9). Already built: an example's imports are held
-by `imports:check`, and an example may hold no `try` or `throw` statement (`try:check`, `throw:check`), since an
-example is copied.
+`bun run beep docs examples --write` generates a test module for each `ts` fence. The package's `check` task
+type-checks the module and its `test` task runs the example. A line `// =>` after an expression states its value.
+The test compares them, and a wrong value fails `bun run test`. An example imports each Effect module whole, from
+its own path ([effect-imports.md](effect-imports.md)), and the package's own exports by their published path.
+`imports:check` holds these imports. Because the runner copies the example into a test, `try:check` and
+`throw:check` also apply.
 
 ````ts
 /**
@@ -148,17 +148,18 @@ example is copied.
  */
 ````
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run check`
 
 ### DOC-8. A fence that needs a service is `ts check`
 
 A fence whose code needs a service a test cannot give it (D1, a signed-in session, a model, the hosted catalog) is
 opened as `ts check`. It is type-checked and not run, so its types cannot go stale. A service that has an in-memory
-twin, or a value a test provides (an actor), can be given: its fence provides it and runs. Every other `ts` fence
-runs. A ledger counts the `ts check` fences, so they stay visible and few. The law is planned with the runner
-(step 9).
+twin, or a value a test provides (an actor), can be given: its fence provides it and runs. A fence that fails today carries
+`ts broken` on its opening line. The runner skips it. Each file has separate allowances for `ts check` and
+`ts broken`. Both can only fall. Fixing a broken fence gives the file no extra service allowance. The migration
+reduces the broken count to zero, after which the law refuses that mark.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run beep laws unrun-examples`
 
 ### DOC-9. A link is `@see {@link X} for <purpose>`, and X resolves
 
@@ -332,7 +333,7 @@ Check: `bun run beep laws decision-pointers`
 
 A decision file that a `decision:` pointer names carries a `governs:` list in its frontmatter: each entry a file and
 a declaration in it. The law checks both ways: each entry resolves, and each pointer in code is listed by the
-decision it names. A renamed or removed declaration fails the check. Only decisions a pointer names carry the list.
+decision it names. The document graph leaves these code targets to this law. A renamed or removed declaration fails the check. Only decisions a pointer names carry the list.
 
 Check: `bun run beep laws decision-pointers`
 
