@@ -4,7 +4,9 @@
  * kind; 2026-11-30, a slice's web package opens the kinds the app reads). A key is kept when it is `./package.json`, a
  * named exception (`patternKeysExceptions`), a key into the kit's vendored folders (`laws exports` holds those), or the
  * pattern key the registry's maker writes (`patternKey`) for a kind whose `exportedBy` names the package's layer and,
- * for a package with its own row (`libraryOpens`: the kit and the form package), a kind that row names.
+ * for a package with its own row (`libraryOpens`: the kit and the form package), a kind that row names, or a `null`
+ * that closes an `internal/` folder (`"./internal/*": null`, one for each such folder: Benjamin, 2026-12-03, answer A1
+ * of goals/public-surface).
  * Every other key is one of four: a key that names one file (an exact key, which the law's ledger may list), a pattern
  * of an opened kind with another target, a pattern of no kind the layer opens, or a target that is not one path.
  *
@@ -196,12 +198,12 @@ export const patternKeysExceptions: ReadonlyArray<PatternKeysException> = [
 ]
 
 /**
- * Why a key is kept: `./package.json`, a named exception, a key into the kit's vendored folders, or the pattern key
- * of a kind the layer opens.
+ * Why a key is kept: `./package.json`, a named exception, a key into the kit's vendored folders, the pattern key of a
+ * kind the layer opens, or a `null` that closes an `internal/` folder.
  *
  * @category schemas
  */
-export const KeptAs = LiteralKit(["package-json", "exception", "vendored", "opened"]).pipe(
+export const KeptAs = LiteralKit(["package-json", "exception", "vendored", "opened", "denied"]).pipe(
   $I.annoteSchema("KeptAs", {
     description: "Why a UI package's export key is kept: package.json, a named exception, vendored, or an opened kind"
   })
@@ -216,7 +218,7 @@ export type KeptAs = typeof KeptAs.Type
 
 /** The encoded value of `KeptAs`, written out. */
 export declare namespace KeptAs {
-  export type Encoded = "package-json" | "exception" | "vendored" | "opened"
+  export type Encoded = "package-json" | "exception" | "vendored" | "opened" | "denied"
 }
 
 /**
@@ -285,6 +287,15 @@ export declare namespace KeyReading {
   export type Encoded = Kept.Encoded | Exact.Encoded | WrongTarget.Encoded | NotOpened.Encoded | NotAPath.Encoded
 }
 
+/**
+ * Whether a key closes an `internal/` folder: `./internal/*`, or `./<path>/internal/*` for a nested one, never climbing
+ * out with `..`. With a `null` target it is the deny line Effect writes for each `internal/` folder.
+ *
+ * @example isInternalDeny("./Review/internal/*") // true
+ */
+const isInternalDeny = (key: string): boolean =>
+  Str.startsWith("./")(key) && Str.endsWith("/internal/*")(key) && !Str.includes("..")(key)
+
 /** A folder from the root, with no closing slash. */
 const bareFolder = (dir: string): string => (Str.endsWith("/")(dir) ? Str.slice(0, -1)(dir) : dir)
 
@@ -323,6 +334,7 @@ export const readKey = ({
     )
   )
     return KeyReading.cases.Kept.make({ as: "exception" })
+  if (P.isNull(target) && isInternalDeny(key)) return KeyReading.cases.Kept.make({ as: "denied" })
   if (!P.isString(target)) return KeyReading.cases.NotAPath.make({})
   // A target that climbs out (`..`) is never into the vendored folders, whatever folder it passes through.
   if (!Str.includes("..")(target) && isVendoredUi(targetFile({ dir: folder, target })))

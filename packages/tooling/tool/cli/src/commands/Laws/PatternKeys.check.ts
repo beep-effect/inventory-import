@@ -4,7 +4,8 @@
  * (`uiPackages`: a slice's web package, the client, the review region, the kit and the form package) but the app,
  * which exports nothing: each key is `./package.json`, the key the registry's maker writes for a kind whose
  * `exportedBy` names the package's layer (`"./*.component": "./src/*.component.tsx"`), a named exception
- * (`patternKeysExceptions`), or a key into the kit's vendored folders, which `laws exports` holds. A key that names
+ * (`patternKeysExceptions`), a key into the kit's vendored folders, which `laws exports` holds, or a `null` that
+ * closes an `internal/` folder (`"./internal/*": null`, goals/public-surface answer A1). A key that names
  * one file is refused unless the ledger lists it; a pattern of a kind the layer does not open, an opened kind's key
  * with another target and a target that is not one path are refused always. No source file is read.
  *
