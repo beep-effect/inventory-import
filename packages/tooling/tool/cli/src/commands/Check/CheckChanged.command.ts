@@ -22,6 +22,7 @@ import { rootLaws } from "./CheckLaws.command.ts"
 import { installChanged } from "./CheckProfile.schema.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
+import type { HostBudget } from "./HostBudget.service.ts"
 
 /** Resolves changed packages against origin/main, including dirty and untracked files, before running turbo. */
 export const checkChanged = Effect.fn("Check.changed")(function* (options: {
@@ -30,7 +31,7 @@ export const checkChanged = Effect.fn("Check.changed")(function* (options: {
 }): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed | PlatformError.PlatformError,
-  Repo | ChildProcessSpawner.ChildProcessSpawner
+  Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner
 > {
   const repo = yield* Repo
   const main = yield* repo.run("git", ["rev-parse", "--verify", "origin/main^{commit}"])

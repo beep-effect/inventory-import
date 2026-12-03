@@ -1,0 +1,124 @@
+/**
+ * What the host says about how wide a check run may go, read when the run starts: `TURBO_CONCURRENCY` and
+ * `VITEST_MAX_WORKERS`, the host's budget file (`~/.config/beep/host-budget.json`), and the CPUs and memory this
+ * process may use. The widths are chosen from these by `checkWidths` (`HostBudget.schema.ts`); the check runner is the
+ * one reader, so every check that starts turbo is bounded the same way.
+ *
+ * The one thing not to break: nothing here fails a check. A variable that is not a width and a budget file that is
+ * missing, unreadable or not `fleet-host-budget/v1` are passed over (the two that are wrong with a sentence), and the
+ * next source gives the width.
+ *
+ * @packageDocumentation
+ */
+
+import * as Os from "node:os"
+
+import * as Config from "effect/Config"
+import * as Console from "effect/Console"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import { HostBudgetFile, HostReadings, WidthText, WorkerCountText } from "./HostBudget.schema.ts"
+
+const $I = $RepoCliId.create("commands/Check/HostBudget.service")
+
+/**
+ * What the check runner asks of the host.
+ *
+ * @category services
+ */
+export interface HostBudgetShape {
+  /** What the host says about a check run's widths, read anew each time a run starts. */
+  readonly readings: Effect.Effect<HostReadings>
+}
+
+/**
+ * The host a check runs on, as far as how wide the run may go.
+ *
+ * @category services
+ */
+export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($I`HostBudget`) {
+  /**
+   * The real host: the process's environment, the budget file under `$HOME`, and `node:os` for the CPUs (a CPU quota
+   * and a cpuset are honoured) and the memory.
+   */
+  static readonly layer: Layer.Layer<HostBudget, never, FileSystem.FileSystem | Path.Path> = Layer.effect(
+    HostBudget,
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+
+      /** A variable's value when it is set and not empty. */
+      const given = (name: string) =>
+        Config.String(name).pipe(
+          Config.option,
+          Effect.map(O.filter(Str.isNonEmpty)),
+          Effect.orElseSucceed(() => O.none<string>())
+        )
+
+      /** A variable read as a width its tool takes; one set to anything else is said and passed over. */
+      const widthVariable = Effect.fnUntraced(function* (
+        name: string,
+        schema: typeof WidthText | typeof WorkerCountText,
+        expected: string
+      ): Effect.fn.Return<O.Option<string>> {
+        const text = yield* given(name)
+        if (O.isNone(text)) return O.none()
+        const width = S.decodeOption(schema)(Str.trim(text.value))
+        if (O.isNone(width)) yield* Console.error(`${name}=${text.value} is not ${expected}, so it is passed over.`)
+        return width
+      })
+
+      /** The budget file under `$HOME`: missing or unreadable is passed over, and one that does not decode is said too. */
+      const budgetFile = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<HostBudgetFile>> {
+        const home = yield* given("HOME")
+        if (O.isNone(home)) return O.none()
+        const where = path.join(home.value, ".config", "beep", "host-budget.json")
+        const text = yield* Effect.option(fs.readFileString(where))
+        if (O.isNone(text)) return O.none()
+        const file = S.decodeOption(S.fromJsonString(HostBudgetFile))(text.value)
+        if (O.isNone(file)) yield* Console.error(`${where} is not a fleet-host-budget/v1 budget, so it is passed over.`)
+        return file
+      })
+
+      const readings: HostBudgetShape["readings"] = Effect.gen(function* () {
+        const turboVariable = yield* widthVariable(
+          "TURBO_CONCURRENCY",
+          WidthText,
+          "a width (a count of at least 1, or a percentage such as 50%)"
+        )
+        // Vitest reads this variable with Number.parseInt, so a percentage would start that many workers.
+        const vitestVariable = yield* widthVariable(
+          "VITEST_MAX_WORKERS",
+          WorkerCountText,
+          "a worker count (a count of at least 1; vitest reads no percentage here)"
+        )
+        const file = yield* budgetFile()
+        return HostReadings.make({
+          turboVariable,
+          vitestVariable,
+          file,
+          cpus: Math.max(1, Os.availableParallelism()),
+          memoryBytes: Os.totalmem()
+        })
+      }).pipe(Effect.withSpan("HostBudget.readings"))
+
+      return HostBudget.of({ readings })
+    })
+  )
+
+  /** A host that says exactly `readings`: for a test, so no width depends on the machine it runs on. */
+  static readonly layerOf = (host: HostReadings): Layer.Layer<HostBudget> =>
+    Layer.sync(HostBudget, () => {
+      const readings: HostBudgetShape["readings"] = Effect.succeed(host)
+      return HostBudget.of({ readings })
+    })
+}
