@@ -4,6 +4,7 @@ title: No throw statement
 description: Code that can fail is an Effect, or a Result or an Option outside one, never a throw statement, in every code file and in the examples of doc comments; a test double that must fail as the platform does calls the one helper; a check that reads every file's syntax tree holds it, with what it does not read and why.
 tags: [effect, engineering]
 status: draft
+reach: offered to beep-effect
 ---
 
 No `throw` statement is written, whatever it throws: a global `Error`, a tagged error, a squashed cause. My rule,

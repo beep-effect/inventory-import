@@ -4,6 +4,7 @@ title: Building screens
 description: The installed components and a reference's components before anything hand-built, every table on tablecn, the product's own look, and taste checked with a tool.
 tags: [ui, components]
 status: draft
+reach: kit
 ---
 
 - **Reuse before building**: the installed shadcn components and [the kit](../kit.md) first, then a reference

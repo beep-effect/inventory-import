@@ -4,6 +4,7 @@ title: The app proposes, the person decides
 description: No value changes silently; changes and agent actions are shown first, and the person accepts them.
 tags: [import, review, ai]
 status: draft
+reach: kit
 ---
 
 - **The app never changes a value silently.** A change to a value from the file (a unit, a date, a match) shows

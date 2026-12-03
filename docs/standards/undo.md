@@ -4,6 +4,7 @@ title: Every step can be undone
 description: Every decision can be undone until Confirm, Confirm says what it will do, and a confirmed import can be taken back while its records are unchanged.
 tags: [import, review]
 status: draft
+reach: kit
 ---
 
 A mis-click never makes the person repeat work. Undo is the boundary of trust: up to Confirm everything can be

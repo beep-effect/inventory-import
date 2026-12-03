@@ -9,7 +9,8 @@ description: "The one compiler profile, its one recorded exception, and what fai
 Moved here from `CLAUDE.md` word for word on 2026-11-26 (goals/focus-and-friction, step 4); `CLAUDE.md` keeps a line that links each section.
 
 Each law's command and what it refuses are in [Commands](commands.md), the table of the laws of `bun run check`,
-whose row for a law is written beside the law's command (`docs/standards/commands-only.md`).
+whose row for a law is written beside the law's command (`docs/standards/commands-only.md`). What another project can
+take of each law and each standard, its reach, is a column of [the map](map.md#laws).
 
 ## What the type-check enforces
 

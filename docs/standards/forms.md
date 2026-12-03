@@ -4,6 +4,7 @@ title: Forms
 description: Declare a form from its schemas, say problems where they belong, and keep the right values when an item save is refused.
 tags: [ui, forms, effect]
 status: stable
+reach: own
 ---
 
 ## FO-1. Each form has a definition in `<Name>.form.ts`

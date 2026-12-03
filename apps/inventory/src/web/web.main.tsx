@@ -13,7 +13,7 @@ import * as ReactDOMClient from "react-dom/client"
 
 import { installPageRuntime } from "@beep/browser/PageRuntime.runtime"
 
-import { modelSentences } from "@inventory/catalog-web/AnsweredByWords"
+import { modelSentences } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { prefetchChunk } from "@inventory/client/Chunk.browser"
 import { installFailureReporting, installTroubleSentences } from "@inventory/client/SayError.runtime"
 

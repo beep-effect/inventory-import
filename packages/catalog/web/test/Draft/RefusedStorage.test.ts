@@ -20,12 +20,13 @@ import { onTestFinished, vi } from "vitest"
 
 import { throwInTest } from "@beep/test-throw"
 
-import * as ConversationState from "@inventory/catalog-web/Conversation"
 import { takeUpGoneTabs } from "@inventory/catalog-web/Draft/Draft.runtime"
 import { askBeforeLeaving } from "@inventory/catalog-web/Draft/Leaving.atoms"
 import { notices } from "@inventory/catalog-web/Notices/Notices.atoms"
 import { leaveTakenUp } from "@inventory/catalog-web/Notices/Notices.runtime"
 
+import { readConversation, writeConversation } from "../../src/Assistant/Conversation.browser.ts"
+import { emptyConversation } from "../../src/Assistant/values/Conversation.value.ts"
 import { MemberRef } from "../../src/Draft/values/MemberRef.value.ts"
 import { importId, registryFor, registryStart } from "../support/catalog.ts"
 import { memberOf, memberStart } from "../support/session.ts"
@@ -100,8 +101,8 @@ const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
 describe.each(windows)("when %s", (_, { storage }) => {
   it("the table assistant's conversation starts empty, and a write is dropped", () => {
     inWindow(storage)
-    expect(ConversationState.readConversation("assistant")).toEqual(ConversationState.emptyConversation)
-    expect(() => ConversationState.writeConversation("assistant", ConversationState.emptyConversation)).not.toThrow()
+    expect(readConversation("assistant")).toEqual(emptyConversation)
+    expect(() => writeConversation("assistant", emptyConversation)).not.toThrow()
   })
 
   it.live(

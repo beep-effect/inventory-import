@@ -24,17 +24,18 @@ import {
   SortChange
 } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import {
-  Patch,
-  Sort,
-  ViewFilter,
-  ViewState,
   applyAll,
   overtaken,
   revert,
   revertAll,
   describe as say,
   takeBack
-} from "@inventory/catalog-web/TableViewState"
+} from "@inventory/catalog-web/Assistant/ViewPatch.rules"
+
+import { Patch } from "../../src/Assistant/values/Patch.value.ts"
+import { Sort } from "../../src/Assistant/values/Sort.value.ts"
+import { ViewFilter } from "../../src/Assistant/values/ViewFilter.value.ts"
+import { ViewState } from "../../src/Assistant/values/ViewState.value.ts"
 
 const columnStart = { sortable: true, hideable: true, operators: [], values: [] }
 const column = (input: (typeof CatalogColumn)["~type.make.in"]): CatalogColumn => CatalogColumn.make(input)
@@ -135,6 +136,100 @@ describe("applying an answer to a table's view", () => {
     })
     expect(after.state).toEqual(opened)
     expect(revertAll(after.state, after.patches)).toEqual(before)
+  })
+})
+
+describe("each change in the past tense", () => {
+  const filter = (change: Omit<(typeof FilterChange)["~type.make.in"], "kind">): string =>
+    say(records, FilterChange.make({ kind: "filter", ...change }))
+
+  it("says every operator in its own words, and the values after it", () => {
+    expect([
+      filter({ column: "name", operator: "iLike", values: ["bolt"] }),
+      filter({ column: "name", operator: "notILike", values: ["bolt"] }),
+      filter({ column: "code", operator: "eq", values: ["BRK-1"] }),
+      filter({ column: "code", operator: "ne", values: ["BRK-1"] }),
+      filter({ column: "unit", operator: "inArray", values: ["Each", "Box", "Pallet"] }),
+      filter({ column: "unit", operator: "notInArray", values: ["Each", "Box"] }),
+      filter({ column: "price", operator: "lt", values: ["10"] }),
+      filter({ column: "price", operator: "lte", values: ["10"] }),
+      filter({ column: "price", operator: "gt", values: ["10"] }),
+      filter({ column: "price", operator: "gte", values: ["10"] }),
+      filter({ column: "price", operator: "isEmpty", values: ["10"] }),
+      filter({ column: "price", operator: "isNotEmpty", values: [] })
+    ]).toEqual([
+      "Filtered: Name contains bolt",
+      "Filtered: Name does not contain bolt",
+      "Filtered: Code is BRK-1",
+      "Filtered: Code is not BRK-1",
+      "Filtered: Unit is Each, Box or Pallet",
+      "Filtered: Unit is not Each or Box",
+      "Filtered: Price is below 10",
+      "Filtered: Price is at most 10",
+      "Filtered: Price is above 10",
+      "Filtered: Price is at least 10",
+      "Filtered: Price is not set",
+      "Filtered: Price is set"
+    ])
+  })
+
+  it("says a yes-or-no column's value as Yes or No, a column it does not know by its id, and no value as nothing", () => {
+    const active = [
+      ...records,
+      column(CatalogColumn.make({ ...columnStart, id: "active", label: "Active", type: "boolean", operators: ["eq"] }))
+    ]
+    expect(say(active, FilterChange.make({ kind: "filter", column: "active", operator: "eq", values: ["true"] }))).toBe(
+      "Filtered: Active is Yes"
+    )
+    expect(
+      say(active, FilterChange.make({ kind: "filter", column: "active", operator: "eq", values: ["false"] }))
+    ).toBe("Filtered: Active is No")
+    expect(filter({ column: "colour", operator: "eq", values: ["red"] })).toBe("Filtered: colour is red")
+    expect(filter({ column: "name", operator: "iLike", values: [] })).toBe("Filtered: Name contains ")
+  })
+
+  it("says each order, search, column and clear", () => {
+    expect([
+      say(records, SortChange.make({ kind: "sort", column: "name", direction: "asc" })),
+      say(records, SortChange.make({ kind: "sort", column: "price", direction: "desc" })),
+      say(records, SortChange.make({ kind: "sort", column: "price", direction: "asc" })),
+      say(records, SearchChange.make({ kind: "search", text: "" })),
+      say(records, HideChange.make({ kind: "hide", column: "code" })),
+      say(records, ClearChange.make({ kind: "clear", what: "everything" })),
+      say(records, ClearChange.make({ kind: "clear", what: "sorting" })),
+      say(records, ClearChange.make({ kind: "clear", what: "filters" })),
+      say(records, ClearChange.make({ kind: "clear", what: "search" })),
+      say(records, ClearChange.make({ kind: "clear", what: "columns" }))
+    ]).toEqual([
+      "Sorted by Name, A to Z",
+      "Sorted by Price, high to low",
+      "Sorted by Price, low to high",
+      "Stopped searching",
+      "Hid Code",
+      "Cleared the search, the filters, the order and the hidden columns",
+      "Cleared the order",
+      "Cleared the filters",
+      "Cleared the search",
+      "Cleared the columns"
+    ])
+  })
+})
+
+describe("a filter on a column the table does not describe", () => {
+  it("is a text filter of the first value, and of no value when none is given", () => {
+    const after = applyAll({
+      state: opened,
+      changes: [
+        FilterChange.make({ kind: "filter", column: "colour", operator: "eq", values: ["red", "blue"] }),
+        FilterChange.make({ kind: "filter", column: "shade", operator: "isEmpty", values: [] })
+      ],
+      columns: records,
+      opened
+    })
+    expect(after.state.filters).toEqual([
+      { id: "colour", value: "red", variant: "text", operator: "eq", filterId: "colour-0" },
+      { id: "shade", value: "", variant: "text", operator: "isEmpty", filterId: "shade-0" }
+    ])
   })
 })
 

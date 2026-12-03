@@ -1,6 +1,7 @@
 /**
  * `docs map` and its part of `docs check`: every kind's laws are laws of `bun run beep laws`; a guide's unknown law,
- * missing file and file of another kind each refused; a standard's rules counted; and the page refused when missing,
+ * missing file and file of another kind each refused; every law of the registry carries a reach, and a law or a
+ * standard with none refused; a standard's rules counted and its reach read; and the page refused when missing,
  * written, held, then refused again at a planted stale line, a new goal leaving it as it is.
  *
  * @packageDocumentation
@@ -17,20 +18,23 @@ import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { docsMap } from "../src/commands/Docs/Map.check.ts"
-import { guideFindings, standardRow } from "../src/commands/Docs/Map.rules.ts"
-import { MapFinding } from "../src/commands/Docs/Map.schema.ts"
+import { guideFindings, lawRows, reachFindings, standardRow } from "../src/commands/Docs/Map.rules.ts"
+import { LawRow, MapFinding } from "../src/commands/Docs/Map.schema.ts"
 import { kindGuides } from "../src/commands/Laws/KindGuides.data.ts"
 import { KindGuide } from "../src/commands/Laws/KindGuides.schema.ts"
 import { lawsCommand } from "../src/commands/Laws/Laws.command.ts"
 import { inTree } from "./support/tree.ts"
 
-const lawNames = A.flatMap(lawsCommand.subcommands, (group) => A.map(group.commands, (command) => command.name))
+const laws = lawRows(lawsCommand)
+const lawNames = A.map(laws, (law) => law.name)
 
 /** A finding's tag, with the kind and the law or file it names. */
 const said = MapFinding.match({
   CopyMissing: ({ kind, file }) => `CopyMissing ${kind} ${file}`,
   CopyOtherKind: ({ kind, file, ending }) => `CopyOtherKind ${kind} ${file} ${ending}`,
   LawUnknown: ({ kind, law }) => `LawUnknown ${kind} ${law}`,
+  LawReachMissing: ({ law }) => `LawReachMissing ${law}`,
+  StandardReachMissing: ({ file }) => `StandardReachMissing ${file}`,
   Stale: ({ line }) => `Stale ${line}`,
   Written: () => "Written",
   Current: () => "Current"
@@ -62,6 +66,43 @@ describe("the kinds' guides", () => {
     expect(findings(KindGuide.make({ copy: O.some("packages/a/src/Other.rules.ts"), laws: ["block-files"] }))).toEqual([
       "CopyOtherKind view packages/a/src/Other.rules.ts rules"
     ])
+  })
+})
+
+describe("reach", () => {
+  it("every law of the registry carries one", () => {
+    expect(
+      A.map(
+        A.filter(laws, (law) => O.isNone(law.reach)),
+        (law) => law.name
+      )
+    ).toEqual([])
+    expect(A.length(laws)).toBeGreaterThan(0)
+  })
+
+  it("refuses a law and a standard that name none, laws first", () => {
+    const standards = A.map(
+      [
+        ["kept", "reach: offered to the kit\n"],
+        ["bare", ""],
+        ["wrong", "reach: everywhere\n"]
+      ] as const,
+      ([name, reach]) =>
+        standardRow({ file: `docs/standards/${name}.md`, text: `---\ntype: Standard\ntitle: ${name}\n${reach}---\n` })
+    )
+    const findings = reachFindings({
+      laws: [
+        LawRow.make({ name: "sorted", checks: "", reach: O.some("own") }),
+        LawRow.make({ name: "unsorted", checks: "", reach: O.none() })
+      ],
+      standards
+    })
+    expect(A.map(findings, said)).toEqual([
+      "LawReachMissing unsorted",
+      "StandardReachMissing docs/standards/bare.md",
+      "StandardReachMissing docs/standards/wrong.md"
+    ])
+    expect(A.map(standards, (standard) => standard.reach)).toEqual([O.some("offered to the kit"), O.none(), O.none()])
   })
 })
 
@@ -100,7 +141,8 @@ describe("a standard's row", () => {
 /** A repository with one standard, one goal done and one exploration active. */
 const repository = {
   "docs/standards/index.md": "---\ntype: Index\ntitle: Standards\n---\n",
-  "docs/standards/tables.md": "---\ntype: Standard\ntitle: Tables\ndescription: Every table on tablecn.\n---\n",
+  "docs/standards/tables.md":
+    "---\ntype: Standard\ntitle: Tables\ndescription: Every table on tablecn.\nreach: own\n---\n",
   "goals/old/SPEC.md": "---\ntype: Goal\ntitle: Old\ndescription: Done work.\nstatus: done\n---\n",
   "explorations/open/README.md": "---\ntype: Exploration\ntitle: Open\ndescription: A question.\nstatus: active\n---\n"
 }
@@ -120,7 +162,7 @@ describe("docs map", () => {
         Repo
       > {
         const repo = yield* Repo
-        const check = (write: boolean) => docsMap({ laws: lawNames, write })
+        const check = (write: boolean) => docsMap({ laws, write })
         const pageOnly = (findings: ReadonlyArray<MapFinding>) =>
           A.filter(findings, (finding) => !MapFinding.guards.CopyMissing(finding))
         const absent = yield* check(false)
@@ -158,7 +200,8 @@ describe("docs map", () => {
       expect(runs).toEqual([["Stale 1"], ["Written"], ["Current"], ["Current"], [`Stale ${planted}`]])
       // The temporary repository holds none of the files to copy: each kind that names one is refused.
       expect(missing).toBe(A.length(A.getSomes(A.map(R.values(kindGuides), (guide) => guide.copy))))
-      expect(page).toContain("| [Tables](standards/tables.md) | Every table on tablecn. |")
+      expect(page).toContain("| [Tables](standards/tables.md) | Every table on tablecn. | none numbered yet | own |")
+      expect(page).toContain("| `format` |")
       expect(page).not.toContain("[Standards](standards/index.md)")
       expect(page).not.toContain("goals/old/")
       expect(page).toContain("[Goals](../goals/README.md)")

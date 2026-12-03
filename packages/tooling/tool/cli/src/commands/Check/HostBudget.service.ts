@@ -65,11 +65,12 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         )
 
       /** A variable read as a width its tool takes; one set to anything else is said and passed over. */
-      const widthVariable = Effect.fnUntraced(function* (
-        name: string,
-        schema: typeof WidthText | typeof WorkerCountText,
-        expected: string
-      ): Effect.fn.Return<O.Option<string>> {
+      const widthVariable = Effect.fnUntraced(function* (variable: {
+        readonly name: string
+        readonly schema: typeof WidthText | typeof WorkerCountText
+        readonly expected: string
+      }): Effect.fn.Return<O.Option<string>> {
+        const { name, schema, expected } = variable
         const text = yield* given(name)
         if (O.isNone(text)) return O.none()
         const width = S.decodeOption(schema)(Str.trim(text.value))
@@ -90,17 +91,17 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
       })
 
       const readings: HostBudgetShape["readings"] = Effect.gen(function* () {
-        const turboVariable = yield* widthVariable(
-          "TURBO_CONCURRENCY",
-          WidthText,
-          "a width (a count of at least 1, or a percentage such as 50%)"
-        )
+        const turboVariable = yield* widthVariable({
+          name: "TURBO_CONCURRENCY",
+          schema: WidthText,
+          expected: "a width (a count of at least 1, or a percentage such as 50%)"
+        })
         // Vitest reads this variable with Number.parseInt, so a percentage would start that many workers.
-        const vitestVariable = yield* widthVariable(
-          "VITEST_MAX_WORKERS",
-          WorkerCountText,
-          "a worker count (a count of at least 1; vitest reads no percentage here)"
-        )
+        const vitestVariable = yield* widthVariable({
+          name: "VITEST_MAX_WORKERS",
+          schema: WorkerCountText,
+          expected: "a worker count (a count of at least 1; vitest reads no percentage here)"
+        })
         const file = yield* budgetFile()
         return HostReadings.make({
           turboVariable,
