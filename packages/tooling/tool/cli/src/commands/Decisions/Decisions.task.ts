@@ -12,7 +12,6 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
@@ -26,6 +25,7 @@ import { candidates, frozenPath } from "./Decisions.check.ts"
 import type { Entry } from "./Decisions.rules.ts"
 import {
   baseName,
+  decisionOf,
   diffLines,
   entriesOf,
   field,
@@ -37,28 +37,8 @@ import {
   rowEntry,
   slugOf
 } from "./Decisions.rules.ts"
-import {
-  Agreement,
-  ChoiceRow,
-  Decision,
-  DecisionState,
-  Frozen,
-  MoveFinding,
-  agreementOf,
-  isOffered
-} from "./Decisions.schema.ts"
+import { Agreement, ChoiceRow, DecisionState, Frozen, MoveFinding, agreementOf, isOffered } from "./Decisions.schema.ts"
 import { stateOf } from "./Supersession.rules.ts"
-
-/** A decision file's frontmatter, decoded as a `Decision`; none when a field is missing or its state is no state. */
-const decisionOf = (input: { readonly file: string; readonly text: string }): O.Option<Decision> =>
-  O.flatMap(
-    O.all({
-      title: field("title")(input.text),
-      date: field("date")(input.text),
-      state: field("state")(input.text)
-    }),
-    (said) => S.decodeUnknownOption(Decision)({ file: input.file, ...said })
-  )
 
 /**
  * A packet's decisions folder: `<packet>/decisions`, or the root's own `decisions` when the packet named is it.
