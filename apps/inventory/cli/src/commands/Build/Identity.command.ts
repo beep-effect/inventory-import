@@ -18,6 +18,7 @@ import * as Command from "effect/cli/Command"
 import { markersIn } from "../../../../src/build/ProductionIdentity.rules.ts"
 import { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
 
 /** One marker found in one file of the bundle. */
 export interface Found {
@@ -99,5 +100,6 @@ export const identity = Effect.fn("build.identity")(function* (): Effect.fn.Retu
  * @category commands
  */
 export const identityCommand = Command.make("identity", {}, () => identity()).pipe(
-  Command.withDescription("Fail when the production Worker bundle carries the test identity or a test layer")
+  Command.withDescription("Fail when the production Worker bundle carries the test identity or a test layer"),
+  example({ does: "Fails when the production Worker bundle carries the test identity or a test layer" })
 )

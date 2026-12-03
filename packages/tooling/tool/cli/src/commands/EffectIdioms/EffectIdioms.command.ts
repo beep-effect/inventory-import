@@ -14,6 +14,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { example, examples } from "../../Door.data.ts"
 import { Repo } from "../../Repo.service.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { idiomIndexFlags, idiomIndexHandler } from "../IdiomIndex/IdiomIndex.command.ts"
@@ -50,7 +51,12 @@ const effectIdiomsIndexCommand = Command.make(
 ).pipe(
   Command.withDescription(
     "Summarise, regenerate (--write) or check (--check) the generated Effect module index under the effect-first skill"
-  )
+  ),
+  examples([
+    { does: "Summarises the generated Effect module index" },
+    { words: "--check", does: "Fails when the committed index differs from its source" },
+    { words: "--write", does: "Regenerates the index" }
+  ])
 )
 
 const effectIdiomsLookupCommand = Command.make(
@@ -69,7 +75,10 @@ const effectIdiomsLookupCommand = Command.make(
     const slice = yield* readEffectModuleIndexSlice(repoRoot, need)
     yield* Console.log(slice)
   })
-).pipe(Command.withDescription("Print the Effect module index slice for one need"))
+).pipe(
+  Command.withDescription("Print the Effect module index slice for one need"),
+  example({ words: "time", does: "Prints the Effect modules for working with time" })
+)
 
 /**
  * `beep effect-idioms` command group.
@@ -84,6 +93,7 @@ export const effectIdiomsCommand = Command.make("effect-idioms", {}, () =>
   ])
 ).pipe(
   Command.withDescription("The generated index of installed Effect modules grouped by need (index, lookup)"),
+  example({ does: "Lists the Effect module index commands" }),
   Command.withSubcommands([effectIdiomsIndexCommand, effectIdiomsLookupCommand]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({

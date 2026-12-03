@@ -36,6 +36,7 @@
     { "path": "./apps/model/tsconfig.test.json" },
     { "path": "./packages/foundation/ui-system/form/tsconfig.test.json" },
     { "path": "./packages/foundation/primitive/observability/tsconfig.test.json" },
-    { "path": "./packages/foundation/browser/browser/tsconfig.test.json" }
+    { "path": "./packages/foundation/browser/browser/tsconfig.test.json" },
+    { "path": "./packages/foundation/primitive/cli-help/tsconfig.test.json" }
   ]
 }

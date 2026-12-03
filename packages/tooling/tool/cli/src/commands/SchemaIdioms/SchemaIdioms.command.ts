@@ -15,6 +15,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { example, examples } from "../../Door.data.ts"
 import { Repo } from "../../Repo.service.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { idiomIndexFlags, idiomIndexHandler } from "../IdiomIndex/IdiomIndex.command.ts"
@@ -50,7 +51,12 @@ const schemaIdiomsIndexCommand = Command.make(
 ).pipe(
   Command.withDescription(
     "Summarise, regenerate (--write) or check (--check) the generated effect/Schema index under the schema-first skill"
-  )
+  ),
+  examples([
+    { does: "Summarises the generated effect/Schema index" },
+    { words: "--check", does: "Fails when the committed index differs from its source" },
+    { words: "--write", does: "Regenerates the index" }
+  ])
 )
 
 const schemaIdiomsLookupCommand = Command.make(
@@ -67,7 +73,10 @@ const schemaIdiomsLookupCommand = Command.make(
     const slice = yield* readSchemaIndexSlice(repoRoot, topic)
     yield* Console.log(slice)
   })
-).pipe(Command.withDescription("Print the effect/Schema index slice for a wire type or role"))
+).pipe(
+  Command.withDescription("Print the effect/Schema index slice for a wire type or role"),
+  example({ words: "string", does: "Prints the effect/Schema index slice for string wire types" })
+)
 
 const schemaIdiomsHintCommand = Command.make(
   "hint",
@@ -86,7 +95,11 @@ const schemaIdiomsHintCommand = Command.make(
 ).pipe(
   Command.withDescription(
     "Print advisory hints for schema fields whose name reads as a richer value; hints never fail the command"
-  )
+  ),
+  example({
+    words: "packages/catalog/domain/src/Answer/values/ModelQuestion.value.ts",
+    does: "Prints hints for this file's schema fields whose names read as richer values"
+  })
 )
 
 /**
@@ -103,6 +116,7 @@ export const schemaIdiomsCommand = Command.make("schema-idioms", {}, () =>
   ])
 ).pipe(
   Command.withDescription("The generated effect/Schema index and advisory schema field hints (index, lookup, hint)"),
+  example({ does: "Lists the effect/Schema idiom commands" }),
   Command.withSubcommands([schemaIdiomsIndexCommand, schemaIdiomsLookupCommand, schemaIdiomsHintCommand]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({

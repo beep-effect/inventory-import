@@ -107,6 +107,7 @@ const subcommandsIn = (help: string) =>
     Str.split("\n")(help),
     A.dropWhile((line) => line !== "SUBCOMMANDS"),
     A.drop(1),
+    A.takeWhile((line) => line !== "EXAMPLES"),
     A.map((line) => O.getOrElse(A.head(Str.split(" ")(Str.trim(line))), () => "")),
     A.filter(Str.isNonEmpty),
     A.sort(Str.Order)
