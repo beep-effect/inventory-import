@@ -62,6 +62,29 @@ const sourceFile = ({ segment, file }: { readonly segment: Segment; readonly fil
   ])
 const fileKey = ({ segment }: Located) => sourceFile({ segment, file: segment.file })
 
+const captureDay = (manifest: O.Option<Manifest>, receipts: O.Option<ReadonlyArray<Receipt>>, run: string) => {
+  const stamp = O.orElse(
+    O.map(manifest, (m) => m.createdAt),
+    () => O.map(O.flatMap(receipts, A.head), (r) => r.ranAt)
+  )
+  return O.isSome(stamp)
+    ? DateTime.formatIsoDateUtc(stamp.value)
+    : O.getOrElse(O.fromUndefinedOr(/(?:^|\.)(\d{4}-\d{2}-\d{2})T/.exec(run)?.[1]), () => "1970-01-01")
+}
+
+const expectsManifest = (
+  names: ReadonlyArray<string>,
+  entries: ReadonlyArray<string>,
+  receipts: O.Option<ReadonlyArray<Receipt>>
+) => {
+  const idle = O.exists(
+    receipts,
+    (rs) => A.isReadonlyArrayNonEmpty(rs) && !A.some(rs, (r) => Coverage.guards.covered(r.coverage))
+  )
+
+  return !idle || A.contains(names, "manifest.json") || A.isReadonlyArrayNonEmpty(entries)
+}
+
 const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   readonly folder: string
   readonly run: string
@@ -110,43 +133,34 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
       }))
   })
   const known = HashSet.fromIterable(A.map(segments, (s) => `${s.segment.sha256}.seg`))
-  const stamp = O.orElse(
-    O.map(manifest, (m) => m.createdAt),
-    () => O.map(O.flatMap(receipts, A.head), (r) => r.ranAt)
-  )
-  const day = O.isSome(stamp)
-    ? DateTime.formatIsoDateUtc(stamp.value)
-    : O.getOrElse(O.fromUndefinedOr(/(?:^|\.)(\d{4}-\d{2}-\d{2})T/.exec(run)?.[1]), () => "1970-01-01")
   if (A.contains(names, "receipts.json") && O.isNone(receipts))
     unread({ file: "receipts.json", reason: "unreadable or invalid capture receipts", evidence: [] })
   if (O.isNone(segmentNames) && A.contains(names, "segments"))
     unread({ file: "segments", reason: "segment directory cannot be read", evidence: [] })
-  if (O.isNone(manifest)) {
-    const idle = O.exists(
-      receipts,
-      (rs) => A.isReadonlyArrayNonEmpty(rs) && !A.some(rs, (r) => Coverage.guards.covered(r.coverage))
-    )
-    if (!idle || A.contains(names, "manifest.json") || A.isReadonlyArrayNonEmpty(entries))
-      unread({ file: "manifest.json", reason: "missing or invalid capture manifest", evidence: [] })
-  }
+  if (O.isNone(manifest) && expectsManifest(names, entries, receipts))
+    unread({ file: "manifest.json", reason: "missing or invalid capture manifest", evidence: [] })
   for (const name of entries) {
     if (HashSet.has(known, name)) continue
     const digest = S.decodeOption(Sha256)(Str.replace(/\.seg$/, "")(name))
     unread({ file: `segments/${name}`, reason: "segment has no manifest entry", evidence: O.toArray(digest) })
   }
-  return { segments, notice: { day, rows: MutableList.takeAll(rows) } }
+  return { segments, notice: { day: captureDay(manifest, receipts, run), rows: MutableList.takeAll(rows) } }
 })
 
-/** Rebuild from both queues, including runs whose only output was an idle receipt. */
-export const rebuild = Effect.fn("agents.rebuild")(function* (input: {
+interface RebuildInput {
   readonly data: string
   readonly senders?: HashMap.HashMap<string, { readonly person: GitHubLogin; readonly machine: MachineName }>
-}): Effect.fn.Return<string, Failure, Needs | Scope.Scope> {
+}
+const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
+  data,
+  senders
+}: RebuildInput): Effect.fn.Return<
+  { readonly segments: MutableList.MutableList<Located>; readonly notices: MutableList.MutableList<DatedRows> },
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path
+> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const { data, senders } = input
-  const digest = yield* Digest.Digest
-  const hash = (bytes: Uint8Array) => digest.digestHex(Digest.sha256, bytes)
   const segments = MutableList.make<Located>()
   const notices = MutableList.make<DatedRows>()
   const queues = yield* Effect.forEach(
@@ -177,6 +191,19 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (input: {
     MutableList.appendAll(segments, evidence.segments)
     if (A.isReadonlyArrayNonEmpty(evidence.notice.rows)) MutableList.append(notices, evidence.notice)
   }
+  return { segments, notices }
+})
+
+/** Rebuild from both queues, including runs whose only output was an idle receipt. */
+export const rebuild = Effect.fn("agents.rebuild")(function* (
+  input: RebuildInput
+): Effect.fn.Return<string, Failure, Needs | Scope.Scope> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const { data } = input
+  const digest = yield* Digest.Digest
+  const hash = (bytes: Uint8Array) => digest.digestHex(Digest.sha256, bytes)
+  const { segments, notices } = yield* collectEvidence(input)
   yield* fs.makeDirectory(data, { recursive: true })
   const staging = yield* fs.makeTempDirectoryScoped({ directory: data, prefix: ".rebuild-" })
   const tables = path.join(staging, "tables")

@@ -20,6 +20,8 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
+import * as Digest from "effect/crypto/Digest"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Hex from "effect/encoding/Hex"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
@@ -33,7 +35,9 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
 import { LocalEnrollmentFromJson } from "@beep/agent-record/LocalEnrollment"
 
-import { enrollCommand, sendCommand } from "../src/Transfer.command.ts"
+import type { RebuildStopped } from "../src/AgentRecordTool.errors.ts"
+import { sharedRebuild } from "../src/SharedRebuild.task.ts"
+import { enrollCommand, sendCommand, urlOf } from "../src/Transfer.command.ts"
 import { send } from "../src/Transfer.task.ts"
 import { workerScript } from "./support/Worker.fixture.ts"
 
@@ -42,10 +46,39 @@ const fake = () => Hex.encode(crypto.getRandomValues(new Uint8Array(32)))
 
 layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (it) => {
   it.effect(
+    "accepts exact HTTPS and loopback origins and refuses other Worker settings",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TransferStopped> {
+      for (const origin of ["https://example.test", "http://localhost:8080", "http://127.0.0.1", "http://[::1]"]) {
+        const resolved = yield* urlOf(origin)
+        strictEqual(resolved, origin)
+      }
+      for (const value of [
+        undefined,
+        "invalid",
+        "http://example.test",
+        "https://example.test/extra",
+        "https://example.test?x=1"
+      ]) {
+        const rejected = yield* Effect.result(urlOf(value))
+        assertFailure(
+          rejected,
+          TransferStopped.make({
+            reason: "Give the Worker HTTPS origin with --worker or in the enrollment."
+          })
+        )
+      }
+    })
+  )
+  it.effect(
     "binds identity, refuses replacement and deletion, resumes delivery, then enforces revocation",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Config.ConfigError | CliError.CliError | S.SchemaError | PlatformError.PlatformError | TransferStopped,
+      | Config.ConfigError
+      | CliError.CliError
+      | S.SchemaError
+      | PlatformError.PlatformError
+      | TransferStopped
+      | RebuildStopped,
       | Scope.Scope
       | Path.Path
       | FileSystem.FileSystem
@@ -202,8 +235,14 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       )
       const firstSummary = yield* shared
       assertTrue(Str.includes("Read 1 session")(firstSummary))
-      const secondSummary = yield* shared
-      strictEqual(secondSummary, firstSummary)
+      const secondSummary = yield* sharedRebuild(url).pipe(
+        Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
+        Effect.provideService(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromUnknown({ AGENT_RECORD_REBUILD: rebuildSecret })
+        )
+      )
+      strictEqual(secondSummary, Str.trim(firstSummary))
       const pointer = yield* Effect.promise(() => bucket.get("witness/current"))
       assertTrue(pointer !== null)
       const generation = pointer === null ? "" : yield* Effect.promise(() => pointer.text())

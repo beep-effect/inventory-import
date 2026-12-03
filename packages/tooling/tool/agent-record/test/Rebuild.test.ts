@@ -61,6 +61,24 @@ const part = Effect.fnUntraced(function* (input: {
 const services = Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)
 layer(services)("Witness rebuild", (it) => {
   it.effect(
+    "keeps unread evidence and ignores cached child progress on a transcript with no turns",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const cached =
+        '{"type":"progress","parentToolUseID":"w","timestamp":"2031-01-02T00:00:07Z","data":{"type":"workflow_agent","agentId":"child","cached":true}}'
+      const { segment, bytes } = yield* part({ file: "empty.jsonl", text: cached, from: 0 })
+      const batch = parseTranscript([
+        { segment, bytes: O.none() },
+        { segment, bytes: O.some(Uint8Array.of(255, 10, ...bytes)) }
+      ])
+      assertEquals(batch.day, "2031-01-03")
+      assertEquals(
+        A.map(A.filter(batch.rows, WitnessRow.guards.unread), (row) => row.reason),
+        ["segment missing, unreadable or inconsistent with its digest", "line 1: invalid UTF-8"]
+      )
+      assertEquals(batch.rows.length, 2)
+    })
+  )
+  it.effect(
     "parses every Witness kind and reports the broken line without its contents",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const { segment, bytes } = yield* part({ file: "sample.jsonl", text: A.join(lines, "\n"), from: 0 })

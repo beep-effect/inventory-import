@@ -96,15 +96,7 @@ const readPart = ({ segment, bytes }: TranscriptPart) => {
     unread("unsupported evidence format")
     return { rows, entries, progress }
   }
-  const decoder = new TextDecoder("utf-8", { fatal: true })
-  const buffer = bytes.value
-  let start = 0
-  let lineNumber = 0
-  do {
-    let end = start
-    while (end < buffer.length && buffer[end] !== 10) end++
-    const raw = Result.try(() => decoder.decode(buffer.subarray(start, end)))
-    lineNumber++
+  const recordLine = (raw: Result.Result<string, unknown>, lineNumber: number) => {
     if (Result.isFailure(raw)) unread(`line ${lineNumber}: invalid UTF-8`)
     else {
       const line = readTranscriptLine(raw.success)
@@ -115,28 +107,36 @@ const readPart = ({ segment, bytes }: TranscriptPart) => {
         else if (update.value.data.cached !== true) MutableList.append(progress, { line: update.value, segment })
       }
     }
+  }
+  const decoder = new TextDecoder("utf-8", { fatal: true })
+  const buffer = bytes.value
+  let start = 0
+  let lineNumber = 0
+  do {
+    const newline = buffer.indexOf(10, start)
+    const end = newline === -1 ? buffer.length : newline
+    const raw = Result.try(() => decoder.decode(buffer.subarray(start, end)))
+    lineNumber++
+    recordLine(raw, lineNumber)
     start = end + 1
   } while (start < buffer.length)
   return { rows, entries, progress }
 }
+
+const spawnTools: ReadonlyArray<string> = ["Agent", "Task", "Workflow"]
+const isSpawn = (name: string | undefined) => name !== undefined && A.contains(spawnTools, name)
+const messageIdWithUsage = (line: Line) =>
+  isAssistant(line) && O.isSome(readUsage(line.message?.usage)) ? line.message?.id : undefined
 
 const indexCalls = (entries: ReadonlyArray<Entry>) => {
   let calls = HashSet.empty<string>()
   let results = HashMap.empty<string, Entry & { readonly failed: boolean | undefined }>()
   let modelCalls = HashMap.empty<string, number>()
   for (const [turn, entry] of indexed(entries)) {
-    if (
-      isAssistant(entry.line) &&
-      entry.line.message?.id !== undefined &&
-      O.isSome(readUsage(entry.line.message.usage))
-    )
-      modelCalls = HashMap.set(modelCalls, entry.line.message.id, turn)
+    const id = messageIdWithUsage(entry.line)
+    if (id !== undefined) modelCalls = HashMap.set(modelCalls, id, turn)
     for (const block of blocks(entry.line)) {
-      if (
-        block.type === "tool_use" &&
-        block.id !== undefined &&
-        (block.name === "Agent" || block.name === "Task" || block.name === "Workflow")
-      )
+      if (block.type === "tool_use" && block.id !== undefined && isSpawn(block.name))
         calls = HashSet.add(calls, block.id)
       if (block.type === "tool_result" && block.tool_use_id !== undefined)
         results = HashMap.set(results, block.tool_use_id, { ...entry, failed: block.is_error })
@@ -186,6 +186,78 @@ const describeSession = ({
 }
 
 type Event = Pick<WitnessTurn, "session" | "turn" | "at" | "evidence" | "parsedBy">
+const appendWait = ({
+  base,
+  evidence,
+  result,
+  rows,
+  unread
+}: {
+  readonly base: Event
+  readonly evidence: Event["evidence"]
+  readonly result: O.Option<Entry>
+  readonly rows: MutableList.MutableList<WitnessRow>
+  readonly unread: (reason: string) => void
+}) => {
+  if (O.isNone(result) || DateTime.isLessThan(result.value.line.timestamp, base.at)) {
+    unread(`turn ${base.turn}: question lacks a dated answer`)
+    return
+  }
+  MutableList.append(
+    rows,
+    WitnessWait.make({
+      ...base,
+      evidence,
+      waited: Duration.millis(DateTime.toEpochMillis(result.value.line.timestamp) - DateTime.toEpochMillis(base.at))
+    })
+  )
+}
+
+const appendSpawns = ({
+  base,
+  evidence,
+  updates,
+  result,
+  agentType,
+  rows,
+  unread
+}: {
+  readonly base: Event
+  readonly evidence: Event["evidence"]
+  readonly updates: ReadonlyArray<Progress> | undefined
+  readonly result: O.Option<Entry>
+  readonly agentType: string | undefined
+  readonly rows: MutableList.MutableList<WitnessRow>
+  readonly unread: (reason: string) => void
+}) => {
+  const child = O.flatMap(result, (found) => readSpawn(found.line.toolUseResult))
+  const found =
+    updates === undefined ? [] : A.dedupeWith(updates, (a, b) => a.line.data.agentId === b.line.data.agentId)
+  for (const update of found)
+    MutableList.append(
+      rows,
+      WitnessSpawn.make({
+        ...base,
+        at: update.line.timestamp,
+        child: update.line.data.agentId,
+        agentType: text(update.line.data.agentType),
+        evidence: A.dedupe([...base.evidence, update.segment.sha256] as const)
+      })
+    )
+  if (O.isSome(child)) {
+    if (!A.some(found, (update) => update.line.data.agentId === child.value.agentId))
+      MutableList.append(
+        rows,
+        WitnessSpawn.make({
+          ...base,
+          evidence,
+          child: child.value.agentId,
+          agentType: text(agentType)
+        })
+      )
+  } else if (A.isReadonlyArrayEmpty(found)) unread(`turn ${base.turn}: spawn lacks a recorded child ID`)
+}
+
 const appendTools = ({
   line,
   segment,
@@ -204,8 +276,7 @@ const appendTools = ({
   readonly unread: (reason: string) => void
 }) => {
   const turn = base.turn
-  for (const block of blocks(line)) {
-    if (block.type !== "tool_use") continue
+  for (const block of A.filter(blocks(line), (entry) => entry.type === "tool_use")) {
     if (block.name === undefined || block.id === undefined) {
       unread(`turn ${turn}: tool use lacks name or ID`)
       continue
@@ -224,54 +295,25 @@ const appendTools = ({
         failed: O.match(result, { onNone: () => unknown, onSome: (found) => flag(found.failed) })
       })
     )
-    if (block.name === "Skill") {
-      if (block.input?.skill === undefined) unread(`turn ${turn}: Skill lacks skill name`)
-      else MutableList.append(rows, WitnessSkillUse.make({ ...base, skill: block.input.skill }))
+    if (block.name === "Skill")
+      O.match(O.fromUndefinedOr(block.input?.skill), {
+        onNone: () => unread(`turn ${turn}: Skill lacks skill name`),
+        onSome: (skill) => {
+          MutableList.append(rows, WitnessSkillUse.make({ ...base, skill }))
+        }
+      })
+    if (isSpawn(block.name)) {
+      appendSpawns({
+        base,
+        evidence,
+        updates: children[block.id],
+        result,
+        agentType: block.input?.subagent_type,
+        rows,
+        unread
+      })
     }
-    if (block.name === "Agent" || block.name === "Task" || block.name === "Workflow") {
-      const updates = children[block.id]
-      const child = O.flatMap(result, (found) => readSpawn(found.line.toolUseResult))
-      const found =
-        updates === undefined ? [] : A.dedupeWith(updates, (a, b) => a.line.data.agentId === b.line.data.agentId)
-      for (const update of found)
-        MutableList.append(
-          rows,
-          WitnessSpawn.make({
-            ...base,
-            at: update.line.timestamp,
-            child: update.line.data.agentId,
-            agentType: text(update.line.data.agentType),
-            evidence: A.dedupe([segment.sha256, update.segment.sha256] as const)
-          })
-        )
-      if (O.isSome(child)) {
-        if (!A.some(found, (update) => update.line.data.agentId === child.value.agentId))
-          MutableList.append(
-            rows,
-            WitnessSpawn.make({
-              ...base,
-              evidence,
-              child: child.value.agentId,
-              agentType: text(block.input?.subagent_type)
-            })
-          )
-      } else if (A.isReadonlyArrayEmpty(found)) unread(`turn ${turn}: spawn lacks a recorded child ID`)
-    }
-    if (block.name === "AskUserQuestion") {
-      if (O.isNone(result) || DateTime.isLessThan(result.value.line.timestamp, line.timestamp))
-        unread(`turn ${turn}: question lacks a dated answer`)
-      else
-        MutableList.append(
-          rows,
-          WitnessWait.make({
-            ...base,
-            evidence,
-            waited: Duration.millis(
-              DateTime.toEpochMillis(result.value.line.timestamp) - DateTime.toEpochMillis(line.timestamp)
-            )
-          })
-        )
-    }
+    if (block.name === "AskUserQuestion") appendWait({ base, evidence, result, rows, unread })
   }
 }
 
@@ -284,18 +326,17 @@ export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>):
   const entries = A.flatMap(parsed, (p) => MutableList.takeAll(p.entries))
   const updates = A.flatMap(parsed, (part) => MutableList.takeAll(part.progress))
   const { results, modelCalls, calls } = indexCalls(entries)
-  for (const update of updates)
-    if (!HashSet.has(calls, update.line.parentToolUseID))
-      MutableList.append(
-        rows,
-        WitnessUnread.make({
-          file: update.segment.file,
-          harness: update.segment.source.harness,
-          parsedBy,
-          evidence: [update.segment.sha256],
-          reason: "child progress has no matching parent tool call"
-        })
-      )
+  for (const update of A.filter(updates, (entry) => !HashSet.has(calls, entry.line.parentToolUseID)))
+    MutableList.append(
+      rows,
+      WitnessUnread.make({
+        file: update.segment.file,
+        harness: update.segment.source.harness,
+        parsedBy,
+        evidence: [update.segment.sha256],
+        reason: "child progress has no matching parent tool call"
+      })
+    )
   const children = A.groupBy(updates, (update) => update.line.parentToolUseID)
   if (!A.isArrayNonEmpty(entries))
     return { day: DateTime.formatIsoDateUtc(first.capturedAt), rows: MutableList.takeAll(rows) }
