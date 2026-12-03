@@ -52,7 +52,7 @@ The 582 citations in code and an address for a ruling inside a frozen log are la
       TypeScript, and runs no Bash file.
 - [x] A document whose `type` no schema declares, and a frontmatter key its type does not declare, each fail
       `bun run beep docs check` with the list of what is allowed.
-- [ ] A link field that names a document that does not exist, or one of a kind the field does not take (a goal's
+- [x] A link field that names a document that does not exist, or one of a kind the field does not take (a goal's
       `from:` naming a decision), fails `bun run beep docs check` with the kinds it takes.
 - [ ] `from:` is on goals only; `rg -l '^from:' goals explorations docs` lists SPEC files and nothing else.
 - [ ] `bun run beep docs links explorations/ideal-architecture` prints every goal whose `from:` names the packet,

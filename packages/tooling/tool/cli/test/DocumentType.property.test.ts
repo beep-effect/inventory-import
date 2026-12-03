@@ -14,6 +14,7 @@ import {
   CaptureFrontmatter,
   DecisionsFrontmatter,
   DocumentFrontmatter,
+  DocumentIdentifier,
   DocumentTypeName,
   ExplorationFrontmatter,
   GlossaryFrontmatter,
@@ -44,7 +45,11 @@ import {
 import { RetypeFinding } from "../src/commands/Docs/Retype.task.ts"
 
 describe("the schemas of the document types", () => {
+  it.effect("round trips each generated identifier", () =>
+    new TestSchema.Asserts(DocumentIdentifier).verifyRoundTripEffect()
+  )
   it("generate only valid values", () => {
+    new TestSchema.Asserts(DocumentIdentifier).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DocumentText).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DocumentDay).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DocumentPath).arbitrary().verifyGeneration()

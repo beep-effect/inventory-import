@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFalse, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
@@ -16,6 +17,7 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type { PlatformError } from "effect/PlatformError"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -31,8 +33,10 @@ import {
   typeOf
 } from "../src/commands/Docs/Corpus.rules.ts"
 import type { Document } from "../src/commands/Docs/Corpus.schema.ts"
-import { Frontmatter, LinkTarget } from "../src/commands/Docs/Corpus.schema.ts"
+import { Edge, FieldTarget, Frontmatter, LinkTarget } from "../src/commands/Docs/Corpus.schema.ts"
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
+import { DocumentIdentifier, identifierCases, linkFields } from "../src/commands/Docs/DocumentType.schema.ts"
+import { resolveIdentifier } from "../src/commands/Docs/FieldLinks.rules.ts"
 import { docsGraph, graphFindings, graphSentence } from "../src/commands/Docs/Graph.task.ts"
 import { readBody, writtenLinks } from "../src/commands/Docs/Markdown.rules.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
@@ -322,6 +326,7 @@ describe("the corpus reader, a document's frontmatter", () => {
     expect(read).toEqual(
       Frontmatter.cases.Mapping.make({
         fields: { type: "Decision", title: "A: b", tags: ["one", "two"] },
+        itemLines: { tags: [5, 6] },
         keys: { type: 2, title: 3, tags: 4 }
       })
     )
@@ -350,7 +355,7 @@ describe("the corpus reader, a document's frontmatter", () => {
       Frontmatter.cases.Unparsed.make({ line: 3, reason: loose })
     )
     expect(frontmatterOf("\uFEFF---\ntype: Note\n---\n")).toEqual(
-      Frontmatter.cases.Mapping.make({ fields: { type: "Note" }, keys: { type: 2 } })
+      Frontmatter.cases.Mapping.make({ fields: { type: "Note" }, itemLines: {}, keys: { type: 2 } })
     )
     expect(linksIn("---  \ntype: Note\n---\t\n[a](a.md)\n")).toEqual(["4 a.md"])
   })
@@ -429,10 +434,10 @@ describe("the corpus reader, a document's frontmatter", () => {
 
   it("reads lines that end in CR LF, and a block after a byte-order mark", () => {
     expect(frontmatterOf("---\r\ntype: Note\r\n---\r\n")).toEqual(
-      Frontmatter.cases.Mapping.make({ fields: { type: "Note" }, keys: { type: 2 } })
+      Frontmatter.cases.Mapping.make({ fields: { type: "Note" }, itemLines: {}, keys: { type: 2 } })
     )
     expect(frontmatterOf(`${String.fromCharCode(0xfeff)}---\ntype: Note\n---\n`)).toEqual(
-      Frontmatter.cases.Mapping.make({ fields: { type: "Note" }, keys: { type: 2 } })
+      Frontmatter.cases.Mapping.make({ fields: { type: "Note" }, itemLines: {}, keys: { type: 2 } })
     )
   })
 
@@ -456,6 +461,175 @@ describe("the corpus reader, the graph", () => {
   const read = (input: { readonly path: string; readonly text: string }): ReadonlyArray<Document> =>
     A.fromOption(documentOf({ ...input, known }))
 
+  it("keeps the kind, the packet and the first cell in the identity of a target", () => {
+    const packets = ["fallow", "merge-conflicts", "repository-acceptance"]
+    const ids = A.flatMap(packets, (slug) => [
+      { value: `goals/${slug}`, path: `goals/${slug}/SPEC.md`, type: "Goal" },
+      { value: `explorations/${slug}`, path: `explorations/${slug}/README.md`, type: "Exploration" }
+    ])
+    const decisions = A.map(["merge-conflicts", "observability"], (packet) => {
+      const value = `explorations/${packet}/decisions/2026-11-29-packet-home`
+      return { value, path: `${value}.md`, type: "Decision" }
+    })
+    const files = A.append(A.appendAll(ids, decisions), {
+      value: "goals/forms",
+      path: "goals/forms/SPEC.md",
+      type: "Goal"
+    })
+    const plan = "goals/forms/PLAN.md"
+    const documents = A.appendAll(
+      A.flatMap(files, ({ path, type }) => read({ path, text: `---\ntype: ${type}\n---\n` })),
+      read({
+        path: plan,
+        text: "---\ntype: Plan\n---\n# 8\n| # | Status |\n| --- | --- |\n| 7. The kit form | todo |\n| 0 | todo |\n| 7a. Another step | todo |\n"
+      })
+    )
+    const byPath = graphOf({ documents, unread: [] }).documents
+    const targets = ["Goal", "Exploration", "Decision", "Step"]
+    const resolve = (value: string) => resolveIdentifier({ value, byPath, targets })
+    for (const { value, path } of files)
+      expect(resolve(value)).toEqual(FieldTarget.cases.Resolved.make({ path, part: O.none(), line: O.none() }))
+    expect(resolve("goals/forms#7")).toEqual(
+      FieldTarget.cases.Resolved.make({ path: plan, part: O.some("7"), line: O.some(7) })
+    )
+    expect(resolve("goals/forms#0")).toEqual(
+      FieldTarget.cases.Resolved.make({ path: plan, part: O.some("0"), line: O.some(8) })
+    )
+    expect(resolve("goals/forms#8")).toEqual(
+      FieldTarget.cases.Missing.make({
+        reason: "goal exists but has no step 8 in goals/forms/PLAN.md"
+      })
+    )
+    expect(resolve("decisions/missing")).toEqual(
+      FieldTarget.cases.Missing.make({
+        reason: "no such decision at decisions/missing.md"
+      })
+    )
+  })
+
+  it("decodes and encodes the four kinds and validates decision file placement", () => {
+    const cases = [
+      ["goals/forms", identifierCases.Goal.make({ slug: "forms" })],
+      ["explorations/forms", identifierCases.Exploration.make({ slug: "forms" })],
+      ["goals/forms#7", identifierCases.Step.make({ slug: "forms", number: "7" })],
+      [
+        "goals/g/archive/decisions/a#one",
+        identifierCases.Decision.make({ decision: "goals/g/archive/decisions/a", part: O.some("one") })
+      ]
+    ] as const
+    for (const [written, id] of cases) {
+      assertSome(S.decodeOption(DocumentIdentifier)(written), id)
+      assertSome(S.encodeOption(DocumentIdentifier)(id), written)
+    }
+    assertFalse(
+      S.is(DocumentIdentifier)({
+        ...identifierCases.Decision.make({ decision: "decisions/example", part: O.none() }),
+        decision: "hello"
+      })
+    )
+    const paths = [
+      "decisions/other/a",
+      "explorations/x/sub/decisions/a",
+      "goals/g/decisions/archive/a",
+      "decisions/index"
+    ]
+    const documents = A.flatMap(paths, (id) => read({ path: id + ".md", text: "---\ntype: Decision\n---\n" }))
+    const byPath = graphOf({ documents, unread: [] }).documents
+    expect(
+      A.map(paths, (value) => FieldTarget.guards.Resolved(resolveIdentifier({ value, byPath, targets: ["Decision"] })))
+    ).toEqual([false, true, false, false])
+    const edge = Edge.cases.Field.make({
+      from: "docs/a.md",
+      field: "goals",
+      written: "g",
+      line: 2,
+      target: FieldTarget.cases.Missing.make({ reason: "gone" })
+    })
+    assertFalse(S.is(Edge)({ ...edge, field: "banana" }))
+  })
+
+  it("indexes only the first numbered status table and refuses competing rows", () => {
+    const header = "| # | Status |\n| --- | --- |"
+    const code = "~~~md\n" + header + "\n| 98 | todo |\n~~~"
+    const plan = "goals/g/PLAN.md"
+    const text = A.join(
+      [
+        "---",
+        "type: Plan",
+        "---",
+        code,
+        "| Layer | Status |",
+        "| --- | --- |",
+        "| 91 | todo |",
+        "",
+        header,
+        "| 1 | todo |",
+        "| 2 | todo |",
+        "| 2 | done |",
+        "",
+        header,
+        "| 1 | done |",
+        "| 90 | todo |",
+        "",
+        code
+      ],
+      "\n"
+    )
+    const documents = [
+      ...read({ path: plan, text }),
+      ...read({ path: "goals/g/SPEC.md", text: "---\ntype: Goal\n---\n" })
+    ]
+    const byPath = graphOf({ documents, unread: [] }).documents
+    const resolve = (number: string) => resolveIdentifier({ value: "goals/g#" + number, byPath, targets: ["Step"] })
+    expect(resolve("1")).toEqual(FieldTarget.cases.Resolved.make({ path: plan, line: O.some(15), part: O.some("1") }))
+    expect(resolve("2")).toEqual(
+      FieldTarget.cases.Ambiguous.make({ reason: "step 2 occurs on lines 16, 17 in goals/g/PLAN.md" })
+    )
+    for (const n of ["90", "91", "98"]) assertTrue(FieldTarget.guards.Missing(resolve(n)))
+  })
+
+  it("keeps the destination and named part of each written field", () => {
+    const files = [
+      ["goals/g/SPEC.md", "Goal", "from: explorations/e"],
+      ["explorations/e/README.md", "Exploration", "goals: [g]"],
+      ["decisions/a.md", "Decision", "supersedes: [decisions/b#one clause]"],
+      ["decisions/b.md", "Decision", "superseded_by: [decisions/a]"]
+    ] as const
+    const documents = A.flatMap(files, ([path, type, fields]) =>
+      read({ path, text: `---\ntype: ${type}\n${fields}\n---\n` })
+    )
+    const edges = A.filter(graphOf({ documents, unread: [] }).edges, Edge.guards.Field)
+    expect(edges).toHaveLength(4)
+    expect(A.map(edges, ({ field, written, target }) => [field, written, target])).toEqual(
+      expect.arrayContaining(
+        A.map(
+          [
+            ["from", "explorations/e", "explorations/e/README.md", O.none<string>()],
+            ["goals", "g", "goals/g/SPEC.md", O.none<string>()],
+            ["supersedes", "decisions/b#one clause", "decisions/b.md", O.some("one clause")],
+            ["superseded_by", "decisions/a", "decisions/a.md", O.none<string>()]
+          ] as const,
+          ([field, written, path, part]) => [
+            field,
+            written,
+            FieldTarget.cases.Resolved.make({ path, part, line: O.none() })
+          ]
+        )
+      )
+    )
+  })
+
+  it("declares each link kind, target, inverse and published mapping", () => {
+    expect(
+      A.map(linkFields, (field) => [field.name, field.kind, field.targets, field.inverse, field.property])
+    ).toEqual([
+      ["from", "opened-from", ["Goal", "Exploration"], "goals", O.some("prov:wasDerivedFrom")],
+      ["goals", "goals", ["Goal"], "opened-from", O.none()],
+      ["supersedes", "supersedes", ["Decision"], "superseded_by", O.some("dcterms:replaces")],
+      ["superseded_by", "superseded_by", ["Decision"], "supersedes", O.none()]
+    ])
+  })
+
   it("reads a document's type, leaves a path outside the four folders out, and makes an edge of a link to a document", () => {
     const documents = A.flatten([
       read({
@@ -473,7 +647,7 @@ describe("the corpus reader, the graph", () => {
     expect(HashMap.size(graph.documents)).toBe(2)
     expect(
       A.map(
-        graph.edges,
+        A.filter(graph.edges, Edge.guards.Body),
         (edge) =>
           `${edge.from}:${edge.line} -> ${edge.to}${O.getOrElse(
             O.map(edge.anchor, (anchor) => `#${anchor}`),

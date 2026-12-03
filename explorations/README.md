@@ -122,7 +122,7 @@ Then `goals/<slug>/SPEC.md` is seeded from the brief, the exploration is set to 
 and the goal links to the research and decisions rather than copying them.
 
 A goal Benjamin asks for by name, or that a logged decision opens, is valid without a brief when its SPEC cites that
-request or decision; it names the exploration whose decisions it logs in `from:`. A packet's `goals:` lists every
+request or decision; it names the exploration whose decisions it logs in `from:`. A goal’s `from:` holds the packet identifier, such as `explorations/ideal-architecture`. The graph resolves a bare slug in the packet’s `goals:` list as `goals/<slug>`. A packet's `goals:` lists every
 goal whose `from:` names it, and its README says which came from a brief (ideal-architecture DECISIONS.md, "goals
 without a brief", 2026-11-29). A brief Benjamin signed stands as signed: a later correction is a dated status line
 at its top ("the briefs signed as written").
