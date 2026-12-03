@@ -152,6 +152,7 @@ ledger rises once for a new rule").
 | `test-asserts:check` | A test narrows a `Result`, an `Exit` or an `Option` with the assert that names the value, never `assertTrue(X.isY(x))` or `expect(X.isY(x)).toBe(true)`, but in the files its ledger lists (`docs/laws.md`) |
 | `test-bodies:check` | A test body that runs a generator `Effect.fnUntraced(function* () { … })`, never an arrow that gives back `Effect.gen(…)`, but in the files its ledger lists (`docs/laws.md`) |
 | `throw:check` | No throw statement, in any code file git would commit or its doc comments' examples |
+| `tracked-ignored:check` | No tracked file is one `.gitignore` names (`git ls-files -ci --exclude-standard` prints nothing): a generated file stays out of git, so two lanes that each write it never meet there |
 | `try:check` | No try statement, in any code file git would commit or its doc comments' examples |
 | `type-imports:check` | Every type-only import its own `import type` statement, never `import { type A }` (`type-imports:fix` repairs code) |
 | `unchecked:check` | No constructor's checks turned off (`disableChecks`) outside a schema's decode, in code that is not a test (`docs/standards/schema-first.md`, SF-11) |
