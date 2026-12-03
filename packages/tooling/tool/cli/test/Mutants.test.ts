@@ -79,7 +79,7 @@ const mutant = (fields: {
     until: O.some('Effect.fn("Shop.Count")'),
     old: fields.old,
     new: fields.new,
-    proof: "test/Shop.prove.test.ts",
+    proof: O.some("test/Shop.prove.test.ts"),
     expect: fields.expect,
     trialRules: fields.trialRules ?? [],
     trialStories: []
@@ -98,10 +98,11 @@ const listed = [
   sellNegative,
   sellLabel,
   // A change no test reads: the stand-in's vitest passes it, as a gap in the tests would.
-  mutant({ key: "sell-unread", old: "count: cmd.count, label", new: "count: cmd.count + 0, label", expect: "story" }),
-  // Written against code that has changed since: its old text is no longer in the file.
-  mutant({ key: "sell-stale", old: "      if (cmd.count <= 0) return\n", new: "", expect: "rule" })
+  mutant({ key: "sell-unread", old: "count: cmd.count, label", new: "count: cmd.count + 0, label", expect: "story" })
 ]
+// Written against code that has changed since: its old text is no longer in the file. Only the files of the tests
+// about it hold it, since every run applies every mutant of its file.
+const sellStale = mutant({ key: "sell-stale", old: "      if (cmd.count <= 0) return\n", new: "", expect: "rule" })
 
 const mutantsJson = (config: MutantsFile) => {
   const encoded = S.encodeResult(S.fromJsonString(MutantsFile))(config)
@@ -135,6 +136,21 @@ const tree = {
   "vitest.shared.ts": "export const limits = {}\n",
   "tsconfig.base.json": "{}\n",
   "node_modules/vitest/vitest.mjs": "\n"
+}
+
+/** The tree, its mutants file also holding `sell-stale`, the mutant that no longer applies. */
+const withStale = {
+  ...tree,
+  "packages/shop/domain/mutants/mutants.json": mutantsJson(
+    MutantsFile.make({
+      stories: ["test/Shop.story.test.ts"],
+      sample: [
+        SampleEntry.make({ key: "sell-negative", why: "check, rule" }),
+        SampleEntry.make({ key: "sell-label", why: "field, story" })
+      ],
+      mutants: [...listed, sellStale]
+    })
+  )
 }
 
 const flags = (given: Partial<MutantsFlags>): MutantsFlags => ({
@@ -383,7 +399,7 @@ const first = Mutant.make({
   until: O.some('Effect.fn("Shop.Count")'),
   old: theCheck,
   new: "",
-  proof: "test/Shop.prove.test.ts",
+  proof: O.some("test/Shop.prove.test.ts"),
   expect: "rule",
   trialRules: [],
   trialStories: []
@@ -423,8 +439,7 @@ mutantTests("beep mutants <package>", (it) => {
       expect(result.said).toEqual(["out: left out, to be run apart: sell-unread"])
       expect(printed(result.report)).toEqual([
         "out: sell-negative                        Shop         check    rule   src/Shop.aggregate.ts",
-        "out: sell-label                           Shop         check    story  src/Shop.aggregate.ts",
-        "out: sell-stale                           Shop         check    rule   src/Shop.aggregate.ts"
+        "out: sell-label                           Shop         check    story  src/Shop.aggregate.ts"
       ])
       expect(result.copies).toEqual([])
     })
@@ -473,9 +488,44 @@ mutantTests("beep mutants <package>", (it) => {
   )
 
   it.effect(
+    "a mutant with no proof runs the stories alone: held by a story it is the same, unseen it is neither, and kept as held by a rule it is not run",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const noProof = (one: Mutant) => Mutant.make({ ...one, proof: O.none() })
+      const storiesOnly = {
+        ...tree,
+        "packages/shop/domain/mutants/mutants.json": mutantsJson(
+          MutantsFile.make({
+            stories: ["test/Shop.story.test.ts"],
+            sample: [],
+            mutants: [
+              noProof(sellLabel),
+              noProof(mutant({ key: "sell-unseen", old: theCheck, new: "", expect: "story" })),
+              noProof(sellNegative)
+            ]
+          })
+        )
+      }
+      const result = yield* run({ all: true, jobs: 1 }, { files: storiesOnly })
+      expect(result.files).toEqual([
+        ["test/Shop.story.test.ts"],
+        ["test/Shop.story.test.ts"],
+        ["test/Shop.story.test.ts"]
+      ])
+      expect(result.said).toContain(
+        "out: NOT RUN sell-negative: kept as held by a rule with no proof: only a proof can show a rule broken"
+      )
+      expect(result.said).toContain("out: baseline the stories alone pass, # s")
+      expect(A.filter(printed(result.report), Str.startsWith("err:"))).toEqual([
+        'err: FAIL sell-unseen: held by neither. Change in src/Shop.aggregate.ts: "      if (cmd.count < 0) return yield* Negative.make({})\\n" -> "". Ran the stories alone: ',
+        'err: FAIL sell-negative: does not apply. Change in src/Shop.aggregate.ts: "      if (cmd.count < 0) return yield* Negative.make({})\\n" -> "". Ran the stories alone: kept as held by a rule with no proof: only a proof can show a rule broken'
+      ])
+    })
+  )
+
+  it.effect(
     "a mutant whose old text is not in the file is not run, and fails the run",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
-      const result = yield* run({ only: O.some("sell-stale") }, {})
+      const result = yield* run({ only: O.some("sell-stale") }, { files: withStale })
       expect(A.filter(result.said, Str.startsWith("out: NOT RUN"))).toEqual([
         'out: NOT RUN sell-stale: old text found 0 times after the anchors, where it must be once: "      if (cmd.count <= 0) return\\n"'
       ])
@@ -486,6 +536,20 @@ mutantTests("beep mutants <package>", (it) => {
       expect(result.tsv).toContain(
         'sell-stale\tShop\tcheck\trule\tnotapplied\tnotapplied\t#\t-\t-\told text found 0 times after the anchors, where it must be once: "      if (cmd.count <= 0) return\\n"\n'
       )
+    })
+  )
+
+  it.effect(
+    "--sample also applies every mutant it does not take: one that no longer applies fails the run unrun, and one left out to be run apart is its own run's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const sampled = yield* run({ sample: true, jobs: 1 }, { files: withStale })
+      expect(sampled.report.failed).toBe(true)
+      expect(A.filter(printed(sampled.report), Str.startsWith("err:"))).toEqual([
+        'err: FAIL sell-stale: does not apply, and this run does not take it. Change in src/Shop.aggregate.ts: "      if (cmd.count <= 0) return\\n" -> "". Ran test/Shop.prove.test.ts and the stories: old text found 0 times after the anchors, where it must be once: " if (cmd.count <= 0) return\\n"'
+      ])
+      expect(A.filter(sampled.copies, Str.includes("sell-stale"))).toEqual([])
+      const apart = yield* run({ sample: true, jobs: 1, except: "sell-stale" }, { files: withStale })
+      expect(A.filter(printed(apart.report), Str.startsWith("err:"))).toEqual([])
     })
   )
 
@@ -967,15 +1031,19 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
     })
   )
 
-  it.effect("refuses a package less than three folders below the root, since its copies are made as deep", () =>
-    inTree(
-      tree,
-      Effect.gen(function* () {
-        const repo = yield* Repo
-        const refused = yield* Effect.flip(copiesFolder(repo.join(repo.root, "packages/shop")))
-        expect(Str.includes("sits three folders or more below the repository's root")(refused.message)).toBe(true)
-      })
-    )
+  it.effect(
+    "makes a two-deep package's copies in .scratch itself, and refuses one less than two folders below the root, since its copies are made as deep",
+    () =>
+      inTree(
+        tree,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const twoDeep = yield* copiesFolder(repo.join(repo.root, "packages/shop"))
+          expect(twoDeep).toBe(repo.join(repo.root, ".scratch"))
+          const refused = yield* Effect.flip(copiesFolder(repo.join(repo.root, "packages")))
+          expect(Str.includes("sits two folders or more below the repository's root")(refused.message)).toBe(true)
+        })
+      )
   )
 })
 

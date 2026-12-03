@@ -35,6 +35,7 @@ import * as S from "effect/Schema"
 import type { Step } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
 import * as Verify from "@alchemy.run/domain/Verify"
+import { inject } from "vitest"
 
 import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
@@ -99,6 +100,19 @@ const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
  * reach (a reopening or an undo) is "never reached" though nothing is wrong. A directed memory-host story covers the four-command take-back.
  */
 const DEPTH = 3
+
+/**
+ * How many instances of one aggregate a sequence addresses: two, Verify's own default, where today's counts run (a
+ * workstation, the push to main, the nightly), and one on a pull request's CI, which sets `PROPERTY_RUNS=short` for
+ * this search alone (Benjamin, 2026-12-03: goals/ci-speed, step 17). Measured on one core of a workstation: 682 to
+ * 709 s at two, 429 s at one, every rule still proved, held and reached. Neither the depth nor the walks could be
+ * made smaller: a depth of two leaves five commands never reached, no walks leave the take-back and the reopening
+ * never reached, and the history checks and the delivery faults take almost no time. About 315 s does not move with
+ * the search's size (a search of 68 sequences took 316 s). One instance drops the sequences that address two imports, two rows or two groups at once:
+ * the model's invariants over every instance are searched across instances on main and every night, not on a pull
+ * request.
+ */
+const INSTANCES = { full: 2, short: 1 }[inject("propertyRuns")]
 
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
 const unmatched = fieldColumnsOf([])
@@ -208,6 +222,7 @@ layer(NodeServices.layer)("Catalog", (it) => {
         story: replay,
         source: new URL("../src/Catalog.model.ts", import.meta.url),
         depth: DEPTH,
+        instances: INSTANCES,
         lock: "./Catalog.lock.json",
         require: { proved },
         // Explore cannot follow WriteOnConfirm, a policy that reads an aggregate client; ImportsTwin and the Worker stack

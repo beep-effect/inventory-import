@@ -30,7 +30,7 @@ import * as Span from "@beep/observability/Span"
 import { ModelPolicy } from "../OpenRouter.config.ts"
 import { ModelUnavailable } from "../OpenRouter.errors.ts"
 import { modelCalls, modelCost, modelTokens } from "../OpenRouter.metrics.ts"
-import type { ModelId, ModelPrompt } from "../OpenRouter.schema.ts"
+import type { AnswerSchema, ModelAnswer, ModelId, ModelPrompt } from "../OpenRouter.schema.ts"
 import {
   ModelAnswered,
   ModelName,
@@ -76,12 +76,6 @@ const warningDetail = (reason: AiError.AiError["reason"]): string => {
   }
   return `${reason._tag}: ${reason.message}`
 }
-
-/** A schema a model can answer with: an object on the wire, decoded with no services. */
-export type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>
-
-/** A structured answer and who gave it. */
-export type ModelAnswer<A> = { readonly value: A; readonly answered: ModelAnswered }
 
 /** One attempt took longer than the policy allows: not retried, worded as "down". */
 class AttemptTimedOut extends S.TaggedError<AttemptTimedOut, { readonly brand: unique symbol }>()(

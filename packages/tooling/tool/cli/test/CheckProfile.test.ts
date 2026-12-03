@@ -341,6 +341,9 @@ layer(here)("on this repository", (it) => {
         TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: "packages/infra/src/Inventory.stack.ts" })
       )
       expect(taskReads).toContainEqual(TaskRead.cases.Every.make({ glob: "vitest.shared.ts" }))
+      // The laws of the tooling package run on every change, as the root's did: what they read decides nothing, so a
+      // document a law reads (`imports:check` reads `docs/**/*.md`) is no input of the CLI's.
+      expect(taskReads).not.toContainEqual(TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: "docs/**/*.md" }))
     })
   )
   it.effect(

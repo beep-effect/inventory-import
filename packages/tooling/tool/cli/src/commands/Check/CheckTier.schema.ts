@@ -1,7 +1,8 @@
 /**
  * The three tiers of the check (goals/merge-conflicts, step 5; Benjamin, 2026-11-29: "No registry"): which package
- * tasks each runs. Every tier runs every root task `turbo.json` defines as well, read from there, so a new law is one
- * task in `turbo.json` and one script, each on its own line, and no list names it.
+ * tasks each runs. Every tier runs every law as well, each a task of the tooling package's `turbo.json`
+ * (goals/root-scripts), read from there, so a new law is one task there and one script beside it, each on its own
+ * line, and no list names it.
  *
  * @packageDocumentation
  */
@@ -59,3 +60,13 @@ export const tierTasks = CheckTier.match({
     "build"
   ]
 })
+
+/**
+ * The tasks `check proofs` gives turbo: the models' proofs, Verify's search, the fold and a sample of the mutants, as
+ * `bun run proofs` ran them; with `--nightly`, the walks and every mutant too, nothing replayed, as
+ * `bun run proofs:nightly` ran them.
+ *
+ * @example proofsTasks(false) // ["prove", "verify", "fold", "mutants:sample"]
+ */
+export const proofsTasks = (nightly: boolean): ReadonlyArray<string> =>
+  nightly ? ["prove", "verify", "fold", "explore", "mutants", "--force"] : ["prove", "verify", "fold", "mutants:sample"]

@@ -22,9 +22,9 @@ import type { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import type { AccessMemoryState } from "../AccessState.memory.ts"
+import { AccessMemoryRef, MemoryMembership } from "../AccessState.memory.ts"
 import { $AccessDomainId } from "../internal/identity.ts"
-import type { AccessMemoryState } from "../internal/memory.ts"
-import { AccessMemoryRef, MemoryMembership } from "../internal/memory.ts"
 import type { SignedInUser } from "./values/SignedInUser.value.ts"
 
 // Spans of this port are named `Members.<method>`, in memory as on D1: the names the traces have always carried.

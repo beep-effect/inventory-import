@@ -468,7 +468,8 @@ scratchpad/             A folder beside the workspaces, not one of them, where a
 tsconfig.json           References every package's tsconfig.test.json and tsconfig.config.json, so a linter that reads
                         types and an editor find a test's project. Nothing compiles it. `bun run config-sync` writes
                         its list from the packages' projects.
-turbo.json              The task graph: twelve package tasks and the root tasks (the repository's own rules, one each).
+turbo.json              The task graph: twelve package tasks; the laws (the repository's own rules, one each) are tasks of
+                        `packages/tooling/tool/cli/turbo.json`, each beside its script there.
 .agents/                Skills (see [agents](agents.md)). Not application code; the check ignores it.
 ```
 

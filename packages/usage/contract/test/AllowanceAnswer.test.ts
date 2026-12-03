@@ -10,13 +10,20 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { ModelCallsUsedUp, usedUpSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import {
+  ModelCallsUncounted,
+  ModelCallsUsedUp,
+  uncountedSentence,
+  usedUpSentence
+} from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import {
   AllowanceAnswer,
   AllowanceAnswerKind,
   Taken,
+  Uncounted,
   UsedUp,
   taken,
+  uncounted,
   usedUp
 } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 
@@ -58,6 +65,17 @@ describe("AllowanceAnswer", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const wire = { kind: "usedUp", reason: usedUpSentence } satisfies UsedUp.Encoded
       const answer = usedUp(usedUpSentence)
+      yield* codec.decoding().succeedEffect(wire, answer)
+      yield* codec.encoding().succeedEffect(answer, wire)
+    })
+  )
+
+  // The usage model's Worker unreachable: the asker answers by its rules and says why, not that the day is used.
+  it.effect(
+    "decodes and encodes calls that could not be counted, with their reason",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const wire = { kind: "uncounted", reason: uncountedSentence } satisfies Uncounted.Encoded
+      const answer = uncounted(uncountedSentence)
       yield* codec.decoding().succeedEffect(wire, answer)
       yield* codec.encoding().succeedEffect(answer, wire)
     })
@@ -128,4 +146,19 @@ describe("ModelCallsUsedUp", () => {
 
 it("keeps the exact sentence for a used-up allowance", () => {
   expect(usedUpSentence).toBe("The day's 40 AI calls are used. They come back at midnight UTC.")
+})
+
+it("keeps the exact sentence for calls that could not be counted, which tells the person to try again", () => {
+  expect(uncountedSentence).toBe(
+    "The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
+  )
+})
+
+// The check that the key works answers both on the wire: a client tells a used day (429, wait for midnight UTC) from
+// a pause in counting (503, try again) by the status.
+it("answers a used-up allowance 429 and calls that could not be counted 503", () => {
+  expect([
+    ModelCallsUsedUp.ast.annotations?.["httpApiStatus"],
+    ModelCallsUncounted.ast.annotations?.["httpApiStatus"]
+  ]).toEqual([429, 503])
 })

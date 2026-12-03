@@ -29,14 +29,11 @@ import * as Span from "@beep/observability/Span"
 
 import type { ModelPolicy, OpenRouterSettings } from "./OpenRouter.config.ts"
 import type { ModelUnavailable } from "./OpenRouter.errors.ts"
-import type { ModelPrompt, ModelStatus } from "./OpenRouter.schema.ts"
+import type { AnswerSchema, ModelAnswer, ModelPrompt, ModelStatus } from "./OpenRouter.schema.ts"
 import { ModelAccess, modelAccessOf, modelStatusOf } from "./OpenRouter.schema.ts"
 import { $OpenrouterId } from "./internal/identity.ts"
 import { offService } from "./internal/offService.ts"
-import type { AnswerSchema, ModelAnswer } from "./internal/plan.ts"
 import { ask } from "./internal/plan.ts"
-
-export type { AnswerSchema, ModelAnswer } from "./internal/plan.ts"
 
 const $I = $OpenrouterId.create("OpenRouter")
 

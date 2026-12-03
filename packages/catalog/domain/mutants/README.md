@@ -15,7 +15,9 @@ a helper of a row's state in `src/Row/Row.state.ts`). A check that every `decide
 `src/Import/Import.rejection.ts` (`requireOwnedImport`, `requireOpenImport`, `openImport`, `openSeenImport`) or
 `src/Review/Review.rejection.ts` (`requireRowOfImport`, `openRowReview`); its mutant is written there once for each
 command that opens through it, under that command's key and proof. A change that moves code a mutant names moves the
-mutant with it: only the nightly run applies every mutant, and one that no longer applies fails it. Each runs against its proof
+mutant with it: every run applies every mutant of the file to the package's text, the sample on each pull request
+(`mutants:sample`) included, and one that no longer applies fails the run unrun (on 2026-11-30, 26 did, and only the
+night's run of every mutant applied them). Each runs against its proof
 (`test/Import.prove.test.ts` or the decision's `test/*.prove.test.ts`) and the story files `mutants.json` names in
 `stories`: the three story files (`test/Review.story.test.ts`, `test/Group.story.test.ts`,
 `test/Item.story.test.ts`) and the Api's test
@@ -282,7 +284,9 @@ an object to `mutants` in `mutants.json`:
 - `old`, `new`: the exact text, indentation and line ends included. A removed check is its whole line or lines,
   ending with `\n`, and `new` is `""`. `old` must occur exactly once between the anchors and `until`, or the runner
   refuses the mutant.
-- `proof`: the proof file of the target. `expect`: `rule` or `story`, what must go on holding it; `rule` for a new
+- `proof`: the proof file of the target. Left out where no proof reads the code (a contract's schemas, a package of
+  rules with no model): the mutant then runs the stories alone, only a story can hold it, and one kept as `rule` is not
+  run. `expect`: `rule` or `story`, what must go on holding it; `rule` for a new
   check (a check with no rule under it is what this catches: the count of paths moving is class `proof`, and is not
   enough). `trialRules`: the rules seen to break, each of which must stay named (`"Violated <rule>"` or the bare
   name; only the name is compared). `trialStories`: the stories seen to fail.
@@ -302,7 +306,7 @@ The runner knows nothing of this package. A domain package that wants its mutant
    `packages/tooling/tool/cli/src/commands/Mutants/Mutants.schema.ts`; a file it does not decode stops the run with
    the field named.
 2. In its `package.json`: `"mutants": "beep-cli mutants . --all"` and `"mutants:sample": "beep-cli mutants . --sample"`.
-3. In its `turbo.json`: the tasks `mutants` and `mutants:sample`, each depending on `//#patches:installed`, on
+3. In its `turbo.json`: the tasks `mutants` and `mutants:sample`, each depending on `@beep/repo-cli#patches:installed`, on
    `@beep/repo-cli#transit` (the runner's own source) and on the `transit` of what its model is built on, with as
    inputs what its proofs read, every block ending Verify reads, its story files and what they import, and
    `mutants/**`. `bun run beep laws model-inputs` refuses a file the model or those tests reach that no input names:

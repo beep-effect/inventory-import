@@ -191,7 +191,7 @@ jobs:
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
       - name: The bans' ledgers against the last passing push
         if: ${{ !cancelled() && steps.base.outputs.ledger_base != '' }}
-        run: bunx turbo run //#promises:check //#diagnostics:check //#assertions:check //#atom-builds:check //#atom-names:check //#block-files:check //#component-names:check //#dual:check //#event-props:check //#readonly:check //#fast-refresh:check //#module-folders:check //#pattern-keys:check //#props-types:check //#defaults:check //#unchecked:check //#or-die:check //#silenced:check //#unions:check //#waits:check @beep/repo-cli#words:check --continue --concurrency=2
+        run: bunx turbo run @beep/repo-cli#promises:check @beep/repo-cli#diagnostics:check @beep/repo-cli#assertions:check @beep/repo-cli#atom-builds:check @beep/repo-cli#atom-names:check @beep/repo-cli#block-files:check @beep/repo-cli#component-names:check @beep/repo-cli#dual:check @beep/repo-cli#event-props:check @beep/repo-cli#readonly:check @beep/repo-cli#fast-refresh:check @beep/repo-cli#module-folders:check @beep/repo-cli#pattern-keys:check @beep/repo-cli#props-types:check @beep/repo-cli#defaults:check @beep/repo-cli#unchecked:check @beep/repo-cli#or-die:check @beep/repo-cli#silenced:check @beep/repo-cli#unions:check @beep/repo-cli#waits:check @beep/repo-cli#words:check --continue --concurrency=2
         env:
           LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       # Turbo's own time for each law (the runner's `--summarize`), kept with the run (goals/ci-speed).
@@ -471,6 +471,13 @@ jobs:
           TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
           MODE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
+      # The search of the catalog's model walks less on a pull request (`PROPERTY_RUNS=short`, read by its test,
+      # packages/catalog/domain/test/Catalog.verify.test.ts); a push to main and the nightly leave the variable unset
+      # and search everything (Benjamin, 2026-12-03: goals/ci-speed, step 17). Only this part sets it, so the proofs'
+      # and the fold's hashes stay those main writes, and the search's own hash holds it (its `env` in turbo.json).
+      - name: A smaller search on a pull request
+        if: ${{ github.event_name == 'pull_request' && matrix.part == 'verify' }}
+        run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
       # Two tasks at a time and no more: the runner has four cores and each proof file starts its own solver.
       - name: Run this part
         if: ${{ steps.profile.outputs.run != 'false' }}

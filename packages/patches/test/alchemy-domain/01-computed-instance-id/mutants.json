@@ -7,6 +7,13 @@
       "old": "for (const slot of step.slots)\n        computed(slot.id, ids);",
       "new": "for (const slot of step.slots.slice(0, 1))\n        computed(slot.id, ids);",
       "why": "a decision replay that reads a computed ID back only for its first slot"
+    },
+    {
+      "key": "computed-id-not-agreed",
+      "file": "lib/Prove/internal/Check.js",
+      "old": "for (const slot of step.slots)\n        computed(slot.id, outputs, run.lists);",
+      "new": "for (const slot of step.slots.slice(0, 0))\n        computed(slot.id, outputs, run.lists);",
+      "why": "an agreement that runs the real code without reading a computed ID back"
     }
   ]
 }

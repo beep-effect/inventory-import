@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-449ba5c.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3862
 Why: The prover reads `X.make(...)` of an event or a rejection, `constTrue` and `constFalse`, and a tagged union's
   `guards`, `isAnyOf`, `match` and `matchOrElse` itself, but not `Schema.is`: a `decide` or an `evolve` that asks
@@ -15,14 +15,15 @@ Remove-when: The library's prover reads `Schema.is` and answers a guard exactly 
 Test: test/alchemy-domain/03-a-schemas-own-guards/SchemaGuards.test.ts
 
 diff --git a/lib/Prove/internal/Library.js b/lib/Prove/internal/Library.js
-index f12a503..440751f 100644
+index e2cc63d..b701ee1 100644
 --- a/lib/Prove/internal/Library.js
 +++ b/lib/Prove/internal/Library.js
-@@ -502,6 +502,14 @@ export const make = (host) => {
-         ...matchModels,
-         "effect/pipe:": piped,
-         "effect/Function:pipe": piped,
-+        // `Schema.is(schema)`: a function of a value, which says whether the schema allows it.
+@@ -1544,6 +1544,15 @@ export const make = (host) => {
+         ...rationals.models,
+         ...folds.models,
+         ...Schemas.make(kit).models,
++        // `Schema.is(schema)`: a function of a value, which says whether the schema allows it. Written after the
++        // library's own schema models, so this one, which also reads a domain class by its name, is the one used.
 +        "effect/Schema:is": ([schema], site) => {
 +            const made = schema && Known.real(schema);
 +            if (!schema || !made)
@@ -30,10 +31,10 @@ index f12a503..440751f 100644
 +            const name = `Schema.is(${nameOf(schema)})`;
 +            return Effect.succeed(native("Schema.is", ([value], at) => value ? isOf(made.value, name, value, at) : wrongArguments(at, "Schema.is")));
 +        },
-         "effect/Option:some": ([value]) => Effect.succeed(Value.some(value ?? Value.undef)),
-         "effect/Option:none": () => Effect.succeed(Value.none),
-         "effect/Option:fromNullishOr": fromNullable(["Null", "Undef"]),
-@@ -969,6 +977,44 @@ export const make = (host) => {
+     };
+     /** Classes of the library other than `effect/Data`'s, each with what a class that extends it is. */
+     const extending = new WeakMap();
+@@ -1747,6 +1756,44 @@ export const make = (host) => {
              return unseen();
          }
      };
@@ -78,7 +79,7 @@ index f12a503..440751f 100644
      /**
       * `Status.guards`, `Status.isAnyOf`, `Status.match` and `Status.matchOrElse`
       * of a tagged union: each reads the value's tag, and a guard also asks that
-@@ -980,11 +1026,19 @@ export const make = (host) => {
+@@ -1758,11 +1805,19 @@ export const make = (host) => {
              return undefined;
          const seen = (value) => value !== undefined && value._tag !== "Opaque" && value._tag !== "Applied";
          /** Whether the value's tag is the one named, known or as a formula. */
@@ -103,7 +104,7 @@ index f12a503..440751f 100644
          /** The case's handler, called with the value: the first case whose tag the value has. */
          const matching = (value, cases, orElse, what, site) => Effect.gen(function* () {
              if (!seen(value) || cases?._tag !== "Obj")
-@@ -1004,18 +1058,17 @@ export const make = (host) => {
+@@ -1782,18 +1837,17 @@ export const make = (host) => {
              case "guards":
                  return Value.obj(Object.fromEntries(Object.entries(union.cases).map(([tag, member]) => [
                      tag,
@@ -126,9 +127,9 @@ index f12a503..440751f 100644
 -                        ? wrongArguments(site, `${name}.isAnyOf`)
 +                        ? Effect.fail(Value.notTranslated(site, `${name}.isAnyOf is given cases the prover cannot see`))
                          : Effect.succeed(native(`${name}.isAnyOf`, ([value], at) => seen(value)
-                             ? Effect.forEach(names, (tag) => tagged(value, tag, at)).pipe(Effect.map((parts) => Compare.fromTruth(Compare.any(parts) ?? false)))
-                             : wrongArguments(at, `${name}.isAnyOf`)));
-@@ -1095,6 +1148,10 @@ export const make = (host) => {
+                             ? Effect.forEach(names, (tag) => tagged(value, tag, at)).pipe(
+                             // Each part is known, true, false or a formula: so is any of them.
+@@ -1897,6 +1951,10 @@ export const make = (host) => {
          },
      };
  };
@@ -140,13 +141,13 @@ index f12a503..440751f 100644
  const CHUNK = new Set([
      "append",
 diff --git a/lib/Prove/internal/Symbolic.d.ts b/lib/Prove/internal/Symbolic.d.ts
-index 953f383..351a540 100644
+index 00b8a4e..f49a804 100644
 --- a/lib/Prove/internal/Symbolic.d.ts
 +++ b/lib/Prove/internal/Symbolic.d.ts
-@@ -94,6 +94,17 @@ export declare const assumeFits: (value: V, ast: SchemaAST.AST, run: Run) => boo
-  * a schema, the formula is `true`.
+@@ -93,6 +93,17 @@ export declare const fits: (value: V, ast: SchemaAST.AST, run?: Run) => string;
+  * of the fields it is made from, and a schema's `make` of its value.
   */
- export declare const fits: (value: V, ast: SchemaAST.AST, run?: Run) => string;
+ export declare const fitAll: (values: ReadonlyArray<readonly [value: V | undefined, ast: SchemaAST.AST]>, run: Run) => string;
 +/**
 + * Whether a value is one a schema allows, exactly: what `Schema.is` answers,
 + * and so what a tagged union's guard answers of its case. `"true"` or
@@ -158,16 +159,16 @@ index 953f383..351a540 100644
 + * an input the schema made adds no condition.
 + */
 +export declare const decides: (value: V, ast: SchemaAST.AST, run?: Run) => string | undefined;
- /** A reason a counterexample's input cannot be built as a real value. */
- export interface Unbuildable {
-     readonly _tag: "Unbuildable";
+ /**
+  * Whether `fits` says exactly which values a schema allows: every part of it
+  * is one the prover reads, so a value fits when the formula holds and only then.
 diff --git a/lib/Prove/internal/Symbolic.js b/lib/Prove/internal/Symbolic.js
-index a71056e..a372980 100644
+index baad74e..330c3ec 100644
 --- a/lib/Prove/internal/Symbolic.js
 +++ b/lib/Prove/internal/Symbolic.js
-@@ -790,6 +790,235 @@ export const fits = (value, ast, run) => {
-             return "true";
-     }
+@@ -800,6 +800,235 @@ export const partsOf = (ast) => {
+     const held = ast._tag === "Declaration" && isOption(ast) ? ast.typeParameters[0] : undefined;
+     return held ? { _tag: "Option", value: held } : { _tag: "Other" };
  };
 +/** Every part holds: `"false"` when one is known not to, `undefined` when one is not known and none is false. */
 +const allKnown = (parts) =>
@@ -402,14 +403,15 @@ index a71056e..a372980 100644
  const fallback = (sort) => sort === "String" ? "" : sort === "Bool" ? false : 0;
  /**
 diff --git a/src/Prove/internal/Library.ts b/src/Prove/internal/Library.ts
-index ccb2056..f6568c4 100644
+index 660eceb..62b5230 100644
 --- a/src/Prove/internal/Library.ts
 +++ b/src/Prove/internal/Library.ts
-@@ -752,6 +752,17 @@ export const make = (host: Host) => {
-     ...matchModels,
-     "effect/pipe:": piped,
-     "effect/Function:pipe": piped,
-+    // `Schema.is(schema)`: a function of a value, which says whether the schema allows it.
+@@ -2359,6 +2359,18 @@ export const make = (host: Host) => {
+     ...rationals.models,
+     ...folds.models,
+     ...Schemas.make(kit).models,
++    // `Schema.is(schema)`: a function of a value, which says whether the schema allows it. Written after the
++    // library's own schema models, so this one, which also reads a domain class by its name, is the one used.
 +    "effect/Schema:is": ([schema], site) => {
 +      const made = schema && Known.real(schema);
 +      if (!schema || !made) return wrongArguments(site, "Schema.is");
@@ -420,10 +422,10 @@ index ccb2056..f6568c4 100644
 +        ),
 +      );
 +    },
-     "effect/Option:some": ([value]) => Effect.succeed(Value.some(value ?? Value.undef)),
-     "effect/Option:none": () => Effect.succeed(Value.none),
-     "effect/Option:fromNullishOr": fromNullable(["Null", "Undef"]),
-@@ -1446,6 +1457,53 @@ export const make = (host: Host) => {
+   };
+   /** Classes of the library other than `effect/Data`'s, each with what a class that extends it is. */
+   const extending = new WeakMap<object, (name: string) => V>();
+@@ -2605,6 +2617,53 @@ export const make = (host: Host) => {
      }
    };
  
@@ -477,7 +479,7 @@ index ccb2056..f6568c4 100644
    /**
     * `Status.guards`, `Status.isAnyOf`, `Status.match` and `Status.matchOrElse`
     * of a tagged union: each reads the value's tag, and a guard also asks that
-@@ -1457,12 +1515,20 @@ export const make = (host: Host) => {
+@@ -2616,12 +2675,20 @@ export const make = (host: Host) => {
      const seen = (value: V | undefined): value is V =>
        value !== undefined && value._tag !== "Opaque" && value._tag !== "Applied";
      /** Whether the value's tag is the one named, known or as a formula. */
@@ -504,7 +506,7 @@ index ccb2056..f6568c4 100644
      /** The case's handler, called with the value: the first case whose tag the value has. */
      const matching = (
        value: V | undefined,
-@@ -1489,12 +1555,12 @@ export const make = (host: Host) => {
+@@ -2648,12 +2715,12 @@ export const make = (host: Host) => {
            Object.fromEntries(
              Object.entries(union.cases).map(([tag, member]) => [
                tag,
@@ -523,7 +525,7 @@ index ccb2056..f6568c4 100644
              ]),
            ),
          );
-@@ -1502,7 +1568,7 @@ export const make = (host: Host) => {
+@@ -2661,7 +2728,7 @@ export const make = (host: Host) => {
          return native(`${name}.isAnyOf`, ([tags], site) => {
            const names = Kit.tagsOf(tags);
            return names === undefined
@@ -532,7 +534,7 @@ index ccb2056..f6568c4 100644
              : Effect.succeed(
                  native(`${name}.isAnyOf`, ([value], at) =>
                    seen(value)
-@@ -1614,6 +1680,12 @@ export const make = (host: Host) => {
+@@ -2790,6 +2857,12 @@ export const make = (host: Host) => {
    };
  };
  
@@ -546,11 +548,11 @@ index ccb2056..f6568c4 100644
  const CHUNK: ReadonlySet<string> = new Set([
    "append",
 diff --git a/src/Prove/internal/Symbolic.ts b/src/Prove/internal/Symbolic.ts
-index 6f78f0b..50fbb3c 100644
+index f0fa77c..8da1040 100644
 --- a/src/Prove/internal/Symbolic.ts
 +++ b/src/Prove/internal/Symbolic.ts
-@@ -888,6 +888,239 @@ export const fits = (value: V, ast: SchemaAST.AST, run?: Run): string => {
-   }
+@@ -913,6 +913,239 @@ export const partsOf = (
+   return held ? { _tag: "Option", value: held } : { _tag: "Other" };
  };
  
 +/** Every part holds: `"false"` when one is known not to, `undefined` when one is not known and none is false. */

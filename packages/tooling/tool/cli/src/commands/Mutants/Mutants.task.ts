@@ -15,7 +15,8 @@
  *
  * A run fails (exit 1) when a mutant is held by neither, when all that is known of one is a test out of time, when
  * one is held by less than its first run found (`weaker`), when one does not apply (its old text is not found exactly
- * once after its anchors and before its end), when a run gives no result, or when the unchanged copy does not pass
+ * once after its anchors and before its end; every mutant of the file is applied, the ones the run does not take too,
+ * so a sample run fails on one that moved code left behind), when a run gives no result, or when the unchanged copy does not pass
  * (`baseline`), since every mutant would then look held.
  *
  * @packageDocumentation
@@ -64,6 +65,9 @@ const $I = $RepoCliId.create("commands/Mutants/Mutants.rules")
 const keys = S.Array(S.String).pipe(S.annotateKey({ description: "Mutants' keys" }))
 const key = S.String.pipe(S.annotateKey({ description: "A mutant's key" }))
 const took = S.Duration.pipe(S.annotateKey({ description: "How long it took" }))
+const proofRan = S.Option(S.String).pipe(
+  S.annotateKey({ description: "The proof file run beside the stories; none where only the stories run" })
+)
 const count = S.Int.pipe(S.annotateKey({ description: "How many" }))
 
 /**
@@ -104,9 +108,9 @@ export const MutantsFinding = S.TaggedUnion({
     jobs: count,
     load: S.String.pipe(S.annotateKey({ description: "The machine's load average" }))
   },
-  BaselinePasses: { proof: S.String.pipe(S.annotateKey({ description: "The proof file" })), took },
+  BaselinePasses: { proof: proofRan, took },
   BaselineFails: {
-    proof: S.String.pipe(S.annotateKey({ description: "The proof file" })),
+    proof: proofRan,
     took,
     said: S.String.pipe(S.annotateKey({ description: "What the unchanged copy's run found" }))
   },
@@ -144,7 +148,7 @@ export const MutantsFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "The file it changes" })),
     old: S.String.pipe(S.annotateKey({ description: "Its old text" })),
     new: S.String.pipe(S.annotateKey({ description: "Its new text" })),
-    proof: S.String.pipe(S.annotateKey({ description: "Its proof file" })),
+    proof: proofRan,
     said: S.String.pipe(S.annotateKey({ description: "What the run found" }))
   },
   Unknown: {
@@ -205,7 +209,7 @@ export declare namespace MutantsFinding {
   export namespace BaselinePasses {
     export interface Encoded {
       readonly _tag: "BaselinePasses"
-      readonly proof: string
+      readonly proof: O.Option<string>
       readonly took: Duration.Duration
     }
   }
@@ -213,7 +217,7 @@ export declare namespace MutantsFinding {
   export namespace BaselineFails {
     export interface Encoded {
       readonly _tag: "BaselineFails"
-      readonly proof: string
+      readonly proof: O.Option<string>
       readonly took: Duration.Duration
       readonly said: string
     }
@@ -277,7 +281,7 @@ export declare namespace MutantsFinding {
       readonly file: string
       readonly old: string
       readonly new: string
-      readonly proof: string
+      readonly proof: O.Option<string>
       readonly said: string
     }
   }
@@ -355,6 +359,13 @@ export const short: { (n: number): (text: string) => string; (text: string, n: n
 const quoted = (text: string): string =>
   `"${Str.replaceAll('"', '\\"')(Str.replaceAll("\n", "\\n")(Str.replaceAll("\\", "\\\\")(text)))}"`
 
+/** What a run was given: its proof and the stories, or the stories alone. */
+const ranOf = (proof: O.Option<string>): string =>
+  O.match(proof, { onNone: () => "the stories alone", onSome: (file) => `${file} and the stories` })
+
+/** The proof a baseline ran, or the stories where there is none. */
+const proofOrStories = (proof: O.Option<string>): string => O.getOrElse(proof, () => "the stories")
+
 /** A duration as seconds, with `digits` after the point. */
 const inSeconds: {
   (digits: number): (duration: Duration.Duration) => string
@@ -374,10 +385,10 @@ export const mutantsSentence: (finding: MutantsFinding) => Line = MutantsFinding
   LeftOut: ({ keys: left }) => out(`left out, to be run apart: ${A.join(left, ", ")}`),
   NotRun: ({ key: name, reason }) => out(`NOT RUN ${name}: ${reason}`),
   Starting: ({ mutants: n, jobs, load }) => out(`${n} mutants, ${jobs} at a time; load ${load}`),
-  BaselinePasses: ({ proof, took: t }) => out(`baseline ${proof} and the stories pass, ${inSeconds(t, 1)} s`),
+  BaselinePasses: ({ proof, took: t }) => out(`baseline ${ranOf(proof)} pass, ${inSeconds(t, 1)} s`),
   BaselineFails: ({ proof, took: t, said }) =>
     err(
-      `BASELINE FAILS for ${proof} (${inSeconds(t, 1)} s): ${said}\nevery mutant would look held; nothing more is run`
+      `BASELINE FAILS for ${proofOrStories(proof)} (${inSeconds(t, 1)} s): ${said}\nevery mutant would look held; nothing more is run`
     ),
   Ran: ({ key: name, found, took: t, verdict, said }) =>
     out(
@@ -399,7 +410,7 @@ export const mutantsSentence: (finding: MutantsFinding) => Line = MutantsFinding
     out(`held by a rule where the trial had a story only (improvement): ${A.join(better, ", ")}`),
   Failed: (f) =>
     err(
-      `FAIL ${f.key}: ${f.what}. Change in ${f.file}: ${quoted(f.old)} -> ${quoted(f.new)}. Ran ${f.proof} and the stories: ${short(f.said, 200)}`
+      `FAIL ${f.key}: ${f.what}. Change in ${f.file}: ${quoted(f.old)} -> ${quoted(f.new)}. Ran ${ranOf(f.proof)}: ${short(f.said, 200)}`
     ),
   Unknown: ({ what, keys: unknown }) => err(`unknown ${what}: ${A.join(unknown, ", ")}`),
   Duplicated: ({ keys: twice, file }) =>
@@ -498,6 +509,10 @@ const lines = (text: string) => Str.split(/\r?\n/)(text)
 
 /** A test file's name without its folder and `.test.ts`. */
 export const fileOf = (path: string): string => Str.replace(".test.ts", "")(A.lastNonEmpty(Str.split("/")(path)))
+
+/** The name of a baseline's copy: its proof's, or `stories` where the stories run alone. */
+const baselineName = (proof: O.Option<string>): string =>
+  O.match(proof, { onNone: () => "stories", onSome: (file) => Str.replace(".prove", "")(fileOf(file)) })
 
 /** What the proof said broke, in two lists: the rules violated, and what failed that is no rule. */
 const whyProof = (messages: ReadonlyArray<string>) => {
@@ -605,12 +620,26 @@ interface Asked {
  * @category rules
  */
 const readReport: {
-  (proof: Asked, stories: ReadonlyArray<Asked>, normalize: (path: string) => string): (report: VitestReport) => Read
-  (report: VitestReport, proof: Asked, stories: ReadonlyArray<Asked>, normalize: (path: string) => string): Read
+  (
+    proof: O.Option<Asked>,
+    stories: ReadonlyArray<Asked>,
+    normalize: (path: string) => string
+  ): (report: VitestReport) => Read
+  (
+    report: VitestReport,
+    proof: O.Option<Asked>,
+    stories: ReadonlyArray<Asked>,
+    normalize: (path: string) => string
+  ): Read
 } = dual(
   4,
-  (report: VitestReport, proof: Asked, stories: ReadonlyArray<Asked>, normalize: (path: string) => string): Read => {
-    const asked = A.dedupeWith(A.prepend(stories, proof), (a, b) => a.path === b.path)
+  (
+    report: VitestReport,
+    proof: O.Option<Asked>,
+    stories: ReadonlyArray<Asked>,
+    normalize: (path: string) => string
+  ): Read => {
+    const asked = A.dedupeWith([...O.toArray(proof), ...stories], (a, b) => a.path === b.path)
     const askedPaths = HashSet.fromIterable(A.map(asked, (file) => file.path))
     const results = A.filter(report.testResults, (result) => HashSet.has(askedPaths, normalize(result.name)))
     const perFile = A.map(results, (result) => {
@@ -630,7 +659,7 @@ const readReport: {
       const said = (test: (typeof failed)[number]) => A.getSomes(test.failureMessages)
       const late = A.filter(failed, (test) => Str.includes(timedOut)(A.join(said(test), " ")))
       const real = A.filter(failed, (test) => !A.contains(late, test))
-      const isProof = normalize(result.name) === proof.path
+      const isProof = O.exists(proof, (file) => normalize(result.name) === file.path)
       const why =
         isProof && A.isReadonlyArrayNonEmpty(real) ? whyProof(A.flatMap(real, said)) : { rules: [], other: [] }
       return {
@@ -823,13 +852,15 @@ export const copiesFolder = Effect.fn("Mutants.copiesFolder")(function* (
   const repo = yield* Repo
   const fromRoot = repo.relative(packageFolder, repo.root)
   const parts = Str.split("/")(fromRoot)
-  if (Str.startsWith("..")(fromRoot) || parts.length < 3) {
+  if (Str.startsWith("..")(fromRoot) || parts.length < 2) {
     return yield* RepoError.make({
       path: packageFolder,
-      message: `${packageFolder}: a domain package sits three folders or more below the repository's root (packages/<context>/domain), and its copies are made as deep as it is`
+      message: `${packageFolder}: a package with mutants sits two folders or more below the repository's root (packages/review, packages/<context>/domain), and its copies are made as deep as it is`
     })
   }
   const slug = A.join(parts, "-")
+  // Two deep (packages/review): each copy is made in `.scratch` itself, one folder below the root as the package is.
+  if (parts.length === 2) return repo.join(repo.root, ".scratch")
   return parts.length === 3
     ? repo.join(repo.root, ".scratch", `mutants-${slug}`)
     : repo.join(repo.root, ".scratch", "mutants", slug, ...A.replicate("deeper", parts.length - 4))
@@ -987,6 +1018,12 @@ export const mutants: {
           m.trialRules,
           (t) => standing.test(t) && !Str.startsWith("violated ")(Str.toLowerCase(t))
         )
+        if (Holder.is.rule(m.expect) && O.isNone(m.proof)) {
+          return O.some({
+            mutant: m,
+            reason: "kept as held by a rule with no proof: only a proof can show a rule broken"
+          })
+        }
         return Holder.is.rule(m.expect) && A.isReadonlyArrayNonEmpty(gaveUp)
           ? O.some({
               mutant: m,
@@ -1002,6 +1039,24 @@ export const mutants: {
       discard: true
     })
     const ready = A.filter(chosen, (m) => !A.some(problems, (p) => p.mutant.key === m.key))
+    // The mutants this run does not take must still apply, so a change that moves code a mutant names fails the pull
+    // request's sample, not the night's run of every mutant (on 2026-11-30, 26 of the catalog's no longer applied).
+    // One left out to be run apart is checked by its own run.
+    const aside = A.filter(file.mutants, (m) => !A.some(chosen, (c) => c.key === m.key) && !A.contains(leftOut, m.key))
+    const appliedAside = yield* Effect.forEach(
+      aside,
+      Effect.fnUntraced(function* (
+        m: Mutant
+      ): Effect.fn.Return<O.Option<{ readonly mutant: Mutant; readonly reason: string }>, RepoError> {
+        const source = yield* repo.text(repo.join(packageFolder, m.file))
+        return Result.match(applyMutant(source, m), {
+          onFailure: (reason) => O.some({ mutant: m, reason }),
+          onSuccess: () => O.none()
+        })
+      }),
+      { concurrency: 1 }
+    )
+    const strays = A.getSomes(appliedAside)
 
     const home = yield* copiesFolder(packageFolder)
     const sources = yield* copiedFiles(packageFolder)
@@ -1010,26 +1065,23 @@ export const mutants: {
     const loadBefore = yield* loadAverage()
     yield* say(cases.Starting.make({ mutants: ready.length, jobs, load: loadBefore }))
 
-    // The copy goes however its run ends, and the folder of copies with it once it holds nothing: `rmdir` removes only
-    // an empty folder, so a copy another job is making keeps it.
+    // The copy goes however its run ends; the folder of copies stays, as the run's `results.tsv` is written there.
+    // Removing it once it held nothing raced the next job: between that job's `mkdir -p` and its `mktemp`, a copy
+    // just removed left the folder empty, the `rmdir` took it, and `mktemp` failed with no folder to make the copy in
+    // (main's CI, usage-domain's sample, 2026-12-03).
     const removed = (copy: string) =>
-      repo
-        .remove(copy)
-        .pipe(
-          Effect.andThen(repo.run("rmdir", [home])),
-          Effect.ignore({ log: "Debug", message: "A mutant's copy could not be removed" })
-        )
+      repo.remove(copy).pipe(Effect.ignore({ log: "Debug", message: "A mutant's copy could not be removed" }))
 
     /** Copies the package, makes the change (none for the baseline), runs vitest, and removes the copy. */
     const runCopy: {
-      (mutant: O.Option<Mutant>, proof: string): (name: string) => Effect.Effect<Trial, RepoError>
-      (name: string, mutant: O.Option<Mutant>, proof: string): Effect.Effect<Trial, RepoError>
+      (mutant: O.Option<Mutant>, proof: O.Option<string>): (name: string) => Effect.Effect<Trial, RepoError>
+      (name: string, mutant: O.Option<Mutant>, proof: O.Option<string>): Effect.Effect<Trial, RepoError>
     } = dual(
       3,
       Effect.fnUntraced(function* (
         name: string,
         mutant: O.Option<Mutant>,
-        proof: string
+        proof: O.Option<string>
       ): Effect.fn.Return<Trial, RepoError, Scope.Scope> {
         const began = yield* Clock.currentTimeMillis
         const took = Effect.map(Clock.currentTimeMillis, (now) => Duration.millis(now - began))
@@ -1048,14 +1100,16 @@ export const mutants: {
         const copy = Str.trim(claimed.stdout)
         const copied = yield* repo.run("cp", ["-R", ...sources, copy])
         if (copied.code !== 0) return yield* noResult(`the package could not be copied: ${short(copied.stderr, 200)}`)
-        if (O.isSome(flags.proofLimit)) {
+        if (O.isSome(flags.proofLimit) && O.isSome(proof)) {
           // The proof test's own time limit, made longer in the copy only: the package's file keeps the limit that
           // the proofs' jobs are sized for. The limit is the number that closes the test, written once.
-          const target = repo.join(copy, proof)
+          const target = repo.join(copy, proof.value)
           const text = yield* repo.text(target)
           const found = A.fromIterable(Str.matchAll(proofLimit)(text)).length
           if (found !== 1) {
-            return yield* noResult(`the proof's time limit is found ${found} times in ${proof}, where it must be once`)
+            return yield* noResult(
+              `the proof's time limit is found ${found} times in ${proof.value}, where it must be once`
+            )
           }
           yield* repo.write(target, Str.replace(proofLimit, `\n    ${flags.proofLimit.value * 1000}\n  )\n`)(text))
         }
@@ -1069,7 +1123,7 @@ export const mutants: {
         const answer = yield* vitest.run(
           Vitest.Request.make({
             copy,
-            files: [proof, ...file.stories],
+            files: [...O.toArray(proof), ...file.stories],
             nice: flags.nice,
             limit: flags.timeout
           })
@@ -1085,7 +1139,7 @@ export const mutants: {
               notes: [...notes, `no result: ${short(answer.tail, 200)}`]
             }),
           onSome: (report) => {
-            const read = readReport(report, asked(proof), A.map(file.stories, asked), repo.normalize)
+            const read = readReport(report, O.map(proof, asked), A.map(file.stories, asked), repo.normalize)
             const trial = trialOf(name, ran, read, notes)
             if (O.isSome(mutant) || !Trial.guards.Neither(trial)) return trial
             // The unchanged copy passes only when each file it was given passed a test and vitest ended with 0: a file
@@ -1112,14 +1166,14 @@ export const mutants: {
     )
 
     if (flags.baseline) {
-      const proofs = A.sort(A.dedupe(A.map(ready, (m) => m.proof)), Order.String)
+      const proofs = A.sort(A.dedupe(A.map(ready, (m) => m.proof)), O.makeOrder(Order.String))
       const failedBase = yield* Effect.reduce(
         proofs,
         () => O.none<MutantsFinding>(),
         (stopped, proof) =>
           O.isSome(stopped)
             ? Effect.succeed(stopped)
-            : Effect.flatMap(runCopy(`baseline-${Str.replace(".prove", "")(fileOf(proof))}`, O.none(), proof), (base) =>
+            : Effect.flatMap(runCopy(`baseline-${baselineName(proof)}`, O.none(), proof), (base) =>
                 Trial.guards.Neither(base)
                   ? Effect.as(say(cases.BaselinePasses.make({ proof, took: base.took })), O.none<MutantsFinding>())
                   : Effect.succeedSome<MutantsFinding>(
@@ -1243,7 +1297,18 @@ export const mutants: {
       ...perTarget,
       cases.Wall.make({ took: Duration.millis(finished - started), before: loadBefore, after: loadAfter }),
       ...(A.isReadonlyArrayNonEmpty(improved) ? [cases.Improved.make({ keys: improved })] : []),
-      ...failed
+      ...failed,
+      ...A.map(strays, ({ mutant: m, reason }) =>
+        cases.Failed.make({
+          key: m.key,
+          what: "does not apply, and this run does not take it",
+          file: m.file,
+          old: m.old,
+          new: m.new,
+          proof: m.proof,
+          said: reason
+        })
+      )
     ] satisfies ReadonlyArray<MutantsFinding>
   })
 )

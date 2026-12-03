@@ -54,7 +54,7 @@ import {
 } from "../src/Reason.service.ts"
 import { BlankNode, ParsedNode, ParsedTriple, TurtleRefused } from "../src/Turtle.rules.ts"
 import { BooleanLexical, DateTimeLexical, WriteRefused } from "../src/Write.rules.ts"
-import { ProcessResult } from "../src/internal/ProcessResult.schema.ts"
+import { ProcessResult } from "../src/internal/processResult.ts"
 import { Property } from "../src/internal/terms.ts"
 import { NotAsked } from "./support/ask.ts"
 

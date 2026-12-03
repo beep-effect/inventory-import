@@ -20,11 +20,11 @@ import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.va
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
-import { utf8Bytes, valueBytes } from "@inventory/catalog-host/Pieces"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { utf8Bytes, valueBytes } from "../src/internal/pieces.ts"
 import { editor, stores } from "./support/database.ts"
 import { head } from "./support/imports.ts"
 

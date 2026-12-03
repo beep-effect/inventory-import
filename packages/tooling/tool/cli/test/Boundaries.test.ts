@@ -716,7 +716,12 @@ describe("laws boundaries", () => {
             // A kind opened, with a target that is not its own.
             "./*.event": "./src/events/*.ts",
             // A folder under a pattern.
-            "./Item/*": "./src/Item/*.ts"
+            "./Item/*": "./src/Item/*.ts",
+            // Each internal/ folder shut, as Effect does (answer A1): kept.
+            "./internal/*": null,
+            "./Item/internal/*": null,
+            // A null key that shuts no internal/ folder.
+            "./Item/secret/*": null
           }),
           "packages/shop/contract/package.json": context("contract", {
             "./package.json": "./package.json",
@@ -753,7 +758,8 @@ describe("laws boundaries", () => {
         one("packages/shop/domain/package.json", "./ItemStore", "domain"),
         not("packages/shop/domain/package.json", "./*.decision", "domain"),
         not("packages/shop/domain/package.json", "./*.event", "domain"),
-        not("packages/shop/domain/package.json", "./Item/*", "domain")
+        not("packages/shop/domain/package.json", "./Item/*", "domain"),
+        not("packages/shop/domain/package.json", "./Item/secret/*", "domain")
       ])
     })
   )

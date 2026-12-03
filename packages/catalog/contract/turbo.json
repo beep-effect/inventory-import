@@ -1,0 +1,55 @@
+{
+  "$schema": "../../../node_modules/turbo/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The mutants of the catalog's contract (`mutants/mutants.json`, read by the repository's runner, `beep-cli
+    // mutants`; packages/catalog/domain/mutants/README.md says how a run works): each one change to a schema's check,
+    // a decode, the SKU's key or a limit a person meets, run against the package's test files the mutants file names
+    // in `stories`, which must notice it. A contract has no proof, so only a story holds a mutant here. Both read the
+    // package's source, its tests and the mutants themselves, and are replayed until one changes. The CLI's `transit`
+    // brings the runner's source; the kernel's, the schema kit's and the workbook kit's bring what the source and the
+    // tests import from them.
+    "mutants:sample": {
+      "dependsOn": [
+        "@beep/repo-cli#patches:installed",
+        "@inventory/kernel#transit",
+        "@beep/schema#transit",
+        "@beep/xlsx#transit",
+        "@beep/repo-cli#transit"
+      ],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "src/**",
+        "test/**",
+        "mutants/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vitest.shared.ts"
+      ],
+      "outputs": []
+    },
+    "mutants": {
+      "dependsOn": [
+        "@beep/repo-cli#patches:installed",
+        "@inventory/kernel#transit",
+        "@beep/schema#transit",
+        "@beep/xlsx#transit",
+        "@beep/repo-cli#transit"
+      ],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "src/**",
+        "test/**",
+        "mutants/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vitest.shared.ts"
+      ],
+      "outputs": []
+    }
+  }
+}

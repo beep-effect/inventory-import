@@ -23,8 +23,9 @@
  *   `references` lists the packages its `package.json` declares;
  * - `scripts`: a package has the scripts turbo runs for what it holds: `check` type-checks each of its projects and
  *   counts against its ceiling file, `test` exists beside a `vitest.config.ts`, `lint` unless it is vendored;
- * - `tasks`: every root task `turbo.json` defines (`//#name`) has a root script; `check`, `check:full` and `check:ci`
- *   run each by reading `turbo.json` (`check run --tier`), so no script names them;
+ * - `tasks`: every law has its script beside it: a root task of `turbo.json` (`//#name`) in the root's
+ *   `package.json`, and a law of the tooling package's `turbo.json` in that package's (goals/root-scripts); `check`,
+ *   `check:full` and `check:ci` run each by reading the two (`check run --tier`), so no script names them;
  * - `vendored`: the formatter leaves every vendored package alone.
  *
  * The scratchpad (`scratchpad/`) is no workspace and is not read: its experiments import every package from the
@@ -70,7 +71,7 @@ import { syncSpan } from "../../Sync.rules.ts"
 import type { Mode } from "../../Sync.schema.ts"
 import { Drift, Plan, Problem, SyncFinding, mergePlans, settle } from "../../Sync.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
-import { rootTaskOf } from "../../Turbo.schema.ts"
+import { lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
 import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 
 const $I = $RepoCliId.create("commands/ConfigSync/ConfigSync.rules")
@@ -877,23 +878,43 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     { concurrency: 1 }
   )
 
-  // tasks: every root task of turbo.json has a root script. The three checks run each without naming it: `check run
-  // --tier` reads them from turbo.json (goals/merge-conflicts, step 5).
+  // tasks: every law has its script beside it, a root task of turbo.json in the root's package.json and a law of the
+  // tooling package's turbo.json in that package's (goals/root-scripts). The three checks run each without naming it:
+  // `check run --tier` reads them from the two turbo.json (goals/merge-conflicts, step 5).
   const tasksPlan = Effect.fn("ConfigSync.tasks")(function* (): Effect.fn.Return<Plan, RepoError> {
     const turbo = yield* readIfThere(repo.join(repo.root, "turbo.json"))
     if (O.isNone(turbo)) return nothing
     const config = yield* decodeJsonc(TurboFile)(turbo.value.file, turbo.value.text)
     const rootTasks = A.flatMap(R.keys(config.tasks), (key) => O.toArray(rootTaskOf(key)))
-    const own = rootManifest.scripts
     const unscripted = A.map(
-      A.filter(rootTasks, (name) => !R.has(own, name)),
+      A.filter(rootTasks, (name) => !R.has(rootManifest.scripts, name)),
       (name) =>
         Problem.make({
           file: "turbo.json",
           message: `defines the root task //#${name} and the root's package.json has no script "${name}": add the script, or remove the task`
         })
     )
-    return Plan.make({ checked: rootTasks.length, drifts: A.empty<Drift>(), problems: unscripted })
+    const ownTurbo = yield* readIfThere(repo.join(repo.root, lawPackageDir, "turbo.json"))
+    const ownPackage = yield* readIfThere(repo.join(repo.root, lawPackageDir, "package.json"))
+    if (O.isNone(ownTurbo) || O.isNone(ownPackage)) {
+      return Plan.make({ checked: rootTasks.length, drifts: A.empty<Drift>(), problems: unscripted })
+    }
+    const own = yield* decodeJsonc(TurboFile)(ownTurbo.value.file, ownTurbo.value.text)
+    const ownManifest = yield* decodeJsonc(PackageManifest)(ownPackage.value.file, ownPackage.value.text)
+    const laws = lawsOf({ root: R.keys(config.tasks), own: R.keys(own.tasks) })
+    const lawsUnscripted = A.map(
+      A.filter(laws, (name) => !R.has(ownManifest.scripts, name)),
+      (name) =>
+        Problem.make({
+          file: ownTurbo.value.file,
+          message: `declares the law ${name} and ${ownPackage.value.file} has no script "${name}": add the script, or remove the task`
+        })
+    )
+    return Plan.make({
+      checked: rootTasks.length + laws.length,
+      drifts: A.empty<Drift>(),
+      problems: A.appendAll(unscripted, lawsUnscripted)
+    })
   })
 
   // vendored: the formatter leaves every vendored package alone.
