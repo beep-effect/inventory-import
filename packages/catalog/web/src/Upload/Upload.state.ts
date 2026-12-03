@@ -16,7 +16,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
-import type { ReaderProgress } from "./Reading/values/ReaderProgress.value.ts"
+import type { ReaderProgress } from "../Reading/values/ReaderProgress.value.ts"
 
 /** What is known of how many rows a file has while it is read. */
 export const RowEstimateKind = LiteralKit(["unknown", "about", "counted"]).annotate({

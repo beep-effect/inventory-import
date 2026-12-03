@@ -642,7 +642,7 @@ ledger part, so a base from before the marker is still a base.
   so an import that picks names out of it, one of another name, an `export { … } from` that hands names on and an
   `export * from` that hands every name on flat are each one line, with the import to write (explorations/module-taxonomy, decisions of 2026-11-29 and 2026-11-30; a hand-on counts as a named pick by "a hand-on of a web state file counts as a named pick"). A
   specifier is resolved as node does, through the package's `exports` for its name
-  (`@inventory/catalog-web/UploadMachine` opens `Upload.state.ts`). The generated `test/Encoded.types.test.ts`, a
+  (`@inventory/catalog-web/Upload/Upload.state` opens `Upload/Upload.state.ts`). The generated `test/Encoded.types.test.ts`, a
   dynamic `import()` and every other package are not read for it: the app, the client, the review
   region and the kit hold no `.state.ts`, and the review region's machine stays in `Draft/Act.rules.ts`. A domain's
   `.state.ts` is the domain's. The files that break the law today are listed in `ledgers/block-files.json`, one part a
