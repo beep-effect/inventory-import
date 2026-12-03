@@ -18,8 +18,8 @@ import type { Activity } from "@inventory/kernel/Activity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { AccessMemoryRef } from "../AccessState.memory.ts"
 import { $AccessDomainId } from "../internal/identity.ts"
-import { AccessMemoryRef } from "../internal/memory.ts"
 
 // Spans of this port are named `Activities.<method>`, in memory as on D1: the names the traces have always carried.
 const $I = $AccessDomainId.create("Activity/AuditTrailStore")
