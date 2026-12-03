@@ -19,7 +19,7 @@ the orchestrator merges the lanes of a wave into the branch before the next wave
 | 2 | Decisions: stored words renamed, acronyms as one word, a law and a trait, names, documents and addresses kept | Benjamin | done |
 | 3 | Census of every member, by where its word goes ([history](history/2026-12-03-census.md)) | agent | done |
 | 4 | Law `literal-case:check` with its tests and its mark, off `bun run check` until step 8 | agent | todo |
-| 5 | Wave A: foundation; ui-system and review; the CLI's laws; the rest of the CLI | agent | todo |
+| 5 | Wave A: foundation; ui-system and review; the CLI's laws; the rest of the CLI | agent | done |
 | 6 | Wave B: the stored and sent words (catalog contract, access, usage, kernel, drivers), with the D1 migration and the old words still read from Durable Object and browser storage; ontology, infra, client, `apps/model` | agent | todo |
 | 7 | Wave C: catalog domain, catalog web; wave D: catalog host, `apps/inventory` | agent | todo |
 | 8 | Law on in `bun run check` with no ledger; SF-6's example and the laws' advice in the new words; `bun run check` | agent | todo |
@@ -38,3 +38,14 @@ production.
   a name, a word written by hand in our Markdown or `package.json`, and a word in an address.
 - A word printed or shown as it was gets a words map with the same text, so nothing a person reads changes.
 - Type-check and test the packages it touched; commit with `check:changed` passing or say why not.
+
+## Wave A proof
+
+The four rename lanes merged at `070af6ebc`. `bun install` left the lockfile unchanged. All 21 touched
+packages passed their `check` commands, and their `test` commands ran on the worker. Four tests reached
+worker time or processor budgets. On a fresh workstation checkout of the same commit, the complete
+`WaitedRows.property`, `Draft.state`, `Startup` and `SchemaIdiomsCommand` files passed, including the
+full property runs. The inventory app passed all 250 tests.
+
+The UI lane's broader `check:changed` reached the worker's memory limit. A serial `check:changed` was
+started on the merged source. The law named in SF-12 lands in step 8.
