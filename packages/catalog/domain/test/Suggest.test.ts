@@ -270,7 +270,7 @@ it("takes column examples only from the data rows of their exact heading", () =>
   const checked = guard({ source, answer, by: suggestedByRule })
   expect(checked.suggestions).toMatchObject([
     {
-      kind: "column",
+      kind: "Column",
       heading: second,
       basis: ProposalEvidence.cases.ColumnExamples.make({
         fieldLabel: "quantityOnHand",
