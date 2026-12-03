@@ -14,7 +14,8 @@
     "./*.port": "./src/*.port.ts",
     "./*.ports": "./src/*.ports.ts",
     "./*.rules": "./src/*.rules.ts",
-    "./*.value": "./src/*.value.ts"
+    "./*.value": "./src/*.value.ts",
+    "./internal/*": null
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

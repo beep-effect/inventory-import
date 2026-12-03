@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 
 import { Instant } from "@inventory/kernel/Text"
 
-import { personName } from "../../internal/Described.ts"
+import { personName } from "../../internal/described.ts"
 import { ConfirmId } from "../../values/ConfirmId.id.ts"
 
 /**

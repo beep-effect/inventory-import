@@ -14,7 +14,7 @@ import { SavedDecisionRow } from "@inventory/catalog-domain/Import/values/Stored
 import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
-import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import type { ImportStoreKit } from "./importKit.ts"
 import { OutcomeRead } from "./importRows.ts"
 import { StoredItemFromRow, itemColumns } from "./itemRow.ts"
 import { piece } from "./pieces.ts"

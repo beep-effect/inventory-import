@@ -35,7 +35,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { authSettings } from "./Auth.config.ts"
 import { SessionLookupLive } from "./SessionLookup.adapter.ts"
-import { decodedSeededAccounts, testAccountPassword } from "./internal/TestAccounts.ts"
+import { decodedSeededAccounts, testAccountPassword } from "./TestAccounts.config.ts"
 import { $AccessHostId } from "./internal/identity.ts"
 import { signedIn } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"

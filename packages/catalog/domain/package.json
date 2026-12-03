@@ -25,7 +25,9 @@
     "./*.rules": "./src/*.rules.ts",
     "./*.state": "./src/*.state.ts",
     "./*.value": "./src/*.value.ts",
-    "./*.view": "./src/*.view.ts"
+    "./*.view": "./src/*.view.ts",
+    "./internal/*": null,
+    "./Review/internal/*": null
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

@@ -22,7 +22,7 @@ import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.val
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportLists } from "./importLists.ts"
 import { ItemInsert, ItemsPiece, OutcomeInsert, outcomeInsertOf } from "./importRows.ts"
 import { piece } from "./pieces.ts"

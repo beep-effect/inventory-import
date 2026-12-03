@@ -12,7 +12,8 @@
     "./*.payload": "./src/*.payload.ts",
     "./*.read": "./src/*.read.ts",
     "./*.rejection": "./src/*.rejection.ts",
-    "./*.value": "./src/*.value.ts"
+    "./*.value": "./src/*.value.ts",
+    "./internal/*": null
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

@@ -24,14 +24,14 @@ import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { $AccessDomainId } from "../internal/identity.ts"
 import {
   AccessMemoryRef,
   AccessMemoryState,
   MembershipLink,
   MemoryAccount,
   MemoryMembership
-} from "../internal/memory.ts"
+} from "../AccessState.memory.ts"
+import { $AccessDomainId } from "../internal/identity.ts"
 import { AdminCandidate, keepsAnAdmin } from "./LastAdmin.rules.ts"
 import { Account } from "./values/Account.value.ts"
 import { AddWrite } from "./values/AddWrite.value.ts"
