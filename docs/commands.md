@@ -482,7 +482,7 @@ The coding-agent record: each harness's own session files, kept on the machine
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep agents capture` | Capture the enrolled repositories' Claude Code sessions, sub-agent and workflow files included, into the local outbox, with a receipt for each source. Nothing leaves the machine |
+| `bun run beep agents capture` | Capture the enrolled repositories' Claude Code sessions, sub-agent and workflow files included, into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine |
 
 ## `bun run beep app`
 
