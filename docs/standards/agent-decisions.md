@@ -4,6 +4,7 @@ title: Agent decisions are structured and attributed
 description: Agent decisions are structured outputs with a confidence level and its basis, and who decided is recorded.
 tags: [ai, evidence]
 status: draft
+reach: kit
 ---
 
 - **Every agent decision is a structured output**, never read from free text ([pattern 3](../patterns.md)). Check:

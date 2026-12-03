@@ -4,6 +4,7 @@ title: The phone gets its own design
 description: Below 768 px the review is an approval flow, one decision at a time, not a squeezed table.
 tags: [ui, review]
 status: draft
+reach: kit
 ---
 
 On a phone I want an approval flow, not a table to read.
