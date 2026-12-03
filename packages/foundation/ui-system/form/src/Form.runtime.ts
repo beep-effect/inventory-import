@@ -234,7 +234,11 @@ const define =
   (spec: FormSpec<Schema, A, E>) => {
     type Values = Schema["Encoded"]
     type Payload = Schema["Type"]
-    const formatIssue = words.formatIssue ?? formatter
+    const formatIssue = (issue: SchemaIssue.Issue) =>
+      O.match(O.fromUndefinedOr(words.formatIssue), {
+        onNone: () => formatter(forDisplay(issue)),
+        onSome: (format) => format(forDisplay(issue))
+      })
     const asDrafted = S.decodeUnknownResult(S.toEncoded(spec.schema), { errors: "all" })
     /**
      * Whether `values` are of the form's own shape, whatever their boxes' own checks say: a box that fails its own
@@ -258,7 +262,7 @@ const define =
     }): Result.Result<Payload, ReadonlyArray<PathIssue>> => {
       const { values, across } = input
       return Result.match(decode(values), {
-        onFailure: (error) => Result.fail([...formatIssue(forDisplay(error.issue)).issues, ...across]),
+        onFailure: (error) => Result.fail([...formatIssue(error.issue).issues, ...across]),
         onSuccess: (payload) => (A.isReadonlyArrayNonEmpty(across) ? Result.fail(across) : Result.succeed(payload))
       })
     }

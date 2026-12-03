@@ -8,7 +8,7 @@
     // (`Lines.rules.ts`), the groups (`Groups.rules.ts`), the footer and the result (`Confirm.rules.ts`), the words
     // (`DraftWords.rules.ts`), the grid's widths (`GridWidths.rules.ts`) or a value's check. No proof reads this code:
     // each runs against the story files the mutants file names, which must notice it. The sample is in
-    // `bun run proofs`. Both read the package's source, which the stories reach almost whole (the region's atoms
+    // `bun run beep check proofs`. Both read the package's source, which the stories reach almost whole (the region's atoms
     // included), its tests and fixtures, the mutants themselves and the root files its vitest config reads, and are
     // replayed until one changes. `transit` folds in the source of every package the review imports;
     // `bun run beep laws model-inputs` holds each list against every file the mutants file names. The CLI's
