@@ -231,6 +231,12 @@ copied tests included, with no override.
   its own help in its process and the other two through their unlisted `help-tree` command (`@beep/cli-help`).
 - **Every Effect runs**: an Effect that is built and not yielded, returned or assigned is an error (the work never
   happens). `return yield*` a failure; `yield*`, never a bare `yield`.
+- **Every runnable thing is a command, and the root keeps its sixteen names** (Benjamin, 2026-11-29 and 2026-12-03,
+  explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md;
+  `scripts:check`, `bun run beep laws scripts`; `docs/standards/commands-only.md`): no script file, no interpreter line
+  in a `package.json`, no inline script in a workflow, and no 17th script in the root `package.json`: every other
+  command is `bun run beep <group> <command>`. Claude Code's Bash hook answers a removed root name with the command to
+  run instead.
 - **Every service and error is accounted for**: a missing Layer shows as a type error in `worker.main.ts`; no `any` or
   `unknown` in an error or requirement channel; no type assertion that hides one.
 - **Failures** (Benjamin, 2026-11-29; `docs/standards/errors.md`, goals/failures-said): a cause reaches words whole,
@@ -628,7 +634,7 @@ ledger part, so a base from before the marker is still a base.
   so an import that picks names out of it, one of another name, an `export { … } from` that hands names on and an
   `export * from` that hands every name on flat are each one line, with the import to write (explorations/module-taxonomy, decisions of 2026-11-29 and 2026-11-30; a hand-on counts as a named pick by "a hand-on of a web state file counts as a named pick"). A
   specifier is resolved as node does, through the package's `exports` for its name
-  (`@inventory/catalog-web/UploadMachine` opens `Upload.state.ts`). The generated `test/Encoded.types.test.ts`, a
+  (`@inventory/catalog-web/Upload/Upload.state` opens `Upload/Upload.state.ts`). The generated `test/Encoded.types.test.ts`, a
   dynamic `import()` and every other package are not read for it: the app, the client, the review
   region and the kit hold no `.state.ts`, and the review region's machine stays in `Draft/Act.rules.ts`. A domain's
   `.state.ts` is the domain's. The files that break the law today are listed in `ledgers/block-files.json`, one part a

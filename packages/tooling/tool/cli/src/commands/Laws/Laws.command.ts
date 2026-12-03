@@ -817,12 +817,14 @@ export const scriptsCommand = Command.make("scripts", {}, () =>
   Effect.flatMap(scripts(scriptsExceptions), emit(scriptsSentence(scriptsExceptions)))
 ).pipe(
   Command.withShortDescription(
-    "Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow"
+    "Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps only the names of its closed list"
   ),
   Command.withDescription(
-    "Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow (`docs/standards/commands-only.md`)"
+    "Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps only the names of its closed list, each other command reached as `bun run beep <group> <command>` (`docs/standards/commands-only.md`)"
   ),
-  example({ does: "Checks that nothing runnable is a script file, an interpreter line or an inline workflow script" })
+  example({
+    does: "Checks that nothing runnable is a script file, an interpreter line or an inline workflow script, and that the root keeps only the names of its closed list"
+  })
 )
 
 /**
