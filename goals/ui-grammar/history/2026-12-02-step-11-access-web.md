@@ -257,7 +257,7 @@ true of main today; what the last builder compares is that each of these stays w
    - `SignIn/values/ShownForm.value.ts`: `ShownForm` with its `Encoded`, under `create("SignIn")`, so its identifier
      is unchanged (part 0's pin). The form no longer holds it, and no longer imports `LiteralKit`.
 
-   The `./SignIn` and `./SignInForm` keys went, so access-web's keys are `./package.json` and the nine pattern keys
+   The `./SignIn` and `./SignInForm` keys went, so access-web's keys are `./package.json` and the seven pattern keys
    alone; `beep.modules` lists all five modules. Readers rewritten: the app's `SignedIn.component.tsx` (one line became
    two, `SignIn/CreateOrganization.screen` and `SignIn/SignIn.screen`, both still static, as the first download had
    them); `SignIn.form.test.ts` (the screens, `SignIn/SignIn.atoms` and `SignIn/OrganizationSlug.browser` by key, the
@@ -284,11 +284,46 @@ true of main today; what the last builder compares is that each of these stays w
    Run after the part: the laws (16), access-web's type-check, lint (both profiles) and tests (196), the app's
    type-check and tests under `test/web` (89), `fallow architecture --cycles` (no cycle), `check:changed`.
 
+7. **The documents, and the build after.** The sentences that named the old keys now name the files:
+   `docs/architecture.md` (People, `@inventory/access-web/People/PeoplePage.screen`), `docs/auth.md` (the browser's
+   session, `Session/Session.atoms` set up through `Session/Session.runtime`; the People page),
+   `docs/building.md` (the `session` atom), `docs/standards/errors.md` (`stalePage` and `reloadStalePage`) and
+   `.claude/agents/frontend.md` (the page to copy is `People/PeoplePage.screen.tsx`, its cells and columns beside
+   it). The doc comment of catalog-web's `Forms.runtime.ts` names `Access/AccessForms.runtime.ts`; those of
+   `Actor.atoms.ts` and `ActivityPage.screen.tsx` were rewritten in parts 4 and 3. Left as written, as the plan says:
+   `docs/qa/QA.md` and other goals' records (histories, censuses, inventories), which say what was true on their day,
+   and the tool tests whose paths are fixtures (`AtomBuilds.test.ts`, `Failures.test.ts`, `PatternKeys.test.ts`,
+   `Words.test.ts`), as is the example in `Laws/internal/wordsCode.ts`'s comment.
+
+   access-web's source is now 34 files: `Access.runtime.ts`, `Access.data.ts` and `internal/identity.ts` at the root
+   and 31 in the five module folders (Access 2, AuditEvents 4, People 9, Session 9, SignIn 7). The plan counted 35 with
+   32 in the folders; its own list for People names nine files (with `AddPerson.form.ts`), so its sum was one over.
+   Its keys are `./package.json` and seven pattern keys (screen, component, atoms, runtime, data, value, browser), and its ledgers are two: `literal-aliases` (1) and
+   `test-asserts` (5), both lines moved with their tests. Its defaults lines are eight, 11 places, as before the step.
+
+   **The build after**, `bun run build` in `apps/inventory` at part 6's commit `726035e2`, the browser's chunks: 55,
+   one fewer than the 56 above. What moved:
+   - `Access.data` (0.12 kB) is no chunk of its own: the role tables made it a module the first download needs
+     (`SignIn.rules.ts` reads `roleWords`), so `accessKeys` came into `index` with them.
+   - `Session.decode` 0.14 kB is `SessionDecode.rules` 0.14 kB (the rename; still its own chunk, only `import()` loads
+     it, and `decodeSession` is in it).
+   - `People.screen` 8.18 kB is `PeoplePage.screen` 8.43 kB (+0.25 kB: five cells as named functions with their
+     props, and the columns calling them).
+   - `index` 1,393.22 kB is 1,393.45 kB (+0.23 kB: `accessKeys`, the two tables in place of the two `Role.match`
+     functions, and the SignIn atoms and rules as files of their own). `ActivityPage.screen` 6.50 is 6.51 kB and
+     `Workspace.component` 17.52 is 17.50 kB (the new specifiers); every other chunk has the size it had.
+
+   Read in the chunks by the same strings: `SignInForm`, `FormPressFailed`, `getFieldValue`, "Give your email",
+   `OrganizationSlugStem`, `SessionView`, `inventory:signed-in-changed` and "can manage people" are in `index`, as
+   before; `PersonRow` and `AddPersonForm` in `PeoplePage.screen`; "Uploads and imports" in `ActivityPage.screen`.
+   So the form package and TanStack Form are where they were (in the first download, as on main), and nothing new
+   joined the first download but the 0.12 kB of keys.
+
 ## Not checked, and what differs from the plan (parts 0 to 4)
 
 - Not seen on screen: nothing of parts 0 to 4 was looked at in a browser (no dev server was assigned to this builder).
   The build's chunk list after the moves was not taken; the last builder compares it with the list above.
-- catalog-web's tests were not run after part 4: it imports nothing of `@inventory/access-web/Session`, and
+- catalog-web's tests were not run after part 4 (they ran in part 7's `check:changed`, 600 passed): it imports nothing of `@inventory/access-web/Session`, and
   `check:changed` ran what the change touches.
 - The bare `import "@/lib/Actor.atoms"` is the last import of `SignedIn.component.tsx`, since side-effect imports come
   last (`docs/standards/imports.md`); it was the second-last named import. So `configureSession` now runs after
@@ -296,4 +331,23 @@ true of main today; what the last builder compares is that each of these stays w
   synchronous evaluation, before anything is drawn. Nothing in `AppShell`'s modules reads the session's setup as it
   loads.
 - The docs that name `@inventory/access-web/Session` (`docs/auth.md`, `docs/building.md`, `docs/standards/errors.md`)
-  are left for part 7, as the plan orders.
+  are left for part 7, as the plan orders (part 7 rewrote them).
+
+## Not checked, and what differs from the plan (parts 5 to 7)
+
+- Not seen on screen: nothing of parts 5 to 7 was looked at in a browser either (no dev server was assigned; this
+  builder may not start one). What to look at, and the words each thing should read, is in the hand-back to the
+  orchestrator.
+- `bun run check` (the full check) was not run: the house rule is `check:changed` before each commit and CI as the
+  full gate. The tests under `apps/inventory` were run for `test/web` only, and the slow and live projects not at all.
+- The plan said to call each People cell as a plain function from `PeopleTable.atoms.ts`; it is so. No law refuses
+  it, and the package's oxlint (both profiles) found nothing.
+- The plan's People test fixes named `People.test:28` among the import sites; the test also read `addPersonForm` from
+  the form key, so it now reads the form by relative path (the form kind being closed), as `AddPerson.form.test.ts`
+  and `Schemas.property.test.ts` do.
+- The CLI's `UiComponents.test.ts` case now reads `People/AddPerson.component.tsx` (the plan offered it or the
+  screen): it is the file that still declares a component it does not export, which is what the case is about.
+- `SignIn.rules.ts` came from `internal/authWords.ts` by `git mv`, but git counts it a new file (it gained
+  `refusalOf` and `membershipsOf`), so its defaults line carries a `from`, as the plan wrote it.
+- The generated drift test `test/Encoded.types.test.ts` (git-ignored) must be written again after a key goes
+  (`bun run beep laws encoded --write`); a stale one makes the type-check read files outside the worktree.

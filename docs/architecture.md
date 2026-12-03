@@ -289,7 +289,7 @@ sign-in secret into `.dev.vars` the first time).
   it, and the audit trail of uploads, imports, take-backs and changes of role. A confirm or take-back that failed on our
   side is there too, as "Import failed, nothing was written" or "Take-back failed, nothing was changed", with the file's
   name, who tried and the reference (`ImportStore.failed`, written after the failed write: `docs/standards/errors.md`).
-- **People** (`@inventory/access-web/People`): who is in the organization; an admin adds a person by the email they
+- **People** (`@inventory/access-web/People/PeoplePage.screen`): who is in the organization; an admin adds a person by the email they
   signed up with, changes a role or removes someone, and the organization always keeps an admin.
 - **One model service** (`@beep/openrouter`, set up by the app in `src/server/Model.layer.ts` and asked through `@inventory/catalog-host/Model`) with **one daily allowance** (the usage context's `ModelAllowanceGateway`, 40 calls a
   day per organization, taken before each call): every model feature draws on it, and when it is used up the feature
