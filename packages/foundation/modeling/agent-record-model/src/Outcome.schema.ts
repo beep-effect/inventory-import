@@ -1,0 +1,197 @@
+/**
+ * The Outcome layer, swept from the repository: a merge with its pull request and check runs, a rework mark, a revert,
+ * and a unit of work of a kind the repository declares. An outcome never defaults to success: a check whose result
+ * was not read is unknown.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { RepositoryName } from "./Common.schema.ts"
+import { $AgentRecordModelId } from "./internal/identity.ts"
+
+const $I = $AgentRecordModelId.create("Outcome")
+
+/**
+ * A commit, as its full 40-digit hex id.
+ *
+ * @category models
+ */
+export const CommitId = S.String.check(
+  S.isPattern(/^[0-9a-f]{40}$/, { expected: "a commit as 40 lower-case hex digits" })
+).pipe(S.brand("CommitId"), $I.annoteSchema("CommitId", { description: "A commit, as its full hex id" }))
+export type CommitId = typeof CommitId.Type
+export declare namespace CommitId {
+  export type Encoded = string
+}
+
+/**
+ * How a check run ended; "unknown" when its result was not read.
+ *
+ * @category models
+ */
+export const Conclusion = LiteralKit(["success", "failure", "cancelled", "skipped", "unknown"]).pipe(
+  $I.annoteSchema("Conclusion", { description: "How a check run ended" })
+)
+export type Conclusion = typeof Conclusion.Type
+export declare namespace Conclusion {
+  export type Encoded = Conclusion
+}
+
+/**
+ * One check run of a merge's pull request.
+ *
+ * @category models
+ */
+export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.NonEmptyString.pipe(S.annotateKey({ description: "The check's name" })),
+    conclusion: Conclusion.pipe(S.annotateKey({ description: "How it ended" }))
+  }).pipe($I.annoteSchema("CheckRun", { description: "One check run" }))
+) {}
+
+/** `CheckRun` on the wire. */
+export declare namespace CheckRun {
+  export interface Encoded {
+    readonly name: string
+    readonly conclusion: Conclusion.Encoded
+  }
+}
+
+const OutcomeKind = LiteralKit(["merge", "rework", "revert", "unit"]).pipe(
+  $I.annoteSchema("OutcomeKind", { description: "Which outcome a row records" })
+)
+
+const repository = RepositoryName.pipe(S.annotateKey({ description: "The repository" }))
+const merge = CommitId.pipe(S.annotateKey({ description: "The merge commit on the main line" }))
+
+/**
+ * A merge to the main line, its pull request and its check runs.
+ *
+ * @category models
+ */
+export class Merge extends S.Opaque<Merge, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(OutcomeKind.Enum.merge),
+    repository,
+    merge,
+    mergedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When it merged" })),
+    pullRequest: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
+      S.annotateKey({ description: "The pull request's number, when it had one" }),
+      S.OptionFromOptionalKey
+    ),
+    checks: S.Array(CheckRun).pipe(S.annotateKey({ description: "Its check runs" }))
+  }).pipe($I.annoteSchema("Merge", { description: "A merge to the main line" }))
+) {}
+
+/** `Merge` on the wire. */
+export declare namespace Merge {
+  export interface Encoded {
+    readonly kind: "merge"
+    readonly repository: string
+    readonly merge: string
+    readonly mergedAt: string
+    readonly pullRequest?: number
+    readonly checks: ReadonlyArray<CheckRun.Encoded>
+  }
+}
+
+/**
+ * Lines a merge added that a later commit rewrote.
+ *
+ * @category models
+ */
+export class Rework extends S.Opaque<Rework, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(OutcomeKind.Enum.rework),
+    repository,
+    merge,
+    by: CommitId.pipe(S.annotateKey({ description: "The commit that rewrote them" })),
+    lines: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "How many lines" })),
+    at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When they were rewritten" }))
+  }).pipe($I.annoteSchema("Rework", { description: "Lines a merge added that a later commit rewrote" }))
+) {}
+
+/** `Rework` on the wire. */
+export declare namespace Rework {
+  export interface Encoded {
+    readonly kind: "rework"
+    readonly repository: string
+    readonly merge: string
+    readonly by: string
+    readonly lines: number
+    readonly at: string
+  }
+}
+
+/**
+ * A merge undone by a revert.
+ *
+ * @category models
+ */
+export class Revert extends S.Opaque<Revert, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(OutcomeKind.Enum.revert),
+    repository,
+    merge,
+    by: CommitId.pipe(S.annotateKey({ description: "The commit that reverted it" }))
+  }).pipe($I.annoteSchema("Revert", { description: "A merge undone by a revert" }))
+) {}
+
+/** `Revert` on the wire. */
+export declare namespace Revert {
+  export interface Encoded {
+    readonly kind: "revert"
+    readonly repository: string
+    readonly merge: string
+    readonly by: string
+  }
+}
+
+/**
+ * A unit of work, of a kind the repository declares (an exploration, a goal, a step): one neutral record, so the
+ * model names no repository's own things.
+ *
+ * @category models
+ */
+export class UnitOfWork extends S.Opaque<UnitOfWork, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(OutcomeKind.Enum.unit),
+    repository,
+    unitKind: S.NonEmptyString.pipe(S.annotateKey({ description: "The kind, as the repository declares it" })),
+    id: S.NonEmptyString.pipe(S.annotateKey({ description: "The unit's id within the repository" })),
+    parent: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The id of the unit it belongs to, when it belongs to one" }),
+      S.OptionFromOptionalKey
+    )
+  }).pipe($I.annoteSchema("UnitOfWork", { description: "A unit of work the repository declares" }))
+) {}
+
+/** `UnitOfWork` on the wire. */
+export declare namespace UnitOfWork {
+  export interface Encoded {
+    readonly kind: "unit"
+    readonly repository: string
+    readonly unitKind: string
+    readonly id: string
+    readonly parent?: string
+  }
+}
+
+/**
+ * A row of the Outcome layer.
+ *
+ * @category models
+ */
+export const Outcome = OutcomeKind.mapMembers(() => Tuple.make(Merge, Rework, Revert, UnitOfWork)).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annoteSchema("Outcome", { description: "A row of the Outcome layer" })
+)
+export type Outcome = typeof Outcome.Type
+export declare namespace Outcome {
+  export type Encoded = Merge.Encoded | Rework.Encoded | Revert.Encoded | UnitOfWork.Encoded
+}
