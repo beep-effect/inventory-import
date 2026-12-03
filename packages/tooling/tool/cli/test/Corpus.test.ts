@@ -514,8 +514,8 @@ describe("the corpus reader, the graph", () => {
       ["explorations/forms", identifierCases.Exploration.make({ slug: "forms" })],
       ["goals/forms#7", identifierCases.Step.make({ slug: "forms", number: "7" })],
       [
-        "goals/g/archive/decisions/a#one",
-        identifierCases.Decision.make({ decision: "goals/g/archive/decisions/a", part: O.some("one") })
+        "goals/g/decisions/a#one",
+        identifierCases.Decision.make({ decision: "goals/g/decisions/a", part: O.some("one") })
       ]
     ] as const
     for (const [written, id] of cases) {
@@ -531,6 +531,7 @@ describe("the corpus reader, the graph", () => {
     const paths = [
       "decisions/other/a",
       "explorations/x/sub/decisions/a",
+      "explorations/x/decisions/a",
       "goals/g/decisions/archive/a",
       "decisions/index"
     ]
@@ -538,7 +539,7 @@ describe("the corpus reader, the graph", () => {
     const byPath = graphOf({ documents, unread: [] }).documents
     expect(
       A.map(paths, (value) => FieldTarget.guards.Resolved(resolveIdentifier({ value, byPath, targets: ["Decision"] })))
-    ).toEqual([false, true, false, false])
+    ).toEqual([false, false, true, false, false])
     const edge = Edge.cases.Field.make({
       from: "docs/a.md",
       field: "goals",
@@ -628,6 +629,7 @@ describe("the corpus reader, the graph", () => {
       ["goals", "goals", ["Goal"], "opened-from", O.none()],
       ["supersedes", "supersedes", ["Decision"], "superseded_by", O.some("dcterms:replaces")],
       ["superseded_by", "superseded_by", ["Decision"], "supersedes", O.none()],
+      ["confirms", "confirms", ["Decision"], "confirmed_by", O.none()],
       ["broader", "broader", ["Term"], "narrower", O.some("skos:broader")]
     ])
   })

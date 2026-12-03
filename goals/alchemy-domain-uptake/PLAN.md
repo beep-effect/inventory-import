@@ -243,6 +243,23 @@ first Catalog member call, `GET /api/v1/imports/open` answered "no session", and
 reload recovered. Not reproduced in four fresh runs, on b2eee347 (before #403) and on 94b65201 (#403's head). Cause
 unknown.
 
+## Move 3 after the December 3 audit
+
+The [audit](history/2026-12-03-move-3-audit.md) records `cb1ddcb6`. By `1fc6ed0e`, the member take-back
+preview ([#851](https://github.com/beep-effect/inventory-import/pull/851)), suggestion sender
+([#861](https://github.com/beep-effect/inventory-import/pull/861)), staged-read and rebuild tests
+([#870](https://github.com/beep-effect/inventory-import/pull/870)), redelivered column-match test
+([#877](https://github.com/beep-effect/inventory-import/pull/877)), stored-items, second-load and take-back
+test ([#883](https://github.com/beep-effect/inventory-import/pull/883)) and local whole-flow case
+([#888](https://github.com/beep-effect/inventory-import/pull/888)) had merged.
+
+Once [ui-grammar step 12](../ui-grammar/PLAN.md) closes, resume web-19 on the reorganized Review screen and
+trace the remaining callers of the old save. Retire it before switching Result to the model's counts and
+outcomes. Move Activity's read and remove the old confirm and take-back Activity writes in that same change,
+as the [Result decision](../../explorations/alchemy-domain/decisions/2026-12-03-the-old-save-stays-until-retired-and-gates-the-result-move.md)
+and [Activity decision](../../explorations/alchemy-domain/decisions/2026-12-03-activity-reads-the-model-s-import-lines-with-the-result-move.md)
+require. The [acceptance plan](../repository-acceptance/PLAN.md) owns the comparison and browser evidence.
+
 ## What Benjamin does by hand
 
 - Signed the brief on 2026-11-26.

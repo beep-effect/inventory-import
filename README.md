@@ -44,11 +44,12 @@ exactly what `bun.lock` says and starts it:
 bun install --frozen-lockfile && bun run dev
 ```
 
-The install also registers this clone's merge driver (`bun run beep conflicts install`, run by the root's `prepare`
-line): `.gitattributes` gives it the goals' plans, whose tables it merges row by row, and the generated pages
-`docs/commands.md` and `docs/map.md`, which it keeps as this side wrote them for their own command to write again
-(`bun run beep docs commands --write`, `bun run beep docs map --write`). A clone installed before the driver existed
-runs `bun run beep conflicts install` once.
+The install registers the plan merge driver and merge commit hooks in this clone. For an existing clone, run
+`bun run beep conflicts install` once. With Git 2.54 or later, a local merge runs `bun run beep docs commands --write`
+and `bun run beep docs map --write` and stages both pages. If either page changes, Git pauses with the pages staged. Run `git merge --continue` to
+include them in the merge commit. If Git stops on a source conflict,
+resolve it, stage the resolution and run `git merge --continue` or `git commit`. That commit runs the same generators.
+On older Git, use `git merge --no-commit` and run `bun run beep conflicts regenerate` before committing.
 
 Open http://localhost:1337 once the log says `[Website] ready at` (about 16 seconds; the next free port when 1337 is
 taken). In development the app opens already signed in, as the first test account, Dana Whitfield, admin of Example

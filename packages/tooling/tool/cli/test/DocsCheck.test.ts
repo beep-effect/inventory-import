@@ -189,13 +189,14 @@ describe("docs check, whole", () => {
       expect(
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
-      expect(A.takeRight(out, 8)).toEqual([
+      expect(A.takeRight(out, 9)).toEqual([
         "docs:check OK  the frontmatter of 17 documents is a YAML mapping or absent, and their 63 links into the repository each name a path that is there",
         "docs:check OK  17 documents held to OKF 0.3: 9 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
         "field links  goals: 0 values, 0 resolved",
         "field links  supersedes: 0 values, 0 resolved",
         "field links  superseded_by: 0 values, 0 resolved",
+        "field links  confirms: 0 values, 0 resolved",
         "field links  broader: 0 values, 0 resolved",
         "docs:check OK  12 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 1 Glossary, 0 Term"
       ])
@@ -209,7 +210,7 @@ describe("docs check, whole", () => {
         "explorations/e/README.md": Str.replace("next: Ask it.", "next: Ask it.\ngoals:\n  - g\n  - nowhere\n  - 42"),
         "decisions/2026-12-03-a.md": Str.replace(
           "state: answered",
-          "state: answered\nsupersedes:\n  - decisions/2026-12-03-b#one clause\n  - decisions/gone\nsuperseded_by:\n  - decisions/absent"
+          "state: answered\nsupersedes:\n  - decisions/2026-12-03-b#one clause\n  - decisions/gone\nsuperseded_by:\n  - decisions/absent\nconfirms:\n  - 'decisions/2026-12-03-b'\n  - 'decisions/absent'\n  - 'decisions/2026-12-03-b#one'"
         ),
         "decisions/2026-12-03-b.md": "---\ntype: Decision\ntitle: B\ndate: 2026-12-03\nstate: answered\n---\n",
         "explorations/merge-conflicts/decisions/2026-11-29-no-law-registry.md":
@@ -221,7 +222,8 @@ describe("docs check, whole", () => {
         for (const count of [
           "goals: 3 values, 1 resolved",
           "supersedes: 3 values, 1 resolved",
-          "superseded_by: 1 value, 0 resolved"
+          "superseded_by: 1 value, 0 resolved",
+          "confirms: 3 values, 1 resolved"
         ])
           expect(out).toContain("field links  " + count)
         expect(out).toContain(
@@ -232,7 +234,13 @@ describe("docs check, whole", () => {
           "explorations/e/README.md:10  goals: nowhere — no such goal at goals/nowhere/SPEC.md; takes Goal",
           "explorations/e/README.md:11  goals: 42 — expected a text identifier; takes Goal",
           "decisions/2026-12-03-a.md:8  supersedes: decisions/gone — no such decision at decisions/gone.md; takes Decision",
-          "decisions/2026-12-03-a.md:10  superseded_by: decisions/absent — no such decision at decisions/absent.md; takes Decision"
+          "decisions/2026-12-03-a.md:10  superseded_by: decisions/absent — no such decision at decisions/absent.md; takes Decision",
+          ...(command === "graph"
+            ? [
+                "decisions/2026-12-03-a.md:13  confirms: decisions/absent — no such decision at decisions/absent.md; takes Decision",
+                "decisions/2026-12-03-a.md:14  confirms: decisions/2026-12-03-b#one — expected a list of whole decision identifiers; takes Decision"
+              ]
+            : [])
         ])
           expect(findings).toContain(finding)
       }
@@ -307,6 +315,46 @@ describe("docs check, whole", () => {
       )
     })
   )
+
+  for (const target of ["decisions/2026-12-03-choice", "decisions/absent"]) {
+    it.effect(`refuses a misplaced Decision confirming ${target}`, () => {
+      const choice =
+        "---\ntype: Decision\ntitle: Choice\ndate: 2026-12-03\nstate: answered\nchose: orchestrator\nasked: delegated\noptions: [A]\nrecommended: A\nanswer: A\n---\n"
+      const file = "docs/2026-12-03-confirm.md"
+      return Effect.map(
+        run({
+          "decisions/2026-12-03-choice.md": choice,
+          [file]: Str.replace(
+            "chose: orchestrator\nasked: delegated",
+            `confirms: ["${target}"]\nchose: benjamin\nasked: chat`
+          )(choice)
+        }),
+        ({ passed, err }) => {
+          expect(passed).toBe(false)
+          expect(err).toEqual([
+            `docs:check FAIL  ${file}:2: move this Decision to a decisions folder under a dated name, for example decisions/2026-12-03-a-choice.md.`
+          ])
+        }
+      )
+    })
+  }
+
+  it.effect("prints one decision diagnostic for each malformed or unresolved confirmation", () => {
+    const witness = (value: string) =>
+      `---\ntype: Decision\ntitle: B\ndate: 2026-12-03\nstate: answered\nchose: benjamin\nasked: chat\noptions: [A]\nrecommended: A\nanswer: A\nconfirms: ${value}\n---\n`
+    return Effect.map(
+      run({
+        "decisions/2026-12-03-b.md": witness("I confirm this."),
+        "decisions/2026-12-03-c.md": witness('["decisions/2026-12-03-missing"]')
+      }),
+      ({ passed, err }) => {
+        expect(passed).toBe(false)
+        expect(err).toHaveLength(2)
+        expect(err[0]).toContain("write a non-empty YAML list")
+        expect(err[1]).toContain("decisions/2026-12-03-missing names no decision")
+      }
+    )
+  })
 
   it.effect("reports each malformed choice once with the decision check's explanation", () =>
     Effect.map(

@@ -60,7 +60,7 @@ const instead = (input: { readonly file: string; readonly base: string }): strin
     `        - "${idOf(file)}"\n` +
     `        - "${idOf(file)}#<the part, in your words>"\n` +
     "    then run `bun run beep decisions supersede <new file>`, which marks this one. In a frozen decision a link's target\n" +
-    "    may be repaired, a new key outside the who-chose fields may be added and governs: may follow the code; nothing else changes."
+    "    may be repaired, a new key declared by the Decision schema outside the five who-chose fields and confirms: may be added and governs: may follow the code; nothing else changes."
   )
 }
 
@@ -84,6 +84,10 @@ export const freezeSentence: (finding: FreezeFinding) => Line = FreezeFinding.ma
         ? `${file}:${line} changes a decision main holds as answered: a blank line here was added or taken away.`
         : `${file}:${line} changes a decision main holds as answered: '${quoted(text)}'.`
     }),
+  ConfirmationAdded: ({ file, line }) =>
+    err(
+      `docs:check FAIL  ${file}:${line}: write confirms: in a new answered decision, for example confirms: ["decisions/2026-12-01-a-choice"]. Restore this frozen file.`
+    ),
   ChoiceAdded: ({ file, line, key }) =>
     err(
       `docs:check FAIL  ${file}:${line}: remove ${key}:; no old decision is given the who-chose fields; it reads unknown (2026-12-03-no-old-decision-is-given-the-who-chose-fields.md).`
@@ -239,9 +243,20 @@ export const decisionAgainstMain = (input: {
 }): ReadonlyArray<FreezeFinding> => {
   const { file, base } = input
   const before = mappingOf(input.before)
-  if (O.isNone(before) || !isHeld(before.value.fields)) return A.empty()
+  if (O.isNone(before)) return A.empty()
   const after = mappingOf(input.after)
-  if (O.isNone(after)) return [FreezeFinding.cases.FrontmatterLost.make({ file, base })]
+  if (O.isNone(after))
+    return isHeld(before.value.fields) ? [FreezeFinding.cases.FrontmatterLost.make({ file, base })] : []
+  const confirmation =
+    !R.has(before.value.fields, "confirms") && R.has(after.value.fields, "confirms")
+      ? [
+          FreezeFinding.cases.ConfirmationAdded.make({
+            file,
+            line: O.getOrElse(R.get(after.value.keys, "confirms"), () => 2)
+          })
+        ]
+      : []
+  if (!isHeld(before.value.fields)) return confirmation
   const keys = A.sort(R.keys(before.value.fields), Order.String)
   const values = A.flatMap(keys, (key) =>
     stands({ key, before: before.value, after: after.value })
@@ -289,7 +304,7 @@ export const decisionAgainstMain = (input: {
       ? [FreezeFinding.cases.ChoiceAdded.make({ file, line: O.getOrElse(R.get(after.value.keys, key), () => 1), key })]
       : []
   )
-  return A.flatten([values, added, body])
+  return A.flatten([values, added, confirmation, body])
 }
 
 /** The regular decisions on disk, the ones new to main and the findings for frozen decisions. */
@@ -301,14 +316,16 @@ export interface DecisionComparison {
 }
 
 /** Compare both laws' decisions against the same tree and resolve each missing answer to at most one new path. */
-export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function* (): Effect.fn.Return<
-  DecisionComparison,
-  RepoError,
-  Repo | FileSystem.FileSystem
-> {
+export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function* (options?: {
+  readonly members?: ReadonlyArray<string>
+  readonly freezeOnly?: boolean
+}): Effect.fn.Return<DecisionComparison, RepoError, Repo | FileSystem.FileSystem> {
   const repo = yield* Repo
   const found = yield* againstMain()
-  const files = A.filter((yield* inventory()).files, isDecisionFile)
+  const files =
+    options?.freezeOnly === true && !MainBase.guards.Found(found)
+      ? []
+      : A.filter((yield* inventory({ members: options?.members })).files, isDecisionFile)
   const uncompared = (main: MainBase.Uncompared | MainBase.NotCompared): DecisionComparison => ({
     main,
     files,
@@ -343,12 +360,12 @@ export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function
     const shown = yield* repo.run("git", ["show", `${base}:${file}`])
     if (shown.code !== 0) return uncompared(MainBase.cases.Uncompared.make({ problem: shown.stderr }))
     const before = shown.stdout
-    if (!O.exists(mappingOf(before), (main) => isHeld(main.fields))) continue
-    compared++
+    const heldAnswer = O.exists(mappingOf(before), (main) => isHeld(main.fields))
+    if (heldAnswer) compared++
     if (exists) {
       const after = yield* repo.text(path)
       findings = A.appendAll(findings, decisionAgainstMain({ file, base, before, after }))
-    } else {
+    } else if (heldAnswer) {
       missing = R.set(missing, file, before)
     }
   }
@@ -384,5 +401,5 @@ export const freeze = Effect.fn("Decisions.freeze")(function* (): Effect.fn.Retu
   RepoError,
   Repo | FileSystem.FileSystem
 > {
-  return (yield* compareDecisions()).frozen
+  return (yield* compareDecisions({ freezeOnly: true })).frozen
 })

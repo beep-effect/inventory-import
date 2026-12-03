@@ -417,6 +417,8 @@ export const ledgerWrittenSentence: (found: LedgerWritten) => Line = LedgerWritt
  * main takes main's new places in, and drops a file that moved. Once main holds any part, an empty one too, it is
  * written and only falls: a law with no place today keeps its root part as `{}`, so main holds it at nothing and a
  * later change cannot write a place into it.
+ *
+ * @category rules
  */
 export const firstLedger = Effect.fn("Comments.firstLedger")(function* (
   spec: ListedSpec
