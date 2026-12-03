@@ -10,7 +10,7 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
-import type { Book } from "@beep/locale/Catalog"
+import type { Book, Catalog } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
@@ -165,7 +165,7 @@ export const changeHowWords = {
   appliedByRule: "applied by a rule",
   acceptedProposal: "accepted a proposal",
   typed: "typed or chose a value"
-} as const satisfies Record<ChangeHow, ChangeHowWords>
+} as const satisfies Catalog<typeof ChangeHow>
 
 /** The wording shared by the activity view and the stored change. */
 const howBook = { cases: ChangeHow, en: changeHowWords, es: {}, "es-MX": {} } satisfies Book<typeof ChangeHow>

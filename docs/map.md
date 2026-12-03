@@ -6,7 +6,7 @@ description: "Generated from the structure: every module kind with what it holds
 
 # The map
 
-Written by `bun run beep docs map --write` from the module kinds' registry (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`), each kind's guide beside it (`KindGuides.data.ts`), the laws of `bun run beep laws` with the reach each carries, the standards' frontmatter and numbered rules (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit this page by hand: change the registry, a guide or a document, then run the command. `bun run docs:check` refuses a page that is behind them, a file to copy that is not there or is of another kind, a law that `bun run beep laws` does not have, and a law or a standard that names no reach. [The reference point](reference.md) says which commit to read it at.
+Written by `bun run beep docs map --write` from the module kinds' registry (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`), each kind's guide beside it (`KindGuides.data.ts`), the laws of `bun run beep laws` with the reach each carries, the standards' frontmatter and numbered rules (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit this page by hand: change the registry, a guide or a document, then run the command. `bun run beep docs check` refuses a page that is behind them, a file to copy that is not there or is of another kind, a law that `bun run beep laws` does not have, and a law or a standard that names no reach. [The reference point](reference.md) says which commit to read it at.
 
 ## Module kinds
 
@@ -104,6 +104,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `deprecated-apis` | No deprecated API is used, in any code file git would commit outside .agents | offered to beep-effect |
 | `diagnostics` | No @effect-diagnostics directive turns a rule off, in any code file git would commit | offered to beep-effect |
 | `die` | No Effect.die of a string or a template: a defect is Invariant or a named tagged error | offered to beep-effect |
+| `direction-classes` | Screen layout uses logical directions | own |
 | `dual` | Every helper takes the value it acts on first and is dual, and so is every named generator of two values or more, but where an exception is named | offered to beep-effect |
 | `empty-checks` | Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or "" | offered to beep-effect |
 | `encoded` | Each schema's written-out Encoded is compared with its own by a generated type test | offered to beep-effect |
@@ -119,6 +120,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report | offered to beep-effect |
 | `keys` | No key-shaped string is in any file git would commit | offered to the kit |
 | `literal-aliases` | Every named set of words is a LiteralKit, never a type alias that is a union of string literals, but in the files listed | offered to beep-effect |
+| `locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases | own |
 | `loggers` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span | offered to beep-effect |
 | `lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none | own |
 | `metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset | offered to beep-effect |
@@ -132,6 +134,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `or-die` | No Effect.orDie or Effect.orDieWith in source: a failure a person can meet is typed, a defect is named at its place | offered to beep-effect |
 | `pattern-keys` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception | offered to beep-effect |
 | `places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not | own |
+| `plural-helpers` | Plural words come from the catalog | own |
 | `private-paths` | No home path or private folder is named in any file of the scratchpad | offered to the kit |
 | `promises` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain | offered to beep-effect |
 | `props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file | own |
@@ -141,10 +144,11 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `registry-order` | The root's package.json scripts and turbo.json's tasks are in name order | own |
 | `reporting` | Every error class with a 4xx httpApiStatus declares [ErrorReporter.severity]: Warn for 409 and 429, Info else | offered to beep-effect |
 | `runs` | No Effect.runFork, runPromise or runSync on the default runtime in browser code: the page's runtime runs it | own |
+| `schema-messages` | Schema annotations describe values and a catalog words their issues | own |
 | `schema-types` | Every exported schema exports its types under its own name, and no code writes typeof X.Type | offered to beep-effect |
 | `scopes` | No scope opened by hand without the guard that closes it on every exit | offered to beep-effect |
 | `screens` | Every package with screens is in both lists the stylesheet is built from | own |
-| `scripts` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow | offered to the kit |
+| `scripts` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps only the names of its closed list | offered to the kit |
 | `scripts-hook` | The edit hook on Write: reads Claude Code's payload on standard input and refuses a new script file with exit 2 | offered to the kit |
 | `service-shape` | Every service's shape is a named XShape interface and its layers name each member | offered to beep-effect |
 | `shapes` | Each file that breaks a dual or shape-rules law more often than its exceptions allow | own |
@@ -167,7 +171,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 
 ## Standards
 
-The rules in `docs/standards/`, one file a subject, each with what it covers. A numbered rule (`## XX-N.`) ends with one line: `Check:` and the command that holds it, or `Judged:` and who judges it; `bun run docs:check` refuses a rule with neither (explorations/ideal-architecture/decisions/2026-12-03-every-numbered-rule-ends-with-its-check-or-who-judges-it.md). A standard with none numbered yet waits for its ids. Its reach is the `reach:` of its frontmatter, in the words of the laws above.
+The rules in `docs/standards/`, one file a subject, each with what it covers. A numbered rule (`## XX-N.`) ends with one line: `Check:` and the command that holds it, or `Judged:` and who judges it; `bun run beep docs check` refuses a rule with neither (explorations/ideal-architecture/decisions/2026-12-03-every-numbered-rule-ends-with-its-check-or-who-judges-it.md). A standard with none numbered yet waits for its ids. Its reach is the `reach:` of its frontmatter, in the words of the laws above.
 
 | Standard | What it covers | Numbered rules | Reach |
 | --- | --- | --- | --- |
@@ -185,6 +189,7 @@ The rules in `docs/standards/`, one file a subject, each with what it covers. A 
 | [Forms](standards/forms.md) | Declare a form from its schemas, say problems where they belong, and keep the right values when an item save is refused. | 8: 0 checked by a command, 8 judged | own |
 | [Handing work to me](standards/handing-over.md) | Put working pieces where I can try them and read the code, say exactly what was looked at, and keep open questions, defaults and findings in front of me. | none numbered yet | kit |
 | [Say only what was checked](standards/honest-reporting.md) | Claims name their check, decisions name who made them, and trust fields are honest. | none numbered yet | kit |
+| [Identity](standards/identity.md) | Every package names its declarations through one composer with three verbs, id, annotate and named, each name a PascalCase literal under the package's npm name; what the types refuse, the eight rules the identity law will hold from step 2 of goals/identity, and what the composer does not name. | none numbered yet | offered to beep-effect |
 | [Emptiness tests, module headers and list methods](standards/idioms.md) | Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, every module opens with a JSDoc header, never a // comment, and every list method the type-check misses is an effect/Array call; each held by a law that refuses every place outside a named exception. | 3: 3 checked by a command, 0 judged | offered to beep-effect |
 | [Imports](standards/imports.md) | How every file's imports are ordered, which path reaches which file, and how React and the app's alias are written; Benjamin's rules of 2026-11-29, each with the check that holds it. | 9: 9 checked by a command, 0 judged | offered to beep-effect |
 | [Public surface and internals](standards/internals.md) | What a package offers and what it keeps under internal/, as Benjamin answered it on 2026-12-03; each rule beside Effect's form, with the command that checks it and whether that command refuses yet. | 14: 14 checked by a command, 0 judged | offered to beep-effect |

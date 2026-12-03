@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -13,7 +14,7 @@ import * as English from "@beep/locale/English"
 
 import { Field, fieldLabels } from "../values/Field.value.ts"
 import { ComparedValue } from "./values/ComparedValue.value.ts"
-import { RowReason } from "./values/RowReason.value.ts"
+import { MeasurementKey, RowLocation, RowReason } from "./values/RowReason.value.ts"
 
 /** Each reason in English, with the values its case supplies. */
 export const english = {
@@ -25,7 +26,7 @@ export const english = {
   Spaces: "{$field} {$cell} has spaces around it.",
   InvalidSku: "SKU {$cell} is not three capital letters, a hyphen and four digits, like BLT-0042.",
   LongName: "Name is {$length} characters long. A name has at most {$maximum}.",
-  InvalidCategory: "Category {$cell} is not one of the {$count} categories.",
+  InvalidCategory: "Category {$cell} is not one of the {$count :integer useGrouping=never} categories.",
   InvalidUnit: "Unit of measure {$cell} is not one of {$units}.",
   NegativeCost: "Unit cost {$cell} is below zero. A cost is 0 or more.",
   CostPrecision: "Unit cost {$cell} has more than 4 decimals.",
@@ -43,14 +44,14 @@ export const english = {
   NonpositiveMeasurement: "Dimensions has a measurement that is not above zero.",
   InvalidDimensionUnit: "Dimensions has the unit {$cell}, not cm or in.",
   UnreadableVendors: "Vendors cannot be read: the cell is cut off or is not a list of vendors.",
-  TooManyVendors: "Vendors lists {$count} vendors. An item has at most 3.",
+  TooManyVendors: "Vendors lists {$count :integer useGrouping=never} vendors. An item has at most 3.",
   VendorNameMissing: "Vendor {$position} has no name.",
   VendorCostMissing: "Vendor {$position} ({$name}) has no unit cost.",
   VendorCostInvalid: "Vendor {$position} ({$name}) has the unit cost {$written}, not 0 or more with up to 4 decimals.",
   VendorLeadInvalid: "Vendor {$position} ({$name}) has the lead time {$days}, not a whole number of days.",
   VendorLeadTooLong:
     "Vendors: Vendor {$position} ({$name}) has the lead time {$days} days. A lead time is at most {$maximum} days.",
-  PreferredVendors: "{$count} vendors are marked preferred ({$names}). An item has at most one.",
+  PreferredVendors: "{$names} An item has at most one.",
   SkuInUse: "SKU {$sku} is already there: an item your organization has uses it.",
   CopyOfRows: "This row is a copy of row {$rivals}.",
   ClashingRows: "SKU {$sku} is also on row {$rivals} with different values. Keep one row, or leave one out.",
@@ -93,7 +94,11 @@ const comparisonBook = {
 const Detail = S.TaggedUnion({
   Clipped: { excerpt: S.String, length: S.Natural },
   MoreRows: { first: S.String, remaining: S.Natural },
+  UnlabeledRow: { rowNumber: S.Natural },
+  LabeledRow: { rowNumber: S.Natural, label: S.String },
+  Measurement: { key: MeasurementKey },
   AnotherMissing: { first: S.String, next: S.String },
+  VendorNames: { count: S.Natural, names: S.String },
   Difference: { field: Field, stored: S.String, file: S.String }
 }).annotate({ description: "One part of a row reason" })
 
@@ -102,7 +107,12 @@ const details = {
   en: {
     Clipped: "{$excerpt} ({$length} characters)",
     MoreRows: "{$first} and {$remaining} more",
+    UnlabeledRow: "{$rowNumber :integer useGrouping=never}",
+    LabeledRow: "{$rowNumber :integer useGrouping=never} · {$label}",
+    Measurement:
+      ".input {$key :string}\n.match $key\nlength {{length}}\nwidth {{width}}\nheight {{height}}\n* {{measurement}}",
     AnotherMissing: "{$first} and no {$next}",
+    VendorNames: "{$count :integer useGrouping=never} vendors are marked preferred ({$names}).",
     Difference: "{$field} is {$stored} in Items, {$file} in this file"
   } satisfies Catalog<typeof Detail>,
   es: {},
@@ -124,6 +134,14 @@ export const excerpt = (input: ParameterGiven<string> & { readonly quotes: reado
 }
 
 const unquoted = (given: ParameterGiven<string>): string => excerpt({ ...given, quotes: ["", ""] })
+const location = (given: ParameterGiven<RowLocation>): string => {
+  const { rowNumber, label } = given.value
+  const value = O.match(label, {
+    onNone: () => given.say(Detail.cases.UnlabeledRow.make({ rowNumber }), details),
+    onSome: (label) => given.say(Detail.cases.LabeledRow.make({ rowNumber, label }), details)
+  })
+  return unquoted({ ...given, value })
+}
 const compared = (given: ParameterContext & { readonly value: ComparedValue }): string =>
   ComparedValue.guards.Empty(given.value)
     ? given.say(given.value, comparisonBook)
@@ -142,23 +160,29 @@ export const rowReasons = {
     name: unquoted,
     written: unquoted,
     sku: unquoted,
-    kept: unquoted,
+    kept: location,
     length: ({ value }) => String(value),
     maximum: ({ value }) => String(value),
     days: ({ value }) => String(value),
     units: ({ value }) => A.join(value, ", "),
-    missing: ({ value, say }) =>
-      A.reduce(value, "", (first, next) =>
-        Str.isEmpty(first) ? next : say(Detail.cases.AnotherMissing.make({ first, next }), details)
-      ),
+    missing: ({ value, say }) => {
+      const [first, ...rest] = A.map(value, (key) => say(Detail.cases.Measurement.make({ key }), details))
+      return A.reduce(rest, first, (first, next) => say(Detail.cases.AnotherMissing.make({ first, next }), details))
+    },
     names: (given) =>
-      A.join(
-        A.map(given.value, (value) => unquoted({ ...given, value })),
-        ", "
+      given.say(
+        Detail.cases.VendorNames.make({
+          count: given.value.length,
+          names: A.join(
+            A.map(given.value, (value) => unquoted({ ...given, value })),
+            ", "
+          )
+        }),
+        details
       ),
     rivals: (given) => {
       const first = A.join(
-        A.map(given.value.places, (value) => unquoted({ ...given, value })),
+        A.map(given.value.places, (value) => location({ ...given, value })),
         ", "
       )
       return given.value.remaining > 0

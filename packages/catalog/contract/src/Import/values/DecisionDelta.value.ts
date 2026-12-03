@@ -5,9 +5,11 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
+
+import { Issue, maxRequestIssues } from "@beep/locale/Issue"
 
 import { RowKey } from "./RowKey.value.ts"
 import { SavedDecisions } from "./SavedDecisions.value.ts"
@@ -17,8 +19,23 @@ import { SavedDecisions } from "./SavedDecisions.value.ts"
  * of rows, so a row that is in both names two things at once.
  */
 export const clearsNoRowItSets = S.makeFilter(
-  (delta: { readonly set: SavedDecisions; readonly clear: ReadonlyArray<string> }) =>
-    A.every(delta.clear, (row) => !R.has(delta.set, row)),
+  (delta: { readonly set: SavedDecisions; readonly clear: ReadonlyArray<string> }, _ast, options) => {
+    const conflicts: Array<S.FilterIssue> = []
+    // One beyond the wire limit lets the response say there are more conflicts without building them all.
+    const limit = options.errors === "all" ? maxRequestIssues + 1 : 1
+    for (const row of delta.clear) {
+      if (!R.has(delta.set, row)) continue
+      conflicts.push({
+        path: ["clear", row],
+        issue: new SchemaIssue.InvalidValue({
+          expected: "no row both in `set` and in `clear`",
+          requestIssue: Issue.cases.Check.make({ id: "inventory/import/setAndClear", payload: { row } })
+        })
+      })
+      if (conflicts.length === limit) break
+    }
+    return conflicts
+  },
   {
     identifier: "ClearsNoRowItSets",
     title: "Disjoint set and clear rows",

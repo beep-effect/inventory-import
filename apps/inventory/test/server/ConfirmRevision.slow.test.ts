@@ -128,7 +128,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       expect(S.is(DraftMoved)(refused) ? refused.revision : refused).toBe(theirs.revision)
       // Nothing was written: no item, the import open where Dana left it, her decision there and his not.
       expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
-      const still = yield* client.imports.get({ params }).pipe(marcus)
+      const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", theirs.revision, ["row-55"]])
       const trail = yield* client.activity.recent().pipe(marcus)
       expect(A.filter(trail, (line) => line.action === "Imported items")).toEqual([])
@@ -220,13 +220,13 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
         })
       const stale = yield* store.commit(write(staged.revision))
       expect(stale).toEqual({ kind: "moved", revision: moved.revision })
-      const still = yield* client.imports.get({ params }).pipe(marcus)
+      const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", moved.revision, ["row-2"]])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(before)
       // On the revision the draft is at, the same write goes in, the unsent rows with it.
       const written = yield* store.commit(write(moved.revision))
       expect(written.kind).toBe("confirmed")
-      const after = yield* client.imports.get({ params }).pipe(marcus)
+      const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect([after.status, after.revision, R.keys(after.decisions)]).toEqual([
         "imported",
         moved.revision + 1,
@@ -430,7 +430,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       const waited = yield* reopened("items_clean.csv")
       yield* behind(waited.id)
       const pressedWhileBehind = yield* Effect.forkChild(confirmOf(waited))
-      const meanwhile = yield* client.imports.get({ params: { id: waited.id } }).pipe(marcus)
+      const meanwhile = yield* client.imports.get({ query: { row: [] }, params: { id: waited.id } }).pipe(marcus)
       expect([meanwhile.status, yield* confirms(waited.id)]).toEqual(["open", 1])
       yield* caughtUp(waited.id)
       const confirmed = yield* answered(pressedWhileBehind)
@@ -442,7 +442,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       const pressedWhileStuck = yield* confirmOf(stuck).pipe(Effect.flip, Effect.forkChild)
       const refused = yield* answered(pressedWhileStuck)
       expect(S.is(DraftBusy)(refused)).toBe(true)
-      const still = yield* client.imports.get({ params: { id: stuck.id } }).pipe(marcus)
+      const still = yield* client.imports.get({ query: { row: [] }, params: { id: stuck.id } }).pipe(marcus)
       expect([still.status, yield* confirms(stuck.id)]).toEqual(["open", 1])
     })
   )

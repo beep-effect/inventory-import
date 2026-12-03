@@ -23,7 +23,7 @@ import { importDecisionsCaption } from "@inventory/catalog-web/Activity/ImportDe
 import { importDecisionColumns } from "@inventory/catalog-web/Activity/ImportDecisionsTable.data"
 import { PastImports } from "@inventory/catalog-web/Activity/PastImports.component"
 import { pastImportColumns, pastImportsCaption } from "@inventory/catalog-web/Activity/PastImports.data"
-import { pastImports } from "@inventory/catalog-web/Imports"
+import { pastImports } from "@inventory/catalog-web/Import/Imports.atoms"
 import { ofMember } from "@inventory/client/Member.atoms"
 import { failureOf, sayError } from "@inventory/client/SayError.rules"
 import { PageHeader, PageHeaderContent, PageHeaderTitle } from "@inventory/ui/PageHeader.component"

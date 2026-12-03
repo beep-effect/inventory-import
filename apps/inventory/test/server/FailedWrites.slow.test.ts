@@ -292,7 +292,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       // The batch ran up to the failing statement and was rolled back: no item, no line for an import, the import
       // open at the revision it had.
       const itemsAfter = yield* client.items.list().pipe(marcus)
-      const still = yield* client.imports.get({ params }).pipe(marcus)
+      const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect([
         itemsAfter.length,
         itemsBefore.length,
@@ -319,6 +319,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
+      | DraftBusy
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -347,7 +348,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       expect(
         A.filter(trail, (line) => line.action === "Imported items" && Str.includes("landed.csv")(line.detail)).length
       ).toBe(1)
-      const still = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
+      const still = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       expect(still.status).toBe("imported")
     })
   )
@@ -393,7 +394,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       ])
       expect(A.filter(trail, (line) => line.action === "Took back an import").length).toBe(0)
       const itemsAfter = yield* client.items.list().pipe(marcus)
-      const still = yield* client.imports.get({ params }).pipe(marcus)
+      const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "imported"])
     })
   )

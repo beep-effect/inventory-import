@@ -88,7 +88,7 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       const unrecorded = yield* statusOf({ importId: begun.id, memberId: "mem_marcus" })
       assertNone(unrecorded)
 
-      const staged = yield* client.imports.get({ params: { id: begun.id } }).pipe(marcus)
+      const staged = yield* client.imports.get({ query: { row: [] }, params: { id: begun.id } }).pipe(marcus)
       const confirmed = yield* client.imports
         .commit({
           params: { id: staged.id },
@@ -115,7 +115,9 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       const reopened = yield* client.imports.reopen({ params: { id: staged.id } }).pipe(marcus)
       expect(reopened.status).toBe("open")
       yield* client.imports.remove({ params: { id: staged.id }, payload: removeOf(reopened) }).pipe(marcus)
-      const gone = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus, Effect.flip)
+      const gone = yield* client.imports
+        .get({ query: { row: [] }, params: { id: staged.id } })
+        .pipe(marcus, Effect.flip)
       expect(S.is(ImportNotFound)(gone)).toBe(true)
       const after = yield* statusOf({ importId: staged.id, memberId: "mem_marcus" })
       assertNone(after)

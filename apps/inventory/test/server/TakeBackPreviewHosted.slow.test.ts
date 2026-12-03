@@ -107,7 +107,7 @@ layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it)
       yield* Effect.fromOption(committed.result)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
 
-      const today = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
+      const today = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       const preview = yield* previewOf({ importId: staged.id, memberId: "mem_marcus" })
       expect([preview.removable, preview.restorable, preview.changedCount, preview.keptCount]).toEqual([155, 0, 0, 0])
       expect({

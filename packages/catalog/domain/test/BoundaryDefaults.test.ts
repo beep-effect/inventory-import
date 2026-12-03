@@ -216,7 +216,7 @@ it.effect(
     const arrays = { alternatives: [], labels: [], targets: [] }
     expect(Proposal.make(proposal)).toEqual({ ...proposal, ...arrays })
     expect(Problem.make(problem)).toEqual({ ...problem, ...options })
-    const proposalWire = { ...proposal, ...arrays }
+    const proposalWire = { ...Struct.omit(proposal, ["suggestionId"]), ...arrays }
     const problemWire = { ...problem, ...options }
     const proposals = new TestSchema.Asserts(Proposal).decoding()
     const problems = new TestSchema.Asserts(Problem).decoding()

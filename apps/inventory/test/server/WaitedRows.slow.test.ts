@@ -158,14 +158,16 @@ const seeded = Effect.gen(function* () {
     marcusSaves: Effect.fnUntraced(function* (
       save: Omit<SaveInput, "on">
     ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
-      const now = yield* client.imports.get({ params }).pipe(marcus)
+      const now = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       return yield* client.imports.decide({ params, payload: request({ ...save, on: now.revision }) }).pipe(marcus)
     }),
     danaSaves: (save: SaveInput) => client.imports.decide({ params, payload: request(save) }).pipe(dana),
     matched: (field: Field, heading: (typeof headings)[number]) =>
       client.imports.match({ params, payload: { field, column: O.some(column(heading)) } }).pipe(marcus),
     stored: (rows: ReadonlyArray<string>) =>
-      Effect.map(client.imports.get({ params }).pipe(dana), (now) => A.map(rows, (row) => R.get(now.decisions, row)))
+      Effect.map(client.imports.get({ query: { row: [] }, params }).pipe(dana), (now) =>
+        A.map(rows, (row) => R.get(now.decisions, row))
+      )
   }
 })
 
@@ -415,13 +417,15 @@ const seededSacks = Effect.gen(function* () {
         payload: ConfirmRequest.make({ ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] })
       })
       .pipe(marcus)
-    const done = yield* client.imports.get({ params: at }).pipe(marcus)
+    const done = yield* client.imports.get({ query: { row: [] }, params: at }).pipe(marcus)
     return {
       takeBack: client.imports.takeBack({ params: at, payload: takeBackOf(done) }).pipe(marcus)
     }
   })
   const stored = (rows: ReadonlyArray<string>) =>
-    Effect.map(client.imports.get({ params }).pipe(dana), (now) => A.map(rows, (row) => R.get(now.decisions, row)))
+    Effect.map(client.imports.get({ query: { row: [] }, params }).pipe(dana), (now) =>
+      A.map(rows, (row) => R.get(now.decisions, row))
+    )
   return {
     client,
     view,
@@ -432,7 +436,7 @@ const seededSacks = Effect.gen(function* () {
     marcusSaves: Effect.fnUntraced(function* (
       save: Omit<SaveInput, "on">
     ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
-      const now = yield* client.imports.get({ params }).pipe(marcus)
+      const now = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       return yield* client.imports.decide({ params, payload: request({ ...save, on: now.revision }) }).pipe(marcus)
     }),
     matched: () =>
@@ -677,7 +681,7 @@ layer(TypedApp)("a row that waited across a match whose take-backs a confirm let
       TestApiNeeds<"imports">
     > {
       const { client, params, waited, stored, danaSaves } = yield* takenAndStanding
-      const before = yield* client.imports.get({ params }).pipe(marcus)
+      const before = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       yield* client.imports
         .commit({
           params,
@@ -929,7 +933,7 @@ const sacksStocked = Effect.gen(function* () {
     Effect.fnUntraced(function* (
       save: Omit<SaveInput, "on">
     ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
-      const now = yield* client.imports.get({ params }).pipe(who.act)
+      const now = yield* client.imports.get({ query: { row: [] }, params }).pipe(who.act)
       return yield* sends(who)({ ...save, on: now.revision })
     })
   const credit = Effect.gen(function* () {

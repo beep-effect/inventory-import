@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
+import { ComparedValue } from "@inventory/catalog-contract/Import/values/ComparedValue.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { Problem, StoredDifference } from "@inventory/catalog-domain/Review/Review.rules"
 import { toRegionProblem } from "@inventory/catalog-web/ImportReview"
@@ -19,7 +20,16 @@ const changed = Problem.make({
   kind: "changed",
   tone: "decision",
   field: O.some("sku"),
-  reason: RowReason.cases.StoredDiffers.make({ sku: "SHH-9574", differences: [] }),
+  reason: RowReason.cases.StoredDiffers.make({
+    sku: "SHH-9574",
+    differences: [
+      {
+        field: "name",
+        stored: ComparedValue.cases.Text.make({ text: "Oak Foam Insert, edited" }),
+        file: ComparedValue.cases.Text.make({ text: "Oak Foam Insert XL" })
+      }
+    ]
+  }),
   ask: O.none(),
   choices: ["keep", "replace"]
 })

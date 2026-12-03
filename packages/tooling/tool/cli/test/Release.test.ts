@@ -895,7 +895,7 @@ describe("release verify, the production deploy's guard", () => {
               "err: release FAIL  v0.8.0 is not on release/0.8 as the remote holds it: a release tag deploys only from its own release branch, never from main"
             ],
             [
-              "err: release FAIL  v0.7.8 is a lightweight tag: `bun run release` makes an annotated one, and only that deploys"
+              "err: release FAIL  v0.7.8 is a lightweight tag: `bun run beep release cut` makes an annotated one, and only that deploys"
             ]
           ])
           expect(
@@ -952,13 +952,13 @@ describe("release verify, the production deploy's guard", () => {
           yield* published
           const version = yield* verified("v0.7.1")
           expect(version).toEqual([
-            "err: release FAIL  v0.7.1 is not on a release commit as `bun run release` makes one: apps/inventory/package.json there says 0.7.0, not 0.7.1"
+            "err: release FAIL  v0.7.1 is not on a release commit as `bun run beep release cut` makes one: apps/inventory/package.json there says 0.7.0, not 0.7.1"
           ])
           // The version moved in a commit that also carries a change of its own.
           yield* byHand("0.7.2", ["extra.txt"])
           const more = yield* verified("v0.7.2")
           expect(more).toEqual([
-            "err: release FAIL  v0.7.2 is not on a release commit as `bun run release` makes one: its commit changes more than the version and the notes: extra.txt"
+            "err: release FAIL  v0.7.2 is not on a release commit as `bun run beep release cut` makes one: its commit changes more than the version and the notes: extra.txt"
           ])
         })
       )
@@ -1168,9 +1168,9 @@ describe("release verify, the production deploy's guard", () => {
         })
       )
       expect([merge, noneBefore, notHeld, forged]).toEqual([
-        "err: release FAIL  v0.7.1 is not on a release commit as `bun run release` makes one: its commit is a merge or has no parent, and a release commit has exactly one",
-        "err: release FAIL  v0.9.1 is not on a release commit as `bun run release` makes one: there is no release of release/0.9 before it to patch",
-        "err: release FAIL  v0.7.2 is not on a release commit as `bun run release` makes one: it does not hold v0.7.1, the release before it",
+        "err: release FAIL  v0.7.1 is not on a release commit as `bun run beep release cut` makes one: its commit is a merge or has no parent, and a release commit has exactly one",
+        "err: release FAIL  v0.9.1 is not on a release commit as `bun run beep release cut` makes one: there is no release of release/0.9 before it to patch",
+        "err: release FAIL  v0.7.2 is not on a release commit as `bun run beep release cut` makes one: it does not hold v0.7.1, the release before it",
         "err: release FAIL  v0.7.1 carries what origin/main does not hold, and a release carries only what landed on main:\n  <hash> fix: names a commit main does not hold"
       ])
     })
@@ -1354,7 +1354,7 @@ describe("release verify-head, what the deploy runs after CI passed on a release
             ["err: release FAIL  whether <hash> may deploy could not be told, so it may not", "none"],
             ["err: release FAIL  whether HEAD may deploy could not be told, so it may not", "none"],
             ["err: release FAIL  <hash> carries more than one release tag, and a release commit carries one", "none"],
-            ["err: release FAIL  v0.7.1 is not on a release commit as `bun run release` makes one", "none"],
+            ["err: release FAIL  v0.7.1 is not on a release commit as `bun run beep release cut` makes one", "none"],
             ["err: release FAIL  v0.7.0 is not a release of release/0.9, the branch CI passed on", "none"]
           ])
         })

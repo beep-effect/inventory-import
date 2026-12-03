@@ -11,8 +11,7 @@ from: explorations/i18n
 Graduated from [the i18n exploration](../../explorations/i18n/README.md) on 2026-12-03. The plan is its
 [brief](../../explorations/i18n/BRIEF.md); the design is W of
 [research 09](../../explorations/i18n/research/09-synthesis.md) as corrected by
-[research 10](../../explorations/i18n/research/10-checked-claims.md). Not begun: no step starts until Benjamin says
-([decision](../../explorations/i18n/decisions/2026-12-03-the-brief-matches.md)).
+[research 10](../../explorations/i18n/research/10-checked-claims.md). Begun on 2026-12-03, when Benjamin said to carry it through.
 
 ## Objective
 
@@ -46,20 +45,21 @@ the file's locale are the later goals of the brief's Map.
 
 ## Acceptance
 
-- [ ] `@beep/locale` exists, made by the package command, with `LocaleTag`, `Entry`, `Catalog`, `Formatters`,
+- [x] `@beep/locale` exists, made by the package command, with `LocaleTag`, `Entry`, `Catalog`, `Formatters`,
       `ReaderLocale`, `FileLocale` and `Words`; a catalog missing a case, or with one extra, fails `bun run check`
       (a type test shows both).
-- [ ] The size `messageformat` adds to the browser bundle is written in PLAN.md, from `bun run beep` build report.
-- [ ] `bun run check` refuses a new `new Intl.*`, `toLocaleString` or locale literal outside `@beep/locale`, a new
+- [x] The size `messageformat` adds to the browser bundle is written in PLAN.md, from the app's build report
+      (`bun run --cwd apps/inventory build:report`).
+- [x] `bun run check` refuses a new `new Intl.*`, `toLocaleString` or locale literal outside `@beep/locale`, a new
       hand-written plural helper, a new `message` annotation and a new left-to-right-only class; each law's ledger is
       committed and a test shows the refusal.
-- [ ] A row's reason, a proposal and each failure the Review step can show cross the wire as a case with typed
+- [x] A row's reason, a proposal and each failure the Review step can show cross the wire as a case with typed
       parameters; sending the server a bad row returns a case, not a sentence (a test at the API).
 - [ ] After an import on a fresh database, the new rows of `importOutcome.reason`, `importChange.how`, `basis` and
       Activity hold a case and its parameters; a row stored before this goal still reads as written, in English
       (a test with both kinds of row).
 - [ ] Each Confirm and download records the locale and the catalog's hash.
-- [ ] A person's language is stored on the user, the organization's default on the organization, and the order
+- [x] A person's language is stored on the user, the organization's default on the organization, and the order
       person, organization, `Accept-Language` is shown by a test of the middleware; the user menu has the switch and
       `html lang` follows it.
 - [ ] `bun run beep i18n fill --locale es` writes missing and stale entries, refuses an answer that does not parse,

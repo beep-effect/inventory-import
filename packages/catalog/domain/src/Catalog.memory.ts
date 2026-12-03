@@ -38,7 +38,11 @@ import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSort
 import { isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import {
+  Suggestion,
+  suggestionFromStored,
+  suggestionToStored
+} from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
@@ -532,8 +536,12 @@ export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogM
             ...state,
             suggestions: [
               ...state.suggestions,
-              ...A.map(made, (suggestion) =>
-                MemSuggestion.make({ organizationId: org, importId: write.draft, suggestion })
+              ...A.getSomes(
+                A.map(made, (suggestion) =>
+                  O.map(suggestionFromStored(suggestionToStored(suggestion)), (stored) =>
+                    MemSuggestion.make({ organizationId: org, importId: write.draft, suggestion: stored })
+                  )
+                )
               )
             ],
             activity: A.append(state.activity, write.audit)

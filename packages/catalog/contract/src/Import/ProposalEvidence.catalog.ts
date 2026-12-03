@@ -5,7 +5,6 @@
  */
 
 import * as A from "effect/Array"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import type { Book } from "@beep/locale/Catalog"
@@ -114,8 +113,6 @@ export const proposalEvidence = {
       ),
     examples: ({ value }) => A.join(value, ", "),
     field: ({ value }) => fieldWords[value],
-    // The original evidence interpolated the optional first word. Keep that spelling for English.
-    first: ({ value }) => String(O.some(value)),
     fieldLabel: ({ value }) => fieldLabels[value],
     row: ({ value }) => String(value),
     count: ({ value }) => String(value),

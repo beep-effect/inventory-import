@@ -227,7 +227,7 @@ layer(App)("the API over HTTP", (it) => {
         method: "GET",
         actingAs: O.some("mem_dana"),
         headers: {},
-        path: "/api/v1/imports/00000000-0000-4000-8000-000000000045/rows/row-18/proposals",
+        path: "/api/v1/imports/00000000-0000-4000-8000-000000000045?row=row-18",
         body: O.none()
       })
       expect(response.status).toBe(404)
@@ -310,6 +310,68 @@ layer(App)("the API over HTTP", (it) => {
   )
 
   it.effect(
+    "names a row submitted in both decision lists",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const response = yield* send({
+        method: "PUT",
+        actingAs: O.none(),
+        headers: {},
+        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/decisions",
+        body: O.some({ set: { "row-7": {} }, clear: ["row-7"], madeOn: {} })
+      })
+      expect(response.status).toBe(400)
+      expect(response.json).toMatchObject({
+        errors: [
+          {
+            path: ["payload", "clear", "row-7"],
+            issue: Issue.cases.Check.make({ id: "inventory/import/setAndClear", payload: { row: "row-7" } })
+          }
+        ],
+        more: false
+      })
+    })
+  )
+
+  it.effect(
+    "bounds validation by issue count and UTF-8 response size",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
+      const response = yield* send({
+        method: "PUT",
+        actingAs: O.none(),
+        headers: {},
+        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/decisions",
+        body: O.some({ set: {}, clear: A.makeBy(200, (index) => index), madeOn: {} })
+      })
+      expect(response.status).toBe(400)
+      const problem = yield* S.decodeUnknownEffect(RequestRejected)(response.json)
+      expect(problem.errors.length).toBe(32)
+      expect(response.json).toHaveProperty("more", true)
+      expect(new TextEncoder().encode(response.text).byteLength).toBeLessThanOrEqual(8192)
+    })
+  )
+
+  it.effect(
+    "returns a bounded prefix when many rows are in both decision lists",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
+      const clear = A.makeBy(200, (index) => `row-${index + 1}`)
+      const set = R.fromEntries(A.map(clear, (row) => [row, {}] as const))
+      const response = yield* send({
+        method: "PUT",
+        actingAs: O.none(),
+        headers: {},
+        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/decisions",
+        body: O.some({ set, clear, madeOn: {} })
+      })
+      expect(response.status).toBe(400)
+      const problem = yield* S.decodeUnknownEffect(RequestRejected)(response.json)
+      expect(problem.more).toBe(true)
+      expect(A.map(problem.errors, (issue) => issue.path)).toEqual(
+        A.makeBy(32, (index) => ["payload", "clear", `row-${index + 1}`])
+      )
+    })
+  )
+
+  it.effect(
     "serves the OpenAPI document with the descriptions written on the schemas, and no reference page",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const document = yield* send({
@@ -320,7 +382,7 @@ layer(App)("the API over HTTP", (it) => {
         path: "/api/v1/openapi.json"
       })
       expect(document.status).toBe(200)
-      expect(document.json).toMatchObject({ info: { title: "Items API", version: "1.0.0" } })
+      expect(document.json).toMatchObject({ info: { title: "Items API", version: "1.1.0" } })
       // A schema description, a field description and a key description each reach the document.
       expect(document.text).toContain("An item as stored for one organization")
       expect(document.text).toContain("Data rows the pieces will carry in all")

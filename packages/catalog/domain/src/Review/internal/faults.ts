@@ -221,12 +221,11 @@ export const fault: {
       })
     }
     const preferred = preferredOf(read.value)
-    return preferred.length > 1
+    return A.isReadonlyArrayNonEmpty(preferred) && preferred.length > 1
       ? O.some({
           kind: "vendors",
           reason: RowReason.cases.PreferredVendors.make({
-            names: A.map(preferred, (vendor) => vendor.vendorName),
-            count: preferred.length
+            names: A.map(preferred, (vendor) => vendor.vendorName)
           }),
           ask: O.some("Choose the preferred vendor"),
           choices: []

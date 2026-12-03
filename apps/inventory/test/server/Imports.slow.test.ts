@@ -276,7 +276,7 @@ layer(TypedApp)("an import of items", (it) => {
         2,
         ["fragile"]
       ])
-      const before = yield* client.imports.get({ params: { id: first.id } }).pipe(marcus)
+      const before = yield* client.imports.get({ query: { row: [] }, params: { id: first.id } }).pipe(marcus)
       expect([before.takeBack.removable, before.takeBack.changedCount]).toEqual([24, 1])
       const taken = yield* client.imports
         .takeBack({ params: { id: first.id }, payload: takeBackOf(before) })
@@ -341,7 +341,9 @@ layer(TypedApp)("a removal sent to the catalog's model (host-18)", (it) => {
         ["ImportStaged", O.some("mem_marcus")],
         ["ImportRemoved", O.some("mem_marcus")]
       ])
-      const gone = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus, Effect.flip)
+      const gone = yield* client.imports
+        .get({ query: { row: [] }, params: { id: staged.id } })
+        .pipe(marcus, Effect.flip)
       expect(S.is(ImportNotFound)(gone)).toBe(true)
     })
   )

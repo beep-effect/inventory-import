@@ -13,6 +13,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
@@ -20,7 +21,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { candidates } from "./Decisions.check.ts"
+import { inventory } from "./Decisions.check.ts"
 import { field, isDecisionFile } from "./Decisions.rules.ts"
 import { SupersedeFinding } from "./Decisions.schema.ts"
 import { decisionFileOf, markedText, wantedMarks } from "./Supersession.rules.ts"
@@ -55,9 +56,9 @@ export const supersedeSentence: (finding: SupersedeFinding) => Line = SupersedeF
  */
 export const supersedeDecisions = Effect.fn("Decisions.supersede")(function* (
   named: ReadonlyArray<string>
-): Effect.fn.Return<ReadonlyArray<SupersedeFinding>, RepoError, Repo> {
+): Effect.fn.Return<ReadonlyArray<SupersedeFinding>, RepoError, Repo | FileSystem.FileSystem> {
   const repo = yield* Repo
-  const found = yield* candidates
+  const found = (yield* inventory()).files
   const files = A.filter(found, isDecisionFile)
   // A file is named from the folder the command was started in, or absolutely; read from the root.
   const given = A.map(named, (one) => ({

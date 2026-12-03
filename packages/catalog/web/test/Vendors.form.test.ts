@@ -22,7 +22,7 @@ import { FieldApi, FormApi } from "@tanstack/react-form"
 
 import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { Read, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
-import { VendorDraft, emptyVendor, vendorsCell } from "@inventory/catalog-web/CellDrafts"
+import { VendorDraft, emptyVendor, vendorsCell, vendorsDraft } from "@inventory/catalog-web/CellDrafts"
 import type { Problems } from "@inventory/form/values/Problems.value"
 import { noProblems } from "@inventory/form/values/Problems.value"
 
@@ -74,6 +74,13 @@ const threeLines = A.map(fewer, (third) => [acme, line({ name: "Bolt", cost: "1.
 const every: ReadonlyArray<ReadonlyArray<VendorDraft.Encoded>> = [[], ...oneLine, ...twoLines, ...threeLines]
 
 describe("the vendors form against readVendors, on the same typed lines", () => {
+  it("keeps the exact vendor cost when opening, recovering and saving the cell", () => {
+    const cell = '[{"vendor_name":"Acme","unit_cost":999999999999.0003'
+    expect(vendorsDraft(cell)).toMatchObject([{ name: "Acme", cost: "999999999999.0003" }])
+    const opened = vendorsDraft(cell + "}]")
+    expect(opened).toMatchObject([{ name: "Acme", cost: "999999999999.0003" }])
+    expect(vendorsCell(opened)).toContain('"unit_cost":999999999999.0003')
+  })
   it(`reads exactly when the reader reads the cell, and Save writes that cell (${every.length} cases)`, () => {
     A.forEach(every, (typedLines) => {
       Result.match(vendorsForm.read(typed(typedLines)), {

@@ -33,18 +33,18 @@
       "isIgnored": true
     },
     {
-      "label": "A beta pinned as one set to one commit of its library and kept as files (vendor/alchemy). Re-pinned together, never one package at a time from the registry. To move: `bun run alchemy:repin -- main` moves the pin to the head of the library's main (a commit's first seven characters in place of main for that commit): it replaces the files, the overrides and the version each package.json asks for, installs, checks the pin and runs the full check, and commits nothing. `bun run alchemy:check` checks the pin as it is",
+      "label": "A beta pinned as one set to one commit of its library and kept as files (vendor/alchemy). Re-pinned together, never one package at a time from the registry. To move: `bun run beep vendor alchemy repin main` moves the pin to the head of the library's main (a commit's first seven characters in place of main for that commit): it replaces the files, the overrides and the version each package.json asks for, installs, checks the pin and runs the full check, and commits nothing. `bun run beep vendor alchemy check` checks the pin as it is",
       "dependencies": ["alchemy", "@alchemy.run/**", "@distilled.cloud/**"],
       "isIgnored": true
     },
     {
-      "label": "Its tables are a migration written by hand (docs/auth.md), and a new version can want a table or a column they do not make: `bun run check:full` fails then (test/server/AuthSchema.slow.test.ts). To move: write the new version in the package.json files that name it, `bun install`, `bun run auth:schema`, save what it prints as the next migration (nothing printed, nothing to save), then `bun run check:full`",
+      "label": "Its tables are a migration written by hand (docs/auth.md), and a new version can want a table or a column they do not make: `bun run check:full` fails then (test/server/AuthSchema.slow.test.ts). To move: write the new version in the package.json files that name it, `bun install`, `bun run beep app auth schema`, save what it prints as the next migration (nothing printed, nothing to save), then `bun run check:full`",
       "dependencies": ["better-auth"],
       "isIgnored": true
     },
     {
-      "label": "Better Auth's Drizzle adapter is the one better-auth itself depends on, so it is held at better-auth's exact version and moved with it, never alone (goals/drizzle). To move: write the new better-auth and this adapter at the same version in the root's catalog, then follow better-auth's steps above",
-      "dependencies": ["@better-auth/drizzle-adapter"],
+      "label": "Better Auth's Drizzle adapter and its core (whose schema diff access-host's test reads) are the ones better-auth itself depends on, so each is held at better-auth's exact version and moved with it, never alone (goals/drizzle). To move: write the new better-auth, this adapter and its core at the same version in the root's catalog, then follow better-auth's steps above",
+      "dependencies": ["@better-auth/drizzle-adapter", "@better-auth/core"],
       "isIgnored": true
     },
     {
@@ -80,6 +80,7 @@
       "policy": "catalog",
       "dependencies": [
         "@base-ui/react",
+        "@better-auth/core",
         "@better-auth/drizzle-adapter",
         "@cloudflare/workers-types",
         "@dnd-kit/core",
@@ -150,8 +151,8 @@
       "range": ""
     },
     {
-      "label": "drizzle-orm, drizzle-kit and Better Auth's Drizzle adapter are each pinned to one exact version: a release candidate pair and an adapter held at better-auth's version (goals/drizzle)",
-      "dependencies": ["drizzle-orm", "drizzle-kit", "@better-auth/drizzle-adapter"],
+      "label": "drizzle-orm, drizzle-kit, Better Auth's Drizzle adapter and its core are each pinned to one exact version: a release candidate pair, and an adapter and a core held at better-auth's version (goals/drizzle)",
+      "dependencies": ["drizzle-orm", "drizzle-kit", "@better-auth/drizzle-adapter", "@better-auth/core"],
       "range": ""
     }
   ]

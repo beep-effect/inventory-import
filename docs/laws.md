@@ -37,7 +37,7 @@ copied tests included, with no override.
   step 1; `docs:check`): on a branch, a decision file `main` holds as answered (or superseded), in the root's
   `decisions/`, an exploration's or a goal's, keeps its body and every value of its frontmatter as `main` has them,
   compared with where the branch left `main` as the plan law is, on a branch of Markdown alone too. Four edits pass:
-  a key `main` lacks added, `governs:` changed, added or taken away (it follows the code that cites the decision:
+  a key outside the who-chose fields that `main` lacks added, `governs:` changed, added or taken away (it follows the code that cites the decision:
   `explorations/knowledge-format/decisions/2026-12-03-the-freeze-skips-governs.md`), a link's destination changed (its
   text and every other character kept; an autolink's address is its text, and stays), and the marks
   `bun run beep decisions supersede` writes. A change of mind is a new decision whose `supersedes:` lists what it
@@ -69,11 +69,24 @@ copied tests included, with no override.
   reserves, needs no `type`: an `index.md` has a section under a heading and frontmatter only at its folder's root,
   where it may hold `okf_version: "0.3"`, `title`, `description`, `license` and keys of our own, never a key the
   format gives a concept; a `log.md` has no frontmatter, and its level-two headings are days written `YYYY-MM-DD`,
-  newest first. A goal's or an exploration's `status`, in any document of `goals/` or `explorations/` that has the key (empty too),
-  is one its folder's README names in backticks after `status`, and a README that names none is refused once a
-  document there gives one. Each refusal names the file and the line. Otherwise an unknown type, key or status is not
-  refused (the format leaves them to readers; the types are step 4's), and a folder whose root declares no
-  `okf_version` is printed as a note. The check is TypeScript and runs no Bash.
+  newest first. Each of the four folders has a root `index.md` that declares `okf_version: "0.3"`
+  (explorations/knowledge-format/decisions/2026-12-03-each-folder-has-a-short-fixed-root-index.md); a folder without
+  one is refused. Each refusal names the file and the line. The format leaves an unknown type, key or status to its
+  readers; the law below holds them. The check is TypeScript and runs no Bash.
+- **A document's frontmatter decodes with the schema of its type, one of fifteen** (Benjamin, 2026-12-03,
+  explorations/knowledge-format/decisions/2026-12-03-fifteen-document-types.md and
+  2026-12-03-a-type-carries-what-its-files-carry-today.md; goals/documents-graph, step 4; `docs:check`): every document
+  of the four folders but a reserved `index.md` or `log.md` names in `type` one of `Decision`, `History`, `Reference`,
+  `Research`, `Plan`, `Goal`, `Standard`, `Brief`, `Exploration`, `Capture`, `Decisions`, `Index`, `Guide`, `Note` and
+  `Glossary`, and its frontmatter decodes with that type's Effect Schema (`DocumentFrontmatter`, in
+  `Docs/DocumentType.schema.ts`): a key the type does not declare, a key it requires missing, and a value of the wrong
+  shape (a goal's `status` not `active`, `done` or `dropped`; an exploration's `status` not `active`, `parked`,
+  `graduated` or `dropped`, or its `stage` not `capture`, `research`, `shape` or `graduated`; a standard's or a
+  guide's `status` not `draft`, `stable` or `deprecated`; `tags` not a list; `generated` not a writer and a time) are
+  each refused with the file, the line of the key and what the type allows. The schemas are the one source of those
+  words: `goals/README.md` and `explorations/README.md` name them in backticks after the key, and a README whose words
+  differ is refused. A new type is a schema and Benjamin's word; `bun run beep docs retype` rewrites the `type:` line of
+  the documents of some types to another.
 - **A document's frontmatter is a YAML mapping, and its links lead somewhere** (Benjamin, 2026-12-03,
   explorations/knowledge-format/decisions/2026-12-03-the-bundles-move-to-okf-0-3-with-plain-key-names.md;
   goals/documents-graph, step 2; `docs:check`): every Markdown file git would commit under `docs/`, `goals/`,
@@ -82,6 +95,24 @@ copied tests included, with no override.
   no link of its body outside code (a fence, an indented block, a code span, a comment) names a path where git holds nothing (a file git ignores is nothing, as on CI). Each refusal names the file and the
   line; `bun run beep docs graph` prints the same lists and fails nothing. A link's anchor is not checked, nor a link
   written as an HTML tag; a Markdown link inside an HTML block is checked, though GitHub shows it as text.
+- **A new decision says who chose** (Benjamin, 2026-12-03,
+  `explorations/knowledge-format/decisions/2026-12-03-who-chose-is-fields-on-a-new-decision.md` and
+  `2026-12-03-the-who-chose-fields.md`; goals/decisions-frozen, step 2; `docs:check`): a decision file `main` does not
+  hold yet, by the comparison the freeze makes (a branch of Markdown alone included), carries five frontmatter fields
+  once answered or superseded: `chose` (`benjamin`, or `orchestrator` under delegation), `asked` (`dialog`, `chat` or
+  `delegated`), `options` (a YAML list of the labels offered, each different), `recommended` (one of them) and
+  `answer` (one of them, or Benjamin's own words outside the options; the orchestrator's answer is always one of
+  them). An open one carries `options` and `recommended`, and `chose`, `asked` or `answer` on it is refused.
+  `chose: orchestrator` goes with `asked: delegated` and nothing else. A decision `main` holds is never refused for
+  lacking them, and none is backfilled; whatever of them any decision carries is held to the same shapes. Omit the
+  dialog’s ` (Recommended)` suffix from every stored label. For a question with several answers, offer the sets as
+  labels (for example, “All four” and “The first three”) and write one label each in `recommended` and `answer`. A
+  decision that `main` holds as answered or superseded cannot gain any of these fields. One that `main` holds as open
+  may gain them when answered; any supplied fields must be valid. Each refusal
+  names the file and the line and prints the fields to write. Agreement is computed (`agreementOf`): `agree`,
+  `against`, or `unknown` for a decision without them, and `bun run beep decisions list --against <packet>` prints the
+  decisions taken against the recommendation, then those it cannot tell, then those that agree. Its tests are
+  `packages/tooling/tool/cli/test/DecisionsChoice.test.ts`.
 - **A typed value is decoded or proved** (Benjamin, 2026-11-30 and 2026-12-01; `docs/standards/schema-first.md`,
   SF-11; goals/reference-grade, step 5): no property named `disableChecks` outside a schema's decode, that is the
   `decode` of `S.decodeTo`, `S.decode` or a `SchemaTransformation`, in any code file under `apps/` and `packages/`
@@ -194,6 +225,12 @@ copied tests included, with no override.
   its own help in its process and the other two through their unlisted `help-tree` command (`@beep/cli-help`).
 - **Every Effect runs**: an Effect that is built and not yielded, returned or assigned is an error (the work never
   happens). `return yield*` a failure; `yield*`, never a bare `yield`.
+- **Every runnable thing is a command, and the root keeps its sixteen names** (Benjamin, 2026-11-29 and 2026-12-03,
+  explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md;
+  `scripts:check`, `bun run beep laws scripts`; `docs/standards/commands-only.md`): no script file, no interpreter line
+  in a `package.json`, no inline script in a workflow, and no 17th script in the root `package.json`: every other
+  command is `bun run beep <group> <command>`. Claude Code's Bash hook answers a removed root name with the command to
+  run instead.
 - **Every service and error is accounted for**: a missing Layer shows as a type error in `worker.main.ts`; no `any` or
   `unknown` in an error or requirement channel; no type assertion that hides one.
 - **Failures** (Benjamin, 2026-11-29; `docs/standards/errors.md`, goals/failures-said): a cause reaches words whole,
@@ -269,8 +306,8 @@ copied tests included, with no override.
 - **Pinned versions stay exact** (Benjamin, 2026-12-03, "config-sync holds the exact pins"; `docs/sync-commands.md`,
   rule pins): `config-sync:check` refuses an entry of the root's `catalog` written as a range (`^1.0.0-rc.6`) where
   the first `semverGroups` entry of `.syncpackrc.json` that names it pins it exact, and names the version to write; it
-  holds the four names of its two pairs exact whatever that file says; and it refuses `drizzle-kit` at another version
-  than `drizzle-orm`, `@better-auth/drizzle-adapter` at another version than `better-auth`, the follower in the
+  holds the five names of its three pairs exact whatever that file says; and it refuses `drizzle-kit` at another version
+  than `drizzle-orm`, `@better-auth/drizzle-adapter` or `@better-auth/core` at another version than `better-auth`, the follower in the
   catalog without its lead, and a name of a pair declared by a package while the catalog does not name it
   (`docs/standards/tables.md`, TB-1). Each is a problem no command repairs. Its tests are
   `packages/tooling/tool/cli/test/ConfigSync.test.ts`, "the pins".
@@ -506,6 +543,11 @@ ledger part, so a base from before the marker is still a base.
   number a file) held 64 places in 15 files on 2026-11-30 and only falls. Its tests are
   `packages/tooling/tool/cli/test/ComponentNames.test.ts`.
 
+- **`laws direction-classes`** (`direction-classes:check`) reads the words law's house UI sources. In class props,
+  class builders and named style or variant maps, it finds physical utilities including float, clear, scroll spacing
+  and arbitrary physical CSS properties. Use the logical start or end equivalent. Runtime-generated class names and
+  indirect class strings need review. Its fixtures are in `packages/tooling/tool/cli/test/LocaleLaws.test.ts`.
+
 - **`laws event-props`** (`event-props:check`; `docs/standards/building-screens.md`, "Also") reads the source of every
   UI package (a package's `src/`, an app's `src/web/`; tests and the kit's vendored folders left out) and refuses a
   prop named `on` and a capital letter whose declared type is not a function: an atom (`Atom.Writable`, `Atom.Atom`,
@@ -523,6 +565,16 @@ ledger part, so a base from before the marker is still a base.
   goals/ui-grammar renamed them `keepState` and `keepAct` (2026-12-01), and no package holds one now. Its tests
   are `packages/tooling/tool/cli/test/EventProps.test.ts`.
 
+- **`laws locale-format`** (`locale-format:check`) finds Intl constructor calls, direct local constructor or namespace
+  bindings, locale methods and literal tags outside the locale package. Bare languages beyond English and Spanish
+  need a tag, locale or language binding. Catalogs and translations use `satisfies` where their keys are visible,
+  including spread contributors. Books supply parameter formatters. Money parameters enter MF2 as formatted text.
+  The reader follows local literals, monetary name components and visible formatter calls. Imported bindings,
+  computed keys, runtime-built messages and the meaning of arbitrary short strings need review.
+  The law skips repository tooling (`packages/tooling/`), deployment code (`packages/infra/`) and the terminal CLI
+  (`apps/inventory/cli/`). Their output stays English under the
+  [CLI language decision](../explorations/i18n/decisions/2026-12-03-docs-and-cli-stay-english.md).
+
 - **`laws module-folders`** (`module-folders:check`; docs/architecture.md, "Folders, and one to a file") reads the
   packages with module folders, a slice's web package, the review region and the app's `src/web/`, from their paths
   and `package.json` alone. Each lists its modules as `"beep": { "modules": [...] }`, `[]` while it has none: a list
@@ -539,6 +591,13 @@ ledger part, so a base from before the marker is still a base.
   falls: a file's line comes off in the commit that moves it into its module. Its tests are
   `packages/tooling/tool/cli/test/ModuleFolders.test.ts`.
 
+- **`laws plural-helpers`** (`plural-helpers:check`) finds two word forms chosen by comparing a count with one,
+  including conditional returns and an indexed literal pair. Move the words into the catalog. Layout utilities
+  and numeric filename suffixes have no plural forms. The syntax of two arbitrary string parameters alone cannot
+  establish their meaning. Review those choices in context. Repository tooling (`packages/tooling/`), deployment
+  code (`packages/infra/`) and the terminal CLI (`apps/inventory/cli/`) choose their own plural forms because their
+  output stays English under the [CLI language decision](../explorations/i18n/decisions/2026-12-03-docs-and-cli-stay-english.md).
+
 - **`laws props-types`** (`props-types:check`; `docs/standards/building-screens.md`) reads every `.tsx` of a UI
   package's `src/` and of an app's `src/web/` (`internal/uiPackages.ts`), `internal/` included, tests and the kit's
   vendored folders left out. It refuses an exported component whose first parameter's type is not a type named
@@ -551,6 +610,14 @@ ledger part, so a base from before the marker is still a base.
   which is asked for one when it takes props. A component with no parameter, one the file does not export and a
   re-export pass. Its ledgers (`ledgers/props-types.json` in each UI package) list each file's number of such
   components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`.
+
+- **`laws schema-messages`** (`schema-messages:check`) finds a `message` in annotation or filter options
+  on Effect Schema and project identity receivers, including local option literals and spreads. Put the wording in
+  the catalog. Wire fields and diagnostic objects may have a `message`. Imported receivers whose schema role is
+  absent from their syntax, computed options and values assembled at runtime need review.
+  The law skips repository tooling (`packages/tooling/`), deployment code (`packages/infra/`) and the terminal CLI
+  (`apps/inventory/cli/`): what they say stays English under the
+  [CLI language decision](../explorations/i18n/decisions/2026-12-03-docs-and-cli-stay-english.md).
 
 - **`laws words`** (Benjamin, 2026-11-29 and 2026-11-30, explorations/module-taxonomy: "four smaller conventions",
   "the words law reads values only"; `words:check`; the rule is the "Status" bullet of [ui](ui.md)) reads the house
@@ -591,7 +658,7 @@ ledger part, so a base from before the marker is still a base.
   so an import that picks names out of it, one of another name, an `export { … } from` that hands names on and an
   `export * from` that hands every name on flat are each one line, with the import to write (explorations/module-taxonomy, decisions of 2026-11-29 and 2026-11-30; a hand-on counts as a named pick by "a hand-on of a web state file counts as a named pick"). A
   specifier is resolved as node does, through the package's `exports` for its name
-  (`@inventory/catalog-web/UploadMachine` opens `Upload.state.ts`). The generated `test/Encoded.types.test.ts`, a
+  (`@inventory/catalog-web/Upload/Upload.state` opens `Upload/Upload.state.ts`). The generated `test/Encoded.types.test.ts`, a
   dynamic `import()` and every other package are not read for it: the app, the client, the review
   region and the kit hold no `.state.ts`, and the review region's machine stays in `Draft/Act.rules.ts`. A domain's
   `.state.ts` is the domain's. The files that break the law today are listed in `ledgers/block-files.json`, one part a

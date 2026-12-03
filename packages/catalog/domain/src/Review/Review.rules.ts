@@ -34,7 +34,7 @@ import { MappingChoice } from "@inventory/catalog-contract/Import/values/Mapping
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
-import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
+import { RowLocation, RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
@@ -99,8 +99,8 @@ export const ruleFixes: RuleFixMode = "apply"
  *
  * @category formatting
  * @example
- * rowPlace({ rowNumber: 8 }) // "8"
- * rowPlace({ rowNumber: 8, label: "Feb" }) // "8 · Feb"
+ * rowPlace({ rowNumber: 8, label: O.none() }) // "8"
+ * rowPlace({ rowNumber: 8, label: O.some("Feb") }) // "8 · Feb"
  */
 export const rowPlace = (input: { readonly rowNumber: number; readonly label: O.Option<string> }): string =>
   O.match(O.filter(input.label, Str.isNonEmpty), {
@@ -109,8 +109,14 @@ export const rowPlace = (input: { readonly rowNumber: number; readonly label: O.
   })
 
 /** Where an item of the file is, for a sentence: its row, and its word when its row holds several. */
-const placeOf = (row: { readonly rowNumber: number; readonly part: O.Option<RowPart> }): string =>
-  rowPlace({ rowNumber: row.rowNumber, label: O.map(row.part, (part) => part.label) })
+const placeOf = (row: { readonly rowNumber: number; readonly part: O.Option<RowPart> }): RowLocation =>
+  RowLocation.make({
+    rowNumber: row.rowNumber,
+    label: O.filter(
+      O.map(row.part, (part) => part.label),
+      Str.isNonEmpty
+    )
+  })
 
 /**
  * How one row of the file becomes items: given the row as staged and its values by field as the columns read
@@ -576,7 +582,7 @@ const typedValue: {
   (decision: RowDecision, field: Field): O.Option<string>
 } = dual(2, (decision: RowDecision, field: Field): O.Option<string> => R.get(decision.edits, field))
 
-type Rival = { readonly id: string; readonly place: string; readonly same: boolean }
+type Rival = { readonly id: string; readonly place: RowLocation; readonly same: boolean }
 
 /**
  * Where one of the rows that share a SKU stands, from its own decision alone: left out by the person; kept over the
@@ -712,30 +718,33 @@ const problemsOf: {
     const ids = A.map(rivals, (rival) => rival.id)
     // The first rows by name, then how many more: a SKU on thousands of rows would otherwise name them all.
     const places = A.map(A.take(rivals, maxRowsNamed), (rival) => rival.place)
-    const locations = { places, remaining: rivals.length - places.length }
+    const remaining = rivals.length - places.length
     const first = A.join(
-      A.map(A.take(rivals, maxRowsNamed), (rival) => named(rival.place)),
+      A.map(places, (place) => named(rowPlace(place))),
       ", "
     )
     const where =
       rivals.length > maxRowsNamed ? `${first} and ${ctx.formatters.count(rivals.length - maxRowsNamed)} more` : first
     // Rows that agree in every field are copies; rows that share only the SKU are two items clashing over it.
     const copies = A.every(rivals, (rival) => rival.same)
-    const twice: ReadonlyArray<Problem> = A.isReadonlyArrayEmpty(rivals)
-      ? []
-      : [
+    const twice: ReadonlyArray<Problem> = A.isReadonlyArrayNonEmpty(places)
+      ? [
           Problem.make({
             kind: copies ? "duplicate" : "clash",
             tone: "decision",
             field: O.some("sku"),
             reason: copies
-              ? RowReason.cases.CopyOfRows.make({ rivals: locations })
-              : RowReason.cases.ClashingRows.make({ sku: inCapitals(cellValue(values.sku)), rivals: locations }),
+              ? RowReason.cases.CopyOfRows.make({ rivals: { places, remaining } })
+              : RowReason.cases.ClashingRows.make({
+                  sku: inCapitals(cellValue(values.sku)),
+                  rivals: { places, remaining }
+                }),
             ask: O.some("Type another SKU"),
             note: O.some(`${copies ? "copy of" : "also"} row ${where}`),
             rivals: ids
           })
         ]
+      : []
     const safe = (problem: Problem): boolean => O.exists(problem.proposal, (p) => p.lossless)
     return [...A.filter(found, (p) => !safe(p)), ...taken, ...A.fromOption(changed), ...twice, ...A.filter(found, safe)]
   }
@@ -864,14 +873,12 @@ const Standing = Data.taggedEnum<Standing>()
  * the two rows say different things (Benjamin, 2026-11-29: "Reason names the kept row").
  *
  * @category formatting
- * @example leftOutForKept({ sku: "ABC-0001", kept: "4", copy: true })
- * // KeptCopy with kept "4"
- * @example leftOutForKept({ sku: "ABC-0001", kept: "4", copy: false })
- * // KeptClash with sku "ABC-0001" and kept "4"
+ * @example leftOutForKept({ sku: "ABC-0001", kept: RowLocation.make({ rowNumber: 4, label: O.none() }), copy: true })
+ * // KeptCopy with row number 4
  */
 export const leftOutForKept = (input: {
   readonly sku: string
-  readonly kept: string
+  readonly kept: RowLocation
   readonly copy: boolean
 }): RowReason =>
   input.copy
@@ -982,7 +989,6 @@ export const review = (input: {
       item,
       stored,
       comparedSku: O.map(storedItem, skuKey),
-      differs,
       replace,
       already,
       mine,
@@ -1015,7 +1021,7 @@ export const review = (input: {
       }
     )
     const changed: O.Option<Problem> =
-      entry.differs && StoredChoice.guards.undecided(entry.decision.stored)
+      A.isReadonlyArrayNonEmpty(entry.stored) && StoredChoice.guards.undecided(entry.decision.stored)
         ? Problem.makeOption({
             kind: "changed",
             tone: "decision",

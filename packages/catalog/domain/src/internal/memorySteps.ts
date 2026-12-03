@@ -10,6 +10,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
+import { changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -238,7 +239,7 @@ export const commitStep: {
                 rowNumber: row.rowNumber,
                 part: row.part,
                 sku: row.sku,
-                change: entry.change,
+                change: changeFromStored(changeToStored(entry.change)),
                 decidedByName: entry.decidedByName,
                 createdAt: at
               })

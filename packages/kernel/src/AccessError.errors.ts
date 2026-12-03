@@ -22,6 +22,7 @@ export const AccessReason = S.TaggedUnion({
   SignIn: {},
   NoOrganization: {},
   MembershipEnded: {},
+  MembershipChanged: {},
   AnotherMember: {},
   CrossSite: {},
   TooOften: {},
@@ -35,6 +36,7 @@ export declare namespace AccessReason {
   export type Encoded =
     | { readonly _tag: "SignIn" }
     | { readonly _tag: "NoOrganization" }
+    | { readonly _tag: "MembershipChanged" }
     | { readonly _tag: "MembershipEnded" }
     | { readonly _tag: "AnotherMember" }
     | { readonly _tag: "CrossSite" }
@@ -59,6 +61,7 @@ const accessReasons = {
   en: {
     SignIn: "Sign in to continue.",
     NoOrganization: "You are signed in but not part of an organization yet.",
+    MembershipChanged: "Your membership has changed. Reload this page.",
     MembershipEnded: "You are no longer a member of that organization.",
     AnotherMember: "This page was opened for somebody else than is signed in now. Load the page again.",
     CrossSite: "This request came from another site, so it was refused. Open the app itself and try again there.",
@@ -119,6 +122,7 @@ export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: un
       AccessReason.cases.SignIn,
       AccessReason.cases.NoOrganization,
       AccessReason.cases.MembershipEnded,
+      AccessReason.cases.MembershipChanged,
       AccessReason.cases.AnotherMember
     ]),
     cause: NotSignedInCause.pipe(
@@ -156,7 +160,7 @@ export declare namespace NotSignedIn {
     readonly _tag: "NotSignedIn"
     readonly detail: Extract<
       AccessReason.Encoded,
-      { readonly _tag: "SignIn" | "NoOrganization" | "MembershipEnded" | "AnotherMember" }
+      { readonly _tag: "SignIn" | "NoOrganization" | "MembershipEnded" | "MembershipChanged" | "AnotherMember" }
     >
     readonly cause: NotSignedInCause.Encoded
   }

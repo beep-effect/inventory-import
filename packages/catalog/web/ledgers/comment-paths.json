@@ -1,5 +1,4 @@
 {
-  "packages/catalog/web/src/Catalog/CatalogForms.runtime.ts": 1,
   "packages/catalog/web/src/Catalog/LazyScreen.atoms.ts": 1,
   "packages/catalog/web/src/Catalog/LazyScreen.component.tsx": 1,
   "packages/catalog/web/src/Draft/UndoStays.rules.ts": 1,
@@ -8,7 +7,6 @@
   "packages/catalog/web/src/Reading/Csv.rules.ts": 1,
   "packages/catalog/web/src/Reading/Reader.browser.ts": 1,
   "packages/catalog/web/src/Reading/Reader.rules.ts": 1,
-  "packages/catalog/web/src/Upload.atoms.ts": 1,
   "packages/catalog/web/test/Catalog/Drawn.test.ts": 1,
   "packages/catalog/web/test/Dimensions.form.test.ts": 1,
   "packages/catalog/web/test/Draft/Draft.state.test.ts": 3,

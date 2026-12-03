@@ -1,5 +1,5 @@
 /**
- * The stack test (goals/alchemy-uptake, step 4): the app's own stack, as `bun run dev:alchemy` declares it, deployed
+ * The stack test (goals/alchemy-uptake, step 4): the app's own stack, as `bun run beep infra dev` declares it, deployed
  * on Alchemy's local providers by its test harness, then used over HTTP as a person would: a test account signs in
  * with its cookie, imports items_clean.csv through the same upload and confirm the screen sends, and reads its 25
  * items back. The one thing not to break: the sign-in secret the stack mints is in no file the run writes. The state
@@ -27,7 +27,7 @@
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import * as NodeSocket from "@effect/platform-node/NodeSocket"
-import { assertSome, deepStrictEqual } from "@effect/vitest/utils"
+import { assertSome, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
@@ -59,24 +59,32 @@ import * as Socket from "effect/socket/Socket"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Domain from "@alchemy.run/domain"
+import * as Aggregate from "@alchemy.run/domain/Aggregate"
 import * as Test from "@alchemy.run/test/Vitest"
 import * as State from "alchemy/State"
 
 import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"
 
+import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
+import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
@@ -90,6 +98,7 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import clean from "../../public/samples/items_clean.csv?raw"
+import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { UsageServerClient as UsageServerClientOf } from "../../src/server/Models.service.ts"
 import { stage } from "../server/support/files.ts"
@@ -447,6 +456,109 @@ test(
       { concurrency: 1 }
     )
     deepStrictEqual(holding, [])
+  }),
+  { timeout: 180_000 }
+)
+
+test(
+  "items_messy.csv confirms the reviewed rows and the event, Result and stored items agree",
+  Effect.gen(function* () {
+    const url = String((yield* stack).url)
+    // The clean sample belongs to the first organization. Review this file in the second.
+    const cookie = yield* signInAs(url, O.some("elena@sample-supply.test"))
+    const headers = { origin: url, cookie }
+    const client = yield* HttpApiClient.make(Api, {
+      baseUrl: url,
+      transformClient: HttpClient.mapRequest(HttpClientRequest.setHeaders(headers))
+    })
+    const table = yield* stage(new File([messy], "items_messy.csv"))
+    const staged = yield* upload({ client, table })
+    deepStrictEqual(staged.progress.rows, 200)
+    const params = { id: staged.id }
+    // The decisions go as the Review step sends them, through the model's acts: the old save writes the site's
+    // store alone, and the model would then confirm a different set of rows.
+    const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
+    const decided = yield* Effect.forEach(
+      [
+        { row: "row-55", step: "accept-55", decision: decisionFromFlags({ accepted: ["unitCost"] }) },
+        { row: "row-18", step: "revert-18", decision: decisionFromFlags({ reverted: ["uom"] }) }
+      ],
+      (act) =>
+        Effect.flatMap(S.encodeEffect(FlagsText)(act.decision), (flags) =>
+          member.DecideRow(
+            {
+              importId: staged.id,
+              row: RowId.make(act.row),
+              step: act.step,
+              sawGroup: 0,
+              covered: false,
+              asItReads: false,
+              opening: 0,
+              saw: 0,
+              sawUndone: 0,
+              flags,
+              madeOn: 0,
+              label: act.step
+            },
+            { headers }
+          )
+        ),
+      { concurrency: 1 }
+    )
+    const last = yield* Effect.fromOption(A.last(decided))
+    yield* member.ImportReview({ importId: staged.id }, { headers, atLeast: last.commits })
+    const reviewed = yield* client.imports.get({ params, query: { row: [] } })
+    const press = pressed(reviewed)
+    yield* client.imports.commit({
+      params,
+      payload: ConfirmRequest.make({ ...press, revision: reviewed.revision, madeOn: {}, set: {}, clear: [] })
+    })
+
+    const completion = yield* member.ImportStatus.events(staged.id, { headers }).pipe(
+      Stream.filter((entry) => P.hasProperty(entry, "event") && S.is(ItemsWritten.Event)(entry.event)),
+      Stream.runHead,
+      Effect.timeout("30 seconds")
+    )
+    const written = yield* Effect.fromOption(completion)
+    assertTrue(P.hasProperty(written, "event"), "expected ItemsWritten")
+    deepStrictEqual(
+      written.event,
+      ItemsWritten.Event.make({ plan: press.commandId, created: 155, updated: 0, skipped: [] })
+    )
+    const history = yield* member.ImportStatus.list(staged.id, { headers })
+    const event = yield* Effect.fromOption(
+      A.findFirst(
+        A.map(history.entries, (entry) => entry.event),
+        S.is(ImportConfirmed.Event)
+      )
+    )
+    deepStrictEqual(event.plan, press.commandId)
+
+    const atLeast = { stream: Aggregate.streamOf(Import.ref(staged.id)), version: written.envelope.seq }
+    const counts = yield* member.ImportResultCounts({ importId: staged.id }, { headers, atLeast })
+    assertTrue(ResultCounts.guards.written(counts), `expected written counts, read ${counts.kind}`)
+    deepStrictEqual(
+      [counts.created, counts.updated, counts.already, counts.notImported],
+      [event.created, event.updated, event.already, event.notImported]
+    )
+    deepStrictEqual(
+      [counts.created, counts.updated, counts.already, counts.notImported, counts.takenBack, counts.rows],
+      [155, 0, 0, 45, 0, 200]
+    )
+
+    const pageOf = (page: number) =>
+      client.items.page({
+        query: ItemQueryParams.make({ page, perPage: 50, sort: [], filters: [], joinOperator: "and", search: "" })
+      })
+    const first = yield* pageOf(1)
+    deepStrictEqual(first.pageCount, 4)
+    const rest = yield* Effect.forEach(A.range(2, first.pageCount), pageOf, { concurrency: 1 })
+    const skus = A.flatMap([first, ...rest], (page) => A.map(page.data, (item) => item.sku))
+    deepStrictEqual([skus.length, A.dedupe(skus).length], [counts.created, counts.created])
+    deepStrictEqual(
+      [A.some(skus, (sku) => sku === "CWB-5404"), A.some(skus, (sku) => sku === "LLA-3824")],
+      [true, false]
+    )
   }),
   { timeout: 180_000 }
 )

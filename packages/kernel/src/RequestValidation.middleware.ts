@@ -11,17 +11,20 @@ import * as Match from "effect/Match"
 import * as S from "effect/Schema"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 
-import { LocatedIssue, locatedIssues } from "@beep/locale/Issue"
+import { LocatedIssue, locatedIssues, maxRequestIssues } from "@beep/locale/Issue"
 
 import { $KernelId } from "./internal/identity.ts"
 
 const $I = $KernelId.create("RequestValidation")
 
-/** A malformed request, with one issue for every field that failed. */
+/** A malformed request, with a bounded prefix of its validation issues. */
 export class RequestRejected extends S.TaggedError<RequestRejected, { readonly brand: unique symbol }>()(
   "RequestRejected",
   {
     errors: S.Array(LocatedIssue)
+      .check(S.isMaxLength(maxRequestIssues))
+      .annotateKey({ description: "The validation issues that fit in this response" }),
+    more: S.Boolean.annotateKey({ description: "Whether the request has additional issues beyond those returned" })
   },
   { httpApiStatus: 400, description: "The request contains values that do not satisfy the schema" }
 ) {
@@ -33,6 +36,7 @@ export declare namespace RequestRejected {
   export interface Encoded {
     readonly _tag: "RequestRejected"
     readonly errors: ReadonlyArray<LocatedIssue.Encoded>
+    readonly more: boolean
   }
 }
 
@@ -44,8 +48,8 @@ export class RequestValidation extends HttpApiMiddleware.Service<RequestValidati
     error.kind === "Body" || error.kind === "ResponseHeaders"
       ? Effect.fail(error)
       : Effect.fail(
-          RequestRejected.make({
-            errors: locatedIssues({
+          RequestRejected.make(
+            locatedIssues({
               root: error.cause.issue,
               slot: Match.value(error.kind).pipe(
                 Match.when("Payload", () => "payload"),
@@ -54,7 +58,7 @@ export class RequestValidation extends HttpApiMiddleware.Service<RequestValidati
                 Match.orElse(() => "query")
               )
             })
-          })
+          )
         )
   )
 }

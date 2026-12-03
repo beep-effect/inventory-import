@@ -50,6 +50,9 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { HeaderIdentity, HeaderSessions, actingAs, directoryFollowing } from "@inventory/access-host/AccessTest"
 import { accessServices } from "@inventory/access-host/Host"
+import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
+import type { ReaderPreferencesShape } from "@inventory/access-host/ReaderPreferences"
+import { ReaderPreferences } from "@inventory/access-host/ReaderPreferences"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
@@ -227,6 +230,13 @@ const seededLines = (at: DateTime.Utc): ReadonlyArray<Activity> =>
  */
 const InMemoryAccess = (member: Member) =>
   accessServices({ production: false }).pipe(
+    Layer.provideMerge(
+      Layer.sync(ReaderPreferences, () => {
+        const read: ReaderPreferencesShape["read"] = Effect.fn("ReaderPreferences.read")(() => Effect.succeedNone)
+        const save: ReaderPreferencesShape["save"] = Effect.fn("ReaderPreferences.save")(() => Effect.void)
+        return ReaderPreferences.of({ read, save })
+      })
+    ),
     Layer.provideMerge(Layer.unwrap(Effect.map(DateTime.now, (at) => actingAs({ member, lines: seededLines(at) }))))
   )
 
@@ -285,7 +295,7 @@ export const inMemoryAppLimited = <E, R>({
 }) => {
   const access = InMemoryAccess(member)
   const models = InMemoryModels.pipe(Layer.provide(access))
-  return makeRoutes({ docs, identity: HeaderIdentity, limit }).pipe(
+  return makeRoutes({ development: false, docs, identity: HeaderIdentity, limit }).pipe(
     Layer.provide(http),
     Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provide(models),
@@ -320,6 +330,7 @@ export const inMemoryHandlers = <E, R>({
   const models = InMemoryModels.pipe(Layer.provide(access))
   return Handlers.pipe(
     Layer.provideMerge(HeaderIdentity),
+    Layer.provideMerge(readerMiddleware({ development: false })),
     Layer.provideMerge(SameOriginLive),
     Layer.provideMerge(RequestValidation.layer),
     Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
@@ -370,6 +381,7 @@ const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, 
   })
   return Handlers.pipe(
     Layer.provideMerge(HeaderIdentity),
+    Layer.provideMerge(readerMiddleware({ development: false })),
     Layer.provideMerge(SameOriginLive),
     Layer.provideMerge(RequestValidation.layer),
     Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
@@ -699,6 +711,7 @@ export const answerAs: {
 )
 
 export interface BrowserAnswer {
+  readonly headers: Headers
   readonly status: number
   /** The answer's JSON, unread: a test decodes it with the schema of that answer. */
   readonly json: unknown
@@ -750,7 +763,7 @@ export const browser = (address: string) => {
       )
       const text = yield* textOf(response)
       const json = Str.isEmpty(text) ? undefined : yield* fromJson(text).pipe(Effect.orElseSucceed(() => text))
-      return { status: response.status, json, setCookie }
+      return { status: response.status, json, setCookie, headers: response.headers }
     })
   )
   return {

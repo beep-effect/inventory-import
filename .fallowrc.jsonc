@@ -14,10 +14,12 @@
     "packages/tooling/package.json"
   ],
   // The root has no alchemy dependency, so fallow's alchemy plugin does not read the root stack file as an entry.
-  // The Traits server started from .mcp.json and .codex/config.toml loads traits.ts; no code imports it.
-  "supportEntry": ["alchemy.run.ts", "traits.ts"],
-  // The kernel's type tests are read by the type-check, not imported; the catalog's handlers are checked at compile time.
-  "dynamicallyLoaded": ["packages/*/test/**/*.types.ts", "packages/catalog/domain/src/Catalog.handlers.ts"],
+  // The Traits server started from .mcp.json and .codex/config.toml loads traits.ts; no code imports it. The agent
+  // record's stack is deployed on its own, by hand, only when Benjamin asks: no stack file or workflow imports it.
+  "supportEntry": ["alchemy.run.ts", "traits.ts", "packages/infra/src/AgentRecord.stack.ts"],
+  // A package's type tests (`test/**/*.types.ts`, at any depth of packages/) are read by the type-check, not imported;
+  // the catalog's handlers are checked at compile time.
+  "dynamicallyLoaded": ["packages/**/test/**/*.types.ts", "packages/catalog/domain/src/Catalog.handlers.ts"],
   // index.html loads it by URL from public/.
   "ignoreUnresolvedImports": ["/theme-init.js"],
   // @shadcn/lint is an oxlint plugin, loaded by name from .oxlintrc.shadcn.jsonc; fallow-similar-code is the companion
@@ -68,6 +70,8 @@
       "packages/catalog/web/tsconfig.test.json",
       "packages/client/tsconfig.json",
       "packages/client/tsconfig.test.json",
+      "packages/drivers/agent-record-ingest/tsconfig.json",
+      "packages/drivers/agent-record-ingest/tsconfig.test.json",
       "packages/drivers/better-auth/tsconfig.json",
       "packages/drivers/better-auth/tsconfig.test.json",
       "packages/drivers/d1/tsconfig.json",
@@ -80,6 +84,8 @@
       "packages/foundation/modeling/agent-record-model/tsconfig.test.json",
       "packages/foundation/modeling/csv/tsconfig.json",
       "packages/foundation/modeling/csv/tsconfig.test.json",
+      "packages/foundation/modeling/identity-next/tsconfig.json",
+      "packages/foundation/modeling/identity-next/tsconfig.test.json",
       "packages/foundation/modeling/identity/tsconfig.json",
       "packages/foundation/modeling/identity/tsconfig.test.json",
       "packages/foundation/modeling/schema/tsconfig.json",
@@ -111,6 +117,8 @@
       "packages/patches/tsconfig.test.json",
       "packages/review/tsconfig.json",
       "packages/review/tsconfig.test.json",
+      "packages/tooling/tool/agent-record/tsconfig.json",
+      "packages/tooling/tool/agent-record/tsconfig.test.json",
       "packages/tooling/tool/cli/tsconfig.json",
       "packages/tooling/tool/cli/tsconfig.test.json",
       "packages/foundation/ui-system/ui/tsconfig.json",

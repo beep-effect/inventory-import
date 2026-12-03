@@ -220,7 +220,7 @@ const scenario = Effect.fn("scenario")(function* (input: {
       payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }, { disableChecks: true })
     })
     .pipe(as(marcus))
-  const afterSave = yield* imports.get({ params: { id: saving.id } }).pipe(as(marcus))
+  const afterSave = yield* imports.get({ query: { row: [] }, params: { id: saving.id } }).pipe(as(marcus))
   const refused = yield* Effect.flip(
     imports
       .commit({
@@ -232,7 +232,7 @@ const scenario = Effect.fn("scenario")(function* (input: {
       })
       .pipe(as(marcus))
   )
-  const stillOpen = yield* imports.get({ params: { id: saving.id } }).pipe(as(marcus))
+  const stillOpen = yield* imports.get({ query: { row: [] }, params: { id: saving.id } }).pipe(as(marcus))
 
   yield* imports
     .decide({
@@ -244,7 +244,7 @@ const scenario = Effect.fn("scenario")(function* (input: {
     })
     .pipe(as(marcus))
   yield* rematch(matching.id)
-  const afterMatch = yield* imports.get({ params: { id: matching.id } }).pipe(as(marcus))
+  const afterMatch = yield* imports.get({ query: { row: [] }, params: { id: matching.id } }).pipe(as(marcus))
   return {
     notApplied: saved.notApplied,
     saved: afterSave.decisions,
@@ -1064,7 +1064,7 @@ describe("a field matched by hand to the column it already reads", () => {
           })
           .pipe(as(marcus))
         yield* picked(matching.id)
-        const after = yield* imports.get({ params }).pipe(as(marcus))
+        const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect(decided(after.decisions, rows)).toEqual(A.map(rows, (row) => R.get(set, row)))
         expect(after.takenBack).toEqual([])
         expect(
@@ -1118,7 +1118,7 @@ describe("a field matched by hand to the column it already reads", () => {
           .decide({ params, payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }, { disableChecks: true }) })
           .pipe(as(marcus))
         expect(saved.notApplied).toEqual([])
-        const after = yield* imports.get({ params }).pipe(as(marcus))
+        const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect(decided(after.decisions, rows)).toEqual(A.map(rows, (row) => R.get(set, row)))
         const confirmed = yield* imports
           .commit({
@@ -1405,7 +1405,7 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
           .decide({ params, payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }, { disableChecks: true }) })
           .pipe(as(marcus))
         yield* matchedLongAgo(matching.id)
-        const long = yield* imports.get({ params }).pipe(as(marcus))
+        const long = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         const further = yield* imports
           .match({ params, payload: { field: "unitCost", column: O.some(column("Net cost")) } })
           .pipe(as(dana))
@@ -1459,7 +1459,7 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
         const { imports, matching } = yield* seeded
         const params = { id: matching.id }
         yield* matchedLongAgo(matching.id)
-        const long = yield* imports.get({ params }).pipe(as(marcus))
+        const long = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         // Decided on "List cost", which the import reads since: row 2 reads 99.00 in every cost column.
         const replace = flags({ "row-2": { stored: "replace" } })
         const saved = yield* imports
@@ -1513,7 +1513,7 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
         const { imports, matching } = yield* seeded
         const params = { id: matching.id }
         yield* matchedLongAgo(matching.id)
-        const long = yield* imports.get({ params }).pipe(as(marcus))
+        const long = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         const replace = flags({ "row-2": { stored: "replace" } })
         yield* imports
           .decide({
@@ -1709,7 +1709,7 @@ describe("a match worked out again because something changed between two tries",
             .pipe(as(marcus))
           // Marcus sees the stocked items and presses row 2's Replace again, by way of Keep: the same decision, made again.
           const pressed = (stored: "keep" | "replace") =>
-            Effect.flatMap(plain.get({ params }).pipe(as(marcus)), (now) =>
+            Effect.flatMap(plain.get({ query: { row: [] }, params }).pipe(as(marcus)), (now) =>
               plain
                 .decide({
                   params,
@@ -1791,7 +1791,7 @@ describe("a match worked out again because something changed between two tries",
           )
         ).pipe(as(marcus))
         const params = { id: view.id }
-        const decideReplace = Effect.flatMap(plain.get({ params }).pipe(as(marcus)), (now) =>
+        const decideReplace = Effect.flatMap(plain.get({ query: { row: [] }, params }).pipe(as(marcus)), (now) =>
           plain
             .decide({
               params,
@@ -1906,7 +1906,7 @@ describe("a save worked out again because something it read changed, and a colum
           2,
           [{ rowId: "row-2", field: "unitCost", kind: "stored" }]
         ])
-        const after = yield* plain.get({ params }).pipe(as(marcus))
+        const after = yield* plain.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
       })
     )

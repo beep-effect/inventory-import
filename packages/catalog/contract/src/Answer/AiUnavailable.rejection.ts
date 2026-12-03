@@ -8,10 +8,9 @@
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import type { Book } from "@beep/locale/Catalog"
+import type { Book, Catalog } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 
-import type { ModelTrouble } from "./values/AiTrouble.value.ts"
 import { AiTrouble } from "./values/AiTrouble.value.ts"
 
 /**
@@ -21,19 +20,22 @@ import { AiTrouble } from "./values/AiTrouble.value.ts"
  *
  * @example modelSentences.busy // "The model is busy right now. Try again in a minute."
  */
-const englishTroubles: Readonly<Record<ModelTrouble, string>> = {
+const englishTroubles = {
   noKey: "No AI key is set up, so the model was not asked. Everything else works without it.",
   off: "AI is turned off, so the model was not asked. Everything else works without it.",
   refused: "AI is not available on this copy of the app. Everything else works without it.",
   busy: "The model is busy right now. Try again in a minute.",
   badAnswer: "The model answered, but its answer could not be used. Nothing it said was kept; try again.",
   down: "The model is not answering right now. Try again later."
-}
+} satisfies Catalog<typeof AiTrouble>
 
-const troubles = { cases: AiTrouble, en: englishTroubles, es: {}, "es-MX": {} } satisfies Book<typeof AiTrouble>
+/** The model troubles, rendered by the active reader. */
+export const modelTroubles = { cases: AiTrouble, en: englishTroubles, es: {}, "es-MX": {} } satisfies Book<
+  typeof AiTrouble
+>
 
 /** The same catalog words that the app supplies to its shared failure presenter. */
-export const modelSentences = R.map(englishTroubles, (_text, kind) => English.words.say(kind, troubles))
+export const modelSentences = R.map(englishTroubles, (_text, kind) => English.words.say(kind, modelTroubles))
 
 /**
  * The model could not be used: no key, AI turned off, a provider that is down or busy, a timeout, or an answer that
@@ -52,7 +54,7 @@ export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand
   { httpApiStatus: 503, description: "No model could answer. Features fall back to their non-AI path." }
 ) {
   get reason(): string {
-    return English.words.say(this.kind, troubles)
+    return English.words.say(this.kind, modelTroubles)
   }
 }
 /** `AiUnavailable` on the wire. */

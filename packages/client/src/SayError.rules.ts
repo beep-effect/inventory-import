@@ -33,10 +33,11 @@ import { ChunkNotLoaded } from "./Chunk.browser.ts"
 import { ConsistencyTimeout } from "./ConsistencyTimeout.schema.ts"
 import { FailureText, sayFailure } from "./Failure.catalog.ts"
 import { FileMoved } from "./File.browser.ts"
+import { moreRequestIssues, sayLocatedIssue } from "./RequestIssue.catalog.ts"
 import { installedRefusals, installedReporting, installedTroubles } from "./SayError.runtime.ts"
 import { HttpStatusKind, ServerStatus, TooManyStatus } from "./SayError.schema.ts"
 
-/** A failure as the person reads it: a short title, one or two sentences, and every problem when there are several. */
+/** A failure as the person reads it: a short title, an explanation, and the separate problems when there are several. */
 export type Said = {
   readonly title: string
   readonly sentence: string
@@ -177,10 +178,16 @@ class RequestIssues extends S.Opaque<RequestIssues, { readonly brand: unique sym
 ) {}
 /** One issue of a refused request, by the path to the value refused. */
 class IssuePath extends S.Opaque<IssuePath, { readonly brand: unique symbol }>()(
-  S.Struct({ path: S.Array(S.Unknown) }).annotate({
+  S.Struct({ path: S.Array(S.Union([S.String, S.Int])) }).annotate({
     description: "The path to the value one issue of a refused request names."
   })
 ) {}
+
+// Effect's legacy problem can carry entries without a path. Only its located issues are shown.
+const legacyRequestPaths = (error: unknown): ReadonlyArray<ReadonlyArray<string | number>> =>
+  A.flatMap(A.fromOption(S.decodeUnknownOption(RequestIssues)(error)), (problem) =>
+    A.getSomes(A.map(problem.errors, (issue) => O.map(S.decodeUnknownOption(IssuePath)(issue), (one) => one.path)))
+  )
 
 /**
  * Every problem of a refused request, one sentence each, all at once. `fields` names the screen's fields in its own
@@ -190,16 +197,45 @@ const requestProblems: {
   (fields: Readonly<Record<string, string>>): (error: unknown) => ReadonlyArray<string>
   (error: unknown, fields: Readonly<Record<string, string>>): ReadonlyArray<string>
 } = dual(2, (error: unknown, fields: Readonly<Record<string, string>>): ReadonlyArray<string> =>
-  // The problem's class guard recognizes instances, including any whose fields have since changed: so its issues are
-  // read by their shape, and an issue with no path is passed over.
-  A.dedupe(
-    A.flatMap(A.fromOption(S.decodeUnknownOption(RequestIssues)(error)), (problem) =>
-      A.flatMap(problem.errors, (issue) =>
-        A.fromOption(O.map(S.decodeUnknownOption(IssuePath)(issue), (one) => sayRequestIssue(one.path, { fields })))
+  A.dedupe(A.map(legacyRequestPaths(error), sayRequestIssue({ fields })))
+)
+
+/** Place typed request issues on their payload fields, with request-wide problems on the form. */
+export const formIssuesOfRequest = (
+  error: unknown
+): O.Option<ReadonlyArray<{ readonly path: ReadonlyArray<string | number>; readonly message: string }>> => {
+  const pathOf = (path: ReadonlyArray<string | number>) =>
+    O.match(A.head(path), {
+      onNone: A.empty,
+      onSome: (slot) => (slot === "payload" ? A.drop(path, 1) : A.empty())
+    })
+  const typed = S.is(RequestRejected)(error)
+  const issues = typed
+    ? A.map(error.errors, (issue) => ({ path: pathOf(issue.path), message: sayLocatedIssue(issue, {}) }))
+    : S.is(HttpApiError.BadRequestProblem)(error)
+      ? A.map(legacyRequestPaths(error), (path) => ({
+          path: pathOf(path),
+          message: sayRequestIssue(path, { fields: {} })
+        }))
+      : A.empty()
+  if (typed && error.more) {
+    const first = A.findFirst(issues, (issue) => A.isReadonlyArrayEmpty(issue.path))
+    const message = O.match(first, {
+      onNone: () => moreRequestIssues,
+      onSome: ({ message }) => `${message} ${moreRequestIssues}`
+    })
+    sayError(error, { fields: {} })
+    return O.some(
+      A.append(
+        A.filter(issues, (issue) => A.isReadonlyArrayNonEmpty(issue.path)),
+        { path: A.empty(), message }
       )
     )
-  )
-)
+  }
+  if (A.isReadonlyArrayEmpty(issues)) return O.none()
+  sayError(error, { fields: {} })
+  return O.some(issues)
+}
 
 // Weak, so a failure already reported is let go with it; Effect has no weak collection to use instead.
 const reported = new WeakMap<object, O.Option<TraceId>>()
@@ -282,6 +318,24 @@ const said: {
   (title: string, sentence: string): Said
 } = dual(2, (title: string, sentence: string): Said => ({ title, sentence, problems: [], reference: O.none() }))
 
+const rejectedRequest = ({
+  rejected,
+  fields
+}: {
+  readonly rejected: RequestRejected
+  readonly fields: Readonly<Record<string, string>>
+}): Said => {
+  const problems = A.map(rejected.errors, sayLocatedIssue(fields))
+  const title = sayFailure(FailureText.cases.RequestTitle.make({}))
+  if (!A.isReadonlyArrayNonEmpty(problems))
+    return said(title, rejected.more ? moreRequestIssues : sayFailure(FailureText.cases.ReloadRequest.make({})))
+  const all = rejected.more ? A.append(problems, moreRequestIssues) : problems
+  return {
+    ...said(title, A.join(all, " ")),
+    problems: all.length > 1 ? all : []
+  }
+}
+
 /**
  * The words of the API's own problem documents, Effect's classes told apart by class: a refused request says each of
  * its problems, and a server error says it may not have gone through.
@@ -292,24 +346,26 @@ const problemSaid: {
 } = dual(2, (error: unknown, fields: Readonly<Record<string, string>>): O.Option<Said> =>
   S.is(HttpApiError.InternalServerErrorProblem)(error)
     ? O.some(ourSide)
-    : O.map(O.liftPredicate(error, S.is(S.Union([HttpApiError.BadRequestProblem, RequestRejected]))), (refused) =>
-        A.match(requestProblems(refused, fields), {
-          onEmpty: () =>
-            said(
-              sayFailure(FailureText.cases.RequestTitle.make({})),
-              sayFailure(FailureText.cases.ReloadRequest.make({}))
-            ),
-          onNonEmpty: (problems): Said => ({
-            title: sayFailure(FailureText.cases.RequestTitle.make({})),
-            sentence:
-              problems.length === 1
-                ? A.headNonEmpty(problems)
-                : sayFailure(FailureText.cases.SeveralProblems.make({ count: problems.length })),
-            problems: problems.length > 1 ? problems : [],
-            reference: O.none()
+    : S.is(RequestRejected)(error)
+      ? O.some(rejectedRequest({ rejected: error, fields }))
+      : O.map(O.liftPredicate(error, S.is(HttpApiError.BadRequestProblem)), (refused) =>
+          A.match(requestProblems(refused, fields), {
+            onEmpty: () =>
+              said(
+                sayFailure(FailureText.cases.RequestTitle.make({})),
+                sayFailure(FailureText.cases.ReloadRequest.make({}))
+              ),
+            onNonEmpty: (problems): Said => ({
+              title: sayFailure(FailureText.cases.RequestTitle.make({})),
+              sentence:
+                problems.length === 1
+                  ? A.headNonEmpty(problems)
+                  : sayFailure(FailureText.cases.SeveralProblems.make({ count: problems.length })),
+              problems: problems.length > 1 ? problems : [],
+              reference: O.none()
+            })
           })
-        })
-      )
+        )
 )
 
 /** The words a failure has of its own, and none for one that would read “Something went wrong”. */

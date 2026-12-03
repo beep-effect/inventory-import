@@ -210,6 +210,10 @@ it("preserves a form issue's path and English while each reader words the check 
   const english = formIssueFormatter(wordsOf("en"))(issue)
   const pseudo = formIssueFormatter(wordsOf("en-XA"))(issue)
   expect(english).toEqual(original)
+  expect(english.issues).toEqual([
+    { path: ["name"], message: "Expected a value with a length of at least 3" },
+    { path: ["sku"], message: "Missing key" }
+  ])
   expect(A.map(pseudo.issues, (one) => one.path)).toEqual(A.map(english.issues, (one) => one.path))
   expect(A.map(pseudo.issues, (one) => one.message)).toEqual([
     expect.stringMatching(/^\[/),

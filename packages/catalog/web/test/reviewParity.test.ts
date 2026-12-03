@@ -226,7 +226,7 @@ describe("the screen and the server apply decisions the same way", () => {
             )
             // Each says the review's own sentence, which names the kept row, on the screen as on the server.
             for (const row of leftOut) {
-              expect(row.reason).toMatchObject(O.some({ kept: String(rivals.row.line) }))
+              expect(row.reason).toMatchObject(O.some({ kept: { rowNumber: rivals.row.line, label: O.none() } }))
               expect(
                 O.flatMap(
                   A.findFirst(after.views, (view) => view.row.id === row.id),

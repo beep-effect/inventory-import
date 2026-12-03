@@ -30,7 +30,7 @@ import {
 
 import { stagedTableOf } from "./support.ts"
 
-const headings = ["SKU", "Name", "Category", "Unit", "Cost"]
+const headings = ["SKU", "Name", "Category", "Unit", "Cost", "Vendors"]
 
 const reviewOf = (input: {
   readonly lines: ReadonlyArray<Readonly<Record<string, string>>>
@@ -102,6 +102,29 @@ it("says an empty value as empty, and a long one by its start and its length", (
   )
   expect(differenceLine({ field: "name", stored: Str.repeat(5000)("x"), file: "Oak Crate" })).toBe(
     `Name is “${Str.repeat(80)("x")}…” (5,000 characters) in Items, “Oak Crate” in this file`
+  )
+})
+
+it("compares both vendor costs exactly even if they would become the same float", () => {
+  const line = { SKU: "BBB-0001", Name: "Oak Crate", Category: "packaging", Unit: "EA", Cost: "2" }
+  const file = { ...line, Vendors: '[{"vendor_name":"Acme","unit_cost":999999999999.0003}]' }
+  const storedAsText = { ...line, Vendors: '[{"vendor_name":"Acme","unit_cost":"999999999999.0002"}]' }
+  const current = reviewOf({ lines: [file], storedItems: [storedAs(storedAsText)] })
+  expect(questionOf(current)).toEqual(
+    RowReason.cases.StoredDiffers.make({
+      sku: file.SKU,
+      differences: [
+        {
+          field: "vendors",
+          stored: ComparedValue.cases.Text.make({
+            text: '[{"vendor_name":"Acme","unit_cost":999999999999.0002,"is_preferred":false}]'
+          }),
+          file: ComparedValue.cases.Text.make({
+            text: '[{"vendor_name":"Acme","unit_cost":999999999999.0003,"is_preferred":false}]'
+          })
+        }
+      ]
+    })
   )
 })
 

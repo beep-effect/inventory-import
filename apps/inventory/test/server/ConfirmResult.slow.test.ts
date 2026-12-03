@@ -260,7 +260,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       expect(before).toEqual([])
 
       // On the memory host the key's run is tried again when the import's next event comes: here, its take-back.
-      const view = yield* delivering(client.imports.get({ params: { id: staged.id } }).pipe(marcus))
+      const view = yield* delivering(client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus))
       yield* delivering(client.imports.takeBack({ params: { id: staged.id }, payload: takeBackOf(view) }).pipe(marcus))
       yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
       const after = yield* counted(staged.id)

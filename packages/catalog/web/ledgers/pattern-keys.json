@@ -1,18 +1,10 @@
 {
-  "packages/catalog/web/src/ImportPage.screen.tsx": 1,
   "packages/catalog/web/src/ImportReview.rules.ts": 1,
-  "packages/catalog/web/src/Imports.atoms.ts": 1,
   "packages/catalog/web/src/ItemEdit.form.ts": 1,
   "packages/catalog/web/src/ItemEditor.screen.tsx": 1,
   "packages/catalog/web/src/ItemsPage.screen.tsx": 1,
-  "packages/catalog/web/src/MatchStep.screen.tsx": 1,
   "packages/catalog/web/src/ResultStep.screen.tsx": 1,
   "packages/catalog/web/src/ReviewStep.screen.tsx": 1,
-  "packages/catalog/web/src/Upload.atoms.ts": 1,
-  "packages/catalog/web/src/Upload.state.ts": 1,
-  "packages/catalog/web/src/UploadStep.screen.tsx": 1,
   "packages/catalog/web/src/internal/cellDrafts.ts": 1,
-  "packages/catalog/web/src/internal/format.tsx": 1,
-  "packages/catalog/web/src/internal/itemText.ts": 1,
-  "packages/catalog/web/src/internal/route.ts": 1
+  "packages/catalog/web/src/internal/itemText.ts": 1
 }

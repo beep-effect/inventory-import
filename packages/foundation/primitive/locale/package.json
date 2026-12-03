@@ -13,6 +13,7 @@
     "./Issue": "./src/Issue.schema.ts",
     "./IssueWords": "./src/IssueWords.ts",
     "./Reader": "./src/Reader.schema.ts",
+    "./ReaderRequest": "./src/ReaderRequest.ts",
     "./Entry": "./src/Entry.schema.ts",
     "./Catalog": "./src/Catalog.ts",
     "./Formatters": "./src/Formatters.ts",

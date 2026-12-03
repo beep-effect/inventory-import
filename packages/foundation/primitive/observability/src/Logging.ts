@@ -187,7 +187,7 @@ const referenceOf = (context: Context.Context<never>): { readonly reference?: st
  * stack included: only a defect carries a stack. A typed failure (a refused write, a missing member, a model that did
  * not answer) is one line with no stack (Benjamin, 2026-11-29, "a routine refusal is one log line with no stack"):
  * what was refused (`refusedLine`), at the level the error declares (`ErrorReporter.severity`: Warn for a 409 and a
- * 429, Info for the rest, `bun run reporting:check`), and who was refused, by the actor and organization ids the
+ * 429, Info for the rest, `bun run beep laws reporting`), and who was refused, by the actor and organization ids the
  * identity middleware puts on every line inside a request. Interruptions are not reported.
  *
  * What it can print is safe by construction: a refusal's line names its tag and never its `reason` or another field

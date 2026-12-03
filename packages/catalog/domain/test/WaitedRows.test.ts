@@ -178,7 +178,7 @@ const people: {
       SaveAnswer,
       AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead | StorageUnavailable
     > {
-      const now = yield* imports.get({ params }).pipe(as(marcus))
+      const now = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
       return yield* imports.decide({ params, payload: request({ ...save, on: now.revision }) }).pipe(as(marcus))
     }),
     /** Dana's save, with the rows that waited. */
@@ -188,7 +188,9 @@ const people: {
       imports.match({ params, payload: { field, column: O.some(column(heading)) } }).pipe(as(marcus))
     ),
     stored: (rows: ReadonlyArray<string>) =>
-      Effect.map(imports.get({ params }).pipe(as(dana)), (now) => A.map(rows, (row) => R.get(now.decisions, row)))
+      Effect.map(imports.get({ query: { row: [] }, params }).pipe(as(dana)), (now) =>
+        A.map(rows, (row) => R.get(now.decisions, row))
+      )
   }
 })
 
@@ -1176,7 +1178,7 @@ describe("a row that waited across a match, and the items since", () => {
     > {
       const seeded = yield* takenAndStanding
       const { imports, params } = seeded
-      const before = yield* imports.get({ params }).pipe(as(marcus))
+      const before = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
       yield* imports
         .commit({
           params,
@@ -1556,7 +1558,7 @@ describe("what lands between a save's comparison and its write", () => {
       > {
         const { imports: plain, view, params, stored } = yield* seeded
         const flip = Effect.gen(function* () {
-          const now = yield* plain.get({ params }).pipe(as(marcus))
+          const now = yield* plain.get({ query: { row: [] }, params }).pipe(as(marcus))
           const out = O.isSome(R.get(now.decisions, "row-5"))
           yield* people(plain, params.id).marcusSaves(out ? { clear: ["row-5"] } : { set: { "row-5": { out: true } } })
         }).pipe(Effect.orDie)
@@ -1598,7 +1600,7 @@ describe("what lands between a save's comparison and its write", () => {
         const { imports: plain, view, params } = yield* seeded
         // Dana's other tab puts row 5 out and back, as herself, before each try of this one.
         const otherTab = Effect.gen(function* () {
-          const now = yield* plain.get({ params }).pipe(as(dana))
+          const now = yield* plain.get({ query: { row: [] }, params }).pipe(as(dana))
           const out = O.isSome(R.get(now.decisions, "row-5"))
           yield* plain
             .decide({
@@ -1684,7 +1686,7 @@ describe("what lands between a save's comparison and its write", () => {
         yield* stockSack
         const { imports: plain, params, danaSaves, matched, stored } = yield* seededSacks
         // Confirmed (the burlap sack is created), then opened again: a take-back now has something to take back.
-        const staged = yield* plain.get({ params }).pipe(as(marcus))
+        const staged = yield* plain.get({ query: { row: [] }, params }).pipe(as(marcus))
         yield* plain
           .commit({
             params,
@@ -1704,7 +1706,7 @@ describe("what lands between a save's comparison and its write", () => {
           set: { "row-2": { out: true } },
           over: { "row-2": [O.none(), O.some(mine)] }
         })
-        const after = yield* plain.get({ params }).pipe(as(marcus))
+        const after = yield* plain.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([MutableRef.get(tries), saved.decidedSince, after.createdRows, after.status]).toEqual([
           2,
           [],
@@ -1874,7 +1876,7 @@ describe("a row that waited, and who last saved what is stored", () => {
         SaveAnswer,
         AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead | StorageUnavailable
       > {
-        const now = yield* imports.get({ params }).pipe(as(who))
+        const now = yield* imports.get({ query: { row: [] }, params }).pipe(as(who))
         return yield* sends(who)({ ...save, on: now.revision })
       })
     // Who row 2 is credited to and the revision it was saved at, and who last saved it, as the store holds them.

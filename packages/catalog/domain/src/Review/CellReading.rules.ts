@@ -9,14 +9,18 @@
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Data from "effect/Data"
-import { dual, identity } from "effect/Function"
+import { dual, flow, identity } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
+import type { JSONScanner } from "jsonc-parser"
+import { createScanner } from "jsonc-parser"
+
+import { MeasurementKey, RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { Count, maxCount } from "@inventory/catalog-contract/Item/values/Count.value"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { IsoDate, isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
@@ -185,6 +189,71 @@ const DimensionsCell = S.fromJsonString(
 const decodeDimensions = S.decodeUnknownOption(DimensionsCell)
 const encodeDimensions = S.encodeOption(DimensionsCell)
 
+const numericToken = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/
+const NumericVendorCost = S.Tuple([S.String.check(S.isPattern(numericToken))])
+const isNumericVendorCost = S.is(NumericVendorCost)
+
+// An intermediate one-element tuple holds the exact number token without confusing it with a quoted cost.
+// A real array in a cost field stays invalid: its leading false keeps it distinct from the intermediate tuple.
+const protectCostTokens = (text: string): string =>
+  rewriteCostTokens({
+    text,
+    replace: (scanner) => {
+      const start = scanner.getTokenOffset()
+      const end = scanner.getPosition()
+      if (text[start] === "[") {
+        scanner.scan()
+        const empty = text[scanner.getTokenOffset()] === "]"
+        scanner.setPosition(end)
+        return O.some([end, empty ? "[false" : "[false,"])
+      }
+      const token = Str.slice(start, end)(text)
+      return numericToken.test(token) ? O.some([end, `["${token}"]`]) : O.none()
+    }
+  })
+
+/** Restore the intermediate numeric tuples in an encoded vendors cell to their original JSON number tokens. */
+export const restoreCostTokens = (text: string): string =>
+  rewriteCostTokens({
+    text,
+    replace: (scanner) => {
+      if (text[scanner.getTokenOffset()] !== "[") return O.none()
+      scanner.scan()
+      if (text[scanner.getTokenOffset()] !== '"') return O.none()
+      const digits = scanner.getTokenValue()
+      scanner.scan()
+      return numericToken.test(digits) && text[scanner.getTokenOffset()] === "]"
+        ? O.some([scanner.getPosition(), digits])
+        : O.none()
+    }
+  })
+
+const rewriteCostTokens = ({
+  text,
+  replace
+}: {
+  readonly text: string
+  readonly replace: (scanner: JSONScanner) => O.Option<readonly [end: number, token: string]>
+}): string => {
+  const scanner = createScanner(text, true)
+  let rewritten = ""
+  let previousEnd = 0
+  for (scanner.scan(); scanner.getTokenOffset() < text.length; scanner.scan()) {
+    if (text[scanner.getTokenOffset()] !== '"' || scanner.getTokenValue() !== "unit_cost") continue
+    scanner.scan()
+    if (text[scanner.getTokenOffset()] !== ":") continue
+    scanner.scan()
+    const start = scanner.getTokenOffset()
+    const replacement = replace(scanner)
+    if (O.isSome(replacement)) {
+      const [end, token] = replacement.value
+      rewritten += Str.slice(previousEnd, start)(text) + token
+      previousEnd = end
+    }
+  }
+  return rewritten + Str.slice(previousEnd)(text)
+}
+
 // One vendor as the file writes it, in the brief's own keys. A cost is a JSON number there, or the same digits in
 // quotes ("7.50"): both are read from the digits by `readDecimal`, so a quoted cost is not a cell "cut off". A name or
 // a cost left out is an Option once decoded. A vendor SKU and a lead time keep null apart from a key left out, because
@@ -193,14 +262,35 @@ class VendorCell extends S.Opaque<VendorCell, { readonly brand: unique symbol }>
   S.Struct({
     vendor_name: S.OptionFromOptionalKey(S.String),
     vendor_sku: S.String.pipe(S.NullOr, S.OptionFromOptionalKey),
-    unit_cost: S.OptionFromOptionalKey(S.Union([S.Finite, S.String])),
+    unit_cost: S.OptionFromOptionalKey(S.Union([NumericVendorCost, S.String])),
     lead_time_days: S.Finite.pipe(S.NullOr, S.OptionFromOptionalKey),
     is_preferred: S.OptionFromOptionalKey(S.Boolean)
   })
 ) {}
-const VendorsCell = VendorCell.pipe(S.Array, S.fromJsonString)
+const VendorJson = S.String.pipe(
+  S.decodeTo(S.fromJsonString(S.Unknown), {
+    decode: SchemaGetter.transform(protectCostTokens),
+    encode: SchemaGetter.transform(restoreCostTokens)
+  })
+)
+const VendorsCell = VendorJson.pipe(S.decodeTo(S.Array(VendorCell)))
 const decodeVendors = S.decodeUnknownOption(VendorsCell)
 const encodeVendors = S.encodeOption(VendorsCell)
+const decodeVendorJson = S.decodeUnknownOption(VendorJson)
+
+/** Recover a vendor JSON cell for editing, retaining the spelling of each numeric cost. */
+export const parseVendorJson = (text: string): O.Option<unknown> => decodeVendorJson(text)
+
+/** Recover a vendor cost from a parsed cell for the editor, using the digits the file supplied. */
+export const vendorCostText = (value: unknown): string =>
+  isNumericVendorCost(value) ? value[0] : typeof value === "string" ? value : emptyText
+
+/** Read a nonempty numeric cost token as an exact amount, including plain decimal and exponent spellings. */
+export const readNumericVendorCost = (token: string): O.Option<UnitCost> => {
+  const decimal = O.map(BigDecimal.fromString(token), BigDecimal.normalize)
+  const bounded = O.filter(decimal, ({ scale }) => scale >= -11 && scale <= 4)
+  return O.flatMap(bounded, flow(BigDecimal.format, readUnitCost))
+}
 
 export type Read<A> = Data.TaggedEnum<{
   readonly ok: { readonly value: A }
@@ -325,8 +415,10 @@ export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
   const { length, width, height, unit } = cell.value
   const measured = O.all({ length, width, height })
   if (O.isNone(measured)) {
-    const missing = A.filter(["length", "width", "height"] as const, (key) => O.isNone(cell.value[key]))
-    return bad(RowReason.cases.MissingMeasurements.make({ missing }))
+    const missing = A.filter(MeasurementKey.literals, (key) => O.isNone(cell.value[key]))
+    return A.isReadonlyArrayNonEmpty(missing)
+      ? bad(RowReason.cases.MissingMeasurements.make({ missing }))
+      : bad(RowReason.cases.UnreadableDimensions.make({}))
   }
   const sizes = measured.value
   if (sizes.length <= 0 || sizes.width <= 0 || sizes.height <= 0) {
@@ -360,9 +452,10 @@ export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
     const name = given.value
     const written = vendor.unit_cost
     if (O.isNone(written)) return Result.fail(RowReason.cases.VendorCostMissing.make({ position, name }))
-    const cost = readUnitCost(`${written.value}`)
+    const spelling = vendorCostText(written.value)
+    const cost = typeof written.value === "string" ? readUnitCost(spelling) : readNumericVendorCost(spelling)
     if (O.isNone(cost)) {
-      return Result.fail(RowReason.cases.VendorCostInvalid.make({ position, name, written: String(written.value) }))
+      return Result.fail(RowReason.cases.VendorCostInvalid.make({ position, name, written: spelling }))
     }
     const lead = O.flatMap(vendor.lead_time_days, O.fromNullOr)
     const wrongLead = O.filter(lead, (days) => !Number.isInteger(days) || days < 0)
@@ -440,7 +533,7 @@ export const itemText = (item: ItemFields): Readonly<Record<Field, string>> => (
             VendorCell.make({
               vendor_name: O.some(vendor.vendorName),
               vendor_sku: vendor.vendorSku,
-              unit_cost: O.some(Number(costDigits(vendor.unitCost))),
+              unit_cost: NumericVendorCost.makeOption([costDigits(vendor.unitCost)]),
               lead_time_days: vendor.leadTimeDays,
               is_preferred: O.some(vendor.isPreferred)
             })

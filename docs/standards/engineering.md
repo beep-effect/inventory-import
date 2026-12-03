@@ -140,7 +140,13 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   GiB; turbo starts about its square root (at least two) and each vitest run shares the rest. A 12-CPU host with 48 GiB
   runs three tasks at once with three workers each; four CPUs run two with one. Turbo's own ten at once, each test
   run with a worker per core, drove a 12-CPU host to a load of 27 (2026-12-03). The first line of the run says each
-  width and where it came from. `VITEST_MAX_WORKERS` is let through by turbo and not hashed (`passThroughEnv` in
+  width and where it came from. Those widths are for a run alone: check runs at the same time on one host share them.
+  Each run is a file under `~/.cache/beep/host-runs/` (`<pid>-<random>`, there while the run goes; one whose process
+  is gone, or older than two hours, is removed by the next reader), and a run that starts beside others takes its part
+  of turbo's width times vitest's, so two runs on that 12-CPU host start two tasks with two workers each and four
+  start two with one. A width is never raised, a run whose caller named turbo's width is taken as it is, and a run
+  already going keeps the widths it started with. Four runs each as wide as the host kept its CPU pressure above 75%
+  under a 10-CPU quota (2026-12-03). `VITEST_MAX_WORKERS` is let through by turbo and not hashed (`passThroughEnv` in
   `turbo.json`), and turbo's width is not hashed, so no width changes a cache key. CI names both of its widths in each
   step the runner starts (the `laws` job turbo's ten and one test worker), so the host's never replace them (`packages/tooling/tool/cli/test/HostBudget.test.ts`);
   `HostBudget.schema.ts` holds the rule.
@@ -159,7 +165,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 - **Required on every new schema**: everything the starter brought already has them. The description is also the
   lead of the schema's doc block, written there by a fixer ([documentation.md](documentation.md), DOC-11).
 - **The API reference works**: the HttpApi's Scalar page (`HttpApiScalar`) in development, the OpenAPI document in
-  production. Check: in `bun run dev`, `/api/v1/docs` lists every endpoint; under `bun run preview` it answers 404
+  production. Check: in `bun run dev`, `/api/v1/docs` lists every endpoint; under `bun run start` it answers 404
   and `/api/v1/openapi.json` answers.
 
 ## Measured
@@ -173,7 +179,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 
 - **Development runs as production does as far as it can**: the Worker in workerd, a local D1, the API's headers.
   Check: `bun run dev` serves the API with its production headers.
-- **`bun run preview` is the parity check for headers**: the production build, served with every header
-  ([security](security.md)). Check: `curl -sI localhost:4173` under `bun run preview`.
+- **`bun run start` is the parity check for headers**: the production build, served with every header
+  ([security](security.md)). Check: `curl -sI localhost:4173` under `bun run start`.
 - **`bun run dev:https` is optional**: local certificates, so secure cookies and HSTS behave as deployed. The README
   says how, marked optional. Check: the README's section exists and says "optional".

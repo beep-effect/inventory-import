@@ -87,6 +87,10 @@
     "packages/catalog/host/src/SuggestionStore.adapter.ts": [1, 0, 0, 0],
     "packages/catalog/host/src/internal/importColumns.ts": [1, 0, 0, 0],
     "packages/catalog/host/src/internal/importRows.ts": [1, 0, 0, 0],
+    "packages/catalog/web/src/Activity/PastImports.component.tsx": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/catalog/web/src/UploadStep.screen.tsx"]
+    },
     "packages/catalog/web/src/Activity/ImportDecisions.atoms.ts": {
       "held": [1, 0, 0, 0],
       "from": ["packages/catalog/web/src/ImportDecisions.screen.tsx"]
@@ -134,11 +138,11 @@
     "packages/catalog/web/src/Draft/ReviewPressAct.rules.ts": [2, 0, 0, 0],
     "packages/catalog/web/src/Draft/StoredWaiting.rules.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/ImportReview.rules.ts": [2, 0, 0, 0],
-    "packages/catalog/web/src/Imports.atoms.ts": [1, 0, 0, 0],
+    "packages/catalog/web/src/Import/Imports.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/ItemsPage.screen.tsx": [5, 0, 0, 0],
     "packages/catalog/web/src/LiveReview.atoms.ts": [4, 0, 0, 0],
     "packages/catalog/web/src/MatchNotices.atoms.ts": [1, 0, 0, 0],
-    "packages/catalog/web/src/MatchStep.screen.tsx": [1, 0, 0, 0],
+    "packages/catalog/web/src/Match/MatchStep.screen.tsx": [1, 0, 0, 0],
     "packages/catalog/web/src/Notices/Notices.rules.ts": [3, 0, 0, 0],
     "packages/catalog/web/src/Reading/Reader.browser.ts": {
       "held": [2, 0, 0, 0],
@@ -147,14 +151,14 @@
     "packages/catalog/web/src/Reading/Reader.main.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/ResultStep.screen.tsx": [3, 0, 0, 0],
     "packages/catalog/web/src/ReviewDraft.atoms.ts": [4, 0, 0, 0],
-    "packages/catalog/web/src/Upload.atoms.ts": [1, 0, 0, 0],
-    "packages/catalog/web/src/UploadStep.screen.tsx": [2, 0, 0, 0],
+    "packages/catalog/web/src/Upload/Upload.atoms.ts": [1, 0, 0, 0],
+    "packages/catalog/web/src/Upload/UploadStep.screen.tsx": [1, 0, 0, 0],
     "packages/catalog/web/src/internal/WhyFlagged.tsx": [1, 0, 0, 0],
     "packages/catalog/web/test/Draft/Draft.state.test.ts": [2, 0, 0, 0],
     "packages/catalog/web/test/Draft/DraftModel.test.ts": [2, 0, 0, 0],
     "packages/catalog/web/test/Draft/KeptRows.test.ts": [4, 0, 0, 0],
     "packages/catalog/web/test/Draft/TabRows.test.ts": [3, 0, 0, 0],
-    "packages/catalog/web/test/ModelColumnMatch.test.ts": [1, 0, 0, 0],
+    "packages/catalog/web/test/Match/ModelColumnMatch.test.ts": [1, 0, 0, 0],
     "packages/catalog/web/test/support/draftWorld.ts": [1, 0, 0, 0],
     "packages/catalog/web/test/support/draftWorldCommands.ts": [8, 0, 0, 0],
     "packages/catalog/web/test/support/draftWorldParts.ts": [15, 0, 0, 0],

@@ -17,6 +17,7 @@ import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { costText, countText, totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
 import { vendorsDraft } from "@inventory/catalog-web/CellDrafts"
+import { leftToDecide } from "@inventory/catalog-web/Import/ImportWords.rules"
 import {
   reasonShown,
   regionColumns,
@@ -24,7 +25,6 @@ import {
   toRegionDecisions,
   toRegionRows
 } from "@inventory/catalog-web/ImportReview"
-import { leftToDecide } from "@inventory/catalog-web/ImportWords"
 import { dimensionsCellText, vendorsCellText, vendorsText } from "@inventory/catalog-web/ItemText"
 import { act, labelOf } from "@inventory/review/Draft/Act.rules"
 import { Primary, confirmLine, heldLine, primary } from "@inventory/review/Draft/Confirm.rules"

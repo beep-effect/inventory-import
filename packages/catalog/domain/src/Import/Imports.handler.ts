@@ -56,12 +56,10 @@ import { DecisionDelta } from "@inventory/catalog-contract/Import/values/Decisio
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
-import type { Proposal } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import type { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -94,7 +92,6 @@ import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
 import { itemsChangedFailure } from "../Confirm/ConfirmChanged.rules.ts"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
-import type { ReviewedRow } from "../Review/Review.rules.ts"
 import type { Review } from "../Review/Review.rules.ts"
 import { carryDecisions, needsAtStart, noHistory, review, ruleFixes } from "../Review/Review.rules.ts"
 import { stagingProblem } from "../Staging/Staging.rules.ts"
@@ -753,85 +750,88 @@ export const importsEndpoints = Effect.gen(function* () {
     )
   )
 
+  const reviewView = Effect.fn("imports.reviewView")(function* ({
+    actor,
+    draft,
+    requested
+  }: {
+    readonly actor: Member
+    readonly draft: Draft
+    readonly requested: ReadonlyArray<RowId>
+  }): Effect.fn.Return<ImportView, StorageUnavailable> {
+    const table = yield* imports.table(draft, actor.organizationId)
+    const { storedItems, decisions, current, choices, createdRows, createdIds, suggestions } = yield* reviewOf(
+      actor,
+      draft,
+      table,
+      O.none()
+    )
+    const confirmed = !DraftStatus.is.open(draft.status)
+    const outcomes = confirmed ? yield* imports.outcomes(draft.id, actor.organizationId) : []
+    const history = yield* imports.history(draft.id, actor.organizationId)
+    const takeBack = yield* imports.takeBackState(draft.id, actor.organizationId)
+    // What matches took back is named only while the import is open: once confirmed there is nothing left to decide.
+    const takenBack = confirmed ? [] : draft.takenBack
+    const fixed = confirmed ? yield* imports.fixed(draft.id, actor.organizationId) : { rows: 0, cells: 0 }
+    // What a press names, as the catalog's model holds the import; none where the server runs without it.
+    const press = O.isSome(commands)
+      ? yield* commands.value.press({ importId: draft.id, actor })
+      : O.none<PressPicture>()
+    const ids = HashSet.fromIterable(requested)
+    return ImportView.make({
+      rowDetails: A.isReadonlyArrayEmpty(requested)
+        ? []
+        : A.filterMap(current.rows, ({ id, reasons, proposals }) =>
+            HashSet.has(ids, id) ? Result.succeed({ id, reasons, proposals }) : Result.failVoid
+          ),
+      id: draft.id,
+      fileName: draft.fileName,
+      status: draft.status,
+      startedBy: draft.actorName,
+      createdAt: draft.createdAt,
+      rowCount: draft.rowCount,
+      storedItems,
+      mapping: current.mapping,
+      choices,
+      unusedColumns: current.unusedColumns,
+      createdRows,
+      createdIds,
+      decisions,
+      suggestions,
+      revision: draft.revision,
+      progress: {
+        needsAtStart: draft.needsAtStart,
+        needs: current.counts.needs,
+        decision: current.counts.decision,
+        cannot: current.counts.cannot,
+        ready: current.counts.ready,
+        fixedRows: current.fixed.rows,
+        fixedCells: current.fixed.cells,
+        rows: current.counts.rows
+      },
+      // A confirm stamps who and when in one statement: there is a result once the stamp is stored.
+      result: O.map(draft.confirmed, (stamp) => ({
+        importedBy: stamp.by,
+        importedAt: stamp.at,
+        created: A.countBy(outcomes, RowOutcome.guards.created),
+        updated: A.countBy(outcomes, RowOutcome.guards.updated),
+        already: A.countBy(outcomes, RowOutcome.guards.already),
+        notImported: A.countBy(outcomes, RowOutcome.guards.notImported),
+        takenBack: A.countBy(outcomes, RowOutcome.guards.takenBack),
+        fixed,
+        rows: outcomes
+      })),
+      history,
+      takeBack,
+      takenBack,
+      press
+    })
+  })
+
   const viewOf: {
     (draft: Draft): (actor: Member) => Effect.Effect<ImportView, StorageUnavailable>
     (actor: Member, draft: Draft): Effect.Effect<ImportView, StorageUnavailable>
-  } = dual(2, (actor: Member, draft: Draft): Effect.Effect<ImportView, StorageUnavailable> =>
-    Effect.flatMap(imports.table(draft, actor.organizationId), (table) => viewWith(actor, draft, table))
-  )
-
-  const viewWith: {
-    (draft: Draft, table: StagedTable): (actor: Member) => Effect.Effect<ImportView, StorageUnavailable>
-    (actor: Member, draft: Draft, table: StagedTable): Effect.Effect<ImportView, StorageUnavailable>
-  } = dual(
-    3,
-    Effect.fn("imports.viewWith")(function* (
-      actor: Member,
-      draft: Draft,
-      table: StagedTable
-    ): Effect.fn.Return<ImportView, StorageUnavailable> {
-      const { storedItems, decisions, current, choices, createdRows, createdIds, suggestions } = yield* reviewOf(
-        actor,
-        draft,
-        table,
-        O.none()
-      )
-      const confirmed = !DraftStatus.is.open(draft.status)
-      const outcomes = confirmed ? yield* imports.outcomes(draft.id, actor.organizationId) : []
-      const history = yield* imports.history(draft.id, actor.organizationId)
-      const takeBack = yield* imports.takeBackState(draft.id, actor.organizationId)
-      // What matches took back is named only while the import is open: once confirmed there is nothing left to decide.
-      const takenBack = confirmed ? [] : draft.takenBack
-      const fixed = confirmed ? yield* imports.fixed(draft.id, actor.organizationId) : { rows: 0, cells: 0 }
-      // What a press names, as the catalog's model holds the import; none where the server runs without it.
-      const press = O.isSome(commands)
-        ? yield* commands.value.press({ importId: draft.id, actor })
-        : O.none<PressPicture>()
-      return ImportView.make({
-        id: draft.id,
-        fileName: draft.fileName,
-        status: draft.status,
-        startedBy: draft.actorName,
-        createdAt: draft.createdAt,
-        rowCount: draft.rowCount,
-        storedItems,
-        mapping: current.mapping,
-        choices,
-        unusedColumns: current.unusedColumns,
-        createdRows,
-        createdIds,
-        decisions,
-        suggestions,
-        revision: draft.revision,
-        progress: {
-          needsAtStart: draft.needsAtStart,
-          needs: current.counts.needs,
-          decision: current.counts.decision,
-          cannot: current.counts.cannot,
-          ready: current.counts.ready,
-          fixedRows: current.fixed.rows,
-          fixedCells: current.fixed.cells,
-          rows: current.counts.rows
-        },
-        // A confirm stamps who and when in one statement: there is a result once the stamp is stored.
-        result: O.map(draft.confirmed, (stamp) => ({
-          importedBy: stamp.by,
-          importedAt: stamp.at,
-          created: A.countBy(outcomes, RowOutcome.guards.created),
-          updated: A.countBy(outcomes, RowOutcome.guards.updated),
-          already: A.countBy(outcomes, RowOutcome.guards.already),
-          notImported: A.countBy(outcomes, RowOutcome.guards.notImported),
-          takenBack: A.countBy(outcomes, RowOutcome.guards.takenBack),
-          fixed,
-          rows: outcomes
-        })),
-        history,
-        takeBack,
-        takenBack,
-        press
-      })
-    })
-  )
+  } = dual(2, (actor: Member, draft: Draft) => reviewView({ actor, draft, requested: [] }))
 
   const find: {
     (id: string): (actor: Member) => Effect.Effect<Draft, ImportNotFound>
@@ -1285,35 +1285,52 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* viewOf(actor, after)
   })
 
-  const get = Effect.fn("imports.get")(function* ({
-    params
-  }: {
+  type GetImport = {
     readonly params: { readonly id: ImportId }
-  }): Effect.fn.Return<ImportView, ImportNotFound | StorageUnavailable, CurrentActor> {
+    readonly query: { readonly row: ReadonlyArray<RowId> }
+  }
+
+  const readView = Effect.fn("imports.get")(function* ({
+    params
+  }: GetImport): Effect.fn.Return<ImportView, ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
     const draft = yield* find(actor, params.id)
     return yield* viewOf(actor, draft)
   })
 
-  const reviewedRow = Effect.fn("imports.reviewedRow")(function* ({
-    params
-  }: {
-    readonly params: { readonly id: ImportId; readonly row: RowId }
-  }): Effect.fn.Return<O.Option<ReviewedRow>, ImportNotFound | StorageUnavailable, CurrentActor> {
+  const readSparseView = Effect.fn("imports.get")(function* ({
+    params,
+    query
+  }: GetImport): Effect.fn.Return<ImportView, DraftBusy | ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
-    const draft = yield* find(actor, params.id)
-    const staged = yield* imports.table(draft, actor.organizationId)
-    const { current } = yield* reviewOf(actor, draft, staged, O.none())
-    return A.findFirst(current.rows, (row) => row.id === params.row)
+    // Choices and decisions are separate reads. Only return the details if the draft stayed at this revision.
+    const attempt = Effect.fnUntraced(function* (): Effect.fn.Return<
+      ImportView,
+      DraftContention | ImportNotFound | StorageUnavailable
+    > {
+      const draft = yield* find(actor, params.id)
+      const view = yield* reviewView({ actor, draft, requested: query.row })
+      const after = yield* find(actor, draft.id)
+      if (after.revision !== draft.revision) return yield* DraftContention.make({})
+      return view
+    })
+    return yield* attempt().pipe(
+      Effect.retry(contentionRetry),
+      Effect.catchTag("DraftContention", () => Effect.fail(busy(Overtaken.draft())))
+    )
   })
-  const rowReasons = (
-    input: Parameters<typeof reviewedRow>[0]
-  ): Effect.Effect<O.Option<ReadonlyArray<RowReason>>, ImportNotFound | StorageUnavailable, CurrentActor> =>
-    reviewedRow(input).pipe(Effect.map(O.map((row) => row.reasons)))
-  const rowProposals = (
-    input: Parameters<typeof reviewedRow>[0]
-  ): Effect.Effect<O.Option<ReadonlyArray<Proposal>>, ImportNotFound | StorageUnavailable, CurrentActor> =>
-    reviewedRow(input).pipe(Effect.map(O.map((row) => row.proposals)))
+
+  function get(
+    input: GetImport & { readonly query: { readonly row: readonly [] } }
+  ): Effect.Effect<ImportView, ImportNotFound | StorageUnavailable, CurrentActor>
+  function get(
+    input: GetImport
+  ): Effect.Effect<ImportView, DraftBusy | ImportNotFound | StorageUnavailable, CurrentActor>
+  function get(
+    input: GetImport
+  ): Effect.Effect<ImportView, DraftBusy | ImportNotFound | StorageUnavailable, CurrentActor> {
+    return A.isReadonlyArrayEmpty(input.query.row) ? readView(input) : readSparseView(input)
+  }
 
   const table = Effect.fn("imports.table")(function* ({
     params
@@ -1382,9 +1399,11 @@ export const importsEndpoints = Effect.gen(function* () {
     if (O.isSome(commands) && O.isSome(done.audited)) {
       yield* commands.value.recordSuggestion({ importId: draft.id, commandId: done.audited.value })
     }
+    const saved = yield* suggestionStore.list(draft.id, actor.organizationId)
+    const byId = R.fromEntries(A.map(saved, (suggestion) => [suggestion.id, suggestion]))
     return SuggestOutcome.make({
-      made: done.made,
-      suggestions: yield* suggestionStore.list(draft.id, actor.organizationId),
+      made: A.getSomes(A.map(done.made, (suggestion) => R.get(byId, suggestion.id))),
+      suggestions: saved,
       answeredBy: done.answeredBy,
       lines: done.lines
     })
@@ -1727,8 +1746,6 @@ export const importsEndpoints = Effect.gen(function* () {
     discardUpload,
     match,
     get,
-    rowReasons,
-    rowProposals,
     table,
     open,
     past,

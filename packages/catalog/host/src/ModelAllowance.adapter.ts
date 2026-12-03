@@ -15,6 +15,7 @@ import { taken, uncounted, usedUp } from "@inventory/catalog-domain/Answer/value
 import type { CatalogModelPurpose } from "@inventory/catalog-domain/Answer/values/CatalogModelPurpose.value"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { ModelAllowanceGateway, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import { AllowanceAnswer as GatewayAnswer } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 
 /**
@@ -33,7 +34,7 @@ export const ModelAllowanceViaUsage = Layer.effect(
       const call = yield* gateway.take(purpose)
       return GatewayAnswer.match(call, {
         taken: () => taken,
-        usedUp: () => usedUp(usedUpWords),
+        usedUp: () => usedUp({ reason: usedUpWords, dailyCalls: dailyModelCalls }),
         uncounted: (unreached) => uncounted(unreached.reason)
       })
     })

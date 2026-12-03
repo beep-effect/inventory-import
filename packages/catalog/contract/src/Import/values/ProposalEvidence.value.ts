@@ -7,147 +7,454 @@
 import * as S from "effect/Schema"
 
 import { Field } from "../../values/Field.value.ts"
+import { RowNumber } from "../../values/RowNumber.value.ts"
+
+const positive = S.Natural.check(S.isGreaterThan(0))
+const key = S.annotateKey
+const row = RowNumber.pipe(key({ description: "The row's position in the source file" }))
+const cell = S.String.pipe(key({ description: "The source cell text supporting the proposal" }))
+const matchingRows = positive.pipe(key({ description: "The number of rows with the source cell's value" }))
+const rows = S.Natural.pipe(key({ description: "The number of data rows in the source file" }))
+const agreeing = S.Natural.pipe(key({ description: "The number of other rows with the suggested value" }))
+const to = S.String.pipe(key({ description: "The suggested value" }))
+const date = S.String.pipe(key({ description: "The date this reading would write" }))
+const description = S.String.pipe(key({ description: "The row's description" }))
+const count = positive.pipe(key({ description: "The number of categories on the list" }))
+const written = S.String.pipe(key({ description: "The category as written in the file" }))
+const fieldLabel = Field.pipe(key({ description: "The field without a matched column" }))
+const heading = S.String.pipe(key({ description: "The suggested file column's heading" }))
+const filled = S.Natural.pipe(key({ description: "The number of filled cells under the heading" }))
+const clippedDigits = S.String.pipe(key({ description: "The digits after removing grouping commas" }))
+const dates = positive.pipe(key({ description: "The number of dates that admit only the proposed order" }))
+const countMatchesNames = S.makeFilter(
+  ({ count, names }: { readonly count: number; readonly names: ReadonlyArray<string> }) => count === names.length,
+  { identifier: "preferredChoiceCount", description: "The preferred vendor count agrees with the list of names" }
+)
+const isPeerCount = S.makeFilter(
+  ({ agree, peers }: { readonly agree: number; readonly peers: number }) => agree <= peers,
+  { identifier: "categoryPeerCount", description: "Only peers can agree with the proposed category" }
+)
+const filledFitsRows = ({ filled, rows }: { readonly filled: number; readonly rows: number }): boolean => filled <= rows
+const costsFitFilled = S.makeFilter(
+  ({ costs, filled }: { readonly costs: number; readonly filled: number }) => costs <= filled,
+  { identifier: "filledCostCount", description: "A cost written with a point belongs to a filled cell" }
+)
 
 /** File facts behind a proposal, or the original wording of a stored suggestion. */
-export const ProposalEvidence = S.TaggedUnion({
-  TrimSpaces: { cell: S.String, rows: S.Natural },
-  EquivalentSpelling: { cell: S.String, rows: S.Natural, to: S.String },
-  OtherRowsSay: { cell: S.String, rows: S.Natural, agreeing: S.Natural, to: S.String },
-  DollarSign: { cell: S.String, rows: S.Natural, writing: S.Natural },
-  CanonicalTags: { cell: S.String, rows: S.Natural, quotedTo: S.String },
-  CapitalSku: { cell: S.String, to: S.String },
-  CapitalSkuShared: { cell: S.String, to: S.String, rivals: S.Natural },
-  NearCategory: { cell: S.String, rows: S.Natural, to: S.String, count: S.Natural, agreeing: S.Natural },
-  PossibleCommaReadings: { cell: S.String, digits: S.String, decimal: S.String },
-  ThousandsCost: { cell: S.String, clippedDigits: S.String },
-  DecimalCommaCost: { cell: S.String, decimal: S.String, costs: S.Natural, filled: S.Natural },
-  ThousandsCount: { cell: S.String, rows: S.Natural, clippedDigits: S.String, field: Field },
-  UnknownBoolean: { cell: S.String, rows: S.Natural, agreeing: S.Natural, falseCount: S.Natural },
-  DayFirst: { dates: S.Natural },
-  MonthFirst: { dates: S.Natural },
-  AmbiguousDate: { cell: S.String, monthFirst: S.String, dayFirst: S.String },
-  DiscontinuedImplicit: { date: S.String },
-  DiscontinuedActive: { date: S.String },
-  PreferredChoice: { count: S.Natural, names: S.Array(S.String) },
-  MonthFirstLabel: { date: S.String },
-  DayFirstLabel: { date: S.String },
-  NotActive: {},
-  NoDiscontinuedDate: {},
-  PreferredLabel: { name: S.String },
-  NameFirstWords: { row: S.Natural, description: S.String },
-  NameFromDescription: { row: S.Natural, description: S.String },
-  NameOtherWords: { row: S.Natural, description: S.String },
-  CategoryNoPeers: { written: S.String, row: S.Natural, count: S.Natural },
-  CategoryPeers: {
-    written: S.String,
-    row: S.Natural,
-    count: S.Natural,
-    agree: S.Natural,
-    peers: S.Natural,
-    first: S.String,
-    to: S.String
-  },
-  ColumnEvidence: { fieldLabel: Field, heading: S.String, filled: S.Natural, rows: S.Natural },
-  ColumnExamples: {
-    fieldLabel: Field,
-    heading: S.String,
-    filled: S.Natural,
-    rows: S.Natural,
-    examples: S.Array(S.String)
-  },
-  Legacy: { text: S.String }
-}).annotate({ identifier: "ProposalEvidence", description: "Evidence and alternative readings for a proposal" })
+export const ProposalEvidence = S.Union([
+  S.TaggedStruct("TrimSpaces", { cell, rows: matchingRows }),
+  S.TaggedStruct("EquivalentSpelling", { cell, rows: matchingRows, to }),
+  S.TaggedStruct("OtherRowsSay", { cell, rows: matchingRows, agreeing, to }),
+  S.TaggedStruct("DollarSign", {
+    cell,
+    rows: matchingRows,
+    writing: S.Natural.pipe(key({ description: "The number of costs written without the currency symbol" }))
+  }),
+  S.TaggedStruct("CanonicalTags", {
+    cell,
+    rows: matchingRows,
+    quotedTo: S.String.pipe(key({ description: "The normalized tags, displayed in quotes" }))
+  }),
+  S.TaggedStruct("CapitalSku", { cell, to }),
+  S.TaggedStruct("CapitalSkuShared", {
+    cell,
+    to,
+    rivals: positive.pipe(key({ description: "The number of other rows already using the proposed SKU" }))
+  }),
+  S.TaggedStruct("NearCategory", { cell, rows: matchingRows, to, count, agreeing }),
+  S.TaggedStruct("PossibleCommaReadings", {
+    cell,
+    digits: S.String.pipe(key({ description: "The digits when the comma groups thousands" })),
+    decimal: S.String.pipe(key({ description: "The digits when the comma marks the decimal point" }))
+  }),
+  S.TaggedStruct("ThousandsCost", { cell, clippedDigits }),
+  S.TaggedStruct("DecimalCommaCost", {
+    cell,
+    decimal: S.String.pipe(key({ description: "The digits when the comma marks the decimal point" })),
+    costs: S.Natural.pipe(key({ description: "The number of costs written with a decimal point" })),
+    filled
+  }).check(costsFitFilled),
+  S.TaggedStruct("ThousandsCount", {
+    cell,
+    rows: matchingRows,
+    clippedDigits,
+    field: Field.pick(["quantityOnHand", "reorderPoint"]).pipe(key({ description: "The whole-number field" }))
+  }),
+  S.TaggedStruct("UnknownBoolean", {
+    cell,
+    rows: matchingRows,
+    agreeing,
+    falseCount: S.Natural.pipe(key({ description: "The number of rows that say false" }))
+  }),
+  S.TaggedStruct("DayFirst", { dates }),
+  S.TaggedStruct("MonthFirst", { dates }),
+  S.TaggedStruct("AmbiguousDate", {
+    cell,
+    monthFirst: S.String.pipe(key({ description: "The date when the month comes first" })),
+    dayFirst: S.String.pipe(key({ description: "The date when the day comes first" }))
+  }),
+  S.TaggedStruct("DiscontinuedImplicit", { date }),
+  S.TaggedStruct("DiscontinuedActive", { date }),
+  S.TaggedStruct("PreferredChoice", {
+    count: S.Natural.check(S.isBetween({ minimum: 2, maximum: 3 })).pipe(
+      key({ description: "The number of vendors marked preferred" })
+    ),
+    names: S.Array(S.NonEmptyString.pipe(key({ description: "A vendor marked preferred" })))
+      .check(S.isMinLength(2), S.isMaxLength(3))
+      .pipe(key({ description: "The names of all vendors marked preferred" }))
+  }).check(countMatchesNames),
+  S.TaggedStruct("MonthFirstLabel", { date }),
+  S.TaggedStruct("DayFirstLabel", { date }),
+  S.TaggedStruct("NotActive", {}),
+  S.TaggedStruct("NoDiscontinuedDate", {}),
+  S.TaggedStruct("PreferredLabel", { name: S.String.pipe(key({ description: "The vendor that would be preferred" })) }),
+  S.TaggedStruct("NameFirstWords", { row, description }),
+  S.TaggedStruct("NameFromDescription", { row, description }),
+  S.TaggedStruct("NameOtherWords", { row, description }),
+  S.TaggedStruct("CategoryNoPeers", { written, row, count }),
+  S.TaggedStruct("CategoryPeers", {
+    written,
+    row,
+    count,
+    agree: S.Natural.pipe(key({ description: "The number of peer rows that use the suggested category" })),
+    peers: positive.pipe(
+      key({ description: "The number of other rows sharing the first name word and having a valid category" })
+    ),
+    first: S.NonEmptyString.pipe(key({ description: "The first word shared by the item names" })),
+    to
+  }).check(isPeerCount),
+  S.TaggedStruct("ColumnEvidence", { fieldLabel, heading, filled, rows }).check(
+    S.makeFilter(filledFitsRows, {
+      identifier: "columnEvidenceFilled",
+      description: "The number of filled cells cannot exceed the number of source rows"
+    })
+  ),
+  S.TaggedStruct("ColumnExamples", {
+    fieldLabel,
+    heading,
+    filled,
+    rows,
+    examples: S.NonEmptyArray(
+      S.NonEmptyString.check(S.isPattern(/\S/)).pipe(key({ description: "A filled cell under the heading" }))
+    ).pipe(key({ description: "Sample values under the suggested heading" }))
+  }).check(
+    S.makeFilter(({ examples, filled, rows }) => examples.length <= filled && filledFitsRows({ filled, rows }), {
+      identifier: "columnExamplesFilled",
+      description: "Examples come from filled cells, and the filled cells come from source rows"
+    })
+  ),
+  S.TaggedStruct("Legacy", {
+    text: S.String.pipe(key({ description: "The original stored wording, including blank bases" }))
+  })
+]).pipe(
+  S.annotate({ identifier: "ProposalEvidence", description: "Evidence and alternative readings for a proposal" }),
+  S.toTaggedUnion("_tag")
+)
 export type ProposalEvidence = typeof ProposalEvidence.Type
 export declare namespace ProposalEvidence {
+  export type TrimSpaces = Extract<ProposalEvidence, { readonly _tag: "TrimSpaces" }>
+  export namespace TrimSpaces {
+    export interface Encoded {
+      readonly _tag: "TrimSpaces"
+      readonly cell: string
+      readonly rows: number
+    }
+  }
+  export type EquivalentSpelling = Extract<ProposalEvidence, { readonly _tag: "EquivalentSpelling" }>
+  export namespace EquivalentSpelling {
+    export interface Encoded {
+      readonly _tag: "EquivalentSpelling"
+      readonly cell: string
+      readonly rows: number
+      readonly to: string
+    }
+  }
+  export type OtherRowsSay = Extract<ProposalEvidence, { readonly _tag: "OtherRowsSay" }>
+  export namespace OtherRowsSay {
+    export interface Encoded {
+      readonly _tag: "OtherRowsSay"
+      readonly cell: string
+      readonly rows: number
+      readonly agreeing: number
+      readonly to: string
+    }
+  }
+  export type DollarSign = Extract<ProposalEvidence, { readonly _tag: "DollarSign" }>
+  export namespace DollarSign {
+    export interface Encoded {
+      readonly _tag: "DollarSign"
+      readonly cell: string
+      readonly rows: number
+      readonly writing: number
+    }
+  }
+  export type CanonicalTags = Extract<ProposalEvidence, { readonly _tag: "CanonicalTags" }>
+  export namespace CanonicalTags {
+    export interface Encoded {
+      readonly _tag: "CanonicalTags"
+      readonly cell: string
+      readonly rows: number
+      readonly quotedTo: string
+    }
+  }
+  export type CapitalSku = Extract<ProposalEvidence, { readonly _tag: "CapitalSku" }>
+  export namespace CapitalSku {
+    export interface Encoded {
+      readonly _tag: "CapitalSku"
+      readonly cell: string
+      readonly to: string
+    }
+  }
+  export type CapitalSkuShared = Extract<ProposalEvidence, { readonly _tag: "CapitalSkuShared" }>
+  export namespace CapitalSkuShared {
+    export interface Encoded {
+      readonly _tag: "CapitalSkuShared"
+      readonly cell: string
+      readonly to: string
+      readonly rivals: number
+    }
+  }
+  export type NearCategory = Extract<ProposalEvidence, { readonly _tag: "NearCategory" }>
+  export namespace NearCategory {
+    export interface Encoded {
+      readonly _tag: "NearCategory"
+      readonly cell: string
+      readonly rows: number
+      readonly to: string
+      readonly count: number
+      readonly agreeing: number
+    }
+  }
+  export type PossibleCommaReadings = Extract<ProposalEvidence, { readonly _tag: "PossibleCommaReadings" }>
+  export namespace PossibleCommaReadings {
+    export interface Encoded {
+      readonly _tag: "PossibleCommaReadings"
+      readonly cell: string
+      readonly digits: string
+      readonly decimal: string
+    }
+  }
+  export type ThousandsCost = Extract<ProposalEvidence, { readonly _tag: "ThousandsCost" }>
+  export namespace ThousandsCost {
+    export interface Encoded {
+      readonly _tag: "ThousandsCost"
+      readonly cell: string
+      readonly clippedDigits: string
+    }
+  }
+  export type DecimalCommaCost = Extract<ProposalEvidence, { readonly _tag: "DecimalCommaCost" }>
+  export namespace DecimalCommaCost {
+    export interface Encoded {
+      readonly _tag: "DecimalCommaCost"
+      readonly cell: string
+      readonly decimal: string
+      readonly costs: number
+      readonly filled: number
+    }
+  }
+  export type ThousandsCount = Extract<ProposalEvidence, { readonly _tag: "ThousandsCount" }>
+  export namespace ThousandsCount {
+    export interface Encoded {
+      readonly _tag: "ThousandsCount"
+      readonly cell: string
+      readonly rows: number
+      readonly clippedDigits: string
+      readonly field: "quantityOnHand" | "reorderPoint"
+    }
+  }
+  export type UnknownBoolean = Extract<ProposalEvidence, { readonly _tag: "UnknownBoolean" }>
+  export namespace UnknownBoolean {
+    export interface Encoded {
+      readonly _tag: "UnknownBoolean"
+      readonly cell: string
+      readonly rows: number
+      readonly agreeing: number
+      readonly falseCount: number
+    }
+  }
+  export type DayFirst = Extract<ProposalEvidence, { readonly _tag: "DayFirst" }>
+  export namespace DayFirst {
+    export interface Encoded {
+      readonly _tag: "DayFirst"
+      readonly dates: number
+    }
+  }
+  export type MonthFirst = Extract<ProposalEvidence, { readonly _tag: "MonthFirst" }>
+  export namespace MonthFirst {
+    export interface Encoded {
+      readonly _tag: "MonthFirst"
+      readonly dates: number
+    }
+  }
+  export type AmbiguousDate = Extract<ProposalEvidence, { readonly _tag: "AmbiguousDate" }>
+  export namespace AmbiguousDate {
+    export interface Encoded {
+      readonly _tag: "AmbiguousDate"
+      readonly cell: string
+      readonly monthFirst: string
+      readonly dayFirst: string
+    }
+  }
+  export type DiscontinuedImplicit = Extract<ProposalEvidence, { readonly _tag: "DiscontinuedImplicit" }>
+  export namespace DiscontinuedImplicit {
+    export interface Encoded {
+      readonly _tag: "DiscontinuedImplicit"
+      readonly date: string
+    }
+  }
+  export type DiscontinuedActive = Extract<ProposalEvidence, { readonly _tag: "DiscontinuedActive" }>
+  export namespace DiscontinuedActive {
+    export interface Encoded {
+      readonly _tag: "DiscontinuedActive"
+      readonly date: string
+    }
+  }
+  export type PreferredChoice = Extract<ProposalEvidence, { readonly _tag: "PreferredChoice" }>
+  export namespace PreferredChoice {
+    export interface Encoded {
+      readonly _tag: "PreferredChoice"
+      readonly count: number
+      readonly names: ReadonlyArray<string>
+    }
+  }
+  export type MonthFirstLabel = Extract<ProposalEvidence, { readonly _tag: "MonthFirstLabel" }>
+  export namespace MonthFirstLabel {
+    export interface Encoded {
+      readonly _tag: "MonthFirstLabel"
+      readonly date: string
+    }
+  }
+  export type DayFirstLabel = Extract<ProposalEvidence, { readonly _tag: "DayFirstLabel" }>
+  export namespace DayFirstLabel {
+    export interface Encoded {
+      readonly _tag: "DayFirstLabel"
+      readonly date: string
+    }
+  }
+  export type NotActive = Extract<ProposalEvidence, { readonly _tag: "NotActive" }>
+  export namespace NotActive {
+    export interface Encoded {
+      readonly _tag: "NotActive"
+    }
+  }
+  export type NoDiscontinuedDate = Extract<ProposalEvidence, { readonly _tag: "NoDiscontinuedDate" }>
+  export namespace NoDiscontinuedDate {
+    export interface Encoded {
+      readonly _tag: "NoDiscontinuedDate"
+    }
+  }
+  export type PreferredLabel = Extract<ProposalEvidence, { readonly _tag: "PreferredLabel" }>
+  export namespace PreferredLabel {
+    export interface Encoded {
+      readonly _tag: "PreferredLabel"
+      readonly name: string
+    }
+  }
+  export type NameFirstWords = Extract<ProposalEvidence, { readonly _tag: "NameFirstWords" }>
+  export namespace NameFirstWords {
+    export interface Encoded {
+      readonly _tag: "NameFirstWords"
+      readonly row: number
+      readonly description: string
+    }
+  }
+  export type NameFromDescription = Extract<ProposalEvidence, { readonly _tag: "NameFromDescription" }>
+  export namespace NameFromDescription {
+    export interface Encoded {
+      readonly _tag: "NameFromDescription"
+      readonly row: number
+      readonly description: string
+    }
+  }
+  export type NameOtherWords = Extract<ProposalEvidence, { readonly _tag: "NameOtherWords" }>
+  export namespace NameOtherWords {
+    export interface Encoded {
+      readonly _tag: "NameOtherWords"
+      readonly row: number
+      readonly description: string
+    }
+  }
+  export type CategoryNoPeers = Extract<ProposalEvidence, { readonly _tag: "CategoryNoPeers" }>
+  export namespace CategoryNoPeers {
+    export interface Encoded {
+      readonly _tag: "CategoryNoPeers"
+      readonly written: string
+      readonly row: number
+      readonly count: number
+    }
+  }
+  export type CategoryPeers = Extract<ProposalEvidence, { readonly _tag: "CategoryPeers" }>
+  export namespace CategoryPeers {
+    export interface Encoded {
+      readonly _tag: "CategoryPeers"
+      readonly written: string
+      readonly row: number
+      readonly count: number
+      readonly agree: number
+      readonly peers: number
+      readonly first: string
+      readonly to: string
+    }
+  }
+  export type ColumnEvidence = Extract<ProposalEvidence, { readonly _tag: "ColumnEvidence" }>
+  export namespace ColumnEvidence {
+    export interface Encoded {
+      readonly _tag: "ColumnEvidence"
+      readonly fieldLabel: Field.Encoded
+      readonly heading: string
+      readonly filled: number
+      readonly rows: number
+    }
+  }
+  export type ColumnExamples = Extract<ProposalEvidence, { readonly _tag: "ColumnExamples" }>
+  export namespace ColumnExamples {
+    export interface Encoded {
+      readonly _tag: "ColumnExamples"
+      readonly fieldLabel: Field.Encoded
+      readonly heading: string
+      readonly filled: number
+      readonly rows: number
+      readonly examples: readonly [string, ...ReadonlyArray<string>]
+    }
+  }
+  export type Legacy = Extract<ProposalEvidence, { readonly _tag: "Legacy" }>
+  export namespace Legacy {
+    export interface Encoded {
+      readonly _tag: "Legacy"
+      readonly text: string
+    }
+  }
   export type Encoded =
-    | { readonly _tag: "TrimSpaces"; readonly cell: string; readonly rows: number }
-    | { readonly _tag: "EquivalentSpelling"; readonly cell: string; readonly rows: number; readonly to: string }
-    | {
-        readonly _tag: "OtherRowsSay"
-        readonly cell: string
-        readonly rows: number
-        readonly agreeing: number
-        readonly to: string
-      }
-    | { readonly _tag: "DollarSign"; readonly cell: string; readonly rows: number; readonly writing: number }
-    | { readonly _tag: "CanonicalTags"; readonly cell: string; readonly rows: number; readonly quotedTo: string }
-    | { readonly _tag: "CapitalSku"; readonly cell: string; readonly to: string }
-    | { readonly _tag: "CapitalSkuShared"; readonly cell: string; readonly to: string; readonly rivals: number }
-    | {
-        readonly _tag: "NearCategory"
-        readonly cell: string
-        readonly rows: number
-        readonly to: string
-        readonly count: number
-        readonly agreeing: number
-      }
-    | {
-        readonly _tag: "PossibleCommaReadings"
-        readonly cell: string
-        readonly digits: string
-        readonly decimal: string
-      }
-    | { readonly _tag: "ThousandsCost"; readonly cell: string; readonly clippedDigits: string }
-    | {
-        readonly _tag: "DecimalCommaCost"
-        readonly cell: string
-        readonly decimal: string
-        readonly costs: number
-        readonly filled: number
-      }
-    | {
-        readonly _tag: "ThousandsCount"
-        readonly cell: string
-        readonly rows: number
-        readonly clippedDigits: string
-        readonly field: Field.Encoded
-      }
-    | {
-        readonly _tag: "UnknownBoolean"
-        readonly cell: string
-        readonly rows: number
-        readonly agreeing: number
-        readonly falseCount: number
-      }
-    | { readonly _tag: "DayFirst"; readonly dates: number }
-    | { readonly _tag: "MonthFirst"; readonly dates: number }
-    | { readonly _tag: "AmbiguousDate"; readonly cell: string; readonly monthFirst: string; readonly dayFirst: string }
-    | { readonly _tag: "DiscontinuedImplicit"; readonly date: string }
-    | { readonly _tag: "DiscontinuedActive"; readonly date: string }
-    | { readonly _tag: "PreferredChoice"; readonly count: number; readonly names: ReadonlyArray<string> }
-    | { readonly _tag: "MonthFirstLabel"; readonly date: string }
-    | { readonly _tag: "DayFirstLabel"; readonly date: string }
-    | { readonly _tag: "NotActive" }
-    | { readonly _tag: "NoDiscontinuedDate" }
-    | { readonly _tag: "PreferredLabel"; readonly name: string }
-    | { readonly _tag: "NameFirstWords"; readonly row: number; readonly description: string }
-    | { readonly _tag: "NameFromDescription"; readonly row: number; readonly description: string }
-    | { readonly _tag: "NameOtherWords"; readonly row: number; readonly description: string }
-    | { readonly _tag: "CategoryNoPeers"; readonly written: string; readonly row: number; readonly count: number }
-    | {
-        readonly _tag: "CategoryPeers"
-        readonly written: string
-        readonly row: number
-        readonly count: number
-        readonly agree: number
-        readonly peers: number
-        readonly first: string
-        readonly to: string
-      }
-    | {
-        readonly _tag: "ColumnEvidence"
-        readonly fieldLabel: Field.Encoded
-        readonly heading: string
-        readonly filled: number
-        readonly rows: number
-      }
-    | {
-        readonly _tag: "ColumnExamples"
-        readonly fieldLabel: Field.Encoded
-        readonly heading: string
-        readonly filled: number
-        readonly rows: number
-        readonly examples: ReadonlyArray<string>
-      }
-    | { readonly _tag: "Legacy"; readonly text: string }
+    | TrimSpaces.Encoded
+    | EquivalentSpelling.Encoded
+    | OtherRowsSay.Encoded
+    | DollarSign.Encoded
+    | CanonicalTags.Encoded
+    | CapitalSku.Encoded
+    | CapitalSkuShared.Encoded
+    | NearCategory.Encoded
+    | PossibleCommaReadings.Encoded
+    | ThousandsCost.Encoded
+    | DecimalCommaCost.Encoded
+    | ThousandsCount.Encoded
+    | UnknownBoolean.Encoded
+    | DayFirst.Encoded
+    | MonthFirst.Encoded
+    | AmbiguousDate.Encoded
+    | DiscontinuedImplicit.Encoded
+    | DiscontinuedActive.Encoded
+    | PreferredChoice.Encoded
+    | MonthFirstLabel.Encoded
+    | DayFirstLabel.Encoded
+    | NotActive.Encoded
+    | NoDiscontinuedDate.Encoded
+    | PreferredLabel.Encoded
+    | NameFirstWords.Encoded
+    | NameFromDescription.Encoded
+    | NameOtherWords.Encoded
+    | CategoryNoPeers.Encoded
+    | CategoryPeers.Encoded
+    | ColumnEvidence.Encoded
+    | ColumnExamples.Encoded
+    | Legacy.Encoded
 }

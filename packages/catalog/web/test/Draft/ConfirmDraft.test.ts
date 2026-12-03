@@ -38,7 +38,7 @@ import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAcce
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
-import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import {
   confirmHeldBack,
   confirmingImport,
@@ -138,8 +138,8 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
   }).pipe(
     Effect.map((registry) => {
       const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
-      registry.set(importView(id), atRevision({ revision: 10, decisions: { "row-7": kept } }))
-      registry.mount(importViewShown(id))
+      registry.set(importViewOf(id), atRevision({ revision: 10, decisions: { "row-7": kept } }))
+      registry.mount(importViewShownOf(id))
       registry.mount(reviewLocal(id))
       registry.mount(followDraft(id))
       const happened = (event: DraftEvent) => registry.set(draftEvents(id), event)
@@ -164,8 +164,8 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
           return expectedSome1.value
         },
         held: () => {
-          const expectedSome2 = registry.get(importView(id)).pipe(AsyncResult.value)
-          assertTrue(O.isSome(expectedSome2), "expected registry.get(importView(id)).pipe(AsyncResult.value)")
+          const expectedSome2 = registry.get(importViewOf(id)).pipe(AsyncResult.value)
+          assertTrue(O.isSome(expectedSome2), "expected registry.get(importViewOf(id)).pipe(AsyncResult.value)")
           return expectedSome2.value
         },
         draft: () => registry.get(draftOf(id))

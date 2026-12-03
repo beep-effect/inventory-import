@@ -14,20 +14,41 @@ export const ComparedValue = S.TaggedUnion({
   Empty: {},
   Yes: {},
   No: {},
-  Text: { text: S.String },
-  Quantity: { count: Count, unit: S.String },
-  Dollars: { amount: UnitCost }
+  Text: { text: S.String.annotateKey({ description: "The value as text, before the reason quotes it" }) },
+  Quantity: {
+    count: Count.annotateKey({ description: "How many items this value counts" }),
+    unit: S.String.annotateKey({ description: "The unit paired with this side's count" })
+  },
+  Dollars: { amount: UnitCost.annotateKey({ description: "The exact amount in US dollars" }) }
 }).annotate({
   identifier: "ComparedValue",
   description: "One value a review compares between the stored item and the file"
 })
 export type ComparedValue = typeof ComparedValue.Type
 export declare namespace ComparedValue {
-  export type Encoded =
-    | { readonly _tag: "Empty" }
-    | { readonly _tag: "Yes" }
-    | { readonly _tag: "No" }
-    | { readonly _tag: "Text"; readonly text: string }
-    | { readonly _tag: "Quantity"; readonly count: Count.Encoded; readonly unit: string }
-    | { readonly _tag: "Dollars"; readonly amount: UnitCost.Encoded }
+  export type Empty = Extract<ComparedValue, { readonly _tag: "Empty" }>
+  export namespace Empty {
+    export type Encoded = { readonly _tag: "Empty" }
+  }
+  export type Yes = Extract<ComparedValue, { readonly _tag: "Yes" }>
+  export namespace Yes {
+    export type Encoded = { readonly _tag: "Yes" }
+  }
+  export type No = Extract<ComparedValue, { readonly _tag: "No" }>
+  export namespace No {
+    export type Encoded = { readonly _tag: "No" }
+  }
+  export type Text = Extract<ComparedValue, { readonly _tag: "Text" }>
+  export namespace Text {
+    export type Encoded = { readonly _tag: "Text"; readonly text: string }
+  }
+  export type Quantity = Extract<ComparedValue, { readonly _tag: "Quantity" }>
+  export namespace Quantity {
+    export type Encoded = { readonly _tag: "Quantity"; readonly count: Count.Encoded; readonly unit: string }
+  }
+  export type Dollars = Extract<ComparedValue, { readonly _tag: "Dollars" }>
+  export namespace Dollars {
+    export type Encoded = { readonly _tag: "Dollars"; readonly amount: UnitCost.Encoded }
+  }
+  export type Encoded = Empty.Encoded | Yes.Encoded | No.Encoded | Text.Encoded | Quantity.Encoded | Dollars.Encoded
 }

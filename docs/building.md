@@ -160,7 +160,7 @@ The API runs in workerd, locally and deployed. Measured in this repo:
 - **No filesystem.** Read uploaded files in the browser, or send their text in a JSON payload. Do not use multipart
   persistence.
 - **Spreadsheets (.csv, .xlsx)**: the reader is installed; do not write another. `startUpload` from
-  `@inventory/catalog-web/Upload` (an atom: set it to the chosen file; `uploadState` is its progress, `cancelUpload` its Cancel)
+  `@inventory/catalog-web/Upload/Upload.atoms` takes an upload request with the file, a sheet choice and an `onEnd` callback. It
   reads a chosen .csv or .xlsx in a worker into one table with typed cells and Notes, then sends its rows to the
   server in pieces (`POST /api/v1/imports/uploads`, then the chunks, then finish), with its progress and Cancel;
   `SheetChooser` picks the sheet. Pattern 7 in `docs/patterns.md` has the shape, the limits and the samples.
@@ -172,7 +172,7 @@ The API runs in workerd, locally and deployed. Measured in this repo:
   prints `.dev.vars`: the app and the project's scripts read it themselves. New bindings are
   declared in `wrangler.jsonc` and typed in `src/server/env.d.ts`; each new variable goes in `.dev.vars.example`.
 - **Security headers** are in `public/_headers` (static files) and `src/server/Security.rules.ts` (API): nothing from
-  another origin, no inline `<script>`. Check `bun run preview` if you add anything that loads a resource.
+  another origin, no inline `<script>`. Check `bun run start` if you add anything that loads a resource.
 - A request whose payload does not match its Schema gets a `400` problem document naming every wrong field and its
   rule (`HttpApiMiddleware.ProblemDetails` on the `Api`). Bound every string in a payload (`Schema.isMaxLength`).
   Problems in a person's data are not request errors: review every row with a pure function, write the good ones in

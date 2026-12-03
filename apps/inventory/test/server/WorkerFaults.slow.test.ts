@@ -153,7 +153,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         const failed = A.filter(trail, (line) => line.action === "Import failed, nothing was written")
         expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["unreached.csv", "Marcus Oyelaran"]])
         const items = yield* client.items.list().pipe(marcus)
-        const still = yield* client.imports.get({ params }).pipe(marcus)
+        const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
         expect([items.length, still.status]).toEqual([0, "open"])
         // Pressed again with the Worker back, it imports: the failed press held nothing back.
         const confirmed = yield* client.imports.commit({ params, payload }).pipe(marcus)
@@ -207,7 +207,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["kept.csv", "Marcus Oyelaran"]])
         expect(A.filter(trail, (line) => line.action === "Took back an import").length).toBe(0)
         const itemsAfter = yield* client.items.list().pipe(marcus)
-        const still = yield* client.imports.get({ params }).pipe(marcus)
+        const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
         expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "imported"])
       })
     )

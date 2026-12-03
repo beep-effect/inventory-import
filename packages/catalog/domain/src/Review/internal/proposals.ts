@@ -279,7 +279,7 @@ const proposeByRule: {
     }
     return O.none()
   }
-  const countProposal = (): O.Option<Proposal> => {
+  const countProposal = (field: "quantityOnHand" | "reorderPoint"): O.Option<Proposal> => {
     if (!/^\d{1,3}(?:,\d{3})+$/.test(trimmed)) return O.none()
     const digits = Str.replaceAll(",", "")(trimmed)
     return O.some(
@@ -432,8 +432,8 @@ const proposeByRule: {
     category: categoryProposal,
     uom: noProposal,
     unitCost: costProposal,
-    quantityOnHand: countProposal,
-    reorderPoint: countProposal,
+    quantityOnHand: () => countProposal("quantityOnHand"),
+    reorderPoint: () => countProposal("reorderPoint"),
     isActive: () => O.orElse(booleanProposal(), discontinuedProposal),
     lotTracked: booleanProposal,
     tags: noProposal,

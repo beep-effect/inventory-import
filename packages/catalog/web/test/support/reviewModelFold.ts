@@ -880,7 +880,9 @@ export const modelSide = (input: {
   } = dual(5, (actor: Actor, step: string, row: string, undo: number, screen: Screen): Undid => {
     as(actor)
     const stack = stackOf(row)
-    const mine = O.exists(A.last(stack), (top) => top.level.change === undo && top.level.by === actor.memberId)
+    const named = O.filter(A.last(stack), (top) => top.level.change === undo)
+    const mine = O.exists(named, (top) => top.level.by === actor.memberId)
+    const notYours = () => NotYourStep.make({ otherAuthor: O.isSome(named) })
     const rest = A.dropRight(stack, 1)
     const under = A.last(rest)
     // The model takes the level brought to go under the decision put back only when it seals to what the row holds.
@@ -955,16 +957,14 @@ export const modelSide = (input: {
             below: keptThen ? sealed(A.map(A.take(then, then.length - 3), (held) => held.level)) : ""
           })
         ),
-        mine
-          ? Story.rejected(UndoneSince.make({ by: undone.by, change: undone.change }))
-          : Story.rejected(NotYourStep.make({})),
+        mine ? Story.rejected(UndoneSince.make({ by: undone.by, change: undone.change })) : Story.rejected(notYours()),
         ...nothingNew
       )
       heldBack("UndoRowStep", mine ? "UndoneSince" : "NotYourStep")
     })
     // Someone else decided the row since: it holds no decision of the sender's to take back.
     if (!mine) {
-      steps.push(when(command), Story.rejected(NotYourStep.make({})), ...nothingNew)
+      steps.push(when(command), Story.rejected(notYours()), ...nothingNew)
       return "NotYourStep"
     }
     // The decision lies under a later group in force: it is not taken back from under it.
@@ -1092,7 +1092,8 @@ export const modelSide = (input: {
           const command = commandSaw(changes)
           const nothingNew = [Story.then(Group.ref(`${importId}/${step}`)), Story.then(life)]
           if (group.undoneAt !== 0 || group.by !== actor.memberId) {
-            steps.push(when(command), Story.rejected(NotYourStep.make({})), ...nothingNew)
+            const otherAuthor = group.undoneAt === 0
+            steps.push(when(command), Story.rejected(NotYourStep.make({ otherAuthor })), ...nothingNew)
             return "NotYourStep"
           }
           // A later group is in force over it: only the last in force is taken back.

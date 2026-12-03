@@ -36,6 +36,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { noticeSentence } from "@inventory/catalog-web/Notices/Notices.rules"
+import { noticesFromText } from "@inventory/catalog-web/Notices/values/NoticesKept.value"
 import type * as ReviewDraft from "@inventory/catalog-web/ReviewDraft.atoms"
 import { holdLock } from "@inventory/client/Locks.browser"
 import { settle, testTime } from "@inventory/client/TestWorld"
@@ -44,7 +45,6 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import { noticesFromText } from "../../src/Notices/values/NoticesKept.value.ts"
 import { TabIdentity } from "../support/TabIdentity.schema.ts"
 import { ModuleNotLoaded, notLoaded } from "../support/promised.ts"
 import { makeWebLocks } from "../support/webLocks.adapter.ts"
@@ -214,8 +214,12 @@ const tab: {
               catch: notLoaded("@inventory/catalog-web/ReviewDraft.atoms")
             }),
             Effect.tryPromise({
-              try: () => import("@inventory/catalog-web/Imports"),
-              catch: notLoaded("@inventory/catalog-web/Imports")
+              try: () => import("@inventory/catalog-web/Import/Imports.atoms"),
+              catch: notLoaded("@inventory/catalog-web/Import/Imports.atoms")
+            }),
+            Effect.tryPromise({
+              try: () => import("@inventory/catalog-web/Import/ImportView.atoms"),
+              catch: notLoaded("@inventory/catalog-web/Import/ImportView.atoms")
             }),
             Effect.tryPromise({
               try: () => import("@inventory/catalog-web/Draft/Draft.state"),
@@ -240,7 +244,7 @@ const tab: {
       Effect.zip(testTime),
       Effect.flatMap(
         Effect.fnUntraced(function* ([
-          [leaving, review, imports, machine, tabs, support, noticed],
+          [leaving, review, imports, importView, machine, tabs, support, noticed],
           time
         ]): Effect.fn.Return<Tab, never, Scope.Scope> {
           const saves: Array<SaveRequest> = []
@@ -294,8 +298,8 @@ const tab: {
             review,
             /** The import's step is drawn over the server's view: the Review step, or the Result once it is confirmed. */
             open: (id: ImportId) => {
-              registry.set(imports.importView(id), view(id))
-              registry.mount(imports.importViewShown(id))
+              registry.set(importView.importViewOf(id), view(id))
+              registry.mount(importView.importViewShownOf(id))
               registry.mount(review.reviewLocal(id))
               return registry.mount(review.followDraft(id))
             },
@@ -322,10 +326,10 @@ const tab: {
             /** The import is read again. */
             /** The import page is open on this import's address, with no step drawn yet. */
             openAddress: (id: ImportId) => {
-              registry.mount(imports.importViewShown(id))
-              registry.mount(imports.followRemoval(id))
+              registry.mount(importView.importViewShownOf(id))
+              registry.mount(importView.followRemovalOf(id))
             },
-            readsAgain: (id: ImportId) => imports.importView(id).askAgain(registry, O.none()),
+            readsAgain: (id: ImportId) => importView.importViewOf(id).askAgain(registry, O.none()),
             asks: () => {
               registry.mount(leaving.askBeforeLeaving)
               let asked = false
@@ -344,8 +348,8 @@ const tab: {
             mountsAskAgain: () => registry.mount(leaving.askBeforeLeaving),
             /** The person removes the import, from this tab. */
             remove: (id: ImportId) => {
-              registry.mount(imports.removeImport(id))
-              registry.set(imports.removeImport(id), view(id))
+              registry.mount(imports.removeImportOf(id))
+              registry.set(imports.removeImportOf(id), view(id))
             },
             /** The tab is closed: its lock goes with it. */
             close: () => {

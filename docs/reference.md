@@ -1,5 +1,5 @@
 ---
-type: Tooling Guide
+type: Guide
 title: The reference point
 description: "Where an agent from another project reads this repository: the branch `reference`, the last commit whose push run of main passed, which only CI moves, forward only, and which a ruleset keeps every person from pushing."
 tags: [tooling, reference]
@@ -14,7 +14,7 @@ Read this repository at the branch **`reference`**, not at `main`. It is the las
 CI passed, every job of it: `main` can be red for the minutes between a merge and its fix, and `reference` is not.
 
 ```bash
-git clone -b reference https://github.com/kriegcloud/inventory-import.git
+git clone -b reference https://github.com/beep-effect/inventory-import.git
 git fetch origin reference   # in a clone you have, to bring it up to date
 ```
 

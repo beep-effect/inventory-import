@@ -425,7 +425,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
         message: `\`${name}\` is asked for at more than one version (${A.join(
           A.map(bySpec, ([spec, uses]) => `${spec} in ${A.join(A.dedupe(A.map(uses, (use) => use.at.file)), ", ")}`),
           "; "
-        )}): nothing can follow it until they agree. \`bun run deps:lint\` names them`
+        )}): nothing can follow it until they agree. \`bun run beep deps lint\` names them`
       })
     })
   }

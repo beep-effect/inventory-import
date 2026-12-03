@@ -27,7 +27,7 @@ describe("the access groups", () => {
       people: R.map(PeopleApi.endpoints, signedIn),
       activity: R.map(ActivityApi.endpoints, signedIn)
     }).toEqual({
-      identity: { session: false, members: true, me: true },
+      identity: { session: false, members: true, me: true, setLanguage: true },
       people: { list: true, add: true, setRole: true, remove: true },
       activity: { recent: true }
     })

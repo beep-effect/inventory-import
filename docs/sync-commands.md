@@ -1,5 +1,5 @@
 ---
-type: Tooling Guide
+type: Guide
 title: Versions and configuration kept in step
 description: The three commands that move dependencies, hold every repeated version to its one source and write the configuration that follows from the workspaces; what each covers, what it leaves alone, and the dependencies held back with their reasons.
 tags: [tooling, dependencies, configuration]
@@ -13,7 +13,7 @@ tree and changes nothing) and only then writes, so a check, a dry run and a writ
 
 | Command | What it does | In `bun run check` |
 | --- | --- | --- |
-| `bun run beep deps update` | Moves every dependency of every package to the registry's newest version, except the ones held back; runs `version-sync --write`; then installs once. `-- --dry-run` lists the moves and the held, and writes nothing: what `version-sync` would then bring along is not listed | no: it asks the registry |
+| `bun run beep deps update` | Moves every dependency of every package to the registry's newest version, except the ones held back; runs `version-sync --write`; then installs once. `--dry-run` lists the moves and the held, and writes nothing: what `version-sync` would then bring along is not listed | no: it asks the registry |
 | `bun run version-sync` | Names every place where a version or a date differs from its one source, and fails. `-- --write` rewrites them, `-- --dry-run` lists what would be written | yes |
 | `bun run config-sync` | Writes the lists and paths that follow from the workspaces. `-- --dry-run` lists what would be written | as `config-sync:check` |
 | `bun run beep config-sync --check` | Names what `config-sync` would write, and fails | yes |
@@ -92,8 +92,8 @@ where it is.
 | `alchemy`, `@alchemy.run/*`, `@distilled.cloud/*` | A beta pinned as one set to one commit of its library and kept as files (`vendor/alchemy`). `bun run beep vendor alchemy repin main` moves the pin (a commit in place of `main` for that commit), and `deps:update` prints that command beside them |
 | `@types/node` | Held at the Node that CI runs and `engines.node` names (22), so a type for an API the runner does not have fails the type-check. `version-sync` names an `@types/node` of another major, and the workflows |
 | `better-auth` | Its tables are a migration written by hand ([Sign-in](auth.md)), and a new version can want a table or a column they do not make. `bun run check` fails then (`apps/inventory/test/server/AuthSchema.slow.test.ts`); `bun run beep app auth schema` prints the migration to add |
-| `@better-auth/drizzle-adapter` | The adapter `better-auth` itself depends on, held at its exact version and moved with it, never alone |
-| `drizzle-orm`, `drizzle-kit` | A release candidate pinned exactly at 1.0.0-rc.6, moved by hand as one pair after reading what changed: drizzle-kit writes the migrations and snapshot that drizzle-orm's tables are compared with ([Tables](standards/tables.md), TB-1). `config-sync:check`, in `bun run check`, refuses either written as a range whatever `.syncpackrc.json` says, the two at different versions, `drizzle-kit` in the catalog without `drizzle-orm`, either declared by a package while the catalog does not name it, and the adapter at another version than `better-auth` |
+| `@better-auth/drizzle-adapter`, `@better-auth/core` | The adapter and the core `better-auth` itself depends on, each held at its exact version and moved with it, never alone. access-host's `AuthTables.test.ts` reads the core's `diffSchema` ([decision](../explorations/ideal-architecture/decisions/2026-12-03-better-auth-core-is-pinned-for-its-own-schema-diff.md)) |
+| `drizzle-orm`, `drizzle-kit` | A release candidate pinned exactly at 1.0.0-rc.6, moved by hand as one pair after reading what changed: drizzle-kit writes the migrations and snapshot that drizzle-orm's tables are compared with ([Tables](standards/tables.md), TB-1). `config-sync:check`, in `bun run check`, refuses either written as a range whatever `.syncpackrc.json` says, the two at different versions, `drizzle-kit` in the catalog without `drizzle-orm`, either declared by a package while the catalog does not name it, and the adapter or the core at another version than `better-auth` |
 | `cloudflare` | The Cloudflare SDK that wrangler pins (5.2.0), named by `@inventory/patches` so its patch is tested on the build wrangler installs. It moves when wrangler asks for another version, with its patch re-made or dropped ([Patching a dependency](patches.md)) |
 | `pako`, `@types/pako` | The Alchemy re-pin deflates with pako 2.1.0 so its archives equal zlib 1.x's byte for byte and a re-pin to the same commit changes no hash. pako 3 writes other bytes (`AlchemyRules.test.ts` fails on it); a new version moves only if that test passes |
 | `xlsx` | SheetJS publishes at its own address, and the registry's `xlsx` stopped at 0.18.5. It is written as an address and moved by hand |
@@ -150,7 +150,7 @@ depends on where it is and what it holds is written from that.
 | --- | --- | --- |
 | sources | `source` in `.syncpackrc.json` | the root's `workspaces` patterns |
 | catalog | the `dependencies` of the version group with `"policy": "catalog"` in `.syncpackrc.json`; a root with a catalog and no such group is a problem | the names in the root's `catalog` |
-| pins | an entry of the root's `catalog` that the first `semverGroups` entry naming it pins exact (`"range": ""`) is written as an exact version, never a range (`^1.0.0-rc.6` is a problem that names `1.0.0-rc.6` to write), and `drizzle-kit` is at `drizzle-orm`'s version and `@better-auth/drizzle-adapter` at `better-auth`'s (a pair is asked when the catalog names both). The four names of the pairs are held exact whatever `.syncpackrc.json` says, the one that follows is never in the catalog without its lead, and none is declared by a package while the catalog does not name it. A problem, not repaired: no command knows which version was meant ([decision](../explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md)) | the root's `catalog` and the `semverGroups` of `.syncpackrc.json` |
+| pins | an entry of the root's `catalog` that the first `semverGroups` entry naming it pins exact (`"range": ""`) is written as an exact version, never a range (`^1.0.0-rc.6` is a problem that names `1.0.0-rc.6` to write), and `drizzle-kit` is at `drizzle-orm`'s version and `@better-auth/drizzle-adapter` and `@better-auth/core` at `better-auth`'s (a pair is asked when the catalog names both). The five names of the pairs are held exact whatever `.syncpackrc.json` says, the one that follows is never in the catalog without its lead, and none is declared by a package while the catalog does not name it. A problem, not repaired: no command knows which version was meant ([decision](../explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md)) | the root's `catalog` and the `semverGroups` of `.syncpackrc.json` |
 | coverage | every package fits a `workspaces` pattern, and every pattern names a package (a problem, not repaired) | the folders with a `package.json` under `apps` and `packages` |
 | paths | a `$schema`, an `extends` and a path in a script that names nothing where it is, and would from the root | the depth of the folder it is in |
 | references | a solution file (`"files": []`) references every project beside it, the root's also each package's projects other than its `tsconfig.json`; a reference that names nothing is removed, one a person added is kept. A package's own projects are type-checked from source and have no references; none is derived | the `tsconfig*.json` files on disk |
@@ -195,7 +195,7 @@ list (the install's files, a workflow, the check commands' own rules) and the do
 a new law is one task in that `turbo.json` and one script in that package's `package.json`, each where its name sorts
 (`bun run beep laws registry-order`), and no list names it a second time (goals/merge-conflicts, step 5). Its command
 goes in `lawsCommand` where its name sorts, with its reach (`withReach("own")`, or one of the other three words of
-[the map](map.md#laws)); `bun run docs:check` refuses a law with none. The words
+[the map](map.md#laws)); `bun run beep docs check` refuses a law with none. The words
 after `--` go to turbo (`bun run beep check run --tier ci -- --filter=…`). `check run -- <command>`, without `--tier`, runs the
 command as it is written. The runner
 passes the task list and flags to turbo, adds `--continue --summarize` and a structured `--log-file`, and

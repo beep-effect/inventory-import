@@ -1,5 +1,5 @@
 ---
-type: Architecture Overview
+type: Guide
 title: Architecture in four diagrams
 description: The stored data model, one row through the import, one import through its steps, and how the layers depend on each other, as Mermaid diagrams read from the code.
 tags: [architecture, data-model, import]
@@ -158,7 +158,7 @@ no store uses the driver's Drizzle half.
 ## 2. One row through the import
 
 From `packages/catalog/domain/src/Review/Review.rules.ts` (`RowOutcome`, `Proposal.confidence`, `RowDecision`), `packages/catalog/host/src/ImportStore.adapter.ts` and the
-words in `packages/review/src/Region/ReviewWords.data.ts` and `packages/catalog/web/src/internal/format.tsx`.
+words in `packages/review/src/Region/ReviewWords.data.ts` and `packages/catalog/web/src/Import/ImportWords.data.ts`.
 
 ```mermaid
 stateDiagram-v2
@@ -203,7 +203,7 @@ turns `created` into `takenBack` only where nobody has changed the item since.
 ## 3. One import through its steps
 
 From `packages/catalog/host/src/ImportStore.adapter.ts` (`importDraft.status`, `commit`, `takeBack`, `reopen`, `remove`) and
-`packages/catalog/web/src/ImportPage.screen.tsx` (the steps Upload, Match, Review, Result).
+`packages/catalog/web/src/Import/ImportPage.screen.tsx` (the steps Upload, Match, Review, Result).
 
 ```mermaid
 stateDiagram-v2
@@ -287,12 +287,12 @@ sign-in secret into `.dev.vars` the first time).
   one click away in the user menu ("Sign in as a test account"). After a sign-out that tab shows the sign-in page. A
   production build always shows the sign-in page, and offers no test accounts.
 - **The import of a file of items**, in four steps, each its own file in `@inventory/catalog-web` (`packages/catalog/web/src/`), on the page
-  `packages/catalog/web/src/ImportPage.screen.tsx` (the import and its step are in the address, so a refresh lands on the same step):
+  `packages/catalog/web/src/Import/ImportPage.screen.tsx` (the import and its step are in the address, so a refresh lands on the same step):
 
   | Step | File | What it does |
   | --- | --- | --- |
-  | Upload | `UploadStep.screen.tsx` | A .csv or .xlsx read in a worker and sent up in pieces, with progress and Cancel (the upload's atoms, `@inventory/catalog-web/Upload`); "Use items_messy.csv" (each sample its own button) and a download link; the open imports with Continue and Remove |
-  | Match | `MatchStep.screen.tsx` | Which file column fills which field, by heading, changed by hand; shown when a required field found no column. Review waits until every required field has a column and names the ones left |
+  | Upload | `Upload/UploadStep.screen.tsx` | A .csv or .xlsx read in a worker and sent up in pieces, with progress and Cancel (the upload's atoms, `@inventory/catalog-web/Upload/Upload.atoms`); "Use items_messy.csv" (each sample its own button) and a download link; the open imports with Continue and Remove |
+  | Match | `Match/MatchStep.screen.tsx` | Which file column fills which field, by heading, changed by hand; shown when a required field found no column. Review waits until every required field has a column and names the ones left |
   | Review | `ReviewStep.screen.tsx`, `ImportReview.rules.ts` | The review region (`@inventory/review`, `packages/review`) on the rows: accept a proposal for a row or a group, pick one of two readings, type a value, keep one of two rows, leave a row out, undo and redo; the confirm button says what it will import |
   | Result | `ResultStep.screen.tsx` | What the confirm did, counted from what is stored, the rows not imported downloadable with their reasons, and the take-back (a changed record is kept and named) |
 
@@ -391,7 +391,7 @@ packages/usage/          The usage context (the day's model calls), as two packa
                         and domain/ (the
                         allowance as a model of `@alchemy.run/domain`: its aggregate, view, Apis, proof, stories and
                         mutants, hosted by apps/model).
-packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter). The kernel
+packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, agent-record-ingest). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
                         the typed helpers a record is marked with (`Terms.rules.ts`, `@inventory/kernel/TermsPointer`).
 packages/ontology/       @inventory/ontology: what is made from the vocabulary and what checks it. The projector and the
@@ -438,6 +438,10 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         services and the en-XA pseudo-locale. `@beep/unsafe-assert` (typing/) holds
                         the sole explicit compiler claim for approved library typing gaps; `@beep/test-throw`
                         (testing/) the sole `throw`, for a test double that fails as the platform does. And
+                        @beep/identity-next (modeling/identity-next): the names a package gives its declarations, one
+                        composer with three verbs (docs/standards/identity.md); built under that name until the vendored
+                        @beep/identity goes and it takes the name (goals/identity), and no package's `src` imports it
+                        yet (the tests of `@inventory/usage-domain` do). And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
                         Effect, the page's one runtime and `perKey` (goals/ui-grammar, step 7); every family may
                         import it, and it imports only `@beep/identity` and `effect`. Never edit
@@ -446,6 +450,9 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
 docs/                   Standards, the kit, patterns, the glossary and sign-in (`docs/index.md` lists them); qa/ is evidence.
 explorations/           Questions being shaped: research, decisions, briefs.
 goals/                  Work with a definition of done: SPEC.md and PLAN.md.
+packages/tooling/tool/agent-record/  @beep/agent-record: the coding-agent record on the machine, behind `bun run beep
+                        agents`: capture of each enrolled repository's Claude Code sessions, sub-agent and workflow
+                        files included, into a local outbox, with a receipt for each source on each run.
 packages/tooling/tool/cli/  @beep/repo-cli: the repository's own rules as commands (`bun run beep <group> <command>`):
                         `laws` (boundaries: which package may import which, which kind of file of a context's package
                         a layer may load, and that a domain and a contract export by one pattern key for each kind they
@@ -505,10 +512,10 @@ A technique that reads the same in another product fails the test. It goes to a 
 | Where | What it holds | Example |
 | --- | --- | --- |
 | `packages/kernel/` | Language that the contexts share. | `MemberId`, `Role`, `CurrentActor`, the ERP terms |
-| `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv` |
+| `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity-next` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |
 | `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. | `@beep/same-origin` |
-| `packages/drivers/` | An external engine, SDK or service. | `@beep/d1` |
+| `packages/drivers/` | An external engine, SDK or service. | `@beep/d1`, `@beep/agent-record-ingest` (the R2 ingest Worker) |
 
 The files that say who acts pass the test: `Identity.middleware.ts`, `Actor.context.ts`, `Agent.context.ts` and
 `SessionLookup.port.ts`. They are not an exception ([who acts is kernel language](../explorations/ideal-architecture/decisions/2026-12-01-who-acts-is-kernel-language.md)).
@@ -561,8 +568,8 @@ What each kind's files declare is its row's `declares`. A word can mean another 
 says so (`elsewhere`): a tool's `.command.ts` is a command of the terminal, the kernel's `.context.ts` a service a
 request carries. Three endings are refused with the one to write: `.store.ts` and `.gateway.ts` are `.port.ts`, and
 `.hooks.ts` is `.hook.ts`. The kinds `machine`, `controller` and `keys` are gone (decision 34 of
-explorations/module-taxonomy): a screen's state machine is `.state.ts` (`Upload.state.ts`), a controller's atoms
-`.atoms.ts` (`Upload.atoms.ts`) and its functions `.rules.ts` (`ImportReview.rules.ts`), a table of keys `.data.ts`
+explorations/module-taxonomy): a screen's state machine is `.state.ts` (`Upload/Upload.state.ts`), a controller's atoms
+`.atoms.ts` (`Upload/Upload.atoms.ts`) and its functions `.rules.ts` (`ImportReview.rules.ts`), a table of keys `.data.ts`
 (`Catalog.data.ts`).
 
 **What a UI file holds.** In a UI layer (a slice's web package, the review kit, the client, the kit, the form package
@@ -627,15 +634,14 @@ of a kind the registry does not open to that layer. It resolves each import of a
 written or by the pattern, to its file, and the file's ending is its kind: a port, a handler, an in-memory twin, a
 policy or a saga is never loaded by a screen. A slice's web package may open screen, component, atoms, runtime,
 rules, data and state the same way (`exportedBy`), and value and browser since step 11 of goals/ui-grammar, each only
-once the app reads a file of it; `packages/catalog/web`
-opens six since step 12, screen, component, atoms, runtime, rules and state (`"./*.component": "./src/*.component.tsx"`,
-read as `@inventory/catalog-web/Notices/KeptNotices.component`), keeps an exact key for each other file it exports
-until that file's last reader moves (each in its `ledgers/pattern-keys.json`), and opens data with the first file of
-that kind read from outside;
+once the app reads a file of it. The eight kinds open in `packages/catalog/web` are screen, component, atoms,
+runtime, rules, data, state and value. For example, `"./*.component": "./src/*.component.tsx"` lets readers
+import `@inventory/catalog-web/Notices/KeptNotices.component`. Activity reads data for its imports table.
+The value key lets the preload and workspace read `@inventory/catalog-web/Import/values/ImportStep.value`. Each other exported file keeps its exact key until its last reader moves.
 `packages/access/web` opens seven, screen, component, atoms, runtime, data, value and browser, and since step 11 names
 no file by an exact key and holds no ledger of the law.
 `bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a
-domain's; the exact keys the UI packages keep today (`@inventory/catalog-web/Imports`) are each
+domain's; the exact keys the UI packages keep today (`@inventory/catalog-web/ReviewStep`) are each
 package's `ledgers/pattern-keys.json`, which shrinks package by package (`goals/ui-grammar`, steps 8 to 13). A host, a
 driver and a foundation package keep a key for each file they export, which no law reads.
 

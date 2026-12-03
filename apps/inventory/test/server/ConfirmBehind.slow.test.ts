@@ -223,7 +223,9 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([clean], "items_clean.csv"))
       const staged = yield* delivering(upload({ client, table }).pipe(marcus))
-      const opened: ImportView = yield* delivering(client.imports.get({ params: { id: staged.id } }).pipe(marcus))
+      const opened: ImportView = yield* delivering(
+        client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
+      )
       // What the screen shows before any act: what a confirm would do once row 2 is left out and put back.
       const shown = pressOf(opened.press).shown
 
@@ -304,7 +306,9 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
       const table = yield* stage(new File([clean], "items_clean_2.csv"))
       const staged = yield* delivering(upload({ client, table }).pipe(marcus))
       const decided = yield* delivering(leaveOutRowTwo(staged.id))
-      const opened = yield* delivering(client.imports.get({ params: { id: staged.id } }).pipe(marcus))
+      const opened = yield* delivering(
+        client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
+      )
       const { shown } = pressOf(opened.press)
       const models = yield* Models
       const server = yield* models.catalogServer
@@ -351,7 +355,9 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
       yield* delivering(
         member.ImportReview({ importId: reference.id }, { atLeast: shownAfter.commits, headers }).pipe(Effect.orDie)
       )
-      const referenceView = yield* delivering(client.imports.get({ params: { id: reference.id } }).pipe(marcus))
+      const referenceView = yield* delivering(
+        client.imports.get({ query: { row: [] }, params: { id: reference.id } }).pipe(marcus)
+      )
       const pictured = pressOf(referenceView.press)
       expect(pictured.seen).toBe(1)
 

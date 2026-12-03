@@ -145,25 +145,32 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
           rows: 200
         })
         const params = { id: staged.id }
-        const reasons = yield* client.imports.rowReasons({
-          params: { ...params, row: RowId.make("row-25") },
+        const details = yield* client.imports.get({
+          params,
+          query: { row: A.map(["row-3", "row-18", "row-25", "row-999999", "row-25"], (id) => RowId.make(id)) },
           responseMode: "response-only"
         })
-        expect(reasons.status).toBe(200)
-        const body = yield* reasons.json
-        expect(body).toEqual([RowReason.cases.NegativeCost.make({ cell: "-2.44" })])
-        const proposals = yield* client.imports.rowProposals({
-          params: { ...params, row: RowId.make("row-18") },
-          responseMode: "response-only"
+        expect(details.status).toBe(200)
+        const detailedBody = yield* details.json
+        expect(detailedBody).toMatchObject({
+          revision: staged.revision,
+          rowDetails: [
+            { id: "row-3", reasons: [], proposals: [] },
+            {
+              id: "row-18",
+              proposals: [
+                {
+                  field: "uom",
+                  basis: ProposalEvidence.cases.OtherRowsSay.make({ cell: "bx", rows: 2, agreeing: 58, to: "BX" })
+                }
+              ]
+            },
+            { id: "row-25", reasons: [RowReason.cases.NegativeCost.make({ cell: "-2.44" })] }
+          ]
         })
-        expect(proposals.status).toBe(200)
-        const proposed = yield* proposals.json
-        expect(proposed).toMatchObject([
-          {
-            field: "uom",
-            basis: ProposalEvidence.cases.OtherRowsSay.make({ cell: "bx", rows: 2, agreeing: 58, to: "BX" })
-          }
-        ])
+        const ordinary = yield* client.imports.get({ params, query: { row: [] }, responseMode: "response-only" })
+        const ordinaryBody = yield* ordinary.json
+        expect(ordinaryBody).not.toHaveProperty("rowDetails")
         const saved = yield* client.imports.decide({
           params,
           payload: SaveRequest.make({

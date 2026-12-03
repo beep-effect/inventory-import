@@ -18,7 +18,7 @@ import { vi } from "vitest"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { importView } from "@inventory/catalog-web/Imports"
+import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { shownRows } from "@inventory/catalog-web/ResultStep"
 import { settle } from "@inventory/client/TestWorld"
 
@@ -80,7 +80,7 @@ describe("the Result step's rows", () => {
           }
         }
       })
-      registry.mount(importView(importId))
+      registry.mount(importViewOf(importId))
       let worked = 0
       registry.subscribe(shownRows(importId), () => (worked += 1))
       yield* settle
@@ -89,9 +89,9 @@ describe("the Result step's rows", () => {
       expect(first).toEqual([rows[1]])
       const before = worked
 
-      registry.refresh(importView(importId))
+      registry.refresh(importViewOf(importId))
       yield* settle
-      registry.refresh(importView(importId))
+      registry.refresh(importViewOf(importId))
       yield* settle
       expect(asked).toBe(3)
       expect(registry.get(shownRows(importId))).toBe(first)
@@ -151,7 +151,7 @@ describe("the Result step's rows", () => {
       registry.mount(shownRows(importId))
       yield* settle
       expect(registry.get(shownRows(importId))).toEqual([takenBack])
-      registry.set(importView(importId), clean)
+      registry.set(importViewOf(importId), clean)
       yield* settle
       expect(registry.get(shownRows(importId))).toEqual([created, already])
     })

@@ -193,7 +193,7 @@ const importedWith = Effect.fn("test.importedWith")(function* (input: {
   yield* delivering(
     member.ImportReview({ importId: staged.id }, { atLeast: decided.commits, headers }).pipe(Effect.orDie)
   )
-  const view = yield* delivering(client.imports.get({ params: { id: staged.id } }).pipe(marcus))
+  const view = yield* delivering(client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus))
   yield* delivering(
     client.imports
       .commit({

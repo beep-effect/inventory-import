@@ -552,7 +552,7 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
           (n) => [`row-${n + 2}`, n < replaced ? replacing : n >= maxStagedRows - leftOut ? out : typed] as const
         )
       )
-      const shown = yield* client.imports.get({ params: { id } }).pipe(as("mem_marcus"))
+      const shown = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(as("mem_marcus"))
       const confirmed = yield* client.imports
         .commit({
           params: { id },

@@ -211,7 +211,7 @@ describe("what a match took back from the stored decisions", () => {
           ]
           // The match's own answer names them, and so does every later view, whoever reads it.
           expect(matched.takenBack).toEqual(named)
-          expect((yield* imports.get({ params }).pipe(as(marcus))).takenBack).toEqual(named)
+          expect((yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))).takenBack).toEqual(named)
           // The audit line counts them by kind.
           const ref = yield* CatalogMemoryRef
           const line = O.getOrThrow(
@@ -667,7 +667,7 @@ describe("a draft that keeps changing under a request", () => {
           )
           expect([answer, MutableRef.get(asked)]).toEqual(["busy", draftTries])
           // Nothing was written.
-          expect((yield* imports.get({ params }).pipe(as(marcus))).revision).toBe(draft.revision)
+          expect((yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))).revision).toBe(draft.revision)
         })
       )
 
@@ -1135,7 +1135,7 @@ describe("what changes between a judgement of the decisions and its write", () =
           })
           .pipe(as(marcus))
         expect([saved.notApplied, MutableRef.get(tries)]).toEqual([[], 2])
-        const after = yield* imports.get({ params }).pipe(as(marcus))
+        const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({ stored: "replace" })))
       })
     )

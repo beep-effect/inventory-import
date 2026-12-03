@@ -5,7 +5,8 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import * as O from "effect/Option"
+import { assertNone } from "@effect/vitest/utils"
+import * as S from "effect/Schema"
 
 import { englishEvidence, storedEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
@@ -95,14 +96,40 @@ const examples = [
   [c.CategoryNoPeers.make(category), categoryStart + ", and no other row's name starts with the same word."],
   [
     c.CategoryPeers.make({ ...category, agree: 1, peers: 2, first: "brass", to: "components" }),
-    categoryStart + `; 1 of 2 other rows whose name starts with "${O.some("brass")}" says components.`
+    categoryStart + `; 1 of 2 other rows whose name starts with "brass" says components.`
   ],
   [c.ColumnEvidence.make(column), columnStart + "."],
   [c.ColumnExamples.make({ ...column, examples: ["Bolt", "Nut"] }), columnStart + ", such as Bolt, Nut."],
-  [c.Legacy.make({ text: "  As written.  " }), "  As written.  "]
+  [c.Legacy.make({ text: "  As written.  " }), "  As written.  "],
+  [c.Legacy.make({ text: 'The name starts with "some("brass")".' }), 'The name starts with "some("brass")".']
 ] satisfies ReadonlyArray<readonly [ProposalEvidence, string]>
 
 it.each(examples)("preserves the displayed and stored English of %j", (evidence, original) => {
   expect(englishEvidence(evidence)).toBe(original)
   expect(storedEvidence(evidence)).toBe(original)
+})
+
+const preferred = c.PreferredChoice.make({ count: 2, names: ["Acme", "Bolt"] })
+const peers = c.CategoryPeers.make({ ...category, agree: 1, peers: 2, first: "brass", to: "components" })
+const heading = c.ColumnExamples.make({ ...column, examples: ["Bolt", "Nut"] })
+const spaces = c.TrimSpaces.make({ cell: "  Bolt  ", rows: 1 })
+const stock = c.ThousandsCount.make({ cell: "1,023", rows: 2, clippedDigits: "1023", field: "quantityOnHand" })
+const decodeEvidence = S.decodeUnknownOption(ProposalEvidence)
+
+it.each([
+  { ...preferred, names: [] },
+  { ...preferred, count: 3 },
+  { ...peers, row: 0 },
+  { ...peers, agree: 3 },
+  { ...peers, agree: 0, peers: 0 },
+  { ...heading, examples: [] },
+  { ...heading, filled: 0, examples: ["Bolt"] },
+  { ...heading, filled: 1, examples: ["Bolt", "Nut", "Screw"] },
+  { ...heading, examples: [""] },
+  { ...heading, examples: ["  "] },
+  { ...spaces, rows: 0 },
+  { ...c.ColumnEvidence.make(column), filled: 5 },
+  { ...stock, field: "name" }
+])("refuses inconsistent evidence %j", (evidence) => {
+  assertNone(decodeEvidence(evidence))
 })

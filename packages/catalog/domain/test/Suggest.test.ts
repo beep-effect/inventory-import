@@ -38,7 +38,7 @@ import {
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 
 import type { Line } from "./support.ts"
-import { fiveLines, tableOf } from "./support.ts"
+import { fiveLines, stagedTableOf, tableOf } from "./support.ts"
 
 const ready: ReadonlyArray<Line> = A.take(fiveLines, 3)
 
@@ -235,3 +235,50 @@ it.effect(
     yield* new TestSchema.Asserts(S.fromJsonString(SuggestDigest)).encoding().succeedEffect(asked, expected)
   })
 )
+
+it("takes column examples only from the data rows of their exact heading", () => {
+  const prefix = Str.repeat(80)("X")
+  const first = `${prefix} A`
+  const second = `${prefix} B`
+  const table = stagedTableOf({
+    fileName: "columns.csv",
+    headings: ["sku", "name", first, second],
+    lines: [
+      { sku: "AAA-0001", name: "Steel Bolt", [first]: "Parts", [second]: "10" },
+      { sku: "AAA-0002", name: "Brass Nut", [first]: "Spare", [second]: " " },
+      { name: "Total", [first]: "All stock", [second]: "10 pieces" }
+    ]
+  })
+  const current = review({
+    formatters: englishReviewFormatters,
+    ...noHistory,
+    table,
+    choices: [],
+    decisions: {},
+    storedItems: []
+  })
+  const source = { table, review: current, suggestions: [] }
+  expect(digest(source).unusedHeadings).toEqual([
+    { heading: prefix, filled: 2, examples: ["Parts", "Spare"] },
+    { heading: prefix, filled: 1, examples: ["10"] }
+  ])
+  const answer = SuggestAnswer.make({
+    names: [],
+    categories: [],
+    columns: [{ field: "quantityOnHand", heading: second }]
+  })
+  const checked = guard({ source, answer, by: suggestedByRule })
+  expect(checked.suggestions).toMatchObject([
+    {
+      kind: "column",
+      heading: second,
+      basis: ProposalEvidence.cases.ColumnExamples.make({
+        fieldLabel: "quantityOnHand",
+        heading: second,
+        filled: 1,
+        rows: 2,
+        examples: ["10"]
+      })
+    }
+  ])
+})

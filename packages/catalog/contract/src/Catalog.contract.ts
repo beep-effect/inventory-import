@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
@@ -15,7 +16,7 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import * as OpenApi from "effect/http-api/OpenApi"
 
-import { nullAsNone } from "@beep/schema/Wire"
+import { emptyWhenLeftOut, nullAsNone } from "@beep/schema/Wire"
 
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
@@ -28,6 +29,7 @@ import { ImportView, OpenImports, PastImports, SuggestOutcome } from "./Import/I
 import {
   CommitRejection,
   DecideRejection,
+  DraftBusy,
   ImportNotFound,
   MatchRejection,
   RemoveRejection,
@@ -39,8 +41,6 @@ import {
 import { RemoveRequest, TakeBackRequest } from "./Import/Press.payload.ts"
 import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
 import { DecidedSince } from "./Import/values/DecidedSince.value.ts"
-import { Proposal } from "./Import/values/Proposal.value.ts"
-import { RowReason } from "./Import/values/RowReason.value.ts"
 import { StaleAccept } from "./Import/values/StaleAccept.value.ts"
 import { ItemEdit } from "./Item/Item.read.ts"
 import { ItemFacets, ItemPage } from "./Item/ItemQuery.payload.ts"
@@ -137,31 +137,23 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         OpenApi.Description,
         "Cancel: deletes the upload and every piece that arrived. An upload that already finished is left as it is. Needs the editor role."
       ),
-    HttpApiEndpoint.get("get", "/:id", { params: importId, success: ImportView, error: ImportNotFound })
+    HttpApiEndpoint.get("get", "/:id", {
+      params: importId,
+      query: {
+        row: S.ArrayEnsure(RowId)
+          .annotateKey({
+            description: "Repeat row to include the review reasons and proposals for each requested item."
+          })
+          .pipe(emptyWhenLeftOut({ empty: [], isEmpty: A.isReadonlyArrayEmpty }))
+      },
+      success: ImportView,
+      error: [ImportNotFound, DraftBusy]
+    })
       .annotate(OpenApi.Summary, "One import as the server has it now")
       .annotate(
         OpenApi.Description,
-        "The import without its rows: which column fills each field, the saved decisions, the progress, and, once confirmed, its result, its history and what a take-back would do. Any member may read it."
+        "The import without its rows: which column fills each field, the saved decisions, the progress, and, once confirmed, its result, its history and what a take-back would do. Repeat the row query parameter for reasons and proposals from this review revision. Requested items appear once in file order. Missing rows are omitted. If the draft keeps changing while those details are read, try the request again. Any member may read it."
       ),
-    HttpApiEndpoint.get("rowReasons", "/:id/rows/:row/reasons", {
-      params: { ...importId, row: RowId },
-      success: S.Array(RowReason).pipe(
-        nullAsNone({ description: "Reasons in review order, or null when the file has no such row" })
-      ),
-      error: ImportNotFound
-    })
-      .annotate(OpenApi.Summary, "The current review reasons for one item of a staged file")
-      .annotate(
-        OpenApi.Description,
-        "Uses the same saved decisions and rules as the preview. An empty list means the row has no reason. A missing row returns null."
-      ),
-    HttpApiEndpoint.get("rowProposals", "/:id/rows/:row/proposals", {
-      params: { ...importId, row: RowId },
-      success: S.Array(Proposal).pipe(
-        nullAsNone({ description: "The row's proposed changes, or null for a missing row" })
-      ),
-      error: ImportNotFound
-    }).annotate(OpenApi.Summary, "The proposals and evidence for one item of a staged file"),
     HttpApiEndpoint.get("table", "/:id/table", {
       params: importId,
       success: StagedTable,
