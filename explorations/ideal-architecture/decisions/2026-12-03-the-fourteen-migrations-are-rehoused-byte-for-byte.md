@@ -15,7 +15,7 @@ other. He was asked by dialog, with the recommended option first, and chose it.
   old order and before any new migration, in one commit. A baseline `snapshot.json` sits in the last one. Alchemy
   keeps every applied row because the hash is unchanged; nothing runs again and no stored row is touched. A test
   proves it before merge. What a local plain-Vite database needs is
-  [its own decision](2026-12-03-db-migrate-renames-the-local-ledgers-rows.md).
+  [its own decision](2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones.md).
 - Rationale: nothing applied is rewritten, and one folder holds the history. Rejected: "keep flat files, copy new
   ones in" (two folders to keep in agreement) and "squash to one baseline" (every deployed database destroyed,
   production's data included).

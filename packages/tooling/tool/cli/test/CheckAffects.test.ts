@@ -186,7 +186,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
       for (const file of [
         "packages/review/src/ReviewDraft.rules.ts",
         "packages/catalog/host/src/ImportStore.adapter.ts",
-        "apps/inventory/migrations/0001_init.sql",
+        "apps/inventory/migrations/20261118191225_0001_init/migration.sql",
         "packages/access/host/src/Auth.config.ts"
       ]) {
         const answer = yield* decide([file])

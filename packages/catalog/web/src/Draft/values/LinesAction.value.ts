@@ -1,0 +1,23 @@
+/**
+ * One press that settles several lines above the review.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { LinePick } from "./LinePick.value.ts"
+
+/** One press that settles several lines: the words on the button, and a pick on each. */
+export class LinesAction extends S.Opaque<LinesAction, { readonly brand: unique symbol }>()(
+  S.Struct({ label: S.String, picks: S.Array(LinePick) }).annotate({
+    identifier: "LinesAction",
+    description: "A button label and the picks that settle multiple decision lines"
+  })
+) {}
+export declare namespace LinesAction {
+  export interface Encoded {
+    readonly label: string
+    readonly picks: ReadonlyArray<LinePick.Encoded>
+  }
+}

@@ -2,12 +2,13 @@
  * `auth schema`: finds the tables and columns Better Auth still needs after the existing D1 migrations. The one thing
  * a reader must not break: use the same auth options as the Worker when generating the SQL.
  *
- * `bun run auth:schema` prints the SQL for the next numbered migration, or "nothing missing".
+ * `bun run auth:schema` prints the SQL for the next migration, or "nothing missing".
  * `bun run auth:schema -- --check` exits 1 when anything is missing. AuthSchema.slow.test.ts checks the same on D1 in
  * `bun run check:full`.
  *
  * Better Auth's own CLI cannot reach D1 (D1 lives in workerd), so this command does what its `generate` command does,
- * against a stand-in: every migrations/*.sql applied in order to an in-memory `node:sqlite` database (bun has the
+ * against a stand-in: every migrations/<14 digits>_<name>/migration.sql applied in name order to an in-memory
+ * `node:sqlite` database (bun has the
  * module), then Better Auth's `getMigrations` with this app's own options (`@inventory/access-host/AuthOptions`).
  * Review the output before saving it: a required column on a table that already has rows is listed as "unsafe" and
  * has to be written by hand: nullable, then filled in for the rows already there.
@@ -38,7 +39,13 @@ import { examples } from "../../Door.data.ts"
 import type { AuthPlan } from "./AuthSchema.rules.ts"
 import { authSchemaLines, checkFails } from "./AuthSchema.rules.ts"
 
-/** The migrations, in the order their names give, applied to an empty in-memory database. */
+/** drizzle-kit's folder for one migration: the fourteen digits of its time, then its name (`20261118191225_0001_init`). */
+const migrationFolder = /^\d{14}_.+/
+
+/**
+ * The migrations, in the order their folders' names give, applied to an empty in-memory database. A folder of another
+ * name, or a loose file, is not a migration: Alchemy, which applies them on deploy, reads them the same way.
+ */
 const migrated = Effect.fn("auth.migrated")(function* (): Effect.fn.Return<
   DatabaseSync,
   CommandFailed,
@@ -50,15 +57,22 @@ const migrated = Effect.fn("auth.migrated")(function* (): Effect.fn.Return<
   const unreadable = (cause: { readonly message: string }) =>
     CommandFailed.make({ message: `${folder} could not be read: ${cause.message}` })
   const names = yield* fs.readDirectory(folder).pipe(Effect.mapError(unreadable))
+  const migrations = yield* Effect.filter(
+    A.sort(
+      A.filter(names, (name) => migrationFolder.test(name)),
+      Order.String
+    ),
+    (name) => fs.exists(app.file("migrations", name, "migration.sql")).pipe(Effect.mapError(unreadable))
+  )
   const db = new DatabaseSync(":memory:")
   yield* Effect.forEach(
-    A.sort(A.filter(names, Str.endsWith(".sql")), Order.String),
+    migrations,
     Effect.fnUntraced(function* (name): Effect.fn.Return<void, CommandFailed> {
-      const sql = yield* fs.readFileString(app.file("migrations", name)).pipe(Effect.mapError(unreadable))
+      const file = `migrations/${name}/migration.sql`
+      const sql = yield* fs.readFileString(app.file(file)).pipe(Effect.mapError(unreadable))
       yield* Effect.try({
         try: () => db.exec(sql),
-        catch: (cause) =>
-          CommandFailed.make({ message: `migrations/${name} could not be applied: ${Formatter.format(cause)}` })
+        catch: (cause) => CommandFailed.make({ message: `${file} could not be applied: ${Formatter.format(cause)}` })
       })
     }),
     { concurrency: 1, discard: true }

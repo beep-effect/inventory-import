@@ -11,8 +11,9 @@ My rules, 2026-12-03. The work is [goals/drizzle](../../goals/drizzle/PLAN.md); 
 `~/YeeBois/references/drizzle-orm`, tag `v1.0.0-rc.6`; what the research found and left unchecked is in
 [the scout](../../goals/drizzle/history/2026-12-03-scout.md).
 
-**Most of this is not built yet.** Today the pins exist (TB-1, held in part) and nothing else: no package depends on Drizzle, no
-`*.table.ts` exists, the migrations are still the fourteen flat files, and Better Auth still runs on its Kysely
+**Most of this is not built yet.** Today the pins exist (TB-1, held in part), the fourteen migrations are re-housed
+into drizzle-kit's folders and `db migrate` makes a local ledger name each both by its folder and by its flat file (TB-13, step 2),
+and nothing else: no package depends on Drizzle, no `*.table.ts` exists, and Better Auth still runs on its Kysely
 dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
 
@@ -165,17 +166,29 @@ The fourteen migrations move byte for byte into `<timestamp>_<old name>/migratio
 one commit, so Alchemy's hash of each is unchanged and nothing runs again; the baseline `snapshot.json` sits in the
 fourteenth folder
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-fourteen-migrations-are-rehoused-byte-for-byte.md)).
-`db migrate` renames the fourteen rows of a local `d1_migrations` ledger to the new paths, once, before it applies
-anything, so local data is kept
-([decision](../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-renames-the-local-ledgers-rows.md)).
+Before it applies anything and again after, `db migrate` makes a local `d1_migrations` ledger name each of the
+fourteen both ways: a row under either the flat name or the folder path gets its missing twin, with that row's applied
+time, and nothing is renamed, so local data is kept. wrangler passes over a row that names no file, so a checkout from
+before the re-housing (flat files) and one after (folders) both find each applied, on every ledger `db migrate` has run
+on: fresh, flat through the fourteen or behind them, half-done, or renamed to folder rows by the earlier build. Each
+run is one statement, all of it or none; a half-done ledger is completed, and a second run adds nothing
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row.md)).
+A ledger written by wrangler alone after the re-housing lacks the flat rows until the next `db migrate`.
 
-Check: not built yet: step 2 adds the slow test that applies the flat folder, then the folders, and finds that no
-migration runs twice.
+Check: built in step 2. `apps/inventory/test/stack/MigrationsRehoused.slow.test.ts` reads each folder's hash with
+the installed `@alchemy.run/sql` and finds the flat file's, then migrates a database from the flat folder as
+`v0.7.0` held it (0001 to 0008) and as the commit before the re-housing did (0001 to 0014), then from the folders:
+each applied row keeps its id, hash and time under its folder's name, nothing runs twice, and a second run changes
+nothing. `apps/inventory/cli/test/MigrateLedger.slow.test.ts` runs `db migrate` with the real wrangler on a fresh
+database, on one wrangler made from all fourteen flat files, on one made from the flat files through 0012 (it ends
+with 28 rows), on a half-done ledger and on one the earlier build of step 2 renamed, and a second time on each: after
+every run the configuration from before the re-housing, with all fourteen flat files, and the one after both find
+nothing to apply.
 
 ### TB-14. A rebuild is written by hand, on migration 0008's pattern
 
 drizzle-kit writes the additive migrations. Every rebuild is a `--custom` migration written by hand as
-`0008_item_checks.sql` is: `rowid` copied, children first, `PRAGMA defer_foreign_keys`, triggers made again and the
+migration 0008 (`20261123060612_0008_item_checks/migration.sql`) is: `rowid` copied, children first, `PRAGMA defer_foreign_keys`, triggers made again and the
 search index refilled. No migration contains `PRAGMA foreign_keys`: it does nothing inside a transaction, D1 runs
 a migration as one batch, and a generated rebuild that relies on it deletes cascade children (reproduced on SQLite
 inside a transaction, not yet on D1)

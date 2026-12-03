@@ -1,0 +1,34 @@
+/**
+ * The lines above the review that ask the same.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { Asked } from "./Asked.value.ts"
+import { LineAction } from "./LineAction.value.ts"
+import { LinesAction } from "./LinesAction.value.ts"
+
+/** The lines that ask the same: what they ask, each as it is said, and the presses that settle many. */
+export class LineGroup extends S.Opaque<LineGroup, { readonly brand: unique symbol }>()(
+  S.Struct({
+    asked: Asked,
+    lines: S.Array(S.Struct({ rowId: S.String, text: S.String, actions: S.Array(LineAction) })),
+    all: S.Array(LinesAction)
+  }).annotate({
+    identifier: "LineGroup",
+    description: "Decision lines that ask the same question and their bulk choices"
+  })
+) {}
+export declare namespace LineGroup {
+  export interface Encoded {
+    readonly asked: Asked.Encoded
+    readonly lines: ReadonlyArray<{
+      readonly rowId: string
+      readonly text: string
+      readonly actions: ReadonlyArray<LineAction.Encoded>
+    }>
+    readonly all: ReadonlyArray<LinesAction.Encoded>
+  }
+}

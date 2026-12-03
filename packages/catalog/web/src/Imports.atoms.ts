@@ -47,7 +47,7 @@ import { navigate } from "@inventory/ui/Route.browser"
 import { catalogKeys } from "./Catalog.data.ts"
 import type { CatalogClient, Client } from "./Catalog.runtime.ts"
 import { catalogApi, catalogModel } from "./Catalog.runtime.ts"
-import { forgetDraft, removedHere } from "./Draft.atoms.ts"
+import { forgetDraft, removedHere } from "./Draft/Draft.runtime.ts"
 import { BrowserFile } from "./Reading/values/BrowserFile.value.ts"
 import { WorkbookDetails } from "./Reading/values/WorkbookDetails.value.ts"
 
@@ -408,9 +408,3 @@ export const putConfirmed = (input: {
   input.registry.set(importView(input.view.id), input.view)
   invalidate([...afterImportChange, ...catalogKeys.items, ...catalogKeys.itemFacets, ...catalogKeys.changes])
 }
-
-/**
- * The browser asks before the page is left while any import has rows still to be sent, wherever the person is in the
- * app. The workspace keeps it mounted for the page.
- */
-export { askBeforeLeaving } from "./Draft.atoms.ts"

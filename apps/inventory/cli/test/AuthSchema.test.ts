@@ -2,7 +2,7 @@
  * `auth schema` run through the app's command line (`Command.runWith`, read through `TestConsole`) on a folder of
  * migrations, for the cases step 2's proof compared: the app's own migrations leave Better Auth nothing to add, one that drops
  * a table of its leaves something missing that `--check` refuses, and a migration that is not SQL stops the command
- * with its name. Better Auth's own planner runs on an in-memory database, so the SQL is real; D1 is not reached
+ * with its name. A migration is a folder (`<14 digits>_<name>/migration.sql`); a loose `.sql` file is not one. Better Auth's own planner runs on an in-memory database, so the SQL is real; D1 is not reached
  * (AuthSchema.slow.test.ts checks the same on D1).
  *
  * @packageDocumentation
@@ -28,17 +28,17 @@ import { built, cliOf, ranIn } from "./support/folder.ts"
 const authSchema = (input: { readonly tree: Tree; readonly flags: ReadonlyArray<string> }) =>
   ranIn({ tree: input.tree, run: cliOf(authCommand)(["auth", "schema", ...input.flags]) })
 
-/** The app's own migrations, as a tree of the folder a test plants. */
+/** The app's own migrations, one folder each, as a tree of the folder a test plants. */
 const appMigrations = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const folder = yield* path.fromFileUrl(new URL("../../migrations", import.meta.url))
-  const all = yield* fs.readDirectory(folder)
-  const names = A.filter(all, Str.endsWith(".sql"))
-  const texts = yield* Effect.forEach(names, (name) => fs.readFileString(path.join(folder, name)), { concurrency: 1 })
+  const names = yield* fs.readDirectory(folder)
+  const files = A.map(names, (name) => `${name}/migration.sql`)
+  const texts = yield* Effect.forEach(files, (file) => fs.readFileString(path.join(folder, file)), { concurrency: 1 })
   return R.fromEntries(
     A.zip(
-      A.map(names, (name) => `migrations/${name}`),
+      A.map(files, (file) => `migrations/${file}`),
       texts
     )
   )
@@ -46,7 +46,10 @@ const appMigrations = Effect.gen(function* () {
 
 const planted = (more: Tree) => Effect.map(appMigrations, (tree): Tree => ({ ...tree, ...more }))
 
-const dropped = { "migrations/9999_plant.sql": "DROP TABLE verification;" }
+/** A migration of its own folder, named to sort after every one of the app's. */
+const plant = "migrations/99991231235959_plant/migration.sql"
+
+const dropped = { [plant]: "DROP TABLE verification;" }
 
 describe("auth schema", () => {
   it.effect(
@@ -70,7 +73,7 @@ describe("auth schema", () => {
       const checked = yield* authSchema({ tree, flags: ["--check"] })
       expect(checked.out).toEqual(plain.out)
       expect(plain.out[0]).toBe(
-        "-- Better Auth needs 1 change(s). Review, then save as the next migrations/NNNN_*.sql."
+        "-- Better Auth needs 1 change(s). Review, then save as the next migrations/<timestamp>_<name>/migration.sql."
       )
       expect(A.some(plain.out, Str.includes('create table "verification"'))).toBe(true)
       expect(plain.result).toEqual(Result.succeed(undefined))
@@ -81,14 +84,26 @@ describe("auth schema", () => {
   it.effect(
     "names a migration that could not be applied",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const tree = yield* planted({ "migrations/9999_plant.sql": "THIS IS NOT SQL;" })
+      const tree = yield* planted({ [plant]: "THIS IS NOT SQL;" })
       const ran = yield* authSchema({ tree, flags: [] })
       expect(ran.out).toEqual([])
       expect(Result.isFailure(ran.result) && ran.result.failure).toBeInstanceOf(CommandFailed)
       expect(
-        Result.isFailure(ran.result) &&
-          Str.startsWith("migrations/9999_plant.sql could not be applied: ")(ran.result.failure.message)
+        Result.isFailure(ran.result) && Str.startsWith(`${plant} could not be applied: `)(ran.result.failure.message)
       ).toBe(true)
+    })
+  )
+
+  it.effect(
+    "applies no loose .sql file and no folder not named for a migration, as Alchemy applies none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const tree = yield* planted({
+        "migrations/9999_plant.sql": "DROP TABLE verification;",
+        "migrations/plant/migration.sql": "DROP TABLE verification;"
+      })
+      const ran = yield* authSchema({ tree, flags: ["--check"] })
+      expect(ran.out).toEqual([nothingMissing])
+      expect(ran.result).toEqual(Result.succeed(undefined))
     })
   )
 })
@@ -111,7 +126,7 @@ describe("auth schema's lines", () => {
 
   it("puts the count first, then each unsafe change and each problem as a comment, then the SQL", () => {
     expect(authSchemaLines(plan)).toEqual([
-      "-- Better Auth needs 2 change(s). Review, then save as the next migrations/NNNN_*.sql.",
+      "-- Better Auth needs 2 change(s). Review, then save as the next migrations/<timestamp>_<name>/migration.sql.",
       "-- UNSAFE, write by hand: user.name",
       "-- PROBLEM: session.x",
       "alter table;"
