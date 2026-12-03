@@ -89,6 +89,7 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
   "effect/ai/Tokenizer": ["ai"],
   "effect/ai/Tool": ["ai"],
   "effect/ai/Toolkit": ["ai"],
+  "effect/ai/TranscriptionModel": ["ai"],
   "effect/ai/WorkloadIdentity": ["ai", "network"],
   "effect/Arbitrary": ["testing", "modeling"],
   "effect/Array": ["collections"],
@@ -304,6 +305,7 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
   "effect/http/Template": ["network", "text"],
   "effect/http/Url": ["network"],
   "effect/http/UrlParams": ["network"],
+  "effect/IgnoreFile": ["files-processes"],
   "effect/Inspectable": ["observability"],
   "effect/Iterable": ["collections"],
   "effect/jose/JoseError": ["crypto"],
@@ -351,6 +353,7 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
   "effect/Ordering": ["comparison"],
   "effect/PartitionedSemaphore": ["concurrency"],
   "effect/Path": ["files-processes"],
+  "effect/PathFilter": ["files-processes"],
   "effect/persistence/CircuitBreaker": ["resilience"],
   "effect/persistence/KeyValueStore": ["storage"],
   "effect/persistence/Persistable": ["storage"],
@@ -454,6 +457,7 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
   "effect/String": ["text"],
   "effect/Struct": ["collections"],
   "effect/SubscriptionRef": ["mutable-state", "streaming"],
+  "effect/Supervisor": ["concurrency", "observability"],
   "effect/Symbol": ["modeling"],
   "effect/SynchronizedRef": ["mutable-state", "concurrency"],
   "effect/Take": ["streaming"],
@@ -461,6 +465,7 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
   "effect/testing/TestClock": ["testing", "time"],
   "effect/testing/TestConsole": ["testing"],
   "effect/testing/TestSchema": ["testing", "modeling"],
+  "effect/testing/TestTerminal": ["testing", "cli"],
   "effect/TextDiff": ["text", "comparison"],
   "effect/Tracer": ["observability"],
   "effect/Trie": ["collections"],
@@ -506,6 +511,228 @@ export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
   "effect/Pipeable": "The shared `pipe` method protocol every Effect data type already implements.",
   "effect/schema/SchemaCompiler/runtime": "Runtime support imported only by modules the schema AOT compiler generates.",
   "effect/Types": "Compile-time utility types; no runtime need.",
+  "effect/ui/Command":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/Component":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/Feature":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/Head":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/html/BrowserHost":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/BrowserRouter":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/Canvas":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/Html":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/HtmlCommand":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/HtmlFiles":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/HtmlHead":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/HtmlHydrate":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/HtmlImages":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/HtmlKeyboard":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/HtmlScheduler":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/HtmlServer":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/HtmlServerHttp":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/HtmlServerVite":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/HtmlSubscription":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/Markdown":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/MarkdownParser":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/MarkdownVite":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/testing/BrowserCase":
+    "Test doubles for Effect's own HTML renderer (effect/ui, new in 4.2); the app's screens are React, tested with Testing Library and Playwright.",
+  "effect/ui/html/testing/HtmlLocator":
+    "Test doubles for Effect's own HTML renderer (effect/ui, new in 4.2); the app's screens are React, tested with Testing Library and Playwright.",
+  "effect/ui/html/testing/HtmlPlay":
+    "Test doubles for Effect's own HTML renderer (effect/ui, new in 4.2); the app's screens are React, tested with Testing Library and Playwright.",
+  "effect/ui/html/testing/HtmlScene":
+    "Test doubles for Effect's own HTML renderer (effect/ui, new in 4.2); the app's screens are React, tested with Testing Library and Playwright.",
+  "effect/ui/html/testing/Ssr":
+    "Test doubles for Effect's own HTML renderer (effect/ui, new in 4.2); the app's screens are React, tested with Testing Library and Playwright.",
+  "effect/ui/html/testing/TestAnimationFrames":
+    "Test doubles for Effect's own HTML renderer (effect/ui, new in 4.2); the app's screens are React, tested with Testing Library and Playwright.",
+  "effect/ui/html/testing/TestFiles":
+    "Test doubles for Effect's own HTML renderer (effect/ui, new in 4.2); the app's screens are React, tested with Testing Library and Playwright.",
+  "effect/ui/html/testing/TestGlobalEvents":
+    "Test doubles for Effect's own HTML renderer (effect/ui, new in 4.2); the app's screens are React, tested with Testing Library and Playwright.",
+  "effect/ui/html/testing/TestHtmlHost":
+    "Test doubles for Effect's own HTML renderer (effect/ui, new in 4.2); the app's screens are React, tested with Testing Library and Playwright.",
+  "effect/ui/html/testing/TestImages":
+    "Test doubles for Effect's own HTML renderer (effect/ui, new in 4.2); the app's screens are React, tested with Testing Library and Playwright.",
+  "effect/ui/html/testing/TestMediaQueries":
+    "Test doubles for Effect's own HTML renderer (effect/ui, new in 4.2); the app's screens are React, tested with Testing Library and Playwright.",
+  "effect/ui/kit/Accordion":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/AlertDialog":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Autocomplete":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Avatar":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Button":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Calendar":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Checkbox":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/CheckboxGroup":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Collapsible":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Combobox":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/ContextMenu":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/DateField":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/DatePicker":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Dialog":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/DirectionProvider":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Dismissal":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Drawer":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Field":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Fieldset":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/FileDrop":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Form":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Input":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/ListNavigation":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Menu":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Menubar":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Meter":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/NavigationLinks":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/NavigationMenu":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/NumberField":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/OTPField":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Popover":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Positioning":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/PreviewCard":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Progress":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/RadioGroup":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/RangeCalendar":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/ScrollArea":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Select":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Separator":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Slider":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/SortableList":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Swipe":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Switch":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Tabs":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/TimeField":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Toast":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Toaster":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Toggle":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/ToggleGroup":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Toolbar":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Tooltip":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Typeahead":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/VirtualGrid":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/VirtualKeyboard":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/VirtualList":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/MessageLog":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/Mount":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/Query":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/QueryPersistence":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/Renderer":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/Route":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/Router":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/RouterStack":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/Subscription":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/testing/Case":
+    "Test support for Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React.",
+  "effect/ui/testing/Locator":
+    "Test support for Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React.",
+  "effect/ui/testing/Play":
+    "Test support for Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React.",
+  "effect/ui/testing/Scene":
+    "Test support for Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React.",
+  "effect/ui/testing/Steps":
+    "Test support for Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React.",
+  "effect/ui/testing/Story":
+    "Test support for Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React.",
+  "effect/ui/testing/TestHost":
+    "Test support for Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React.",
+  "effect/ui/testing/TestQuery":
+    "Test support for Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React.",
+  "effect/ui/UiAtom":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/UiSchema":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/UiStruct":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/Validation":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/View":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/Virtualizer":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
   "effect/Unify": "Type-level unification protocol for Effect's own data types.",
   "effect/Utils": "Generator and variance internals behind `gen` APIs; documented as not for application code."
 }
