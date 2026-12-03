@@ -16,10 +16,13 @@ import * as Str from "effect/String"
 
 import type { KindGuide } from "../Laws/KindGuides.schema.ts"
 import { endingOf } from "../Laws/Kinds.schema.ts"
+import { frontmatterOf } from "./Corpus.rules.ts"
 import { Frontmatter } from "./Corpus.schema.ts"
 import { foldersBefore, kindsBefore, mapStart, standardsBefore } from "./Map.data.ts"
 import type { KindRow } from "./Map.schema.ts"
-import { ArchiveStatus, DocumentRow, MapFinding } from "./Map.schema.ts"
+import { ArchiveStatus, DocumentRow, MapFinding, StandardRow } from "./Map.schema.ts"
+import { closingOf, numberedRules } from "./RuleChecks.rules.ts"
+import { RuleClosing } from "./RuleChecks.schema.ts"
 
 /**
  * What a guide names that is wrong: each law `bun run beep laws` does not have, then its file to copy when that is not
@@ -82,6 +85,26 @@ export const documentRow = (input: { readonly file: string; readonly frontmatter
   })
 
 /**
+ * A standard's row from its file and text: its document's row, and its numbered rules counted by how each ends. A rule
+ * whose last closing line is of neither form is counted, and `docs check` refuses it.
+ *
+ * @example standardRow({ file: "docs/standards/shapes.md", text }) // StandardRow { document, rules: 3, checked: 3, judged: 0 }
+ * @category rules
+ */
+export const standardRow = (input: { readonly file: string; readonly text: string }): StandardRow => {
+  const rules = numberedRules(input.text)
+  const closings = A.getSomes(
+    A.map(rules, (rule) => O.flatMap(A.last(rule.closings), (closing) => closingOf(closing.text)))
+  )
+  return StandardRow.make({
+    document: documentRow({ file: input.file, frontmatter: frontmatterOf(input.text) }),
+    rules: A.length(rules),
+    checked: A.length(A.filter(closings, RuleClosing.guards.Check)),
+    judged: A.length(A.filter(closings, RuleClosing.guards.Judged))
+  })
+}
+
+/**
  * Whether a goal's or an exploration's folder is archive: its status is done, dropped or graduated.
  *
  * @example isArchive(DocumentRow.make({ file, title, description, status: "done" })) // true
@@ -128,11 +151,19 @@ const kindsTable = (rows: ReadonlyArray<KindRow>): string =>
     ])
   )
 
+/** What a standard's rules cell says: how many numbered rules, and how each kind of closing line counts. */
+const rulesCell = (row: StandardRow): string =>
+  row.rules === 0 ? "none numbered yet" : `${row.rules}: ${row.checked} checked by a command, ${row.judged} judged`
+
 /** The standards' table. */
-const standardsTable = (rows: ReadonlyArray<DocumentRow>): string =>
+const standardsTable = (rows: ReadonlyArray<StandardRow>): string =>
   tableOf(
-    ["Standard", "What it covers"],
-    A.map(rows, (row) => [`[${cellOf(row.title)}](${Str.replace("docs/", "")(row.file)})`, cellOf(row.description)])
+    ["Standard", "What it covers", "Numbered rules"],
+    A.map(rows, (row) => [
+      `[${cellOf(row.document.title)}](${Str.replace("docs/", "")(row.document.file)})`,
+      cellOf(row.document.description),
+      rulesCell(row)
+    ])
   )
 
 /** The goals' and explorations' tables: the active, then the archive with each status. */
@@ -167,7 +198,7 @@ const foldersTables = (rows: ReadonlyArray<DocumentRow>): string => {
  */
 export const renderMap = (input: {
   readonly kinds: ReadonlyArray<KindRow>
-  readonly standards: ReadonlyArray<DocumentRow>
+  readonly standards: ReadonlyArray<StandardRow>
   readonly folders: ReadonlyArray<DocumentRow>
 }): string =>
   A.join(

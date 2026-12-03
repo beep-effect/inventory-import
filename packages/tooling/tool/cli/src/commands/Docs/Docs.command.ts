@@ -18,7 +18,9 @@ import * as O from "effect/Option"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
-import { example, examples } from "../../Door.data.ts"
+import { helpTreeOf } from "@beep/cli-help/Walk"
+
+import { door, example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
 import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
@@ -30,6 +32,8 @@ import { docsMap, mapSentence } from "./Map.check.ts"
 import { okf, okfSentence } from "./Okf.check.ts"
 import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
 import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
+import { ruleChecks } from "./RuleChecks.check.ts"
+import { ruleChecksSentence } from "./RuleChecks.rules.ts"
 
 const verbose = Flag.Boolean("verbose").pipe(
   Flag.withDescription("Print the validator's full report for every bundle"),
@@ -83,7 +87,8 @@ const pageAndHelp = (root: Command.Command.Any) =>
  * `docs check`: the frozen logs are unchanged and each decision file is whole, a plan's status cells are one word
  * and a plan main holds changes only in them and new rows, `docs/commands.md` is current, every command, flag and
  * argument of the three CLIs has a description and every command an example, `docs/laws.md`'s lists are in name
- * order, `docs/map.md` is current, then `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle.
+ * order, every numbered rule of a standard ends with its one `Check:` or `Judged:` line, `docs/map.md` is current, then
+ * `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle.
  *
  * @param root - The root command, read when the check runs.
  * @returns The command.
@@ -96,6 +101,9 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
       Effect.andThen(pageAndHelp(root())),
       Effect.andThen(Effect.flatMap(docsMap({ laws: lawNamesOf(root()), write: false }), emit(mapSentence))),
       Effect.andThen(Effect.flatMap(lawsPageOrder(), emit(lawsPageSentence))),
+      Effect.andThen(
+        Effect.flatMap(ruleChecks({ tree: helpTreeOf({ root: root(), door }) }), emit(ruleChecksSentence))
+      ),
       Effect.andThen(Effect.flatMap(okf(flags.verbose), emit(okfSentence)))
     )
   ).pipe(
@@ -103,7 +111,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
       "docs/, explorations/ and goals/ are each a conformant OKF v0.2 bundle, the CLIs' help is whole, and docs/commands.md and docs/map.md are current"
     ),
     Command.withDescription(
-      "Check that `docs/`, `explorations/` and `goals/` are each a conformant Open Knowledge Format v0.2 bundle (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, and that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI, and that `docs/map.md` is what `bun run beep docs map --write` writes from the module kinds, the standards and the goals, with each kind's file to copy there and of its kind and each of its laws a command of `bun run beep laws`. Needs bash."
+      "Check that `docs/`, `explorations/` and `goals/` are each a conformant Open Knowledge Format v0.2 bundle (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every numbered rule of a standard (a heading `XX-N` in `docs/standards/`) ends with one closing line, `Check: \`<command>\`` naming the command that holds it (a script of the root's package.json; after `bun run beep`, a command of its help) or `Judged: <who>` naming who judges it, that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, and that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI, and that `docs/map.md` is what `bun run beep docs map --write` writes from the module kinds, the standards and the goals, with each kind's file to copy there and of its kind and each of its laws a command of `bun run beep laws`. Needs bash."
     ),
     examples([
       { does: "Checks the three document bundles, and that docs/commands.md is current" },
@@ -150,7 +158,7 @@ const docsMapCommand = (root: () => Command.Command.Any) =>
       "docs/map.md is what the module kinds, the standards and the goals make of it; --write writes it"
     ),
     Command.withDescription(
-      "docs/map.md is what the module kinds' registry, each kind's guide, the standards' frontmatter and the goals' and explorations' make of it; --write writes it. The page has a row for each module kind (its ending, what a file of it declares, the layers that hold it, the one file to copy and the laws that hold it), a row for each standard of `docs/standards/`, and each goal and exploration folder, active or archive (done, dropped or graduated). A kind's file to copy must be there and of its kind, and each of its laws a command of `bun run beep laws` (`Laws/KindGuides.data.ts`). Without `--write` it says whether the page is current, and `bun run docs:check` refuses a page that is not (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit the page by hand."
+      "docs/map.md is what the module kinds' registry, each kind's guide, the standards' frontmatter and numbered rules, and the goals' and explorations' frontmatter make of it; --write writes it. The page has a row for each module kind (its ending, what a file of it declares, the layers that hold it, the one file to copy and the laws that hold it), a row for each standard of `docs/standards/` with its numbered rules counted by how each ends (Check: or Judged:), and each goal and exploration folder, active or archive (done, dropped or graduated). A kind's file to copy must be there and of its kind, and each of its laws a command of `bun run beep laws` (`Laws/KindGuides.data.ts`). Without `--write` it says whether the page is current, and `bun run docs:check` refuses a page that is not (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit the page by hand."
     ),
     examples([
       { does: "Checks that docs/map.md is what the kinds, the standards and the goals make of it" },

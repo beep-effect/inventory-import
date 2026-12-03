@@ -19,7 +19,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { frontmatterOf } from "../src/commands/Docs/Corpus.rules.ts"
 import { docsMap } from "../src/commands/Docs/Map.check.ts"
-import { documentRow, guideFindings, isArchive } from "../src/commands/Docs/Map.rules.ts"
+import { documentRow, guideFindings, isArchive, standardRow } from "../src/commands/Docs/Map.rules.ts"
 import { MapFinding } from "../src/commands/Docs/Map.schema.ts"
 import { kindGuides } from "../src/commands/Laws/KindGuides.data.ts"
 import { KindGuide } from "../src/commands/Laws/KindGuides.schema.ts"
@@ -86,6 +86,38 @@ describe("a goal's or an exploration's folder", () => {
 
   it("is titled by its file's name when its frontmatter has no title", () => {
     expect(row("active").title).toBe("SPEC.md")
+  })
+})
+
+describe("a standard's row", () => {
+  it("counts its numbered rules by how each ends", () => {
+    const text = A.join(
+      [
+        "---",
+        "type: Standard",
+        "title: Shapes",
+        "description: Each shape its own.",
+        "---",
+        "",
+        "## SH-1. One",
+        "",
+        "Words.",
+        "",
+        "Check: `bun run beep laws shapes`",
+        "",
+        "## SH-2. Two",
+        "",
+        "Judged: the reviewer",
+        "",
+        "## SH-3. Three",
+        "",
+        "Words, with no closing line.",
+        ""
+      ],
+      "\n"
+    )
+    const row = standardRow({ file: "docs/standards/shapes.md", text })
+    expect([row.document.title, row.rules, row.checked, row.judged]).toEqual(["Shapes", 3, 1, 1])
   })
 })
 

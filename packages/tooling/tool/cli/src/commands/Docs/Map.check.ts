@@ -26,8 +26,8 @@ import { kinds } from "../Laws/Kinds.schema.ts"
 import { firstDifferingLine } from "./CommandsPage.rules.ts"
 import { frontmatterOf } from "./Corpus.rules.ts"
 import { mapPage } from "./Map.data.ts"
-import { documentRow, guideFindings, renderMap } from "./Map.rules.ts"
-import type { DocumentRow } from "./Map.schema.ts"
+import { documentRow, guideFindings, renderMap, standardRow } from "./Map.rules.ts"
+import type { DocumentRow, StandardRow } from "./Map.schema.ts"
 import { KindRow, MapFinding } from "./Map.schema.ts"
 
 /**
@@ -91,7 +91,7 @@ const packetsOf = Effect.fn("Map.packets")(function* (input: {
 
 /** The standards of `docs/standards/`, but its index, in the order of their names. */
 const standardsOf = Effect.fn("Map.standards")(function* (): Effect.fn.Return<
-  ReadonlyArray<DocumentRow>,
+  ReadonlyArray<StandardRow>,
   RepoError,
   Repo
 > {
@@ -109,7 +109,7 @@ const standardsOf = Effect.fn("Map.standards")(function* (): Effect.fn.Return<
     names,
     (name) =>
       Effect.map(repo.text(repo.join(repo.root, folder, name)), (text) =>
-        documentRow({ file: `${folder}/${name}`, frontmatter: frontmatterOf(text) })
+        standardRow({ file: `${folder}/${name}`, text })
       ),
     { concurrency: "unbounded" }
   )

@@ -68,6 +68,31 @@ export declare namespace DocumentRow {
 }
 
 /**
+ * One standard's row: its document's row, and how many numbered rules it holds, with how many end with a `Check:` and
+ * how many with a `Judged:`.
+ *
+ * @category schemas
+ */
+export class StandardRow extends S.Opaque<StandardRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    document: DocumentRow.pipe(S.annotateKey({ description: "The standard's file, title and description" })),
+    rules: S.Int.pipe(S.annotateKey({ description: "How many numbered rules (## XX-N.) it holds" })),
+    checked: S.Int.pipe(S.annotateKey({ description: "How many of them end with a Check: line" })),
+    judged: S.Int.pipe(S.annotateKey({ description: "How many of them end with a Judged: line" }))
+  }).pipe($I.annoteSchema("StandardRow", { description: "One standard on docs/map.md, with its rules counted" }))
+) {}
+
+/** The encoded value of `StandardRow`, written out. */
+export declare namespace StandardRow {
+  export interface Encoded {
+    readonly document: DocumentRow.Encoded
+    readonly rules: number
+    readonly checked: number
+    readonly judged: number
+  }
+}
+
+/**
  * The status of a goal or exploration that makes its folder archive: a goal done or dropped, an exploration graduated
  * or dropped. Its research and decisions stay where they are and stay binding; no work is taken from it.
  *
