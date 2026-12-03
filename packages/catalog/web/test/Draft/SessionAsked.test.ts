@@ -34,15 +34,15 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { catalogRuntime, fork } from "@inventory/catalog-web/Catalog.runtime"
 import { openedOf } from "@inventory/catalog-web/Catalog/Drawn.rules"
+import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
 import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import {
-  draftEvents,
-  draftOf,
-  followDraft,
-  reviewLocal,
-  shownDecisions
-} from "@inventory/catalog-web/ReviewDraft.atoms"
+  draftEventsOf,
+  followDraftOf,
+  reviewLocalOf,
+  shownDecisionsOf
+} from "@inventory/catalog-web/Review/ReviewDraft.atoms"
 import { memberKey, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
 import { answersAfter, libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -231,7 +231,7 @@ const page: {
         if (now === "review") {
           step.current = {
             ...step.current,
-            leave: O.orElse(step.current.leave, () => O.some(registry.mount(followDraft(id))))
+            leave: O.orElse(step.current.leave, () => O.some(registry.mount(followDraftOf(id))))
           }
           Deferred.doneUnsafe(reviewDrawn, Effect.void)
         } else {
@@ -241,7 +241,7 @@ const page: {
         }
       }
       const stops = [
-        registry.mount(reviewLocal(id)),
+        registry.mount(reviewLocalOf(id)),
         registry.subscribe(importViewShownOf(id), () => draw()),
         () => O.map(step.current.leave, (leave) => leave())
       ]
@@ -279,7 +279,7 @@ const page: {
       confirmSent,
       onScreen: () => registry.get(draftOf(id)).onScreen,
       decide: (rowId: string) =>
-        registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
+        registry.set(draftEventsOf(id), DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
       /** The rows of every save sent, in order. */
       sent: () => A.map(saves, (save) => R.keys(save.payload.set))
     }
@@ -344,8 +344,8 @@ describe("the review while who is signed in is asked again", () => {
       const id = importNo(92)
       const t = yield* askedAgain(id)
       t.decide("row-7")
-      t.registry.set(draftEvents(id), DraftEvent.cases.SaveAgain.make({}))
-      t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.SaveAgain.make({}))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.ConfirmPressed.make({}))
       yield* idleSweep
       yield* t.session.answer(marcus)
       yield* idleSweep
@@ -360,7 +360,7 @@ describe("the review while who is signed in is asked again", () => {
       const his = yield* page(id, marcus)
       yield* openReview(his)
       yield* idleSweep
-      expect([his.registry.get(shownDecisions(id)), his.saves, A.length(keptOf(id, "mem_dana"))]).toEqual([
+      expect([his.registry.get(shownDecisionsOf(id)), his.saves, A.length(keptOf(id, "mem_dana"))]).toEqual([
         O.some({}),
         [],
         1
@@ -406,7 +406,7 @@ describe("the review while who is signed in is asked again", () => {
       yield* openReview(t)
       t.registry.refresh(t.session.signedIn)
       yield* sessionAsked({ page: t, times: 1 })
-      t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.ConfirmPressed.make({}))
       yield* idleSweep
       expect([t.registry.get(t.session.asked), t.commits]).toEqual([true, []])
       yield* t.session.answer(dana)
@@ -584,9 +584,9 @@ it.live(
             }
           }
         })
-        registry.mount(followDraft(id))
+        registry.mount(followDraftOf(id))
         yield* settle
-        registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { "row-2": O.some(out) } }))
+        registry.set(draftEventsOf(id), DraftEvent.cases.Decided.make({ changes: { "row-2": O.some(out) } }))
         catalogRuntime().runFork(
           Deferred.succeed(started, undefined).pipe(
             Effect.andThen(Effect.never),
@@ -624,13 +624,13 @@ it.live(
         }
       }
     })
-    registry.mount(followDraft(saveId))
-    registry.mount(followDraft(confirmId))
+    registry.mount(followDraftOf(saveId))
+    registry.mount(followDraftOf(confirmId))
     yield* settle
     const session = registry.ensureNode(whoIsSignedInAsked)
     const listeners = session.listeners.size
-    registry.set(draftEvents(saveId), DraftEvent.cases.Decided.make({ changes: { "row-2": O.some(out) } }))
-    registry.set(draftEvents(confirmId), DraftEvent.cases.ConfirmPressed.make({}))
+    registry.set(draftEventsOf(saveId), DraftEvent.cases.Decided.make({ changes: { "row-2": O.some(out) } }))
+    registry.set(draftEventsOf(confirmId), DraftEvent.cases.ConfirmPressed.make({}))
     yield* settle
     expect(registry.get(whoIsSignedInAsked)).toBe(true)
     const { flight } = registry.get(draftOf(saveId))

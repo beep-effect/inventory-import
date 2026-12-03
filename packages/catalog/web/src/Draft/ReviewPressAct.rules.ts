@@ -27,7 +27,9 @@ import type { RequestId } from "@inventory/kernel/Ids"
 import { Act } from "@inventory/review/Draft/values/Act.value"
 import { Patch } from "@inventory/review/Draft/values/Patch.value"
 
-import { isStoredAnswer, storedChoice, toServerDecision } from "../ImportReview.rules.ts"
+import { storedChoice } from "../Review/ImportReview.data.ts"
+import { toServerDecision } from "../Review/ImportReview.rules.ts"
+import { isStoredAnswer } from "../Review/values/StoredAnswer.value.ts"
 import { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
 
 const modelPatch = (patch: Patch): ModelPatch =>
