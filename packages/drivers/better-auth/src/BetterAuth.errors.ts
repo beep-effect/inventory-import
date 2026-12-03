@@ -8,10 +8,8 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $BetterAuthId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { minimumSecretLength } from "./internal/signingSecret.ts"
-
-const $I = $BetterAuthId.create("BetterAuthError")
 
 /**
  * Which call into Better Auth failed: starting it, answering an /api/auth request, or looking a session up.
@@ -19,7 +17,7 @@ const $I = $BetterAuthId.create("BetterAuthError")
  * @category schemas
  */
 export const BetterAuthOperation = LiteralKit(["Start", "Handle", "Session"]).pipe(
-  $I.annoteSchema("BetterAuthOperation", {
+  $I.annotate("BetterAuthOperation", {
     description:
       "Starting Better Auth (its database adapter and plugins), answering an /api/auth request, or looking a session up"
   })
@@ -42,13 +40,13 @@ export declare namespace BetterAuthOperation {
 }
 
 /**
- * What is wrong with the sign-in secret in production: not set, or shorter than 32 characters.
+ * What is wrong with the sign-in secret in production: not set, or shorter than the signing minimum.
  *
  * @category schemas
  */
 export const BetterAuthConfigProblem = LiteralKit(["MissingSecret", "ShortSecret"]).pipe(
-  $I.annoteSchema("BetterAuthConfigProblem", {
-    description: `The secret is not set, or is shorter than ${minimumSecretLength} characters`
+  $I.annotate("BetterAuthConfigProblem", {
+    description: "The signing secret is missing or shorter than the required minimum length"
   })
 )
 
@@ -75,7 +73,7 @@ export declare namespace BetterAuthConfigProblem {
  * @category errors
  */
 export class BetterAuthError extends S.TaggedError<BetterAuthError, { readonly brand: unique symbol }>(
-  $I`BetterAuthError`
+  $I.id("BetterAuthError")
 )(
   "BetterAuthError",
   {
@@ -89,7 +87,7 @@ export class BetterAuthError extends S.TaggedError<BetterAuthError, { readonly b
       S.annotateKey({ description: "What Better Auth threw or rejected with" })
     )
   },
-  $I.annoteError<BetterAuthError>("BetterAuthError", { description: "A call into Better Auth failed" })
+  { description: "A call into Better Auth failed" }
 ) {}
 
 /**
@@ -106,13 +104,13 @@ export declare namespace BetterAuthError {
 }
 
 /**
- * The settings cannot sign sessions safely: in production the secret is missing or shorter than 32 characters.
+ * The settings cannot sign sessions safely: in production the secret is missing or shorter than the signing minimum.
  * Sessions signed with a guessable key could be forged, so the service does not start.
  *
  * @category errors
  */
 export class BetterAuthConfigError extends S.TaggedError<BetterAuthConfigError, { readonly brand: unique symbol }>(
-  $I`BetterAuthConfigError`
+  $I.id("BetterAuthConfigError")
 )(
   "BetterAuthConfigError",
   {
@@ -120,9 +118,9 @@ export class BetterAuthConfigError extends S.TaggedError<BetterAuthConfigError, 
       S.annotateKey({ description: `The secret is not set, or is shorter than ${minimumSecretLength} characters` })
     )
   },
-  $I.annoteError<BetterAuthConfigError>("BetterAuthConfigError", {
+  {
     description: "The sign-in secret is missing or too short in production"
-  })
+  }
 ) {
   /** What is wrong and how to fix it, in one sentence for whoever deploys. */
   override get message(): string {
@@ -156,13 +154,13 @@ export declare namespace BetterAuthConfigError {
  * @category errors
  */
 export class BetterAuthInvariant extends S.TaggedError<BetterAuthInvariant, { readonly brand: unique symbol }>(
-  $I`BetterAuthInvariant`
+  $I.id("BetterAuthInvariant")
 )(
   "BetterAuthInvariant",
   { message: S.String.pipe(S.annotateKey({ description: "What the driver relied on that did not hold" })) },
-  $I.annoteError<BetterAuthInvariant>("BetterAuthInvariant", {
+  {
     description: "Something the Better Auth driver relies on did not hold: a defect"
-  })
+  }
 ) {}
 
 /**

@@ -45,9 +45,7 @@ import {
   authSessionOf,
   resolveAuthSecret
 } from "./BetterAuth.schema.ts"
-import { $BetterAuthId } from "./internal/identity.ts"
-
-const $I = $BetterAuthId.create("BetterAuth")
+import { $I } from "./internal/identity.ts"
 
 /**
  * What the driver resolved from the settings, handed to the host's options: the secret to sign with, the public
@@ -148,7 +146,7 @@ export interface BetterAuthShape {
  *
  * @category services
  */
-export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($I`BetterAuth`) {
+export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($I.id("BetterAuth")) {
   /**
    * Better Auth from the settings and the host's options. In production a missing or short secret fails with
    * `BetterAuthConfigError`; in development a random one is made and a warning logged. A setup Better Auth cannot
