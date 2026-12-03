@@ -38,7 +38,7 @@ import type { CatalogClient } from "./Catalog.runtime.ts"
 import { catalogApi } from "./Catalog.runtime.ts"
 import type { ItemSaveFailure, ItemSaving } from "./ItemEdit.form.ts"
 import { ItemBoxes, boxesOf, encodeBoxesOf, itemEditForm, keepChangedBoxes } from "./ItemEdit.form.ts"
-import { itemsPage } from "./Items.atoms.ts"
+import { itemsPage } from "./Items/Items.atoms.ts"
 
 /** An editor is closed, or open on its base, typed boxes, and opening problems. */
 export const EditorState = S.TaggedUnion({

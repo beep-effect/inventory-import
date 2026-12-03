@@ -40,7 +40,7 @@ import {
   saveEditor,
   saveOut
 } from "./ItemEditor.atoms.ts"
-import { costOf, dimensionsText } from "./internal/itemText.ts"
+import { costOf, dimensionsText } from "./Items/ItemText.rules.ts"
 
 /** What only an import writes, shown and not changed here: the tags, the dimensions and every vendor. */
 function FromTheFile(props: { readonly item: StoredItem }) {

@@ -33,7 +33,7 @@ import {
   suggestFixes,
   takeBackImport
 } from "@inventory/catalog-web/Import/Imports.atoms"
-import { itemsPage } from "@inventory/catalog-web/Items.atoms"
+import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
 import { settle } from "@inventory/client/TestWorld"
 
 import type { SuggestAnswer } from "../support/catalog.ts"

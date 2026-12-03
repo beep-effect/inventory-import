@@ -48,7 +48,7 @@ import {
   saveEditor,
   saveOut
 } from "@inventory/catalog-web/ItemEditor.atoms"
-import { itemsPage } from "@inventory/catalog-web/Items.atoms"
+import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
 import { answersAfter, libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { Forbidden } from "@inventory/kernel/AccessError"

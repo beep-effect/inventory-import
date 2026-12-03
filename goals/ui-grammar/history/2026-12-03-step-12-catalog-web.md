@@ -2747,3 +2747,15 @@ Dana also opened the same three-row Review in two tabs. After the second tab imp
 In a separate browser run, Dana took the browser offline and pressed Leave out on Café bolt. The model requests failed with the browser's disconnected error. Pressing Save again while offline left “1 decision is not saved yet” visible alongside the connection warning. After reconnecting and retrying, the notice cleared. Reload still showed one row left out, Dana's name and the Put back button. This was a transport failure. A server refusal while connected was not seen on this walk.
 
 Two independent browser sessions then opened the same row with a missing height. One entered 10 × 20 × 30 cm while offline. The other saved 11 × 20 × 30 cm while connected. On reconnecting, the first browser showed “1 row waits for you.” The line for row 2 displayed both sets of dimensions and offered Use mine and Keep theirs. Pressing Import left the competing row on Review. Pressing Keep theirs cleared the line. After reload, all three rows were ready and row 2 was marked Edited by Dana.
+
+## Pull request I
+
+### I1. The Items table configuration and its display rules
+
+The two remaining catalog display helpers moved from `internal/` to `Items/ItemText.rules.ts` and `Items/DataTable.rules.ts`. Their bodies are unchanged. Review, the Items page, the item editor and the review-honesty test now use the Items rules. The review-honesty test was the last user of the exact `./ItemText` package key. Both defaults exceptions now point to the rules that contain the expressions.
+
+The Items page query and its optimistic result moved to `Items/Items.atoms.ts`. The item editor and three tests follow the moved atoms. The Items page uses the query atoms and imports the table configuration from `Items/ItemsTable.data.ts`. That file constructs both configurations once. The ordinary table sorts by SKU and the searched table keeps the server's relevance order.
+
+The two internal-helper entries left the block-files ledger. The item-text entry left pattern-keys. The old Items atoms entry left module-folders and comment-paths. Its three unchecked constructors followed the renamed file. All six affected laws passed. The catalog web source and test type checks passed. Six focused test files passed all 59 tests. Changing the default page size from 20 to 10 made the pending-filter pagination test write an unexpected `perPage=20` into the address.
+
+Before this move the four Items test files passed all 34 tests, Fallow reported no import cycles, and the production build passed its Worker identity check. The Items page chunk was 51.45 kB, the sort menu 5.98 kB and the filter menu 13.67 kB.

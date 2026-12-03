@@ -17,7 +17,7 @@ import { vi } from "vitest"
 
 import type { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { itemsPage } from "@inventory/catalog-web/Items.atoms"
+import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
 import { itemsTableConfig } from "@inventory/catalog-web/ItemsPage"
 import { libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
 import { location } from "@inventory/ui/Route.atoms"

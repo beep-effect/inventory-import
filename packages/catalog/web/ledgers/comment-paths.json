@@ -3,7 +3,6 @@
   "packages/catalog/web/src/Catalog/LazyScreen.atoms.ts": 1,
   "packages/catalog/web/src/Catalog/LazyScreen.component.tsx": 1,
   "packages/catalog/web/src/Draft/UndoStays.rules.ts": 1,
-  "packages/catalog/web/src/Items.atoms.ts": 1,
   "packages/catalog/web/src/Notices/Notices.runtime.ts": 1,
   "packages/catalog/web/src/Reading/Csv.rules.ts": 1,
   "packages/catalog/web/src/Reading/Reader.browser.ts": 1,

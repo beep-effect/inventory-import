@@ -16,7 +16,7 @@ import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { costText, countText, totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
 import { leftToDecide } from "@inventory/catalog-web/Import/ImportWords.rules"
-import { dimensionsCellText, vendorsCellText, vendorsText } from "@inventory/catalog-web/ItemText"
+import { dimensionsCellText, vendorsCellText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
 import { vendorsDraft } from "@inventory/catalog-web/Review/CellDrafts.rules"
 import {
   reasonShown,

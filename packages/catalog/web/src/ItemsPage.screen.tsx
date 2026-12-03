@@ -73,10 +73,11 @@ import { catalogApi } from "./Catalog.runtime.ts"
 import { resultOf } from "./Catalog/Drawn.rules.ts"
 import { LazyScreen } from "./Catalog/LazyScreen.component.tsx"
 import { ItemEditor } from "./ItemEditor.screen.tsx"
-import { itemsPage, itemsQuestion, itemsTable } from "./Items.atoms.ts"
+import { VendoredTable } from "./Items/DataTable.rules.ts"
+import { costOf, dimensionsText, vendorsText } from "./Items/ItemText.rules.ts"
+import { itemsPage, itemsQuestion } from "./Items/Items.atoms.ts"
 import { filterTooLongSentence, searchTooLongSentence } from "./Items/ItemsAsked.rules.ts"
-import { VendoredTable } from "./internal/dataTable.adapter.ts"
-import { costOf, dimensionsText, vendorsText } from "./internal/itemText.ts"
+import { itemsTable } from "./Items/ItemsTable.data.ts"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
 // rest of the page. They are fetched after the table is drawn; until then each is its own button, the same size and
 // words, switched off, so nothing moves when it arrives.
