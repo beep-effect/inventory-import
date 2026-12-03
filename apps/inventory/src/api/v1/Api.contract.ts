@@ -15,6 +15,7 @@ import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as OpenApi from "effect/http-api/OpenApi"
 
 import { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
+import { ReaderMiddleware } from "@inventory/access-contract/Session/Reader.contract"
 import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AiProvider } from "@inventory/catalog-contract/Answer/values/AiProvider.value"
 import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
@@ -176,13 +177,14 @@ export class Api extends HttpApi.make("inventory")
   .add(PeopleApi)
   .add(AssistantApi)
   .middleware(HttpApiMiddleware.ProblemDetails)
+  .middleware(ReaderMiddleware)
   .middleware(SameOrigin)
   .prefix(apiPrefix)
   .annotate(HttpApi.PayloadParseOptions, { errors: "all" })
   .annotate(OpenApi.Title, "Items API")
   // The document's own version, not the path's and not package.json's (each release bumps that): the major is
   // the `v1` of the address, the minor goes up when the contract gains something, the patch when only words change.
-  .annotate(OpenApi.Version, "1.0.0")
+  .annotate(OpenApi.Version, "1.1.0")
   // No `OpenApi.Servers`: OpenAPI reads a document without one as served from "/" of whichever host serves it, which
   // is the truth here. Written out as "/", it is joined to every path as "//api/v1/..." on the reference page.
   .annotate(

@@ -37,7 +37,7 @@ import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { modelRoutePrefix } from "../../api/Model.contract.ts"
-import { pageMemberNow } from "./OfThisPage.rules.ts"
+import { pageMemberNow, withReaderHeaders } from "./OfThisPage.rules.ts"
 import { traceContextHeld } from "./TraceContext.layer.ts"
 
 /** A path under the forwarding route, as an address on the app's own origin (the library's socket needs one whole). */
@@ -74,7 +74,9 @@ const CatalogSessionClient = RpcMiddleware.layerClient(CatalogSession, ({ next, 
 const ModelHttp = Layer.effect(
   HttpClient.HttpClient,
   Effect.map(Effect.service(HttpClient.HttpClient), (client) =>
-    HttpClient.tap(client, (response) => Effect.sync(() => serverAnswered(response.status)))
+    HttpClient.tap(HttpClient.mapRequestEffect(client, withReaderHeaders), (response) =>
+      Effect.sync(() => serverAnswered(response.status))
+    )
   )
 ).pipe(Layer.provide(modelHttpClient))
 
