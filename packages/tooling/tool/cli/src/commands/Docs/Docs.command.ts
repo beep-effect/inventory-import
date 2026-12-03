@@ -1,7 +1,8 @@
 /**
  * `docs`: the repository's documents as Open Knowledge Format bundles, their decisions each a file, a plan's status
  * cells each one word, the three CLIs' help whole, and `docs/commands.md` what that help and the `package.json`
- * lines make of it (`docs commands --write` writes it).
+ * lines make of it (`docs commands --write` writes it); `docs graph` reads the four folders of documents as one
+ * corpus and reports on it, failing nothing.
  *
  * The group is made from the root command it hangs under, read when a command runs, since the page is written from
  * the whole tree and the tree holds this group.
@@ -11,6 +12,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
@@ -18,6 +20,8 @@ import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
 import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
+import { CorpusLive } from "./Corpus.service.ts"
+import { docsGraph, graphSentence } from "./Graph.task.ts"
 import { helpFindings, helpSentence, helpTargets } from "./Help.check.ts"
 import { lawsPageOrder, lawsPageSentence } from "./LawsPage.check.ts"
 import { okf, okfSentence } from "./Okf.check.ts"
@@ -105,6 +109,27 @@ const docsCommandsCommand = (root: () => Command.Command.Any) =>
   )
 
 /**
+ * `docs graph`: the documents of `docs/`, `goals/`, `explorations/` and the root `decisions/` read as one corpus,
+ * counted, with each frontmatter block that is no YAML mapping and each link whose target is not there. It fails
+ * nothing (goals/documents-graph, step 1).
+ */
+const docsGraphCommand = Command.make("graph", {}, () =>
+  // The corpus is this command's alone, so its layer is built here, in the run's scope, as `Groups.command.ts` builds
+  // the group's services.
+  Effect.flatMap(Layer.build(CorpusLive), (corpus) =>
+    Effect.provideContext(Effect.flatMap(docsGraph(), emit(graphSentence)), corpus)
+  )
+).pipe(
+  Command.withShortDescription(
+    "The documents of docs/, goals/, explorations/ and decisions/ read as one graph: counts, unparsed frontmatter and missing link targets; fails nothing"
+  ),
+  Command.withDescription(
+    "Read every Markdown file git would commit under `docs/`, `goals/`, `explorations/` and the root `decisions/` as one corpus: the frontmatter parsed as YAML, every link of the body outside code (a fence, an indented block, a code span, a comment, in a quote or not) resolved against its file, the whole a graph of documents and links (goals/documents-graph, step 1). Print the count of documents, of each `type` and of links (to a file that is there, to a path where nothing is, outside the repository), then each document that could not be read, each frontmatter block that is no YAML mapping and each link to a path where nothing is, with the file and the line. Fails nothing: it exits 0 whatever it finds in the documents."
+  ),
+  example({ does: "Counts the documents, their types and their links, and lists what does not parse or resolve" })
+)
+
+/**
  * The `docs` group, under the root command it is given.
  *
  * @param root - The root command, read when a command of the group runs.
@@ -114,5 +139,5 @@ export const docsCommand = (root: () => Command.Command.Any) =>
   Command.make("docs").pipe(
     Command.withDescription("The repository's documents"),
     example({ words: "--help", does: "Lists the documents' commands" }),
-    Command.withSubcommands([docsCheckCommand(root), docsCommandsCommand(root)])
+    Command.withSubcommands([docsCheckCommand(root), docsCommandsCommand(root), docsGraphCommand])
   )
