@@ -14,6 +14,12 @@ import { ForwardTarget } from "./Forward.schema.ts"
  * @category data
  */
 export const forwardTargets: { readonly [Cli in Forwarded]: ForwardTarget } = {
+  agents: ForwardTarget.make({
+    folder: "packages/tooling/tool/agent-record",
+    entry: "src/bin.main.ts",
+    description:
+      "The coding-agent record's own CLI (packages/tooling/tool/agent-record): capture of the enrolled repositories' sessions into a local outbox; every word after `agents` is handed to it"
+  }),
   app: ForwardTarget.make({
     folder: "apps/inventory",
     entry: "cli/src/bin.main.ts",
