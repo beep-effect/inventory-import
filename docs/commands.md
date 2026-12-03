@@ -541,6 +541,7 @@ The local database
 | `bun run beep app db accounts` | Print seeds/accounts.sql: sign-in accounts for the seeded people, for local development |
 | `bun run beep app db make-migrations` | Generate a named migration or check that the declarations, snapshot and migrated database agree. |
 | `bun run beep app db studio` | Open Studio on the local Alchemy or Vite SQLite database. |
+| `bun run beep app db violations` | Count every proposed table check on a read-only SQLite database and show one failing rowid. |
 
 ### `bun run beep app auth`
 
