@@ -151,7 +151,7 @@ describe("docs check, whole", () => {
         "docs:check OK  the 0 status cells of 0 plans are each one word",
         "docs:check OK  the plans were not compared with main",
         "docs:check OK  docs/commands.md is what the CLIs' help",
-        "docs:check OK  the help of 3 CLIs is whole",
+        "docs:check OK  the help of 4 CLIs is whole",
         "docs:check OK  docs/map.md is what the kinds",
         "docs:check OK  the 0 items of docs/laws.md's 0 lists",
         "docs:check OK  the 1 numbered rules of 1 standards"

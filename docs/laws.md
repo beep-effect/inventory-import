@@ -275,8 +275,8 @@ copied tests included, with no override.
 - **Pinned versions stay exact** (Benjamin, 2026-12-03, "config-sync holds the exact pins"; `docs/sync-commands.md`,
   rule pins): `config-sync:check` refuses an entry of the root's `catalog` written as a range (`^1.0.0-rc.6`) where
   the first `semverGroups` entry of `.syncpackrc.json` that names it pins it exact, and names the version to write; it
-  holds the four names of its two pairs exact whatever that file says; and it refuses `drizzle-kit` at another version
-  than `drizzle-orm`, `@better-auth/drizzle-adapter` at another version than `better-auth`, the follower in the
+  holds the five names of its three pairs exact whatever that file says; and it refuses `drizzle-kit` at another version
+  than `drizzle-orm`, `@better-auth/drizzle-adapter` or `@better-auth/core` at another version than `better-auth`, the follower in the
   catalog without its lead, and a name of a pair declared by a package while the catalog does not name it
   (`docs/standards/tables.md`, TB-1). Each is a problem no command repairs. Its tests are
   `packages/tooling/tool/cli/test/ConfigSync.test.ts`, "the pins".
