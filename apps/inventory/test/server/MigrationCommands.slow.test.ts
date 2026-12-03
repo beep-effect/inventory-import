@@ -4,6 +4,9 @@
  * @packageDocumentation
  */
 
+import { Buffer } from "node:buffer"
+import { DatabaseSync } from "node:sqlite"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as NodeSocketServer from "@effect/platform-node/NodeSocketServer"
 import { expect, layer } from "@effect/vitest"
@@ -62,6 +65,56 @@ const fixture = Effect.gen(function* () {
 layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 seconds" })(
   "local migration commands",
   (it) => {
+    it.effect(
+      "counts stored violations without changing the database or disclosing its values",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        PlatformError.PlatformError | PlatformError.BadArgument | ToolUnstarted,
+        NodeServices.NodeServices | Scope.Scope
+      > {
+        const { run, fs, app, root, path } = yield* fixture
+        const file = path.join(root, "audit.sqlite")
+        const names = yield* fs.readDirectory(app.file("migrations"))
+        const folders = A.sort(names, Str.Order)
+        {
+          using db = new DatabaseSync(file)
+          for (const folder of folders) {
+            const migration = yield* fs.readFileString(app.file("migrations", folder, "migration.sql"))
+            db.exec(migration)
+          }
+          db.exec(`INSERT INTO rateLimit (rowid, id, key, count, lastRequest) VALUES
+            (9007199254740994, 'bad-two', 'private-two', -1, 0),
+            (9007199254740993, 'bad-one', 'private-one', -2, 0),
+            (1, 'valid', 'private-three', 0, 0);
+            INSERT INTO user (rowid, id, name, email, emailVerified, createdAt, updatedAt)
+            VALUES (7, 'bad id', 'Fixture', 'PRIVATE@example.test', 2, '2026-02-30T12:00:00.000Z', '2026-12-03T12:00:00.000Z');
+            INSERT INTO verification (rowid, id, identifier, value, expiresAt, createdAt, updatedAt)
+            VALUES (9, 'valid-id', 'private-id', 'private-value', '2026-12-02T12:00:00.000Z',
+              '2026-12-03T12:00:00.000Z', '2026-12-03T12:00:00.000Z')`)
+        }
+        const before = yield* fs.readFile(file)
+        const report = yield* run("violations", "--database", file)
+        expect(report.code, report.stderr).toBe(0)
+        expect(report.stdout).toContain("rateLimit_count_encoded\t2\t9007199254740993")
+        expect(report.stdout).toContain("rateLimit_id_shape\t0\t-")
+        for (const name of ["id_shape", "email_lower", "emailVerified_encoded", "createdAt_instant"]) {
+          expect(report.stdout).toContain(`user_${name}\t1\t7`)
+        }
+        expect(report.stdout).toContain("user_updatedAt_instant\t0\t-")
+        expect(report.stdout).toContain("verification_expiresAt_afterCreation\t1\t9")
+        expect(report.stdout).not.toContain("private-")
+        const after = yield* fs.readFile(file)
+        expect(Buffer.compare(after, before)).toBe(0)
+        {
+          using incomplete = new DatabaseSync(file)
+          incomplete.exec("DROP TABLE rateLimit")
+        }
+        const refused = yield* run("violations", "--database", file)
+        expect(refused.code).toBe(1)
+        expect(refused.stderr).toContain("rateLimit")
+        expect(refused.stdout).not.toContain("example_rowid")
+      })
+    )
     it.effect(
       "refuses drift in SQL-only objects, generated columns and migration ancestry",
       Effect.fnUntraced(function* (): Effect.fn.Return<

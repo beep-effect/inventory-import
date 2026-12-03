@@ -230,3 +230,22 @@ export declare namespace RebuildStopped {
     readonly reason: string
   }
 }
+
+/** The local viewer could not open the requested Witness session. */
+export class ViewStopped extends S.TaggedError<ViewStopped, { readonly brand: unique symbol }>($I`ViewStopped`)(
+  "ViewStopped",
+  { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "How to open the viewer" })) },
+  $I.annoteError<ViewStopped>("ViewStopped", { description: "The local viewer stopped" })
+) {
+  override get [CliError.userMessage](): string {
+    return this.reason
+  }
+}
+
+/** `ViewStopped` on the wire. */
+export declare namespace ViewStopped {
+  export interface Encoded {
+    readonly _tag: "ViewStopped"
+    readonly reason: string
+  }
+}

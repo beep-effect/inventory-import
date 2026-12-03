@@ -512,6 +512,7 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 | `bun run beep agents send` | Send queued runs oldest first and archive each acknowledged run |
 | `bun run beep agents rebuild` | Rebuild date-partitioned Witness tables through the Worker using AGENT_RECORD_REBUILD and report unread records; --data rebuilds a local capture directory |
 | `bun run beep agents erase` | Erase shared evidence by session or secret fingerprint, record a tombstone and rebuild Witness |
+| `bun run beep agents view` | View one locally rebuilt session as OpenTelemetry spans. The viewer listens only on loopback and closes when the command ends |
 | `bun run beep agents schedule` | Install the daily Linux systemd user timer for capture and send, and print its activation command |
 | `bun run beep agents outcomes` | Record new first-parent main commits, their pull requests and checks for enrolled repositories |
 
@@ -541,6 +542,7 @@ The local database
 | `bun run beep app db accounts` | Print seeds/accounts.sql: sign-in accounts for the seeded people, for local development |
 | `bun run beep app db make-migrations` | Generate a named migration or check that the declarations, snapshot and migrated database agree. |
 | `bun run beep app db studio` | Open Studio on the local Alchemy or Vite SQLite database. |
+| `bun run beep app db violations` | Count every proposed table check on a read-only SQLite database and show one failing rowid. |
 
 ### `bun run beep app auth`
 

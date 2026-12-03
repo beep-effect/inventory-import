@@ -15,6 +15,7 @@ import type { ImportResult } from "@inventory/catalog-contract/Import/values/Imp
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { answerOf } from "@inventory/client/Api.atoms"
+import { loadChunk } from "@inventory/client/Chunk.browser"
 import { toastCause } from "@inventory/client/Toast.browser"
 import { saveCsv } from "@inventory/ui/SaveFile.browser"
 
@@ -39,7 +40,7 @@ export const saveNotImported = Atom.fn(
       readonly reason: string
     }>
   }) =>
-    Effect.promise(() => import("@inventory/catalog-domain/Review/NotImported.rules")).pipe(
+    loadChunk(() => import("@inventory/catalog-domain/Review/NotImported.rules")).pipe(
       Effect.flatMap((rules) => Effect.sync(() => saveCsv(input.fileName, rules.notImportedCsv(input)))),
       Effect.catchCause((cause) => Effect.sync(() => toastCause(cause, { lead: O.some("The file was not saved.") })))
     )

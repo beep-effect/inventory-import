@@ -149,11 +149,18 @@ export interface Seen {
  */
 export const staysSentence = /Row \d+ was changed by Marcus Oyelaran and stays/
 
-/** Whether Dana's screen, once her undo landed, said that the row Marcus changed stays. */
-const toldStays = (told: string): boolean => found(staysSentence)(told)
+/** Rubber Storage Bin's row in the messy sample, as the review numbers it. */
+const changedRowSentence = "Row 135 was changed by Marcus Oyelaran and stays"
 
-/** What each expectation wants Dana's screen to say once her undo has landed. */
-const wantedTold = Expectation.match({ chosen: () => true, former: () => false })
+/** The chosen undo names that row. The former undo has no notice for any row. */
+const noticeDifferences = (input: { readonly expect: Expectation; readonly told: string }): ReadonlyArray<string> =>
+  Expectation.match(input.expect, {
+    chosen: () =>
+      Str.includes(changedRowSentence)(input.told)
+        ? []
+        : [`Dana's undo: expected "${changedRowSentence}", saw "${input.told}"`],
+    former: () => (found(staysSentence)(input.told) ? [`Dana's undo: unexpected notice "${input.told}"`] : [])
+  })
 
 /** One thing an expectation wants: the row, what is said about it, and whether it holds. */
 // literal-case: property names on the two judged rows.
@@ -182,11 +189,7 @@ const wanted = Expectation.match({
  */
 export const differences = (input: { readonly seen: Seen; readonly expect: Expectation }): ReadonlyArray<string> => [
   ...input.seen.problems,
-  ...(toldStays(input.seen.told) === wantedTold(input.expect)
-    ? []
-    : [
-        `Dana's screen after her undo: says the changed row stays is ${!wantedTold(input.expect)}, wanted ${wantedTold(input.expect)}`
-      ]),
+  ...noticeDifferences({ expect: input.expect, told: input.seen.told }),
   ...A.flatMap(["Dana", "Marcus"] as const, (who) =>
     A.flatMap(wanted(input.expect), ([row, key, value]) => {
       const shows = input.seen.after[who][row][key]

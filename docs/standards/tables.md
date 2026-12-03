@@ -262,7 +262,9 @@ zero everywhere. A rule with rows against it comes to Benjamin as one question: 
 example. No stored row is changed. Production's count is Benjamin's to run
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-check-ships-where-no-stored-row-breaks-it.md)).
 
-Not built yet: step 10 builds the violations command and counts local and staging; step 11 is Benjamin's.
+Run `bun run beep app db violations --database /path/to/inventory.sqlite` on a restored SQLite copy. The
+[local counts](../../explorations/ideal-architecture/research/2026-12-03-local-violations.md) cover two databases at migration 0016.
+Staging awaits a sanitized export with known provenance. Benjamin runs production in step 11.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
