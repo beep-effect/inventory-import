@@ -119,6 +119,8 @@ import {
   opaqueStructsSentence,
   schemaTypes,
   schemaTypesSentence,
+  secretFields,
+  secretFieldsSentence,
   serviceShapeSentence,
   serviceShapes
 } from "./ShapeRules.check.ts"
@@ -850,7 +852,9 @@ export const runsCommand = Command.make("runs", { files }, (flags) =>
 
 /** `laws schema-types`: every exported schema exports its types under its own name (R4, R5). */
 export const schemaTypesCommand = Command.make("schema-types", {}, () =>
-  Effect.flatMap(schemaTypes, emit(schemaTypesSentence))
+  Effect.flatMap(Effect.all([schemaTypes, secretFields], { concurrency: 1 }), ([types, fields]) =>
+    emit((line: Line) => line)([...A.map(types, schemaTypesSentence), ...A.map(fields, secretFieldsSentence)])
+  )
 ).pipe(
   Command.withDescription(
     "Every exported schema exports its types under its own name, and no code writes typeof X.Type"

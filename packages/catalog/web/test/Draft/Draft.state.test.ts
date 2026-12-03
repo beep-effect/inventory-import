@@ -142,6 +142,23 @@ describe("the review's draft, whatever order things happen in", () => {
 })
 
 describe("the orderings that lost or hid a decision", () => {
+  it("remembers its own unacknowledged save after picking a closed tab's side and reloading", () => {
+    const C = Command.cases
+    expect(
+      broken([
+        C.Decide.make({ row: "b", to: "out" }),
+        C.ServerTakesSave.make({ which: "last" }),
+        C.SaveFails.make({ which: "last" }),
+        C.SaveAgain.make({}),
+        C.SaveRefused.make({ which: "last" }),
+        C.Settle.make({ row: "b", which: "theirs" }),
+        C.TakeUp.make({ row: "b", to: "out", beside: "another", as: "refused" }),
+        C.Settle.make({ row: "b", which: "theirs" }),
+        C.Reload.make({})
+      ])
+    ).toEqual(O.none())
+  })
+
   it("dismissing a closed tab's refused leave-out keeps the origin of its waiting leave-out with an accepted fix", () => {
     const C = Command.cases
     expect(

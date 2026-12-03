@@ -16,6 +16,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Command from "effect/cli/Command"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64 from "effect/encoding/Base64"
@@ -119,7 +120,7 @@ export const migrate = Effect.fn("db.migrate")(function* (): Effect.fn.Return<
     : ""
   const random = yield* SecureRandom.SecureRandom
   const bytes = yield* random.randomBytes(32)
-  const secret = Base64.encode(bytes)
+  const secret = Redacted.make(Base64.encode(bytes))
   const next = withSecret({ current, secret })
   if (O.isSome(next)) {
     yield* fs.writeFileString(devVars, next.value, { mode: 0o600 }).pipe(Effect.mapError(unreadable))
