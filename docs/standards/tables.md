@@ -166,7 +166,7 @@ The helper is small and ours, beside the tables, borrowing beep-effect's `@beep/
 goes upstream so that package can replace it later, and sending it is Benjamin's
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-check-helper-is-thin-and-local.md)).
 
-Check: built in part (step 5). The helper is `@beep/d1/DrizzleCheck` (`packages/drivers/d1/src/DrizzleCheck.rules.ts`),
+Built in part (step 5). The helper is `@beep/d1/DrizzleCheck` (`packages/drivers/d1/src/DrizzleCheck.rules.ts`),
 in the driver rather than a foundation package because TB-4 keeps `drizzle-orm` out of every foundation package; a
 host's table imports it as it imports `@beep/d1/DrizzleColumn`. `ruleOf` reads a column's schema on its encoded side
 into a `ColumnRule` (`@beep/d1/CheckRule`): a `LiteralKit` or any `S.Literals` becomes a list, `isInt` an integer,
@@ -196,7 +196,7 @@ STRICT table. So every INTEGER and TEXT column whose schema fixes the type gets 
 named check. Each guard is subject to TB-11
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-every-typed-column-gets-a-type-guard.md)).
 
-Check: built in part (step 5). Every check `ruleOf` derives starts with the guard: `typeof(col) = 'text'` for a
+Built in part (step 5). Every check `ruleOf` derives starts with the guard: `typeof(col) = 'text'` for a
 string, `'integer'` for `isInt` or a list of integers and booleans, `IN ('integer', 'real')` for any other number
 (`typeGuard` writes it alone). A list of literals of several types is one branch for each type, its guard and its own
 literals (`(typeof(col) = 'text' AND col IN ('a')) OR (typeof(col) = 'integer' AND col IN (1))`), because SQLite
@@ -220,7 +220,7 @@ In our camelCase, as the indexes are named: `item_uom_known`, `item_quantityOnHa
 `importBatchRow_takeBack_together`. The name is what a log line or a test matches, never a row
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-check-is-named-table-column-rule.md)).
 
-Check: built in part (step 5). `checkName({ table, column, rule })` (`@beep/d1/DrizzleCheck`) writes the name, each
+Built in part (step 5). `checkName({ table, column, rule })` (`@beep/d1/DrizzleCheck`) writes the name, each
 part a literal the type checks: a part of another form, or one held in a `string`, does not compile. `derivedCheck`
 checks the whole name the same way (`WrittenCheckName`): a hyphen, four parts, an empty part or a name held in a
 `string` does not compile where a check is built either. It writes what

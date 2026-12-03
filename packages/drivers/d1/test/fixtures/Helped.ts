@@ -1,7 +1,7 @@
 /**
  * Tables whose checks the check helper (`@beep/d1/DrizzleCheck`) derives from their columns' schemas, one helper's
  * work a table, and the `CREATE TABLE` drizzle-kit would write for each (its convertor's form, with `IF NOT EXISTS` so
- * every test can make them again). No drizzle-kit runs here (goals/drizzle, step 8 brings it in); the check's SQL is
+ * every test can make them again). No drizzle-kit runs here yet; the check's SQL is
  * written as drizzle-kit writes it, through the SQLite dialect with no table before a column.
  *
  * @packageDocumentation

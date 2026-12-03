@@ -155,6 +155,7 @@ A goal is work with a definition of done (`goals/README.md`); an exploration is 
 | [`goals/schema-and-unions/`](../goals/schema-and-unions/SPEC.md) | active | Every hand-written check, clean-up and conversion becomes a schema built with effect/Schema, SchemaGetter and SchemaTransformation, and every finite set of cases becomes a tagged union read with its own match, held by a law and a census closed line by line. |
 | [`goals/terms/`](../goals/terms/SPEC.md) | active | A glossary of one file a term for the repository's working words and the trade words, each with an identifier a document can point at, the glossary page generated, and an ERP word pointing at its vocabulary entry. |
 | [`goals/ui-grammar/`](../goals/ui-grammar/SPEC.md) | active | Give the slice web packages, the client, the review region, the kit, the form package and the app's web folder the structure the domain and contract packages have, module folders, a kind on every file that says what the file holds, export names by rule, each held by a law. |
+| [`explorations/i18n/`](../explorations/i18n/README.md) | active | How every word a person or a developer reads here (screens, failures, the ontology's labels, schema and OpenAPI annotations) comes to be said in their language, and which libraries and services do it. |
 
 ### Archive
 

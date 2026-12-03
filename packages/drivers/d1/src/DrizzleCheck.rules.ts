@@ -1,7 +1,7 @@
 /**
  * The check helper: a table's named checks, derived from the schema of each column where the rule is finite (TB-8),
  * with the type guard every typed column carries (TB-9), named `<table>_<column>_<rule>` (TB-10). Small and ours, beside
- * the tables, after beep-effect's `@beep/effect-drizzle` (decision 2026-12-03, the-check-helper-is-thin-and-local).
+ * the tables, after beep-effect's `@beep/effect-drizzle`, and kept thin.
  *
  * - `ruleOf` reads a column's schema, on its encoded side, into a `ColumnRule`: a `LiteralKit` (any `S.Literals`) is a
  *   list of literals, `isInt` an integer, a bound of `isGreaterThan`, `isLessThan` or `isBetween` a range, a length
