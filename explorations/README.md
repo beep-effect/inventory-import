@@ -23,7 +23,7 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 
 ## Packets
 
-Every packet but `i18n` has graduated (ideal-architecture and observability on 2026-11-29). Each stays the home of its research and
+Every packet has graduated (ideal-architecture and observability on 2026-11-29). Each stays the home of its research and
 its decisions, and each graduated packet's `decisions/` folder keeps taking the decisions its goals ask for.
 
 - [ideal-architecture](ideal-architecture/README.md): what inventory-import becomes as a model-first Turborepo of deep
@@ -82,7 +82,8 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
 - [i18n](i18n/README.md): how every word a person reads here comes to be said in their language. Ten reports (a
   census, Effect's hooks, General Translation, the libraries, the services, multilingual ontologies, locale beyond
   words, an ADHD run, a synthesis and a check of its claims) and twenty-three decisions: Spanish first, translations
-  in git, words as Effect Schema data, codes on the wire and in D1. Active: the brief waits on Benjamin.
+  in git, words as Effect Schema data, codes on the wire and in D1. Graduated to the goal `locale-foundations`
+  (2026-12-03), not yet begun.
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
