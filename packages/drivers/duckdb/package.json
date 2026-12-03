@@ -1,0 +1,35 @@
+{
+  "name": "@beep/duckdb",
+  "version": "0.0.0",
+  "private": true,
+  "description": "DuckDB storage and reads of date-partitioned Witness tables",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./WitnessTables": "./src/WitnessTables.service.ts"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/agent-record-model": "workspace:*",
+    "@beep/identity": "workspace:*",
+    "@duckdb/node-api": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "drivers"
+  }
+}

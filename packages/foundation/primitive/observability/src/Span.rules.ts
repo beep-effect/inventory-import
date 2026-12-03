@@ -160,7 +160,7 @@ const ErrorName = NamedFailure.pipe(
 
 /**
  * A typed failure's name as `error.type` says it: the last part of a class identifier
- * ("@beep/inventory/kernel/AccessError/Forbidden" reads "Forbidden"), and "unknown" for a failure with no name.
+ * ("@inventory/kernel/Forbidden" reads "Forbidden"), and "unknown" for a failure with no name.
  * Never its message, which can hold what a person typed.
  *
  * @category rules

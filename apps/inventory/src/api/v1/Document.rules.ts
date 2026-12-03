@@ -155,6 +155,7 @@ const nameGroup: {
 const nameOnce = (spec: Json): boolean => {
   const schemas = objectAt(objectAt(spec, "components"), "schemas")
   const renamed: Record<string, string> = {}
+  const occupied = { ...schemas }
   for (const name of R.keys(schemas)) {
     const original = O.filter(
       nameGroup(name, /^(.+)_\d+$/),
@@ -165,12 +166,15 @@ const nameOnce = (spec: Json): boolean => {
       continue
     }
     const unsuffixed = O.match(nameGroup(name, /^(.+)Encoded$/), { onNone: () => name, onSome: identity })
-    const plain = O.match(nameGroup(unsuffixed, /^_beep_(?:[A-Za-z0-9]+_)+([A-Za-z0-9]+)$/), {
-      onNone: () => unsuffixed,
-      onSome: identity
-    })
+    const plain = O.getOrElse(
+      O.orElse(nameGroup(unsuffixed, /^_beep_(?:[A-Za-z0-9]+_)+([A-Za-z0-9]+)$/), () =>
+        nameGroup(unsuffixed, /^(?:_[a-z0-9-][a-z0-9._-]*_)?[a-z0-9-][a-z0-9._-]*_([A-Z][A-Za-z0-9]*)$/)
+      ),
+      () => unsuffixed
+    )
     // Its own name when that is free, or when what holds it is the very same shape.
-    if (plain !== name && (!R.has(schemas, plain) || sameShape(schemas[name], schemas[plain]))) {
+    if (plain !== name && (!R.has(occupied, plain) || sameShape(schemas[name], occupied[plain]))) {
+      occupied[plain] = schemas[name]
       renamed[name] = plain
     }
   }

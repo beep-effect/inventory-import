@@ -14,9 +14,7 @@ import { CurrentAgent } from "./Agent.context.ts"
 import { AgentRun } from "./AgentRun.schema.ts"
 import { Member } from "./Member.schema.ts"
 import type { Role } from "./Role.schema.ts"
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("Actor")
+import { $I } from "./internal/identity.ts"
 
 /**
  * What `CurrentActor` holds: the member making this request, every field of `Member` as it is.
@@ -30,7 +28,7 @@ export interface CurrentActorShape extends Member {}
  *
  * @category services
  */
-export class CurrentActor extends Context.Service<CurrentActor, CurrentActorShape>()($I`CurrentActor`) {}
+export class CurrentActor extends Context.Service<CurrentActor, CurrentActorShape>()($I.id("CurrentActor")) {}
 
 /**
  * Fails with `Forbidden` unless the current actor has at least `minimum`, and, when an agent is acting for them,

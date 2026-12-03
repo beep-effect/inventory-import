@@ -14,6 +14,7 @@ import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import { Sha256 } from "./Common.schema.ts"
 import { Enrollment } from "./Evidence.schema.ts"
 import { EvidenceFile, RunName, WriterToken } from "./Ingest.schema.ts"
+import { rebuildGroup } from "./RebuildApi.ts"
 
 const errors = [HttpApiError.Unauthorized, HttpApiError.InternalServerError] as const
 const location = { params: { run: RunName }, query: { file: EvidenceFile } }
@@ -33,5 +34,6 @@ export class IngestApi extends HttpApi.make("agentRecord").add(
       error: [...errors, HttpApiError.Conflict]
     }),
     HttpApiEndpoint.delete("denyErase", "/runs/:run", { ...location, error: [...errors, HttpApiError.Forbidden] })
-  )
+  ),
+  rebuildGroup
 ) {}

@@ -7,16 +7,14 @@
 
 import * as S from "effect/Schema"
 
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("Ids")
+import { $I } from "./internal/identity.ts"
 
 /**
  * The text of a stored id: 1 to 64 letters, digits, `_` or `-`. It holds the seeded ids (`org_prairie`, `mem_dana`)
  * and the ids Better Auth generates.
  */
 const IdText = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/)).pipe(
-  $I.annoteSchema("IdText", { description: "1 to 64 ASCII letters, digits, underscores or hyphens." })
+  $I.annotate("IdText", { description: "1 to 64 ASCII letters, digits, underscores or hyphens." })
 )
 
 /**
@@ -34,7 +32,7 @@ const IdText = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/)).pipe(
  */
 export const OrganizationId = IdText.pipe(
   S.brand("OrganizationId"),
-  $I.annoteSchema("OrganizationId", {
+  $I.annotate("OrganizationId", {
     description: "The organization (tenant) a row belongs to. It always comes from the actor, never from a request."
   })
 )
@@ -62,7 +60,7 @@ export declare namespace OrganizationId {
  */
 export const MemberId = IdText.pipe(
   S.brand("MemberId"),
-  $I.annoteSchema("MemberId", {
+  $I.annotate("MemberId", {
     description: "A person within one organization. People are told apart by this id, never by name."
   })
 )
@@ -91,7 +89,7 @@ export declare namespace MemberId {
  */
 export const UserId = IdText.pipe(
   S.brand("UserId"),
-  $I.annoteSchema("UserId", { description: "A sign-in account: who signed in, before an organization is chosen" })
+  $I.annotate("UserId", { description: "A sign-in account: who signed in, before an organization is chosen" })
 )
 
 /**
@@ -117,7 +115,7 @@ export declare namespace UserId {
  */
 export const ActivityId = S.String.check(S.isUUID()).pipe(
   S.brand("ActivityId"),
-  $I.annoteSchema("ActivityId", { description: "The id of one audit-trail row" })
+  $I.annotate("ActivityId", { description: "The id of one audit-trail row" })
 )
 
 /**
@@ -145,7 +143,7 @@ export declare namespace ActivityId {
  */
 export const RequestId = S.String.check(S.isUUID()).pipe(
   S.brand("RequestId"),
-  $I.annoteSchema("RequestId", {
+  $I.annotate("RequestId", {
     description:
       "A UUID the browser makes once per action a person takes. A request repeated with the same id writes nothing new."
   })
@@ -176,7 +174,7 @@ export declare namespace RequestId {
  */
 export const TraceId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
   S.brand("TraceId"),
-  $I.annoteSchema("TraceId", {
+  $I.annotate("TraceId", {
     description: "The trace id of a request, the reference a person quotes for a failure on our side"
   })
 )

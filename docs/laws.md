@@ -90,12 +90,12 @@ copied tests included, with no override.
   (explorations/knowledge-format/decisions/2026-12-03-each-folder-has-a-short-fixed-root-index.md); a folder without
   one is refused. Each refusal names the file and the line. The format leaves an unknown type, key or status to its
   readers; the law below holds them. The check is TypeScript and runs no Bash.
-- **A document's frontmatter decodes with the schema of its type, one of fifteen** (Benjamin, 2026-12-03,
+- **A document's frontmatter decodes with the schema of its type, one of sixteen** (Benjamin, 2026-12-03,
   explorations/knowledge-format/decisions/2026-12-03-fifteen-document-types.md and
   2026-12-03-a-type-carries-what-its-files-carry-today.md; goals/documents-graph, step 4; `docs:check`): every document
   of the four folders but a reserved `index.md` or `log.md` names in `type` one of `Decision`, `History`, `Reference`,
-  `Research`, `Plan`, `Goal`, `Standard`, `Brief`, `Exploration`, `Capture`, `Decisions`, `Index`, `Guide`, `Note` and
-  `Glossary`, and its frontmatter decodes with that type's Effect Schema (`DocumentFrontmatter`, in
+  `Research`, `Plan`, `Goal`, `Standard`, `Brief`, `Exploration`, `Capture`, `Decisions`, `Index`, `Guide`, `Note`,
+  `Glossary` and `Term`, and its frontmatter decodes with that type's Effect Schema (`DocumentFrontmatter`, in
   `Docs/DocumentType.schema.ts`): a key the type does not declare, a key it requires missing, and a value of the wrong
   shape (a goal's `status` not `active`, `done` or `dropped`; an exploration's `status` not `active`, `parked`,
   `graduated` or `dropped`, or its `stage` not `capture`, `research`, `shape` or `graduated`; a standard's or a
@@ -115,7 +115,8 @@ copied tests included, with no override.
 - **A document's link fields resolve to the kinds they take**. `bun run beep docs check` resolves a goal or
   exploration by kind and slug, a decision by its path without the extension, and a numbered plan step by its
   unique first-cell number in the first numbered steps table outside code fences. The field `from` takes goals and explorations, `goals` takes goals, and both supersession
-  fields take decisions. The graph prints counts and gives each unresolved value with its file, line and allowed
+  fields take decisions. A term lives at `docs/terms/<slug>.md`; its `broader` field names another term by
+  `terms/<slug>`. The graph prints counts and gives each unresolved value with its file, line and allowed
   kinds. The frozen prose value of `supersedes` stays a finding. Code declarations under `governs` belong to the
   decision-pointers law.
 - **A new decision says who chose** (Benjamin, 2026-12-03,
@@ -469,9 +470,10 @@ copied tests included, with no override.
 `Str.includes("x")(name)`, `R.toEntries(r)`); `concurrency` stated on every `Effect.forEach` and `Effect.all`
 (`{ concurrency: 1 }` keeps them sequential); no `yield*` inside a call's arguments (yield, then call); time from
 `Clock` or `DateTime`, randomness from `Random`, ids from `effect/crypto/SecureRandom`, logs through `Effect.log`, never
-`console`; service keys that follow the package and path (`"@inventory/app/server/Activities"`, as the
-`deterministicKeys` rule derives it); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
+`console`; service keys from the package composer (`$I.id("Activities")`); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
 `effect/Function`; see `hasRole`; `dual:check`). Schema classes carry a brand and are built with `.make`.
+
+A package not yet swept still uses the old composer.
 
 **How a ledger line follows its file** (`Laws/internal/ledger.ts`, for every law whose ledger lists a number of
 places a file; its tests are `packages/tooling/tool/cli/test/LedgerCarry.test.ts`). A ledger only falls, and it is
@@ -748,6 +750,23 @@ ledger part, so a base from before the marker is still a base.
   exact: every file under `src/components` and `src/hooks` has one key, every key names a file that exists, and no
   wildcard reaches into either folder, so a component the shadcn CLI adds cannot be forgotten. The kit's house files
   are `laws pattern-keys`'. Its tests are `packages/tooling/tool/cli/test/Exports.test.ts`.
+- **`laws identity`** (`identity:check`) checks the [eight identity rules](standards/identity.md) in the source of
+  each workspace that uses the new maker in `src/internal/identity.ts`. A maker elsewhere in unswept source
+  gets R1, including when it is aliased. `--write` repairs mechanical cases and formats the changed
+  files. Before writing source, it checks all proposed names together. Declarations that would share a name
+  stay for their author to distinguish. Both write modes check the resulting package source and report outstanding work. `--write --tests` converts
+  old composer calls in the package's own `test/` and an app's `cli/test/`. Source comes from its `src/` and an app's `cli/src/` with the
+  nearest package manifest as the boundary. Nested test, fixture and story sources are excluded. The reader follows
+  local const bindings, literal object spreads, static member projections and literal arrays. It cannot enumerate
+  the members of an imported object or the result of an arbitrary function. Such a spread or projection alone is
+  insufficient evidence of a schema: real packages export lookup tables, helpers and literal lists this way.
+  A schema-shaped method on an imported value is checked because schemas can be imported. The fixer leaves a
+  receiver whose schema type depends on another file for the writer. A local ordinary object, function or literal
+  can use the same method names. After a naming annotation only the documented schema operations and the imported
+  `withStatics` helper preserve the name. A class or error lists its annotation fields explicitly and supplies a
+  nonblank description. `--census` counts pending conversions across all owned workspaces, excluding valid
+  persisted request-context keys. A block with a record the reader cannot resolve still needs a composer call
+  at the block and counts in the bare-block column.
 - **`laws internals`** reads every workspace against [the public-surface standard](standards/internals.md), PS-1
   to PS-14: its `exports`, every file under `src/` and `test/` (and an app's `cli/`), and each file's imports, with
   a key resolved as node resolves it. It lists each place that breaks a rule under the rule's name, a vendored one

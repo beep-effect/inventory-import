@@ -13,12 +13,12 @@ import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 
 import { LocatedIssue, locatedIssues, maxRequestIssues } from "@beep/locale/Issue"
 
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("RequestValidation")
+import { $I } from "./internal/identity.ts"
 
 /** A malformed request, with a bounded prefix of its validation issues. */
-export class RequestRejected extends S.TaggedError<RequestRejected, { readonly brand: unique symbol }>()(
+export class RequestRejected extends S.TaggedError<RequestRejected, { readonly brand: unique symbol }>(
+  $I.id("RequestRejected")
+)(
   "RequestRejected",
   {
     errors: S.Array(LocatedIssue)
@@ -41,7 +41,7 @@ export declare namespace RequestRejected {
 }
 
 /** Response encoding failures continue to the API's error reporter. */
-export class RequestValidation extends HttpApiMiddleware.Service<RequestValidation>()($I`RequestValidation`, {
+export class RequestValidation extends HttpApiMiddleware.Service<RequestValidation>()($I.id("RequestValidation"), {
   error: RequestRejected
 }) {
   static readonly layer = HttpApiMiddleware.layerSchemaErrorTransform(RequestValidation, (error) =>

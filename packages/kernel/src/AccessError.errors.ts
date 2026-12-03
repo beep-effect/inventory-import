@@ -15,7 +15,7 @@ import * as English from "@beep/locale/English"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Role } from "./Role.schema.ts"
-import { $KernelId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 
 /** The access decision whose words the reader sees. */
 export const AccessReason = S.TaggedUnion({
@@ -77,8 +77,6 @@ const accessReasons = {
 } satisfies Book<typeof AccessReason>
 export const sayAccessReason = English.words.say(accessReasons)
 
-const $I = $KernelId.create("AccessError")
-
 /**
  * Why no member was resolved (Benjamin, 2026-11-29, "NotSignedIn keeps its tag and gains a cause"): no session,
  * or a page opened for another member than the session's now (somebody signed in, out or switched in another tab of
@@ -87,7 +85,7 @@ const $I = $KernelId.create("AccessError")
  * @category schemas
  */
 export const NotSignedInCause = LiteralKit(["no session", "another member"]).pipe(
-  $I.annoteSchema("NotSignedInCause", {
+  $I.annotate("NotSignedInCause", {
     description: "Why no member was resolved: no session, or a page opened for another member than the session's.",
     examples: ["another member"]
   })
@@ -115,7 +113,7 @@ export declare namespace NotSignedInCause {
  *
  * @category errors
  */
-export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: unique symbol }>($I`NotSignedIn`)(
+export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: unique symbol }>($I.id("NotSignedIn"))(
   "NotSignedIn",
   {
     detail: S.Union([
@@ -130,11 +128,11 @@ export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: un
       S.withConstructorDefault(Effect.succeed<NotSignedInCause>("no session"))
     )
   },
-  $I.annoteError<NotSignedIn>("NotSignedIn", {
+  {
     description:
       "The request has no session, its person is in no organization yet, or its page was opened for another member.",
     httpApiStatus: 401
-  })
+  }
 ) {
   get reason(): string {
     return sayAccessReason(this.detail)
@@ -171,7 +169,7 @@ export declare namespace NotSignedIn {
  *
  * @category errors
  */
-export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique symbol }>($I`Forbidden`)(
+export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique symbol }>($I.id("Forbidden"))(
   "Forbidden",
   {
     detail: S.Union([
@@ -182,10 +180,10 @@ export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique
     ]),
     required: Role.pipe(S.annotateKey({ description: "The lowest role that may do this." }))
   },
-  $I.annoteError<Forbidden>("Forbidden", {
+  {
     description: "The member's role is too low for this action.",
     httpApiStatus: 403
-  })
+  }
 ) {
   get reason(): string {
     return sayAccessReason(this.detail)
@@ -219,14 +217,14 @@ export declare namespace Forbidden {
  * @category errors
  */
 export class CrossSiteRequest extends S.TaggedError<CrossSiteRequest, { readonly brand: unique symbol }>(
-  $I`CrossSiteRequest`
+  $I.id("CrossSiteRequest")
 )(
   "CrossSiteRequest",
   {},
-  $I.annoteError<CrossSiteRequest>("CrossSiteRequest", {
+  {
     description: "A write that did not come from this app's own pages.",
     httpApiStatus: 403
-  })
+  }
 ) {
   get reason(): string {
     return sayAccessReason(AccessReason.cases.CrossSite.make({}))
@@ -256,14 +254,14 @@ export declare namespace CrossSiteRequest {
  * @category errors
  */
 export class TooManyRequests extends S.TaggedError<TooManyRequests, { readonly brand: unique symbol }>(
-  $I`TooManyRequests`
+  $I.id("TooManyRequests")
 )(
   "TooManyRequests",
   {},
-  $I.annoteError<TooManyRequests>("TooManyRequests", {
+  {
     description: "One address asked too often within a minute.",
     httpApiStatus: 429
-  })
+  }
 ) {
   get reason(): string {
     return sayAccessReason(AccessReason.cases.TooOften.make({}))

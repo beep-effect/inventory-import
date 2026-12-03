@@ -28,6 +28,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@beep/identity-next": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/xlsx": "workspace:*",

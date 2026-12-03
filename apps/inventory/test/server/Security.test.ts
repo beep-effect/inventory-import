@@ -390,6 +390,7 @@ layer(App)("the API over HTTP", (it) => {
       expect(document.text).toContain("True when trying again may work: a busy or down provider, or a bad answer")
       // The session cookie is the one scheme, required wherever a 401 can come back, and the session answer is open.
       const spec = yield* S.decodeUnknownEffect(OpenApiDocument)(document.json)
+      expect(spec.components.schemas["AuditTrail"]).toMatchObject({ items: { title: "Activity.json" } })
       expect(R.keys(spec.components.securitySchemes)).toEqual(["sessionCookie"])
       const operations = A.flatMap(R.values(spec.paths), (item) => R.toEntries(item))
       for (const [, operation] of operations) {
@@ -426,7 +427,8 @@ layer(App)("the API over HTTP", (it) => {
       expect(A.filter(refs, (name) => !R.has(spec.components.schemas, name))).toEqual([])
       expect(A.filter(R.keys(spec.components.schemas), Str.endsWith("Encoded"))).toEqual([])
       // Nor a numbered second copy of a schema, nor one named by its whole path: each shape is in the document once.
-      expect(A.filter(R.keys(spec.components.schemas), (name) => /_\d+$|^_beep_/.test(name))).toEqual([])
+      expect(A.filter(R.keys(spec.components.schemas), (name) => /_\d+$/.test(name))).toEqual([])
+      expect(A.filter(R.keys(spec.components.schemas), Str.startsWith("_"))).toEqual([])
       expect(
         (yield* send({ method: "GET", body: O.none(), actingAs: O.none(), headers: {}, path: "/api/v1/docs" })).status
       ).toBe(404)

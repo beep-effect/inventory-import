@@ -30,15 +30,15 @@ and [a new module's first file is its data file](../../explorations/ideal-archit
 | A review package | `create-package charts --family ui-system --layer review --module Charts` | `@inventory/charts` | `packages/foundation/ui-system/charts` |
 | A design-system library | `create-package gauges --family ui-system --layer library` | `@inventory/gauges` | `packages/foundation/ui-system/gauges` |
 
-A name is small letters and digits, at most four words joined by hyphens and at most 40 characters. The kernel,
-infra, ontology and web-kit have one package each, and the command makes no second; an app is a design of its own,
-and the command makes none. Each is refused with the reason, as are a name or folder already taken, a missing or
-foreign `--layer` or `--kind`, and a context named as a package or a family's folder. `--module` is asked of a
-package with module folders and refused for any other, as is a name `laws module-folders` refuses in `beep.modules`
-(no slash, dot or space, never `values` or `internal`; the law asks the same code which packages have module
-folders, `hasModuleFolders`, and which names are folder names, `isModuleName`), and so is one too long to name its data
-file (`<Module>.data.ts` in at most 255 bytes). The law reads no case rule, so neither does the command: a lower-case
-or odd name is written as given. A refused run writes nothing.
+A name starts with a letter and is small letters and digits in words joined by single hyphens, at most 40 characters.
+The kernel, infra, ontology and web-kit have one package each, and the command makes no second; an app is a design of
+its own, and the command makes none. Each is refused with the reason, as are a name or folder already taken, a missing
+or foreign `--layer` or `--kind`, and a context named as a package or a family's folder. `--module` is asked of a
+package with module folders and refused for any other, as is a name `laws module-folders` refuses in `beep.modules` (no
+slash, dot or space, never `values` or `internal`; the law asks the same code which packages have module folders,
+`hasModuleFolders`, and which names are folder names, `isModuleName`), and so is one too long to name its data file
+(`<Module>.data.ts` in at most 255 bytes). The law reads no case rule, so neither does the command: a lower-case or odd
+name is written as given. A refused run writes nothing.
 
 ## What it writes and what it leaves to you
 

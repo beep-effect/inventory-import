@@ -124,11 +124,15 @@ Judged: the reviewer (`.claude/agents/reviewer.md`)
 ## EI-5. The kit
 
 A kit module is imported by its own path: by name when it exports one thing of that name
-(`import { LiteralKit } from "@beep/schema/LiteralKit"`, `import { $CatalogModelId } from "@beep/identity/packages"`),
+(`import { LiteralKit } from "@beep/schema/LiteralKit"`),
 and whole, under its own name, when the module is a namespace of operations (`import * as Csv from "@beep/csv/Csv"`,
 [format facades](../../explorations/ideal-architecture/decisions/2026-11-30-format-facades-are-module-namespaces.md)). The names in EI-2
 always mean the Effect module: a kit helper never takes `A`, `O`, `R`, `P`, `S` or `Str` in this repository's own
 code. No law reads it.
+
+In `src/internal/identity.ts`, use `import * as Identity from "@beep/identity-next/Identity"` and
+`export const $I = Identity.make("<npm name>")` with the name in `package.json`.
+A package not yet swept still uses the old composer.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`)
 

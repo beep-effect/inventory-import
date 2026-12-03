@@ -17,31 +17,25 @@ the lines using its covered facets (ADAPT, per the facet census in
 Use this baseline unless the file already follows a stronger local pattern.
 
 ```ts
-import { $SchemaId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema"
 import * as S from "effect/Schema"
 ```
 
-## Use `@beep/identity` for Annotations
+## Use the package composer
 
-Create a file-local composer and use it for schema identifiers and annotations.
+In `src/internal/identity.ts`, use the npm name from the package's manifest:
 
 ```ts
-import { $SchemaId } from "@beep/identity/packages";
-const $I = $SchemaId.create("relative/path/to/file/from/package/src")
+import * as Identity from "@beep/identity-next/Identity"
+
+export const $I = Identity.make("@beep/schema")
 ```
 
-Inside `@beep/schema`, `@beep/alchemy-github-runners` and
-`@beep/infra-ci-runners`, take the composer from the package's
-`src/internal/<Composer>.ts` leaf instead (for `@beep/schema`,
-`import { $SchemaId } from "../internal/SchemaId.ts"` at the right depth):
-deployed Lambda bundles load those modules and must not load the registry.
-`bun run beep lint identity-registry` reports a registry import in any module
-of those packages and any use of `$BeepId` outside a leaf.
+Import that file at the relative path from each caller. Use `$I.id("Name")` for a class or service key,
+`$I.annotate("Name", { description })` in a plain schema's pipe, and `$I.named("Name", { description })`
+for a domain block's record or the argument of `S.annotateEncoded`.
 
-Use `$I\`Name\`` for class or service identifiers. Annotation metadata comes
-from `.pipe($I.annoteSchema(...))` on non-class schemas and from `$I.annote(...)`
-as a class's trailing argument.
+A package not yet swept still uses the old composer.
 
 ## Prefer `LiteralKit` for Internal Literal Domains
 
@@ -146,21 +140,17 @@ Prefer:
 
 ```ts
 import * as S from "effect/Schema";
-import { $SchemaId } from "@beep/identity/packages";
-const $I = $SchemaId.create("examples");
-export class InputError extends S.TaggedError<InputError, { readonly brand: unique symbol }>($I`InputError`)(
+import { $I } from "./internal/identity.ts";
+export class InputError extends S.TaggedError<InputError, { readonly brand: unique symbol }>($I.id("InputError"))(
   "InputError",
   { message: S.String },
-  $I.annote("InputError", {
+  {
     description: "Invalid input payload.",
-  })
+  }
 ) {}
 ```
 
-Use the package `$I` composer when a distinct namespaced schema identifier is
-wanted. If no distinct identifier is needed, use
-`S.TaggedError<InputError, { readonly brand: unique symbol }>()("InputError", fields)`.
-Never pass a bare identifier equal to the tag. Cause-carrying errors declare
+Keep the short tag and the plain description record. Cause-carrying errors declare
 `cause: S.Defect({ includeStack: true })` explicitly.
 
 ## Decide Between Raw `effect/Schema` and Local Helpers

@@ -182,7 +182,7 @@ export const pwnedPasswordMessage =
   "This password appears in known data breaches, so it is easy to guess. Choose a different one."
 
 /**
- * The full Better Auth configuration for this app. `database` is the D1 binding in the Worker and an in-memory
+ * The full Better Auth configuration for this app. `database` is the Drizzle adapter in the Worker and an in-memory
  * SQLite database in the schema script and the fast tests. The rest comes from the settings (`authSettings` in
  * Settings.config.ts) through `signIn` (SignIn.layer.ts).
  */
@@ -326,6 +326,7 @@ export const authRules = (input: AuthRulesInput) => {
       }
     },
     advanced: {
+      database: { joins: true },
       useSecureCookies: settings.secureCookies,
       cookiePrefix: "inventory",
       defaultCookieAttributes: { sameSite: "lax", httpOnly: true },
