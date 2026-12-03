@@ -36,7 +36,7 @@ import {
   LinkTarget,
   UnreadDocument
 } from "./Corpus.schema.ts"
-import { writtenLinks } from "./Markdown.rules.ts"
+import { readBody } from "./Markdown.rules.ts"
 
 /**
  * The folder of the corpus a path is a document of: a Markdown file under `docs/`, `goals/`, `explorations/` or the
@@ -157,7 +157,8 @@ const startOf = (node: unknown): O.Option<number> =>
 
 /**
  * A document's frontmatter as the YAML parser reads it: absent when the file does not open with `---`, unparsed when
- * the block is never closed, is no YAML, or has a key that is not text (the line and the reason), a block that is no
+ * the block is never closed, has a fence with white space after its `---` (OKF 0.3 asks for exactly `---`), is no YAML,
+ * or has a key that is not text (the line and the reason), a block that is no
  * mapping (at the line its content starts on), or the mapping with the line of each top-level key. Each line is the
  * file's, counted from 1.
  *
@@ -170,6 +171,15 @@ export const frontmatterOf = (text: string): Frontmatter => {
     Unclosed: () =>
       Frontmatter.cases.Unparsed.make({ line: 1, reason: "the block opened on this line is never closed by ---" }),
     Closed: ({ closing }) => {
+      // OKF 0.3 (§4) asks for a fence that is exactly `---`: one with white space after it opens no frontmatter there.
+      const loose = A.findFirst([0, closing], (index) =>
+        O.exists(A.get(lines, index), (line) => !/^(\uFEFF)?---$/.test(line))
+      )
+      if (O.isSome(loose))
+        return Frontmatter.cases.Unparsed.make({
+          line: loose.value + 1,
+          reason: "the --- on this line has white space after it, and a frontmatter fence is a line that is exactly ---"
+        })
       const counter = new LineCounter()
       const source = A.join(A.take(A.drop(lines, 1), closing - 1), "\n")
       const parsed = parseDocument(source, { lineCounter: counter, prettyErrors: false, uniqueKeys: true })
@@ -311,13 +321,15 @@ export const documentOf = (input: {
 }): O.Option<Document> => {
   const { path, text, known } = input
   const frontmatter = frontmatterOf(text)
-  return O.map(corpusFolderOf(path), (folder) =>
-    Document.make({
+  return O.map(corpusFolderOf(path), (folder) => {
+    const body = readBody(bodyOf(text))
+    return Document.make({
       path,
       folder,
       type: typeOf(frontmatter),
       frontmatter,
-      links: A.map(writtenLinks(bodyOf(text)), (link) =>
+      headings: body.headings,
+      links: A.map(body.links, (link) =>
         BodyLink.make({
           line: link.line,
           written: link.destination,
@@ -325,7 +337,7 @@ export const documentOf = (input: {
         })
       )
     })
-  )
+  })
 }
 
 /**

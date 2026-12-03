@@ -100,4 +100,6 @@ goal whose `from:` names it, and its README says which came from a brief (ideal-
 without a brief", 2026-11-29). A brief Benjamin signed stands as signed: a later correction is a dated status line
 at its top ("the briefs signed as written").
 
-`bun run docs:check` validates every file here as an Open Knowledge Format document.
+`bun run docs:check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
+that is a YAML mapping and names its `type`, links that lead somewhere, and an `index.md` or `log.md` held to the
+format's rule for one (goals/documents-graph, step 3).

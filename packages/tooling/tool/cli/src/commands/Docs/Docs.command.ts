@@ -1,9 +1,9 @@
 /**
- * `docs`: the repository's documents as Open Knowledge Format bundles, their decisions each a file, a plan's status
- * cells each one word, the three CLIs' help whole, and `docs/commands.md` what that help and the `package.json`
- * lines make of it (`docs commands --write` writes it), and every document of the four folders of documents has
- * frontmatter that is a YAML mapping, or none, and no link to a path where nothing is; `docs graph` reads those folders
- * as one corpus and reports on it, failing nothing.
+ * `docs`: the repository's documents, their decisions each a file, a plan's status cells each one word, the three
+ * CLIs' help whole, and `docs/commands.md` what that help and the `package.json` lines make of it (`docs commands
+ * --write` writes it), and every document of the four folders of documents has frontmatter that is a YAML mapping,
+ * or none, no link to a path where nothing is, and holds to Open Knowledge Format 0.3 with a `type` (our own check, no
+ * Bash); `docs graph` reads those folders as one corpus and reports on it, failing nothing.
  *
  * The group is made from the root command it hangs under, read when a command runs, since the page is written from
  * the whole tree and the tree holds this group.
@@ -27,14 +27,9 @@ import { CorpusLive } from "./Corpus.service.ts"
 import { docsGraph, graphSentence } from "./Graph.task.ts"
 import { helpFindings, helpSentence, helpTargets } from "./Help.check.ts"
 import { lawsPageOrder, lawsPageSentence } from "./LawsPage.check.ts"
-import { okf, okfSentence } from "./Okf.check.ts"
+import { okfCheck, okfSentence } from "./Okf.check.ts"
 import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
 import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
-
-const verbose = Flag.Boolean("verbose").pipe(
-  Flag.withDescription("Print the validator's full report for every bundle"),
-  Flag.withDefault(false)
-)
 
 const write = Flag.Boolean("write").pipe(
   Flag.withDescription(
@@ -71,33 +66,38 @@ const pageAndHelp = (root: Command.Command.Any) =>
  * and a plan main holds changes only in them and new rows, `docs/commands.md` is current, every command, flag and
  * argument of the three CLIs has a description and every command an example, `docs/laws.md`'s lists are in name
  * order, every document of the corpus has frontmatter that is a YAML mapping, or none, and no body link to a path where
- * nothing is (`Corpus.check.ts`), then `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle.
+ * nothing is (`Corpus.check.ts`), then every document holds to OKF 0.3 with a `type`, the reserved `index.md` and
+ * `log.md` to the format's rule for them (`Okf.check.ts`). The corpus is read once for the last two parts.
  *
  * @param root - The root command, read when the check runs.
  * @returns The command.
  */
 const docsCheckCommand = (root: () => Command.Command.Any) =>
-  Command.make("check", { verbose }, (flags) =>
+  Command.make("check", {}, () =>
     Effect.flatMap(decisions(), emit(decisionsSentence)).pipe(
       Effect.andThen(Effect.flatMap(planStatus(), emit(planStatusSentence))),
       Effect.andThen(Effect.flatMap(planChanges(), emit(planChangesSentence))),
       Effect.andThen(pageAndHelp(root())),
       Effect.andThen(Effect.flatMap(lawsPageOrder(), emit(lawsPageSentence))),
-      Effect.andThen(withCorpus(Effect.flatMap(corpusCheck(), emit(corpusSentence)))),
-      Effect.andThen(Effect.flatMap(okf(flags.verbose), emit(okfSentence)))
+      Effect.andThen(
+        withCorpus(
+          Effect.flatMap(corpusCheck(), emit(corpusSentence)).pipe(
+            Effect.andThen(Effect.flatMap(okfCheck(), emit(okfSentence)))
+          )
+        )
+      )
     )
   ).pipe(
     Command.withShortDescription(
-      "docs/, explorations/ and goals/ are each a conformant OKF v0.2 bundle, each document's frontmatter is a YAML mapping and its links lead somewhere, the CLIs' help is whole, and docs/commands.md is current"
+      "Every document of docs/, goals/, explorations/ and decisions/ has frontmatter that is a YAML mapping, links that lead somewhere and a type (OKF 0.3, our own check), the CLIs' help is whole, and docs/commands.md is current"
     ),
     Command.withDescription(
-      "Check that `docs/`, `explorations/` and `goals/` are each a conformant Open Knowledge Format v0.2 bundle (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` that git would commit has frontmatter that is a YAML mapping (or no frontmatter block at all) and no link of its body outside code to a path where git holds nothing, each refusal with the file and the line (goals/documents-graph, step 2), that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, and that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI. Needs bash."
+      "Check that the frozen decision logs are unchanged and each decision file is named and says its state, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` that git would commit has frontmatter that is a YAML mapping (or no frontmatter block at all) and no link of its body outside code to a path where git holds nothing, each refusal with the file and the line (goals/documents-graph, step 2), that each of those documents holds to Open Knowledge Format 0.3 by this repository's own check, every folder a bundle: a document has frontmatter naming its `type`, an `index.md` has a section under a heading and frontmatter only at its folder's root (there `okf_version: \"0.3\"`, `title`, `description`, `license` and keys of our own, no key OKF gives a concept), and a `log.md` has no frontmatter and its level-two headings are days written YYYY-MM-DD, newest first (goals/documents-graph, step 3; an unknown type, key or status is not refused, and a folder whose root declares no `okf_version` is printed as a note), that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, and that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI. Runs no Bash."
     ),
     examples([
       {
-        does: "Checks the three document bundles, that each document's frontmatter is a YAML mapping and its links lead somewhere, and that docs/commands.md is current"
-      },
-      { words: "--verbose", does: "The same, with the validator's full report for every bundle" }
+        does: "Checks the documents of the four folders (a YAML mapping with a type, links that lead somewhere, OKF 0.3), the decision logs, the plans, the CLIs' help and that docs/commands.md is current"
+      }
     ])
   )
 

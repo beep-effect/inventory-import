@@ -26,7 +26,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { Body } from "./Corpus.schema.ts"
-import { WrittenLink } from "./Corpus.schema.ts"
+import { WrittenHeading, WrittenLink } from "./Corpus.schema.ts"
 
 /** A line of the body with its number in the file. */
 interface NumberedLine {
@@ -578,16 +578,51 @@ const linksOfBlock = (input: {
   return A.map(scan({ from: 0, until: text.length, depth: 0 }), (held) => held.link)
 }
 
+/** An ATX heading's line: up to three spaces, one to six `#`, then nothing or white space and its words. */
+const atxHeading = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/
+
+/** A heading's words with its closing run of `#` taken off, as CommonMark does: `# a #` is `a`, `# a#` is `a#`. */
+const headingWords = (written: string): string =>
+  /^#+$/.test(written) ? "" : Str.trim(Str.replace(/[ \t]+#+$/, "")(written))
+
+/** The heading a block of one line is, when it is one. */
+const headingOf = (block: ReadonlyArray<NumberedLine>): O.Option<WrittenHeading> =>
+  block.length === 1
+    ? O.flatMap(A.head(block), (line) =>
+        O.flatMap(Str.match(atxHeading)(line.text), (found) =>
+          O.map(A.get(found, 1), (marks) =>
+            WrittenHeading.make({ line: line.number, level: marks.length, text: headingWords(found[2] ?? "") })
+          )
+        )
+      )
+    : O.none()
+
+/**
+ * Every link and every ATX heading a body writes, outside code, in the order written: a link with the line of the file
+ * its destination is on, a heading with its own. A heading inside a block quote is read as one too, and a setext
+ * heading (words underlined with `=` or `-`) is not read.
+ *
+ * @category rules
+ */
+export const readBody = (
+  body: Body
+): { readonly links: ReadonlyArray<WrittenLink>; readonly headings: ReadonlyArray<WrittenHeading> } => {
+  const blocks = proseBlocks(
+    A.map(Str.split(/\r?\n/)(body.text), (text, index) => ({ number: body.first + index, text }))
+  )
+  return { links: linksOf(blocks), headings: A.getSomes(A.map(blocks, headingOf)) }
+}
+
 /**
  * Every link a body writes, outside code, in the order written, each with the line of the file its destination is on.
  *
  * @category rules
  */
-export const writtenLinks = (body: Body): ReadonlyArray<WrittenLink> => {
-  const split = A.map(
-    proseBlocks(A.map(Str.split(/\r?\n/)(body.text), (text, index) => ({ number: body.first + index, text }))),
-    splitDefinitions
-  )
+export const writtenLinks = (body: Body): ReadonlyArray<WrittenLink> => readBody(body).links
+
+/** The links of a body's prose blocks, reference links resolved against the definitions anywhere among them. */
+const linksOf = (blocks: ReadonlyArray<ReadonlyArray<NumberedLine>>): ReadonlyArray<WrittenLink> => {
+  const split = A.map(blocks, splitDefinitions)
   // The first definition of a label wins, wherever it is in the body.
   const definitions = A.reduce(split, HashMap.empty<string, Definition>(), (kept, { definitions: written }) =>
     A.reduce(written, kept, (map, [label, definition]) =>

@@ -34,7 +34,7 @@ import type { Document } from "../src/commands/Docs/Corpus.schema.ts"
 import { Frontmatter, LinkTarget } from "../src/commands/Docs/Corpus.schema.ts"
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
 import { docsGraph, graphFindings, graphSentence } from "../src/commands/Docs/Graph.task.ts"
-import { writtenLinks } from "../src/commands/Docs/Markdown.rules.ts"
+import { readBody, writtenLinks } from "../src/commands/Docs/Markdown.rules.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
 /** The destinations a body writes, each with its line, as `line destination`. */
@@ -341,11 +341,34 @@ describe("the corpus reader, a document's frontmatter", () => {
     expect(frontmatterOf("---\n---\n")).toEqual(Frontmatter.cases.NotMapping.make({ line: 2, holds: "empty" }))
   })
 
-  it("reads fences with white space after them", () => {
+  it("finds a block whose fences have white space after them, and refuses it at the fence: OKF 0.3 asks for ---", () => {
+    const loose = "the --- on this line has white space after it, and a frontmatter fence is a line that is exactly ---"
     expect(frontmatterOf("---  \ntype: Note\n---\t\n[a](a.md)\n")).toEqual(
+      Frontmatter.cases.Unparsed.make({ line: 1, reason: loose })
+    )
+    expect(frontmatterOf("---\ntype: Note\n--- \n")).toEqual(
+      Frontmatter.cases.Unparsed.make({ line: 3, reason: loose })
+    )
+    expect(frontmatterOf("\uFEFF---\ntype: Note\n---\n")).toEqual(
       Frontmatter.cases.Mapping.make({ fields: { type: "Note" }, keys: { type: 2 } })
     )
     expect(linksIn("---  \ntype: Note\n---\t\n[a](a.md)\n")).toEqual(["4 a.md"])
+  })
+
+  it("reads a body's ATX headings outside code, each with its level, its words and its line", () => {
+    const { headings } = readBody(
+      bodyOf(
+        "---\ntype: Log\n---\n# Log #\n\n## 2026-12-03\n\n```md\n## in a fence\n```\n\n    ## indented code\n\n" +
+          "###### six#\n####### seven is text\n#no space is text\n  ### closed ###   \n#\n"
+      )
+    )
+    expect(A.map(headings, (heading) => `${heading.line} ${heading.level} ${heading.text}`)).toEqual([
+      "4 1 Log",
+      "6 2 2026-12-03",
+      "14 6 six#",
+      "17 3 closed",
+      "18 1 "
+    ])
   })
 
   it("names a mapping the parser cannot give values for with the parser's reason, not as empty", () => {
