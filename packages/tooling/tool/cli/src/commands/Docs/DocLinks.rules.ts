@@ -36,8 +36,8 @@ export interface WrittenLink {
 const linkStart = /\{@link(?:code|plain)?(?=[\s}])/g
 
 /**
- * The name and display text of one link written `{@link X}`, `{@link X | text}` or `{@link X text}` (and `linkcode`,
- * `linkplain`): Effect's `extractInlineLinkTarget`. The name is empty when the link names nothing.
+ * The name and display text of one inline link (`@link`, `@linkcode` or `@linkplain` in braces), its display text after
+ * a bar or a space: Effect's `extractInlineLinkTarget`. The name is empty when the link names nothing.
  *
  * @category converting
  */
