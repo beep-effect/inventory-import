@@ -29,6 +29,7 @@ import type { LocaleTag } from "@beep/locale/LocaleTag"
 import { Shipped, readerTags } from "@beep/locale/LocaleTag"
 
 import { SessionState, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
+import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { answeredFor, askedOfAnswer, memberOfAnswer } from "@inventory/client/Member.rules"
 import { settledBeforeOwnSwitch } from "@inventory/client/Member.runtime"
@@ -83,7 +84,7 @@ const switchRun = Atom.make<O.Option<Fiber.Fiber<void, SwitchRefused | ChunkNotL
 export const switching: Atom.Atom<boolean> = Atom.map(switchingTo, O.isSome)
 
 /** The email of the account signed in, whatever it acts as; none while nobody is. */
-const emailOf = (state: SessionState): O.Option<string> =>
+const emailOf = (state: SessionState): O.Option<AccountEmail> =>
   SessionState.guards.SignedOut(state) ? O.none() : O.some(state.email)
 
 /** True when `answer` is the switch the person asked for: the same account, in the organization they chose. */

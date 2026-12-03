@@ -16,6 +16,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
+import { Email } from "@beep/schema/Email"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
@@ -85,9 +86,7 @@ export declare namespace AuthOrganizationId {
  *
  * @category schemas
  */
-export const AuthEmail = S.String.check(S.isMaxLength(254), S.isPattern(/^[^\s@]+@[^\s@]+$/)).pipe(
-  $I.annoteSchema("AuthEmail", { description: "The email an account signs in with" })
-)
+export const AuthEmail = Email.pipe($I.annoteSchema("AuthEmail", { description: "The email an account signs in with" }))
 
 /**
  * The decoded value of `AuthEmail`.

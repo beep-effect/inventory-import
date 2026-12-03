@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -231,7 +232,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
       ): Effect.fn.Return<O.Option<Account>> {
         const state = yield* Ref.get(ref)
         return O.map(
-          A.findFirst(state.accounts, (account) => account.emailKey === email),
+          A.findFirst(state.accounts, (account) => Eq.equals(account.emailKey, email)),
           MemoryAccount.toAccount
         )
       })

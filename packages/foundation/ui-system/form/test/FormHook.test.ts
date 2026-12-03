@@ -237,7 +237,10 @@ describe("a choice", () => {
   it("says a refusal put on it under it, and marks it invalid", () => {
     const { form, country } = opened()
     const choice = () =>
-      drawn(country, React.createElement(FormChoiceField<SupplierValues["country"]>, { label: "Country", choices: ["US", "CA"] }))
+      drawn(
+        country,
+        React.createElement(FormChoiceField<SupplierValues["country"]>, { label: "Country", choices: ["US", "CA"] })
+      )
     expect(choice()).not.toContain('aria-invalid="true"')
     supplierForm.put(form, "onServer", Problems.make({ fields: { country: "Acme Foam does not sell in Canada." } }))
     const markup = choice()

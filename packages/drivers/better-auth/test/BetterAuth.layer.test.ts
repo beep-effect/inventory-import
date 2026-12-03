@@ -62,6 +62,7 @@ const recording = (target: Array<Tracer.NativeSpan>) =>
 /** A warning as `Logger.consoleStructured` writes it to the console: one object, its message as data. */
 class LoggedWarning extends S.Opaque<LoggedWarning, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: Better Auth log level.
     level: S.Literal("WARN").pipe(S.annotateKey({ description: "The level the structured logger names" })),
     message: S.Unknown.pipe(S.annotateKey({ description: "What was logged" }))
   }).pipe($I.annoteSchema("LoggedWarning", { description: "A warning the structured logger wrote" }))
@@ -200,7 +201,7 @@ layer(development.pipe(Layer.provideMerge(Layer.merge(recording(spans), structur
       const bodyMarker = "synthetic-body-marker"
       const tokenMarker = "synthetic-reset-token"
       const unknownMarker = "synthetic-unmatched-path"
-      const credentials = Credentials.make({
+      const credentials = yield* S.decodeEffect(Credentials)({
         email: `${bodyMarker}@example.test`,
         password: "synthetic-password"
       })
@@ -416,7 +417,7 @@ layer(failingAuth)("auth failures", (it) => {
 const malformedSession = { session: { userId: "u1" }, user: { email: "a@b.test" } }
 const expectedSession = AuthSession.make({
   userId: AuthUserId.make("u1"),
-  email: "dana@example-works.test",
+  email: Result.getOrThrow(S.decodeResult(AuthSession.fields.email)("dana@example-works.test")),
   activeOrganizationId: AuthOrganizationId.makeOption("org_prairie"),
   expiresAt: DateTime.makeUnsafe("2026-12-04T09:30:00.000Z")
 })

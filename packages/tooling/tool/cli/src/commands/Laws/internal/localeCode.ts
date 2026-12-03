@@ -18,12 +18,12 @@ import { cstKey, messageFromCST, parseCST } from "messageformat/cst"
 import type { ListedSource, ListedSpec } from "./listed.ts"
 import type { Node } from "./tryCode.ts"
 import {
-  objectPropertyNodeType,
   child,
   isNode,
   nameOf,
   nodes,
   nodesIn,
+  objectPropertyNodeType,
   specifierName,
   stringValueOf
 } from "./tryCode.ts"

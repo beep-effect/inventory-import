@@ -9,7 +9,9 @@ import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import type * as S from "effect/Schema"
+import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 
 import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { AuthOrganizationId, authSessionOf } from "@beep/better-auth/BetterAuthSession"
@@ -20,22 +22,29 @@ import { authServer, browser } from "./support/browser.ts"
 
 const sessionError = (cause: unknown) => BetterAuthError.make({ operation: "Session", cause })
 
-const dana = NewAccount.make({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" })
+const dana = Result.getOrThrow(
+  S.decodeResult(NewAccount)({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" })
+)
 
 describe("Better Auth's signed-in browser client", () => {
   it.effect(
     "creates the named account and signs the same account in from a fresh browser",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError | BetterAuthRefused> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError | BetterAuthRefused | S.SchemaError> {
       const server = authServer()
       const first = browser(server)
       yield* first.client.signUp(dana)
       const created = yield* first.getSession()
-      expect(created.data?.user).toMatchObject({ email: dana.email, name: dana.name })
+      expect(created.data?.user).toMatchObject({ email: Redacted.value(dana.email), name: dana.name })
 
       const fresh = browser(server)
-      yield* fresh.client.signIn(Credentials.make({ email: dana.email, password: dana.password }))
+      const capitals = yield* S.decodeEffect(Credentials)({ email: "DANA@EXAMPLE-WORKS.TEST", password: dana.password })
+      yield* fresh.client.signIn(capitals)
       const signedIn = yield* fresh.getSession()
-      expect(signedIn.data?.user).toMatchObject({ id: created.data?.user.id, email: dana.email, name: dana.name })
+      expect(signedIn.data?.user).toMatchObject({
+        id: created.data?.user.id,
+        email: Redacted.value(dana.email),
+        name: dana.name
+      })
     })
   )
 

@@ -32,7 +32,7 @@ import { bare, isNamed, isTest } from "./idiomsCode.ts"
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { objectPropertyNodeType, isNode } from "./tryCode.ts"
+import { isNode, objectPropertyNodeType } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/failuresCode")
 

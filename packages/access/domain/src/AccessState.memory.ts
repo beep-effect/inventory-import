@@ -10,6 +10,7 @@
 import * as Context from "effect/Context"
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -41,14 +42,7 @@ const memoryAccountFields = { ...accountFields, emailKey: EmailToFind.pipe(S.toT
 
 type SeedFields = S.Struct.Type<typeof accountFields>
 
-const accountFromSeed = SchemaGetter.transformEffect((account: SeedFields) =>
-  S.decodeEffect(EmailToFind)(account.email).pipe(
-    Effect.mapBoth({
-      onSuccess: (emailKey) => ({ ...account, emailKey }),
-      onFailure: (error) => error.issue
-    })
-  )
-)
+const accountFromSeed = SchemaGetter.transform((account: SeedFields) => ({ ...account, emailKey: account.email }))
 const accountToSeed = SchemaGetter.transform(({ userId, name, email }: SeedFields) => ({
   userId,
   name,
@@ -68,7 +62,7 @@ export class MemoryAccount extends S.Opaque<MemoryAccount, { readonly brand: uni
                 encode: accountToSeed
               })
           }).check(
-            S.makeFilter(({ email, emailKey }) => O.contains(S.decodeOption(EmailToFind)(email), emailKey), {
+            S.makeFilter(({ email, emailKey }) => Eq.equals(email, emailKey), {
               identifier: "MemoryAccountEmailKey",
               title: "Matching email lookup key",
               description: "The lookup key is the normalized form of the account's own email",

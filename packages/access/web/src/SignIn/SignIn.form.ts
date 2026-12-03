@@ -1,10 +1,7 @@
 /**
- * The sign-in page's two forms: signing in (an email and a password), and making an account with its organization (a
- * name, an email, a new password and the organization's name). The one thing a reader must not break: each box
- * refuses what the browser's own check refused before the forms moved here (`required`, `type="email"` and, for a new
- * password, `minLength` 12), no more and no less, which the parity tests hold, but for the one difference Benjamin
- * chose (a name of spaces only is refused). Sign-up puts a duplicate email or a breached password on its box.
- * A wrong email or password is said of the form, as are other refusals, each in the app's sentence for its code.
+ * Sign-in and sign-up share an email box that removes newlines and decodes an account email. Sign-up also
+ * collects a name, a new password and an organization. A duplicate email or breached password is said on its
+ * box. A wrong email or password is said of the form.
  *
  * @packageDocumentation
  */
@@ -21,6 +18,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+import { Email } from "@beep/schema/Email"
 
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
@@ -67,16 +65,12 @@ export const organizationMissing = "Give the organization a name."
 const sanitized = flow(Str.replace(/[\r\n]/g, ""), Str.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, ""))
 
 /**
- * An email as the HTML standard's `type="email"` takes one ("a valid email address"): the browser's check the box ran
- * before. Better Auth checks it again on the server.
+ * Preserve the empty and malformed field messages while decoding the normalized account email.
  */
 const BrowserEmail = S.String.check(
   S.isNonEmpty({ message: emailMissing }).abort(),
-  S.isPattern(
-    /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/,
-    { message: emailRefused }
-  )
-).pipe($I.annoteSchema("BrowserEmail", { description: "An email the browser's own check of an email box takes." }))
+  S.makeFilter((text) => O.isSome(S.decodeOption(Email)(text)), { message: emailRefused })
+).pipe(S.decodeTo(Email))
 
 const BlankText = S.String.pipe(S.withConstructorDefault(Effect.succeed("")))
 
@@ -187,6 +181,7 @@ const FieldSentence = S.String.check(
 export class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { readonly brand: unique symbol }>()(
   "SignUpFieldRefused",
   {
+    // literal-case: Better Auth field names.
     field: S.Literals(["email", "password"]).pipe(
       S.annotateKey({ description: "The sign-up box Better Auth refused" })
     ),
@@ -199,6 +194,7 @@ export class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { read
 export declare namespace SignUpFieldRefused {
   export interface Encoded {
     readonly _tag: "SignUpFieldRefused"
+    // literal-case: Better Auth field names.
     readonly field: "email" | "password"
     readonly reason: string
   }
@@ -214,6 +210,7 @@ export const refusedOf =
  * The Better Auth codes that refuse one sign-up box, read as that box: a duplicate account's two codes refuse the
  * email, and the Have I Been Pwned plugin's refuses the password.
  */
+// literal-case: Better Auth error codes and field names.
 export const RefusedBox = S.Literals([
   "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
   "USER_ALREADY_EXISTS",
@@ -225,6 +222,7 @@ export type RefusedBox = typeof RefusedBox.Type
 
 /** The Better Auth codes that name a box. */
 export declare namespace RefusedBox {
+  // literal-case: Better Auth error codes.
   export type Encoded = "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" | "USER_ALREADY_EXISTS" | "PASSWORD_COMPROMISED"
 }
 

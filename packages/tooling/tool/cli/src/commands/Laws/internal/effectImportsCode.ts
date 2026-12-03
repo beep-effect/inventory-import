@@ -32,7 +32,7 @@ import {
   shapeOf
 } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
-import { objectPropertyNodeType, child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, objectPropertyNodeType, typeIs } from "./tryCode.ts"
 
 /** The string under one key. */
 const text: {

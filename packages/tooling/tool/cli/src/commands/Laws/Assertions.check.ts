@@ -80,7 +80,7 @@ import {
   standingWords
 } from "./internal/ledger.ts"
 import type { Node } from "./internal/tryCode.ts"
-import { objectPropertyNodeType, children, isNode, parsedAs } from "./internal/tryCode.ts"
+import { children, isNode, objectPropertyNodeType, parsedAs } from "./internal/tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Assertions.rules")
 

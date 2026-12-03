@@ -237,12 +237,15 @@ describe("the plan of a stage", () => {
     const preview = { stage: "pr-42", source: planOf("pr-42").access }
 
     it("is the emails it is given, lower case, without the spaces around them", () => {
-      expect(accessEmailsFor({ ...preview, given: O.some("Ben@Example.test, qa@example.test") })).toEqual(
-        Result.succeed(O.some(["ben@example.test", "qa@example.test"]))
-      )
-      expect(accessEmailsFor({ ...preview, given: O.some("one@example.test") })).toEqual(
-        Result.succeed(O.some(["one@example.test"]))
-      )
+      expect(
+        Result.map(
+          accessEmailsFor({ ...preview, given: O.some("Ben@Example.test, qa@example.test") }),
+          O.map(A.map(Redacted.value))
+        )
+      ).toEqual(Result.succeed(O.some(["ben@example.test", "qa@example.test"])))
+      expect(
+        Result.map(accessEmailsFor({ ...preview, given: O.some("one@example.test") }), O.map(A.map(Redacted.value)))
+      ).toEqual(Result.succeed(O.some(["one@example.test"])))
     })
 
     it("stops with none, and says how to set it without repeating anything", () => {

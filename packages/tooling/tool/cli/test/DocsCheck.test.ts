@@ -163,7 +163,7 @@ describe("docs check, whole", () => {
       expect(err).toEqual([])
       expect(passed).toBe(true)
       const said = [
-        "docs:check OK  0 frozen logs are as they were frozen; 1 decision files are named and say their state",
+        "docs:check OK  0 frozen logs are as they were frozen; 1 decision files are named, no two alike, and say their state",
         "docs:check OK  the 0 decisions main holds as answered that this branch changes keep their words and values",
         "docs:check OK  the 0 decisions main does not hold yet carry the who-chose fields",
         "docs:check OK  the 0 status cells of 0 plans are each one word",

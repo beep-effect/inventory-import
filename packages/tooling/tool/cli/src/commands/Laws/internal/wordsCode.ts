@@ -42,7 +42,7 @@ import { LawRead, Unread, unreadable } from "./budget.ts"
 import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { objectPropertyNodeType, child, isNode, nameOf, nodes, parsedAs } from "./tryCode.ts"
+import { child, isNode, nameOf, nodes, objectPropertyNodeType, parsedAs } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/wordsCode")
 

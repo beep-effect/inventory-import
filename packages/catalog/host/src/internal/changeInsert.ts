@@ -13,8 +13,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import {
   Change,
-  changeFromStored,
   ChangeHow,
+  changeFromStored,
   changeToStored
 } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ChangeSource } from "@inventory/catalog-contract/Import/values/ChangeSource.value"

@@ -12,35 +12,11 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { GitHubLogin, Harness, MachineName, RepositoryName, Sha256, Writer } from "./Common.schema.ts"
+import { GitHubLogin, MachineName, RepositoryName, Sha256, StoredHarness, Writer } from "./Common.schema.ts"
 import { $AgentRecordModelId } from "./internal/identity.ts"
 import { storedTag } from "./internal/storedTag.ts"
 
 const $I = $AgentRecordModelId.create("Evidence")
-
-const earlierHarnessWords = [
-  "claude-code",
-  "codex",
-  "grok",
-  "t3-code",
-  "junie",
-  "cursor",
-  "antigravity",
-  "opencode"
-] as const
-type StoredHarnessWord = Harness | (typeof earlierHarnessWords)[number]
-// literal-case: harness values recorded in immutable manifests and receipts before the rename
-const EarlierHarness = S.Literals(earlierHarnessWords).transform([
-  "ClaudeCode",
-  "Codex",
-  "Grok",
-  "T3Code",
-  "Junie",
-  "Cursor",
-  "Antigravity",
-  "OpenCode"
-])
-const StoredHarness = S.Union([Harness, EarlierHarness])
 
 const CaptureKind = LiteralKit(["AppendOnly", "Rewritten", "SqliteChanges"]).pipe(
   $I.annoteSchema("CaptureKind", { description: "How a source's store is captured" })
@@ -135,7 +111,7 @@ export class Source extends S.Opaque<Source, { readonly brand: unique symbol }>(
 /** `Source` on the wire. */
 export declare namespace Source {
   export interface Encoded {
-    readonly harness: StoredHarnessWord
+    readonly harness: StoredHarness.Encoded
     readonly repository: string
     readonly root: string
     readonly capture: CaptureMethod.Encoded
@@ -491,7 +467,7 @@ export class ErasedSession extends S.Opaque<ErasedSession, { readonly brand: uni
 export declare namespace ErasedSession {
   export interface Encoded {
     readonly kind: "Session" | "session"
-    readonly harness: StoredHarnessWord
+    readonly harness: StoredHarness.Encoded
     readonly sessionId: string
   }
 }

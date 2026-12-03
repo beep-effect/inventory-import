@@ -14,6 +14,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
+import { Email } from "@beep/schema/Email"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $InfraId } from "./internal/identity.ts"
@@ -615,13 +616,32 @@ const toTheCollector = ToCollector.pipe(
  * One email of a list a person typed: surrounding spaces dropped, lower case, and shaped like an address. Cloudflare
  * Access compares the address a visitor proves they own with this one.
  */
-const AccessEmail = S.Trim.pipe(
-  S.decodeTo(
-    S.String.check(S.isMaxLength(254), S.isPattern(/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/)),
-    SchemaTransformation.toLowerCase()
-  ),
+const AccessEmail = Email.pipe(
   $I.annoteSchema("AccessEmail", { description: "One email that may open a preview, lower case" })
 )
+const isSignUpMode = S.is(S.String.check(S.isPattern(/^(?:open|closed)$/i)))
+
+/** The invitation setting, validated without changing the bytes the deploy binds. */
+export const SignUpSettingText = S.String.check(
+  S.makeFilter((setting) => {
+    const words = A.filter(Str.split(/[\s,]+/)(setting), Str.isNonEmpty)
+    if (words.length === 1 && A.every(words, isSignUpMode)) return true
+    const invalid = A.findFirstIndex(words, (word) => O.isNone(S.decodeOption(Email)(word)))
+    return O.match(invalid, {
+      onNone: () => true,
+      onSome: (index) => `SIGN_UP entry ${index + 1} is not a valid email address. Correct that entry and deploy again.`
+    })
+  })
+).pipe(
+  $I.annoteSchema("SignUpSettingText", { description: "The sign-up setting as supplied, with every entry validated" })
+)
+
+/** Validated setting text. */
+export type SignUpSettingText = typeof SignUpSettingText.Type
+/** The setting as supplied by the operator. */
+export declare namespace SignUpSettingText {
+  export type Encoded = string
+}
 
 /**
  * The emails that may open a preview, as the preview environment's secret `PREVIEW_ACCESS` holds them: one or more,

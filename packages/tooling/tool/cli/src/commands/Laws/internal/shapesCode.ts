@@ -56,7 +56,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Node } from "./tryCode.ts"
-import { objectPropertyNodeType, children, isNode, typeIs } from "./tryCode.ts"
+import { children, isNode, objectPropertyNodeType, typeIs } from "./tryCode.ts"
 
 /** The names a helper's parameter takes when it is the value the helper acts on. */
 export const subjectNames: ReadonlyArray<string> = ["cause", "error", "self", "input"]

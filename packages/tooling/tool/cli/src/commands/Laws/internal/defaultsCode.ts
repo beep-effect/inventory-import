@@ -31,7 +31,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { linesOf } from "./lines.ts"
 import { isIdentityMatch } from "./loopLawsCode.ts"
 import type { Node } from "./tryCode.ts"
-import { objectPropertyNodeType, child, children, isNode } from "./tryCode.ts"
+import { child, children, isNode, objectPropertyNodeType } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/defaultsCode")
 

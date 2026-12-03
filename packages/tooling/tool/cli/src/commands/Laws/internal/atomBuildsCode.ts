@@ -69,12 +69,12 @@ import { LawRead, Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import {
-  objectPropertyNodeType,
   child,
   children,
   isNode,
   nameOf,
   nodes,
+  objectPropertyNodeType,
   parsedAs,
   sourceOf,
   specifierName

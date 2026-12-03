@@ -25,7 +25,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { objectPropertyNodeType, isNode } from "./tryCode.ts"
+import { isNode, objectPropertyNodeType } from "./tryCode.ts"
 
 const nodeAt: {
   (key: string): (node: Node) => O.Option<Node>

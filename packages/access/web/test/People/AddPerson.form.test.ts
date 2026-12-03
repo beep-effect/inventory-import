@@ -16,6 +16,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
@@ -82,7 +83,7 @@ describe("what each box says", () => {
     assertFailure(form.read(typed({ email: "   " })), onBoxes({ email: emailMissing }))
   })
 
-  it.each(["dana", "dana@", "@example.test", "dana @example.test", "a@b@c.test"])(
+  it.each(["dana", "dana@", "@example.test", "dana @example.test", "a@b@c.test", "dana@localhost"])(
     "says an email the contract does not read as one: %j",
     (email) => assertFailure(form.read(typed({ email })), onBoxes({ email: emailRefused }))
   )
@@ -108,7 +109,7 @@ describe("what each box says", () => {
   it("reads a good email and role into the AddPerson that is sent, trimmed and lower-cased", () => {
     assertSuccess(
       form.read(typed({ email: "  Sam@Example.TEST ", role: "viewer" })),
-      AddPerson.make({ email: AccountEmail.make("sam@example.test"), role: "viewer" })
+      AddPerson.make({ email: Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test")), role: "viewer" })
     )
   })
 })
@@ -160,7 +161,7 @@ describe("each failure of adding a person, where it can be repaired", () => {
   it("puts an email nobody signed up with on the email box, the problem and then what to do", () => {
     const noAccount = AddPersonProblem.make({
       kind: "NoAccount",
-      problem: "Nobody has signed up with nobody@example.test yet.",
+      problem: Redacted.make("Nobody has signed up with nobody@example.test yet."),
       todo: "Ask them to create an account, then add them here."
     })
     expect(form.refusal(Cause.fail(noAccount))).toEqual(
@@ -173,7 +174,7 @@ describe("each failure of adding a person, where it can be repaired", () => {
   it("puts a member who is already there with another role on the email box", () => {
     const alreadyMember = AddPersonProblem.make({
       kind: "AlreadyMember",
-      problem: "Sam Okafor is already in Example Works as an editor.",
+      problem: Redacted.make("Sam Okafor is already in Example Works as an editor."),
       todo: "Change their role in the list instead."
     })
     expect(form.refusal(Cause.fail(alreadyMember))).toEqual(
@@ -267,7 +268,7 @@ const ourSideSentence = "It may not have gone through. Reload the page to see wh
 const sam = Person.make({
   memberId: MemberId.make("mem_sam"),
   name: "Sam Okafor",
-  email: O.some(AccountEmail.make("sam@example.test")),
+  email: S.decodeOption(AccountEmail)("sam@example.test"),
   role: "viewer",
   joinedAt: O.none()
 })
@@ -404,7 +405,7 @@ describe("Save, through the people endpoint", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const problem = AddPersonProblem.make({
         kind: "NoAccount",
-        problem: "Nobody has signed up with nobody@example.test yet.",
+        problem: Redacted.make("Nobody has signed up with nobody@example.test yet."),
         todo: "Ask them to create an account, then add them here."
       })
       const nobody = yield* opened(Result.fail(problem))
@@ -413,9 +414,12 @@ describe("Save, through the people endpoint", () => {
       expect(sent).toHaveLength(1)
       assertSome(
         O.flatten(A.head(sent)),
-        AddPerson.make({ email: AccountEmail.make("nobody@example.test"), role: "editor" })
+        AddPerson.make({
+          email: Result.getOrThrow(S.decodeResult(AccountEmail)("nobody@example.test")),
+          role: "editor"
+        })
       )
-      expect(api.getFieldMeta("email")?.errors).toEqual([`${problem.problem} ${problem.todo}`])
+      expect(api.getFieldMeta("email")?.errors).toEqual([`${Redacted.value(problem.problem)} ${problem.todo}`])
       expect(focused).toEqual(["email"])
       expect(registry.get(addOpen)).toBe(true)
       api.setFieldValue("email", "sam@example.test")
@@ -460,7 +464,7 @@ describe("Save, through the people endpoint", () => {
       expect(sent).toHaveLength(1)
       assertSome(
         O.flatten(A.head(sent)),
-        AddPerson.make({ email: AccountEmail.make("sam@example.test"), role: "editor" })
+        AddPerson.make({ email: Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test")), role: "editor" })
       )
       expect(registry.get(addOpen)).toBe(true)
       expect(success).not.toHaveBeenCalled()

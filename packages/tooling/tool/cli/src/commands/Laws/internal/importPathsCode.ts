@@ -37,7 +37,7 @@ import {
 import type { Hit } from "./effectImportsJudge.ts"
 import { BoundName } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
-import { objectPropertyNodeType, nameOf, nodes, typeIs } from "./tryCode.ts"
+import { nameOf, nodes, objectPropertyNodeType, typeIs } from "./tryCode.ts"
 
 /** One workspace package: its name, its folder from the root, and its `exports`. */
 export interface Owner {

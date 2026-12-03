@@ -7,10 +7,8 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
-import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
@@ -20,14 +18,14 @@ import { SignUpRule } from "./SignUpRule.value.ts"
 // The identifiers keep the subject they had in SignUp.rules.ts: the annotations read "Session/SignUp".
 const $I = $AccessDomainId.create("Session/SignUp")
 
-const isInvitationWord = Str.includes("@")
+const wordsOf = (setting: string): ReadonlyArray<string> => A.filter(Str.split(/[\s,]+/)(setting), Str.isNonEmpty)
 
 const SignUpWords = S.Trim.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
   S.decodeTo(
     S.Array(S.String),
     SchemaTransformation.transform({
-      decode: (setting): ReadonlyArray<string> => A.filter(Str.split(/[\s,]+/)(setting), Str.isNonEmpty),
+      decode: wordsOf,
       encode: (words: ReadonlyArray<string>) => A.join(words, ",")
     })
   ),
@@ -37,13 +35,7 @@ const SignUpWords = S.Trim.pipe(
 const encodeWords = Match.type<SignUpRule.Encoded>().pipe(
   Match.discriminatorsExhaustive("kind")({
     Open: () => Effect.succeed(["open"]),
-    Invited: ({ emails }) =>
-      A.every(
-        emails,
-        (email) => isInvitationWord(email) && O.exists(S.decodeOption(SignUpWords)(email), A.contains(email))
-      )
-        ? Effect.succeed(emails)
-        : Effect.fail(new SchemaIssue.InvalidValue({ message: "Invitations must be lowercase SIGN_UP email tokens" }))
+    Invited: ({ emails }) => Effect.succeed(emails)
   })
 )
 
@@ -52,13 +44,14 @@ const SignUpCodec = SignUpWords.pipe(
     decode: SchemaGetter.transform((words): SignUpRule.Encoded =>
       words.length === 1 && words[0] === "open"
         ? { kind: "Open" }
-        : { kind: "Invited", emails: A.dedupe(A.filter(words, isInvitationWord)) }
+        : { kind: "Invited", emails: words.length === 1 && words[0] === "closed" ? [] : A.dedupe(words) }
     ),
     encode: SchemaGetter.transformEffect(encodeWords)
   })
 )
 
 const GeneratedSettingText = S.Union([
+  // literal-case: these are SIGN_UP environment values.
   S.Literals(["open", ""]),
   S.String.check(S.isPattern(/^[a-z]{1,32}@example\.test$/))
 ])

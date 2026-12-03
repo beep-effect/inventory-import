@@ -311,10 +311,11 @@ const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
   const foreignKeys = yield* executor.query("PRAGMA foreign_key_check").pipe(Effect.orDie)
   expect(foreignKeys).toEqual([])
 
-  const refused = yield* executor.batch(["UPDATE item SET category = 'components'"]).pipe(Effect.exit)
-  expect(refused._tag).toBe("Failure")
+  const refused = yield* Effect.isFailure(executor.batch(["UPDATE item SET category = 'components'"]))
+  expect(refused).toBe(true)
   yield* appliedFrom({ executor, dir: source })
-  expect(yield* ledger(executor)).toEqual(applied)
+  const reapplied = yield* ledger(executor)
+  expect(reapplied).toEqual(applied)
 }, Effect.scoped)
 
 layer(NodeServices.layer, { timeout: "120 seconds" })(

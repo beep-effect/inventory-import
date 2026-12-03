@@ -27,6 +27,7 @@ export const KeptScript = LiteralKit([
   "check:changed",
   "check:full",
   "config-sync",
+  "db:make-migrations",
   "db:migrate",
   "db:reset",
   "dev",
@@ -59,6 +60,7 @@ export declare namespace KeptScript {
     | "check:changed"
     | "check:full"
     | "config-sync"
+    | "db:make-migrations"
     | "db:migrate"
     | "db:reset"
     | "dev"

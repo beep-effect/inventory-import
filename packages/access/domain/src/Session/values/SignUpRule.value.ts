@@ -37,9 +37,9 @@ export class SignUpInvited extends S.Opaque<SignUpInvited, { readonly brand: uni
     kind: S.tag("Invited"),
     // Each entry decodes as the key sign-up compares with (edges dropped, case folded), so an entry written in upper
     // case or with spaces still admits the person it names.
-    emails: S.Array(
-      SignUpEmail.check(S.isMaxLength(254)).annotateKey({ description: "One email, trimmed and in lower case" })
-    ).pipe(S.annotateKey({ description: "The emails that may make an account, trimmed and in lower case" }))
+    emails: S.Array(SignUpEmail.annotateKey({ description: "One email, trimmed and in lower case" })).pipe(
+      S.annotateKey({ description: "The emails that may make an account, trimmed and in lower case" })
+    )
   }).pipe($I.annoteSchema("SignUpInvited", { description: "Only the named emails may make an account" }))
 ) {}
 /** The encoded value of `SignUpInvited`, written out. */

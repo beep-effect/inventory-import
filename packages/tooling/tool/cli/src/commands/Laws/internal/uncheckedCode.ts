@@ -37,7 +37,7 @@ import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { objectPropertyNodeType, isNode, nodes, parsedAs } from "./tryCode.ts"
+import { isNode, nodes, objectPropertyNodeType, parsedAs } from "./tryCode.ts"
 
 /** What reading one file gives: the lines of its places, or where and why the law stopped. */
 export interface UncheckedRead {

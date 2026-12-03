@@ -88,6 +88,8 @@ export const promisesLeftOut: ReadonlyArray<string> = [".agents/", `${scratchpad
  * Promise and name its type. Every other use of a Promise there is refused as anywhere else.
  */
 export const promiseEntryPoints: Readonly<Record<string, string>> = {
+  "packages/drivers/agent-record-ingest/src/internal/Worker.ts":
+    "the scheduled handler that Cloudflare calls and awaits",
   "apps/inventory/vite.config.ts": "Vite's plugin hooks, which it calls and awaits",
   "apps/inventory/src/server/worker.main.ts": "the Worker's exported fetch, which Cloudflare calls and awaits",
   "apps/inventory/src/web/web.main.tsx": "the browser's root, which starts the app",
