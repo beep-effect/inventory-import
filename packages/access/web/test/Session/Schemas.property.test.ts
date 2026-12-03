@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertSome } from "@effect/vitest/utils"
+import { assertEquals, assertFailure, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -16,7 +16,6 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { AddPerson } from "@inventory/access-contract/People/People.payload"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { AccessClient } from "@inventory/access-web/Access.runtime"
 import { PersonRow } from "@inventory/access-web/People/values/PersonRow.value"
 import { RoleChange } from "@inventory/access-web/People/values/RoleChange.value"
@@ -34,6 +33,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { AddPersonForm } from "../../src/People/AddPerson.form.ts"
 import { SignInForm, SignInRefused, SignUpFieldRefused, SignUpForm } from "../../src/SignIn/SignIn.form.ts"
+import { accountEmail } from "../Fixtures.ts"
 
 // The names of the schemas and of the client's key as each was made before any file moved: a moved or split file keeps
 // the identity it had, so a log line, a JSON Schema document or a provided service reads the same after the move.
@@ -105,12 +105,14 @@ it("generates valid Add person values", () => {
 
 it.effect(
   "encodes an Add person payload back to its form fields",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const email = AccountEmail.make("sam@example.test")
-    const schema = new TestSchema.Asserts(AddPersonForm)
-    const payload = AddPerson.make({ email, role: "editor" })
-    yield* schema.decoding().succeedEffect({ email: "  Sam@Example.test ", role: "editor" }, payload)
-    yield* schema.encoding().succeedEffect(payload, { email, role: "editor" })
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const payload = AddPerson.make({ email: accountEmail("sam@example.test"), role: "editor" })
+    const read = yield* S.decodeEffect(AddPersonForm)({ email: "  Sam@Example.test ", role: "editor" })
+    assertEquals(read, payload)
+    yield* new TestSchema.Asserts(AddPersonForm).encoding().succeedEffect(payload, {
+      email: "sam@example.test",
+      role: "editor"
+    })
   })
 )
 
@@ -170,7 +172,7 @@ it.each(["actor", "email", "features", "organizations"] as const)("requires load
 })
 
 const features = SignInFeatures.make({ pwnedPasswordCheck: false, testAccounts: O.none() })
-const email = AccountEmail.make("dana@example.test")
+const email = accountEmail("dana@example.test")
 const actor = Member.make({
   id: MemberId.make("mem_dana"),
   name: DisplayName.make("Dana"),
@@ -197,8 +199,8 @@ it.effect.each(answered)(
     const encoded = yield* S.encodeEffect(SessionView)(view)
     expect(encoded.status).toBe(view.status)
     expect(encoded.probablySignedOut).toBe(false)
-    const schema = new TestSchema.Asserts(SessionView)
-    yield* schema.decoding().succeedEffect(encoded, view)
+    const decoded = yield* S.decodeEffect(SessionView)(encoded)
+    assertEquals(decoded, view)
     const { status: _omitted, ...withoutStatus } = encoded
     const read = S.decodeUnknownResult(SessionView)
     expect(Result.isFailure(read(withoutStatus))).toBe(true)
@@ -216,7 +218,7 @@ it.effect.each([
   "requires a valid account email in the $status view",
   Effect.fnUntraced(function* (view: SessionView): Effect.fn.Return<void, S.SchemaError> {
     const encoded = yield* S.encodeEffect(SessionView)(view)
-    expect(encoded.email).toBe(email)
+    expect(encoded.email).toBe("dana@example.test")
     const read = S.decodeUnknownResult(SessionView)
     expect(Result.isFailure(read({ ...encoded, email: "" }))).toBe(true)
     expect(Result.isFailure(read({ ...encoded, email: "no-at-sign" }))).toBe(true)

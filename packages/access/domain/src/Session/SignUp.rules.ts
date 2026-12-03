@@ -38,3 +38,9 @@ export const signUpOfferOf = SignUpRule.offer
 /** What a refused sign-up is told. */
 export const signUpClosedMessage =
   "New accounts are not open here. Ask the person who runs this app to add your email, then try again."
+
+/**
+ * What a sign-up is told when its email is not one the kit's `Email` reads, whatever the `SIGN_UP` rule: the sentence
+ * the sign-up form says of the same refusal, so a call that skips the form reads the same words.
+ */
+export const signUpEmailRefusedMessage = "Email was not accepted. Check it and try again."

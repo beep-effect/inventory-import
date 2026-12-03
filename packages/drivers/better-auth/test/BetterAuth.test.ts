@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertEquals, assertNone, assertTrue } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -16,13 +16,14 @@ import * as Struct from "effect/Struct"
 
 import {
   AuthDriverOptions,
-  AuthEmail,
   AuthOrganizationId,
   AuthSession,
   AuthSessionAnswer,
   AuthUserId,
   authSessionOf
 } from "@beep/better-auth/BetterAuthSession"
+
+import { authEmail } from "./support/email.ts"
 
 describe("driver options", () => {
   const decode = S.decodeEffect(AuthDriverOptions)
@@ -81,7 +82,7 @@ describe("the session answer", () => {
   const decode = S.decodeUnknownEffect(AuthSessionAnswer)
   const session = AuthSession.make({
     userId: AuthUserId.make("u1"),
-    email: AuthEmail.make("dana@example-works.test"),
+    email: authEmail("dana@example-works.test"),
     activeOrganizationId: O.none(),
     expiresAt: DateTime.makeUnsafe("2026-12-04T09:30:00.000Z")
   })
@@ -130,7 +131,7 @@ describe("the session answer", () => {
       expect(emailAtLimit).toHaveLength(254)
       const baseline = yield* wire
       const decoded = yield* decode({ ...baseline, user: { email: emailAtLimit } })
-      assertSome(decoded, AuthSession.make({ ...session, email: AuthEmail.make(emailAtLimit) }))
+      assertEquals(decoded, O.some(AuthSession.make({ ...session, email: authEmail(emailAtLimit) })))
     })
   )
 
@@ -151,7 +152,7 @@ describe("the session answer", () => {
       const userId = Str.repeat(64)("x")
       const baseline = yield* wire
       const decoded = yield* decode({ ...baseline, session: { ...baseline.session, userId } })
-      assertSome(decoded, AuthSession.make({ ...session, userId: AuthUserId.make(userId) }))
+      assertEquals(decoded, O.some(AuthSession.make({ ...session, userId: AuthUserId.make(userId) })))
     })
   )
   it.effect(
@@ -161,16 +162,18 @@ describe("the session answer", () => {
       assertNone(nobody)
       const baseline = yield* wire
       const decoded = yield* decode(baseline)
-      assertSome(decoded, session)
+      assertEquals(decoded, O.some(session))
       for (const activeOrganizationId of [null, undefined]) {
         const decoded = yield* decode({ ...baseline, session: { ...baseline.session, activeOrganizationId } })
-        assertSome(decoded, session)
+        assertEquals(decoded, O.some(session))
       }
       const activeOrganizationId = "org_prairie"
       const chosen = yield* decode({ ...baseline, session: { ...baseline.session, activeOrganizationId } })
-      assertSome(
+      assertEquals(
         chosen,
-        AuthSession.make({ ...session, activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId) })
+        O.some(
+          AuthSession.make({ ...session, activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId) })
+        )
       )
     })
   )
@@ -181,12 +184,14 @@ describe("the session answer", () => {
       const baseline = yield* wire
       const activeOrganizationId = "org_prairie"
       const signedIn = yield* authSessionOf({ ...baseline, session: { ...baseline.session, activeOrganizationId } })
-      assertSome(
+      assertEquals(
         signedIn,
-        AuthSession.make({
-          ...session,
-          activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId)
-        })
+        O.some(
+          AuthSession.make({
+            ...session,
+            activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId)
+          })
+        )
       )
       const nobody = yield* authSessionOf(null)
       assertNone(nobody)

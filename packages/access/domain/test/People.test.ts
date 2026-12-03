@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, layer } from "@effect/vitest"
-import { assertDefined, assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertEquals, assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
@@ -24,6 +24,8 @@ import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
+import { NoOrganization, Ready } from "@inventory/access-contract/Session/SessionState.read"
+import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccessMemoryRef, MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
@@ -45,7 +47,7 @@ import { actorOf, sessionState } from "@inventory/access-domain/Session/Session.
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
-import { ActivityId } from "@inventory/kernel/Ids"
+import { ActivityId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -67,7 +69,7 @@ import {
 } from "./support.ts"
 
 const App = Layer.mergeAll(accessMemory(seed), SecureRandom.layerWebCrypto)
-const updatedMarcus = { ...marcusAccount, name: DisplayName.make("Marcus A. Oyelaran") }
+const updatedMarcus = { ...marcusAccount.row, name: DisplayName.make("Marcus A. Oyelaran") }
 const renamedAccount = {
   ...seed,
   accounts: A.map(seed.accounts, (account) => (account.userId === updatedMarcus.userId ? updatedMarcus : account))
@@ -152,8 +154,8 @@ describe("people", () => {
         assertDefined(admin)
         assertDefined(editor)
         assertDefined(viewer)
-        assertSome(admin.email, danaAccount.email)
-        assertSome(editor.email, marcusAccount.email)
+        assertEquals(admin.email, O.some(danaAccount.email))
+        assertEquals(editor.email, O.some(marcusAccount.email))
         assertNone(viewer.email)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(priya)), Forbidden)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(marcus)), Forbidden)
@@ -163,7 +165,7 @@ describe("people", () => {
         // Typed with spaces and capitals, found whatever the case the account was made with.
         const sam = yield* add("  SAM@example.TEST ", "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
         expect([sam.name, sam.role]).toEqual(["Sam Okafor", "editor"])
-        assertSome(sam.email, samAccount.email)
+        assertEquals(sam.email, O.some(samAccount.email))
         assertSome(sam.joinedAt, now)
         const people = yield* listPeople().pipe(as(dana))
         assertSome(
@@ -216,7 +218,7 @@ describe("people", () => {
         Forbidden | NotSignedIn | S.SchemaError | AddPersonProblem | Cause.NoSuchElementError | StorageUnavailable,
         MemberDirectory | PeopleStore | SecureRandom.SecureRandom
       > {
-        const added = yield* add(elenaAccount.email, "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
+        const added = yield* add(elenaAccount.row.email, "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
         const works = yield* actorOf(O.some(signedIn({ ...elenaAccount, active: dana.member.organizationId })))
         const supply = yield* actorOf(O.some(signedIn({ ...elenaAccount, active: elena.member.organizationId })))
         expect(added.memberId).not.toBe(elena.member.id)
@@ -498,23 +500,20 @@ describe("people", () => {
         assertTrue(Cause.isNoSuchElementError(request))
 
         const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
-        const choices = [{ id: "org_northline", name: "Sample Supply Co. (test)" }]
+        const choices = [
+          OrganizationChoice.make({ id: OrganizationId.make("org_northline"), name: "Sample Supply Co. (test)" })
+        ]
         const removedSession = yield* sessionState({ user, features })
-        expect(removedSession).toEqual({
-          status: "no-organization",
-          email: danaAccount.email,
-          organizations: choices,
-          features
-        })
+        assertEquals(
+          removedSession,
+          NoOrganization.make({ email: danaAccount.email, organizations: choices, features })
+        )
         const surviving = O.some(signedIn({ ...danaAccount, active: danaAtSupply.member.organizationId }))
         const remainingSession = yield* sessionState({ user: surviving, features })
-        expect(remainingSession).toEqual({
-          status: "ready",
-          actor: danaAtSupply.member,
-          email: danaAccount.email,
-          organizations: choices,
-          features
-        })
+        assertEquals(
+          remainingSession,
+          Ready.make({ actor: danaAtSupply.member, email: danaAccount.email, organizations: choices, features })
+        )
 
         const ref = yield* AccessMemoryRef
         const state = yield* Ref.get(ref)
@@ -556,7 +555,7 @@ describe("people", () => {
         AccessMemoryRef | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         yield* removePerson(marcus.member.id).pipe(as(dana))
-        const added = yield* add(marcusAccount.email, "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
+        const added = yield* add(marcusAccount.row.email, "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
         expect(added.memberId).not.toBe(marcus.member.id)
 
         const ref = yield* AccessMemoryRef

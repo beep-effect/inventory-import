@@ -1,14 +1,14 @@
 /**
- * The sign-in page's two forms on Node: their blanks, their parity with the browser's own check of each box (the rule
- * the page ran before, `required`, `type="email"` and a new password's `minLength`, which the forms' codecs replace),
- * and Better Auth's refusals through a stand-in client, including the box marked and focused for a sign-up refusal.
+ * The sign-in page's two forms on Node: their blanks, each box's own check (an email by the kit's rule the server
+ * reads it by; the browser's `required` and a new password's `minLength`, which the forms' codecs replace), and Better
+ * Auth's refusals through a stand-in client, including the box marked and focused for a sign-up refusal.
  *
  * @packageDocumentation
  */
 
 import { RegistryContext } from "@effect/atom-react"
 import { assert, describe, expect, it, layer } from "@effect/vitest"
-import { assertDefined, assertFailure, assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
+import { assertDefined, assertEquals, assertFailure, assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
@@ -51,7 +51,6 @@ import { Membership } from "@inventory/access-contract/Session/values/Membership
 import { SignInFeatures, SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 /** Problems said on boxes, none of the form. */
 import { reportFormPress, submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { withPageContext } from "@inventory/access-web/Access/PageContext.runtime"
@@ -86,7 +85,7 @@ import {
 } from "../../src/SignIn/SignIn.form.ts"
 import { refusalOf } from "../../src/SignIn/SignIn.rules.ts"
 import { $AccessWebId } from "../../src/internal/identity.ts"
-import { makeRegistry, mount } from "../Fixtures.ts"
+import { accountEmail, makeRegistry, mount } from "../Fixtures.ts"
 
 const $I = $AccessWebId.create("SignInTest")
 
@@ -139,56 +138,61 @@ describe("the forms open from their blanks", () => {
 type Browser = "valid" | "valueMissing" | "typeMismatch" | "tooShort"
 
 /**
- * The email box, as the browser checked it in both forms: its value sanitized first (newlines, and spaces at either
- * end), and that sanitized value is what was sent.
+ * The email box in both forms: its value sanitized first as the browser did (newlines, and spaces at either end), then
+ * read by the kit's rule, so what is sent is the address lower-cased; empty is missing, anything else the rule does
+ * not read is refused.
  */
 type EmailCase =
-  | { readonly typed: string; readonly browser: "valueMissing" | "typeMismatch" }
-  | { readonly typed: string; readonly browser: "valid"; readonly sent: string }
+  | { readonly typed: string; readonly read: "missing" | "refused" }
+  | { readonly typed: string; readonly read: "sent"; readonly sent: string }
 
 const emailCases: ReadonlyArray<EmailCase> = [
-  { typed: "", browser: "valueMissing" },
-  { typed: "   ", browser: "valueMissing" },
-  { typed: "dana", browser: "typeMismatch" },
-  { typed: "dana@", browser: "typeMismatch" },
-  { typed: "@example-works.test", browser: "typeMismatch" },
-  { typed: "dana @example-works.test", browser: "typeMismatch" },
-  { typed: "a@b@c.test", browser: "typeMismatch" },
-  { typed: "dana@-example.test", browser: "typeMismatch" },
-  { typed: "dana@example..test", browser: "typeMismatch" },
-  { typed: "dana@example-works.test", browser: "valid", sent: "dana@example-works.test" },
-  { typed: "  dana@example-works.test ", browser: "valid", sent: "dana@example-works.test" },
-  { typed: " dana@exam\r\nple-works.test ", browser: "valid", sent: "dana@example-works.test" },
-  { typed: "Dana@Example-Works.TEST", browser: "valid", sent: "Dana@Example-Works.TEST" },
-  { typed: "dana@localhost", browser: "valid", sent: "dana@localhost" },
+  { typed: "", read: "missing" },
+  { typed: "   ", read: "missing" },
+  { typed: "dana", read: "refused" },
+  { typed: "dana@", read: "refused" },
+  { typed: "@example-works.test", read: "refused" },
+  { typed: "dana @example-works.test", read: "refused" },
+  { typed: "a@b@c.test", read: "refused" },
+  { typed: "dana@-example.test", read: "refused" },
+  { typed: "dana@example..test", read: "refused" },
+  // The browser's `type="email"` took an address with no dot after the @; the server's rule does not.
+  { typed: "dana@localhost", read: "refused" },
+  { typed: "dana@example-works.test", read: "sent", sent: "dana@example-works.test" },
+  { typed: "  dana@example-works.test ", read: "sent", sent: "dana@example-works.test" },
+  { typed: " dana@exam\r\nple-works.test ", read: "sent", sent: "dana@example-works.test" },
+  // Capitals are lowered before anything is sent.
+  { typed: "Dana@Example-Works.TEST", read: "sent", sent: "dana@example-works.test" },
   {
     typed: "dana.o'neil+stock@example-works.test",
-    browser: "valid",
+    read: "sent",
     sent: "dana.o'neil+stock@example-works.test"
   }
 ]
 
-const emailSentence = (browser: "valueMissing" | "typeMismatch") =>
-  browser === "valueMissing" ? emailMissing : emailRefused
+const emailSentence = (read: "missing" | "refused") => (read === "missing" ? emailMissing : emailRefused)
 
-describe("parity with the browser's own check of the sign-in form", () => {
-  it.each(emailCases)("sign-in email $typed is $browser", (tried) => {
+describe("the sign-in form's boxes, the email read by the kit's rule", () => {
+  it.each(emailCases)("sign-in email $typed is $read", (tried) => {
     const read = signInForm.read(signInTyped({ email: tried.typed }))
-    if (tried.browser === "valid") {
+    if (tried.read === "sent") {
       assertSuccess(
-        Result.map(read, ({ email, password }) => ({ email, password: Redacted.value(password) })),
+        Result.map(read, ({ email, password }) => ({
+          email: Redacted.value(email),
+          password: Redacted.value(password)
+        })),
         { email: tried.sent, password: "local-test-password" }
       )
     } else {
-      assertFailure(read, onBoxes({ email: emailSentence(tried.browser) }))
+      assertFailure(read, onBoxes({ email: emailSentence(tried.read) }))
     }
   })
 
-  it("accepts the six browser-valid email examples", () => {
+  it("sends the five email examples the kit's rule reads", () => {
     const accepted = A.filter(emailCases, ({ typed }) =>
       Result.isSuccess(signInForm.read(signInTyped({ email: typed })))
     )
-    expect(accepted).toHaveLength(6)
+    expect(accepted).toHaveLength(5)
   })
 
   const signInPasswordCases: ReadonlyArray<readonly [string, Browser]> = [
@@ -217,16 +221,16 @@ describe("parity with the browser's own check of the sign-in form", () => {
   })
 })
 
-describe("parity with the browser's own check of the sign-up form", () => {
-  it.each(emailCases)("sign-up email $typed is $browser", (tried) => {
+describe("the sign-up form's boxes, the email read by the kit's rule", () => {
+  it.each(emailCases)("sign-up email $typed is $read", (tried) => {
     const read = signUpForm.read(signUpTyped({ email: tried.typed }))
-    if (tried.browser === "valid") {
+    if (tried.read === "sent") {
       assertSuccess(
-        Result.map(read, (account) => account.email),
+        Result.map(read, (account) => Redacted.value(account.email)),
         tried.sent
       )
     } else {
-      assertFailure(read, onBoxes({ email: emailSentence(tried.browser) }))
+      assertFailure(read, onBoxes({ email: emailSentence(tried.read) }))
     }
   })
 
@@ -300,7 +304,7 @@ describe("parity with the browser's own check of the sign-up form", () => {
         signUpForm.read(signUpTyped({ email: " rosa@lindqvist-tools.test " })),
         ({ name, email, password, organization }) => ({
           name,
-          email,
+          email: Redacted.value(email),
           password: Redacted.value(password),
           organization
         })
@@ -492,9 +496,9 @@ describe("signing in, through a stand-in for Better Auth", () => {
           password: "local-test-password"
         }
       })
-      expect(asked).toEqual([
+      assertEquals(asked, [
         Asked.cases.signIn.make({
-          sent: Credentials.make({ email: "dana@example-works.test", password: "local-test-password" })
+          sent: Credentials.make({ email: accountEmail("dana@example-works.test"), password: "local-test-password" })
         })
       ])
       expect(signedIn.times).toBe(1)
@@ -562,9 +566,9 @@ describe("signing in, through a stand-in for Better Auth", () => {
           suspendOnWaiting: true
         })
       )
-      expect(opened.asked).toEqual([
+      assertEquals(opened.asked, [
         Asked.cases.signIn.make({
-          sent: Credentials.make({ email: "marcus@example-works.test", password: "local-test-password" })
+          sent: Credentials.make({ email: accountEmail("marcus@example-works.test"), password: "local-test-password" })
         })
       ])
       expect(opened.signUp.state.errors).toContainEqual(
@@ -600,15 +604,17 @@ describe("signing up, through a stand-in for Better Auth", () => {
         typed: signUpTyped({ name: " Rosa Lindqvist ", email: " rosa@lindqvist-\r\ntools.test " })
       })
       expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp", "createOrganization"])
-      assertSome(
+      assertEquals(
         A.get(asked, 0),
-        Asked.cases.signUp.make({
-          sent: NewAccount.make({
-            name: "Rosa Lindqvist",
-            email: "rosa@lindqvist-tools.test",
-            password: "a long new password"
+        O.some(
+          Asked.cases.signUp.make({
+            sent: NewAccount.make({
+              name: "Rosa Lindqvist",
+              email: accountEmail("rosa@lindqvist-tools.test"),
+              password: "a long new password"
+            })
           })
-        })
+        )
       )
       const organization = O.map(O.filter(A.get(asked, 1), Asked.guards.createOrganization), ({ sent }) => sent)
       assertSome(
@@ -860,12 +866,12 @@ it.effect(
     const accounts = [
       TestAccount.make({
         name: DisplayName.make("Dana"),
-        email: AccountEmail.make("dana@example.test"),
+        email: accountEmail("dana@example.test"),
         memberships: []
       }),
       TestAccount.make({
         name: DisplayName.make("Marcus"),
-        email: AccountEmail.make("marcus@example.test"),
+        email: accountEmail("marcus@example.test"),
         memberships: [
           Membership.make({ organizationName: DisplayName.make("Example Works (test)"), role: "admin" }),
           Membership.make({ organizationName: DisplayName.make("North Line (test)"), role: "viewer" })
@@ -908,7 +914,9 @@ it.effect(
     assertDefined(click)
     Reflect.apply(click, undefined, [])
     yield* Effect.exit(AtomRegistry.getResult(registry, signInForm.submitOf(inApi), { suspendOnWaiting: true }))
-    expect(providerSignIn.mock.calls).toEqual([[Credentials.make({ email: "marcus@example.test", password })]])
+    assertEquals(providerSignIn.mock.calls, [
+      [Credentials.make({ email: accountEmail("marcus@example.test"), password })]
+    ])
     expect(draw()).toContain("The email or password is wrong. Check both, then sign in again.")
     expect(draw()).not.toContain("Invalid email or password")
     expect(upApi.state.errors).toContainEqual(
@@ -1027,6 +1035,19 @@ it.effect(
     expect(upApi.state.values).toEqual({ ...second, ...details })
   })
 )
+
+it("holds the email Redacted in both decoded forms, so String() of it names no address", () => {
+  const signIn = signInForm.read(signInTyped({ email: "Dana@Example-Works.test" }))
+  const signUp = signUpForm.read(signUpTyped({ email: "Rosa@Lindqvist-Tools.test" }))
+  assertSuccess(
+    Result.map(signIn, (fields) => `${fields.email}`),
+    "<redacted:Email>"
+  )
+  assertSuccess(
+    Result.map(signUp, (fields) => `${fields.email}`),
+    "<redacted:Email>"
+  )
+})
 
 it("redacts passwords in both decoded forms", () => {
   const password = "keep this password private"

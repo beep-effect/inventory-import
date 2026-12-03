@@ -47,12 +47,18 @@ export const roleRefused = "Choose a role: viewer, editor or admin."
 
 /**
  * The email as typed, read once through the contract: an empty box, or one of spaces only, is said as missing and
- * stops there; what the contract does not read as an email is said as refused.
+ * stops there; what the contract does not read as an email is said as refused, in this sentence whatever the kit's
+ * `Email` said (a message put on `EmailToFind` would not replace the kit's own).
  */
 const EmailField = S.String.pipe(
   S.withConstructorDefault(Effect.succeed("")),
-  S.decodeTo(S.Trim.check(S.isNonEmpty({ message: emailMissing }).abort())),
-  S.decodeTo(EmailToFind.annotate({ message: emailRefused }))
+  S.decodeTo(
+    S.Trim.check(
+      S.isNonEmpty({ message: emailMissing }).abort(),
+      S.makeFilter((text: string) => (O.isSome(S.decodeOption(EmailToFind)(text)) ? true : emailRefused))
+    )
+  ),
+  S.decodeTo(EmailToFind)
 )
 
 /** A role, as the role box chooses it: a value that is no role is said in the contract's sentence. */

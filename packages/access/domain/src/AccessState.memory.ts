@@ -15,13 +15,9 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
-import type * as SchemaAST from "effect/SchemaAST"
-import * as SchemaGetter from "effect/SchemaGetter"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Activity } from "@inventory/kernel/Activity"
@@ -36,54 +32,15 @@ import { $AccessDomainId } from "./internal/identity.ts"
 
 const $I = $AccessDomainId.create("internal/memory")
 
-const accountFields = { userId: UserId, name: DisplayName, email: AccountEmail }
-const memoryAccountFields = { ...accountFields, emailKey: EmailToFind.pipe(S.toType) }
-
-type SeedFields = S.Struct.Type<typeof accountFields>
-
-const accountFromSeed = SchemaGetter.transformEffect((account: SeedFields) =>
-  S.decodeEffect(EmailToFind)(account.email).pipe(
-    Effect.mapBoth({
-      onSuccess: (emailKey) => ({ ...account, emailKey }),
-      onFailure: (error) => error.issue
-    })
-  )
-)
-const accountToSeed = SchemaGetter.transform(({ userId, name, email }: SeedFields) => ({
-  userId,
-  name,
-  email
-}))
-
-/** A sign-in account, including the email key normalized when the twin is seeded. */
+/**
+ * A sign-in account: who, their name, and the email they sign in with. The email is already the lookup key: the
+ * kit's `Email` holds it trimmed and lower-cased, so an account is found by `Equal.equals` whatever case it was typed in.
+ */
 export class MemoryAccount extends S.Opaque<MemoryAccount, { readonly brand: unique symbol }>()(
-  S.Struct(memoryAccountFields).pipe(
-    (row) =>
-      row.pipe(
-        S.decodeTo(
-          S.declare(S.is(row), {
-            toCodecArbitrary: (): SchemaAST.Link =>
-              S.link<ReturnType<typeof row.make>>()(SeedAccount.from, {
-                decode: accountFromSeed,
-                encode: accountToSeed
-              })
-          }).check(
-            S.makeFilter(({ email, emailKey }) => O.contains(S.decodeOption(EmailToFind)(email), emailKey), {
-              identifier: "MemoryAccountEmailKey",
-              title: "Matching email lookup key",
-              description: "The lookup key is the normalized form of the account's own email",
-              expected: "an email key normalized from this account's email"
-            })
-          ),
-          SchemaTransformation.passthrough()
-        )
-      ),
-    $I.annoteSchema("MemoryAccount", { description: "A sign-in account and its normalized lookup key" })
+  S.Struct({ userId: UserId, name: DisplayName, email: AccountEmail }).pipe(
+    $I.annoteSchema("MemoryAccount", { description: "A sign-in account in the access twin" })
   )
 ) {
-  /** The fields that make up a memory account. */
-  static readonly fields = memoryAccountFields
-
   /** The account as the people store answers it: who, and their name. */
   static readonly toAccount = (account: MemoryAccount): Account =>
     Account.make({ userId: account.userId, name: account.name })
@@ -94,31 +51,7 @@ export declare namespace MemoryAccount {
     readonly userId: UserId.Encoded
     readonly name: DisplayName.Encoded
     readonly email: AccountEmail.Encoded
-    readonly emailKey: EmailToFind
   }
-}
-
-/** A seeded account, preserving its email and deriving its normalized lookup key. */
-export const SeedAccount = MemoryAccount.pipe(
-  S.toType,
-  S.encodeTo(
-    S.Struct(accountFields),
-    // Proved: the account goes on to `MemoryAccount`'s own checks, its email key's match among them.
-    SchemaTransformation.makeTransformation({
-      decode: SchemaGetter.map(accountFromSeed, (account) => MemoryAccount.make(account, { disableChecks: true })),
-      encode: accountToSeed
-    })
-  ),
-  $AccessDomainId.create("Access.memory").annoteSchema("SeedAccount", {
-    description: "A seeded account, preserving its email and deriving its normalized lookup key"
-  })
-)
-
-/** A decoded seed account with its derived lookup key. */
-export type SeedAccount = typeof SeedAccount.Type
-/** The encoded seed account fields supplied to the twin. */
-export declare namespace SeedAccount {
-  export type Encoded = Pick<MemoryAccount.Encoded, "userId" | "name" | "email">
 }
 
 /**

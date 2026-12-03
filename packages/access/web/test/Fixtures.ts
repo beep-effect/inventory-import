@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as S from "effect/Schema"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -7,8 +8,12 @@ import type * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { AccessClient } from "@inventory/access-web/Access.runtime"
 import { provideApi } from "@inventory/client/Api.runtime"
+
+/** An address as `AccountEmail` decodes it (trimmed, lower case), for a fixture built outside an Effect. */
+export const accountEmail = (text: string): AccountEmail => Effect.runSync(S.decodeEffect(AccountEmail)(text))
 
 /** A registry owned by the test scope. */
 export const makeRegistry = (options?: Parameters<typeof AtomRegistry.make>[0]) =>

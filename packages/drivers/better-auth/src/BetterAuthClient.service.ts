@@ -12,6 +12,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
 import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
@@ -91,7 +92,7 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
  *
  * @example
  * const auth = makeBetterAuthClient(Effect.sync(() => makeBrowserClient({ baseURL: "http://localhost" })))
- * yield* auth.signIn(Credentials.make({ email: "dana@example-works.test", password: typed }))
+ * yield* auth.signIn(Credentials.make({ email: S.decodeSync(AuthEmail)("dana@example-works.test"), password: typed }))
  *
  * @category constructors
  */
@@ -106,7 +107,8 @@ export const makeBetterAuthClient = <NotLoaded>(
     password
   }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    return yield* asked(() => client.signIn.email({ email, password }))
+    // Better Auth's edge: the one place the browser opens the email, to hand Better Auth the text it compares.
+    return yield* asked(() => client.signIn.email({ email: Redacted.value(email), password }))
   }),
   signUp: Effect.fn("BetterAuthClient.signUp")(function* ({
     name,
@@ -114,7 +116,8 @@ export const makeBetterAuthClient = <NotLoaded>(
     password
   }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    return yield* asked(() => client.signUp.email({ name, email, password }))
+    // Better Auth's edge, as for signing in.
+    return yield* asked(() => client.signUp.email({ name, email: Redacted.value(email), password }))
   }),
   signOut: Effect.flatMap(load, (client) => asked(() => client.signOut())).pipe(
     Effect.withSpan("BetterAuthClient.signOut")

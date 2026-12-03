@@ -17,25 +17,36 @@ import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 
 import { authServer, browser } from "./support/browser.ts"
+import { authEmail } from "./support/email.ts"
 
 const sessionError = (cause: unknown) => BetterAuthError.make({ operation: "session", cause })
 
-const dana = NewAccount.make({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" })
+/** Dana's address as Better Auth stores it and answers it, as text. */
+const danaAddress = "dana@example-works.test"
+const dana = NewAccount.make({ name: "Dana", email: authEmail(danaAddress), password: "a-long-password" })
 
 describe("Better Auth's signed-in browser client", () => {
   it.effect(
-    "creates the named account and signs the same account in from a fresh browser",
+    "creates the named account and signs the same account in from a fresh browser, the email typed in any case",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError | BetterAuthRefused> {
       const server = authServer()
       const first = browser(server)
       yield* first.client.signUp(dana)
       const created = yield* first.getSession()
-      expect(created.data?.user).toMatchObject({ email: dana.email, name: dana.name })
+      expect(created.data?.user).toMatchObject({ email: danaAddress, name: dana.name })
 
       const fresh = browser(server)
       yield* fresh.client.signIn(Credentials.make({ email: dana.email, password: dana.password }))
       const signedIn = yield* fresh.getSession()
-      expect(signedIn.data?.user).toMatchObject({ id: created.data?.user.id, email: dana.email, name: dana.name })
+      expect(signedIn.data?.user).toMatchObject({ id: created.data?.user.id, email: danaAddress, name: dana.name })
+
+      // Typed in capitals with spaces at a second sign-in: the email is read lower-cased, the same account opens.
+      const typedInCapitals = browser(server)
+      yield* typedInCapitals.client.signIn(
+        Credentials.make({ email: authEmail(" DANA@Example-Works.TEST "), password: dana.password })
+      )
+      const again = yield* typedInCapitals.getSession()
+      expect(again.data?.user).toMatchObject({ id: created.data?.user.id, email: danaAddress })
     })
   )
 

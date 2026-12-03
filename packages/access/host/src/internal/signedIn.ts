@@ -13,6 +13,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 
 import { AuthSession } from "@beep/better-auth/BetterAuthSession"
 
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -25,12 +26,22 @@ const $I = $AccessHostId.create("SignedIn")
  * never written from a signed-in user.
  */
 export const SignedInUserFromAuthSession = S.toType(AuthSession).pipe(
-  S.decodeTo(SignedInUser, {
-    decode: SchemaGetter.transform((session: AuthSession): SignedInUser.Encoded => ({
-      userId: session.userId,
-      email: session.email,
-      active: session.activeOrganizationId
-    })),
+  S.decodeTo(
+    // The ids are read again as the access context's; the email is already the kit's `Email` and stays a `Redacted`,
+    // so it is checked on its decoded side and never opened here.
+    S.Struct({ ...SignedInUser.fields, email: S.toType(AccountEmail) }),
+    {
+      decode: SchemaGetter.transform((session: AuthSession) => ({
+        userId: session.userId,
+        email: session.email,
+        active: session.activeOrganizationId
+      })),
+      encode: SchemaGetter.forbidden(() => "a signed-in user is never written back as a Better Auth session")
+    }
+  ),
+  S.decodeTo(S.toType(SignedInUser), {
+    // Proved: the struct above is `SignedInUser`'s own fields, its email checked on the decoded side.
+    decode: SchemaGetter.transform((user) => SignedInUser.make(user, { disableChecks: true })),
     encode: SchemaGetter.forbidden(() => "a signed-in user is never written back as a Better Auth session")
   }),
   $I.annoteSchema("SignedInUserFromAuthSession", { description: "The signed-in user a Better Auth session names" })

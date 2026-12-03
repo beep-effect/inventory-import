@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
+import { assertEquals, assertFailure, assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
@@ -36,7 +36,6 @@ import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { AddPerson, AddPersonOutcome } from "@inventory/access-contract/People/People.payload"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
 import { addOpen, people } from "@inventory/access-web/People/People.atoms"
@@ -54,7 +53,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import type { AddPersonForm } from "../../src/People/AddPerson.form.ts"
 import { addPersonForm, emailMissing, emailRefused, roleRefused } from "../../src/People/AddPerson.form.ts"
-import { accessRegistry, mount } from "../Fixtures.ts"
+import { accessRegistry, accountEmail, mount } from "../Fixtures.ts"
 
 const success = vi.hoisted(() => vi.fn())
 vi.mock("sonner", () => ({ toast: { success } }))
@@ -82,7 +81,7 @@ describe("what each box says", () => {
     assertFailure(form.read(typed({ email: "   " })), onBoxes({ email: emailMissing }))
   })
 
-  it.each(["dana", "dana@", "@example.test", "dana @example.test", "a@b@c.test"])(
+  it.each(["dana", "dana@", "@example.test", "dana @example.test", "a@b@c.test", "dana@localhost"])(
     "says an email the contract does not read as one: %j",
     (email) => assertFailure(form.read(typed({ email })), onBoxes({ email: emailRefused }))
   )
@@ -106,9 +105,9 @@ describe("what each box says", () => {
   })
 
   it("reads a good email and role into the AddPerson that is sent, trimmed and lower-cased", () => {
-    assertSuccess(
+    assertEquals(
       form.read(typed({ email: "  Sam@Example.TEST ", role: "viewer" })),
-      AddPerson.make({ email: AccountEmail.make("sam@example.test"), role: "viewer" })
+      Result.succeed(AddPerson.make({ email: accountEmail("sam@example.test"), role: "viewer" }))
     )
   })
 })
@@ -123,6 +122,7 @@ describe("parity with the contract's reading of the two boxes", () => {
     typed({ email: "dana@" }),
     typed({ email: "dana @example.test" }),
     typed({ email: "a@b@c.test" }),
+    typed({ email: "dana@localhost" }),
     typed({ email: `${longest}x` }),
     typed({ email: longest }),
     typed({ email: "elena@sample-supply.test" }),
@@ -133,7 +133,7 @@ describe("parity with the contract's reading of the two boxes", () => {
   it.each(cases)("matches the contract for $email as $role", (values) => {
     const expected = Result.getSuccess(contract(values))
     const actual = Result.getSuccess(form.read(values))
-    O.match(expected, { onNone: () => assertNone(actual), onSome: (payload) => assertSome(actual, payload) })
+    O.match(expected, { onNone: () => assertNone(actual), onSome: (payload) => assertEquals(actual, O.some(payload)) })
   })
 
   it("accepts the four valid contract examples", () => {
@@ -267,7 +267,7 @@ const ourSideSentence = "It may not have gone through. Reload the page to see wh
 const sam = Person.make({
   memberId: MemberId.make("mem_sam"),
   name: "Sam Okafor",
-  email: O.some(AccountEmail.make("sam@example.test")),
+  email: O.some(accountEmail("sam@example.test")),
   role: "viewer",
   joinedAt: O.none()
 })
@@ -411,9 +411,9 @@ describe("Save, through the people endpoint", () => {
       nobody.api.setFieldValue("email", " Nobody@Example.test")
       const { api, registry, sent, focused } = yield* saved(nobody)
       expect(sent).toHaveLength(1)
-      assertSome(
+      assertEquals(
         O.flatten(A.head(sent)),
-        AddPerson.make({ email: AccountEmail.make("nobody@example.test"), role: "editor" })
+        O.some(AddPerson.make({ email: accountEmail("nobody@example.test"), role: "editor" }))
       )
       expect(api.getFieldMeta("email")?.errors).toEqual([`${problem.problem} ${problem.todo}`])
       expect(focused).toEqual(["email"])
@@ -458,9 +458,9 @@ describe("Save, through the people endpoint", () => {
       expect(registry.get(form.submitOf(api)).waiting).toBe(true)
       expect(routes).toContain("POST /api/v1/people")
       expect(sent).toHaveLength(1)
-      assertSome(
+      assertEquals(
         O.flatten(A.head(sent)),
-        AddPerson.make({ email: AccountEmail.make("sam@example.test"), role: "editor" })
+        O.some(AddPerson.make({ email: accountEmail("sam@example.test"), role: "editor" }))
       )
       expect(registry.get(addOpen)).toBe(true)
       expect(success).not.toHaveBeenCalled()

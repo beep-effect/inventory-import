@@ -31,6 +31,7 @@ import { throwInTest } from "@beep/test-throw"
 import { makeBrowserClient } from "../src/internal/browserClient.ts"
 import { unansweredFetch } from "./support/Fetch.fixture.ts"
 import { authServer, browser, origin } from "./support/browser.ts"
+import { authEmail } from "./support/email.ts"
 
 const clientWithFetch = (customFetchImpl: typeof fetch) =>
   makeBetterAuthClient(Effect.sync(() => makeBrowserClient({ baseURL: origin, fetchOptions: { customFetchImpl } })))
@@ -38,7 +39,7 @@ const clientWithFetch = (customFetchImpl: typeof fetch) =>
 const clientWithResponse = (response: Response) => clientWithFetch(vi.fn<typeof fetch>().mockResolvedValue(response))
 
 describe("Better Auth's browser client requests", () => {
-  const credentials = Credentials.make({ email: "dana@example-works.test", password: "  a-long-password  " })
+  const credentials = Credentials.make({ email: authEmail("dana@example-works.test"), password: "  a-long-password  " })
   const account = NewAccount.make({ ...credentials, name: "Dana" })
 
   it.effect.each([
@@ -157,7 +158,9 @@ describe("Better Auth's browser client refusals", () => {
       const message = "The account could not be made."
       const client = clientWithResponse(Response.json({ code, message }, { status: 400 }))
       const refused = yield* Effect.flip(
-        client.signUp(NewAccount.make({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" }))
+        client.signUp(
+          NewAccount.make({ name: "Dana", email: authEmail("dana@example-works.test"), password: "a-long-password" })
+        )
       )
       assertSome(refused.status, 400)
       assertSome(refused.code, code)

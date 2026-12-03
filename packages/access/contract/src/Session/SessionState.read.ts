@@ -15,7 +15,7 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { Member } from "@inventory/kernel/Member"
 
 import { $AccessContractId } from "../internal/identity.ts"
-import { AccountEmail } from "../values/AccountEmail.value.ts"
+import { AccountEmail, accountEmailField } from "../values/AccountEmail.value.ts"
 import { OrganizationChoice } from "./values/OrganizationChoice.value.ts"
 import { SignInFeatures } from "./values/SignInFeatures.value.ts"
 
@@ -49,7 +49,7 @@ const organizations = S.Array(
     description: "One organization the signed-in person can switch to"
   })
 ).pipe(S.annotateKey({ description: "The organizations the person can switch between" }))
-const email = AccountEmail.pipe(S.annotateKey({ description: "The email of the signed-in account" }))
+const email = accountEmailField("The email of the signed-in account")
 // The class sits behind a suspend so its key can be described without unwrapping it, as `organizations` does.
 const features = S.suspend(() => SignInFeatures).annotateKey({
   description: "The sign-in features the settings turned on or off, as the browser needs them in every state"

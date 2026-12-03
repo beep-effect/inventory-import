@@ -1,9 +1,10 @@
 /**
  * The sign-in page's two forms: signing in (an email and a password), and making an account with its organization (a
  * name, an email, a new password and the organization's name). The one thing a reader must not break: each box
- * refuses what the browser's own check refused before the forms moved here (`required`, `type="email"` and, for a new
- * password, `minLength` 12), no more and no less, which the parity tests hold, but for the one difference Benjamin
- * chose (a name of spaces only is refused). Sign-up puts a duplicate email or a breached password on its box.
+ * refuses what the browser's own check refused before the forms moved here (`required` and, for a new password,
+ * `minLength` 12), no more and no less, but for the differences Benjamin chose: a name of spaces only is refused, and
+ * an email is read by the kit's rule the server reads it by, not the browser's `type="email"`, so `dana@localhost` is
+ * refused at the box and capitals are lowered before sending. Sign-up puts a duplicate email or a breached password on its box.
  * A wrong email or password is said of the form, as are other refusals, each in the app's sentence for its code.
  *
  * @packageDocumentation
@@ -22,6 +23,7 @@ import type { BetterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 
+import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
 
@@ -43,8 +45,8 @@ export const nameMissing = "Give your name."
 export const emailMissing = "Give your email."
 
 /**
- * What it says of an email the browser's own check did not take: the sentence the app says when a server refuses an
- * email, as Add person's box says it (Benjamin, 2026-11-29, "what a malformed email says in Add person").
+ * What it says of an email the kit's rule does not read: the sentence the app says when a server refuses an email,
+ * as Add person's box says it (Benjamin, 2026-11-29, "what a malformed email says in Add person").
  */
 export const emailRefused = sayRequestIssue(["email"], { fields: {} })
 
@@ -67,16 +69,18 @@ export const organizationMissing = "Give the organization a name."
 const sanitized = flow(Str.replace(/[\r\n]/g, ""), Str.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, ""))
 
 /**
- * An email as the HTML standard's `type="email"` takes one ("a valid email address"): the browser's check the box ran
- * before. Better Auth checks it again on the server.
+ * An email by the kit's rule, the one the server reads it by (decision "an email with no dot after the @ is refused
+ * at the box"): empty is said as missing and stops there; anything the kit's `Email` does not read is said in the
+ * one sentence the server's refusal gives, whatever the kit's own words were. Decoded to the contract's email, lower
+ * case and held Redacted, so capitals are lowered before anything is sent.
  */
-const BrowserEmail = S.String.check(
+const TypedEmail = S.String.check(
   S.isNonEmpty({ message: emailMissing }).abort(),
-  S.isPattern(
-    /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/,
-    { message: emailRefused }
-  )
-).pipe($I.annoteSchema("BrowserEmail", { description: "An email the browser's own check of an email box takes." }))
+  S.makeFilter((text: string) => (O.isSome(S.decodeOption(EmailToFind)(text)) ? true : emailRefused))
+).pipe(
+  S.decodeTo(EmailToFind),
+  $I.annoteSchema("TypedEmail", { description: "An email the kit's rule reads, as typed in an email box." })
+)
 
 const BlankText = S.String.pipe(S.withConstructorDefault(Effect.succeed("")))
 
@@ -96,7 +100,7 @@ const named = (missing: string) =>
 export const OrganizationNameField = named(organizationMissing)
 
 const EmailField = BlankText.pipe(
-  S.decodeTo(BrowserEmail, SchemaTransformation.transform({ decode: sanitized, encode: identity }))
+  S.decodeTo(TypedEmail, SchemaTransformation.transform({ decode: sanitized, encode: identity }))
 )
 
 const PasswordField = S.RedactedFromValue(BlankText.check(S.isNonEmpty({ message: passwordMissing })))

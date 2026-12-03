@@ -5,14 +5,14 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertEquals, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type { NoSuchElementError } from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
-import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
+import { NoOrganization, SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
@@ -80,7 +80,8 @@ layer(accessMemory(seed))("the session", (it) => {
       const refused = yield* sam.pipe(actorOf, Effect.flip)
       expect(refused).toEqual(NotSignedIn.make({ reason: "You are signed in but not part of an organization yet." }))
       const state = yield* sessionState({ user: sam, features })
-      expect(state).toEqual({ status: "no-organization", email: "Sam@Example.test", organizations: [], features })
+      // The account signed up as Sam@Example.test: its email is held lower-cased, the one key it is found by.
+      assertEquals(state, NoOrganization.make({ email: samAccount.email, organizations: [], features }))
       // Not a member of the organization the session names: no access there, and it is said without naming it.
       const elsewhere = yield* O.some(signedIn({ ...marcusAccount, active: elena.member.organizationId })).pipe(
         actorOf,
@@ -128,14 +129,14 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
       const first = yield* sessionState({ user: defaultUser, features: withOffer })
       assertTrue(SessionState.guards.ready(first))
       expect(first.actor).toEqual(firstMembership.member)
-      expect(first.email).toBe(danaAccount.email)
+      assertEquals(first.email, danaAccount.email)
       expect(first.organizations).toEqual(choices)
       expect(first.features).toEqual(withOffer)
 
       const chosen = yield* sessionState({ user: selectedUser, features })
       assertTrue(SessionState.guards.ready(chosen))
       expect(chosen.actor).toEqual(dana.member)
-      expect(chosen.email).toBe(danaAccount.email)
+      assertEquals(chosen.email, danaAccount.email)
       expect(chosen.organizations).toEqual(choices)
     })
   )
@@ -151,20 +152,20 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
         samAccount.userId,
         danaAccount.userId
       ])
-      expect(accounts).toEqual([
-        {
-          email: "elena@sample-supply.test",
+      assertEquals(accounts, [
+        TestAccount.make({
+          email: elenaAccount.email,
           name: "Elena Sokolova",
-          memberships: [{ organizationName: "Sample Supply Co. (test)", role: "admin" }]
-        },
-        {
-          email: "dana@example-works.test",
+          memberships: [Membership.make({ organizationName: "Sample Supply Co. (test)", role: "admin" })]
+        }),
+        TestAccount.make({
+          email: danaAccount.email,
           name: "Dana Whitfield",
           memberships: [
-            { organizationName: "Sample Supply Co. (test)", role: "viewer" },
-            { organizationName: "Example Works (test)", role: "admin" }
+            Membership.make({ organizationName: "Sample Supply Co. (test)", role: "viewer" }),
+            Membership.make({ organizationName: "Example Works (test)", role: "admin" })
           ]
-        }
+        })
       ])
     })
   )

@@ -16,6 +16,8 @@ import { vi } from "vitest"
 import { BetterAuthClientNotLoaded, Credentials } from "@beep/better-auth/ClientSchema"
 import { throwInTest } from "@beep/test-throw"
 
+import { authEmail } from "./support/email.ts"
+
 vi.mock("better-auth/client", () => throwInTest(new TypeError("Failed to fetch dynamically imported module")))
 
 it.effect(
@@ -24,7 +26,7 @@ it.effect(
     const { betterAuthClient } = yield* Effect.promise(() => import("@beep/better-auth/Client"))
     yield* betterAuthClient.preload
     const error = yield* Effect.flip(
-      betterAuthClient.signIn(Credentials.make({ email: "dana@example-works.test", password: "typed" }))
+      betterAuthClient.signIn(Credentials.make({ email: authEmail("dana@example-works.test"), password: "typed" }))
     )
     assertTrue(S.is(BetterAuthClientNotLoaded)(error))
   })

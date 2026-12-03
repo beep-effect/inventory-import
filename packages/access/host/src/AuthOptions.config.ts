@@ -26,7 +26,7 @@ import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
 import { HookRefused, hook } from "@beep/better-auth/Hooks"
 
-import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
+import { signUpClosedMessage, signUpEmailRefusedMessage } from "@inventory/access-domain/Session/SignUp.rules"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Role } from "@inventory/kernel/Role"
@@ -312,15 +312,20 @@ export const authRules = (input: AuthRulesInput) => {
       user: {
         create: {
           // Sign-up is closed to everyone the owner has not named (decision "infra I8"). Refused here, where every
-          // way of making an account passes, so no route can make one the setting does not allow.
+          // way of making an account passes, so no route can make one the setting does not allow. The email is read
+          // by the kit's rule whatever the setting says, so no account is made with one the app could not read back.
           before: (user) => {
             const email: unknown = user.email
-            // No rule: anyone, as the schema script needs. An email that is no text is refused.
-            const allowed = O.match(settings.mayCreateAccount, {
-              onNone: () => true,
-              onSome: (mayCreate) => O.exists(S.decodeUnknownOption(SignUpEmail)(email), mayCreate)
-            })
-            return hook(allowed ? Effect.void : Effect.fail(HookRefused.make({ message: signUpClosedMessage })))
+            return hook(
+              O.match(S.decodeUnknownOption(SignUpEmail)(email), {
+                onNone: () => Effect.fail(HookRefused.make({ message: signUpEmailRefusedMessage })),
+                // No rule: anyone, as the schema script needs.
+                onSome: (key) =>
+                  O.match(settings.mayCreateAccount, { onNone: () => true, onSome: (mayCreate) => mayCreate(key) })
+                    ? Effect.void
+                    : Effect.fail(HookRefused.make({ message: signUpClosedMessage }))
+              })
+            )
           }
         }
       },

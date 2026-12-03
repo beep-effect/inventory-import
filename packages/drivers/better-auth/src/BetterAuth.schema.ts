@@ -16,6 +16,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
+import { Email } from "@beep/schema/Email"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
@@ -80,17 +81,33 @@ export declare namespace AuthOrganizationId {
   export type Encoded = string
 }
 
+/** Addresses the kit's `Email` reads, for a generator: its own checks cannot steer one. */
+const GeneratedAddress = S.String.check(S.isPattern(/^[a-z][a-z0-9]{0,15}@[a-z]{1,12}\.(test|com)$/))
+
 /**
- * The email an account signs in with.
+ * The email an account signs in with: the kit's `Email`, trimmed, lower case and checked, held as a `Redacted` from
+ * Better Auth's answer to the screen and the SQL bind, so no log or failure prints it. Better Auth stores every email
+ * lower case, so the text inside is the stored one. Opened only at Better Auth's edge, where its client is called.
  *
  * @category schemas
  */
-export const AuthEmail = S.String.check(S.isMaxLength(254), S.isPattern(/^[^\s@]+@[^\s@]+$/)).pipe(
+export const AuthEmail = Email.pipe(
+  S.decodeTo(
+    S.declare(S.is(Email), {
+      toCodecArbitrary: () =>
+        S.link<Email>()(GeneratedAddress, {
+          decode: SchemaGetter.transformEffect((text) =>
+            S.decodeEffect(Email)(text).pipe(Effect.mapError((error) => error.issue))
+          ),
+          encode: SchemaGetter.forbiddenEncoding
+        })
+    })
+  ),
   $I.annoteSchema("AuthEmail", { description: "The email an account signs in with" })
 )
 
 /**
- * The decoded value of `AuthEmail`.
+ * The decoded value of `AuthEmail`: the kit's `Email`.
  *
  * @category models
  */

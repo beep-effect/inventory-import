@@ -5,6 +5,7 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 
@@ -66,7 +67,7 @@ layer(modelAuth({ BETTER_AUTH_SECURE_COOKIES: "false" }), { buildPerTest: true }
           signedIn.userId
         )
         assertSome(
-          O.map(first, (session) => session.email),
+          O.map(first, (session) => Redacted.value(session.email)),
           ana.email
         )
         assertSome(O.flatMap(first, (session) => session.activeOrganizationId).pipe(O.map(String)), ana.organizationId)

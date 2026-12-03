@@ -92,7 +92,7 @@ export const addPerson = Effect.fnUntraced(function* (
   const actor = yield* requireRole("admin")
   const store = yield* PeopleStore
   const account = yield* store.accountByEmail(command.email)
-  if (O.isNone(account)) return Result.fail(noAccount(command.email)) satisfies AddPersonOutcome
+  if (O.isNone(account)) return command.email.pipe(noAccount, Result.fail) satisfies AddPersonOutcome
   const random = yield* SecureRandom.SecureRandom
   const member = yield* random.uuidV4()
   const audit = yield* auditLine(

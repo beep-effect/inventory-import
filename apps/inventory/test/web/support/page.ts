@@ -254,7 +254,7 @@ export const signedInAs = ({
 }): string =>
   sessionJson(
     Ready.make({
-      email: AccountEmail.make(`${who}@example.com`),
+      email: Effect.runSync(S.decodeEffect(AccountEmail)(`${who}@example.com`)),
       actor: Member.make({
         id: MemberId.make(`mem_${who}`),
         name: DisplayName.make(who),
@@ -271,5 +271,7 @@ export const signedInAs = ({
 export const nobody = sessionJson(SignedOut.make({ features }))
 /** The session's answer when the account named by `email` is in no organization. */
 export const inNoOrganizationAs = (email: string): string =>
-  sessionJson(NoOrganization.make({ email: AccountEmail.make(email), organizations: [], features }))
+  sessionJson(
+    NoOrganization.make({ email: Effect.runSync(S.decodeEffect(AccountEmail)(email)), organizations: [], features })
+  )
 export const inNoOrganization = inNoOrganizationAs("dana@example.com")

@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -186,7 +187,7 @@ layer(
     BetterAuthTest.signedIn(
       AuthSession.make({
         userId: AuthUserId.make("usr_nobody"),
-        email: AuthEmail.make("nobody@example.com"),
+        email: Effect.runSync(S.decodeEffect(AuthEmail)("nobody@example.com")),
         activeOrganizationId: O.none(),
         expiresAt: DateTime.makeUnsafe("1970-01-08T00:00:00.000Z")
       })

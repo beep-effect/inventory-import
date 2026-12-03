@@ -5,13 +5,19 @@
  */
 
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { MembershipLink, MemoryMembership } from "@inventory/access-domain/Access.memory"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+
+/** An address as `AccountEmail` decodes it (trimmed, lower case), for a fixture built outside an Effect. */
+export const accountEmail = (text: string): AccountEmail => Effect.runSync(S.decodeEffect(AccountEmail)(text))
 
 export const dana = Member.make({
   id: MemberId.make("mem_dana"),
@@ -36,7 +42,7 @@ export const sevenDayExpiry = DateTime.makeUnsafe("1970-01-08T00:00:00.000Z")
 export const danaSession = (expiresAt: DateTime.Utc) =>
   AuthSession.make({
     userId: AuthUserId.make(danaAccount.userId),
-    email: AuthEmail.make(danaAccount.email),
+    email: Effect.runSync(S.decodeEffect(AuthEmail)(danaAccount.email)),
     activeOrganizationId: O.some(AuthOrganizationId.make(dana.organizationId)),
     expiresAt
   })

@@ -73,7 +73,8 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
       Result: Person,
       execute: ({ org, id }) => sql`${select} WHERE m.organizationId = ${org} AND m.id = ${id} AND m.removedAt IS NULL`
     })
-    // Matched whatever its case, through the index on lower(email) (part 5 of the migration).
+    // Matched whatever its case, through the index on lower(email) (part 5 of the migration). The one place the
+    // server opens an email: encoding the request hands the SQL its text, already lower case, as the parameter.
     const findUser = SqlSchema.findOneOption({
       Request: AccountEmail,
       Result: Account,

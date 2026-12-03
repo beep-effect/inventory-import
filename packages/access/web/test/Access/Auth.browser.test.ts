@@ -22,7 +22,7 @@ import { createOrganization } from "@inventory/access-web/SignIn/SignIn.atoms"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 
 import { refusalOf, reloadOffered } from "../../src/SignIn/SignIn.rules.ts"
-import { makeRegistry } from "../Fixtures.ts"
+import { accountEmail, makeRegistry } from "../Fixtures.ts"
 
 const missing = vi.hoisted(() => ({ cause: new TypeError("Failed to fetch dynamically imported module") }))
 vi.mock("@beep/better-auth/Client", () => {
@@ -44,7 +44,9 @@ describe("a Better Auth client that did not load", () => {
     "fails each step as ChunkNotLoaded, with what the browser rejected",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const steps = [
-        auth.signIn(Credentials.make({ email: "dana@example-works.test", password: "local-test-password" })),
+        auth.signIn(
+          Credentials.make({ email: accountEmail("dana@example-works.test"), password: "local-test-password" })
+        ),
         auth.signOut,
         auth.setActiveOrganization("org_north")
       ]

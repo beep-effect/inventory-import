@@ -14,7 +14,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Stream from "effect/Stream"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
@@ -23,19 +22,11 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as Headers from "effect/http/Headers"
 import type { HttpClientError } from "effect/http/HttpClientError"
 import * as HttpServer from "effect/http/HttpServer"
-import * as Reactivity from "effect/reactivity/Reactivity"
-import * as SqlClient from "effect/sql/SqlClient"
-import * as SqlError from "effect/sql/SqlError"
-import * as Statement from "effect/sql/Statement"
 
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
-import type { D1Shape } from "@beep/d1/D1"
-import { D1 } from "@beep/d1/D1"
-import { D1Error } from "@beep/d1/D1Error"
 
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import {
@@ -62,38 +53,8 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { danaAccount, danaMembership } from "./support/dana.ts"
-
-/** What the database says when it is down: never on the wire, only in the log. */
-const down = new Error("D1_ERROR: the database is unavailable")
-
-/** Every statement's answer when the database is down. */
-const sqlDown = () => Effect.fail(SqlError.SqlError.make({ reason: SqlError.UnknownError.make({ cause: down }) }))
-
-/** A `SqlClient` whose every statement fails, as D1 does when it cannot be reached. */
-const failingSql = Layer.effect(
-  SqlClient.SqlClient,
-  SqlClient.make({
-    acquirer: Effect.succeed({
-      execute: sqlDown,
-      executeRaw: sqlDown,
-      executeStream: () => Stream.empty,
-      executeValues: sqlDown,
-      executeValuesUnprepared: sqlDown,
-      executeUnprepared: sqlDown
-    }),
-    compiler: Statement.makeCompilerSqlite(),
-    driver: "test",
-    spanAttributes: []
-  })
-).pipe(Layer.provide(Reactivity.layer))
-
-/** A `D1` whose every statement and batch fails in SQL: nothing of a batch is stored. */
-const failingD1 = Layer.sync(D1, () => {
-  const run: D1Shape["run"] = () => Effect.fail(D1Error.atExecution(down))
-  const batch: D1Shape["batch"] = () => Effect.fail(D1Error.atExecution(down))
-  return D1.of({ run, batch })
-})
+import { accountEmail, danaAccount, danaMembership } from "./support/dana.ts"
+import { down, failingD1, failingSql } from "./support/down.ts"
 
 const stores = Layer.mergeAll(PeopleStoreD1, MemberDirectoryD1, AuditTrailStoreD1).pipe(
   Layer.provide(Layer.merge(failingSql, failingD1))
@@ -127,14 +88,14 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
       const activity = yield* AuditTrailStore
       const user = SignedInUser.make({
         userId: UserId.make("usr_dana"),
-        email: AccountEmail.make("dana@example-works.test"),
+        email: accountEmail("dana@example-works.test"),
         active: OrganizationId.makeOption(prairie)
       })
       const refusals = yield* Effect.all(
         [
           refusal(people.list(prairie)),
           refusal(people.find({ organization: prairie, member: dana })),
-          refusal(people.accountByEmail(AccountEmail.make("dana@example-works.test"))),
+          refusal(people.accountByEmail(accountEmail("dana@example-works.test"))),
           refusal(directory.byId(dana)),
           refusal(directory.stillIn({ id: dana, organizationId: prairie })),
           refusal(directory.actorFor(user)),

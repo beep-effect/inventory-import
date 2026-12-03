@@ -13,8 +13,8 @@ import type { Activity } from "@inventory/kernel/Activity"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { AccessPorts } from "./Access.ports.ts"
-import type { MemoryMembership } from "./AccessState.memory.ts"
-import { AccessMemoryRef, AccessMemoryState, SeedAccount, emptyTable } from "./AccessState.memory.ts"
+import type { MemoryAccount, MemoryMembership } from "./AccessState.memory.ts"
+import { AccessMemoryRef, AccessMemoryState } from "./AccessState.memory.ts"
 import { AuditTrailStore } from "./Activity/AuditTrailStore.port.ts"
 import { PeopleStore } from "./People/PeopleStore.port.ts"
 import { MemberDirectory } from "./Session/MemberDirectory.port.ts"
@@ -27,20 +27,17 @@ const $I = $AccessDomainId.create("Access.memory")
 
 /** The accounts, memberships, and audit lines supplied to the access twin. */
 export class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...AccessMemoryState.fields,
-    accounts: emptyTable(SeedAccount)
-  }).pipe(
+  S.Struct(AccessMemoryState.fields).pipe(
     $I.annoteSchema("AccessSeedInput", {
-      description: "The twin seed boundary, normalizing account keys and filling absent tables"
+      description: "The twin seed boundary, decoding each account's email and filling absent tables"
     })
   )
 ) {}
 
-/** The seed tables as supplied, with each table optional and lookup keys derived from email. */
+/** The seed tables as supplied, with each table optional and each email as text. */
 export declare namespace AccessSeedInput {
   export interface Encoded {
-    readonly accounts?: ReadonlyArray<SeedAccount.Encoded>
+    readonly accounts?: ReadonlyArray<MemoryAccount.Encoded>
     readonly memberships?: ReadonlyArray<MemoryMembership.Encoded>
     readonly lines?: ReadonlyArray<Activity>
   }

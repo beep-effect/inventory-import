@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertEquals, assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -43,6 +43,7 @@ import { throwInTest } from "@beep/test-throw"
 
 import { $BetterAuthId } from "../src/internal/identity.ts"
 import { authServerOptions, origin } from "./support/browser.ts"
+import { authEmail } from "./support/email.ts"
 
 const $I = $BetterAuthId.create("BetterAuthLayerTest")
 
@@ -201,7 +202,7 @@ layer(development.pipe(Layer.provideMerge(Layer.merge(recording(spans), structur
       const tokenMarker = "synthetic-reset-token"
       const unknownMarker = "synthetic-unmatched-path"
       const credentials = Credentials.make({
-        email: `${bodyMarker}@example.test`,
+        email: authEmail(`${bodyMarker}@example.test`),
         password: "synthetic-password"
       })
       const body = yield* S.encodeEffect(S.fromJsonString(Credentials))(credentials)
@@ -414,9 +415,10 @@ layer(failingAuth)("auth failures", (it) => {
 })
 
 const malformedSession = { session: { userId: "u1" }, user: { email: "a@b.test" } }
+const signedInEmail = "dana@example-works.test"
 const expectedSession = AuthSession.make({
   userId: AuthUserId.make("u1"),
-  email: "dana@example-works.test",
+  email: authEmail(signedInEmail),
   activeOrganizationId: AuthOrganizationId.makeOption("org_prairie"),
   expiresAt: DateTime.makeUnsafe("2026-12-04T09:30:00.000Z")
 })
@@ -459,14 +461,14 @@ layer(sessionLookup.pipe(Layer.provideMerge(recording(sessionSpans))))("session 
       const cookie = `probe=${cookieMarker}`
       const signedIn = yield* auth.session(new Headers({ "x-test-valid-session": "true", cookie }))
       const nobody = yield* auth.session(new Headers({ "x-test-no-session": "true", cookie }))
-      assertSome(signedIn, expectedSession)
+      assertEquals(signedIn, O.some(expectedSession))
       assertNone(nobody)
       const traces = A.drop(namedSpans(sessionSpans, "BetterAuth.session"), before)
       expect(A.map(traces, (span) => span.attributes.get("auth.signed_in"))).toEqual([true, false])
       for (const span of traces) {
         const attributes = Formatter.format([...span.attributes])
         expect(attributes).not.toContain(cookieMarker)
-        expect(attributes).not.toContain(expectedSession.email)
+        expect(attributes).not.toContain(signedInEmail)
       }
     })
   )

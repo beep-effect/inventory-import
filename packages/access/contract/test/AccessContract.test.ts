@@ -7,13 +7,15 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertEquals, assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
@@ -44,6 +46,9 @@ import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
 const runs = { arbitrary: { runs: 50 } }
+
+/** An address as `AccountEmail` decodes it, for a fixture built outside an Effect. */
+const accountEmail = (text: string): AccountEmail => Effect.runSync(S.decodeEffect(AccountEmail)(text))
 const schemas: Readonly<Record<string, S.Top>> = {
   AccountEmail,
   OrganizationChoice,
@@ -143,7 +148,7 @@ describe("the wire", () => {
 })
 
 describe("the session cases", () => {
-  const email = AccountEmail.make("dana@example.test")
+  const email = accountEmail("dana@example.test")
   const organizationId = OrganizationId.make("org_prairie")
   const actor = Member.make({
     id: MemberId.make("mem_dana"),
@@ -240,16 +245,33 @@ describe("the email lookup key", () => {
   const codec = new TestSchema.Asserts(EmailToFind)
   const atLimit = `${Str.repeat(241)("a")}@example.test`
 
-  it.effect("trims and lower-cases a padded mixed-case address", () =>
-    codec.decoding().succeedEffect("  Sam.Okafor@Example.TEST ", AccountEmail.make("sam.okafor@example.test"))
+  it.effect(
+    "trims and lower-cases a padded mixed-case address",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const key = yield* S.decodeEffect(EmailToFind)("  Sam.Okafor@Example.TEST ")
+      expect(Redacted.value(key)).toBe("sam.okafor@example.test")
+    })
+  )
+
+  it.effect(
+    "reads two spellings of one address as the same key, and another address as another",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const typed = yield* S.decodeEffect(EmailToFind)(" SAM.okafor@example.test")
+      assertEquals(typed, accountEmail("sam.okafor@example.test"))
+      expect(Eq.equals(typed, accountEmail("sam.okafor@example.com"))).toBe(false)
+    })
   )
 
   it.effect("encodes the canonical key", () =>
-    codec.encoding().succeedEffect(AccountEmail.make("sam.okafor@example.test"), "sam.okafor@example.test")
+    codec.encoding().succeedEffect(accountEmail("sam.okafor@example.test"), "sam.okafor@example.test")
   )
 
-  it.effect("accepts a padded address with 254 characters after trimming", () =>
-    codec.decoding().succeedEffect(`  ${atLimit}  `, AccountEmail.make(atLimit))
+  it.effect(
+    "accepts a padded address with 254 characters after trimming",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const key = yield* S.decodeEffect(EmailToFind)(`  ${atLimit}  `)
+      expect(Redacted.value(key)).toBe(atLimit)
+    })
   )
 
   it.effect.each([
@@ -259,7 +281,8 @@ describe("the email lookup key", () => {
     { rule: "internal whitespace", email: "sam okafor@example.test" },
     { rule: "a second @", email: "sam@okafor@example.test" },
     { rule: "an empty local part", email: "@example.test" },
-    { rule: "an empty domain", email: "sam@" }
+    { rule: "an empty domain", email: "sam@" },
+    { rule: "a domain with no dot", email: "dana@localhost" }
   ])("refuses an address with $rule", ({ email }) =>
     Effect.flip(S.decodeEffect(EmailToFind)(email)).pipe(
       Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
@@ -372,53 +395,72 @@ describe("audit trail size", () => {
 describe("local test account limits", () => {
   const membership = Membership.make({ organizationName: "Example Works", role: "admin" })
   const account = TestAccount.make({
-    email: AccountEmail.make("dana@example.test"),
+    email: accountEmail("dana@example.test"),
     name: "Dana Whitfield",
     memberships: [membership]
   })
+  const membershipWire = { organizationName: "Example Works", role: "admin" } satisfies Membership.Encoded
+  const accountWire = {
+    email: "dana@example.test",
+    name: "Dana Whitfield",
+    memberships: [membershipWire]
+  } satisfies TestAccount.Encoded
   const offer = { password: "x", accounts: [account] }
-  const offers = new TestSchema.Asserts(TestAccountsOffer).decoding()
-  const accounts = new TestSchema.Asserts(TestAccount).decoding()
-  const session = new TestSchema.Asserts(SessionState).decoding()
+  const offerWire = { password: "x", accounts: [accountWire] } satisfies TestAccountsOffer.Encoded
 
-  it.effect("decodes a signed-out session with its test accounts, memberships and shared password", () =>
-    session.succeedEffect(
-      { status: "signed-out", features: { ...featuresWire, testAccounts: offer } },
-      SignedOut.make({
-        features: SignInFeatures.make({ ...features, testAccounts: TestAccountsOffer.makeOption(offer) })
+  it.effect(
+    "decodes a signed-out session with its test accounts, memberships and shared password",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const state = yield* S.decodeEffect(SessionState)({
+        status: "signed-out",
+        features: { ...featuresWire, testAccounts: offerWire }
       })
-    )
+      assertEquals(
+        state,
+        SignedOut.make({
+          features: SignInFeatures.make({ ...features, testAccounts: TestAccountsOffer.makeOption(offer) })
+        })
+      )
+    })
   )
 
   it.effect.each([1, 128])("accepts a password of length %i", (length) => {
-    const input = { ...offer, password: Str.repeat(length)("x") }
-    return offers.succeedEffect(input, TestAccountsOffer.make(input))
+    const password = Str.repeat(length)("x")
+    return S.decodeEffect(TestAccountsOffer)({ ...offerWire, password }).pipe(
+      Effect.map((decoded) => assertEquals(decoded, TestAccountsOffer.make({ ...offer, password })))
+    )
   })
 
   it.effect.each([0, 129])("refuses a password of length %i", (length) =>
-    Effect.flip(S.decodeEffect(TestAccountsOffer)({ ...offer, password: Str.repeat(length)("x") })).pipe(
+    Effect.flip(S.decodeEffect(TestAccountsOffer)({ ...offerWire, password: Str.repeat(length)("x") })).pipe(
       Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
     )
   )
 
-  it.effect("accepts 50 accounts", () => {
-    const input = { ...offer, accounts: A.replicate(account, 50) }
-    return offers.succeedEffect(input, TestAccountsOffer.make(input))
-  })
+  it.effect("accepts 50 accounts", () =>
+    S.decodeEffect(TestAccountsOffer)({ ...offerWire, accounts: A.replicate(accountWire, 50) }).pipe(
+      Effect.map((decoded) =>
+        assertEquals(decoded, TestAccountsOffer.make({ ...offer, accounts: A.replicate(account, 50) }))
+      )
+    )
+  )
 
   it.effect("refuses 51 accounts", () =>
-    Effect.flip(S.decodeEffect(TestAccountsOffer)({ ...offer, accounts: A.replicate(account, 51) })).pipe(
+    Effect.flip(S.decodeEffect(TestAccountsOffer)({ ...offerWire, accounts: A.replicate(accountWire, 51) })).pipe(
       Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
     )
   )
 
-  it.effect("accepts 20 memberships", () => {
-    const input = { ...account, memberships: A.replicate(membership, 20) }
-    return accounts.succeedEffect(input, TestAccount.make(input))
-  })
+  it.effect("accepts 20 memberships", () =>
+    S.decodeEffect(TestAccount)({ ...accountWire, memberships: A.replicate(membershipWire, 20) }).pipe(
+      Effect.map((decoded) =>
+        assertEquals(decoded, TestAccount.make({ ...account, memberships: A.replicate(membership, 20) }))
+      )
+    )
+  )
 
   it.effect("refuses 21 memberships", () =>
-    Effect.flip(S.decodeEffect(TestAccount)({ ...account, memberships: A.replicate(membership, 21) })).pipe(
+    Effect.flip(S.decodeEffect(TestAccount)({ ...accountWire, memberships: A.replicate(membershipWire, 21) })).pipe(
       Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
     )
   )

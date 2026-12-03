@@ -9,6 +9,7 @@ import { assertDefined, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -16,6 +17,8 @@ import * as S from "effect/Schema"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
+import { signUpClosedMessage, signUpEmailRefusedMessage } from "@inventory/access-domain/Session/SignUp.rules"
+import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
 import { AuthCallRejected, InvalidAuthBaseUrl, authOptions } from "@inventory/access-host/AuthOptions"
 
 import type { AuthCallFailed } from "./support/authOptions.ts"
@@ -31,6 +34,24 @@ const user = {
   createdAt: DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc),
   updatedAt: DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc)
 }
+/**
+ * Asks the sign-up hook of `options` to make `candidate`, and reads the refusal it must answer with: Better Auth's
+ * status and the sentence the person reads.
+ */
+const refusalOf =
+  (candidate: typeof user) =>
+  (
+    options: ReturnType<typeof authOptions>
+  ): Effect.Effect<{ readonly status: string; readonly message: string }, AuthCallFailed | void> =>
+    Effect.tryPromise({ try: () => options.databaseHooks.user.create.before(candidate), catch: rejectedAuthCall }).pipe(
+      Effect.asVoid,
+      Effect.flip,
+      Effect.flatMap((refused) =>
+        S.decodeUnknownEffect(S.Struct({ status: S.String, message: S.String }))(refused.cause).pipe(
+          Effect.mapError(() => refused)
+        )
+      )
+    )
 const sessionFixture = () => ({
   id: "session",
   userId: "user",
@@ -99,26 +120,36 @@ describe("Better Auth configuration boundary", () => {
 
   it.effect(
     "permits an absent signup predicate, consults a supplied predicate and rejects refused accounts",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | void | S.SchemaError> {
       const open = authOptions({ ...choices, database: database(), secret })
       yield* Effect.tryPromise({ try: () => open.databaseHooks.user.create.before(user), catch: rejectedAuthCall })
+      const named = yield* S.decodeEffect(SignUpEmail)(user.email)
       const invited = authOptions({
         ...choices,
         database: database(),
         secret,
-        mayCreateAccount: O.some((email) => email === user.email)
+        mayCreateAccount: O.some((email) => Eq.equals(email, named))
       })
       yield* Effect.tryPromise({ try: () => invited.databaseHooks.user.create.before(user), catch: rejectedAuthCall })
-      const refused = yield* Effect.flip(
-        Effect.tryPromise({
-          try: () => invited.databaseHooks.user.create.before({ ...user, email: "other@example.test" }),
-          catch: rejectedAuthCall
-        }).pipe(Effect.asVoid)
-      )
-      const rejection = yield* S.decodeUnknownEffect(S.Struct({ status: S.String }))(refused.cause).pipe(
-        Effect.mapError(() => refused)
-      )
-      expect(rejection.status).toBe("FORBIDDEN")
+      // The email Better Auth hands the hook is read by the kit's rule: capitals and edges do not matter.
+      yield* Effect.tryPromise({
+        try: () => invited.databaseHooks.user.create.before({ ...user, email: " ADA@Example.test " }),
+        catch: rejectedAuthCall
+      })
+      const rejection = yield* refusalOf({ ...user, email: "other@example.test" })(invited)
+      expect(rejection).toEqual({ status: "FORBIDDEN", message: signUpClosedMessage })
+    })
+  )
+
+  it.effect.each(["dana@ab-.test", "dana@localhost", "", "not an email"])(
+    "refuses to make an account for %j, an email the kit does not read, whether sign-up is open or invited",
+    Effect.fnUntraced(function* (email: string): Effect.fn.Return<void, AuthCallFailed | void> {
+      const open = authOptions({ ...choices, database: database(), secret })
+      const invited = authOptions({ ...choices, database: database(), secret, mayCreateAccount: O.some(() => true) })
+      for (const options of [open, invited]) {
+        const rejection = yield* refusalOf({ ...user, email })(options)
+        expect(rejection).toEqual({ status: "FORBIDDEN", message: signUpEmailRefusedMessage })
+      }
     })
   )
 

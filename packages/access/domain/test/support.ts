@@ -9,9 +9,10 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import type { AccessSeedInput } from "@inventory/access-domain/Access.memory"
+import type { AccessSeedInput, MemoryAccount } from "@inventory/access-domain/Access.memory"
 import { MembershipLink, MemoryMembership } from "@inventory/access-domain/Access.memory"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
@@ -72,12 +73,18 @@ export const priya = membership("mem_priya", "Priya Raman", "viewer", works, O.n
 export const elena = membership("mem_elena", "Elena Sokolova", "admin", supply, O.some("usr_elena"))
 export const danaAtSupply = membership("mem_dana_northline", "Dana Whitfield", "viewer", supply, O.some("usr_dana"))
 
-type Account = NonNullable<AccessSeedInput.Encoded["accounts"]>[number]
+/** An address as `AccountEmail` decodes it (trimmed, lower case), for a fixture built outside an Effect. */
+export const accountEmail = (text: string): AccountEmail => Effect.runSync(S.decodeEffect(AccountEmail)(text))
 
-const account = (input: Account) => ({
-  ...input,
-  userId: UserId.make(input.userId),
-  email: AccountEmail.make(input.email)
+/**
+ * A seeded account: its `row` as the seed gives it, and the account's id and email as code holds them once the seed is
+ * read (the email lower-cased, whatever case the row has).
+ */
+const account = (row: MemoryAccount.Encoded) => ({
+  row,
+  userId: UserId.make(row.userId),
+  name: row.name,
+  email: accountEmail(row.email)
 })
 
 export const danaAccount = account({ userId: "usr_dana", name: "Dana Whitfield", email: "dana@example-works.test" })
@@ -87,15 +94,16 @@ export const marcusAccount = account({
   email: "marcus@example-works.test"
 })
 export const elenaAccount = account({ userId: "usr_elena", name: "Elena Sokolova", email: "elena@sample-supply.test" })
+/** Signed up with capitals: the row keeps them, the account read from it holds the address lower-cased. */
 export const samAccount = account({ userId: "usr_sam", name: "Sam Okafor", email: "Sam@Example.test" })
 
 export const seed = {
   accounts: [
-    danaAccount,
-    marcusAccount,
-    elenaAccount,
+    danaAccount.row,
+    marcusAccount.row,
+    elenaAccount.row,
     // Signed up with capitals, and in no organization yet.
-    samAccount
+    samAccount.row
   ],
   memberships: [dana, marcus, priya, elena, danaAtSupply]
 } satisfies AccessSeedInput.Encoded

@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
@@ -22,7 +23,6 @@ import { vi } from "vitest"
 import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin } from "@inventory/access-contract/People/People.rejection"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
 import { drawnFormOf } from "@inventory/access-web/People/AddPerson.atoms"
@@ -39,7 +39,7 @@ import * as Dialogs from "@inventory/ui/components/dialog"
 import { NativeSelect } from "@inventory/ui/components/native-select"
 
 import { addPersonForm } from "../../src/People/AddPerson.form.ts"
-import { accessRegistry, mount } from "../Fixtures.ts"
+import { accessRegistry, accountEmail, mount } from "../Fixtures.ts"
 
 const toast = vi.hoisted(() => vi.fn())
 vi.mock("sonner", () => ({ toast: { error: toast } }))
@@ -57,14 +57,14 @@ vi.hoisted(() => {
 const dana = Person.make({
   memberId: MemberId.make("mem_dana"),
   name: "Dana Whitfield",
-  email: O.some(AccountEmail.make("dana@example.test")),
+  email: O.some(accountEmail("dana@example.test")),
   role: "admin",
   joinedAt: O.none()
 })
 const sam = Person.make({
   memberId: MemberId.make("mem_sam"),
   name: "Sam Okafor",
-  email: O.some(AccountEmail.make("sam@example.test")),
+  email: O.some(accountEmail("sam@example.test")),
   role: "viewer",
   joinedAt: O.none()
 })
@@ -281,6 +281,22 @@ it.effect.each([
     expect(cellOf("name")(samRow.value)).toBe("Sam Okafor")
     expect(ReactDOMServer.renderToStaticMarkup(cellOf("email")(emailLessRow.value))).toContain("Not set")
     expect(cellOf("email")(samRow.value)).toBe("sam@example.test")
+    // The list's search reads the email column's value, and its hover title: both are the address as text, so a search
+    // by email finds the person; a person with no email has none to find, and their title says Not set.
+    const emailColumn = A.findFirst(columns, (entry) => entry.id === "email")
+    assert(O.isSome(emailColumn), "The email column is present")
+    const { value: emailValue, title: emailTitle } = emailColumn.value
+    assert(O.isSome(emailValue), "The email column has a search value")
+    assert(O.isSome(emailTitle), "The email column has a title")
+    expect(emailValue.value(samRow.value)).toBe("sam@example.test")
+    expect(emailValue.value(emailLessRow.value)).toBe("")
+    expect(emailTitle.value(samRow.value)).toBe("sam@example.test")
+    expect(emailTitle.value(emailLessRow.value)).toBe("Not set")
+    expect(
+      A.filter(rows, (row) =>
+        O.exists(S.decodeUnknownOption(S.String)(emailValue.value(row)), Str.includes("sam@example"))
+      )
+    ).toEqual([samRow.value])
     expect(ReactDOMServer.renderToStaticMarkup(cellOf("joined")(samRow.value))).toContain("Not set")
     const samRole = roleCell.value(samRow.value)
     const removeColumn = A.findFirst(columns, ({ id }) => id === "actions")

@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertExitFailure, assertFailure, assertNone, assertSome } from "@effect/vitest/utils"
+import { assertEquals, assertExitFailure, assertFailure, assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
@@ -38,7 +38,6 @@ import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runti
 import { NoOrganization, Ready, SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import {
   SwitchRefused,
   askedWhenChangedElsewhere,
@@ -69,7 +68,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { makeRegistry } from "../Fixtures.ts"
+import { accountEmail, makeRegistry } from "../Fixtures.ts"
 
 const auth = vi.hoisted(() => ({
   calls: Array<string>(),
@@ -161,7 +160,7 @@ const openPage = (page: { readonly shared: Record<string, string>; readonly tab:
 
 const encodeSession = S.encodeEffect(S.fromJsonString(SessionState))
 const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
-const email = AccountEmail.make("dana@example.com")
+const email = accountEmail("dana@example.com")
 const organizationId = OrganizationId.make("org_prairie")
 const dana = Ready.make({
   email,
@@ -392,9 +391,9 @@ describe("who is signed in changed, said under inventory:signed-in-changed in th
       const shared: Record<string, string> = {}
       const tab: Record<string, string> = { "signed-out-here": "yes" }
       openPage({ shared, tab })
-      yield* signInAs({ email: "dana@example.com", password: "a password" })
+      yield* signInAs({ email: accountEmail("dana@example.com"), password: "a password" })
       const first = shared["inventory:signed-in-changed"]
-      yield* signInAs({ email: "dana@example.com", password: "a password" })
+      yield* signInAs({ email: accountEmail("dana@example.com"), password: "a password" })
       expect(tab).toEqual({})
       expect(first).toMatch(uuidV4)
       expect(shared["inventory:signed-in-changed"]).toMatch(uuidV4)
@@ -464,7 +463,7 @@ describe("a browser that refuses every write to its storage", () => {
       const shared = Object.freeze({})
       const tab = Object.freeze({ "signed-out-here": "yes" })
       openPage({ shared, tab })
-      yield* signInAs({ email: "dana@example.com", password: "a password" })
+      yield* signInAs({ email: accountEmail("dana@example.com"), password: "a password" })
       expect(auth.calls).toEqual(["sign-out", "sign-in"])
       expect(route.exits).toEqual(["/"])
       expect(shared).toEqual({})
@@ -529,14 +528,14 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthRefused | SessionRefused | ChunkNotLoaded> {
     openPage({ shared: {}, tab: { "signed-out-here": "yes" } })
     auth.refuseSignOut = true
-    const account = { email: "dana@example.com", password: "a password" }
+    const account = { email: accountEmail("dana@example.com"), password: "a password" }
     yield* signInAs(account)
     expect(auth.calls).toEqual(["sign-out", "sign-in"])
-    assertSome(A.head(auth.credentials), Credentials.make(account))
+    assertEquals(A.head(auth.credentials), O.some(Credentials.make(account)))
     expect(route.exits).toEqual(["/"])
     yield* signInWithPassword(account)
     expect(auth.calls).toEqual(["sign-out", "sign-in", "sign-in"])
-    assertSome(A.get(auth.credentials, 1), Credentials.make(account))
+    assertEquals(A.get(auth.credentials, 1), O.some(Credentials.make(account)))
   })
 )
 
@@ -549,7 +548,7 @@ it.effect.each(["replacement sign-in", "sign-out"])(
     auth.refuseSignIn = true
     auth.refuseSignOut = true
     const result = yield* Effect.result(
-      action === "sign-out" ? signOut : signInAs({ email: "dana@example.com", password: "a password" })
+      action === "sign-out" ? signOut : signInAs({ email: accountEmail("dana@example.com"), password: "a password" })
     )
     assertFailure(result, SessionRefused.make({ reason: unreached }))
     expect(auth.calls).toEqual(action === "sign-out" ? ["sign-out"] : ["sign-out", "sign-in"])
@@ -566,7 +565,9 @@ it.effect(
     auth.refuseSignOut = true
     auth.refuseSignIn = true
     auth.wrongPassword = true
-    const result = yield* Effect.result(signInAs({ email: "marcus@example-works.test", password: "a password" }))
+    const result = yield* Effect.result(
+      signInAs({ email: accountEmail("marcus@example-works.test"), password: "a password" })
+    )
     assertFailure(
       result,
       SessionRefused.make({
@@ -584,7 +585,7 @@ it.effect(
     const tab: Record<string, string> = {}
     openPage({ shared, tab })
     auth.refuseSignIn = true
-    yield* signInAs({ email: "dana@example.com", password: "a password" })
+    yield* signInAs({ email: accountEmail("dana@example.com"), password: "a password" })
     expect(auth.calls).toEqual(["sign-out", "sign-in"])
     expect(R.keys(shared)).toEqual(["inventory:signed-in-changed"])
     expect(shared["inventory:signed-in-changed"]).toMatch(uuidV4)
