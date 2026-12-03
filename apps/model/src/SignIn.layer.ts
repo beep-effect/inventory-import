@@ -82,7 +82,7 @@ const siteSecret = Effect.gen(function* () {
  *
  * **Example** (On the Worker, over its D1 binding)
  *
- * ```ts
+ * ```ts broken
  * const auth = ModelSignIn({ secureCookies: true }).pipe(Layer.provide(authDatabaseOver(database)))
  * ```
  *

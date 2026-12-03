@@ -23,6 +23,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { Scalar, isScalar, isSeq } from "yaml"
+
 import { frontmatterOf, typeOf } from "../Docs/Corpus.rules.ts"
 import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { legacyValues } from "./Decisions.data.ts"
@@ -108,11 +110,33 @@ const lineOf = (input: { readonly linked: Linked; readonly key: string }): numbe
   )
 
 /** The decision files that read as a YAML mapping, each with its fields. */
-const linkedOf = (files: ReadonlyArray<{ readonly file: string; readonly text: string }>): ReadonlyArray<Linked> =>
+export const linkedOf = (
+  files: ReadonlyArray<{ readonly file: string; readonly text: string }>
+): ReadonlyArray<Linked> =>
   A.flatMap(files, ({ file, text }) => {
-    const frontmatter = frontmatterOf(text)
+    let confirmsQuoted = false
+    const frontmatter = frontmatterOf({
+      text,
+      inspectMapping: (mapping) => {
+        const value = mapping.get("confirms", true)
+        confirmsQuoted =
+          isSeq(value) &&
+          A.every(
+            value.items,
+            (item) => isScalar(item) && (item.type === Scalar.QUOTE_DOUBLE || item.type === Scalar.QUOTE_SINGLE)
+          )
+      }
+    })
     return Frontmatter.guards.Mapping(frontmatter)
-      ? [Linked.make({ file, fields: frontmatter.fields, keys: frontmatter.keys, type: typeOf(frontmatter) })]
+      ? [
+          Linked.make({
+            file,
+            confirmsQuoted,
+            fields: frontmatter.fields,
+            keys: frontmatter.keys,
+            type: typeOf(frontmatter)
+          })
+        ]
       : []
   })
 
@@ -261,7 +285,11 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
  */
 export const supersession = (
   files: ReadonlyArray<{ readonly file: string; readonly text: string }>
-): { readonly findings: ReadonlyArray<DecisionsFinding>; readonly answered: number } => {
+): {
+  readonly linked: ReadonlyArray<Linked>
+  readonly findings: ReadonlyArray<DecisionsFinding>
+  readonly answered: number
+} => {
   const { linked, unread, misnamed, claims, marks } = endsOf(files)
   const markKeys = HashSet.fromIterable(A.map(marks, keyOf))
   const claimKeys = HashSet.fromIterable(A.map(claims, keyOf))
@@ -284,6 +312,7 @@ export const supersession = (
     return []
   })
   return {
+    linked,
     findings: A.flatten([unread, misnamed, unmarked, unclaimed, states]),
     answered: A.length(A.filter(claims, (claim) => HashSet.has(markKeys, keyOf(claim))))
   }
@@ -311,6 +340,7 @@ export const wantedMarks = (input: {
       LinkUnread: (finding) => (LinkKey.is.supersedes(finding.key) ? refusal(finding.said)(finding) : []),
       NotADecision: (finding) => refusal(`${finding.named} names no decision file`)(finding),
       SelfNamed: refusal("it names this decision itself"),
+      ConfirmationRefused: () => [],
       OpenSupersedes: refusal("this decision is open, and an open decision supersedes nothing until it is answered"),
       Circular: (finding) =>
         refusal(`${finding.named} supersedes this decision whole in turn, so neither would stand`)(finding),
@@ -318,6 +348,7 @@ export const wantedMarks = (input: {
       FrozenMissing: () => [],
       NewLog: () => [],
       IrregularPath: () => [],
+      Misplaced: () => [],
       Misnamed: () => [],
       SharedName: () => [],
       Unreadable: () => [],

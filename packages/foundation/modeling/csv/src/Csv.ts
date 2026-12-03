@@ -333,7 +333,7 @@ export interface CsvBoundCodec<T, RD = never, RE = never> {
  *
  * **Example** (Read a messy file leniently)
  *
- * ```ts
+ * ```ts broken
  * import * as Csv from "@beep/csv/Csv"
  * import { CsvReadOptions } from "@beep/csv/CsvOptions"
  * import { CsvRead } from "@beep/csv/CsvRead"

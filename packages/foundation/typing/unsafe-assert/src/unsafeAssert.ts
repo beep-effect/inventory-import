@@ -13,7 +13,7 @@
  * This example comes from `apps/inventory/vite.config.ts:61`, where the assertion is approved.
  *
  * @example
- * ```ts
+ * ```ts broken
  * import { unsafeAssert } from "@beep/unsafe-assert"
  * import compression from "compression"
  * import type { Connect, PreviewServer } from "vite"

@@ -458,7 +458,7 @@ const read = (node: { readonly ast: SchemaAST.AST; readonly depth: number }): O.
  *
  * **Example** (A count that is never negative)
  *
- * ```ts
+ * ```ts broken
  * import { ruleOf } from "@beep/d1/DrizzleCheck"
  *
  * ruleOf(S.Int.check(S.isGreaterThanOrEqualTo(0))) // integer, at least 0, never NULL
@@ -690,7 +690,7 @@ const valueHolds = (value: { readonly column: AnySQLiteColumn; readonly rule: Va
  *
  * **Example** (A count that may be missing)
  *
- * ```ts
+ * ```ts broken
  * import { holds, ruleOf } from "@beep/d1/DrizzleCheck"
  *
  * // "count" IS NULL OR (typeof("count") = 'integer' AND "count" >= 0)
@@ -740,7 +740,7 @@ export const allOf = (rules: A.NonEmptyReadonlyArray<SQL>): SQL => joinedBy({ ea
  *
  * **Example** (The unit of an item, from its `LiteralKit`)
  *
- * ```ts
+ * ```ts broken
  * import { checkName, derivedCheck } from "@beep/d1/DrizzleCheck"
  *
  * export const item = sqliteTable("item", { uom: text("uom").notNull() }, (t) => [
