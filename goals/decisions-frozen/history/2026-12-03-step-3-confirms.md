@@ -131,3 +131,15 @@ Cannot tell who chose from fields; legacy evidence of delegation (21):
 The git fixtures reproduced an existing open file gaining a confirmation, a witness with no chooser, a whole supersession invalidating the frozen confirmation, and an explicitly confirmed older file disappearing from the list. A confirmation now starts in a new Benjamin decision. Whole supersession preserves the list and prints the former witness beside the outstanding choice. Partial supersession keeps the witness active. Explicitly confirmed older files have their own count even when their prose says nothing about delegation.
 
 The public list refuses the two report flags together, decodes a partial answer, and has fixtures for packet selection and all five legacy spellings. The schema generation test and finding case types cover the new shapes. The acceptance text and generated help name the freeze exceptions. Both real command outputs above matched the merged tree byte for byte and an independent multiline search counted 55 and 21 files. The optional large-body memory improvement is deferred. Reading compact metadata incrementally would require changing the shared corpus and inventory pipeline, and the current corpus completes both reports in seconds.
+
+## Round 2 integration with the closed document types
+
+At main commit `4e52ada49`, the Decision schema refused even a valid `confirms` list as an undeclared key.
+Decision now declares the optional key with the same whole-decision list schema as the decision checker.
+The other fourteen types refuse it. The full command prints one decision diagnostic for a sentence under
+`confirms` and one for a list naming a missing decision. The key matrix checks both the individual members
+and the union, and the generation test covers the optional field.
+
+Both command outputs still match the listings above. Independent multiline `rg` searches returned
+45, 2, 2, 1 and 5 files for the five spellings in table order (55 total), and 19, 1, 0, 1 and 0 in
+ideal architecture (21 total). Neither scope contained a structured delegated choice or confirmation.

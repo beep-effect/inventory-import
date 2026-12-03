@@ -1,12 +1,13 @@
 /**
  * `docs check` run whole, through the command line, as `beep docs check` runs: on a fixture tree that passes every
- * part, then with one document the corpus part refuses and one the OKF part refuses, so a `docs check` that dropped
- * either part, or ran it on a corpus it did not read, would fail a case here.
+ * part, then with one document the corpus part refuses, one the OKF part refuses and two the types part refuses, so a
+ * `docs check` that dropped any of the three, or ran it on a corpus it did not read, would fail a case here.
  *
  * The parts before them are satisfied by the tree as it is, not stubbed: no frozen logs listed, so no log is pinned; no
  * plan; a laws page with no list; a standard whose one rule ends with its `Check:` line; each kind's file to copy
  * written empty; and the commands page and the map page written by their own `--write` from the same tree the check
- * reads (each a document of the corpus too, with its own frontmatter), beside the two READMEs the map page links to.
+ * reads (each a document of the corpus too, with its own frontmatter), beside the two READMEs the map page links to
+ * and each folder's root `index.md`.
  * Only the two forwarded CLIs' `help-tree` answer is a stand-in, since their packages are not in the tree. Each part
  * before the corpus is seen to say it held, so a `docs check` that dropped any part would fail here too.
  *
@@ -76,17 +77,24 @@ const passing: Tree = {
   "apps/inventory/package.json": json({ name: "inventory", scripts: {} }),
   "apps/model/package.json": json({ name: "model", scripts: {} }),
   "docs/index.md": '---\nokf_version: "0.3"\n---\n\n# Pages\n\n* [A](a.md) - a page\n',
-  "docs/laws.md": "---\ntype: Guide\n---\n\n# Laws\n\nNone listed.\n",
-  "docs/a.md": "---\ntype: Note\n---\n\nSee [the laws](laws.md).\n",
-  "docs/reference.md": "---\ntype: Reference\n---\n\nThe commit to read the map at.\n",
+  "docs/laws.md": "---\ntype: Standard\ntitle: Laws\ndescription: The laws.\n---\n\n# Laws\n\nNone listed.\n",
+  "docs/a.md": "---\ntype: Note\ntitle: A\ndescription: A note.\n---\n\nSee [the laws](laws.md).\n",
+  "docs/reference.md":
+    "---\ntype: Reference\ntitle: R\ndescription: A reference.\n---\n\nThe commit to read the map at.\n",
   "docs/standards/index.md": "# Standards\n\n* [S](s.md) - a standard\n",
   "docs/standards/s.md":
     "---\ntype: Standard\ntitle: S\ndescription: One rule.\nreach: own\n---\n\n## SR-1. One\n\nWords.\n\nCheck: `bun run docs:check`\n",
-  "goals/README.md": "---\ntype: Readme\n---\n\nThe goals: `status` (`active`, `done` or `dropped`).\n",
+  "goals/index.md": '---\nokf_version: "0.3"\n---\n\n# Goals\n\n* [Goals](README.md) - how a goal is laid out\n',
+  "goals/README.md":
+    "---\ntype: Index\ntitle: Goals\ndescription: The goals.\n---\n\nThe goals: `status` (`active`, `done` or `dropped`).\n",
+  "explorations/index.md":
+    '---\nokf_version: "0.3"\n---\n\n# Explorations\n\n* [Explorations](README.md) - how an exploration is laid out\n',
   "explorations/README.md":
-    "---\ntype: Readme\n---\n\nThe explorations: `status` (`active`, `parked`, `graduated` or\n`dropped`).\n",
-  "goals/g/SPEC.md": "---\ntype: Goal\ntitle: G\ndescription: A goal.\nstatus: active\n---\n",
-  "explorations/e/README.md": "---\ntype: Exploration\ntitle: E\ndescription: A question.\nstatus: active\n---\n",
+    "---\ntype: Index\ntitle: Explorations\ndescription: The explorations.\n---\n\nThe explorations: `status` (`active`, `parked`, `graduated` or\n`dropped`), `stage` (`capture`, `research`, `shape` or `graduated`).\n",
+  "goals/g/SPEC.md": "---\ntype: Goal\ntitle: G\ndescription: A goal.\nstatus: active\nfrom: explorations/e\n---\n",
+  "explorations/e/README.md":
+    "---\ntype: Exploration\ntitle: E\ndescription: A question.\nstatus: active\nstage: capture\nnext: Ask it.\n---\n",
+  "decisions/index.md": '---\nokf_version: "0.3"\n---\n\n# Decisions\n\nOne file a decision.\n',
   "decisions/2026-12-03-a.md": "---\ntype: Decision\ntitle: A\ndate: 2026-12-03\nstate: answered\n---\n\nA.\n"
 }
 
@@ -94,7 +102,7 @@ const passing: Tree = {
  * `docs commands --write` and `docs map --write`, then `docs check` after `then` wrote its files: whether the check
  * passed and what it printed.
  */
-const run = (then: Tree) =>
+const run = (then: Readonly<Record<string, string | ((page: string) => string)>>) =>
   inTree(
     passing,
     Effect.gen(function* () {
@@ -120,10 +128,19 @@ const run = (then: Tree) =>
       const cli = (words: ReadonlyArray<string>) => beep(words).pipe(Effect.provideContext(runner))
       yield* cli(["docs", "commands", "--write"])
       yield* cli(["docs", "map", "--write"])
-      yield* Effect.forEach(R.toEntries(then), ([file, text]) => repo.write(repo.join(repo.root, file), text), {
-        concurrency: 1,
-        discard: true
-      })
+      yield* Effect.forEach(
+        R.toEntries(then),
+        ([file, change]) => {
+          const path = repo.join(repo.root, file)
+          return typeof change === "string"
+            ? repo.write(path, change)
+            : repo.text(path).pipe(
+                Effect.map(change),
+                Effect.flatMap((text) => repo.write(path, text))
+              )
+        },
+        { concurrency: 1, discard: true }
+      )
       const mark = yield* consoleMark
       const passed = yield* Effect.isSuccess(cli(["docs", "check"]))
       const [outs, errs] = yield* linesSince(mark)
@@ -140,7 +157,7 @@ const firstLines = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
 
 describe("docs check, whole", () => {
   it.effect(
-    "passes a tree every part holds, each part saying so, the corpus and OKF last",
+    "passes a tree every part holds, each part saying so, the corpus, OKF and the types last",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
       const { passed, out, err } = yield* run({})
       expect(err).toEqual([])
@@ -161,20 +178,83 @@ describe("docs check, whole", () => {
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
       expect(A.takeRight(out, 3)).toEqual([
-        "docs:check OK  the frontmatter of 13 documents is a YAML mapping or absent, and their 61 links into the repository each name a path that is there",
-        "docs:check  note: goals/, explorations/ and decisions/ have no index.md at the root declaring okf_version, which OKF 0.3 asks of each bundle (a SHOULD, §8.1); not refused",
-        "docs:check OK  13 documents held to OKF 0.3: 8 in docs/, 2 in goals/, 2 in explorations/, 1 in decisions/; 2 of them an index.md or a log.md, held to the format's rule for one"
+        "docs:check OK  the frontmatter of 16 documents is a YAML mapping or absent, and their 63 links into the repository each name a path that is there",
+        "docs:check OK  16 documents held to OKF 0.3: 8 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
+        "docs:check OK  11 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 0 Glossary"
       ])
+    })
+  )
+
+  it.effect("prints both diagnostics for a type typo on the generated commands page", () =>
+    Effect.map(run({ "docs/commands.md": Str.replace("type: Reference", "type: Ledger") }), ({ passed, err }) => {
+      expect(passed).toBe(false)
+      expect(A.join(err, "\n")).toContain("is not what the CLIs' help makes of it")
+      expect(A.join(err, "\n")).toContain('docs/commands.md:2 gives `type` "Ledger"')
+      expect(A.join(err, "\n")).toContain(
+        "Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note or Glossary"
+      )
+    })
+  )
+
+  it.effect("prints one decision diagnostic for each malformed or unresolved confirmation", () => {
+    const witness = (value: string) =>
+      `---\ntype: Decision\ntitle: B\ndate: 2026-12-03\nstate: answered\nchose: benjamin\nasked: chat\noptions: [A]\nrecommended: A\nanswer: A\nconfirms: ${value}\n---\n`
+    return Effect.map(
+      run({
+        "decisions/2026-12-03-b.md": witness("I confirm this."),
+        "decisions/2026-12-03-c.md": witness('["decisions/2026-12-03-missing"]')
+      }),
+      ({ passed, err }) => {
+        expect(passed).toBe(false)
+        expect(err).toHaveLength(2)
+        expect(err[0]).toContain("write a non-empty YAML list")
+        expect(err[1]).toContain("decisions/2026-12-03-missing names no decision")
+      }
+    )
+  })
+
+  it.effect("reports each malformed choice once with the decision check's explanation", () =>
+    Effect.map(
+      run({
+        "decisions/2026-12-03-b.md":
+          "---\ntype: Decision\ntitle: B\ndate: 2026-12-03\nstate: answered\nchose: nobody\nasked: chat\noptions: [A]\nrecommended: B\nanswer: A\n---\n"
+      }),
+      ({ passed, err }) => {
+        expect(passed).toBe(false)
+        expect(err).toHaveLength(2)
+        expect(err[0]).toContain("the value of chose: does not read")
+        expect(err[1]).toContain('recommended: "B" is none of the options')
+      }
+    )
+  )
+
+  it.effect(
+    "reports both schema locations when decisions fail their own check",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const { passed, err } = yield* run({
+        "decisions/2026-12-03-b.md": "---\ntype: Ledger\ntitle: B\ndate: 2026-12-03\nstate: open\n---\n",
+        "decisions/2026-12-03-c.md": "---\ntype: Decision\ntitle: C\ndate: yesterday\nstate: open\n---\n"
+      })
+      expect(passed).toBe(false)
+      const output = A.join(err, "\n")
+      expect(output).toContain('decisions/2026-12-03-b.md:2 gives `type` "Ledger"')
+      expect(output).toContain(
+        "Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note or Glossary"
+      )
+      expect(output).toContain('decisions/2026-12-03-c.md:4 gives `date` "yesterday"')
+      expect(output).toContain("has no usable")
     })
   )
 
   it.effect(
     "refuses a link to nothing through its corpus part",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
-      const { passed, err } = yield* run({ "docs/b.md": "---\ntype: Note\n---\n\nSee [gone](gone.md).\n" })
+      const { passed, err } = yield* run({
+        "docs/b.md": "---\ntype: Note\ntitle: B\ndescription: A link.\n---\n\nSee [gone](gone.md).\n"
+      })
       expect(passed).toBe(false)
       expect(firstLines(err)).toEqual([
-        "docs:check FAIL  docs/b.md:5 links to gone.md, where git holds nothing (a file it ignores is nothing, as on CI). Point"
+        "docs:check FAIL  docs/b.md:7 links to gone.md, where git holds nothing (a file it ignores is nothing, as on CI). Point"
       ])
     })
   )
@@ -184,9 +264,26 @@ describe("docs check, whole", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
       const { passed, out, err } = yield* run({ "goals/h/NOTES.md": "---\ntitle: A goal's notes\n---\n" })
       expect(passed).toBe(false)
-      expect(A.some(out, Str.startsWith("docs:check OK  the frontmatter of 14 documents"))).toBe(true)
+      expect(A.some(out, Str.startsWith("docs:check OK  the frontmatter of 17 documents"))).toBe(true)
       expect(firstLines(err)).toEqual([
         "docs:check FAIL  goals/h/NOTES.md:1 has no `type`. Every document's frontmatter names its kind in words,"
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses a type no schema declares and a key its type does not declare through its types part, once OKF has passed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const { passed, out, err } = yield* run({
+        "goals/h/NOTES.md": "---\ntype: Notes\ntitle: N\ndescription: Notes.\n---\n",
+        "goals/g/SPEC.md":
+          "---\ntype: Goal\ntitle: G\ndescription: A goal.\nstatus: active\nfrom: explorations/e\nowner: B\n---\n"
+      })
+      expect(passed).toBe(false)
+      expect(A.some(out, Str.startsWith("docs:check OK  17 documents held to OKF 0.3"))).toBe(true)
+      expect(firstLines(err)).toEqual([
+        "docs:check FAIL  goals/g/SPEC.md:7 gives a Goal the key `owner`, which the type does not declare: a Goal carries",
+        'docs:check FAIL  goals/h/NOTES.md:2 gives `type` "Notes", which no schema declares. A document\'s type is one of'
       ])
     })
   )

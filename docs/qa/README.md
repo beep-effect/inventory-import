@@ -1,5 +1,5 @@
 ---
-type: Folder Guide
+type: Guide
 title: QA evidence
 description: What the browser test passes leave in docs/qa/ and who writes it.
 tags: [qa, evidence]

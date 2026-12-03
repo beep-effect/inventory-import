@@ -1,5 +1,5 @@
 ---
-type: Architecture Overview
+type: Guide
 title: Architecture in four diagrams
 description: The stored data model, one row through the import, one import through its steps, and how the layers depend on each other, as Mermaid diagrams read from the code.
 tags: [architecture, data-model, import]
@@ -438,6 +438,10 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         services and the en-XA pseudo-locale. `@beep/unsafe-assert` (typing/) holds
                         the sole explicit compiler claim for approved library typing gaps; `@beep/test-throw`
                         (testing/) the sole `throw`, for a test double that fails as the platform does. And
+                        @beep/identity-next (modeling/identity-next): the names a package gives its declarations, one
+                        composer with three verbs (docs/standards/identity.md); built under that name until the vendored
+                        @beep/identity goes and it takes the name (goals/identity), and no package's `src` imports it
+                        yet (the tests of `@inventory/usage-domain` do). And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
                         Effect, the page's one runtime and `perKey` (goals/ui-grammar, step 7); every family may
                         import it, and it imports only `@beep/identity` and `effect`. Never edit
@@ -508,7 +512,7 @@ A technique that reads the same in another product fails the test. It goes to a 
 | Where | What it holds | Example |
 | --- | --- | --- |
 | `packages/kernel/` | Language that the contexts share. | `MemberId`, `Role`, `CurrentActor`, the ERP terms |
-| `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv` |
+| `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity-next` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |
 | `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. | `@beep/same-origin` |
 | `packages/drivers/` | An external engine, SDK or service. | `@beep/d1` |

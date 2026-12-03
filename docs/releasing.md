@@ -1,5 +1,5 @@
 ---
-type: Tooling Guide
+type: Guide
 title: Releasing and deploying
 description: "How a change reaches people: work lands on main, which deploys staging; a release is a branch cut from main and a tag on its head, pushed together, which deploys production once CI passed on the branch and Benjamin approves; a fix to a released version is cherry-picked from main and tagged with the next patch."
 tags: [tooling, deploy, release]
