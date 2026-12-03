@@ -2,18 +2,22 @@
  * The documentation model's schema: a hand-written model (`fixtures/DocModel.fixture.json`, one module as
  * `@inventory/kernel/Role` is written) decodes, keeps a module record, a dual's two overloads, a schema with its twins
  * folded in, its annotation, its facets and its links, and encodes back to the same JSON; a model that breaks one
- * rule is refused.
+ * rule is refused, a rule of one field or one that joins records (a dual's overloads, a value's twins, a schema's
+ * annotation, an id and the records it names); a file's kind is typed from the registry's closed list.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
-import { DocLinkResolution, DocModel, DocModelJson } from "../src/commands/Docs/DocModel.schema.ts"
+import { DocLinkResolution, DocModel, DocModelJson, DocModuleKind } from "../src/commands/Docs/DocModel.schema.ts"
+import { kinds } from "../src/commands/Laws/Kinds.schema.ts"
 import fixture from "./fixtures/DocModel.fixture.json" with { type: "json" }
 
 type ApiEncoded = (typeof fixture.apis)[number]
@@ -28,6 +32,16 @@ const changeApi =
 
 const changeRole = changeApi(0)
 const changeHasRole = changeApi(1)
+
+const [role, hasRole] = fixture.apis
+const roleId = "root-declaration:value:@inventory/kernel/Role.Role"
+
+// The fixture's links of hasRole with the first one's resolution replaced.
+const withResolution = (resolution: unknown) =>
+  changeHasRole((api) => ({
+    ...api,
+    links: A.map(api.links, (link, at) => (at === 0 ? { ...link, resolution } : link))
+  }))
 
 const refusals: ReadonlyArray<readonly [string, unknown]> = [
   ["a version the schema does not know", { ...fixture, version: 2 }],
@@ -71,6 +85,53 @@ const refusals: ReadonlyArray<readonly [string, unknown]> = [
       ...api,
       links: A.map(api.links, (link) => ({ ...link, resolution: { ...link.resolution, reason: "private" } }))
     }))
+  ],
+  ["a dual's overloads on a schema", changeRole((api) => ({ ...api, overloads: hasRole?.overloads ?? [] }))],
+  ["a dual with no overloads", changeHasRole((api) => ({ ...api, overloads: [] }))],
+  [
+    "a dual whose overloads are all data-first",
+    changeHasRole((api) => ({
+      ...api,
+      overloads: A.map(api.overloads, (overload) => ({ ...overload, form: "data-first" }))
+    }))
+  ],
+  [
+    "a dual whose overloads are not numbered in order",
+    changeHasRole((api) => ({
+      ...api,
+      overloads: A.map(api.overloads, (overload) => ({ ...overload, index: 1 - overload.index }))
+    }))
+  ],
+  ["a schema's annotation on a dual", changeHasRole((api) => ({ ...api, annotations: role?.annotations ?? null }))],
+  ["another value's twins on a dual", changeHasRole((api) => ({ ...api, twins: role?.twins ?? [] }))],
+  [
+    "twins on a type",
+    changeRole((api) => ({ ...api, bucket: "type", id: "root-declaration:type:@inventory/kernel/Role.Role" }))
+  ],
+  ["an id that is not <scope>:<bucket>:<apiFqn>", changeRole((api) => ({ ...api, id: "x" }))],
+  ["the same record twice", { ...fixture, apis: [...fixture.apis, role] }],
+  ["a record whose module has no record", changeHasRole((api) => ({ ...api, moduleName: "@inventory/kernel/Rank" }))],
+  [
+    "a module id that is not module:<moduleName>",
+    { ...fixture, modules: A.map(fixture.modules, (module) => ({ ...module, id: "module:Role" })) }
+  ],
+  ["a collision flag no other record explains", changeRole((api) => ({ ...api, hasFqnCollision: true }))],
+  [
+    "a resolved link to a record the model does not hold",
+    withResolution(
+      DocLinkResolution.cases.Resolved.make({
+        apiId: "root-declaration:value:@inventory/kernel/Role.Rank",
+        apiFqn: "@inventory/kernel/Role.Rank"
+      })
+    )
+  ],
+  [
+    "a resolved link whose name is not its record's",
+    withResolution(DocLinkResolution.cases.Resolved.make({ apiId: roleId, apiFqn: "@inventory/kernel/Role.Rank" }))
+  ],
+  [
+    "an unresolved link whose candidate the model does not hold",
+    withResolution(DocLinkResolution.cases.Unresolved.make({ reason: "ambiguous", candidates: ["value:Rank"] }))
   ],
   [
     "an ontology pointer through an unknown helper",
@@ -119,6 +180,13 @@ describe("DocModel", () => {
       expect(read).toEqual(fixture)
     })
   )
+
+  it("types a file's kind from the registry's closed list", () => {
+    // @ts-expect-error: an ending the registry does not know is no kind, to the type-check as to decoding
+    const unknown: DocModuleKind = "helpers"
+    assertNone(S.decodeOption(DocModuleKind)(unknown))
+    expect(DocModuleKind.literals).toEqual([...Struct.keys(kinds), "module"])
+  })
 
   it.effect.each(refusals)(
     "refuses %s",

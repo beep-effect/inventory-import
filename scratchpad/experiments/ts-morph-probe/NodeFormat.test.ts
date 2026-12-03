@@ -4,25 +4,27 @@ import { Project, ts } from "ts-morph"
 
 const root = join(import.meta.dirname, "..", "..", "..")
 
-// Why TS1470 ("import.meta ... CommonJS output") appears on a few files: which module format TypeScript 6 gives a
-// flagged file and an unflagged one of the same project.
+// Why TS1470 ("import.meta ... CommonJS output") appears on a few files: TypeScript 6 under ts-morph gives a flagged
+// file and an unflagged one of the same project no module format at all, and a file with none is read as CommonJS.
 describe("node format", () => {
   it(
-    "reads the implied module format of a flagged and an unflagged file",
+    "gives a flagged and an unflagged file no module format, and flags only the one that uses import.meta",
     () => {
       const project = new Project({ tsConfigFilePath: join(root, "packages/tooling/tool/cli/tsconfig.json") })
       const program = project.getProgram().compilerObject
+      const flaggedFile = "packages/tooling/tool/cli/src/commands/Hook/Hook.task.ts"
+      const otherFile = "packages/tooling/tool/cli/src/commands/CreatePackage/CreatePackage.rules.ts"
       const format = (file: string) => {
         const source = program.getSourceFile(join(root, file))
-        return source === undefined ? "absent" : String(source.impliedNodeFormat === ts.ModuleKind.ESNext ? "esm" : source.impliedNodeFormat)
+        if (source === undefined) return "absent"
+        return source.impliedNodeFormat === undefined ? "none" : String(source.impliedNodeFormat)
       }
-      const flagged = format("packages/tooling/tool/cli/src/commands/Hook/Hook.task.ts")
-      const other = format("packages/tooling/tool/cli/src/commands/CreatePackage/CreatePackage.rules.ts")
-      const diagnostics = program
-        .getSemanticDiagnostics(program.getSourceFile(join(root, "packages/tooling/tool/cli/src/commands/Hook/Hook.task.ts")))
-        .map((d) => `${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, " ")}`)
-      console.log(JSON.stringify({ flagged, other, diagnostics }))
-      expect(flagged).not.toBe("absent")
+      const codes = (file: string) =>
+        program.getSemanticDiagnostics(program.getSourceFile(join(root, file))).map((diagnostic) => diagnostic.code)
+      expect(format(flaggedFile)).toBe("none")
+      expect(format(otherFile)).toBe("none")
+      expect(codes(flaggedFile)).toContain(1470)
+      expect(codes(otherFile)).not.toContain(1470)
     },
     10 * 60_000
   )

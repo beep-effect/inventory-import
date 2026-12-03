@@ -23,14 +23,17 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
-import * as Struct from "effect/Struct"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { kinds } from "../Laws/Kinds.schema.ts"
+import { KindEnding } from "../Laws/Kinds.schema.ts"
 
 const $I = $RepoCliId.create("commands/Docs/DocModel.schema")
 
@@ -164,7 +167,7 @@ export declare namespace DocForm {
  *
  * @category models
  */
-export const DocModuleKind = S.Literals([...Struct.keys(kinds), "module"]).pipe(
+export const DocModuleKind = LiteralKit([...KindEnding.literals, "module"]).pipe(
   $I.annoteSchema("DocModuleKind", {
     description: "The kind of a file: an ending the registry of kinds knows, or module for a library file"
   })
@@ -183,7 +186,7 @@ export type DocModuleKind = typeof DocModuleKind.Type
  * @category models
  */
 export declare namespace DocModuleKind {
-  export type Encoded = string
+  export type Encoded = KindEnding.Encoded | "module"
 }
 
 /**
@@ -573,8 +576,8 @@ export declare namespace DocLinkResolution {
 }
 
 /**
- * One `{@link X}` of a block: its text as written, its target and display text, where it is, the declaration the
- * type-checker resolved its name to, and the record it resolved to in the model.
+ * One inline link of a block, `@link` in braces: its text as written, its target and display text, where it is, the
+ * declaration the type-checker resolved its name to, and the record it resolved to in the model.
  *
  * @category models
  */
@@ -904,81 +907,196 @@ export declare namespace DocAnnotations {
   }
 }
 
+// The fields of a record of the model, before the rules that join them.
+const docApiFields = {
+  id: S.NonEmptyString.pipe(S.annotateKey({ description: "The record's id: <scope>:<bucket>:<apiFqn>" })),
+  scope: DocScope.pipe(S.annotateKey({ description: "Where the record sits; Effect's model calls it kind" })),
+  moduleName: S.NonEmptyString.pipe(S.annotateKey({ description: "The module's import path" })),
+  apiName: S.NonEmptyString.pipe(S.annotateKey({ description: "The name it is exported under" })),
+  localName: S.NonEmptyString.pipe(S.annotateKey({ description: "The name it is declared under" })),
+  signature: S.NonEmptyString.pipe(
+    S.annotateKey({ description: "Its type as the type-checker prints it, when it has one" }),
+    S.OptionFromNullOr
+  ),
+  parentApiName: S.NonEmptyString.pipe(
+    S.annotateKey({ description: "The namespace or declaration it is inside, when it is not at the root" }),
+    S.OptionFromNullOr
+  ),
+  apiFqn: S.NonEmptyString.pipe(S.annotateKey({ description: "Its fully qualified name: module, then names" })),
+  hasFqnCollision: S.Boolean.pipe(
+    S.annotateKey({ description: "Whether another record has the same fully qualified name" })
+  ),
+  bucket: DocBucket.pipe(
+    S.annotateKey({ description: "Whether it is a value or a type; absent for a namespace or a member" }),
+    S.OptionFromNullOr
+  ),
+  importable: S.Boolean.pipe(S.annotateKey({ description: "Whether a caller can import it by name" })),
+  namespacePath: S.Array(S.NonEmptyString.annotateKey({ description: "A namespace's name" })).pipe(
+    S.annotateKey({ description: "The namespaces it is inside, outermost first" })
+  ),
+  memberPath: S.Array(S.NonEmptyString.annotateKey({ description: "A member's name" })).pipe(
+    S.annotateKey({ description: "The members that lead to it from its declaration" })
+  ),
+  source: DocSource.pipe(S.annotateKey({ description: "Where it is declared" })),
+  description: DocSections.pipe(S.annotateKey({ description: "Its block's sections" })),
+  examples: S.Array(DocExample).pipe(S.annotateKey({ description: "Its block's titled examples, in order" })),
+  tags: DocTags.pipe(S.annotateKey({ description: "Its block's tags as written" })),
+  see: S.Array(DocSeeTag).pipe(S.annotateKey({ description: "Its @see tags, each link resolved" })),
+  links: S.Array(DocLink).pipe(
+    S.annotateKey({ description: "The {@link} of its sections and examples' prose, each resolved" })
+  ),
+  importGuidance: DocImportGuidance.pipe(
+    S.annotateKey({ description: "How to import it, for a value at the root" }),
+    S.OptionFromNullOr
+  ),
+  kind: DocModuleKind.pipe(
+    S.annotateKey({ description: "The kind of its file, absent when the registry knows none" }),
+    S.OptionFromNullOr
+  ),
+  form: DocForm.pipe(
+    S.annotateKey({ description: "The syntax of its declaration, absent for a member" }),
+    S.OptionFromNullOr
+  ),
+  category: DocCategoryFacet.pipe(
+    S.annotateKey({ description: "Its role, generated or written; absent when neither gives one" }),
+    S.OptionFromNullOr
+  ),
+  overloads: S.Array(DocOverload).pipe(
+    S.annotateKey({ description: "Each call signature of a dual with its own block; empty for any other form" })
+  ),
+  twins: S.Array(DocTwin).pipe(
+    S.annotateKey({ description: "The type, interface or namespace of the same name folded into this record" })
+  ),
+  annotations: DocAnnotations.pipe(
+    S.annotateKey({ description: "The annotation of a schema or a block; absent for any other form" }),
+    S.OptionFromNullOr
+  )
+}
+
+type DocApiFields = S.Struct.Type<typeof docApiFields>
+
+// Effect's id of a record: its scope, its bucket (`none` when it has none) and its fully qualified name.
+const apiIdOf = (api: Pick<DocApiFields, "scope" | "bucket" | "apiFqn">): string =>
+  `${api.scope}:${O.getOrElse(api.bucket, () => "none")}:${api.apiFqn}`
+
+// The forms whose declaration is never a schema, so never carries a schema's annotation.
+const Unannotated = DocForm.pick(["function", "dual", "type", "interface", "namespace"])
+
+const isDual = (api: DocApiFields): boolean => O.exists(api.form, DocForm.is.dual)
+
+const idRule = S.makeFilter(
+  (api: DocApiFields) => api.id === apiIdOf(api) || `the id ${api.id} is not ${apiIdOf(api)}`,
+  { expected: "an id written <scope>:<bucket>:<apiFqn>" }
+)
+
+const overloadsRule = S.makeFilter(
+  (api: DocApiFields) => {
+    if (!isDual(api)) return A.isReadonlyArrayEmpty(api.overloads) || `${api.apiFqn} is not a dual and has overloads`
+    if (!A.every(api.overloads, (overload, index) => overload.index === index)) {
+      return `the overloads of ${api.apiFqn} are not numbered from 0 in order`
+    }
+    return (
+      (A.some(api.overloads, (overload) => DocOverloadForm.is["data-first"](overload.form)) &&
+        A.some(api.overloads, (overload) => DocOverloadForm.is["data-last"](overload.form))) ||
+      `the dual ${api.apiFqn} needs a data-first and a data-last overload`
+    )
+  },
+  { expected: "a record for each overload of a dual, and none on any other form" }
+)
+
+// Whether a twin's declaration has the given name: the last name of its path.
+const namedAs =
+  (name: string) =>
+  (twin: DocTwin): boolean =>
+    O.exists(A.last(twin.source.path), (last) => last === name)
+
+const twinsRule = S.makeFilter(
+  (api: DocApiFields) => {
+    if (A.isReadonlyArrayEmpty(api.twins)) return true
+    if (!O.exists(api.bucket, DocBucket.is.value)) return `${api.apiFqn} is not a value and holds twins`
+    return (
+      A.every(api.twins, namedAs(api.localName)) || `a twin of ${api.apiFqn} does not have the name ${api.localName}`
+    )
+  },
+  { expected: "twins only on the record of the value they share a name with" }
+)
+
+const annotationsRule = S.makeFilter(
+  (api: DocApiFields) =>
+    O.isNone(api.annotations) ||
+    !O.exists(api.form, S.is(Unannotated)) ||
+    `${api.apiFqn} is a ${O.getOrElse(api.form, () => "member")} and carries a schema's annotation`,
+  { expected: "a schema's annotation only on a declaration that can be a schema" }
+)
+
+const apiRules = [idRule, overloadsRule, twinsRule, annotationsRule] as const
+
+// A drawn record made to keep the rules, for a test's draw: random fields rarely do.
+const keepApiRules = (api: DocApiFields): DocApiFields => {
+  const dual = isDual(api) && api.overloads.length >= 2
+  const form: O.Option<DocForm> = isDual(api) && !dual ? O.some("function") : api.form
+  return {
+    ...api,
+    id: apiIdOf(api),
+    form,
+    overloads: dual
+      ? A.map(api.overloads, (overload, index) => ({
+          ...overload,
+          index,
+          form: index % 2 === 0 ? "data-last" : "data-first"
+        }))
+      : [],
+    twins: O.exists(api.bucket, DocBucket.is.value)
+      ? A.map(api.twins, (twin) => ({
+          ...twin,
+          source: { ...twin.source, path: [...A.dropRight(twin.source.path, 1), api.localName] }
+        }))
+      : [],
+    annotations: O.exists(form, S.is(Unannotated)) ? O.none() : api.annotations
+  }
+}
+
+// A record drawn for a test, before it is made to keep the rules.
+class DrawnApi extends S.Opaque<DrawnApi, { readonly brand: unique symbol }>()(
+  S.Struct(docApiFields).pipe(
+    $I.annoteSchema("DrawnApi", { description: "A record drawn for a test, before it keeps the rules of the model" })
+  )
+) {}
+
+const keepsApiRules = S.is(S.toType(S.Struct(docApiFields).check(...apiRules)))
+
+const DocApiKept = S.declare((input: unknown): input is DocApiFields => keepsApiRules(input), {
+  expected: "a record that keeps the rules of the model",
+  toCodecArbitrary: () =>
+    S.link<DocApiFields>()(S.toType(DrawnApi), {
+      decode: SchemaGetter.transform(keepApiRules),
+      encode: SchemaGetter.forbiddenEncoding
+    }),
+  toEquivalence: () => S.toEquivalence(S.toType(S.Struct(docApiFields)))
+})
+
 /**
  * One record of the model for an export, a namespace, a declaration in a namespace or a member: Effect's `JSDocApi`
  * with the file's kind, the declaration's form, its role, its overloads, its twins and its annotation.
  *
+ * **Details**
+ *
+ * Its id is Effect's, `<scope>:<bucket>:<apiFqn>` with `none` for no bucket. A dual has a record for each overload,
+ * numbered from 0, among them a data-first and a data-last one, and any other form has none. Only a value's record
+ * holds twins, each declared under the value's name. A function, dual, type, interface or namespace carries no
+ * schema annotation. A record that breaks one of these is refused.
+ *
  * @category models
  */
 export class DocApi extends S.Opaque<DocApi, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: S.NonEmptyString.pipe(S.annotateKey({ description: "The record's id: <scope>:<bucket>:<apiFqn>" })),
-    scope: DocScope.pipe(S.annotateKey({ description: "Where the record sits; Effect's model calls it kind" })),
-    moduleName: S.NonEmptyString.pipe(S.annotateKey({ description: "The module's import path" })),
-    apiName: S.NonEmptyString.pipe(S.annotateKey({ description: "The name it is exported under" })),
-    localName: S.NonEmptyString.pipe(S.annotateKey({ description: "The name it is declared under" })),
-    signature: S.NonEmptyString.pipe(
-      S.annotateKey({ description: "Its type as the type-checker prints it, when it has one" }),
-      S.OptionFromNullOr
-    ),
-    parentApiName: S.NonEmptyString.pipe(
-      S.annotateKey({ description: "The namespace or declaration it is inside, when it is not at the root" }),
-      S.OptionFromNullOr
-    ),
-    apiFqn: S.NonEmptyString.pipe(S.annotateKey({ description: "Its fully qualified name: module, then names" })),
-    hasFqnCollision: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether another record has the same fully qualified name" })
-    ),
-    bucket: DocBucket.pipe(
-      S.annotateKey({ description: "Whether it is a value or a type; absent for a namespace or a member" }),
-      S.OptionFromNullOr
-    ),
-    importable: S.Boolean.pipe(S.annotateKey({ description: "Whether a caller can import it by name" })),
-    namespacePath: S.Array(S.NonEmptyString.annotateKey({ description: "A namespace's name" })).pipe(
-      S.annotateKey({ description: "The namespaces it is inside, outermost first" })
-    ),
-    memberPath: S.Array(S.NonEmptyString.annotateKey({ description: "A member's name" })).pipe(
-      S.annotateKey({ description: "The members that lead to it from its declaration" })
-    ),
-    source: DocSource.pipe(S.annotateKey({ description: "Where it is declared" })),
-    description: DocSections.pipe(S.annotateKey({ description: "Its block's sections" })),
-    examples: S.Array(DocExample).pipe(S.annotateKey({ description: "Its block's titled examples, in order" })),
-    tags: DocTags.pipe(S.annotateKey({ description: "Its block's tags as written" })),
-    see: S.Array(DocSeeTag).pipe(S.annotateKey({ description: "Its @see tags, each link resolved" })),
-    links: S.Array(DocLink).pipe(
-      S.annotateKey({ description: "The {@link} of its sections and examples' prose, each resolved" })
-    ),
-    importGuidance: DocImportGuidance.pipe(
-      S.annotateKey({ description: "How to import it, for a value at the root" }),
-      S.OptionFromNullOr
-    ),
-    kind: DocModuleKind.pipe(
-      S.annotateKey({ description: "The kind of its file, absent when the registry knows none" }),
-      S.OptionFromNullOr
-    ),
-    form: DocForm.pipe(
-      S.annotateKey({ description: "The syntax of its declaration, absent for a member" }),
-      S.OptionFromNullOr
-    ),
-    category: DocCategoryFacet.pipe(
-      S.annotateKey({ description: "Its role, generated or written; absent when neither gives one" }),
-      S.OptionFromNullOr
-    ),
-    overloads: S.Array(DocOverload).pipe(
-      S.annotateKey({ description: "Each call signature of a dual with its own block; empty for any other form" })
-    ),
-    twins: S.Array(DocTwin).pipe(
-      S.annotateKey({ description: "The type, interface or namespace of the same name folded into this record" })
-    ),
-    annotations: DocAnnotations.pipe(
-      S.annotateKey({ description: "The annotation of a schema or a block; absent for any other form" }),
-      S.OptionFromNullOr
+  S.Struct(docApiFields)
+    .check(...apiRules)
+    .pipe(
+      S.decodeTo(DocApiKept),
+      $I.annoteSchema("DocApi", {
+        description: "One record of the documentation model for an export, namespace, namespaced declaration or member"
+      })
     )
-  }).pipe(
-    $I.annoteSchema("DocApi", {
-      description: "One record of the documentation model for an export, namespace, namespaced declaration or member"
-    })
-  )
 ) {}
 
 /**
@@ -1098,29 +1216,195 @@ export declare namespace DocModule {
   }
 }
 
+// The fields of the model, before the rules that join its records.
+const docModelFields = {
+  version: S.Literal(1).pipe(S.annotateKey({ description: "The model's version, raised when its shape changes" })),
+  generatedBy: S.Literal("@beep/repo-cli").pipe(S.annotateKey({ description: "The tool that wrote the model" })),
+  generatedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the model was written" })),
+  inputHash: S.String.pipe(
+    S.annotateKey({ description: "The sha256 of every file read, in hexadecimal, when it was taken" }),
+    S.check(S.isPattern(/^[0-9a-f]{64}$/, { expected: "a sha256 in 64 hexadecimal digits" })),
+    S.OptionFromNullOr
+  ),
+  modules: S.Array(DocModule).pipe(S.annotateKey({ description: "One record for each module" })),
+  apis: S.Array(DocApi).pipe(S.annotateKey({ description: "One record for each export, namespace and member" }))
+}
+
+type DocModelFields = S.Struct.Type<typeof docModelFields>
+
+// Every link of a record: those of its prose and those of its @see tags.
+const linksOf = (record: DocModule | DocApi): ReadonlyArray<DocLink> => [
+  ...record.links,
+  ...A.flatMap(record.see, (see) => see.links)
+]
+
+const allLinks = (model: DocModelFields): ReadonlyArray<DocLink> => [
+  ...A.flatMap(model.modules, linksOf),
+  ...A.flatMap(model.apis, linksOf)
+]
+
+// The first value that is held twice.
+const repeated = (values: ReadonlyArray<string>): O.Option<string> =>
+  A.findFirst(values, (value, index) => A.some(A.take(values, index), (earlier) => earlier === value))
+
+// The fully qualified name of each record, by its id.
+const fqnById = (apis: ReadonlyArray<DocApi>): HashMap.HashMap<string, string> =>
+  HashMap.fromIterable(A.map(apis, (api) => [api.id, api.apiFqn] as const))
+
+const moduleIdRule = S.makeFilter(
+  (model: DocModelFields) =>
+    O.match(
+      A.findFirst(model.modules, (module) => module.id !== `module:${module.moduleName}`),
+      {
+        onNone: () => true,
+        onSome: (module) => `the module id ${module.id} is not module:${module.moduleName}`
+      }
+    ),
+  { expected: "a module id written module:<moduleName>" }
+)
+
+const uniqueRule = S.makeFilter(
+  (model: DocModelFields) =>
+    O.match(repeated(A.map(model.modules, (module) => module.moduleName)), {
+      onSome: (name) => `the module ${name} has two records`,
+      onNone: () =>
+        O.match(repeated(A.map(model.apis, (api) => api.id)), {
+          onSome: (id) => `the id ${id} is held by two records`,
+          onNone: () => true
+        })
+    }),
+  { expected: "one record for each module and for each id" }
+)
+
+const moduleOfApiRule = S.makeFilter(
+  (model: DocModelFields) => {
+    const names = HashSet.fromIterable(A.map(model.modules, (module) => module.moduleName))
+    return O.match(
+      A.findFirst(model.apis, (api) => !HashSet.has(names, api.moduleName)),
+      { onNone: () => true, onSome: (api) => `${api.id} is in ${api.moduleName}, which has no module record` }
+    )
+  },
+  { expected: "a module record for the module of every record" }
+)
+
+const collisionRule = S.makeFilter(
+  (model: DocModelFields) =>
+    O.match(
+      A.findFirst(
+        model.apis,
+        (api) => api.hasFqnCollision !== A.some(model.apis, (other) => other !== api && other.apiFqn === api.apiFqn)
+      ),
+      { onNone: () => true, onSome: (api) => `the collision flag of ${api.id} does not match the other records` }
+    ),
+  { expected: "hasFqnCollision true exactly when another record has the same fully qualified name" }
+)
+
+const linkRule = S.makeFilter(
+  (model: DocModelFields) => {
+    const fqns = fqnById(model.apis)
+    const broken = A.findFirst(allLinks(model), (link) =>
+      DocLinkResolution.match(link.resolution, {
+        Resolved: (resolved) => !O.exists(HashMap.get(fqns, resolved.apiId), (fqn) => fqn === resolved.apiFqn),
+        Unresolved: (unresolved) => !A.every(unresolved.candidates, (candidate) => HashMap.has(fqns, candidate))
+      })
+    )
+    return O.match(broken, {
+      onNone: () => true,
+      onSome: (link) => `the link ${link.raw} names a record the model does not hold`
+    })
+  },
+  { expected: "every resolved link and every candidate naming a record of the model" }
+)
+
+const modelRules = [moduleIdRule, uniqueRule, moduleOfApiRule, collisionRule, linkRule] as const
+
+// A drawn model made to keep the rules, for a test's draw: each module's id written from its name, one record each,
+// every record moved into a drawn module, the collision flags counted, and every link pointed at a record it holds.
+const keepModelRules = (model: DocModelFields): DocModelFields => {
+  const modules = A.dedupeWith(
+    A.map(model.modules, (module): DocModule => ({ ...module, id: `module:${module.moduleName}` })),
+    (self: DocModule, that: DocModule) => self.moduleName === that.moduleName
+  )
+  const placed = A.flatMap(model.apis, (api, index): ReadonlyArray<DocApi> =>
+    O.match(A.get(modules, index % Math.max(modules.length, 1)), {
+      onNone: () => [],
+      onSome: (module) => [{ ...api, moduleName: module.moduleName }]
+    })
+  )
+  const unique = A.dedupeWith(placed, (self: DocApi, that: DocApi) => self.id === that.id)
+  const apis = A.map(unique, (api): DocApi => ({
+    ...api,
+    hasFqnCollision: A.some(unique, (other) => other !== api && other.apiFqn === api.apiFqn)
+  }))
+  const fqns = fqnById(apis)
+  const first = A.head(apis)
+  const keepLink = (link: DocLink): DocLink => ({
+    ...link,
+    resolution: DocLinkResolution.match(link.resolution, {
+      Resolved: (resolved): DocLinkResolution =>
+        O.match(HashMap.get(fqns, resolved.apiId), {
+          onSome: (apiFqn) => ({ ...resolved, apiFqn }),
+          onNone: () =>
+            O.match(first, {
+              onSome: (api) => ({ ...resolved, apiId: api.id, apiFqn: api.apiFqn }),
+              onNone: () => DocLinkResolution.cases.Unresolved.make({ reason: "not-found", candidates: [] })
+            })
+        }),
+      Unresolved: (unresolved): DocLinkResolution => ({
+        ...unresolved,
+        candidates: A.filter(unresolved.candidates, (candidate) => HashMap.has(fqns, candidate))
+      })
+    })
+  })
+  const keepLinks = <R extends DocModule | DocApi>(record: R): R => ({
+    ...record,
+    links: A.map(record.links, keepLink),
+    see: A.map(record.see, (see) => ({ ...see, links: A.map(see.links, keepLink) }))
+  })
+  return { ...model, modules: A.map(modules, keepLinks), apis: A.map(apis, keepLinks) }
+}
+
+// A model drawn for a test, before it is made to keep the rules.
+class DrawnModel extends S.Opaque<DrawnModel, { readonly brand: unique symbol }>()(
+  S.Struct(docModelFields).pipe(
+    $I.annoteSchema("DrawnModel", { description: "A model drawn for a test, before its records keep its rules" })
+  )
+) {}
+
+const keepsModelRules = S.is(S.toType(S.Struct(docModelFields).check(...modelRules)))
+
+const DocModelKept = S.declare((input: unknown): input is DocModelFields => keepsModelRules(input), {
+  expected: "a model whose records keep its rules",
+  toCodecArbitrary: () =>
+    S.link<DocModelFields>()(S.toType(DrawnModel), {
+      decode: SchemaGetter.transform(keepModelRules),
+      encode: SchemaGetter.forbiddenEncoding
+    }),
+  toEquivalence: () => S.toEquivalence(S.toType(S.Struct(docModelFields)))
+})
+
 /**
  * The model `bun run beep docs model` writes: its version, what wrote it and when, the hash of what it read, and a
  * record for each module and each export.
  *
+ * **Details**
+ *
+ * Its records hold together: a module's id is `module:<moduleName>`, a module and an id have one record each, every
+ * record's module has a record, `hasFqnCollision` is true exactly when another record has the same fully qualified
+ * name, and every resolved link and every candidate of an unresolved one names a record of the model. A model that
+ * breaks one of these is refused.
+ *
  * @category models
  */
 export class DocModel extends S.Opaque<DocModel, { readonly brand: unique symbol }>()(
-  S.Struct({
-    version: S.Literal(1).pipe(S.annotateKey({ description: "The model's version, raised when its shape changes" })),
-    generatedBy: S.Literal("@beep/repo-cli").pipe(S.annotateKey({ description: "The tool that wrote the model" })),
-    generatedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the model was written" })),
-    inputHash: S.String.pipe(
-      S.annotateKey({ description: "The sha256 of every file read, in hexadecimal, when it was taken" }),
-      S.check(S.isPattern(/^[0-9a-f]{64}$/, { expected: "a sha256 in 64 hexadecimal digits" })),
-      S.OptionFromNullOr
-    ),
-    modules: S.Array(DocModule).pipe(S.annotateKey({ description: "One record for each module" })),
-    apis: S.Array(DocApi).pipe(S.annotateKey({ description: "One record for each export, namespace and member" }))
-  }).pipe(
-    $I.annoteSchema("DocModel", {
-      description: "The documentation model: a record for each module and each export, with what wrote it and when"
-    })
-  )
+  S.Struct(docModelFields)
+    .check(...modelRules)
+    .pipe(
+      S.decodeTo(DocModelKept),
+      $I.annoteSchema("DocModel", {
+        description: "The documentation model: a record for each module and each export, with what wrote it and when"
+      })
+    )
 ) {}
 
 /**

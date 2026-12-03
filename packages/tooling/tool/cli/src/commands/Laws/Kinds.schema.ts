@@ -416,11 +416,159 @@ const itsCommands = ["command", "event", "rejection"]
 const itsRejections = ["rejection"]
 
 /**
- * The kinds, by ending.
+ * The endings the registry knows, one for each record of `kinds`: the type-check refuses an ending listed here with no
+ * record, and a record whose ending is not listed.
  *
- * @category constants
+ * @category schemas
  */
-export const kinds: Readonly<Record<string, Kind>> = {
+export const KindEnding = LiteralKit([
+  "id",
+  "value",
+  "schema",
+  "read",
+  "payload",
+  "contract",
+  "rejection",
+  "command",
+  "event",
+  "state",
+  "transition",
+  "union",
+  "sealed",
+  "rules",
+  "aggregate",
+  "decision",
+  "reference",
+  "context",
+  "model",
+  "middleware",
+  "api",
+  "view",
+  "query",
+  "stream",
+  "projection",
+  "policy",
+  "saga",
+  "rewrite",
+  "compaction",
+  "external",
+  "port",
+  "ports",
+  "handler",
+  "handlers",
+  "memory",
+  "adapter",
+  "http",
+  "test-layer",
+  "host",
+  "cron",
+  "singleton",
+  "cli",
+  "toolkit",
+  "mcp",
+  "route",
+  "config",
+  "screen",
+  "atoms",
+  "runtime",
+  "form",
+  "service",
+  "errors",
+  "layer",
+  "main",
+  "stack",
+  "data",
+  "vocab",
+  "metrics",
+  "component",
+  "hook",
+  "browser",
+  "check",
+  "task"
+]).pipe(
+  $I.annoteSchema("KindEnding", {
+    description: "An ending the registry of kinds knows, one for each of its records"
+  })
+)
+
+/**
+ * The decoded value of `KindEnding`.
+ *
+ * @category models
+ */
+export type KindEnding = typeof KindEnding.Type
+
+/** The encoded value of `KindEnding`, written out. */
+export declare namespace KindEnding {
+  export type Encoded =
+    | "id"
+    | "value"
+    | "schema"
+    | "read"
+    | "payload"
+    | "contract"
+    | "rejection"
+    | "command"
+    | "event"
+    | "state"
+    | "transition"
+    | "union"
+    | "sealed"
+    | "rules"
+    | "aggregate"
+    | "decision"
+    | "reference"
+    | "context"
+    | "model"
+    | "middleware"
+    | "api"
+    | "view"
+    | "query"
+    | "stream"
+    | "projection"
+    | "policy"
+    | "saga"
+    | "rewrite"
+    | "compaction"
+    | "external"
+    | "port"
+    | "ports"
+    | "handler"
+    | "handlers"
+    | "memory"
+    | "adapter"
+    | "http"
+    | "test-layer"
+    | "host"
+    | "cron"
+    | "singleton"
+    | "cli"
+    | "toolkit"
+    | "mcp"
+    | "route"
+    | "config"
+    | "screen"
+    | "atoms"
+    | "runtime"
+    | "form"
+    | "service"
+    | "errors"
+    | "layer"
+    | "main"
+    | "stack"
+    | "data"
+    | "vocab"
+    | "metrics"
+    | "component"
+    | "hook"
+    | "browser"
+    | "check"
+    | "task"
+}
+
+// The records keyed by the closed list of endings, so a record and its ending cannot drift; `kinds` reads it by any
+// string, as an ending read from a file name is.
+const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
   // Words: what both sides of the wire name.
   // One id to a file named for it in a domain and a contract, in `values/` (decisions 23c and 25a); the kernel's file of
   // ids is not asked.
@@ -779,6 +927,13 @@ export const kinds: Readonly<Record<string, Kind>> = {
     importedBy: everyone
   })
 }
+
+/**
+ * The kinds, by ending.
+ *
+ * @category constants
+ */
+export const kinds: Readonly<Record<string, Kind>> = kindRecords
 
 /**
  * The one export key of a kind a package opens, and its target, with the kind's extension: `"./*.event":
