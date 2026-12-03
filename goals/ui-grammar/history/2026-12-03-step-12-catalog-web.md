@@ -904,3 +904,30 @@ Nothing here changes code that runs: comments, one test's header, two documents 
 line moved. The build's chunk list was not rebuilt for this fix-up, since no source a chunk holds changed except
 comments.
 
+
+### The screen check of pull request A
+
+Done by the orchestrating session after the review, with `main` merged in (pull request G, #810, is on it). Seen in
+the headless browser at 1440 px on a dev server of this branch (port 5177, plain Vite, a fresh local database).
+
+- The workspace's slot: Import, Items, Activity, People, Items, Import from the sidebar. Each drew its own page
+  ("Items · 0 items", "Activity · Decisions 0", "People · 3 people", the upload screen). The first view of each
+  asked for its own screen file (`ItemsPage.screen`, `ActivityPage.screen`, `PeoplePage.screen`); the second view of
+  Items asked for none.
+- The import's steps: "Use items_clean.csv" reached Review ("25 rows read", Ready 25, "Import 25 items") and asked
+  for `ReviewStep.screen`. "Import 25 items" reached Result ("Imported items_clean.csv", Imported 25, All 25) and
+  asked for `ResultStep.screen`.
+- State under another page: on Items, with 25 items, "Oak" typed in the search read "1 of 25 items, best matches
+  first". Activity then showed its own table ("Imports 1", "Imported items · Dana Whitfield"). Back on Items the
+  search was empty and it read "25 items".
+- `/gallery/review` drew the review gallery ("Accept 17 safe fixes", "Leave out 29") and `/gallery/grid` the grid
+  gallery, one after the other.
+- The newer-version words: with the request for `ItemsPage.screen` refused, Items read "A newer version is out |
+  Reload to carry on." with a Reload button, and the page stayed there for the four seconds watched.
+- "Use items_messy.csv" reached Review: Needs a decision 24, Cannot import 21, Ready 155, All 200.
+- No page error. The console's errors were the failed WebSocket of the live read (plain Vite has no Worker for it)
+  and the one screen file refused on purpose.
+
+Not seen on screen: the Match step (both sample files go straight to Review), the Items sort and filter menus as
+chunks of their own, the Reload button pressed, phone width, a build. Whether Items kept a typed search across pages
+on `main` was not compared; the search is an atom's, and the page was a different component before this change too.
