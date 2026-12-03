@@ -415,7 +415,9 @@ describe("gate 5's negatives, one rule each", () => {
   it.effect(
     "P5: a term that does not decode, written by hand, names no property",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const mark = { term: 5 }
+      // Typed as a plain record, as code the type-checker does not read would write it: `term` is declared to Effect's
+      // annotations as text (`@beep/vocabulary`'s `Pointer.ts`), so a number is refused there.
+      const mark: Readonly<Record<string, unknown>> = { term: 5 }
       const planted = memberWith({ name: DisplayName.pipe(S.annotateKey(mark)) })
       const found = yield* gate({
         enrolled: { ...enrolled, [member]: planted },

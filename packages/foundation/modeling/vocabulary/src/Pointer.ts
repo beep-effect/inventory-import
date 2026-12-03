@@ -171,6 +171,24 @@ export const noTermFor = <Slice extends string>(): NoTermMaker<Slice> => {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// The three keys, declared to Effect's annotations
+// ---------------------------------------------------------------------------------------------------------------
+
+// The keys the makers above put on a schema, declared to Effect's annotations with the types the makers return:
+// `term` (`pointerFor`), `path` (`pathFor`) and `noTerm` (`noTermFor`). A record that names its keys (the identity
+// composer's `annotate` and `named`) is checked against the keys Effect knows, so a mark spread into it must be one.
+// The declaration is global: `path` stays exactly a lift path, since a looser type reaches every schema's annotations.
+declare module "effect/Schema" {
+  namespace Annotations {
+    interface Annotations {
+      readonly term?: string
+      readonly path?: LiftPath<string, string, string>
+      readonly noTerm?: NoTermRead.Encoded
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // What a mark holds once read: the names are plain CURIE text
 // ---------------------------------------------------------------------------------------------------------------
 
