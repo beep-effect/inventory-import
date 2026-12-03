@@ -148,19 +148,23 @@ const fromFlat = Effect.fnUntraced(function* (
   expect(A.map(before, (row) => row.name)).toEqual(A.map(A.take(folders, count), flatName))
   expect(A.map(before, (row) => row.hash)).toEqual(A.take(hashes, count))
 
-  yield* appliedFrom({ executor, dir: yield* path.fromFileUrl(migrations).pipe(Effect.orDie) })
+  const dir = yield* path.fromFileUrl(migrations).pipe(Effect.orDie)
+  yield* appliedFrom({ executor, dir })
   const after = yield* ledger(executor)
   // Every row the flat folder applied is the same row under its folder's name: same id, hash and time.
   expect(A.take(after, count)).toEqual(
     A.map(before, (row, index) => LedgerRow.make({ ...row, name: A.getUnsafe(folders, index) }))
   )
-  // The rest applied once each, after them, and the ledger holds one row a migration.
-  expect(A.map(after, (row) => row.name)).toEqual(folders)
-  expect(A.map(after, (row) => row.hash)).toEqual(hashes)
+  // The rest of the fourteen applied once each, after them.
+  expect(A.map(A.take(after, 14), (row) => row.name)).toEqual(folders)
+  expect(A.map(A.take(after, 14), (row) => row.hash)).toEqual(hashes)
+  // Any migration written after the fourteen applied once each, in name order: one row a migration.
+  const records = yield* readMigrationRecords(dir).pipe(Effect.orDie)
+  expect(A.map(A.drop(after, 14), (row) => row.name)).toEqual(A.map(A.drop(records, 14), (record) => record.name))
   const kept = yield* executor.query("SELECT identifier FROM verification WHERE id = 'kept'").pipe(Effect.orDie)
   expect(kept).toEqual([{ identifier: "made before" }])
 
-  yield* appliedFrom({ executor, dir: yield* path.fromFileUrl(migrations).pipe(Effect.orDie) })
+  yield* appliedFrom({ executor, dir })
   const again = yield* ledger(executor)
   expect(again).toEqual(after)
 })
@@ -173,7 +177,8 @@ layer(NodeServices.layer, { timeout: "120 seconds" })(
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, FileSystem.FileSystem | Path.Path> {
         const path = yield* Path.Path
         const dir = yield* path.fromFileUrl(migrations).pipe(Effect.orDie)
-        const records = yield* readMigrationRecords(dir).pipe(Effect.orDie)
+        // The fourteen come first; a migration written later sorts after them and is not this test's.
+        const records = yield* readMigrationRecords(dir).pipe(Effect.map(A.take(14)), Effect.orDie)
         expect(A.map(records, (record) => record.name)).toEqual(folders)
         expect(A.map(records, (record) => record.hash)).toEqual(hashes)
       })

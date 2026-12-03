@@ -70,6 +70,12 @@ from: goals/drizzle
 - **`bun run dev`'s own database** (Alchemy local) was not started against the folders by hand. The stack slow test
   (`test/stack/Stack.slow.test.ts`), which deploys the app's stack on Alchemy's local providers from the folders and
   imports through it, passed (7 of 7, 179 s).
+- **Going back is not covered.** A review reproduced it with the installed wrangler 4.170.0: once `db migrate` has
+  renamed a local plain-Vite ledger, a checkout from before the re-housing (main before this merges, or a branch
+  not rebased onto it) matches wrangler's ledger by name only, sees `0001_init.sql` as not applied, fails on
+  `table "user" already exists`, and its `db migrate` prints the hint to run `bun run db:reset`, which would delete
+  the local data. The remedy is to return to a commit after the re-housing. Written into TB-13; making the rename
+  two-way (a folder row added beside each flat one) would change the answered decision and is Benjamin's.
 - **A database whose ledger already has a folder's name beside its flat one** (no command makes one) would fail the
   rename on `name`'s unique key; not built, not tested.
 - `packages/catalog/host/src/HeldItems.adapter.ts` names `0011_item_rows.sql` in a comment; left, as a host file

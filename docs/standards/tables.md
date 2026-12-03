@@ -11,8 +11,9 @@ My rules, 2026-12-03. The work is [goals/drizzle](../../goals/drizzle/PLAN.md); 
 `~/YeeBois/references/drizzle-orm`, tag `v1.0.0-rc.6`; what the research found and left unchecked is in
 [the scout](../../goals/drizzle/history/2026-12-03-scout.md).
 
-**Most of this is not built yet.** Today the pins exist (TB-1, held in part) and nothing else: no package depends on Drizzle, no
-`*.table.ts` exists, the migrations are still the fourteen flat files, and Better Auth still runs on its Kysely
+**Most of this is not built yet.** Today the pins exist (TB-1, held in part), the fourteen migrations are re-housed
+into drizzle-kit's folders and `db migrate` renames a local ledger's rows to them (TB-13, step 2), and nothing else:
+no package depends on Drizzle, no `*.table.ts` exists, and Better Auth still runs on its Kysely
 dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
 
@@ -168,6 +169,12 @@ fourteenth folder
 `db migrate` renames the fourteen rows of a local `d1_migrations` ledger to the new paths, once, before it applies
 anything, so local data is kept
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-renames-the-local-ledgers-rows.md)).
+
+The rename goes one way. Once `db migrate` has renamed a local plain-Vite database's ledger, a checkout from before
+the re-housing (main before it merges, or a branch not yet rebased onto it) sees `0001_init.sql` as not applied,
+runs it again, fails on `table "user" already exists` and prints the hint to run `bun run db:reset`. That hint is
+wrong for this case and would delete the local imports and records: go back to a commit after the re-housing
+instead. Alchemy's ledger (deployed stages and `bun run dev`) matches by hash in both directions and is not affected.
 
 Check: built in step 2. `apps/inventory/test/stack/MigrationsRehoused.slow.test.ts` reads each folder's hash with
 the installed `@alchemy.run/sql` and finds the flat file's, then migrates a database from the flat folder as
