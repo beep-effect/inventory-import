@@ -1,6 +1,6 @@
 /**
  * The defect of a broken invariant: something the code relies on did not hold. The one thing a reader must not
- * break: it is a defect, never a refusal a person reads, and `Effect.die` takes it, never a text (`bun run die:check`).
+ * break: it is a defect, never a refusal a person reads, and `Effect.die` takes it, never a text (`bun run beep laws die`).
  *
  * @packageDocumentation
  */

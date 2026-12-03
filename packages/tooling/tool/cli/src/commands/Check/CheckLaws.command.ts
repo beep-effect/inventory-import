@@ -85,7 +85,7 @@ export const checkLaws = Effect.fn("Check.laws")(function* (
 
 /**
  * Runs one tier of the check: its package tasks (`tierTasks`) and every root law, through the same runner; the words
- * after `--` go to turbo (`bun run check:ci -- --filter=…`).
+ * after `--` go to turbo (`bun run beep check run --tier ci -- --filter=…`).
  */
 export const checkTier = Effect.fn("Check.tier")(function* (input: {
   readonly tier: CheckTier

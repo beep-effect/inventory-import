@@ -255,6 +255,11 @@ export const heldTogether: ReadonlyArray<HeldTogether> = [
     lead: "better-auth",
     follows: "@better-auth/drizzle-adapter",
     why: "the adapter is the one better-auth itself depends on, so it moves with better-auth and never alone"
+  }),
+  HeldTogether.make({
+    lead: "better-auth",
+    follows: "@better-auth/core",
+    why: "the core is the one better-auth itself depends on, and the auth tables' test reads its schema diff, so it moves with better-auth and never alone"
   })
 ]
 

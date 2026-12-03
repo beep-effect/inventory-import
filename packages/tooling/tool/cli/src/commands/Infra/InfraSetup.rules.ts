@@ -77,7 +77,7 @@ export const signUpName = "SIGN_UP"
  * `packages/infra/src/GitHub.stack.ts`; kept in step by hand, since nothing in the tooling may import the stack).
  * Every question this command puts to GitHub names it, so an answer never comes from a fork or another remote.
  */
-export const gitHubRepository = "kriegcloud/inventory-import"
+export const gitHubRepository = "beep-effect/inventory-import"
 
 /**
  * Variables that would be used in place of what this command checks and says, were they set outside it. Alchemy
