@@ -2,7 +2,6 @@
 type: History
 title: Step 4, credentials at their boundaries
 description: Where credentials are opened, how the schema check identifies a clear field, and what the local sign-up and sign-in proved.
-from: goals/redacted-audit
 date: 2026-12-03
 ---
 
