@@ -324,11 +324,17 @@ copied tests included, with no override.
   `"gap reason": { "count": 1, "decision": "explorations/<packet>/decisions/<date>-<slug>.md" }`: a file git tracks
   as a file (not a link, not ignored, not left unadded) in the root's `decisions/`, an exploration's `decisions/` or a
   goal's `decisions/`, whose frontmatter, as git holds it, says `type: Decision` and `state: answered` (Benjamin,
-  2026-12-03: his recorded answer is the only way in, even when source and ledger change together). A base with no
-  part of the ledger anywhere holds no approval, so every entry is new against it. The law cannot tell whether the
-  decision named approves that reason in that file: review holds that, and the pull request's body names each new or
-  raised approval with its decision. The `decision` of an entry that is neither new nor raised is not read, so a
-  decision superseded later turns no line red. Fewer than 15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call (its target type inferred, no
+  2026-12-03: his recorded answer is the only way in, even when source and ledger change together), and whose text, as
+  git holds it, contains the entry's source file path, as the ledger's key writes it from the root, and its exact
+  reason (Benjamin, 2026-12-03,
+  [the decision names the file and the reason](../explorations/ideal-architecture/decisions/2026-12-03-an-approvals-decision-names-the-file-and-the-reason.md)).
+  The two are compared with every run of spaces, tabs and line breaks read as one space on both sides, so a reason
+  wrapped over lines matches; nothing else is eased, neither case nor punctuation, and backticks around the path are
+  fine. One decision may approve several entries, holding each one's path and reason. A base with no part of the
+  ledger anywhere holds no approval, so every entry is new against it. That the text is Benjamin's answer, and not
+  one written to pass, review holds: the pull request's body names each new or raised approval with its decision. The
+  `decision` of an entry that is neither new nor raised is not read, nor that of an entry that only moved with a
+  rename git sees, so a decision superseded later turns no line red. Fewer than 15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call (its target type inferred, no
   reason given), which the lint rule does not see: `assertions:check` refuses any import, re-export or namespace use
   of it outside the hashed kit. The old `assertions.json` stays as a migration receipt; an own file removed from the old
   override must hold zero assertions. The vendored kit and registry lists retain their existing accounting.

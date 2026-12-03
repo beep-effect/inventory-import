@@ -25,3 +25,7 @@ could reach `main` with the check green. He was asked by dialog, with the recomm
   step 1 over the red check" (the law stays unable to take any approved entry); "drop the claim" (takes back the
   identity decision).
 - Reverse: take the decision reference out of the law, and let a package's first ledger in whole.
+
+Superseded in part, the same day:
+[the decision names the file and the reason](2026-12-03-an-approvals-decision-names-the-file-and-the-reason.md): an
+answered decision lets an entry in only when its text holds the entry's path and its exact reason.
