@@ -1,0 +1,246 @@
+/**
+ * `docs model`: the documentation model of the workspace, or of one package, written to the documents' folder of the
+ * repository's data, which git ignores (as Effect writes its `jsdocs.json` to its own data folder), with each link
+ * that resolves to no record listed by its file and line. A model whose inputs are unchanged is not written again unless `--force` asks.
+ *
+ * The one thing not to break: a second run over the same sources writes the same bytes. The records are in the order
+ * of the packages' folders and their files, and the time the model was taken is the clock's when its inputs changed,
+ * and the time already written when they did not.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
+import * as Effect from "effect/Effect"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Line } from "../../Report.schema.ts"
+import { out } from "../../Report.schema.ts"
+import type { DocPackage } from "./DocExtract.service.ts"
+import { DocExtractor } from "./DocExtract.service.ts"
+import type { DocApi, DocLink } from "./DocModel.schema.ts"
+import { DocLinkResolution, DocModel, DocModelJson } from "./DocModel.schema.ts"
+
+const $I = $RepoCliId.create("commands/Docs/DocModel.task")
+
+const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
+const outputKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The model's file, from the repository's root" }))
+
+/**
+ * What `docs model` reports: the model written, the model already current, and each link that resolves to no record.
+ *
+ * @category schemas
+ */
+export const ModelFinding = S.TaggedUnion({
+  Written: {
+    output: outputKey,
+    packages: countKey("How many packages were read"),
+    modules: countKey("How many module records the model holds"),
+    records: countKey("How many export, namespace and member records the model holds"),
+    links: countKey("How many links the records write"),
+    unresolved: countKey("How many of them resolve to no record"),
+    millis: countKey("How long reading and writing took, in milliseconds")
+  },
+  Current: {
+    output: outputKey
+  },
+  Unresolved: {
+    file: S.NonEmptyString.pipe(S.annotateKey({ description: "The file the link is written in, from the root" })),
+    line: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The line, from 1" })),
+    raw: S.NonEmptyString.pipe(S.annotateKey({ description: "The link as written" })),
+    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it resolves to no record" }))
+  }
+}).pipe($I.annoteSchema("ModelFinding", { description: "What the documentation model's command reports" }))
+
+/** The decoded value of `ModelFinding`. */
+export type ModelFinding = typeof ModelFinding.Type
+
+/** `ModelFinding` and each case, written out. */
+export declare namespace ModelFinding {
+  export type Written = Extract<ModelFinding, { readonly _tag: "Written" }>
+  export namespace Written {
+    export interface Encoded {
+      readonly _tag: "Written"
+      readonly output: string
+      readonly packages: number
+      readonly modules: number
+      readonly records: number
+      readonly links: number
+      readonly unresolved: number
+      readonly millis: number
+    }
+  }
+  export type Current = Extract<ModelFinding, { readonly _tag: "Current" }>
+  export namespace Current {
+    export interface Encoded {
+      readonly _tag: "Current"
+      readonly output: string
+    }
+  }
+  export type Unresolved = Extract<ModelFinding, { readonly _tag: "Unresolved" }>
+  export namespace Unresolved {
+    export interface Encoded {
+      readonly _tag: "Unresolved"
+      readonly file: string
+      readonly line: number
+      readonly raw: string
+      readonly reason: string
+    }
+  }
+  export type Encoded = Written.Encoded | Current.Encoded | Unresolved.Encoded
+}
+
+/**
+ * The line each finding prints, every one to standard output: an unresolved link is reported, not refused, until the
+ * documentation check refuses it.
+ *
+ * @category rendering
+ */
+export const modelSentence: (finding: ModelFinding) => Line = ModelFinding.match({
+  Written: ({ output, packages, modules, records, links, unresolved, millis }) =>
+    out(
+      `docs model  ${output} written: ${packages} packages, ${modules} modules, ${records} records, ${links} links (${unresolved} resolve to no record), in ${millis} ms`
+    ),
+  Current: ({ output }) => out(`docs model  ${output} is current: its sources are unchanged (--force writes it again)`),
+  Unresolved: ({ file, line, raw, reason }) => out(`  link resolves to no record  ${file}:${line}  ${raw}  ${reason}`)
+})
+
+/**
+ * Where the model of these packages is written, in the documents' folder of the repository's data: `model.json` for
+ * the workspace, and for one package its folder with each slash read as `-`.
+ *
+ * @category getters
+ */
+export const modelOutput = (packages: O.Option<DocPackage>): string =>
+  O.match(packages, {
+    onNone: () => ".data/docs/model.json",
+    onSome: (pkg) => `.data/docs/${Str.replaceAll("/", "-")(pkg.dir)}.json`
+  })
+
+const Stored = S.fromJsonString(
+  S.Struct({ inputHash: S.NullOr(S.String), generatedAt: S.optionalKey(S.DateTimeUtcFromString) })
+)
+
+// Every link of a record, with the file it is written in.
+const linksOf = (api: DocApi.Encoded): ReadonlyArray<readonly [string, DocLink.Encoded]> =>
+  A.map([...api.links, ...A.flatMap(api.see, (see) => see.links)], (link) => [api.source.file, link] as const)
+
+// The line, from 1, of an offset in a text.
+const lineAt =
+  (text: string) =>
+  (offset: number): number =>
+    A.length(Str.split(Str.slice(0, offset)(text), "\n"))
+
+/**
+ * Each link of a model that resolves to no record, with the line it is on, in the order of the records.
+ *
+ * @category rules
+ */
+export const unresolvedFindings = Effect.fn("Docs.model.unresolved")(function* (
+  model: DocModel.Encoded
+): Effect.fn.Return<ReadonlyArray<ModelFinding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const texts = MutableHashMap.empty<string, string>()
+  const unresolved = A.getSomes(
+    A.map(A.flatMap(model.apis, linksOf), ([file, link]) =>
+      DocLinkResolution.match(link.resolution, {
+        Resolved: () => O.none(),
+        Unresolved: ({ reason, candidates }) =>
+          O.some({
+            file,
+            link,
+            reason: reason === "ambiguous" ? `ambiguous: ${A.join(candidates, ", ")}` : "no record of that name"
+          })
+      })
+    )
+  )
+  return yield* Effect.forEach(
+    unresolved,
+    Effect.fnUntraced(function* ({ file, link, reason }): Effect.fn.Return<ModelFinding, RepoError> {
+      const stored = MutableHashMap.get(texts, file)
+      const text = O.isSome(stored) ? stored.value : yield* repo.text(repo.join(repo.root, file))
+      MutableHashMap.set(texts, file, text)
+      return ModelFinding.cases.Unresolved.make({
+        file,
+        line: link.range === null ? 1 : lineAt(text)(link.range[0]),
+        raw: link.raw,
+        reason
+      })
+    }),
+    { concurrency: 1 }
+  )
+})
+
+/**
+ * The options of `docs model`: the one package to read, by its folder or its name, and whether to write a model whose
+ * sources are unchanged.
+ *
+ * @category models
+ */
+export interface ModelOptions {
+  readonly package: O.Option<string>
+  readonly force: boolean
+}
+
+/**
+ * Reads the packages, and writes their model where it is not current.
+ *
+ * @category tasks
+ */
+export const docsModel = Effect.fn("Docs.model")(function* (
+  options: ModelOptions
+): Effect.fn.Return<ReadonlyArray<ModelFinding>, RepoError, Repo | DocExtractor> {
+  const repo = yield* Repo
+  const extractor = yield* DocExtractor
+  const started = yield* Clock.currentTimeMillis
+  const all = yield* extractor.packages
+  const asked = O.map(options.package, (written) => Str.replace(/\/+$/, "")(Str.replace(/^\.\//, "")(written)))
+  const one = O.flatMap(asked, (written) => A.findFirst(all, (pkg) => pkg.dir === written || pkg.name === written))
+  if (O.isSome(asked) && O.isNone(one)) {
+    return yield* RepoError.make({
+      path: asked.value,
+      message: `no package is named ${asked.value}: give a folder under packages/ or apps/ with a package.json and a tsconfig.json, or its name`
+    })
+  }
+  const chosen = O.match(one, { onNone: () => all, onSome: (pkg) => [pkg] })
+  const output = modelOutput(one)
+  const path = repo.join(repo.root, output)
+  const hash = yield* extractor.inputHash(chosen)
+  const present = yield* repo.exists(path)
+  const written = present ? yield* Effect.asSome(repo.text(path)) : O.none<string>()
+  const stored = O.filter(O.flatMap(written, S.decodeOption(Stored)), ({ inputHash }) => inputHash === hash)
+  if (O.isSome(stored) && !options.force) {
+    return [ModelFinding.cases.Current.make({ output })]
+  }
+  // A model of unchanged inputs written again keeps the time it was first taken, so its bytes are the same.
+  const generatedAt = O.flatMap(stored, ({ generatedAt }) => O.fromUndefinedOr(generatedAt))
+  const model = yield* extractor.model({ packages: chosen, generatedAt })
+  const unwritable = (cause: S.SchemaError) =>
+    RepoError.make({ path: output, message: `the model could not be written: ${cause.message}` })
+  const encoded = yield* S.encodeEffect(DocModel)(model).pipe(Effect.mapError(unwritable))
+  const json = yield* S.encodeEffect(DocModelJson)(model).pipe(Effect.mapError(unwritable))
+  yield* repo.write(path, `${json}\n`)
+  const unresolved = yield* unresolvedFindings(encoded)
+  const ended = yield* Clock.currentTimeMillis
+  const links = A.length(A.flatMap(encoded.apis, linksOf))
+  return [
+    ModelFinding.cases.Written.make({
+      output,
+      packages: A.length(chosen),
+      modules: A.length(encoded.modules),
+      records: A.length(encoded.apis),
+      links,
+      unresolved: A.length(unresolved),
+      millis: Math.max(0, ended - started)
+    }),
+    ...unresolved
+  ]
+})

@@ -103,7 +103,15 @@
         "details": "Roles are ordered viewer, editor, admin; see {@link Role}.",
         "gotchas": null
       },
-      "examples": [{ "title": "Compare roles", "body": null, "code": "hasRole(\"admin\", \"editor\") // => true" }],
+      "examples": [
+        {
+          "title": "Compare roles",
+          "body": null,
+          "language": "ts",
+          "info": "ts",
+          "code": "hasRole(\"admin\", \"editor\") // => true"
+        }
+      ],
       "tags": { "category": "predicates", "deprecated": null, "default": null },
       "see": [
         {
@@ -156,7 +164,15 @@
           "form": "data-last",
           "signature": "(needed: Role): (held: Role) => boolean",
           "lead": "Data-last: give the needed role, then the held one.",
-          "examples": [{ "title": "Data-last", "body": null, "code": "hasRole(\"editor\")(\"admin\") // => true" }],
+          "examples": [
+            {
+              "title": "Data-last",
+              "body": null,
+              "language": "ts",
+              "info": "ts",
+              "code": "hasRole(\"editor\")(\"admin\") // => true"
+            }
+          ],
           "range": [1300, 1360]
         },
         {

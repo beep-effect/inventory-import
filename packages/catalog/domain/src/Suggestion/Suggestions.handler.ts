@@ -166,12 +166,18 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
   })
 })
 
-/** What a request for suggestions stored, who answered, and what happened, in lines. */
+/** What a request for suggestions stored, who answered, what happened in lines, and the audit line it wrote. */
 class Suggested extends S.Opaque<Suggested, { readonly brand: unique symbol }>()(
   S.Struct({
     made: S.Array(Suggestion),
     answeredBy: AnsweredBy,
-    lines: S.Array(S.String)
+    lines: S.Array(S.String),
+    audited: S.Option(ActivityId).pipe(
+      S.annotateKey({
+        description:
+          'The id of the "Asked for suggestions" line written with the suggestions; none when nothing was proposed'
+      })
+    )
   }).annotate({ identifier: "Suggested", description: "Suggestions stored after answering a request." })
 ) {}
 declare namespace Suggested {
@@ -179,13 +185,15 @@ declare namespace Suggested {
     readonly made: ReadonlyArray<Suggestion.Encoded>
     readonly answeredBy: AnsweredBy.Encoded
     readonly lines: ReadonlyArray<string>
+    readonly audited: O.Option<string>
   }
 }
 
 /**
  * Asks for suggestions for what is still open in an import and stores the ones that pass the guard, with one audit
  * line, in one batch. A row that has a suggestion keeps it, so a second request stores nothing twice. Answers what
- * this request stored, who answered, and what happened in lines.
+ * this request stored, who answered, what happened in lines, and the id of the audit line when one was written (the
+ * id `RecordSuggestion` is sent under, so the model records the request once).
  *
  * @category programs
  */
@@ -205,7 +213,7 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
   const proposed = yield* propose({ source: input.source, fileName: input.fileName, take: allowance.take("suggest") })
   if (A.isReadonlyArrayEmpty(proposed.suggestions)) {
     const none: ReadonlyArray<Suggestion> = []
-    return Suggested.make({ made: none, answeredBy: proposed.answeredBy, lines: proposed.lines })
+    return Suggested.make({ made: none, answeredBy: proposed.answeredBy, lines: proposed.lines, audited: O.none() })
   }
   const suggestions = yield* Effect.forEach(
     proposed.suggestions,
@@ -235,5 +243,10 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
       })
     })
   )
-  return Suggested.make({ made, answeredBy: proposed.answeredBy, lines: proposed.lines })
+  return Suggested.make({
+    made,
+    answeredBy: proposed.answeredBy,
+    lines: proposed.lines,
+    audited: O.some(ActivityId.make(id))
+  })
 })

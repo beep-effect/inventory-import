@@ -1,0 +1,33 @@
+/**
+ * Which of the server's own agents a call to the catalog's server Api is made by, as the site's Worker names it in a
+ * header (`actingAgentHeader`). The server Api's session reads it and puts the agent's run, which the model declares,
+ * on the person the session found, so the command's `decide` holds the agent to its cap and its event names it. The
+ * one thing not to break: only the server Api reads it, so a page, which reaches the member Api alone, can never name
+ * an agent for its own press; and it names an agent the model knows, never the run, so no caller sets a cap.
+ *
+ * @packageDocumentation
+ */
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/**
+ * The header a server call names its agent in. Read on the catalog's server Api only.
+ *
+ * @category constants
+ */
+export const actingAgentHeader = "x-inventory-acting-agent"
+
+/**
+ * The agents the server runs for a person and may name on a call to the catalog's server Api: `Suggestions`, the run
+ * that asks for suggestions (`suggester`).
+ *
+ * @category models
+ */
+export const ActingAgent = LiteralKit(["Suggestions"]).annotate({
+  identifier: "ActingAgent",
+  description: "Which of the server's agents a call to the catalog's server Api is made by"
+})
+export type ActingAgent = typeof ActingAgent.Type
+export declare namespace ActingAgent {
+  export type Encoded = "Suggestions"
+}
