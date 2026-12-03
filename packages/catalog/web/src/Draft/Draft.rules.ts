@@ -57,10 +57,10 @@ export const thenStep: {
    * import * as A from "effect/Array"
    *
    * import { only, thenStep } from "@inventory/catalog-web/Draft/Draft.rules"
-   * import { initial, Intent } from "@inventory/catalog-web/Draft/Draft.state"
+   * import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
    * import { Stepped } from "@inventory/catalog-web/Draft/values/Stepped.value"
    *
-   * const requested = Stepped.make({ state: initial, intents: [Intent.cases.Ask.make({})] })
+   * const requested = Stepped.make({ state: DraftState.initial, intents: [DraftState.Intent.cases.Ask.make({})] })
    * A.map(thenStep(requested, only).intents, (intent) => intent._tag)
    * // => ["Ask"]
    * ```
@@ -75,10 +75,10 @@ export const thenStep: {
    * import { pipe } from "effect/Function"
    *
    * import { only, startAgain, thenStep } from "@inventory/catalog-web/Draft/Draft.rules"
-   * import { initial } from "@inventory/catalog-web/Draft/Draft.state"
+   * import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
    *
-   * const closed = only(startAgain(initial))
-   * pipe(closed, thenStep((draft) => only(startAgain(draft)))).state.epoch - initial.epoch
+   * const closed = only(startAgain(DraftState.initial))
+   * pipe(closed, thenStep((draft) => only(startAgain(draft)))).state.epoch - DraftState.initial.epoch
    * // => 2
    * ```
    */
@@ -314,9 +314,9 @@ export const notSaved = (draft: State): number =>
  *
  * ```ts
  * import { startAgain } from "@inventory/catalog-web/Draft/Draft.rules"
- * import { State } from "@inventory/catalog-web/Draft/Draft.state"
+ * import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
  *
- * const next = startAgain(State.make({ epoch: 3, lastId: 7 }))
+ * const next = startAgain(DraftState.State.make({ epoch: 3, lastId: 7 }))
  * const observed = [next.epoch, next.lastId]
  * observed
  * // => [4, 7]
