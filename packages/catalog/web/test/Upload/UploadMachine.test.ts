@@ -14,7 +14,7 @@ import * as S from "effect/Schema"
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { rowsAbout, savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
-import { UploadState, progressOf, rowsOf } from "@inventory/catalog-web/UploadMachine"
+import { UploadState, progressOf, rowsOf } from "@inventory/catalog-web/Upload/Upload.state"
 
 const reading = ({
   rowsRead,

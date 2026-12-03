@@ -77,6 +77,8 @@ export interface ListedSpec {
   readonly leftOut: ReadonlyArray<string>
   /** Whether the files beep-effect's kit holds by their hashes are not read either (`kit.ts`). */
   readonly leavesHashedKit: boolean
+  /** A narrower source scope, such as the UI packages discovered from their manifests. */
+  readonly readsFile?: (file: string) => boolean
   /** The offsets in a file's tree that break the rule, given the file's path, text and comments beside it. */
   readonly offsets: {
     (read: ListedSource): (program: Node) => ReadonlyArray<number>
@@ -405,7 +407,10 @@ export const listedFiles = Effect.fn("listed.listedFiles")(function* (
 ): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
   const hashed = spec.leavesHashedKit ? yield* hashedKitFiles() : []
   return yield* codeFiles(
-    (file) => !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
+    (file) =>
+      !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) &&
+      !A.contains(hashed, file) &&
+      (spec.readsFile === undefined || spec.readsFile(file))
   )
 })
 

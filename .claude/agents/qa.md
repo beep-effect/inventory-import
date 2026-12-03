@@ -15,7 +15,7 @@ You are given the app's URL, what changed, and what the person is trying to get 
 one commit while the main agent keeps building. Then you are also given its folder: read code there if you need to,
 not in the project, which has moved on. Name the commit you tested at the top of your report. In development the app opens signed in as the first test account; for another role or the
 second organization, use the other local test accounts `README.md` lists (the user menu at the foot of the sidebar
-signs in as each in one click). A production build (`bun run preview`) opens on the sign-in page and offers no test
+signs in as each in one click). A production build (`bun run start`) opens on the sign-in page and offers no test
 accounts: sign in with the first local test account's email and password from `README.md`.
 
 **Your browser** is your own Playwright server, `playwright-qa` (`mcp__playwright-qa__*`, started from this file's
