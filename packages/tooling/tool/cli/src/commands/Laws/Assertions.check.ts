@@ -8,11 +8,13 @@
  * `{ "count": n, "decision": "<file>" }`: a file git tracks as a file in the root's `decisions/`, an
  * `explorations/<packet>/decisions/` or a `goals/<goal>/decisions/`, whose frontmatter, as git holds it, says
  * `type: Decision` and `state: answered` (explorations/ideal-architecture, 2026-12-03, "an unsafe-assert approval names
- * its decision"). A base with no part anywhere holds no approval, so every entry is new against it. The law cannot
- * tell whether the decision approves this reason in this file; review holds that, and the pull request's body names
- * each approval with its decision. A `decision` on any other line is not read. No comment may silence either
- * assertion rule. `cast` of effect/Function, the same claim made as a call that oxlint does not see, is refused
- * outside the hashed kit.
+ * its decision"), and whose text, as git holds it, contains the entry's source file path as the ledger's key writes it
+ * and its exact reason, whitespace apart (the same, "an approval's decision names the file and the reason"). A base
+ * with no part anywhere holds no approval, so every entry is new against it. That the text is Benjamin's answer, and
+ * not one written to pass, review holds: the pull request's body names each approval with its decision. A `decision`
+ * on any other line is not read, nor is that of an entry that only moved with a rename git sees. No comment may
+ * silence either assertion rule. `cast` of effect/Function, the same claim made as a call that oxlint does not see,
+ * is refused outside the hashed kit.
  *
  * @packageDocumentation
  */
@@ -164,7 +166,8 @@ const isApprovingDecisionPath = S.is(ApprovingDecisionPath)
  * What the decision an approval names says of it, read only for an approval that is new against the base or raises
  * its count there: none named, a file outside a decisions folder, nothing in the tree, something git does not track
  * as a file (untracked, ignored, a folder), a link git tracks, a file that is not a decision, a decision open or
- * superseded, or an answered one.
+ * superseded, an answered one whose text lacks the entry's path or its reason (`path` and `reason` say which it
+ * holds), or an answered one that holds both.
  */
 type DecisionStanding = Data.TaggedEnum<{
   readonly Unnamed: {}
@@ -174,6 +177,7 @@ type DecisionStanding = Data.TaggedEnum<{
   readonly Linked: { readonly decision: string }
   readonly NotDecision: { readonly decision: string }
   readonly Unanswered: { readonly decision: string; readonly state: DecisionState }
+  readonly Unbound: { readonly decision: string; readonly path: boolean; readonly reason: boolean }
   readonly Answered: {}
 }>
 
@@ -785,14 +789,34 @@ const countsOf = (reasons: Readonly<Record<string, UnsafeApproval>>): Readonly<R
 const indexFileModes: ReadonlyArray<string> = ["100644", "100755"]
 
 /**
- * What the decision `approval` names says of it: the file's place, then the entry git's index holds at that path
- * exactly, and its frontmatter, read from that entry with the reader `decisions list` uses. A decision comes in as git
- * holds it, since CI reads only what is committed: a file never added, one git ignores, a folder or a link is no
- * decision here, even when what it leads to reads as one.
+ * A text with every run of spaces, tabs, carriage returns and line feeds made one space, and nothing else changed: no
+ * case folded, no punctuation or backtick taken out, no other Unicode space touched. A decision is wrapped near 120
+ * columns and a list item's wrapped line is indented two spaces, so a reason may run over several lines there.
  */
-const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* (
-  approval: UnsafeApproval
-): Effect.fn.Return<DecisionStanding, RepoError, Repo> {
+const collapsedSpace = Str.replace(/[ \t\r\n]+/g, " ")
+
+/** Whether `text`, its whitespace collapsed, contains `phrase`, its whitespace collapsed the same way. */
+const holdsWords: {
+  (phrase: string): (text: string) => boolean
+  (text: string, phrase: string): boolean
+} = dual(2, (text: string, phrase: string): boolean => Str.includes(collapsedSpace(phrase))(collapsedSpace(text)))
+
+/**
+ * What the decision `approval` names says of it: the file's place, then the entry git's index holds at that path
+ * exactly, its frontmatter, read from that entry with the reader `decisions list` uses, and its text, which must
+ * contain `file` (the ledger's key, from the root: the entry's path now) and `reason` word for word, whitespace apart
+ * (`holdsWords`). A decision comes in as git holds it, since CI reads only what is committed: a file never added, one
+ * git ignores, a folder or a link is no decision here, even when what it leads to reads as one.
+ */
+const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* ({
+  approval,
+  file,
+  reason
+}: {
+  readonly approval: UnsafeApproval
+  readonly file: string
+  readonly reason: string
+}): Effect.fn.Return<DecisionStanding, RepoError, Repo> {
   const repo = yield* Repo
   if (UnsafeApproval.guards.counted(approval)) return DecisionStanding.Unnamed()
   const { decision } = approval
@@ -818,12 +842,16 @@ const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* 
   const read = O.filter(decisionOf({ file: decision, text }), () => O.contains(field("type")(text), "Decision"))
   if (O.isNone(read)) return DecisionStanding.NotDecision({ decision })
   const { state } = read.value
-  return state === "answered" ? DecisionStanding.Answered() : DecisionStanding.Unanswered({ decision, state })
+  if (state !== "answered") return DecisionStanding.Unanswered({ decision, state })
+  const path = holdsWords(text, file)
+  const said = holdsWords(text, reason)
+  return path && said ? DecisionStanding.Answered() : DecisionStanding.Unbound({ decision, path, reason: said })
 })
 
 /**
  * Why an approval that is new against the base, or raised there, is refused: what is wrong with the decision it
- * names, and the line to write; none when it names an answered decision.
+ * names, and the line to write, or what to add to the decision; none when it names an answered decision that holds
+ * the entry's path and reason.
  */
 const approvalRefusal = (input: {
   readonly file: string
@@ -855,7 +883,25 @@ const approvalRefusal = (input: {
         `${head} and names ${decision}, whose frontmatter is not a decision's (type: Decision, a title, a date and a state). ${write}`
       ),
     Unanswered: ({ decision, state }) =>
-      O.some(`${head} and names ${decision}, whose state is ${state}, not answered. ${write}`)
+      O.some(`${head} and names ${decision}, whose state is ${state}, not answered. ${write}`),
+    Unbound: ({ decision, path, reason: said }) => {
+      const lacks =
+        !path && !said
+          ? `holds neither the path ${file} nor the reason`
+          : path
+            ? "does not hold the reason word for word"
+            : `does not hold the path ${file}`
+      const add =
+        !path && !said
+          ? `the path ${file} and the reason, word for word`
+          : path
+            ? "the reason, word for word"
+            : `the path ${file}`
+      const spacing = said ? "" : " (a line break or an indent there counts as one space)"
+      return O.some(
+        `${head} and names ${decision}, answered, whose text ${lacks}. Add to ${decision}: ${add}${spacing}`
+      )
+    }
   })
 }
 
@@ -884,7 +930,7 @@ const unsafeBaseProblems = Effect.fn("Assertions.unsafeBaseProblems")(function* 
     for (const [reason, approval] of R.toEntries(reasons)) {
       const wasCount = O.getOrElse(R.get(held, reason), () => 0)
       if (approval.count <= wasCount) continue
-      const standing = yield* decisionStandingOf(approval)
+      const standing = yield* decisionStandingOf({ approval, file, reason })
       const refusal = approvalRefusal({ file, reason, was: wasCount, count: approval.count, standing })
       if (O.isSome(refusal)) problems.push(refusal.value)
     }

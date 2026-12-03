@@ -148,9 +148,29 @@ const ok = "out: assertions:check OK  the type-assertion ban's lists name 7 file
 const write = (count: number) =>
   `A new or raised approval comes in only with Benjamin's answered decision: write it as { "count": ${count}, "decision": "<that decision file, from the root>" }`
 
-/** A decision file's text, its frontmatter giving `type` and `state`. */
-const decisionText = ({ state, type }: { readonly type: string; readonly state: string }) =>
-  `---\ntype: ${type}\ntitle: "an unsafeAssert approval"\ndate: 2026-12-03\nstate: ${state}\n---\n\nThe answer.\n`
+/** A decision file's text, its frontmatter giving `type` and `state`, its body `body`. */
+const decisionText = ({
+  body = "The answer.",
+  state,
+  type
+}: {
+  readonly type: string
+  readonly state: string
+  readonly body?: string
+}) => `---\ntype: ${type}\ntitle: "an unsafeAssert approval"\ndate: 2026-12-03\nstate: ${state}\n---\n\n${body}\n`
+
+/** The files the shared answered decision approves the reason `gap` in. */
+const approvedFiles = ["a.ts", "b.ts", "new.ts", "packages/b/test/b.test.ts", "packages/x/src/moved.ts"]
+
+/** An answered decision's body that approves the reason `gap` in each of `paths`. */
+const approving = (paths: ReadonlyArray<string>) =>
+  `- Answer: approved, the reason "gap" in ${A.join(
+    A.map(paths, (path) => `\`${path}\``),
+    ", "
+  )}.`
+
+/** The text of an answered decision that approves the reason `gap` in each of `approvedFiles`. */
+const answeredText = decisionText({ type: "Decision", state: "answered", body: approving(approvedFiles) })
 
 const answeredDecision = "explorations/x/decisions/2026-12-03-answered.md"
 const openDecision = "decisions/2026-12-03-open.md"
@@ -160,12 +180,31 @@ const noteDecision = "decisions/2026-12-03-note.md"
 
 /** A decision of each standing an approval may name. */
 const decisionFiles: Tree = {
-  [answeredDecision]: decisionText({ type: "Decision", state: "answered" }),
+  [answeredDecision]: answeredText,
   [openDecision]: decisionText({ type: "Decision", state: "open" }),
   [supersededDecision]: decisionText({ type: "Decision", state: "superseded" }),
-  [outsideDecision]: decisionText({ type: "Decision", state: "answered" }),
+  [outsideDecision]: answeredText,
   [noteDecision]: decisionText({ type: "Note", state: "answered" })
 }
+
+/** An entry the binding tests cite decisions for: its file and its reason, longer than a wrapped line's share. */
+const bound = "packages/x/src/gap.ts"
+const boundReason = "a library typing gap: the platform's own type names no such field on the event it hands us"
+const boundCall = `unsafeAssert<number>(1, ${json(boundReason)});`
+const boundHead = `${bound} unsafeAssert reason ${boundReason} is a new approval against base and names`
+const neitherDecision = "decisions/2026-12-03-neither.md"
+const pathDecision = "decisions/2026-12-03-path.md"
+const reasonDecision = "decisions/2026-12-03-reason.md"
+const bothDecision = "decisions/2026-12-03-both.md"
+
+/** Main, with `a.ts` approved, before the bound entry comes in. */
+const boundBaseline: Tree = { ...files, "a.ts": call, [unsafeAssertionsLedger]: json({ "a.ts": { gap: 1 } }) }
+
+/** The change that brings the bound entry in, citing `decision`. */
+const citing = (decision: string): Tree => ({
+  [bound]: boundCall,
+  [unsafeAssertionsLedger]: json({ "a.ts": { gap: 1 }, [bound]: { [boundReason]: { count: 1, decision } } })
+})
 
 describe("laws assertions", () => {
   it("reads unsafe calls with literal reasons, including import aliases and namespace access", () => {
@@ -359,7 +398,7 @@ describe("laws assertions", () => {
   it.effect(
     "refuses a decision git does not hold as a file: a link, one ignored, one never added and a folder, each in its sentence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const answered = decisionText({ type: "Decision", state: "answered" })
+      const answered = answeredText
       const baseline = {
         ...files,
         "notes/x.md": answered,
@@ -453,7 +492,7 @@ describe("laws assertions", () => {
       const unclosed = "decisions/2026-12-03-unclosed.md"
       const baseline = {
         ...files,
-        [goalDecision]: decisionText({ type: "Decision", state: "answered" }),
+        [goalDecision]: answeredText,
         [unclosed]: '---\ntype: Decision\ntitle: "t"\ndate: 2026-12-03\n\nThe body.\nstate: answered\n',
         "a.ts": call,
         [unsafeAssertionsLedger]: json({ "a.ts": { gap: 1 } })
@@ -514,6 +553,177 @@ describe("laws assertions", () => {
       )
       const answered = yield* inTree(baseline, raisedTo(answeredDecision))
       expect(answered).toEqual([ok])
+    })
+  )
+
+  it.effect(
+    "lets an answered decision in only when its text holds the entry's path and its exact reason, each lack in its sentence",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const decisions: Tree = {
+        [neitherDecision]: decisionText({ type: "Decision", state: "answered", body: "Approved: another claim." }),
+        [pathDecision]: decisionText({ type: "Decision", state: "answered", body: `Approved for \`${bound}\`.` }),
+        [reasonDecision]: decisionText({ type: "Decision", state: "answered", body: `Approved: "${boundReason}".` }),
+        [bothDecision]: decisionText({
+          type: "Decision",
+          state: "answered",
+          body: `- Answer: approved for \`${bound}\`, the reason "${boundReason}".`
+        })
+      }
+      for (const [decision, sentence] of [
+        [
+          neitherDecision,
+          `${boundHead} ${neitherDecision}, answered, whose text holds neither the path ${bound} nor the reason. Add to ${neitherDecision}: the path ${bound} and the reason, word for word (a line break or an indent there counts as one space)`
+        ],
+        [
+          pathDecision,
+          `${boundHead} ${pathDecision}, answered, whose text does not hold the reason word for word. Add to ${pathDecision}: the reason, word for word (a line break or an indent there counts as one space)`
+        ],
+        [
+          reasonDecision,
+          `${boundHead} ${reasonDecision}, answered, whose text does not hold the path ${bound}. Add to ${reasonDecision}: the path ${bound}`
+        ]
+      ] as const) {
+        const said = yield* inTree({ ...boundBaseline, ...decisions }, inRepository(citing(decision)))
+        expect(said).toEqual([
+          `err: assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`,
+          `err:   ${sentence}`
+        ])
+      }
+      const both = yield* inTree({ ...boundBaseline, ...decisions }, inRepository(citing(bothDecision)))
+      expect(both).toEqual([ok])
+    })
+  )
+
+  it.effect(
+    "reads a reason wrapped over two or three lines of the decision as the same words",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const words = Str.split(" ")(boundReason)
+      for (const body of [
+        `- Answer: approved for \`${bound}\`, the reason "${A.join(A.take(words, 6), " ")}\n  ${A.join(A.drop(words, 6), " ")}".`,
+        `- Answer: approved for \`${bound}\`, the reason "${A.join(A.take(words, 3), " ")}\n  ${A.join(A.take(A.drop(words, 3), 4), " ")}\n\t${A.join(A.drop(words, 7), "  ")}".`
+      ]) {
+        const said = yield* inTree(
+          { ...boundBaseline, [bothDecision]: decisionText({ type: "Decision", state: "answered", body }) },
+          inRepository(citing(bothDecision))
+        )
+        expect(said).toEqual([ok])
+      }
+    })
+  )
+
+  it.effect(
+    "refuses a decision whose reason differs by one word or by case",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      for (const reason of [
+        Str.replace("names no such", "has no such")(boundReason),
+        Str.replace("a library", "a Library")(boundReason)
+      ]) {
+        const said = yield* inTree(
+          {
+            ...boundBaseline,
+            [bothDecision]: decisionText({
+              type: "Decision",
+              state: "answered",
+              body: `- Answer: approved for \`${bound}\`, the reason "${reason}".`
+            })
+          },
+          inRepository(citing(bothDecision))
+        )
+        expect(said).toContain(
+          `err:   ${boundHead} ${bothDecision}, answered, whose text does not hold the reason word for word. Add to ${bothDecision}: the reason, word for word (a line break or an indent there counts as one space)`
+        )
+      }
+    })
+  )
+
+  it.effect(
+    "refuses the branch's own decision, answered and real, cited for an entry it does not name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const own = "explorations/ideal-architecture/decisions/2026-12-03-an-unsafe-assert-approval-names-its-decision.md"
+      // The decision as this repository holds it, read from its root.
+      const text = yield* inTree(
+        {},
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          return yield* repo.text(repo.resolve(import.meta.dirname, "../../../../..", own))
+        })
+      )
+      expect(text).toContain("state: answered")
+      const said = yield* inTree({ ...boundBaseline, [own]: text }, inRepository(citing(own)))
+      expect(said).toContain(
+        `err:   ${boundHead} ${own}, answered, whose text holds neither the path ${bound} nor the reason. Add to ${own}: the path ${bound} and the reason, word for word (a line break or an indent there counts as one space)`
+      )
+    })
+  )
+
+  it.effect(
+    "takes one decision for several entries, each by its own path and reason",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const several = "decisions/2026-12-03-several.md"
+      const baseline = {
+        ...files,
+        [several]: decisionText({ type: "Decision", state: "answered", body: approving(["new.ts", "b.ts"]) }),
+        "a.ts": call,
+        [unsafeAssertionsLedger]: json({ "a.ts": { gap: 1 } })
+      }
+      const named = (paths: ReadonlyArray<string>) =>
+        inRepository({
+          ...R.fromEntries(A.map(paths, (path) => [path, call] as const)),
+          [unsafeAssertionsLedger]: json({
+            "a.ts": { gap: 1 },
+            ...R.fromEntries(A.map(paths, (path) => [path, { gap: { count: 1, decision: several } }] as const))
+          })
+        })
+      const both = yield* inTree(baseline, named(["new.ts", "b.ts"]))
+      expect(both).toEqual([ok])
+      const third = yield* inTree(baseline, named(["new.ts", "b.ts", "c.ts"]))
+      expect(third).toEqual([
+        `err: assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`,
+        `err:   c.ts unsafeAssert reason gap is a new approval against base and names ${several}, answered, whose text does not hold the path c.ts. Add to ${several}: the path c.ts`
+      ])
+    })
+  )
+
+  it.effect(
+    "does not judge an entry that only moved with a rename git sees, and holds a raised one to its path now",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const old = "packages/x/src/old.ts"
+      const moved = "packages/x/src/renamed.ts"
+      const onlyOld = "decisions/2026-12-03-old.md"
+      // A file long enough that git reads it moved, with or without one more call.
+      const source = `${A.join(
+        A.makeBy(20, (i) => `export const n${i} = ${i}`),
+        "\n"
+      )}\n${call}\n`
+      const baseline = {
+        ...files,
+        [onlyOld]: decisionText({ type: "Decision", state: "answered", body: approving([old]) }),
+        [old]: source,
+        [unsafeAssertionsLedger]: json({ [old]: { gap: { count: 1, decision: onlyOld } } })
+      }
+      const movedTo = (after: Tree) =>
+        inRepositoryWith({
+          after,
+          then: [
+            ["git", "add", "--all"],
+            ["git", "mv", old, moved]
+          ]
+        })
+      const unchanged = yield* inTree(
+        baseline,
+        movedTo({ [unsafeAssertionsLedger]: json({ [moved]: { gap: { count: 1, decision: onlyOld } } }) })
+      )
+      expect(unchanged).toEqual([ok])
+      const raised = yield* inTree(
+        baseline,
+        movedTo({
+          [old]: `${source}${call}\n`,
+          [unsafeAssertionsLedger]: json({ [moved]: { gap: { count: 2, decision: onlyOld } } })
+        })
+      )
+      expect(raised).toContain(
+        `err:   ${moved} unsafeAssert reason gap raises its approval from 1 to 2 against base and names ${onlyOld}, answered, whose text does not hold the path ${moved}. Add to ${onlyOld}: the path ${moved}`
+      )
     })
   )
 
