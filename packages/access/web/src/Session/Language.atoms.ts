@@ -9,8 +9,8 @@ import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
-import type { Shipped } from "@beep/locale/LocaleTag"
-import { LocaleTag } from "@beep/locale/LocaleTag"
+import type { LocaleTag, Shipped } from "@beep/locale/LocaleTag"
+import { readerTags } from "@beep/locale/LocaleTag"
 
 import { toastCause } from "@inventory/client/Toast.browser"
 
@@ -24,7 +24,7 @@ const saveLanguage = accessApi.write<Shipped>()((api, payload) => api.identity.s
 /** Selects a language, reporting a refusal while keeping the current one. */
 export const chooseLanguage = Atom.fn(
   Effect.fnUntraced(function* (tag: LocaleTag, get: Atom.FnContext): Effect.fn.Return<void> {
-    if (LocaleTag.is["en-XA"](tag)) {
+    if (tag === readerTags.preview) {
       showLanguage({ registry: get.registry, tag })
       return
     }
