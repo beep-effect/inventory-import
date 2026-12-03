@@ -190,8 +190,8 @@ copied tests included, with no override.
   exports its type and a written-out `Encoded` under its own name, and no code writes `typeof X.Type` or
   `typeof X.Encoded` but R4's own line and the drift test (`schema-types:check`); no named `S.Struct` or
   `S.TaggedStruct`, each an `S.Opaque` class (`opaque-structs:check`); and each package whose schemas write `Encoded`
-  out has a generated `test/Encoded.types.test.ts`, git-ignored and written by `@beep/repo-cli#encoded:write` before its
-  type-check, which is the gate (`bun run beep laws encoded --write` writes them by hand).
+  out has a generated `test/Encoded.types.test.ts`, git-ignored and written by the package's own `encoded:write`
+  task before its type-check, which is the gate (`bun run beep laws encoded --write` writes them all by hand).
   goals/shape-rules emptied their ledgers and deleted them (2026-11-29), so each refuses every place but the
   exceptions named in its source (`ShapeRules.check.ts`, `Shapes.check.ts`); adding one is Benjamin's.
 - **Site Worker OTLP export uses the stage's collector rule.** Supply the same optional collector and secret

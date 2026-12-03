@@ -56,6 +56,7 @@ import { literally } from "../../Sync.rules.ts"
 import { CodeFile, RepoPath, TypeScriptFile, decodeJsonc } from "../../Text.schema.ts"
 import { TurboGlob, TurboInput, TurboInputText } from "../../Turbo.schema.ts"
 import { MutantsFile, mutantsFile } from "../Mutants/Mutants.schema.ts"
+import { encodedTestFile } from "./Encoded.check.ts"
 import { readImports } from "./internal/importsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/ModelInputs.rules")
@@ -551,7 +552,13 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
           ? entry.name === "node_modules" || Str.startsWith(".")(entry.name)
             ? Effect.succeed(A.empty<string>())
             : codeUnder(entry.path)
-          : Effect.succeed(isOwnCode(entry.path) ? A.of(entry.path) : A.empty<string>()),
+          : // The drift test of the written-out Encoded types is generated and git-ignored, its imports type-only:
+            // one left by another branch, or by a package whose own `encoded:write` has not run since, is not read.
+            Effect.succeed(
+              isOwnCode(entry.path) && !Str.endsWith(`/${encodedTestFile}`)(entry.path)
+                ? A.of(entry.path)
+                : A.empty<string>()
+            ),
       { concurrency: 1 }
     )
     return A.flatten(nested)
