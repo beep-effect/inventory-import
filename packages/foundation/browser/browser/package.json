@@ -8,12 +8,9 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./Dom.browser": "./src/Dom.browser.ts",
-    "./Focus.browser": "./src/Focus.browser.ts",
-    "./Storage.browser": "./src/Storage.browser.ts",
-    "./Window.browser": "./src/Window.browser.ts",
-    "./PageRuntime.runtime": "./src/PageRuntime.runtime.ts",
-    "./PerKey.runtime": "./src/PerKey.runtime.ts"
+    "./*.browser": "./src/*.browser.ts",
+    "./*.runtime": "./src/*.runtime.ts",
+    "./internal/*": null
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
