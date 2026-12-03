@@ -47,7 +47,6 @@ export const auditLine = ({
         ${line.createdAt}
       WHERE ${guard({ org: line.organizationId, member })}`
   })
-  // Checked when the statement encodes it, as before.
-  return (guarded: { readonly line: Activity; readonly member: MemberId }) =>
-    write(Guarded.make(guarded, { disableChecks: true }))
+  // Made from an activity line and a member id already made, checked again, so nothing is refused here.
+  return (guarded: { readonly line: Activity; readonly member: MemberId }) => write(Guarded.make(guarded))
 }

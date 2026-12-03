@@ -189,10 +189,8 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
       readonly organization: OrganizationId
       readonly member: MemberId
     }): Effect.fn.Return<O.Option<Person>, StorageUnavailable> {
-      // Checked when the query encodes it, as before.
-      return yield* findOne(Scope.make({ org: scope.organization, id: scope.member }, { disableChecks: true })).pipe(
-        readRefused("People.one")
-      )
+      // Made from ids already read, checked again, so nothing is refused here.
+      return yield* findOne(Scope.make({ org: scope.organization, id: scope.member })).pipe(readRefused("People.one"))
     })
 
     const list: PeopleStoreShape["list"] = Effect.fn("People.list")(function* (
