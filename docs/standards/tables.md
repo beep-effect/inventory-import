@@ -1,0 +1,268 @@
+---
+type: Standard
+title: Tables
+description: How a stored table is declared with Drizzle, as Benjamin answered it on 2026-12-03 (TB-1 to TB-18) - the pins, the table kind and where it lives, stored names, the schema as the source, every invariant a check can hold and how it is named and counted, who writes and applies migrations, the batch bridge, a refused check, and Better Auth's tables; each rule with the check that holds it or the step of goals/drizzle that builds it.
+tags: [engineering, database]
+status: draft
+---
+
+My rules, 2026-12-03. The work is [goals/drizzle](../../goals/drizzle/PLAN.md); the answers are the files of
+`explorations/ideal-architecture/decisions/` dated 2026-12-03, each linked at its rule. Drizzle is read at
+`~/YeeBois/references/drizzle-orm`, tag `v1.0.0-rc.6`; what the research found and left unchecked is in
+[the scout](../../goals/drizzle/history/2026-12-03-scout.md).
+
+**Most of this is not built yet.** Today the pins exist (TB-1) and nothing else: no package depends on Drizzle, no
+`*.table.ts` exists, the migrations are still the fourteen flat files, and Better Auth still runs on its Kysely
+dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
+review, and a rule about a file that does not exist yet holds from the first such file.
+
+The [Drizzle skill](../agents.md) is drizzle-kit's own; where it and this page disagree, this page wins.
+
+## The words
+
+- **A table** is one `sqliteTable(...)` declaration of `drizzle-orm/sqlite-core`, in its own `*.table.ts` file.
+- **A row schema** is the Effect Schema a host decodes a stored row with (a branded `S.Opaque` struct).
+- **A check** is a named `CHECK` constraint declared on a table.
+- **A rebuild** is a migration that makes a table again to change what SQLite cannot alter in place (adding a check
+  to a table that holds rows is one).
+- **The bridge** is what turns a query built with Drizzle into the statement our `D1.batch` runs.
+
+## The rules
+
+### TB-1. drizzle-orm and drizzle-kit are pinned exactly, and move together
+
+`drizzle-orm` and `drizzle-kit` are exactly `1.0.0-rc.6` in the root's `catalog`, and move by hand as one pair, in
+one commit, after reading what changed. `@better-auth/drizzle-adapter` is exactly the version of `better-auth` (the
+one `better-auth` itself depends on) and moves with it. `@alchemy.run/better-auth` asks for exactly `1.0.0-rc.5` as
+an optional peer; that mismatch is accepted
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-drizzle-is-pinned-at-rc6.md)). A package asks
+for each as `"catalog:"`.
+
+Check: built. `.syncpackrc.json` holds all three out of `bun run deps:update` (its `updateGroups`, each with how to
+move it) and pins them to an exact range (a `semverGroups` entry, read by `bun run deps:lint`, which no check runs);
+`bun run config-sync:check` and `bun run version-sync`, both in `bun run check`, hold each to `"catalog:"` once a
+package asks for it ([Versions and configuration kept in step](../sync-commands.md)).
+
+### TB-2. A table is its own kind: one table a file
+
+A table lives in `<Name>.table.ts`, the file named in PascalCase for its table, the const exported under the SQL
+table name, with its indexes and checks in the same file:
+
+```ts
+export const itemRow = sqliteTable("itemRow", { ... }, (t) => [ ... ])
+```
+
+A `relations` kind is added when a query first needs one. drizzle-kit reads a glob of `*.table.ts`, never a barrel
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-table-is-its-own-kind.md)).
+
+Check: not built yet: step 3 adds `table` (and `relations`) to the kinds registry, which `bun run check` reads.
+
+### TB-3. Tables live in their context's host
+
+Catalog's tables are in `catalog-host`; access's and Better Auth's in `access-host`. A host may import another
+context's `.table.ts` files, so a foreign key across contexts is typed, and nothing else of that host
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-tables-live-in-each-contexts-host.md)).
+
+Check: not built yet: step 3 adds the one exception to `bun run beep laws boundaries`, with a test for the refusal.
+
+### TB-4. Drizzle stays out of contract, domain, kernel and web
+
+`drizzle-orm` and `drizzle-kit` are imported only in `@beep/d1`, `@beep/better-auth`, the hosts, the app's server and
+CLI, and `drizzle.config.ts`. One table import in a contract would ship sqlite-core to the browser
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-law-keeps-drizzle-out-of-contract-domain-kernel-and-web.md)).
+
+Check: not built yet: step 3 adds the law to `bun run check`, with a test for each refusal. It starts at zero.
+
+### TB-5. Stored names stay, and a migration folder is named
+
+Every stored table, column and index keeps its name. A Drizzle column key equals its SQL name, in our camelCase,
+with no casing transform. A new migration folder is `<timestamp>_<snake_case name>`, the name required; a re-housed
+one keeps its old name after the timestamp
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-stored-names-stay-and-migration-folders-are-named.md)).
+
+Check: not built yet. Step 8's `db make-migrations --name` requires the name, and its `--check` reports a table that
+disagrees with the database the migrations build.
+
+### TB-6. The row schema is the source; the table sits beside it
+
+The Effect Schema stays the source of what a row is, and the decode boundary stays where it is. The table is written
+beside it, the check helper deriving what it can (TB-8). Schemas are never derived from tables: `createSelectSchema`
+gives plain structs, with no brands and null for Option
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-schema-is-the-source-the-table-sits-beside-it.md)).
+
+Check: not built yet. Step 8 adds the parity test in `apps/inventory` (each table's columns equal its row schema's
+encoded fields) and `db make-migrations --check` (the tables against a database built from the migrations).
+
+### TB-7. A table carries every invariant it can hold
+
+Every rule the table definition can express is on the table: not-null, unique, foreign keys and checks. The Effect
+Schema is the first layer, the table the second. A check is never stricter than its schema
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-tables-carry-every-invariant-a-check-can-hold.md)).
+
+Check: not built yet: step 15's checks law holds that every constrained column has a named check or a ledgered
+reason, and the ledger falls to empty.
+
+### TB-8. A finite rule is derived; any other has a property test as its twin
+
+A finite rule is derived from the schema by the check helper: a `LiteralKit`'s literals become an `IN` list, an
+integer, range or length filter becomes a range or `length()` check, an Option becomes a `NULL` branch. A pattern, or
+a rule across columns, is written by hand with a property test as its twin, as
+`apps/inventory/test/server/ItemChecks.slow.test.ts` does
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-checks-are-derived-where-finite-and-tested-where-not.md)).
+The helper is small and ours, beside the tables, borrowing beep-effect's `@beep/effect-drizzle` conventions; a note
+goes upstream so that package can replace it later, and sending it is Benjamin's
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-check-helper-is-thin-and-local.md)).
+
+Check: not built yet: step 5 builds the helper with its tests; step 15's law (TB-7).
+
+### TB-9. Every typed column has a type guard
+
+SQLite does not type a column (`quantityOnHand >= 0` accepts `'abc'` and `21.5`), and drizzle cannot declare a
+STRICT table. So every INTEGER and TEXT column whose schema fixes the type gets `typeof(col)` folded into its one
+named check. Each guard is subject to TB-11
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-every-typed-column-gets-a-type-guard.md)).
+
+Check: not built yet: step 5's helper writes the guard; step 15's law (TB-7).
+
+### TB-10. A check is named `<table>_<column>_<rule>`
+
+In our camelCase, as the indexes are named: `item_uom_known`, `item_quantityOnHand_count`,
+`importBatchRow_takeBack_together`. The name is what a log line or a test matches, never a row
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-check-is-named-table-column-rule.md)).
+
+Check: not built yet: step 5's naming function writes it; step 15's law refuses a check of another form.
+
+### TB-11. A check ships only where no stored row breaks it
+
+Adding a check to a table that holds rows rebuilds it, and one breaking row fails the whole migration. So a command
+counts the rows that break each rule (`WHERE NOT (rule)`) on each stage, and a check ships only where the count is
+zero everywhere. A rule with rows against it comes to Benjamin as one question: the rule, its row count and one
+example. No stored row is changed. Production's count is Benjamin's to run
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-check-ships-where-no-stored-row-breaks-it.md)).
+
+Check: not built yet: step 10 builds the violations command and counts local and staging; step 11 is Benjamin's.
+
+### TB-12. Alchemy applies migrations; drizzle-kit generates them
+
+Alchemy applies migrations on every deployed stage and in `bun run dev`, on its own ledger,
+`__alchemy_migrations`; `migrations.table` is never set on the D1 resource. `db migrate` stays the app's command for
+the plain-Vite local database. drizzle-kit generates migrations, checks them and runs studio on a local database, and
+never runs `migrate` or `push` against a database Alchemy manages
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-alchemy-applies-migrations-drizzle-kit-generates-them.md)).
+Each is a command of the app's CLI (`db migrate`, `db make-migrations --name <n> [--custom] [--check]`,
+`db studio [--target dev|vite]`), forwarded by the root's `db:` lines, never a `drizzle-kit` line of its own
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-db-scripts-are-app-cli-commands.md);
+[Commands only](commands-only.md)).
+
+Check: not built yet: step 8 builds the commands, and `--check` runs in CI.
+
+### TB-13. Nothing applied is rewritten
+
+The fourteen migrations move byte for byte into `<timestamp>_<old name>/migration.sql`, in their old order and in
+one commit, so Alchemy's hash of each is unchanged and nothing runs again; the baseline `snapshot.json` sits in the
+fourteenth folder
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-fourteen-migrations-are-rehoused-byte-for-byte.md)).
+`db migrate` renames the fourteen rows of a local `d1_migrations` ledger to the new paths, once, before it applies
+anything, so local data is kept
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-renames-the-local-ledgers-rows.md)).
+
+Check: not built yet: step 2 adds the slow test that applies the flat folder, then the folders, and finds that no
+migration runs twice.
+
+### TB-14. A rebuild is written by hand, on migration 0008's pattern
+
+drizzle-kit writes the additive migrations. Every rebuild is a `--custom` migration written by hand as
+`0008_item_checks.sql` is: `rowid` copied, children first, `PRAGMA defer_foreign_keys`, triggers made again and the
+search index refilled. No migration contains `PRAGMA foreign_keys`: it does nothing inside a transaction, D1 runs
+a migration as one batch, and a generated rebuild that relies on it deletes cascade children (reproduced on SQLite
+inside a transaction, not yet on D1)
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-table-rebuild-is-written-by-hand-under-a-law.md)).
+
+Check: not built yet: step 12 adds the law refusing `PRAGMA foreign_keys` and the test that the three search
+triggers exist after migrating.
+
+### TB-15. Our queries use Drizzle's core builders; writes run in our batch
+
+One `Drizzle` service, `@beep/d1/Drizzle` (`src/Drizzle.service.ts` in the D1 driver), built from the `D1Client` both
+Workers provide, imports nothing of Alchemy and runs no query while it is built
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-drizzle-service-is-beep-d1-drizzle.md)).
+A read is a select with explicit joins; our code uses no `db.query` (relations exist only in `access-host`'s
+`Auth.relations.ts`, for Better Auth) and no `db.transaction`
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-our-queries-use-drizzles-core-builders-only.md)).
+Reads run through `drizzle-orm/effect-d1`. A write is built with Drizzle inside `Effect.try` (a builder can throw),
+turned into a statement by the bridge and run in `D1.batch`, beside any hand-written statement, so every atomic write
+stays one batch. A long list still goes as `json_each` pieces, since D1 binds at most 100 values
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-drizzle-writes-run-in-effects-sql-batch.md)).
+
+Check: not built yet: step 4 builds the service and the bridge, with the slow test of a Drizzle-built write and a
+hand-written statement committing together and failing together. No law refuses `db.query` or `db.transaction`;
+review holds that.
+
+### TB-16. A refused check is a named defect
+
+Every write is decoded by its schema first, and a check is never stricter than its schema, so a refusal means the
+two layers disagree. The driver reads the check's name from D1's message and dies with an `Invariant` naming the
+table and the check; the person sees the "on our side" sentence with a reference ([Errors](errors.md)). No row
+content is shown or logged, and drizzle's `paramsInErrors` stays off
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-refused-check-is-a-named-defect.md)).
+
+Check: not built yet: step 4's test.
+
+### TB-17. Better Auth's tables are ours, and it reaches them through its Drizzle adapter
+
+We declare Better Auth's six tables as Drizzle tables in `access-host`, beside `organization` and `member`, with the
+indexes its performance guide recommends and our checks
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-we-own-better-auths-tables-and-it-uses-its-drizzle-adapter.md)).
+Its `date` and `bigint` columns are two `customType` helpers in `@beep/d1` (ISO text and a number), so no auth table
+is rebuilt
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-auth-date-and-bigint-columns-are-custom-types.md)).
+The site Worker gives `drizzleAdapter` a plain Promise `drizzle-orm/d1` instance over the same binding and tables
+(provider sqlite, transactions off, camelCase) and imports `better-auth/minimal`; the model Worker uses
+`@alchemy.run/better-auth/Drizzle`
+([plain instance](../../explorations/ideal-architecture/decisions/2026-12-03-better-auth-gets-a-plain-drizzle-d1-instance.md),
+[minimal](../../explorations/ideal-architecture/decisions/2026-12-03-the-site-worker-uses-better-auth-minimal.md),
+[model Worker](../../explorations/ideal-architecture/decisions/2026-12-03-the-model-worker-uses-alchemys-better-auth-drizzle-layer.md)).
+Joins are on, with an index `member(userId, createdAt)`
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-better-auth-joins-on-and-an-earliest-membership-index.md)).
+
+Its structural checks come now: id shape, booleans `IN (0,1)`, dates as ISO text, `expiresAt > createdAt`, rate-limit
+counts not negative, `email = lower(email)`, the `invitation.status` and `member.role` lists. A product rule
+(`account.providerId`, a slug pattern, trimmed email, a removed member's user link, dropping `invitation`) is
+Benjamin's, asked on its own with its row count and an example
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-better-auths-tables-get-structural-checks-now.md)).
+
+Check: not built yet. Step 6 declares the tables with the `diffSchema` test against Better Auth's expected schema;
+step 9 moves both Workers, with sign-in, sign-up by invitation and sign-out seen on screen; step 12 ships the checks
+and the index with the query-plan test.
+
+### TB-18. What stays hand-written SQL is listed here, with its reason
+
+Drizzle cannot declare everything we store, and some statements it cannot build. Each one stays hand-written and is
+listed below with its reason. Step 14 adds what each store keeps raw.
+
+Check: review, and step 16's reader who did not build it.
+
+## What stays hand-written SQL
+
+| What | Where | Why |
+| --- | --- | --- |
+| The FTS5 search table `itemSearch` | a migration | Drizzle has no virtual table |
+| The search triggers | a migration | Drizzle has no trigger |
+| The deferrable foreign key | a migration | Drizzle cannot declare `DEFERRABLE` |
+| Every table rebuild | a `--custom` migration | TB-14 |
+
+## The steps that build the checks
+
+| Rules | Step of [goals/drizzle](../../goals/drizzle/PLAN.md) |
+| --- | --- |
+| TB-1 | 1 (built) |
+| TB-13 | 2 |
+| TB-2, TB-3, TB-4 | 3 |
+| TB-15, TB-16 | 4 |
+| TB-8, TB-9, TB-10 | 5, then 15 |
+| TB-17 | 6, 9 and 12 |
+| TB-5, TB-6, TB-12 | 8 |
+| TB-11 | 10 and 11 |
+| TB-14 | 12 |
+| TB-7 | 15 |
+| TB-18 | 14 and 16 |

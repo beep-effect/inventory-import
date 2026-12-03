@@ -135,6 +135,16 @@ values inside the item, stored as JSON text and decoded through their Schemas. E
 point at a row of another. A file on its way in sits in `importUpload` and `importUploadChunk` (not drawn) until it is
 whole, and then becomes an `importDraft` with the same id.
 
+**Coming, not built: the tables in Drizzle.** Today every table is hand-written SQL in the fourteen flat files of
+`migrations/`, and the hosts query it with hand-written `sql` templates through `@beep/d1`.
+[goals/drizzle](../goals/drizzle/PLAN.md) (Benjamin, 2026-12-03) declares each stored table once, as a Drizzle
+`*.table.ts` in its context's host (catalog's in `catalog-host`, access's and Better Auth's in `access-host`) beside
+the row schema that stays its source, with every invariant a check can hold. drizzle-kit then generates the
+migrations over the same fourteen, re-housed byte for byte one folder each, Alchemy still applies them, and the
+stores move to Drizzle's builders through a `@beep/d1/Drizzle` service, every atomic write still one D1 batch. No
+stored name or row changes. The rules, each with the step that builds its check, are in
+[the tables standard](standards/tables.md). So far only the versions are pinned in the root catalog.
+
 ## 2. One row through the import
 
 From `packages/catalog/domain/src/Review/Review.rules.ts` (`RowOutcome`, `Proposal.confidence`, `RowDecision`), `packages/catalog/host/src/ImportStore.adapter.ts` and the
