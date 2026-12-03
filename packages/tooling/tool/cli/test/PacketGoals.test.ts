@@ -31,6 +31,10 @@ const before =
 const files = {
   [spec]: goal,
   [packet]: before,
+  "explorations/ideal-architecture/README.md":
+    '---\ntype: Exploration\nnext: its goals carry the work (the table "Goals" below); the log stays binding\n---\n\n## Goals\n\n' +
+    header +
+    "\n",
   "explorations/e/BRIEF.md": "---\ntype: Brief\n---\n",
   [packetCommandHistory]: "---\ntype: History\n---\n"
 }
@@ -90,6 +94,8 @@ describe("exploration goal lists", () => {
         const migrated = yield* repo.text(repo.join(repo.root, spec))
         expect(migrated).toContain("Opened from [its brief](../../explorations/e/BRIEF.md).")
         const readme = yield* repo.text(repo.join(repo.root, packet))
+        const architecture = yield* repo.text(repo.join(repo.root, "explorations/ideal-architecture/README.md"))
+        expect(architecture).toContain("next: its goals carry the work (see Goals below); the log stays binding")
         expect(readme).toContain("Keep this.")
         expect(readme).not.toContain("goals:")
         expect(readme).toContain("docs links explorations/e")

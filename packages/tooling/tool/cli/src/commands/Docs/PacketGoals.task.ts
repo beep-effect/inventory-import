@@ -299,7 +299,11 @@ export const docsMigratePacketGoals = Effect.fn("Docs.migratePacketGoals")(funct
       lines = [...A.take(lines, table.first), sentence, ...A.drop(lines, table.end)]
     }
     let after = A.join(lines, newline)
-    if (packet === "explorations/ideal-architecture" && A.isReadonlyArrayNonEmpty(tables))
+    if (packet === "explorations/ideal-architecture" && A.isReadonlyArrayNonEmpty(tables)) {
+      after = Str.replace(
+        /^next: its goals carry the work \(the table "Goals" below\);/m,
+        "next: its goals carry the work (see Goals below);"
+      )(after)
       after = Str.replace(
         A.join(
           [
@@ -313,6 +317,7 @@ export const docsMigratePacketGoals = Effect.fn("Docs.migratePacketGoals")(funct
           newline,
         ""
       )(after)
+    }
     if (A.isReadonlyArrayNonEmpty(tables) && packet === "explorations/agent-metrics")
       after = Str.replace(
         " All four came from the brief, are built in this order," + newline + "and none is started.",
