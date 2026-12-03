@@ -63,7 +63,9 @@ the ledger empty and the law refusing any new break in `bun run check`. Nothing 
   are departures from Effect made on purpose. The audit lists each with its decision. Reopening one is
   Benjamin's call.
 - **Moving the UI packages' `internal/` files.** That is [ui-grammar](../ui-grammar/PLAN.md)'s steps 11 to 13
-  (`access-web`, `catalog-web`, the app's web folder). This goal counts them and closes only when those steps have.
+  (`access-web`, `catalog-web`, the app's web folder). Step 11 merged on 2026-12-03 (#711), after the scout, and
+  left `access-web`'s `internal/` holding `identity.ts` alone. This goal counts the rest and closes only when steps
+  12 and 13 have.
 - **Editing a vendored file.** `@beep/identity`, `@beep/schema`, `@beep/utils`, `@beep/types` and the kit's
   vendored components and hooks are beep-effect's; `bun run beep vendor check` pins their exports. What breaks a rule
   there goes into an upstream note, and sending it is Benjamin's.
@@ -86,8 +88,8 @@ the ledger empty and the law refusing any new break in `bun run check`. Nothing 
   script is committed, and the census is that law's output.
 - **One step, one family, one pull request.** A fix lane touches one family of packages and no file another open
   goal is changing. Before starting, fetch main and look for a branch, a pull request or a decision on the same files.
-- **The UI packages wait for ui-grammar.** No file under `packages/access/web`, `packages/catalog/web` or
-  `apps/inventory/src/web` moves for this goal.
+- **The UI packages wait for ui-grammar.** No file under `packages/catalog/web` or `apps/inventory/src/web` moves
+  for this goal.
 - **A new kind, a new exception or a changed rule is Benjamin's**, asked by dialog with its count and one example.
   A move that follows a rule he has answered goes ahead.
 - **No identity string moves.** Moving `identity.ts`, or a file whose identity strings feed stored data or telemetry
@@ -124,7 +126,7 @@ the ledger empty and the law refusing any new break in `bun run check`. Nothing 
       the module it belongs to, as Effect's `FindMyWay.ts` and `FindMyWay/internal/` do.
 - [ ] The vendored packages' breaks are in an upstream note in `docs/`, listed in `docs/index.md`, with what
       beep-effect would change. Sending it is Benjamin's.
-- [ ] ui-grammar's steps 11 to 13 are done, and every UI package's `internal/` holds `identity.ts` or nothing.
+- [ ] ui-grammar's steps 12 and 13 are done (step 11 is), and every UI package's `internal/` holds `identity.ts` or nothing.
 - [ ] The law's ledgers are empty and deleted, and `bun run check` refuses a new break of each rule.
 - [ ] The messy sample imported through Confirm on a fresh database stores 155 items, seen on screen after each step
       that moves a file of a slice, the client or an app.
