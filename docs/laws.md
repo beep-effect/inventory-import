@@ -433,7 +433,8 @@ ledger part, so a base from before the marker is still a base.
   class named `...Words` are a table's shape and pass; a schema or a guard named `...Sentence` passes. Not read: a
   local, a parameter, a re-export, a property and a name with the word in its middle (`sourceWordsFor`). Its ledger
   (`ledgers/words.json` in seven packages) held 48 places in 27 files when it landed, `noticeWords` among them by
-  Benjamin's ruling (renamed with catalog-web). Its tests are `packages/tooling/tool/cli/test/Words.test.ts`.
+  Benjamin's ruling (renamed `noticeSentence` with catalog-web, step 12 of goals/ui-grammar). Its tests are
+  `packages/tooling/tool/cli/test/Words.test.ts`.
 
 **Where a file sits and how it is read**, laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in

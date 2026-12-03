@@ -34,7 +34,7 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { noticeWords } from "@inventory/catalog-web/Notices/Notices.rules"
+import { noticeSentence } from "@inventory/catalog-web/Notices/Notices.rules"
 import type * as ReviewDraft from "@inventory/catalog-web/ReviewDraft.atoms"
 import { holdLock } from "@inventory/client/Locks.browser"
 import { settle, testTime } from "@inventory/client/TestWorld"
@@ -312,7 +312,7 @@ const tab: {
                 theirs: line.theirs
               })),
             /** What this tab says of unsaved decisions, as the person reads it; and the first of it dismissed. */
-            says: () => A.map(registry.get(noticed.notices), (one) => noticeWords(one).text),
+            says: () => A.map(registry.get(noticed.notices), (one) => noticeSentence(one).text),
             dismiss: () => {
               const requiredEntry1 = A.get(registry.get(noticed.notices), 0)
               assertTrue(O.isSome(requiredEntry1), "expected registry.get(noticed.notices)[0]")
