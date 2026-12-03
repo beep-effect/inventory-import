@@ -654,6 +654,7 @@ export const DecisionsFinding = S.TaggedUnion({
   FrozenChanged: { file: fileKey },
   FrozenMissing: { file: fileKey },
   NewLog: { file: fileKey },
+  IrregularPath: { file: fileKey },
   Misnamed: { file: fileKey },
   Unreadable: {
     file: fileKey,
@@ -713,10 +714,18 @@ export type DecisionsFinding = typeof DecisionsFinding.Type
  * @category models
  */
 export declare namespace DecisionsFinding {
+  export type IrregularPath = Extract<DecisionsFinding, { readonly _tag: "IrregularPath" }>
+  export namespace IrregularPath {
+    export interface Encoded {
+      readonly _tag: "IrregularPath"
+      readonly file: string
+    }
+  }
   export type Encoded =
     | { readonly _tag: "FrozenChanged"; readonly file: string }
     | { readonly _tag: "FrozenMissing"; readonly file: string }
     | { readonly _tag: "NewLog"; readonly file: string }
+    | IrregularPath.Encoded
     | { readonly _tag: "Misnamed"; readonly file: string }
     | { readonly _tag: "Unreadable"; readonly file: string; readonly field: string }
     | {

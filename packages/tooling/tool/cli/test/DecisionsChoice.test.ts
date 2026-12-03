@@ -18,9 +18,11 @@ import * as Command from "effect/cli/Command"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { answeredExample, choiceSentence, choices, openExample } from "../src/commands/Decisions/Choice.check.ts"
+import { answeredExample, choiceSentence, choices } from "../src/commands/Decisions/Choice.check.ts"
 import { choiceFindings, choiceOf } from "../src/commands/Decisions/Choice.rules.ts"
+import { decisions, decisionsSentence } from "../src/commands/Decisions/Decisions.check.ts"
 import { decisionsListCommand } from "../src/commands/Decisions/Decisions.command.ts"
+import { isDecisionFile } from "../src/commands/Decisions/Decisions.rules.ts"
 import { ChoiceFinding, OfferedOptions, agreementOf } from "../src/commands/Decisions/Decisions.schema.ts"
 import { listAgainst, listDecisions } from "../src/commands/Decisions/Decisions.task.ts"
 import { freeze, freezeSentence } from "../src/commands/Decisions/Freeze.check.ts"
@@ -73,6 +75,16 @@ const of = (input: { readonly front: ReadonlyArray<string>; readonly fresh: bool
 }
 
 /** The two lines that close every refusal of a missing field: what each holds. */
+const openExample = A.join(
+  [
+    "      options:",
+    '        - "Fields, required on new decisions"',
+    '        - "A sentence in the body"',
+    '      recommended: "Fields, required on new decisions"'
+  ],
+  "\n"
+)
+
 const meaning =
   "    chose: is benjamin, or orchestrator when he left the choice to it; asked: is dialog (the ask tool), chat or\n" +
   "    delegated (with chose: orchestrator); options: lists the labels offered; recommended: is one of them; answer: is\n" +
@@ -366,6 +378,7 @@ describe("decisions list --against", () => {
     "explorations/a/decisions/2026-12-04-open.md": decision({
       front: ["state: open", ...offered, 'recommended: "Fields"']
     }),
+    "explorations/a/decisions/2026-12-04-replaced.md": decision({ front: ["state: superseded"] }),
     [old]: oldText,
     "decisions/2026-11-29-product.md": oldText
   }
@@ -375,14 +388,15 @@ describe("decisions list --against", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree(tree, listAgainst(["explorations/a"]))
       expect(lines).toEqual([
-        "explorations/a/decisions/: 4 answered decisions, 2 taken against the recommendation, 1 it cannot tell, 1 agree; 1 open, not answered yet, left out",
+        "explorations/a/decisions/: 5 answered decisions, 2 taken against the recommendation, 2 it cannot tell, 1 agree; 1 open, not answered yet, left out",
         "Taken against the recommendation (2):",
         "  explorations/a/decisions/2026-12-04-against.md  Against",
         '      recommended: "Fields"; answer: "A sentence"; chose: benjamin, asked: dialog',
         "  explorations/a/decisions/2026-12-04-outside.md  Outside",
         '      recommended: "Fields"; answer: "Neither: a table" (outside the options: Benjamin answered in his own words); chose: benjamin, asked: dialog',
-        "Cannot tell, without the who-chose fields (1):",
+        "Cannot tell, without the who-chose fields (2):",
         `  ${old}`,
+        "  explorations/a/decisions/2026-12-04-replaced.md",
         "Agree with the recommendation (1):",
         "  explorations/a/decisions/2026-12-04-agree.md"
       ])
@@ -399,7 +413,7 @@ describe("decisions list --against", () => {
         "decisions/: 1 answered decisions, 0 taken against the recommendation, 1 it cannot tell, 0 agree; 0 open, not answered yet, left out"
       )
       expect(every[0]).toBe(
-        "every decisions folder: 5 answered decisions, 2 taken against the recommendation, 2 it cannot tell, 1 agree; 1 open, not answered yet, left out"
+        "every decisions folder: 6 answered decisions, 2 taken against the recommendation, 3 it cannot tell, 1 agree; 1 open, not answered yet, left out"
       )
       expect(plain).toEqual(["No decision files."])
     })
@@ -491,28 +505,46 @@ describe("decision review cases", () => {
     )
   )
 
-  it.effect("checks the same visible decision path that a linked packet lists", () =>
-    inTree(
-      { "goals/linked/README.md": "", "source/2026-12-04-one.md": oldText },
-      Effect.gen(function* () {
-        const repo = yield* Repo
-        yield* onMain()
-        expect((yield* repo.run("ln", ["-s", "../../source", "goals/linked/decisions"])).code).toBe(0)
-        const linked = "goals/linked/decisions/2026-12-04-one.md"
-        const checked = yield* choices()
-        expect(checked).toEqual([
-          found.Missing.make({
-            file: linked,
-            line: 5,
-            state: "answered",
-            keys: ["chose", "asked", "options", "recommended", "answer"]
+  for (const baseline of ["main", "branch"]) {
+    for (const [path, target] of [
+      ["goals/linked/decisions/2026-12-04-one.md", "../../../source/decisions/2026-12-04-one.md"],
+      ["goals/linked/decisions", "../../source/decisions"],
+      ["goals/linked", "../source"],
+      ["decisions", "source/decisions"],
+      ["decisions/2026-12-04-one.md", "../source/decisions/2026-12-04-one.md"]
+    ] as const) {
+      it.effect(`refuses and skips ${path} linked on ${baseline}`, () =>
+        inTree(
+          { "source/decisions/2026-12-04-one.md": oldText, "goals/README.md": "" },
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            yield* repo.write(repo.join(repo.root, repo.dirname(path), ".keep"), "")
+            if (baseline === "branch") yield* onMain()
+            expect((yield* repo.run("ln", ["-s", target, path])).code).toBe(0)
+            if (baseline === "main") yield* onMain()
+            if (isDecisionFile(path))
+              yield* repo.write(
+                repo.join(repo.root, "source/decisions/2026-12-04-one.md"),
+                decision({ front: five({ answer: "A sentence" }) })
+              )
+            const refused = path === "goals/linked" ? "goals/linked/decisions" : path
+            const sentence = `${refused}: a decision must be a regular file in a real folder. Put the file itself there and replace any symbolic link in its path.`
+            const report = yield* Effect.map(decisions(), render(decisionsSentence))
+            expect(printed(report)).toEqual([`err: docs:check FAIL  ${sentence}`])
+            const checked = yield* choices()
+            expect(checked).toEqual([found.Held.make({ fresh: 0, carrying: 0 })])
+            for (const packets of [[], [Str.startsWith("decisions")(path) ? "decisions" : "goals/linked"]]) {
+              const rows = yield* listAgainst(packets)
+              expect(rows[0]).toContain("0 answered decisions, 0 taken against the recommendation, 0 it cannot tell")
+              expect(rows).toContain(`Skipped ${sentence}`)
+              const plain = yield* listDecisions(packets)
+              expect(plain).toEqual([`Skipped ${sentence}`, "No decision files."])
+            }
           })
-        ])
-        const rows = yield* listAgainst(["goals/linked"])
-        expect(rows).toContain(`  ${linked}`)
-      })
-    )
-  )
+        )
+      )
+    }
+  }
 
   it.effect("reads only the requested packet, including a packet named decisions", () =>
     inTree(

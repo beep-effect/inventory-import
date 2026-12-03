@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -21,7 +22,7 @@ import { err, out } from "../../Report.schema.ts"
 import { frontmatterOf } from "../Docs/Corpus.rules.ts"
 import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { choiceOf } from "./Choice.rules.ts"
-import { candidates, frozenPath } from "./Decisions.check.ts"
+import { inventory, irregularSentence, frozenPath } from "./Decisions.check.ts"
 import type { Entry } from "./Decisions.rules.ts"
 import {
   baseName,
@@ -48,33 +49,6 @@ import { stateOf } from "./Supersession.rules.ts"
  */
 export const decisionsFolderOf = (packet: string): string => (packet === "decisions" ? packet : `${packet}/decisions`)
 
-/** The decision files of the packets named, every one when none is. */
-const decisionFilesOf = Effect.fn("Decisions.filesOf")(function* (
-  packets: ReadonlyArray<string>
-): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-  if (A.isReadonlyArrayEmpty(packets)) return yield* Effect.map(candidates, A.filter(isDecisionFile))
-  const repo = yield* Repo
-  const folders = A.dedupe(
-    A.map(
-      A.filter(packets, (packet) => /^(?:decisions|(?:explorations|goals)\/(?!\.{1,2}$)[^/]+)$/.test(packet)),
-      decisionsFolderOf
-    )
-  )
-  const entries = yield* Effect.forEach(folders, (folder) => repo.entries(repo.join(repo.root, folder)), {
-    concurrency: 1
-  })
-  return A.sort(
-    A.filter(
-      A.map(
-        A.filter(A.flatten(entries), (entry) => !entry.directory),
-        (entry) => repo.relative(entry.path, repo.root)
-      ),
-      isDecisionFile
-    ),
-    Order.String
-  )
-})
-
 /**
  * The decisions of the packets named (all of them when none is), a folder at a time: each with its date, its state
  * and its title, oldest first.
@@ -83,10 +57,13 @@ const decisionFilesOf = Effect.fn("Decisions.filesOf")(function* (
  */
 export const listDecisions = Effect.fn("Decisions.list")(function* (
   packets: ReadonlyArray<string>
-): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
   const repo = yield* Repo
   const wanted = A.map(packets, (packet) => `${packet}/decisions`)
-  const found = yield* candidates
+  const { files: found, irregular } = yield* inventory(
+    A.isReadonlyArrayEmpty(packets) ? undefined : A.map(packets, decisionsFolderOf)
+  )
+  const skipped = A.map(irregular, (path) => `Skipped ${irregularSentence(path)}`)
   const files = A.filter(
     found,
     (file) => isDecisionFile(file) && (A.isReadonlyArrayEmpty(wanted) || A.contains(wanted, folderOf(file)))
@@ -105,7 +82,7 @@ export const listDecisions = Effect.fn("Decisions.list")(function* (
       })),
     { concurrency: 1 }
   )
-  if (A.isReadonlyArrayEmpty(rows)) return A.of("No decision files.")
+  if (A.isReadonlyArrayEmpty(rows)) return A.append(skipped, "No decision files.")
   return pipe(
     A.groupBy(rows, (row) => row.folder),
     R.toEntries,
@@ -115,7 +92,8 @@ export const listDecisions = Effect.fn("Decisions.list")(function* (
         A.map(held, (row) => row.line),
         `${folder}/`
       )
-    )
+    ),
+    (lines) => A.appendAll(skipped, lines)
   )
 })
 
@@ -149,9 +127,14 @@ const againstLines = (row: ChoiceRow): ReadonlyArray<string> => {
  */
 export const listAgainst = Effect.fn("Decisions.listAgainst")(function* (
   packets: ReadonlyArray<string>
-): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
   const repo = yield* Repo
-  const files = yield* decisionFilesOf(packets)
+  const wanted = A.map(
+    A.filter(packets, (packet) => /^(?:decisions|(?:explorations|goals)\/(?!\.{1,2}$)[^/]+)$/.test(packet)),
+    decisionsFolderOf
+  )
+  const { files: found, irregular } = yield* inventory(A.isReadonlyArrayEmpty(packets) ? undefined : wanted)
+  const files = A.filter(found, isDecisionFile)
   const read = yield* Effect.forEach(
     files,
     (file) =>
@@ -191,6 +174,7 @@ export const listAgainst = Effect.fn("Decisions.listAgainst")(function* (
     [
       `${where}: ${A.length(answered)} answered decisions, ${A.length(against)} taken against the recommendation, ${A.length(unknown)} it cannot tell, ${A.length(agree)} agree; ${open} open, not answered yet, left out`
     ],
+    A.map(irregular, (path) => `Skipped ${irregularSentence(path)}`),
     A.map(
       unread,
       (one) => `  ${one.row.file}: unreadable state; write open, answered or superseded. Left out of the counts.`

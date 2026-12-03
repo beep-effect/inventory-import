@@ -12,6 +12,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -27,7 +28,7 @@ import { againstMain } from "../Docs/AgainstMain.task.ts"
 import { frontmatterOf } from "../Docs/Corpus.rules.ts"
 import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { choiceFindings } from "./Choice.rules.ts"
-import { candidates } from "./Decisions.check.ts"
+import { inventory } from "./Decisions.check.ts"
 import { isDecisionFile } from "./Decisions.rules.ts"
 import { ChoiceFinding, ChoiceKey, DecisionState } from "./Decisions.schema.ts"
 
@@ -151,11 +152,11 @@ export const choiceSentence: (finding: ChoiceFinding) => Line = ChoiceFinding.ma
 export const choices = Effect.fn("Decisions.choices")(function* (): Effect.fn.Return<
   ReadonlyArray<ChoiceFinding>,
   RepoError,
-  Repo
+  Repo | FileSystem.FileSystem
 > {
   const repo = yield* Repo
   const found = yield* againstMain()
-  const everyFile = yield* candidates
+  const everyFile = (yield* inventory()).files
   const files = A.filter(everyFile, isDecisionFile)
   const main = MainBase.guards.Found(found)
     ? yield* Effect.asSome(repo.run("git", ["ls-tree", "-r", "--name-only", "-z", found.base]))

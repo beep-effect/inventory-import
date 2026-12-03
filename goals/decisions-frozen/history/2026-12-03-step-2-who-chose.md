@@ -137,3 +137,9 @@ The first count read line by line. Recounting the 666 bodies at `a7ab343ab`, joi
 The distinct-file union is 416. No labels were inferred from prose. The two new dialog decisions now put the knowledge-format packet at 40 unknown and two agree; the root remains at 87 unknown.
 
 Review also corrected the packet selector, attribution of free text, YAML title rendering, malformed-state counts, example repairs, finding schemas and enforcement of fields on visible paths under linked folders. Tests cover the actual CLI flag and its original unflagged behavior.
+
+## Second review
+
+Git fixtures reproduced both link findings. Editing a file link's target changed an old decision from unknown to against. An unchanged folder link on main made its child appear new. The decisions check now requires regular decision files in real folders. Both list modes name skipped paths and exclude their targets from the counts. Fixtures cover file, folder and ancestor links introduced on main and on the branch. The tracked index and the tree of origin/main each contained zero decision file, folder or ancestor links.
+
+The first acceptance criterion now names the five exceptions to adding a missing key. The open diagnostic test holds its own literal YAML example. The list fixture includes a superseded decision and checks its path in the unknown group and its contribution to the answered total.

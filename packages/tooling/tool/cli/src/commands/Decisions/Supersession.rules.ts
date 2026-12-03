@@ -313,6 +313,7 @@ export const wantedMarks = (input: {
       FrozenChanged: () => [],
       FrozenMissing: () => [],
       NewLog: () => [],
+      IrregularPath: () => [],
       Misnamed: () => [],
       Unreadable: () => [],
       Unmarked: () => [],
