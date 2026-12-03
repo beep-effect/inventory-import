@@ -78,8 +78,8 @@ layer(TestApp)("the table assistant with no AI key", (it) => {
       )
       expect(readValue.note).toEqual(O.none())
       expect(readValue.changes).toEqual([
-        { kind: "sort", column: "name", direction: "desc" },
-        { kind: "filter", column: "unit", operator: "inArray", values: ["Box"] }
+        { kind: "Sort", column: "name", direction: "Desc" },
+        { kind: "Filter", column: "unit", operator: "inArray", values: ["Box"] }
       ])
 
       const refused = yield* client.assistant.view(request("show items we count with no vendor")).pipe(as("mem_priya"))
@@ -89,7 +89,7 @@ layer(TestApp)("the table assistant with no AI key", (it) => {
       expect(refusedValue.reason).toContain("The rules could not read “show items we count with no vendor”.")
 
       const trail = yield* client.activity.recent().pipe(as("mem_marcus"))
-      expect(A.filter(trail, (row) => row.action === "Asked for a view")).toEqual([])
+      expect(A.filter(trail, (row) => row.action === "AskedForAView")).toEqual([])
     })
   )
 
@@ -152,7 +152,7 @@ const answering = (reply: unknown) =>
 layer(
   testAppWith(
     answering({
-      changes: [{ kind: "filter", column: "counted", operator: "eq", values: ["true"] }],
+      changes: [{ kind: "Filter", column: "counted", operator: "eq", values: ["true"] }],
       cannot: "This table has no vendor column, so items with no vendor could not be picked out."
     })
   )
@@ -179,10 +179,10 @@ layer(
       expect(readValue.note).toEqual(
         O.some("This table has no vendor column, so items with no vendor could not be picked out.")
       )
-      expect(readValue.changes).toEqual([{ kind: "filter", column: "counted", operator: "eq", values: ["true"] }])
+      expect(readValue.changes).toEqual([{ kind: "Filter", column: "counted", operator: "eq", values: ["true"] }])
 
       const trail = yield* client.activity.recent().pipe(as("mem_marcus"))
-      const lines = A.filter(trail, (row) => row.action === "Asked for a view")
+      const lines = A.filter(trail, (row) => row.action === "AskedForAView")
       expect(A.map(lines, (row) => [row.detail, row.agent])).toEqual([
         ["Items: 1 change to the view, answered by scripted/model", O.some("Table assistant")]
       ])
@@ -192,14 +192,14 @@ layer(
       expect(line.detail).not.toContain("vendor")
       // Another organization's trail never shows it.
       const elsewhere = yield* client.activity.recent().pipe(as("mem_tom"))
-      expect(A.filter(elsewhere, (row) => row.action === "Asked for a view")).toEqual([])
+      expect(A.filter(elsewhere, (row) => row.action === "AskedForAView")).toEqual([])
     })
   )
 })
 
 layer(
   testAppWith(
-    answering({ changes: [{ kind: "filter", column: "vendor", operator: "isEmpty", values: [] }], cannot: "" })
+    answering({ changes: [{ kind: "Filter", column: "vendor", operator: "isEmpty", values: [] }], cannot: "" })
   )
 )("the table assistant with a model that names a column the table does not have", (it) => {
   it.effect(
@@ -253,7 +253,7 @@ layer(TestApp)("the table assistant filling a table's search box, with no AI key
       const read = yield* client.assistant.view(searchable("find the steel brackets")).pipe(as("mem_priya"))
       assertTrue(Result.isSuccess(read), "expected readValue to be present")
       const readValue = read.success
-      expect([who(readValue), readValue.changes]).toEqual(["rules", [{ kind: "search", text: "steel brackets" }]])
+      expect([who(readValue), readValue.changes]).toEqual(["rules", [{ kind: "Search", text: "steel brackets" }]])
       const none = yield* client.assistant.view(request("find the steel brackets")).pipe(as("mem_priya"))
       assertTrue(Result.isFailure(none), "expected noneValue to be present")
       const noneValue = none.failure
@@ -262,7 +262,7 @@ layer(TestApp)("the table assistant filling a table's search box, with no AI key
   )
 })
 
-layer(testAppWith(answering({ changes: [{ kind: "search", text: "  steel bracket  " }], cannot: "" })))(
+layer(testAppWith(answering({ changes: [{ kind: "Search", text: "  steel bracket  " }], cannot: "" })))(
   "the table assistant with a model that fills the search box",
   (it) => {
     it.effect(
@@ -285,7 +285,7 @@ layer(testAppWith(answering({ changes: [{ kind: "search", text: "  steel bracket
         expect([who(readValue), modelOf(readValue), readValue.changes]).toEqual([
           "model",
           "scripted/model",
-          [{ kind: "search", text: "steel bracket" }]
+          [{ kind: "Search", text: "steel bracket" }]
         ])
         const none = yield* client.assistant.view(request("show me the steel brackets")).pipe(as("mem_priya"))
         assertTrue(Result.isFailure(none), "expected noneValue to be present")
@@ -303,7 +303,7 @@ layer(testAppWith(answering({ changes: [{ kind: "search", text: "  steel bracket
 // check that the key works takes from, counted by the Usage model (in memory here, as under `bun run dev`). Once it is
 // used up the rules answer and say so, and the check is refused, until midnight UTC. The clock is the test clock: it
 // starts at midnight UTC, and the next day comes without waiting for one.
-layer(testAppWith(answering({ changes: [{ kind: "sort", column: "name", direction: "asc" }], cannot: "" })))(
+layer(testAppWith(answering({ changes: [{ kind: "Sort", column: "name", direction: "Asc" }], cannot: "" })))(
   "the table assistant and the day's allowance of model calls",
   (it) => {
     it.effect(
@@ -332,7 +332,7 @@ layer(testAppWith(answering({ changes: [{ kind: "sort", column: "name", directio
         const lastValue = last.success
         expect(lastValue.answeredBy).toEqual(AnsweredBy.cases.Rules.make({ reason: usedUpSentence(usedUpWords) }))
         // The rules still do the work: the same sort, read from the words.
-        expect(lastValue.changes).toEqual([{ kind: "sort", column: "name", direction: "asc" }])
+        expect(lastValue.changes).toEqual([{ kind: "Sort", column: "name", direction: "Asc" }])
         // The allowance is the organization's, shared: the check that the key works is refused too, in words.
         const check = yield* client.system.checkAi().pipe(as("mem_marcus"), Effect.flip)
         expect(S.is(ModelCallsUsedUp)(check) ? check.reason : check).toBe(

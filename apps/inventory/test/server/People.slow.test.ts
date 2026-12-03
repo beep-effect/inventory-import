@@ -165,9 +165,9 @@ layer(TypedApp)("people", (it) => {
       const trail = yield* client.activity.recent().pipe(samIs)
       expect(A.map(trail, (row) => [row.action, row.detail, row.actorName])).toEqual(
         expect.arrayContaining([
-          ["Added a person", "Sam Okafor as editor", "Dana Whitfield"],
-          ["Changed a role", "Sam Okafor: editor to admin", "Dana Whitfield"],
-          ["Changed a role", "Dana Whitfield: admin to editor", "Dana Whitfield"]
+          ["AddedPerson", "Sam Okafor as editor", "Dana Whitfield"],
+          ["ChangedRole", "Sam Okafor: editor to admin", "Dana Whitfield"],
+          ["ChangedRole", "Dana Whitfield: admin to editor", "Dana Whitfield"]
         ])
       )
     })

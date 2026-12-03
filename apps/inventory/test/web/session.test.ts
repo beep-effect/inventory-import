@@ -269,11 +269,11 @@ describe("who is signed in, asked again", () => {
       t.registry.subscribe(t.member.member, () => members.push(t.who()))
       t.ask()
       yield* settle
-      expect([t.who(), t.view().status]).toEqual([keyOf("mem_dana/org_prairie"), "ready"])
+      expect([t.who(), t.view().status]).toEqual([keyOf("mem_dana/org_prairie"), "Ready"])
       answerAt(t.page, 1, signedInAs({ who: "dana", organization: "prairie" }), 200)
       yield* settle
       expect([t.who(), t.asked(), t.page.left]).toEqual([keyOf("mem_dana/org_prairie"), false, []])
-      expect(A.filter(drawn, (status) => status !== "ready")).toEqual([])
+      expect(A.filter(drawn, (status) => status !== "Ready")).toEqual([])
       expect(A.filter(members, (who) => !O.contains(who, MemberKey.make("mem_dana/org_prairie")))).toEqual([])
     })
   )
@@ -296,7 +296,7 @@ describe("who is signed in, asked again", () => {
         yield* settle
         // Left on purpose (nothing asks first), and until it has gone: nobody else's, and nothing is sent.
         expect([t.page.left, t.onPurpose]).toEqual([["/"], ["left on purpose"]])
-        expect([t.who(), t.asked(), t.view().status]).toEqual([keyOf("mem_dana/org_prairie"), true, "ready"])
+        expect([t.who(), t.asked(), t.view().status]).toEqual([keyOf("mem_dana/org_prairie"), true, "Ready"])
         expect(A.filter(members, (who) => !O.contains(who, MemberKey.make("mem_dana/org_prairie")))).toEqual([])
       }
     })
@@ -359,7 +359,7 @@ describe("who is signed in, asked again", () => {
       yield* settle
       expect([t.who(), t.view().status, t.asked(), O.isNone(t.view().error)]).toEqual([
         keyOf("mem_dana/org_prairie"),
-        "ready",
+        "Ready",
         true,
         false
       ])
@@ -389,7 +389,7 @@ describe("who is signed in, asked again", () => {
       t.registry.mount(t.session.refreshSession)
       t.registry.set(t.session.refreshSession, undefined)
       yield* settle
-      expect(t.view().status).toBe("loading")
+      expect(t.view().status).toBe("Loading")
       answerAt(t.page, 1, signedInAs({ who: "marcus", organization: "prairie" }), 200)
       yield* settle
       expect([t.who(), t.page.left]).toEqual([keyOf("mem_marcus/org_prairie"), []])

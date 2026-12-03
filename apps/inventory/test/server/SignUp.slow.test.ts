@@ -41,7 +41,7 @@ layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" }
         })
         expect(signIn.status).toBe(401)
         const session = yield* ada.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })
-        expect(session.json).toMatchObject({ status: "SignedOut", features: { signUp: "closed" } })
+        expect(session.json).toMatchObject({ status: "SignedOut", features: { signUp: "Closed" } })
       })
     )
   }
@@ -63,7 +63,7 @@ layer(
       expect(refused.status).toBe(403)
       expect(refused.json).toMatchObject({ message: signUpClosedMessage })
       const page = yield* stranger.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })
-      expect(page.json).toMatchObject({ status: "SignedOut", features: { signUp: "invited" } })
+      expect(page.json).toMatchObject({ status: "SignedOut", features: { signUp: "Invited" } })
       // The emails themselves are not told to the browser.
       // Read as written, every key kept: the contract's schema would leave an extra one out.
       const sent = yield* answerAs(page, S.Struct({ features: S.Record(S.String, S.Unknown) }))

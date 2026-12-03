@@ -177,7 +177,7 @@ class SignInSecret extends S.Opaque<SignInSecret, { readonly brand: unique symbo
 /** What the site says of a signed-in session: the member it acts as (ids only are read here). */
 class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.Literal("ready"),
+    status: S.Literal("Ready"),
     actor: S.Struct({ id: S.String, organizationId: S.String })
   }).annotate({ description: "The signed-in member reported by the stack." })
 ) {}
@@ -191,7 +191,7 @@ class ServedAt extends S.Opaque<ServedAt, { readonly brand: unique symbol }>()(
 
 /** What the site says of a signed-in session, the member whole: what the in-memory run's session lookup reads. */
 class ReadyMember extends S.Opaque<ReadyMember, { readonly brand: unique symbol }>()(
-  S.Struct({ status: S.Literal("ready"), actor: Member }).annotate({
+  S.Struct({ status: S.Literal("Ready"), actor: Member }).annotate({
     description: "The ready member returned by the session endpoint."
   })
 ) {}
@@ -757,7 +757,7 @@ const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
   const uploads = yield* client.activity.recent().pipe(Effect.orDie)
   deepStrictEqual(
     A.map(
-      A.filter(uploads, (one) => one.action === "Uploaded a file" && Str.startsWith(table.fileName)(one.detail)),
+      A.filter(uploads, (one) => one.action === "UploadedAFile" && Str.startsWith(table.fileName)(one.detail)),
       (one) => [one.actorId, one.actorName, one.detail]
     ),
     [[actor.id, actor.name, "finish-retry.csv: 25 rows staged, nothing imported yet"]]

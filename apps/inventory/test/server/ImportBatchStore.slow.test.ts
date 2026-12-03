@@ -272,7 +272,7 @@ const cases: ReadonlyArray<Case> = [
           A.map(held.prairie.lines, (line) => line.action),
           Order.String
         )
-      ).toEqual(["Imported items", "Took back an import"])
+      ).toEqual(["ImportedItems", "TookBackAnImport"])
       expect(held.prairie.marks.length).toBe(5)
     }
   },

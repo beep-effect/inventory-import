@@ -16,6 +16,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
@@ -312,9 +313,10 @@ const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
   expect(foreignKeys).toEqual([])
 
   const refused = yield* executor.batch(["UPDATE item SET category = 'components'"]).pipe(Effect.exit)
-  expect(refused._tag).toBe("Failure")
+  expect(Exit.isFailure(refused)).toBe(true)
   yield* appliedFrom({ executor, dir: source })
-  expect(yield* ledger(executor)).toEqual(applied)
+  const reapplied = yield* ledger(executor)
+  expect(reapplied).toEqual(applied)
 }, Effect.scoped)
 
 layer(NodeServices.layer, { timeout: "120 seconds" })(

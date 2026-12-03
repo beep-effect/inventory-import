@@ -119,7 +119,7 @@ layer(TypedApp)("an accept made before its field's column was matched again", (i
         { rowId: "row-55", field: "unitCost", kind: "accept" }
       ])
       const still = yield* client.imports.get({ params }).pipe(marcus)
-      expect([still.status, still.revision]).toEqual(["open", after.revision])
+      expect([still.status, still.revision]).toEqual(["Open", after.revision])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
 
       // Made on the draft as it is now, the accept is applied.

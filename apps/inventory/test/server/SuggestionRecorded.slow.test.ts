@@ -1,6 +1,6 @@
 /**
  * A request for suggestions recorded in the catalog's model (catalog-28, access-05), through the real handlers and SQL
- * and the models in memory: once the suggestions and their "Asked for suggestions" line are stored, the handler sends
+ * and the models in memory: once the suggestions and their "AskedForSuggestions" line are stored, the handler sends
  * `RecordSuggestion` to the server Api under the line's id, as the person with the `Suggestions` agent acting for
  * them, so the model records one `SuggestionRecorded` naming both; the same press again proposes nothing and records
  * nothing more. A refusal of the model, or a model Worker that cannot be reached, is logged and loses nothing: the
@@ -119,7 +119,7 @@ layer(testAppOn(ArmedModels))("a request for suggestions, recorded in the catalo
       expect(first.made).toHaveLength(2)
       const trail = yield* client.activity.recent().pipe(marcus)
       // The request's one audit line, whose id the command was sent under.
-      const lines = A.filter(trail, (entry) => entry.action === "Asked for suggestions")
+      const lines = A.filter(trail, (entry) => entry.action === "AskedForSuggestions")
       const history = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
       const suggested = A.filter(history, (event) => event.tag === "SuggestionRecorded")
       expect(A.map(suggested, (event) => [event.by, event.agent, event.commandId])).toEqual(
@@ -150,7 +150,7 @@ layer(testAppOn(ArmedModels))("a request for suggestions, recorded in the catalo
       const view = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
       expect(view.suggestions).toEqual(answered.suggestions)
       const trail = yield* client.activity.recent().pipe(marcus)
-      const asked = A.filter(trail, (line) => line.action === "Asked for suggestions")
+      const asked = A.filter(trail, (line) => line.action === "AskedForSuggestions")
       expect(A.filter(asked, (line) => Str.startsWith("refused.csv:")(line.detail))).toHaveLength(1)
       expect(logged).toContain("The catalog's model and D1 disagree")
       expect(logged).toContain(staged.id)

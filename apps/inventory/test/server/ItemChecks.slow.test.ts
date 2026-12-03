@@ -49,7 +49,7 @@ const parents = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
   yield* sql`INSERT OR IGNORE INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount,
       status, createdAt)
-    VALUES ('imp_checks', 'org_prairie', 'mem_dana', 'Dana Whitfield', 'checks.csv', '{}', 1, 'imported',
+    VALUES ('imp_checks', 'org_prairie', 'mem_dana', 'Dana Whitfield', 'checks.csv', '{}', 1, 'Imported',
       '2026-11-23T00:00:00.000Z')`
   yield* sql`INSERT OR IGNORE INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName,
       confirmedAt)
@@ -91,7 +91,7 @@ const writeItem: {
   ): Effect.Effect<boolean> =>
     held(sql`INSERT INTO item (id, organizationId, sku, skuKey, name, category, uom, unitCost,
         importId, batchId, sourceRow, createdById, createdBy, createdAt)
-      VALUES ('itm_checks', 'org_prairie', ${item.sku}, ${item.key}, 'Checked item', 'supplies', 'EA', ${item.cost},
+      VALUES ('itm_checks', 'org_prairie', ${item.sku}, ${item.key}, 'Checked item', 'Supplies', 'EA', ${item.cost},
         'imp_checks', 'bat_checks', 1, 'mem_dana', 'Dana Whitfield', '2026-11-23T00:00:00.000Z')`)
 )
 
@@ -139,7 +139,7 @@ layer(TestDatabase, { timeout: "60 seconds" })("the item table's own checks", (i
       const copied = yield* held(sql`INSERT INTO importReplaced (organizationId, importId, batchId, itemId,
             sourceRow, name, category, uom, unitCost, quantityOnHand, isActive, lotTracked, tags, vendors, revision,
             revisionAfter)
-          VALUES ('org_prairie', 'imp_checks', 'bat_checks', 'itm_checks', 1, 'Checked item', 'supplies', 'EA',
+          VALUES ('org_prairie', 'imp_checks', 'bat_checks', 'itm_checks', 1, 'Checked item', 'Supplies', 'EA',
             ${kept}, 0, 1, 0, '[]', '[]', 1, 2)`)
       expect(copied).toBe(decimalPattern.test(kept))
     }, Effect.ensuring(removeItem)),

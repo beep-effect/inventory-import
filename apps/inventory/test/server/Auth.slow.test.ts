@@ -39,7 +39,7 @@ const password = testAccountPassword
 // A write any editor may make and a viewer may not: the start of an upload, as the upload screen sends it.
 const head = (fileName: string) => ({
   fileName,
-  kind: "csv",
+  kind: "Csv",
   sheet: null,
   headerRowNumber: 1,
   columns: [{ index: 0, letter: "A", label: "Code" }],
@@ -256,7 +256,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(
         (yield* priya.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })).json
       ).toMatchObject({
-        status: "ready",
+        status: "Ready",
         email: "priya@example-works.test",
         actor: { id: "mem_priya" },
         organizations: [{ id: "org_prairie", name: "Example Works (test)" }]
@@ -345,7 +345,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       ).toBe(200)
       expect((yield* dana.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json).toContainEqual(
         expect.objectContaining({
-          action: "Uploaded a file",
+          action: "UploadedAFile",
           detail: expect.stringContaining("example-works-only.csv")
         })
       )
@@ -353,7 +353,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       const tom = browser("10.0.0.7")
       yield* tom.signIn("tom@sample-supply.test")
       const recent = yield* tom.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })
-      expect(recent.json).not.toContainEqual(expect.objectContaining({ action: "Uploaded a file" }))
+      expect(recent.json).not.toContainEqual(expect.objectContaining({ action: "UploadedAFile" }))
       expect(
         (yield* tom.send("/api/v1/imports/open", { method: "GET", body: O.none(), extra: {} })).json
       ).toMatchObject({ views: [], older: 0 })
@@ -381,7 +381,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       ).toBe("org_northline")
       expect(
         (yield* tom.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json
-      ).not.toContainEqual(expect.objectContaining({ action: "Uploaded a file" }))
+      ).not.toContainEqual(expect.objectContaining({ action: "UploadedAFile" }))
 
       // A header naming another member changes nothing: only the session decides who acts.
       const spoof = yield* tom.send("/api/v1/identity/me", {
@@ -414,7 +414,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(
         (yield* dana.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })).json
       ).toMatchObject({
-        status: "ready",
+        status: "Ready",
         actor: { role: "viewer", organizationId: "org_northline" },
         organizations: [
           { id: "org_prairie", name: "Example Works (test)" },
@@ -569,7 +569,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         Effect.flatMap(Effect.fromResult)
       )
       expect(AnsweredBy.guards.Rules(answer.answeredBy)).toBe(true)
-      expect(answer.changes).toMatchObject([{ kind: "sort", column: "name", direction: "asc" }])
+      expect(answer.changes).toMatchObject([{ kind: "Sort", column: "name", direction: "Asc" }])
       expect(
         (yield* Effect.flatMap(
           priya.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} }),
@@ -673,7 +673,7 @@ layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" }
       expect((yield* answerAs(state, SessionState)).features).toEqual({
         testAccounts: null,
         pwnedPasswordCheck: false,
-        signUp: "closed"
+        signUp: "Closed"
       })
     })
   )
