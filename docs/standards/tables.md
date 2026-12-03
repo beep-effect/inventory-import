@@ -40,19 +40,20 @@ The [Drizzle skill](../agents.md) is drizzle-kit's own; where it and this page d
 ### TB-1. drizzle-orm and drizzle-kit are pinned exactly, and move together
 
 `drizzle-orm` and `drizzle-kit` are exactly `1.0.0-rc.6` in the root's `catalog`, and move by hand as one pair, in
-one commit, after reading what changed. `@better-auth/drizzle-adapter` is exactly the version of `better-auth` (the
-one `better-auth` itself depends on) and moves with it. `@alchemy.run/better-auth` asks for exactly `1.0.0-rc.5` as
+one commit, after reading what changed. `@better-auth/drizzle-adapter` and `@better-auth/core` are exactly the version of `better-auth` (the
+ones `better-auth` itself depends on) and move with it; the core's `diffSchema` is read by access-host's test
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-better-auth-core-is-pinned-for-its-own-schema-diff.md)). `@alchemy.run/better-auth` asks for exactly `1.0.0-rc.5` as
 an optional peer; that mismatch is accepted
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-drizzle-is-pinned-at-rc6.md)). A package asks
 for each as `"catalog:"`.
 
-Built. `config-sync:check`, in `bun run check`, refuses each of the three, and `better-auth`, written as a
-range in the root's `catalog`, whatever the `semverGroups` of `.syncpackrc.json` say (its rule pins holds the two
-pairs exact on its own); `drizzle-kit` at another version than `drizzle-orm`, and `@better-auth/drizzle-adapter` at
-another version than `better-auth`; the one that follows in the catalog without its lead; and any of the four declared
+Built. `config-sync:check`, in `bun run check`, refuses each of the four, and `better-auth`, written as a
+range in the root's `catalog`, whatever the `semverGroups` of `.syncpackrc.json` say (its rule pins holds the three
+pairs exact on its own); `drizzle-kit` at another version than `drizzle-orm`, and `@better-auth/drizzle-adapter` or
+`@better-auth/core` at another version than `better-auth`; the one that follows in the catalog without its lead; and any of the five declared
 by a package while the catalog does not name it
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md);
-[Versions and configuration kept in step](../sync-commands.md)). `.syncpackrc.json` keeps all three out of
+[Versions and configuration kept in step](../sync-commands.md)). `.syncpackrc.json` keeps all four out of
 `bun run beep deps update` (its `updateGroups`, each with how to move it). Once a package asks for one,
 `bun run version-sync`, in `bun run check`, refuses a version written in place of `"catalog:"`. Whether a pair moved
 "after reading what changed" is review's.
