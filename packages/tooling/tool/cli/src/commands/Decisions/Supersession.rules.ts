@@ -1,15 +1,14 @@
 /**
- * Supersession, held at both ends (goals/decisions-frozen, step 1): a new decision names what it replaces in
- * `supersedes:` (a decision whole, `<id>`, or one part of it, `<id>#<part>`), and `bun run beep decisions supersede`
- * writes the answering entry into the old decision's `superseded_by:`, with `state: superseded` when the whole of it
- * is replaced (explorations/knowledge-format/decisions/2026-12-03-a-superseded-decisions-state.md). The writer writes
- * one end and the command the other, so the check holds them equal both ways: an entry of `supersedes:` names a
- * decision and is answered on it, a mark is answered by a `supersedes:`, and `state: superseded` stands exactly where a
- * mark names the whole decision. The values written before the freeze stay (`Decisions.data.ts`).
+ * Supersession, held at both ends: a new decision names what it replaces in `supersedes:` (a decision whole, `<id>`,
+ * or one part of it, `<id>#<part>`), and `bun run beep decisions supersede` writes the answering entry into the old
+ * decision's `superseded_by:`, with `state: superseded` when the whole of it is replaced. The writer writes one end and
+ * the command the other, so the check holds them equal both ways: an entry of `supersedes:` names a decision and is
+ * answered on it, a mark is answered by a `supersedes:`, and `state: superseded` stands exactly where a mark names the
+ * whole decision. The values written before the freeze stay (`legacyValues`).
  *
  * The one thing not to break: nothing here reads the disk. The frontmatter is the corpus reader's YAML
- * (`Docs/Corpus.rules.ts`), so a list under a key is a list, and the mark is written by editing only the lines of
- * `state:` and `superseded_by:`, every other byte of the file kept.
+ * (`frontmatterOf`), so a list under a key is a list, and the mark is written by editing only the lines of `state:` and
+ * `superseded_by:`, every other byte of the file kept.
  *
  * @packageDocumentation
  */
@@ -27,7 +26,7 @@ import { frontmatterOf, typeOf } from "../Docs/Corpus.rules.ts"
 import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { legacyValues } from "./Decisions.data.ts"
 import type { DecisionReference, LegacyKey, LinkKey } from "./Decisions.schema.ts"
-import { DecisionReferences, DecisionsFinding, SupersedeFinding } from "./Decisions.schema.ts"
+import { DecisionReferences, DecisionsFinding, SupersedeFinding, Wanted } from "./Decisions.schema.ts"
 
 /**
  * A decision file's identifier: its path without `.md`.
@@ -230,13 +229,6 @@ export const supersession = (
   }
 }
 
-/** The marks one old decision is to carry: the entries of `superseded_by:`, and whether one names it whole. */
-export interface Wanted {
-  readonly old: string
-  readonly entries: ReadonlyArray<string>
-  readonly whole: boolean
-}
-
 /**
  * The marks `decisions supersede` writes for the new decisions named (every decision when none is): for each old
  * decision their `supersedes:` names, the entries its `superseded_by:` must hold; or, when an entry of a named
@@ -269,16 +261,20 @@ export const wantedMarks = (input: {
   return Result.succeed(
     A.map(olds, (old) => {
       const own = A.filter(claims, (claim) => claim.old === old)
-      return { old, entries: A.map(own, (claim) => claim.entry), whole: A.some(own, (claim) => claim.whole) }
+      return Wanted.make({
+        old,
+        entries: A.map(own, (claim) => claim.entry),
+        whole: A.some(own, (claim) => claim.whole)
+      })
     })
   )
 }
 
-/** A frontmatter fence: `---`, white space after it allowed. */
-const isFence = (line: string): boolean => /^---[ \t]*$/.test(line)
+/** A frontmatter fence: `---`, white space after it allowed, and the `\r` of a file whose lines end in CRLF. */
+const isFence = (line: string): boolean => /^---[ \t]*\r?$/.test(line)
 
 /** A line that carries on the value of the key above it: indented, or an item of a list written at the key's column. */
-const continues = (line: string): boolean => /^[ \t]/.test(line) || /^-([ \t]|$)/.test(line)
+const continues = (line: string): boolean => /^[ \t]/.test(line) || /^-([ \t\r]|$)/.test(line)
 
 /** A text written as a YAML string in double quotes. */
 const quoted = (text: string): string => `"${pipe(text, Str.replaceAll("\\", "\\\\"), Str.replaceAll('"', '\\"'))}"`
@@ -286,7 +282,7 @@ const quoted = (text: string): string => `"${pipe(text, Str.replaceAll("\\", "\\
 /**
  * An old decision's text with entries added to its `superseded_by:` (the key added before the closing fence when the
  * file has none) and, when one names the whole decision, its `state:` set to `superseded`. Every other line is kept
- * byte for byte, so the freeze sees only the mark. None when nothing changes; the reason when the frontmatter cannot be
+ * byte for byte, and a line written ends as the file's lines end (LF or CRLF), so the freeze sees only the mark. None when nothing changes; the reason when the frontmatter cannot be
  * edited.
  *
  * @category rules
@@ -302,6 +298,8 @@ export const markedText = (input: {
   const frontmatter = frontmatterOf(text)
   if (!Frontmatter.guards.Mapping(frontmatter)) return refuse("its frontmatter is no YAML mapping")
   const lines = Str.split("\n")(text)
+  // A line written ends as the file's own lines do: CRLF in a file whose first line does.
+  const ending = O.exists(A.head(lines), Str.endsWith("\r")) ? "\r" : ""
   const closing = A.findFirstIndex(lines, (line, index) => index > 0 && isFence(line))
   if (O.isNone(closing)) return refuse("its frontmatter has no closing ---")
   const existing = referencesOf({ fields: frontmatter.fields, key: "superseded_by" })
@@ -316,13 +314,13 @@ export const markedText = (input: {
   const stated = restate
     ? pipe(
         stateLine,
-        O.flatMap((line) => A.replace(lines, line - 1, "state: superseded")),
+        O.flatMap((line) => A.replace(lines, line - 1, `state: superseded${ending}`)),
         O.getOrElse(() => lines)
       )
     : lines
   const written = A.prepend(
-    A.map(all, (entry) => `  - ${quoted(entry)}`),
-    "superseded_by:"
+    A.map(all, (entry) => `  - ${quoted(entry)}${ending}`),
+    `superseded_by:${ending}`
   )
   const marked = O.match(R.get(frontmatter.keys, "superseded_by"), {
     onNone: () => A.appendAll(A.appendAll(A.take(stated, closing.value), written), A.drop(stated, closing.value)),

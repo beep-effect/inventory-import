@@ -15,9 +15,10 @@ The code, in `packages/tooling/tool/cli/src/commands/`:
 
 - The data first, `Decisions/Decisions.schema.ts`: `DecisionId` (a path from the root without `.md`, by
   [the identifier decision](../../../explorations/knowledge-format/decisions/2026-12-03-a-decision-is-named-by-its-path-without-md.md));
-  `DecisionReference` (the decision and an optional, non-empty part) and `DecisionReferenceFromString`, which reads
+  `DecisionReference` (the decision and an optional part, not blank) and `DecisionReferenceFromString`, which reads
   `<id>` or `<id>#<part>`; `DecisionReferences`, a non-empty YAML list of them, the value of both `supersedes:` and
-  `superseded_by:`; `Decision` given `supersedes` and `supersededBy`; `LegacyKey` and `LegacyValue`; the new cases
+  `superseded_by:`, read per key so a refusal names its line (`Decision` keeps title, date and state for
+  `decisions list`); `PartName`; `Wanted`; `LegacyKey` and `LegacyValue`; the new cases
   of `DecisionsFinding` (`LinkUnread`, `NotADecision`, `Unmarked`, `Unclaimed`, `StateStale`, `StateUnmarked`);
   `FreezeFinding`; `SupersedeFinding`. And `Docs/AgainstMain.schema.ts`, `MainBase`: where the branch left `main` and
   what changed since, or why nothing is compared.
@@ -126,3 +127,35 @@ cannot tell a repair from a retarget. A destination written with an escape the r
 line, so that line is compared whole and the repair refused. A decision's part is the writer's words, checked only
 to be there. `rg '^superseded_by:'` finds every decision superseded through the command; the four kept
 `state: superseded` files are found by `rg '^state: superseded'`.
+
+## The review of step 1, the same day
+
+Reviewers checked the branch; each finding was reproduced before it was acted on.
+
+- **Acceptance box 4 was ticked and is not true.** `rg '^superseded_by:'` finds none of the four files that say
+  `state: superseded`, because the SPEC forbids editing them and they were not superseded through the command. The
+  box is unticked; it holds for every decision superseded through the command, and the four wait on Benjamin's answer
+  about the three values beyond the two the goal names (`Decisions.data.ts` and `docs/laws.md` now say they are held
+  pending it).
+- **The new schemas could not generate a value** (SF-7): `DecisionId`'s pattern used lookaheads. It is now a plain
+  pattern and two filters, a part's name is `PartName` (not blank: `<id>#   ` is refused as `<id>#` is), and
+  `test/Decisions.property.test.ts` verifies the generation of every schema this step added, `MainBase` among them.
+- **`Decision`'s `supersedes` and `supersededBy` were never read**, and could not decode a file's strings. They are
+  gone: the link fields are their own schema, `DecisionReferences`, decoded per key by `Supersession.rules.ts`.
+  `Wanted`, the data the rules hand the command, is an `S.Opaque` schema.
+- **The comparison with main had no test of its edges.** `DecisionsFrozen.test.ts` now holds a checkout with no main
+  (the freeze and the plan law both refuse it), a real shallow fetch (`git fetch --depth 1`), an orphan branch before
+  and after its first commit, and a `git mv` of an answered decision; removing `--no-renames` or the shallow test
+  fails them.
+- **`decisions supersede` could not mark a CRLF file** (`---\r` was no fence); it now marks it with lines ending as
+  the file's do, and the freeze lets that through. It reads its file from the folder it was started in or absolutely,
+  and a file that is no decision file is said as such, not as a `supersedes:` fault.
+- `destinationIn` is a fold over `Str.indexOf`, not a loop over a global `RegExp`.
+- `ADR-FORMAT.md` says, above its entry shape, that in this repository a decision is its own file.
+- `main` (cb1ddcb61, documents-graph steps 1 and 2 merged) was merged into the branch; `Docs.command.ts` and
+  `docs/commands.md` conflicted, and both commands now carry their words in `withDescription`, as main's do.
+
+Left to Benjamin, and not built: whether a frozen decision may gain only known keys (a new key, a YAML comment or a
+new `supersedes:` passes now, as the SPEC allows a key main lacks), and whether a link's destination may change only
+when main's target no longer resolves (now any destination may change, so a link can be pointed at another
+document).

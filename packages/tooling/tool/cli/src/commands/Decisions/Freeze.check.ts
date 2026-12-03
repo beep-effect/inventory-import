@@ -1,23 +1,22 @@
 /**
- * The part of `docs check` that freezes a decision once `main` holds it as answered (goals/decisions-frozen, step 1;
- * explorations/knowledge-format/decisions/2026-12-03-a-decision-is-frozen-once-answered.md): on a branch, its body and
- * the values of its frontmatter stay as `main` has them. Every file of a `decisions/` folder is held, the root's, an
- * exploration's and a goal's (2026-12-03-the-freeze-covers-every-decision.md). A change of mind is a new decision
- * whose `supersedes:` names the old one, and each refusal says how.
+ * The part of `docs check` that freezes a decision once `main` holds it as answered: on a branch, its body and the
+ * values of its frontmatter stay as `main` has them. Every file of a `decisions/` folder is held, the root's, an
+ * exploration's and a goal's. A change of mind is a new decision whose `supersedes:` names the old one, and each
+ * refusal says how.
  *
  * Three edits pass. A key `main` lacks may be added. A link's destination may change, its text and every other
- * character of the body kept: the step-1 Markdown reader (`Docs/Markdown.rules.ts`) finds each link's destination in
- * both texts, takes it out of its line, and what is left must be the same. And the marks `decisions supersede` writes:
- * entries added to `superseded_by:` (none taken away), and `state:` from `answered` to `superseded` when an entry of
- * `superseded_by:` names the whole decision. That the marks answer a real `supersedes:` is `Decisions.check.ts`'s.
+ * character of the body kept: the Markdown reader (`writtenLinks`) finds each link's destination in both texts, takes
+ * it out of its line, and what is left must be the same. And the marks `decisions supersede` writes: entries added to
+ * `superseded_by:` (none taken away), and `state:` from `answered` to `superseded` when an entry of `superseded_by:`
+ * names the whole decision. That the marks answer a real `supersedes:` is the decisions check's (`decisions`).
  *
  * Held: a decision `main` holds as `answered` or `superseded` (a superseded one was answered first). One `main` holds
  * as `open` may be answered, and a decision `main` does not hold comes in whole. A decision removed, or moved (a rename
  * reads as its old path gone), is refused.
  *
  * Compared with `main`, not with a hash as the frozen logs are, and on a branch of Markdown alone too, which the plan
- * law leaves (explorations/knowledge-format/decisions/2026-12-03-a-decision-is-compared-with-main.md): the base and
- * the files changed are `Docs/AgainstMain.task.ts`'s, the plan law's.
+ * law leaves, since every change to a decision is Markdown: the base and the files changed are `againstMain`'s, the
+ * plan law's.
  *
  * @packageDocumentation
  */
@@ -89,9 +88,6 @@ const mappingOf = (text: string): O.Option<Frontmatter.Mapping> => {
   return Frontmatter.guards.Mapping(frontmatter) ? O.some(frontmatter) : O.none()
 }
 
-/** A text written as a pattern that matches it and nothing else. */
-const literally = (text: string): RegExp => new RegExp(Str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")(text), "g")
-
 /**
  * Where a link's destination is written in its line, at or after `from`: the first place a `(`, a `<` or a
  * definition's `]:` opens, else the first place at all. None when the line does not hold it as written (an escape
@@ -102,13 +98,9 @@ const destinationIn = (input: {
   readonly destination: string
   readonly from: number
 }): O.Option<number> => {
-  const pattern = literally(input.destination)
-  pattern.lastIndex = input.from
-  const places: Array<number> = []
-  for (let found = pattern.exec(input.line); found !== null; found = pattern.exec(input.line)) {
-    places.push(found.index)
-    pattern.lastIndex = found.index + 1
-  }
+  const places = A.unfold(input.from, (at) =>
+    O.map(Str.indexOf(input.destination)(Str.slice(at)(input.line)), (found) => [at + found, at + found + 1] as const)
+  )
   const opened = A.findFirst(places, (at) => {
     const before = Str.slice(0, at)(input.line)
     return Str.endsWith("(")(before) || Str.endsWith("<")(before) || /\]:[ \t]*$/.test(before)

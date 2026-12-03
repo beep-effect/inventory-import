@@ -1,14 +1,12 @@
 /**
  * A decision as one file (`decisions/<date>-<slug>.md`), the logs frozen in its favour, and what `docs check`,
- * `decisions list` and `decisions move` say of them (goals/merge-conflicts, step 1). Since goals/decisions-frozen,
- * step 1: a decision names the decisions it supersedes (`supersedes:`, whole or a part), the old one carries the mark
- * the command writes (`superseded_by:`), and a decision `main` holds as answered is frozen; what the freeze and
- * `decisions supersede` say.
+ * `decisions list` and `decisions move` say of them (goals/merge-conflicts, step 1). A decision names the decisions it
+ * supersedes (`supersedes:`, whole or a part), the old one carries the mark the command writes (`superseded_by:`), and
+ * a decision `main` holds as answered is frozen; what the freeze and `decisions supersede` say.
  *
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -88,17 +86,22 @@ export declare namespace DecisionState {
 }
 
 /**
- * A decision's identifier: its path from the repository's root without `.md`
- * (explorations/knowledge-format/decisions/2026-12-03-a-decision-is-named-by-its-path-without-md.md). The check
- * resolves it by adding `.md`; that a decision is there is the check's, not the schema's.
+ * A decision's identifier: its path from the repository's root without `.md`. The check resolves it by adding `.md`;
+ * that a decision is there is the check's, not the schema's.
  *
- * @example S.is(DecisionId)("explorations/merge-conflicts/decisions/2026-11-29-no-law-registry") // true
- * @example S.is(DecisionId)("explorations/merge-conflicts/decisions/2026-11-29-no-law-registry.md") // false
+ * @example S.is(DecisionId)("decisions/2026-11-29-a") // true
+ * @example S.is(DecisionId)("decisions/2026-11-29-a.md") // false
  * @category schemas
  */
 export const DecisionId = S.String.check(
-  S.isPattern(/^(?![./])(?!.*\.md$)[^\s#]+$/, {
-    expected: "a decision's path from the root without .md, as decisions/2026-11-29-a-choice"
+  S.isPattern(/^[^\s#]+$/, {
+    expected: "a decision's path from the root without .md, as decisions/2026-11-29-a-choice: no space and no #"
+  }),
+  S.makeFilter((id: string) => !Str.startsWith(".")(id) && !Str.startsWith("/")(id), {
+    expected: "a path from the repository's root, not starting with . or /"
+  }),
+  S.makeFilter((id: string) => !Str.endsWith(".md")(id), {
+    expected: "a decision's path without its .md"
   })
 ).pipe($I.annoteSchema("DecisionId", { description: "A decision's path from the repository's root, without .md" }))
 
@@ -111,15 +114,35 @@ export declare namespace DecisionId {
 }
 
 /**
+ * The name of one part of a decision, in the writer's words: a decision has no anchors, so any words do, but not none
+ * and not only white space.
+ *
+ * @example S.is(PartName)("the second clause") // true
+ * @example S.is(PartName)("   ") // false
+ * @category schemas
+ */
+export const PartName = S.String.check(
+  S.isPattern(/\S/, { expected: "a part named in words, not empty and not only white space" })
+).pipe($I.annoteSchema("PartName", { description: "The name of one part of a decision, in the writer's words" }))
+
+/** The decoded value of `PartName`. */
+export type PartName = typeof PartName.Type
+
+/** The encoded value of `PartName`, written out. */
+export declare namespace PartName {
+  export type Encoded = string
+}
+
+/**
  * A decision named in a link field, whole or one part of it: `<id>` or `<id>#<part>`. A decision has no anchors, so a
- * part's name is the writer's words; it is not empty.
+ * part's name is the writer's words; it is not blank.
  *
  * @category schemas
  */
 export class DecisionReference extends S.Opaque<DecisionReference, { readonly brand: unique symbol }>()(
   S.Struct({
     decision: DecisionId.pipe(S.annotateKey({ description: "The decision named, by its identifier" })),
-    part: S.Option(S.NonEmptyString).pipe(
+    part: S.Option(PartName).pipe(
       S.annotateKey({ description: "The part of it named, in the writer's words; none for the whole decision" })
     )
   }).pipe($I.annoteSchema("DecisionReference", { description: "A decision named whole, or one part of it" }))
@@ -135,7 +158,7 @@ export declare namespace DecisionReference {
 
 /**
  * A `DecisionReference` as a link field writes it: `<id>`, or `<id>#<part>`. What follows the first `#` is the part,
- * so `<id>#` names an empty part and is refused.
+ * so `<id>#` and `<id>#   ` name no part and are refused.
  *
  * @example S.decodeUnknownSync(DecisionReferenceFromString)("decisions/2026-11-29-a#the second clause")
  * // { decision: "decisions/2026-11-29-a", part: some("the second clause") }
@@ -188,8 +211,7 @@ export declare namespace DecisionReferences {
 /**
  * The two link fields of a decision: `supersedes:`, which the writer of a new decision writes, and `superseded_by:`,
  * which `decisions supersede` writes into the old one. Open Knowledge Format 0.3 names `superseded_by` and gives it
- * one path; ours is a list, since a decision may be superseded in parts by several
- * (explorations/knowledge-format/decisions/2026-12-03-a-decision-is-compared-with-main.md).
+ * one path; ours is a list, since a decision may be superseded in parts by several.
  *
  * @category schemas
  */
@@ -206,8 +228,9 @@ export declare namespace LinkKey {
 }
 
 /**
- * What a decision's frontmatter says of it: its title, date and state, and the decisions it supersedes and is
- * superseded by, none when it names none.
+ * What a decision's frontmatter says of it for `decisions list`: its title, date and state. Its link fields are read
+ * apart, each by its own key through `DecisionReferences` (`referencesOf`), so that a refusal names the key and
+ * its line and a decision whose title is missing still has its links checked.
  *
  * @category schemas
  */
@@ -216,21 +239,9 @@ export class Decision extends S.Class<Decision, { readonly brand: unique symbol 
     file: fileKey,
     title: S.String.pipe(S.annotateKey({ description: "The decision in one line" })),
     date: S.String.pipe(S.annotateKey({ description: "The day it was asked, as YYYY-MM-DD" })),
-    state: DecisionState.pipe(S.annotateKey({ description: "Where it stands" })),
-    supersedes: S.Array(DecisionReference).pipe(
-      S.annotateKey({ description: "The decisions, or parts of them, this one replaces" }),
-      S.withConstructorDefault(Effect.succeed([])),
-      S.withDecodingDefaultTypeKey(Effect.succeed([]))
-    ),
-    supersededBy: S.Array(DecisionReference).pipe(
-      S.annotateKey({ description: "The decisions that replace this one, or a part of it, as the command marked it" }),
-      S.withConstructorDefault(Effect.succeed([])),
-      S.withDecodingDefaultTypeKey(Effect.succeed([]))
-    )
+    state: DecisionState.pipe(S.annotateKey({ description: "Where it stands" }))
   },
-  $I.annote("Decision", {
-    description: "One decision file: its title, date and state, and what it supersedes and is superseded by"
-  })
+  $I.annote("Decision", { description: "One decision file: its title, date and state" })
 ) {}
 
 /**
@@ -244,8 +255,31 @@ export declare namespace Decision {
     readonly title: string
     readonly date: string
     readonly state: "open" | "answered" | "superseded"
-    readonly supersedes?: ReadonlyArray<DecisionReference.Encoded>
-    readonly supersededBy?: ReadonlyArray<DecisionReference.Encoded>
+  }
+}
+
+/**
+ * The marks one old decision is to carry, as `decisions supersede` works them out: the entries of its
+ * `superseded_by:`, each `<new id>` or `<new id>#<part>`, and whether one of them names the whole of it.
+ *
+ * @category schemas
+ */
+export class Wanted extends S.Opaque<Wanted, { readonly brand: unique symbol }>()(
+  S.Struct({
+    old: fileKey,
+    entries: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The entries its superseded_by: must hold, as written" })
+    ),
+    whole: S.Boolean.pipe(S.annotateKey({ description: "Whether one entry names the whole decision" }))
+  }).pipe($I.annoteSchema("Wanted", { description: "The marks one old decision is to carry" }))
+) {}
+
+/** The encoded value of `Wanted`, written out. */
+export declare namespace Wanted {
+  export interface Encoded {
+    readonly old: string
+    readonly entries: ReadonlyArray<string>
+    readonly whole: boolean
   }
 }
 
@@ -433,7 +467,7 @@ export declare namespace FreezeFinding {
 
 /**
  * What `decisions supersede` did: an old decision marked, an entry of `supersedes:` it cannot follow, an old decision
- * whose frontmatter it cannot edit, or nothing to mark.
+ * whose frontmatter it cannot edit, a file named that is no decision file, or nothing to mark.
  *
  * @category schemas
  */
@@ -451,6 +485,10 @@ export const SupersedeFinding = S.TaggedUnion({
   Unmarkable: {
     file: fileKey,
     said: S.String.pipe(S.annotateKey({ description: "Why the old decision's frontmatter cannot be edited" }))
+  },
+  Stranger: {
+    named: S.String.pipe(S.annotateKey({ description: "The argument as it was given" })),
+    file: fileKey
   },
   Nothing: {}
 }).pipe($I.annoteSchema("SupersedeFinding", { description: "What decisions supersede did" }))
@@ -477,6 +515,7 @@ export declare namespace SupersedeFinding {
       }
     | { readonly _tag: "Refused"; readonly file: string; readonly line: number; readonly said: string }
     | { readonly _tag: "Unmarkable"; readonly file: string; readonly said: string }
+    | { readonly _tag: "Stranger"; readonly named: string; readonly file: string }
     | { readonly _tag: "Nothing" }
 }
 

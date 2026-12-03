@@ -9,6 +9,10 @@ architecture-wide doctrine. Package-local decisions belong in the affected
 package README or agent guidance. High-bar `shared/*` exports require promotion
 records, not decision-log entries.
 
+In this repository the `DECISIONS.md` logs are frozen: each decision is its own file, `decisions/<date>-<slug>.md` in
+the root, a packet or a goal, with `type`, `title`, `date` and `state` in its frontmatter (`CLAUDE.md`, "Decisions by
+dialog"). The entry shape below is that file's body.
+
 ## Entry shape
 
 Append a dated section:

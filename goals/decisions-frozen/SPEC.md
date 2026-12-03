@@ -47,7 +47,7 @@ that invents an answer or a recommendation for an old file. The typed links betw
       decision is accepted.
 - [x] `bun run beep decisions supersede` (or the name step 1 gives it) writes `superseded_by:` into the old file,
       and the check fails when that key and the new file's `supersedes:` disagree.
-- [x] `rg '^superseded_by:'` finds every superseded decision without running a command.
+- [ ] `rg '^superseded_by:'` finds every superseded decision without running a command.
 - [x] The test of the freeze holds fixtures for the nine edits made to decisions on `main` after they landed, and
       refuses each.
 - [x] Both copies of `ADR-FORMAT.md`, `explorations/README.md` and `CLAUDE.md` no longer tell a writer to edit an

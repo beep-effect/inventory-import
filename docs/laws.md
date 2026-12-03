@@ -42,7 +42,8 @@ copied tests included, with no override.
   entry must name a decision file, and the command writes the answering entry into the old file's `superseded_by:`,
   with `state: superseded` only when the whole is replaced. The check holds the pair equal both ways, and
   `state: superseded` exactly where a mark names the whole. The values written before the freeze stay, each named
-  with its day in `legacyValues` (`Decisions/Decisions.data.ts`); adding one is Benjamin's decision. The frozen logs
+  with its day in `legacyValues` (`Decisions/Decisions.data.ts`); adding one is Benjamin's decision, and the three
+  beside the two the goal names are held there pending his answer. The frozen logs
   stay held by their hash. Its tests are `packages/tooling/tool/cli/test/DecisionsFrozen.test.ts`, the nine edits
   made to decisions on `main` after they landed among them.
 - **A defect is named at its place** (decided for Benjamin by the orchestrator, 2026-12-01;

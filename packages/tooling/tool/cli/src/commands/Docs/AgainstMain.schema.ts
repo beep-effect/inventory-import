@@ -1,6 +1,6 @@
 /**
- * Where a branch left `main`, as a law that holds files against `main` asks for it: the plan law
- * (`PlanChanges.check.ts`) and the freeze of the decisions (`Decisions/Freeze.check.ts`) read the same answer.
+ * Where a branch left `main`, as a law that holds files against `main` asks for it: the plan law (`planChanges`) and
+ * the freeze of the decisions (`freeze`) read the same answer.
  *
  * @packageDocumentation
  */

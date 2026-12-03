@@ -1,9 +1,8 @@
 /**
  * `decisions supersede [file...]`: the other end of a new decision's `supersedes:`, written by the command and never by
- * hand (goals/decisions-frozen, step 1). For each old decision a new one names, it adds the answering entry to the old
- * file's `superseded_by:`, and sets its `state: superseded` when the entry names the whole decision; one replaced in
- * part stays `answered` (explorations/knowledge-format/decisions/2026-12-03-a-superseded-decisions-state.md). Those are
- * the only edits the freeze lets into a decision `main` holds as answered.
+ * hand. For each old decision a new one names, it adds the answering entry to the old file's `superseded_by:`, and
+ * sets its `state: superseded` when the entry names the whole decision; one replaced in part stays `answered`. Those
+ * are the only edits the freeze lets into a decision `main` holds as answered.
  *
  * Run again, it writes nothing: an entry already there is not written twice. When an entry of a named decision's
  * `supersedes:` is no list or names no decision file, it says which and writes nothing at all.
@@ -15,7 +14,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -40,6 +38,12 @@ export const supersedeSentence: (finding: SupersedeFinding) => Line = SupersedeF
         "    Nothing was written."
     ),
   Unmarkable: ({ file, said }) => err(`decisions supersede FAIL  ${file} cannot be marked: ${said}.`),
+  Stranger: ({ named, file }) =>
+    err(
+      `decisions supersede FAIL  ${named} (${file} from the root) is not a decision file under decisions/,\n` +
+        "    explorations/*/decisions/ or goals/*/decisions/. Name the new decision, as a path from the root or from here.\n" +
+        "    Nothing was written."
+    ),
   Nothing: () => out("decisions supersede  every decision a supersedes: names is marked: nothing to write")
 })
 
@@ -54,12 +58,14 @@ export const supersedeDecisions = Effect.fn("Decisions.supersede")(function* (
   const repo = yield* Repo
   const found = yield* candidates
   const files = A.filter(found, isDecisionFile)
-  const from = A.map(named, (one) => decisionFileOf(Str.replace(/^\.\//, "")(one)))
-  const strangers = A.filter(from, (file) => !A.contains(files, file))
-  if (A.isReadonlyArrayNonEmpty(strangers))
-    return A.map(strangers, (file) =>
-      SupersedeFinding.cases.Refused.make({ file, line: 1, said: "is not read: the file is no decision file" })
-    )
+  // A file is named from the folder the command was started in, or absolutely; read from the root.
+  const given = A.map(named, (one) => ({
+    named: one,
+    file: decisionFileOf(repo.relative(repo.resolve(one), repo.root))
+  }))
+  const from = A.map(given, (one) => one.file)
+  const strangers = A.filter(given, (one) => !A.contains(files, one.file))
+  if (A.isReadonlyArrayNonEmpty(strangers)) return A.map(strangers, (one) => SupersedeFinding.cases.Stranger.make(one))
   const read = yield* Effect.forEach(
     files,
     (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => ({ file, text })),

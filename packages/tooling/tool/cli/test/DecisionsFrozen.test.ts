@@ -24,6 +24,9 @@ import {
 import { decisionAgainstMain, freeze, freezeSentence } from "../src/commands/Decisions/Freeze.check.ts"
 import { supersedeDecisions, supersedeSentence } from "../src/commands/Decisions/Supersede.task.ts"
 import { markedText, referencesOf, supersession } from "../src/commands/Decisions/Supersession.rules.ts"
+import { MainBase } from "../src/commands/Docs/AgainstMain.schema.ts"
+import { againstMain } from "../src/commands/Docs/AgainstMain.task.ts"
+import { planChanges, planChangesSentence } from "../src/commands/Docs/PlanChanges.check.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
 /** A decision file: its frontmatter's lines between the fences, then its body. */
@@ -63,9 +66,8 @@ const refusedAt = (input: { readonly line: number; readonly text: string }) => [
 ]
 
 describe("the freeze refuses each of the nine edits made to a decision on main after it landed", () => {
-  // Each pair is small and made up, and does what one edit did (research 06, idea 2): five "Confirmed" lines and four
-  // notes of supersession or of a question answered elsewhere, found with
-  // git log --diff-filter=M -- 'decisions/*.md' 'explorations/*/decisions/*.md' 'goals/*/decisions/*.md'.
+  // Each pair is small and made up, and does what one edit did: five "Confirmed" lines and four notes of supersession
+  // or of a question answered elsewhere, found by git log --diff-filter=M over the three kinds of decisions folder.
   const reverse = "- Reverse: rename the file back and change its readers' import lines."
   const confirmed = "- Confirmed: Benjamin confirmed this by dialog with the orchestrator on 2026-12-02."
 
@@ -223,6 +225,18 @@ describe("the freeze lets through", () => {
     })
   )
 
+  it("the marks written into a decision whose lines end in CRLF, each new line ending so too", () => {
+    const crlf = Str.replaceAll("\n", "\r\n")
+    const newer = "explorations/a/decisions/2026-12-04-new"
+    const before = crlf(decision({ body }))
+    const marked = markedText({ file, text: before, entries: [newer], whole: true })
+    const text = Result.isSuccess(marked) ? marked.success : O.none()
+    expect(text).toEqual(
+      O.some(crlf(decision({ front: ["state: superseded", "superseded_by:", `  - "${newer}"`], body })))
+    )
+    expect(O.map(text, (after) => against(before, after))).toEqual(O.some([]))
+  })
+
   it("a decision main holds as open, then answered and reworded", () => {
     const before = decision({ front: ["state: open"], body: "Question: which?\n" })
     expect(against(before, decision({ body: "Question: which, now?\n\nAnswer: this.\n" }))).toEqual([])
@@ -323,6 +337,7 @@ describe("supersedes: and superseded_by:", () => {
     expect(O.map(decode("decisions/2026-11-29-a"), (reference) => reference.part)).toEqual(O.some(O.none()))
     assertNone(decode("decisions/2026-11-29-a.md"))
     assertNone(decode("decisions/2026-11-29-a#"))
+    assertNone(decode("decisions/2026-11-29-a#   "))
   })
 
   it("refuses a supersedes: that names a file that is not a decision, or no list", () => {
@@ -515,6 +530,187 @@ describe("decisions supersede", () => {
         `decisions supersede FAIL  ${fresh}:6: supersedes: goals/b/SPEC names no decision file`
       )
       expect(answer.same).toBe(true)
+    })
+  )
+})
+
+/** Commits everything in the repository, as Test, unsigned. */
+const commitAll = Effect.fn("commitAll")(function* (message: string): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  yield* repo.run("git", ["add", "--all"])
+  yield* repo.run("git", [
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.test",
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "-q",
+    "--allow-empty",
+    "-m",
+    message
+  ])
+})
+
+describe("the comparison with main the plan law and the freeze share", () => {
+  const answered = decision({ body: "Question: which?\n\nAnswer: this.\n" })
+  const said = MainBase.match({
+    Found: ({ base }) => `Found: ${base}`,
+    NotCompared: ({ why }) => `NotCompared: ${why}`,
+    Uncompared: ({ problem }) => `Uncompared: ${problem}`
+  })
+
+  it.effect(
+    "refuses a checkout with no main, in the freeze and in the plan law",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const answer = yield* inTree(
+        { [file]: answered },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* repo.run("git", ["init", "-q", "-b", "work"])
+          yield* commitAll("work")
+          const frozen = yield* Effect.map(freeze(), render(freezeSentence))
+          const plans = yield* Effect.map(planChanges(), render(planChangesSentence))
+          return { frozen, plans }
+        })
+      )
+      expect(answer.frozen.failed).toBe(true)
+      expect(printed(answer.frozen)).toEqual([
+        "err: docs:check FAIL  the decisions could not be compared with main: neither origin/main nor main is here. Fetch it (git fetch origin main)."
+      ])
+      expect(printed(answer.plans)).toEqual([
+        "err: docs:check FAIL  the plans could not be compared with main: neither origin/main nor main is here. Fetch it (git fetch origin main)."
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses a shallow clone, where main's history may be missing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        { [file]: answered },
+        Effect.gen(function* () {
+          const upstream = yield* Repo
+          yield* onMain()
+          return yield* inTree(
+            {},
+            Effect.gen(function* () {
+              const repo = yield* Repo
+              yield* repo.run("git", ["init", "-q", "-b", "work"])
+              yield* repo.run("git", [
+                "fetch",
+                "-q",
+                "--depth",
+                "1",
+                `file://${upstream.root}`,
+                "main:refs/remotes/origin/main"
+              ])
+              return yield* Effect.map(freeze(), render(freezeSentence))
+            })
+          )
+        })
+      )
+      expect(report.failed).toBe(true)
+      expect(printed(report)).toEqual([
+        expect.stringContaining(
+          "err: docs:check FAIL  the decisions could not be compared with main: the checkout is shallow"
+        )
+      ])
+    })
+  )
+
+  it.effect(
+    "compares nothing before a first commit, or on a branch that shares no history with main",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const answer = yield* inTree(
+        { [file]: answered },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          yield* repo.run("git", ["checkout", "-q", "--orphan", "fresh"])
+          const unborn = yield* againstMain()
+          yield* commitAll("fresh")
+          const apart = yield* againstMain()
+          const frozen = yield* Effect.map(freeze(), render(freezeSentence))
+          return { unborn, apart, frozen }
+        })
+      )
+      expect(said(answer.unborn)).toBe("NotCompared: this checkout has no commit yet")
+      expect(said(answer.apart)).toBe("NotCompared: HEAD shares no history with main")
+      expect(printed(answer.frozen)).toEqual([
+        "out: docs:check OK  the decisions were not compared with main: HEAD shares no history with main"
+      ])
+    })
+  )
+
+  it.effect(
+    "reads a renamed decision as its old path gone, so a decision main holds as answered cannot leave its path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        { [file]: answered },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          yield* repo.run("git", ["mv", file, "explorations/a/decisions/2026-11-29-one-thing-moved.md"])
+          return yield* Effect.map(freeze(), render(freezeSentence))
+        })
+      )
+      expect(report.failed).toBe(true)
+      expect(printed(report)).toEqual([
+        expect.stringContaining(`err: docs:check FAIL  ${file} is gone, and main holds it as answered.`)
+      ])
+    })
+  )
+})
+
+describe("decisions supersede, named from anywhere", () => {
+  const old = "explorations/a/decisions/2026-11-29-old.md"
+  const fresh = "explorations/a/decisions/2026-12-04-new.md"
+  const tree = {
+    [old]: decision({ body: "Answer: yes.\n" }),
+    [fresh]: decision({
+      front: ["state: answered", "supersedes:", '  - "explorations/a/decisions/2026-11-29-old"'],
+      body: "Answer: no.\n",
+      date: "2026-12-04"
+    }),
+    "explorations/a/research/01-report.md": "# A report\n"
+  }
+  const marked = `out: decisions supersede  ${old}: superseded_by: explorations/a/decisions/2026-12-04-new; state: superseded`
+
+  it.effect(
+    "reads a file named absolutely, and one named from the folder it was started in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const absolute = yield* inTree(
+        tree,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          return yield* Effect.map(supersedeDecisions([repo.join(repo.root, fresh)]), render(supersedeSentence))
+        })
+      )
+      const below = yield* inTree(
+        tree,
+        Effect.map(supersedeDecisions(["a/decisions/2026-12-04-new.md"]), render(supersedeSentence)),
+        "explorations"
+      )
+      expect(printed(absolute)).toEqual([marked])
+      expect(printed(below)).toEqual([marked])
+    })
+  )
+
+  it.effect(
+    "says a file that is no decision file is none, and writes nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        tree,
+        Effect.map(supersedeDecisions(["explorations/a/research/01-report.md"]), render(supersedeSentence))
+      )
+      expect(report.failed).toBe(true)
+      expect(printed(report)).toEqual([
+        "err: decisions supersede FAIL  explorations/a/research/01-report.md (explorations/a/research/01-report.md from the root) is not a decision file under decisions/,\n" +
+          "    explorations/*/decisions/ or goals/*/decisions/. Name the new decision, as a path from the root or from here.\n" +
+          "    Nothing was written."
+      ])
     })
   )
 })
