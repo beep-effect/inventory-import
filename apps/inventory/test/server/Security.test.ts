@@ -270,6 +270,7 @@ layer(App)("the API over HTTP", (it) => {
       expect(document.text).toContain("True when trying again may work: a busy or down provider, or a bad answer")
       // The session cookie is the one scheme, required wherever a 401 can come back, and the session answer is open.
       const spec = yield* S.decodeUnknownEffect(OpenApiDocument)(document.json)
+      expect(spec.components.schemas["AuditTrail"]).toMatchObject({ items: { title: "Activity.json" } })
       expect(R.keys(spec.components.securitySchemes)).toEqual(["sessionCookie"])
       const operations = A.flatMap(R.values(spec.paths), (item) => R.toEntries(item))
       for (const [, operation] of operations) {

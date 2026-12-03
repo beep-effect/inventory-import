@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/identity-next": "workspace:*",
     "@beep/schema": "workspace:*",
     "@inventory/access-contract": "workspace:*",
     "@inventory/kernel": "workspace:*",

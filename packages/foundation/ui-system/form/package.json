@@ -24,6 +24,7 @@
   "dependencies": {
     "@beep/browser": "workspace:*",
     "@beep/identity": "workspace:*",
+    "@beep/identity-next": "workspace:*",
     "@effect/atom-react": "catalog:",
     "@inventory/ui": "workspace:*",
     "@tanstack/react-form": "1.33.6",

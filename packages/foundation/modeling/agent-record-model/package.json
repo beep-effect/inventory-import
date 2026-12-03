@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/identity-next": "workspace:*",
     "@beep/schema": "workspace:*",
     "effect": "catalog:"
   },

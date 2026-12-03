@@ -37,6 +37,7 @@
   "dependencies": {
     "@beep/browser": "workspace:*",
     "@beep/csv": "workspace:*",
+    "@beep/identity-next": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/unsafe-assert": "workspace:*",
