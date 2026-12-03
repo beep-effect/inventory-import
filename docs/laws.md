@@ -209,13 +209,11 @@ copied tests included, with no override.
   no `test` script, is refused and nothing is written for it. A fence opened `ts check` needs a service a test
   cannot give it: it is type-checked and not run. One opened `ts broken` fails today: it is neither, until it is fixed. The kit's hashed
   files and what the shapes laws leave out are not read; a fence of another language is no example.
-  - The fences not run, `ts check` and `ts broken`, are places of `unrun-examples:check` (`bun run beep laws
-    unrun-examples`), read in every code file git would commit, with a ledger (`ledgers/unrun-examples.json`, in each
-    package) written by `bun run beep laws example-ledger` and compared with main's as the bans' ledgers are: it only
-    falls. A fence fixed comes off it; one that needs a service may be opened `ts check` in place of a `ts broken` one
-    its file holds. When it was written it held 43 places in 28 files, all `ts broken`: the 46 fences that run passed,
-    42 failed the type-check (a `yield*` outside a generator, a name the fence never declares, a value no `// =>`
-    line reads) or the writer (a `// =>` line inside an `if`), and one sits in a package with no tests.
+  - `bun run beep laws unrun-examples` checks each file's `ts check` and `ts broken` counts separately.
+    `bun run beep laws example-ledger` writes the first ledgers, named `ledgers/unrun-examples-check.json`
+    and `ledgers/unrun-examples-broken.json`. Each file's count for each mark can only fall against main.
+    Fixing a broken fence gives its file no additional service allowance. The doc-migration goal takes the broken
+    count to zero. The empty ledger then refuses every new `ts broken` fence.
 - **Every service and error is accounted for**: a missing Layer shows as a type error in `worker.main.ts`; no `any` or
   `unknown` in an error or requirement channel; no type assertion that hides one.
 - **Failures** (Benjamin, 2026-11-29; `docs/standards/errors.md`, goals/failures-said): a cause reaches words whole,

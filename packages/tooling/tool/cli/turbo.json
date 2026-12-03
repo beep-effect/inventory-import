@@ -1298,7 +1298,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "$TURBO_ROOT$/**/ledgers/unrun-examples.json",
+        "$TURBO_ROOT$/**/ledgers/unrun-examples-{check,broken}.json",
         "src/**"
       ],
       "outputs": []

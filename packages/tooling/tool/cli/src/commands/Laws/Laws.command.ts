@@ -129,7 +129,7 @@ import { trackedIgnored, trackedIgnoredSentence } from "./TrackedIgnored.check.t
 import { trySentence, tryStatements } from "./Try.check.ts"
 import { unchecked, uncheckedSentence } from "./Unchecked.check.ts"
 import { unions, unionsSentence } from "./Unions.check.ts"
-import { exampleLedger, unrunExamples, unrunExamplesSentence } from "./UnrunExamples.check.ts"
+import { exampleLedger, unrunExamples } from "./UnrunExamples.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
 import { words, wordsSentence } from "./Words.check.ts"
 
@@ -650,7 +650,10 @@ export const commentLedgersCommand = Command.make("comment-ledgers", {}, () =>
 
 /** `laws unrun-examples`: every `ts` fence of a doc block runs as a test, but in the files its ledger lists. */
 export const unrunExamplesCommand = Command.make("unrun-examples", {}, () =>
-  Effect.flatMap(unrunExamples, emit(unrunExamplesSentence))
+  Effect.flatMap(
+    unrunExamples,
+    emit((line: Line) => line)
+  )
 ).pipe(
   Command.withShortDescription(
     "Every ts fence of a doc block runs as a test: one opened ts check or ts broken only where its ledger lists it"
@@ -663,11 +666,11 @@ export const unrunExamplesCommand = Command.make("unrun-examples", {}, () =>
 
 /** `laws example-ledger`: the ledger of the fences not run, written from the tree until main holds it. */
 export const exampleLedgerCommand = Command.make("example-ledger", {}, () =>
-  Effect.flatMap(exampleLedger, (written) => emit(ledgerWrittenSentence)([written]))
+  Effect.flatMap(exampleLedger, emit(ledgerWrittenSentence))
 ).pipe(
-  Command.withShortDescription("Writes the ledger of the fences not run from what it finds, until main holds it"),
+  Command.withShortDescription("Writes separate ledgers for type-check-only and broken fences until main holds them"),
   Command.withDescription(
-    "Writes the ledger of `unrun-examples` (the fences opened `ts check` or `ts broken`) from what it finds, again on each run until main holds it; a ledger on main only falls (`docs/laws.md`)"
+    "Writes separate per-file counts for `ts check` and `ts broken` fences. Once main holds a ledger its counts can only fall (`docs/laws.md`)"
   ),
   example({ does: "Writes the ledger of the fences not run from the tree, or leaves one main holds as it is" })
 )

@@ -409,7 +409,7 @@ The repository's rules over its own source
 | `bun run beep laws empty-checks` | Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or "" |
 | `bun run beep laws encoded` | Each schema's written-out Encoded is compared with its own by a generated type test (`docs/standards/schema-first.md`, SF-9). `--write` writes every package's; each package's turbo task `encoded:write` runs `--write --package .` before its own type-check, tests and build |
 | `bun run beep laws event-props` | Every prop named on<X> is a function, never an atom (`docs/standards/building-screens.md`) |
-| `bun run beep laws example-ledger` | Writes the ledger of `unrun-examples` (the fences opened `ts check` or `ts broken`) from what it finds, again on each run until main holds it; a ledger on main only falls (`docs/laws.md`) |
+| `bun run beep laws example-ledger` | Writes separate per-file counts for `ts check` and `ts broken` fences. Once main holds a ledger its counts can only fall (`docs/laws.md`) |
 | `bun run beep laws exports` | The package in this folder has exact exports, one for every component and hook |
 | `bun run beep laws fallow-projects` | Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else |
 | `bun run beep laws fast-refresh` | Every file of screens exports components only, so fast refresh keeps its state |

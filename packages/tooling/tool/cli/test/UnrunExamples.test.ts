@@ -11,8 +11,7 @@ import * as Effect from "effect/Effect"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import type { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
-import { unrunExamples, unrunExamplesSentence, unrunExamplesSpec } from "../src/commands/Laws/UnrunExamples.check.ts"
+import { unrunExamples, unrunExamplesSpec } from "../src/commands/Laws/UnrunExamples.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { readListed } from "../src/commands/Laws/internal/listed.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -37,13 +36,13 @@ const fenced = (info: string) =>
   )
 
 const places = (source: string): ReadonlyArray<number> =>
-  foundIn(readListed({ file: "packages/x/src/a.ts", source }, unrunExamplesSpec.offsets))
+  foundIn(readListed({ file: "packages/x/src/a.ts", source }, unrunExamplesSpec("check").offsets))
 
 describe("laws unrun-examples", () => {
-  it("counts a fence opened ts check or ts broken at its opening line, and passes one that runs", () => {
+  it("counts only ts check fences at their opening lines in the service ledger", () => {
     expect(places(fenced("ts"))).toEqual([])
     expect(places(fenced("ts check"))).toEqual([6])
-    expect(places(fenced("ts broken"))).toEqual([6])
+    expect(places(fenced("ts broken"))).toEqual([])
     // Another language is no example the runner reads, and a fence outside a doc block is code.
     expect(places(fenced("sh check"))).toEqual([])
     expect(places("// ```ts check\nexport const a = 1\n")).toEqual([])
@@ -53,7 +52,7 @@ describe("laws unrun-examples", () => {
   const onMainThen = Effect.fn("onMainThen")(function* (): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
     yield* onMain()
     const found = yield* unrunExamples
-    return printed(render(unrunExamplesSentence)(found))
+    return printed({ lines: found })
   })
 
   /** The law's lines in a repository whose main holds the ledger as given. */
@@ -61,7 +60,8 @@ describe("laws unrun-examples", () => {
     inTree(
       {
         "packages/x/package.json": json({ name: "x" }),
-        "packages/x/ledgers/unrun-examples.json": json(input.ledger),
+        "ledgers/unrun-examples-check.json": json({}),
+        "packages/x/ledgers/unrun-examples-broken.json": json(input.ledger),
         "packages/x/src/a.ts": input.source
       },
       onMainThen()
@@ -71,26 +71,30 @@ describe("laws unrun-examples", () => {
     "passes a fence that runs, refuses one not run outside its ledger, and holds a listed file at its number",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const clean = yield* run({ source: fenced("ts"), ledger: {} })
-      expect(clean).toEqual([expect.stringContaining("out: unrun-examples:check OK")])
+      expect(clean).toEqual([
+        expect.stringContaining("out: unrun-examples:check OK"),
+        expect.stringContaining("out: unrun-examples:check OK")
+      ])
       const refused = yield* run({ source: fenced("ts check"), ledger: {} })
       expect(refused).toEqual([
         expect.stringContaining("err: unrun-examples:check FAIL"),
-        `err: packages/x/src/a.ts:6  ${unrunExamplesSpec.instead}`
+        `err: packages/x/src/a.ts:6  ${unrunExamplesSpec("check").instead}`,
+        expect.stringContaining("out: unrun-examples:check OK")
       ])
       const listed = yield* run({ source: fenced("ts broken"), ledger: { "packages/x/src/a.ts": 1 } })
-      expect(listed).toEqual([expect.stringContaining("out: unrun-examples:check OK")])
+      expect(listed).toEqual(clean)
       const fixed = yield* run({ source: fenced("ts"), ledger: { "packages/x/src/a.ts": 1 } })
       expect(fixed).toContain(
-        "err: packages/x/src/a.ts  is listed in ledgers/unrun-examples.json but breaks the rule no more: take its line off"
+        "err: packages/x/src/a.ts  is listed in ledgers/unrun-examples-broken.json but breaks the rule no more: take its line off"
       )
     })
   )
 
   it.effect(
-    "takes a ts check fence in place of a ts broken one its file holds",
+    "refuses a ts check fence in place of a ts broken one its file holds",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const swapped = yield* run({ source: fenced("ts check"), ledger: { "packages/x/src/a.ts": 1 } })
-      expect(swapped).toEqual([expect.stringContaining("out: unrun-examples:check OK")])
+      expect(swapped).toContainEqual(expect.stringContaining("err: packages/x/src/a.ts:6"))
     })
   )
 })
