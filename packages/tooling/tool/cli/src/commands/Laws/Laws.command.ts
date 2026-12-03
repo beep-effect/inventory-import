@@ -107,6 +107,7 @@ import { silenced, silencedSentence } from "./Silenced.check.ts"
 import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
 import { throwSentence, throwStatements } from "./Throw.check.ts"
+import { trackedIgnored, trackedIgnoredSentence } from "./TrackedIgnored.check.ts"
 import { trySentence, tryStatements } from "./Try.check.ts"
 import { unchecked, uncheckedSentence } from "./Unchecked.check.ts"
 import { unions, unionsSentence } from "./Unions.check.ts"
@@ -999,6 +1000,20 @@ export const throwCommand = Command.make("throw", {}, () =>
   ])
 )
 
+/** `laws tracked-ignored`: no tracked file is one `.gitignore` names. */
+export const trackedIgnoredCommand = Command.make("tracked-ignored", {}, () =>
+  Effect.flatMap(trackedIgnored(), emit(trackedIgnoredSentence))
+).pipe(
+  Command.withDescription("No tracked file is one .gitignore names"),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`tracked-ignored:check`",
+      does: "No tracked file is one `.gitignore` names (`git ls-files -ci --exclude-standard` prints nothing): a generated file stays out of git, so two lanes that each write it never meet there"
+    })
+  ])
+)
+
 /** `laws try`: no `try` statement in any code file git would commit, its doc comments' examples included. */
 export const tryCommand = Command.make("try", {}, () => Effect.flatMap(tryStatements(), emit(trySentence))).pipe(
   Command.withDescription(
@@ -1219,6 +1234,7 @@ export const lawsCommand = Command.make("laws").pipe(
     testAssertsCommand,
     testBodiesCommand,
     throwCommand,
+    trackedIgnoredCommand,
     tryCommand,
     uncheckedCommand,
     unionsCommand,
