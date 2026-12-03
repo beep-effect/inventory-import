@@ -22,7 +22,12 @@ const $I = $AccessContractId.create("Session/SessionState")
  */
 export class TestAccount extends S.Opaque<TestAccount, { readonly brand: unique symbol }>()(
   S.Struct({
-    email: AccountEmail.pipe(S.annotateKey({ description: "The email the account signs in with" })),
+    email: AccountEmail.pipe(
+      S.flip,
+      S.annotateKey({ description: "The email the account signs in with" }),
+      S.flip,
+      S.annotateKey({ description: "The email the account signs in with" })
+    ),
     name: DisplayName.pipe(S.annotateKey({ description: "The account's name, as the sign-in page shows it" })),
     memberships: S.Array(
       S.suspend(() => Membership).annotateKey({ description: "The account's role in one organization" })

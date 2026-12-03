@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
@@ -34,6 +35,7 @@ import { toast } from "sonner"
 
 import { LocaleTag, Shipped, readerTags } from "@beep/locale/LocaleTag"
 
+import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
 import {
   readerLanguage,
@@ -142,7 +144,12 @@ const switchSaid = Atom.fn(
 
 /** Signing in as another test account, said as it happens. When it works the page reloads, so only a refusal is said. */
 const signInSaid = Atom.fn(
-  (target: { readonly email: string; readonly password: string; readonly name: string; readonly from: string }) => {
+  (target: {
+    readonly email: AccountEmail
+    readonly password: string
+    readonly name: string
+    readonly from: string
+  }) => {
     const switching = toast.loading(`Signing in as ${target.name}`)
     return signInAs({ email: target.email, password: target.password }).pipe(
       Effect.catch((refused) =>
@@ -269,7 +276,7 @@ function UserMenu() {
       <span className="grid flex-1 text-left text-sm leading-tight">
         <span className="truncate font-medium">{actor.name}</span>
         <span className="truncate text-xs text-muted-foreground">
-          {O.match(email, { onNone: () => null, onSome: (email) => email })}
+          {O.match(email, { onNone: () => null, onSome: Redacted.value })}
         </span>
       </span>
     </>
@@ -353,7 +360,7 @@ function UserMenu() {
                     <DropdownMenuLabel>Sign in as a test account</DropdownMenuLabel>
                     {A.map(others, (account) => (
                       <DropdownMenuItem
-                        key={account.email}
+                        key={Redacted.value(account.email)}
                         onSelect={() => {
                           signInTo({
                             email: account.email,

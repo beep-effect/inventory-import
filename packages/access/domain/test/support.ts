@@ -4,11 +4,15 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { AccessSeedInput } from "@inventory/access-domain/Access.memory"
@@ -77,7 +81,7 @@ type Account = NonNullable<AccessSeedInput.Encoded["accounts"]>[number]
 const account = (input: Account) => ({
   ...input,
   userId: UserId.make(input.userId),
-  email: AccountEmail.make(input.email)
+  email: Result.getOrThrow(S.decodeResult(AccountEmail)(input.email))
 })
 
 export const danaAccount = account({ userId: "usr_dana", name: "Dana Whitfield", email: "dana@example-works.test" })
@@ -90,13 +94,16 @@ export const elenaAccount = account({ userId: "usr_elena", name: "Elena Sokolova
 export const samAccount = account({ userId: "usr_sam", name: "Sam Okafor", email: "Sam@Example.test" })
 
 export const seed = {
-  accounts: [
-    danaAccount,
-    marcusAccount,
-    elenaAccount,
-    // Signed up with capitals, and in no organization yet.
-    samAccount
-  ],
+  accounts: A.map(
+    [
+      danaAccount,
+      marcusAccount,
+      elenaAccount,
+      // Signed up with capitals, and in no organization yet.
+      samAccount
+    ],
+    (account) => ({ ...account, email: Redacted.value(account.email) })
+  ),
   memberships: [dana, marcus, priya, elena, danaAtSupply]
 } satisfies AccessSeedInput.Encoded
 
