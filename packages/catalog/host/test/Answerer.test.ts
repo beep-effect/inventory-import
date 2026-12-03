@@ -101,7 +101,7 @@ layer(AnswererOpenRouter.pipe(Layer.provideMerge(router)), { buildPerTest: true 
           { ...fields, ...decoded },
           { ...fields, ...decoded }
         ])
-        expect(answerer.status).toBe("on")
+        expect(answerer.status).toBe("On")
         expect(
           A.map(MutableRef.get(spans), (span) => [
             span.name,
