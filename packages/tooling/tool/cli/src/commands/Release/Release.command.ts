@@ -36,7 +36,7 @@ const kind = Argument.ChoiceWithValue("kind", [
   )
 )
 
-/** `release cut <kind>`, which `bun run release <kind>` runs. */
+/** `release cut <kind>`. */
 export const releaseCutCommand = Command.make("cut", { kind }, (args) =>
   Effect.flatMap(release(args.kind), emit(releaseSentence))
 ).pipe(
