@@ -16,6 +16,7 @@ const $I = $RepoCliId.create("Group.schema")
  * @category schemas
  */
 export const Group = LiteralKit([
+  "agents",
   "app",
   "check",
   "ci",
@@ -51,6 +52,7 @@ export type Group = typeof Group.Type
 /** The encoded value of `Group`, written out. */
 export declare namespace Group {
   export type Encoded =
+    | "agents"
     | "app"
     | "check"
     | "ci"

@@ -1,0 +1,219 @@
+/**
+ * Capture over a made-up Claude Code projects folder: only the enrolled repository's sessions are kept, sub-agent and
+ * workflow files among them; a second run with nothing new writes no segment and idle receipts; a half-written line
+ * waits for its end; a file rewritten whole is kept again only when it changed; and a ledger that cannot be read
+ * stops the run. Every session here is invented for the test.
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Digest from "effect/crypto/Digest"
+
+import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
+import { GitHubLogin, MachineName, RepositoryName } from "@beep/agent-record-model/Common"
+import { Coverage, Manifest, Receipt } from "@beep/agent-record-model/Evidence"
+import { Redactor } from "@beep/agent-record-model/Redactor"
+import { SourceReader } from "@beep/agent-record-model/SourceReader"
+import type { OutboxUnwritable } from "@beep/agent-record/AgentRecordTool"
+import { CaptureInvariant, LedgerUnreadable } from "@beep/agent-record/AgentRecordTool"
+import type { CaptureSummary } from "@beep/agent-record/Capture"
+import { capture } from "@beep/agent-record/Capture"
+import { makeClaudeCodeReader, projectFolder } from "@beep/agent-record/ClaudeCodeReader"
+import { EnrolledRepository, LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
+import { redactorKeepsAll } from "@beep/agent-record/Redaction"
+
+/** What a test may fail with, and what it runs with. */
+type Fails = PlatformError.PlatformError | S.SchemaError | LedgerUnreadable | OutboxUnwritable | SourceUnreadable
+type Needs = FileSystem.FileSystem | Path.Path | Scope.Scope | Digest.Digest
+
+const enrollment = LocalEnrollment.make({
+  person: GitHubLogin.make("octocat"),
+  machine: MachineName.make("test-machine"),
+  repositories: [
+    EnrolledRepository.make({ repository: RepositoryName.make("example/widgets"), clones: ["/work/widgets"] }),
+    EnrolledRepository.make({ repository: RepositoryName.make("example/gone"), clones: ["/work/gone"] })
+  ]
+})
+
+/** One transcript line, written out as the harness would: a type, and the working directory when it records one. */
+const line = (fields: { readonly type: string; readonly cwd?: string }) =>
+  fields.cwd === undefined ? `{"type":"${fields.type}"}\n` : `{"type":"${fields.type}","cwd":"${fields.cwd}"}\n`
+
+/** A made-up projects folder: two sessions of the enrolled clone, one in a worktree, and three that are not ours. */
+const plant = Effect.fnUntraced(function* (projects: string): Effect.fn.Return<void, Fails, Needs> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const write = ({ file, text }: { readonly file: string; readonly text: string }) =>
+    Effect.andThen(fs.makeDirectory(path.dirname(path.join(projects, file)), { recursive: true }), () =>
+      fs.writeFileString(path.join(projects, file), text)
+    )
+  const widgets = projectFolder("/work/widgets")
+  const worktree = projectFolder("/work/widgets/.claude/worktrees/lane")
+  yield* write({
+    file: `${widgets}/s1.jsonl`,
+    text: line({ type: "user", cwd: "/work/widgets" }) + line({ type: "assistant" })
+  })
+  yield* write({ file: `${widgets}/s1/subagents/agent-a.jsonl`, text: line({ type: "user", cwd: "/work/widgets" }) })
+  yield* write({ file: `${widgets}/s1/subagents/agent-a.meta.json`, text: '{"agentType":"general"}' })
+  yield* write({ file: `${widgets}/s1/subagents/workflows/wf_x/agent-b.jsonl`, text: line({ type: "user" }) })
+  yield* write({ file: `${widgets}/s1/workflows/wf_x.json`, text: '{"state":"running"}' })
+  yield* write({ file: `${widgets}/s4.jsonl`, text: line({ type: "summary" }) })
+  yield* write({
+    file: `${worktree}/s2.jsonl`,
+    text: line({ type: "user", cwd: "/work/widgets/.claude/worktrees/lane" })
+  })
+  yield* write({
+    file: `${projectFolder("/work/widgets-old")}/s3.jsonl`,
+    text: line({ type: "user", cwd: "/work/widgets-old" })
+  })
+  yield* write({ file: `${projectFolder("/work/other")}/s5.jsonl`, text: line({ type: "user", cwd: "/work/other" }) })
+})
+
+/** A temporary folder holding the projects folder and the data folder. */
+const setUp = Effect.fnUntraced(function* (): Effect.fn.Return<
+  { readonly projects: string; readonly data: string },
+  Fails,
+  Needs
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const root = yield* fs.makeTempDirectoryScoped()
+  const projects = path.join(root, "projects")
+  yield* plant(projects)
+  return { projects, data: path.join(root, "data") }
+})
+
+const run = (where: { readonly projects: string; readonly data: string }) =>
+  Effect.flatMap(makeClaudeCodeReader({ projects: where.projects, enrollment }), (reader) =>
+    capture({ enrollment, data: where.data }).pipe(
+      Effect.provideService(SourceReader, reader),
+      Effect.provideService(Redactor, redactorKeepsAll)
+    )
+  )
+
+const receiptsOf = Effect.fnUntraced(function* (
+  summary: CaptureSummary
+): Effect.fn.Return<ReadonlyArray<Receipt>, Fails, Needs> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const text = yield* fs.readFileString(path.join(summary.run, "receipts.json"))
+  return yield* S.decodeEffect(Receipt.pipe(S.Array, S.fromJsonString))(text)
+})
+
+const manifestOf = Effect.fnUntraced(function* (summary: CaptureSummary): Effect.fn.Return<Manifest, Fails, Needs> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const text = yield* fs.readFileString(path.join(summary.run, "manifest.json"))
+  return yield* S.decodeEffect(S.fromJsonString(Manifest))(text)
+})
+
+// The services every test runs with: the platform's file system and paths, and SHA-256.
+const services = Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)
+
+layer(services)("agents capture", (it) => {
+  it.effect(
+    "keeps the enrolled repository's sessions, sub-agent and workflow files included, and nothing else",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const where = yield* setUp()
+      const summary = yield* run(where)
+      const manifest = yield* manifestOf(summary)
+      const files = A.sort(
+        A.map(manifest.segments, (segment) => segment.file),
+        (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+      )
+      expect(files).toStrictEqual([
+        "s1.jsonl",
+        "s1/subagents/agent-a.jsonl",
+        "s1/subagents/agent-a.meta.json",
+        "s1/subagents/workflows/wf_x/agent-b.jsonl",
+        "s1/workflows/wf_x.json",
+        "s2.jsonl"
+      ])
+      expect([summary.covered, summary.idle, summary.unparsed, summary.absent, summary.unjudged]).toStrictEqual([
+        3, 3, 0, 2, 1
+      ])
+      const receipts = yield* receiptsOf(summary)
+      expect(receipts.length).toBe(8)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a second run with nothing new writes no segment and an idle receipt for each source that is there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      yield* run(where)
+      const again = yield* run(where)
+      expect([again.segments, again.covered, again.idle, again.absent]).toStrictEqual([0, 0, 6, 2])
+      assertTrue(!(yield* fs.exists(path.join(again.run, "manifest.json"))))
+      const receipts = yield* receiptsOf(again)
+      assertTrue(A.every(receipts, (receipt) => !Coverage.guards.covered(receipt.coverage)))
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "waits for a half-written line, then keeps it from where the last capture ended",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      const transcript = path.join(where.projects, projectFolder("/work/widgets"), "s1.jsonl")
+      const first = yield* fs.readFileString(transcript)
+      yield* run(where)
+      yield* fs.writeFileString(transcript, `${first}{"type":"assist`)
+      const half = yield* run(where)
+      expect(half.segments).toBe(0)
+      yield* fs.writeFileString(transcript, `${first}{"type":"assistant"}\n`)
+      const whole = yield* run(where)
+      const manifest = yield* manifestOf(whole)
+      expect(A.map(manifest.segments, (segment) => segment.cursor)).toStrictEqual([
+        expect.objectContaining({ kind: "bytes", from: first.length, to: first.length + 21 })
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "keeps a file rewritten whole again only when it changed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      yield* run(where)
+      yield* fs.writeFileString(
+        path.join(where.projects, projectFolder("/work/widgets"), "s1/workflows/wf_x.json"),
+        '{"state":"done"}'
+      )
+      const changed = yield* run(where)
+      const manifest = yield* manifestOf(changed)
+      expect(A.map(manifest.segments, (segment) => segment.file)).toStrictEqual(["s1/workflows/wf_x.json"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "stops, and writes no outbox, when the ledger cannot be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      yield* fs.makeDirectory(where.data, { recursive: true })
+      yield* fs.writeFileString(path.join(where.data, "ledger.json"), "not a ledger")
+      const error = yield* Effect.flip(run(where)).pipe(
+        Effect.catch(() => Effect.die(CaptureInvariant.make({ message: "the run did not stop" })))
+      )
+      assertTrue(S.is(LedgerUnreadable)(error))
+      assertTrue(!(yield* fs.exists(path.join(where.data, "outbox"))))
+    }, Effect.scoped)
+  )
+})

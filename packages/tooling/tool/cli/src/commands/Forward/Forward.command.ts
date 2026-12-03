@@ -38,6 +38,17 @@ const forwarding = <const Cli extends Forwarded>({
   ).pipe(Command.withShortDescription(forwardTargets[cli].description), Command.withDescription(description))
 
 /**
+ * `beep agents <command>`: the coding-agent record's CLI.
+ *
+ * @category commands
+ */
+export const agentsCommand = forwarding({
+  cli: "agents",
+  description:
+    "The coding-agent record's own CLI (packages/tooling/tool/agent-record) from the root: capture of the enrolled repositories' Claude Code sessions into a local outbox, with a receipt for each source; every word after `agents` is handed to it: `bun run beep agents capture`, `bun run beep agents --help` for its commands."
+}).pipe(example({ words: "--help", does: "Lists the agent record's commands" }))
+
+/**
  * `beep app <group> <command>`: the app's CLI, from `apps/inventory`.
  *
  * @category commands
