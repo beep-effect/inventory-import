@@ -15,7 +15,7 @@ import { Node, createWrappedNode, ts } from "ts-morph"
 
 import { annotationLead, leadFindings } from "../Laws/DocAnnotationLeads.check.ts"
 import { twinHasAdditionalWords } from "../Laws/DocCategories.check.ts"
-import { blockLines, docWords, readBlock } from "./DocBlock.rules.ts"
+import { blockLines, docWords, readBlock, rewriteCategories } from "./DocBlock.rules.ts"
 import type { DocApi, DocRange } from "./DocModel.schema.ts"
 import { declarationDoc } from "./DocSource.rules.ts"
 
@@ -79,48 +79,15 @@ const withCategory =
   ({ indent, nl }: Layout) =>
   (role: string | null) =>
   (raw: string) => {
-    const tags = readBlock(raw).tags
-    if (tags.category === role && tags.extraCategories === undefined) return raw
     if (Str.isEmpty(raw)) return role === null ? "" : `/** @category ${role} */`
-    // A line in a fenced example can itself begin with a tag.
-    const lines = Str.split(raw, /\r?\n/)
-    let fenced = false
-    let seen = false
-    let continuation = false
-    const kept: Array<string> = []
-    for (const line of lines) {
-      const closes = Str.endsWith("*/")(line)
-      const withoutClose = Str.replace(/\s*\*\/$/, "")(line)
-      const content = Str.trim(Str.replace(/^\s*(?:\/\*\*|\*)\s?/, "")(withoutClose))
-      const opensFence = Str.startsWith("```")(content)
-      if (opensFence) fenced = !fenced
-      if (!fenced && /^@category(?:\s|$)/.test(content)) {
-        if (lines.length === 1) return role === null ? "" : `/** @category ${role} */`
-        if (role !== null && !seen) kept.push(Str.replace(/@category.*?(?=\s*\*\/|\s*$)/, `@category ${role}`)(line))
-        else if (Str.includes("/**")(line)) kept.push("/**")
-        else if (closes) kept.push(`${indent} */`)
-        seen = true
-        continuation = true
-        continue
-      }
-      if (
-        continuation &&
-        Str.isNonEmpty(content) &&
-        !/^@[A-Za-z][\w-]*(?:\s|$)/.test(content) &&
-        !opensFence &&
-        !fenced
-      ) {
-        if (closes) kept.push(`${indent} */`)
-        continue
-      }
-      continuation = false
-      kept.push(line)
-    }
-    if (seen) {
-      const edited = A.join(kept, nl)
-      return role === null && A.every(blockLines(edited), (line) => Str.isEmpty(Str.trim(line))) ? "" : edited
+    const edited = rewriteCategories(role)(raw)
+    if (O.isSome(edited)) {
+      return role === null && A.every(blockLines(edited.value), (line) => Str.isEmpty(Str.trim(line)))
+        ? ""
+        : edited.value
     }
     if (role === null) return raw
+    const lines = Str.split(raw, /\r?\n/)
     const closing = lines[lines.length - 1] ?? ""
     if (lines.length > 1 && /^\s*\*\/$/.test(closing)) {
       const gap = /^\s*\*\s*@/.test(lines[lines.length - 2] ?? "") ? [] : [`${indent} *`]

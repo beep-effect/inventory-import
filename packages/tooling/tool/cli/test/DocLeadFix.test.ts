@@ -1,0 +1,92 @@
+/**
+ * Exercises the source spelling of annotation leads and refuses an invalid plan before writing source.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+
+import { Repo } from "../src/Repo.service.ts"
+import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
+import { fixDocRecords } from "../src/commands/Docs/DocMaintenance.task.ts"
+import { inTree, json } from "./support/tree.ts"
+
+const pkgDir = "packages/sample"
+const first = `${pkgDir}/src/First.ts`
+const second = `${pkgDir}/src/Second.ts`
+const config = {
+  [`${pkgDir}/package.json`]: json({ name: "@fixture/sample", scripts: { "docs:model": "model" } }),
+  [`${pkgDir}/tsconfig.json`]: json({ include: ["src"] })
+}
+const fix = (write: boolean) => fixDocRecords({ kind: "leads", asked: O.some("@fixture/sample"), write })
+const withExtractor = <Value, Error, Services>(test: Effect.Effect<Value, Error, Services>) =>
+  Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(test, extractor))
+const reading = (doc: string, lead: string) =>
+  A.join(
+    [
+      'import * as Domain from "@alchemy.run/domain"',
+      doc,
+      `export class Reading extends Domain.Event("Reading", {}, { description: "${lead}" }) {}`,
+      ""
+    ],
+    "\n"
+  )
+
+it.effect(
+  "copies code mentions and punctuation while keeping inline tags",
+  () => {
+    const lead = "The `@beep/*` package writes a `@category` tag."
+    const original = reading("/** Old. @category models @deprecated Keep this. */", lead)
+    return inTree(
+      { ...config, [first]: original },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const path = repo.join(repo.root, first)
+        yield* repo.run("git", ["init", "-q"])
+        const preview = yield* fix(false)
+        const previewSource = yield* repo.text(path)
+        expect(preview[0]?.text).toContain("1 places would change")
+        expect(previewSource).toBe(original)
+        const applied = yield* fix(true)
+        const appliedSource = yield* repo.text(path)
+        const repaired = reading(`/** ${lead} @category models @deprecated Keep this. */`, lead)
+        expect(applied[0]?.text).toContain("1 places changed")
+        expect(appliedSource).toBe(repaired)
+        const repeated = yield* fix(true)
+        const repeatedSource = yield* repo.text(path)
+        expect(repeated[0]?.text).toContain("0 places changed")
+        expect(repeatedSource).toBe(repaired)
+      }).pipe(withExtractor),
+      pkgDir
+    )
+  },
+  60_000
+)
+
+it.effect(
+  "keeps earlier files intact when a later lead cannot be represented",
+  () => {
+    const original = reading("/** Old. */", "A new lead.")
+    const refused = reading("/** Old. */", "A comment delimiter */ ends a block.")
+    return inTree(
+      { ...config, [first]: original, [second]: refused },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("git", ["init", "-q"])
+        const error = yield* Effect.flip(fix(true))
+        const firstSource = yield* repo.text(repo.join(repo.root, first))
+        const secondSource = yield* repo.text(repo.join(repo.root, second))
+        expect(error.path).toBe(repo.join(repo.root, second))
+        expect(error.message).toContain("cannot be written verbatim as a JSDoc paragraph")
+        expect(firstSource).toBe(original)
+        expect(secondSource).toBe(refused)
+      }).pipe(withExtractor),
+      pkgDir
+    )
+  },
+  60_000
+)

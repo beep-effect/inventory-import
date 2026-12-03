@@ -10,7 +10,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { blockLines, docWords } from "../Docs/DocBlock.rules.ts"
+import { blockLines, docWords, rewriteCategories } from "../Docs/DocBlock.rules.ts"
 import type { DocApi } from "../Docs/DocModel.schema.ts"
 import { DocCategory } from "../Docs/DocModel.schema.ts"
 
@@ -21,22 +21,9 @@ import { DocCategory } from "../Docs/DocModel.schema.ts"
  */
 export const categoryRules = ["missing", "outside", "different", "duplicate", "twin-words"] as const
 
-// A category inside a fenced example is part of the example.
 const twinWords = (raw: string) => {
-  let fenced = false
-  let category = false
-  const lines = A.filter(blockLines(raw), (line) => {
-    const content = Str.trim(line)
-    if (Str.startsWith("```")(content)) {
-      fenced = !fenced
-      category = false
-      return true
-    }
-    if (fenced) return true
-    if (Str.isEmpty(content) || /^@[A-Za-z][\w-]*(?:\s|$)/.test(content)) category = /^@category(?:\s|$)/.test(content)
-    return !category
-  })
-  return docWords(A.join(lines, " "))
+  const body = O.getOrElse(rewriteCategories(null)(raw), () => raw)
+  return docWords(A.join(blockLines(body), " "))
 }
 
 const wordCharacter = "[\\p{L}\\p{M}\\p{N}\\p{Pc}]"

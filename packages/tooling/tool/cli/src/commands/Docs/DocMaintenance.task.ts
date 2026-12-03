@@ -40,7 +40,7 @@ const packagesFor = Effect.fn("Docs.packagesFor")(function* (
 })
 
 /**
- * Reports each package's source edits and writes them only when requested.
+ * Plans every selected package's source edits before applying any of them.
  *
  * @category programs
  */
@@ -54,6 +54,7 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
   const extractor = yield* DocExtractor
   const { all, selected } = yield* packagesFor(asked)
   const lines: Array<Line> = []
+  const edits: Array<{ readonly path: string; readonly source: string; readonly next: string }> = []
   const workspaceHash = yield* extractor.workspaceHash(all)
   for (const pkg of selected) {
     const packages = [pkg]
@@ -72,7 +73,7 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
       if (hash !== module.hash) return yield* RepoError.make({ path, message: "Source changed since extraction" })
       const edit = fixSource({ kind, file: module.file, source, records })
       if (O.isSome(edit.problem)) return yield* RepoError.make({ path, message: edit.problem.value })
-      if (write && source !== edit.text) yield* repo.write(path, edit.text)
+      if (write && source !== edit.text) edits.push({ path, source, next: edit.text })
       places += edit.places
       removed += edit.removedTwins
       left += edit.leftTwins.length
@@ -82,6 +83,11 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
         `${pkg.name}  ${places} places ${write ? "changed" : "would change"}${kind === "categories" ? `; ${removed} twin blocks removed; ${left} twin blocks left` : ""}`
       )
     )
+  }
+  for (const { path, source, next } of edits) {
+    if ((yield* repo.text(path)) !== source)
+      return yield* RepoError.make({ path, message: "Source changed since planning its documentation edits" })
+    yield* repo.write(path, next)
   }
   return lines
 })

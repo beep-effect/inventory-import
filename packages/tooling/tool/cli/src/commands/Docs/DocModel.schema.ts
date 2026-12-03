@@ -109,7 +109,7 @@ export declare namespace DocCategory {
  */
 export const DocCategorySource = LiteralKit(["Generated", "Written"]).pipe(
   $I.annoteSchema("DocCategorySource", {
-    description: "Whether a category was generated from the declaration or written as a @category tag"
+    description: "Whether a category was generated from the declaration or written as a `@category` tag"
   })
 )
 
@@ -666,7 +666,7 @@ export class DocSeeTag extends S.Opaque<DocSeeTag, { readonly brand: unique symb
   S.Struct({
     text: S.NonEmptyString.pipe(S.annotateKey({ description: "The tag's text after @see" })),
     links: S.Array(DocLink).pipe(S.annotateKey({ description: "The links in the text" }))
-  }).pipe($I.annoteSchema("DocSeeTag", { description: "One @see tag: its text and its links" }))
+  }).pipe($I.annoteSchema("DocSeeTag", { description: "One `@see` tag: its text and its links" }))
 ) {}
 
 /**
@@ -702,7 +702,9 @@ export class DocTags extends S.Opaque<DocTags, { readonly brand: unique symbol }
       S.OptionFromNullOr
     ),
     default: S.NonEmptyString.pipe(S.annotateKey({ description: "The @default value of a member" }), S.OptionFromNullOr)
-  }).pipe($I.annoteSchema("DocTags", { description: "A block's tags as written: @category, @deprecated and @default" }))
+  }).pipe(
+    $I.annoteSchema("DocTags", { description: "A block's tags as written: `@category`, `@deprecated` and `@default`" })
+  )
 ) {}
 
 /**

@@ -61,6 +61,7 @@ interface BlockTag {
   readonly value: string
   readonly line: number
   readonly range: BlockProblem["range"]
+  readonly valueEnd: number
 }
 
 interface LineProblem {
@@ -202,21 +203,41 @@ const tagsOf = ({
         const line = A.findFirstIndex(lines, ({ range }) => range[0] <= start && start < range[1])
         if (O.isSome(line)) {
           const rawValue = Str.slice(end, node.end - doc.pos)(raw)
-          const values = A.map(Str.split(rawValue, /\r\n|\r|\n/), (text, index) =>
-            Str.trim(index === 0 ? text : Str.replace(/^[ \t]*\* ?/, "")(text))
+          const [first, ...rest] = A.map(
+            A.fromIterable(Str.matchAll(/([^\r\n]*)(?:\r\n|\r|\n|$)/g)(rawValue)),
+            (match) => {
+              const offset = match.index ?? 0
+              const written = Str.trimEnd(match[1] ?? "")
+              return {
+                text: Str.trim(offset === 0 ? written : Str.replace(/^[ \t]*\* ?/, "")(written)),
+                end: end + offset + written.length
+              }
+            }
           )
-          const value = A.join(
-            A.prepend(
-              A.takeWhile(A.drop(values, 1), (text) => !isBlank(text) && !isFenceLine(text)),
-              values[0]
+          const parts = A.prepend(
+            A.takeWhile(
+              rest,
+              ({ text }) =>
+                !isBlank(text) &&
+                !isFenceLine(text) &&
+                (node.tagName.text !== "category" || !isHeadingLine(O.some(text)))
             ),
-            "\n"
+            first ?? { text: "", end }
           )
           tags = A.append(tags, {
             name: node.tagName.text,
-            value: Str.trim(value),
+            value: Str.trim(
+              A.join(
+                A.map(parts, (part) => part.text),
+                "\n"
+              )
+            ),
             line: line.value,
-            range: [start, end]
+            range: [start, end],
+            valueEnd: O.getOrElse(
+              O.map(A.last(parts), (part) => part.end),
+              () => end
+            )
           })
         }
       }
@@ -570,6 +591,75 @@ const fencesOf = ({
   return O.isSome(open) ? A.append(fences, open.value) : fences
 }
 
+const blockTags = ({
+  raw,
+  lines,
+  code,
+  doc
+}: {
+  readonly raw: string
+  readonly lines: ReadonlyArray<BlockLine>
+  readonly code: ReadonlyArray<BlockProblem["range"]>
+  readonly doc?: ts.JSDoc
+}): ReadonlyArray<BlockTag> =>
+  O.match(
+    O.orElse(O.fromNullishOr(doc), () => parseDoc(raw)),
+    {
+      onNone: () => A.empty<BlockTag>(),
+      onSome: (doc) => tagsOf({ raw, lines, code, doc })
+    }
+  )
+
+const removeCategoryRange =
+  (raw: string) =>
+  (tag: BlockTag): BlockProblem["range"] => {
+    const [start] = tag.range
+    const end = tag.valueEnd
+    const prefix = /[^\r\n]*$/.exec(Str.slice(0, start)(raw))?.[0] ?? ""
+    const rest = Str.slice(end)(raw)
+    const restOfLine = /^[^\r\n]*/.exec(rest)?.[0] ?? ""
+    if (/^[ \t]*\*?[ \t]*$/.test(prefix)) {
+      const newline = /^[ \t]*(?:\r\n|\r|\n)/.exec(rest)
+      if (newline !== null) return [start - prefix.length, end + newline[0].length]
+      if (/^[ \t]*\*\/$/.test(restOfLine)) return [start - prefix.length, end]
+    }
+    if (Str.isNonEmpty(Str.trim(Str.replace(/\*\/$/, "")(restOfLine)))) {
+      const gap = /^[ \t]*/.exec(restOfLine)?.[0].length ?? 0
+      return [start, end + gap]
+    }
+    const gap = /[ \t]*$/.exec(prefix)?.[0].length ?? 0
+    return [start - gap, end]
+  }
+
+/**
+ * Rewrites the first category and removes any duplicates. With no role, removes all categories.
+ * The tag's source range leaves neighboring tags, headings and fences intact.
+ *
+ * @category converting
+ */
+export const rewriteCategories =
+  (role: string | null) =>
+  (raw: string): O.Option<string> => {
+    const lines = rawLines(raw)
+    const code = A.map(fencesOf({ lines, end: raw.length }), (fence) => fence.range)
+    const tags = A.filter(blockTags({ raw, lines, code }), (tag) => tag.name === "category")
+    if (A.isReadonlyArrayEmpty(tags)) return O.none()
+    const first = tags[0]
+    let text = raw
+    for (const tag of A.reverse(tags)) {
+      const replaced = role !== null && tag === first
+      if (replaced && tag.value === role) continue
+      const [start, end] = replaced ? [tag.range[0], tag.valueEnd] : removeCategoryRange(text)(tag)
+      let replacement = replaced ? `@category ${role}` : ""
+      // A continuation on the closing line leaves that line's close on its own line.
+      if (replaced && /^[ \t]*\*\/$/.test(Str.slice(end)(text))) {
+        replacement += /(\r\n|\r|\n)[^\r\n]*$/.exec(Str.slice(start, end)(text))?.[1] ?? ""
+      }
+      text = Str.slice(0, start)(text) + replacement + Str.slice(end)(text)
+    }
+    return O.some(text)
+  }
+
 // Match line-local diagnostics to their range in the written block.
 const problemsAt =
   ({ lines, rawLength }: { readonly lines: ReadonlyArray<BlockLine>; readonly rawLength: number }) =>
@@ -604,13 +694,7 @@ export const readScopedBlock = ({
   const lines = A.map(written, (line) => line.text)
   const fences = fencesOf({ lines: written, end: raw.length })
   const code = A.map(fences, (fence) => fence.range)
-  const tags = O.match(
-    O.orElse(O.fromNullishOr(doc), () => parseDoc(raw)),
-    {
-      onNone: () => A.empty<BlockTag>(),
-      onSome: (jsDoc) => tagsOf({ raw, lines: written, code, doc: jsDoc })
-    }
-  )
+  const tags = blockTags({ raw, lines: written, code, ...(doc === undefined ? {} : { doc }) })
   const content = O.match(A.head(tags), {
     onNone: () => lines,
     onSome: (tag) => {
