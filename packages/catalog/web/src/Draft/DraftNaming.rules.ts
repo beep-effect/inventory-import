@@ -12,11 +12,12 @@ import * as R from "effect/Record"
 
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
-import type { Draft, RowChanges, RowDecision } from "./Draft.state.ts"
-import { hasDecision, sameDecision } from "./Draft.state.ts"
+import { hasDecision, sameDecision } from "./Draft.rules.ts"
 import { noRows } from "./DraftHolds.data.ts"
 import { changesOf } from "./DraftHolds.rules.ts"
 import { Named } from "./values/Named.value.ts"
+import type { RowChanges, RowDecision } from "./values/State.value.ts"
+import { State } from "./values/State.value.ts"
 import type { Waiting } from "./values/Waiting.value.ts"
 
 /** One decision of one row. */
@@ -79,9 +80,9 @@ export const joined = (several: ReadonlyArray<O.Option<Named>>): O.Option<Named>
 
 /** What was left over so far, with more of it. */
 export const leaving: {
-  (draft: Draft, more: O.Option<Named>): O.Option<Named>
-  (more: O.Option<Named>): (draft: Draft) => O.Option<Named>
-} = dual(2, (draft: Draft, more: O.Option<Named>): O.Option<Named> => {
+  (draft: State, more: O.Option<Named>): O.Option<Named>
+  (more: O.Option<Named>): (draft: State) => O.Option<Named>
+} = dual(2, (draft: State, more: O.Option<Named>): O.Option<Named> => {
   const several = A.getSomes([draft.leftOver, more])
   return A.isReadonlyArrayNonEmpty(several) ? O.some(eachOnce(several)) : O.none()
 })

@@ -1,0 +1,28 @@
+/**
+ * The resulting draft and ordered intents from one transition.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+import { Intent } from "./Intent.value.ts"
+import { State } from "./State.value.ts"
+
+/** A transition's answer: the draft after it, and what to do. */
+export class Stepped extends S.Opaque<Stepped, { readonly brand: unique symbol }>()(
+  S.Struct({
+    state: State,
+    intents: S.Array(Intent).pipe(
+      S.annotateKey({ description: "What is to be done about the draft, in order: none for most steps" }),
+      S.withConstructorDefault(Effect.succeed([]))
+    )
+  }).annotate({ description: "A draft after one step of the machine, and what is to be done about it" })
+) {}
+export declare namespace Stepped {
+  export interface Encoded {
+    readonly state: State.Encoded
+    readonly intents: ReadonlyArray<Intent.Encoded>
+  }
+}

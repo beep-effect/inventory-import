@@ -1,6 +1,5 @@
 /**
- * What each event does to a draft: the one table `step` in `Draft.rules.ts` reads.
- * Its package's own: nothing but `Draft.rules.ts` imports it.
+ * What each event does to a draft, dispatched by the machine’s `update`.
  *
  * @packageDocumentation
  */
@@ -11,7 +10,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import { Draft, DraftEffect, DraftEvent, Stepped, only, sameDecision, thenStep as then } from "./Draft.state.ts"
+import { only, sameDecision, thenStep as then } from "./Draft.rules.ts"
 import { confirming, holdingBack } from "./DraftConfirm.rules.ts"
 import {
   changeLatest,
@@ -32,46 +31,50 @@ import { deciding, picking, takingUpAll } from "./DraftPresses.rules.ts"
 import { answering, answeringStray, failing, withoutSentParts } from "./DraftSaves.rules.ts"
 import { landingUnknown, notLanded, outWith, sending, withoutStray } from "./DraftSends.rules.ts"
 import { ConfirmPhase } from "./values/ConfirmPhase.value.ts"
+import { Intent } from "./values/Intent.value.ts"
+import { Message } from "./values/Message.value.ts"
 import { Picture } from "./values/Picture.value.ts"
 import { Said } from "./values/Said.value.ts"
 import type { Sides } from "./values/Side.value.ts"
 import { Side } from "./values/Side.value.ts"
+import { State } from "./values/State.value.ts"
+import { Stepped } from "./values/Stepped.value.ts"
 
 /** How a confirm that was not made ends: where its rows go back to, and the step from there. */
 type NotConfirmedBy = {
   readonly back: {
-    (rows: Sides): (draft: Draft) => Draft
-    (draft: Draft, rows: Sides): Draft
+    (rows: Sides): (draft: State) => State
+    (draft: State, rows: Sides): State
   }
   readonly next: {
-    (rows: Sides): (back: Draft) => Stepped
-    (back: Draft, rows: Sides): Stepped
+    (rows: Sides): (back: State) => Stepped
+    (back: State, rows: Sides): Stepped
   }
 }
 
 /** The confirm of this id was not made: its rows go back, and the draft ends where a picture said so meanwhile. */
 const notConfirmed: {
-  (draft: Draft, id: number, by: NotConfirmedBy): Stepped
-  (id: number, by: NotConfirmedBy): (draft: Draft) => Stepped
-} = dual(3, (draft: Draft, id: number, by: NotConfirmedBy): Stepped =>
+  (draft: State, id: number, by: NotConfirmedBy): Stepped
+  (id: number, by: NotConfirmedBy): (draft: State) => Stepped
+} = dual(3, (draft: State, id: number, by: NotConfirmedBy): Stepped =>
   O.match(outWith(draft, id), {
     onNone: () => only(withoutStray(draft, id)),
     onSome: (rows) => {
-      const back: Draft = { ...by.back(draft, rows), confirm: ConfirmPhase.Enum.Idle }
+      const back: State = { ...by.back(draft, rows), confirm: ConfirmPhase.Enum.Idle }
       return O.match(draft.closedSeen, { onNone: () => by.next(back, rows), onSome: (seen) => closing(back, seen) })
     }
   })
 )
 
 export const transition: {
-  (draft: Draft, event: DraftEvent): Stepped
-  (event: DraftEvent): (draft: Draft) => Stepped
-} = dual(2, (draft: Draft, event: DraftEvent): Stepped =>
-  DraftEvent.match(event, {
+  (draft: State, event: Message): Stepped
+  (event: Message): (draft: State) => Stepped
+} = dual(2, (draft: State, event: Message): Stepped =>
+  Message.match(event, {
     // What this browser kept from before a reload comes back as it was. Nothing is sent here: the picture the step
     // finds arrives next, and says whether the import can still be decided.
     Opened: ({ kept }) => {
-      const opened: Draft = Draft.make(
+      const opened: State = State.make(
         { ...draft, onScreen: true, screens: draft.screens + 1 },
         { disableChecks: true }
       )
@@ -86,17 +89,17 @@ export const transition: {
     Left: () =>
       draft.screens > 1
         ? only({ ...draft, screens: draft.screens - 1 })
-        : only(letGo(Draft.make({ ...draft, onScreen: false, screens: 0, matching: false }, { disableChecks: true }))),
+        : only(letGo(State.make({ ...draft, onScreen: false, screens: 0, matching: false }, { disableChecks: true }))),
     TakenUp: ({ here, kept }) => takingUpAll(draft, kept, here === true),
     LeftOverNamed: () =>
-      only(draft.ended ? Draft.make({ ...draft, leftOver: O.none() }, { disableChecks: true }) : draft),
-    MatchStarted: () => only(Draft.make({ ...draft, matching: true }, { disableChecks: true })),
-    MatchEnded: () => only(Draft.make({ ...draft, matching: false }, { disableChecks: true })),
+      only(draft.ended ? State.make({ ...draft, leftOver: O.none() }, { disableChecks: true }) : draft),
+    MatchStarted: () => only(State.make({ ...draft, matching: true }, { disableChecks: true })),
+    MatchEnded: () => only(State.make({ ...draft, matching: false }, { disableChecks: true })),
     // The person's rows, the latest over the earliest; sent at once unless a save is out, with whatever waits.
     Decided: ({ changes }) =>
       sending(
         editing(
-          decidedAgain(Draft.make({ ...draft, leftOver: O.none() }, { disableChecks: true }), R.keys(changes)),
+          decidedAgain(State.make({ ...draft, leftOver: O.none() }, { disableChecks: true }), R.keys(changes)),
           (book) => {
             for (const [rowId, decision] of R.toEntries(changes)) deciding(draft, book, rowId, decision)
           }
@@ -131,8 +134,8 @@ export const transition: {
         onSome: (rows): Stepped =>
           Stepped.make(
             {
-              draft: {
-                ...editing(noneLive(Draft.make({ ...draft, flight: O.none() }, { disableChecks: true })), (book) => {
+              state: {
+                ...editing(noneLive(State.make({ ...draft, flight: O.none() }, { disableChecks: true })), (book) => {
                   for (const [rowId, sent] of R.toEntries(rows)) {
                     if (O.isSome(latest(book, rowId))) continue
                     const refused: Side = { ...sent, live: false, refused: O.some(reason) }
@@ -150,10 +153,7 @@ export const transition: {
                 }),
                 confirm: ConfirmPhase.Enum.Idle
               },
-              effects: [
-                DraftEffect.cases.Say.make({ what: Said.cases.Refused.make({ reason }) }),
-                DraftEffect.cases.Ask.make({})
-              ]
+              intents: [Intent.cases.Say.make({ what: Said.cases.Refused.make({ reason }) }), Intent.cases.Ask.make({})]
             },
             { disableChecks: true }
           )
@@ -172,7 +172,7 @@ export const transition: {
       ) {
         return only(draft)
       }
-      const pressed: Draft = Draft.make(
+      const pressed: State = State.make(
         { ...draft, heldBack: O.none(), pressedOn: shown(draft) },
         { disableChecks: true }
       )
@@ -185,8 +185,8 @@ export const transition: {
       if (O.isSome(pressed.landed)) {
         return Stepped.make(
           {
-            draft: holdingBack(pressed, { until: pressed.landed.value.at, accepts: [], said: O.none() }),
-            effects: [DraftEffect.cases.Ask.make({})]
+            state: holdingBack(pressed, { until: pressed.landed.value.at, accepts: [], said: O.none() }),
+            intents: [Intent.cases.Ask.make({})]
           },
           { disableChecks: true }
         )
@@ -199,7 +199,7 @@ export const transition: {
       O.isNone(outWith(draft, id))
         ? only(withoutStray(draft, id))
         : closing(
-            Draft.make({ ...draft, confirm: ConfirmPhase.Enum.Idle, flight: O.none() }, { disableChecks: true }),
+            State.make({ ...draft, confirm: ConfirmPhase.Enum.Idle, flight: O.none() }, { disableChecks: true }),
             Picture.make({ revision, decisions }, { disableChecks: true })
           ),
     // Nothing was written. The newer picture is asked for, and the person's rows are saved as any decision is.
@@ -209,7 +209,7 @@ export const transition: {
         // The server is past the revision the confirm named: the newer picture is one after it, at least. Still at
         // that revision, the import did not change but a stored item the confirm compares with did: there is no newer
         // picture to wait for, the server's words name the item, and the import asked again shows it as it is now.
-        next: dual(2, (back: Draft, _rows: Sides): Stepped =>
+        next: dual(2, (back: State, _rows: Sides): Stepped =>
           then(
             sending(
               holdingBack(
@@ -222,8 +222,8 @@ export const transition: {
             (after) =>
               Stepped.make(
                 {
-                  draft: after,
-                  effects: [DraftEffect.cases.Ask.make({})]
+                  state: after,
+                  intents: [Intent.cases.Ask.make({})]
                 },
                 { disableChecks: true }
               )
@@ -236,9 +236,9 @@ export const transition: {
     ConfirmFailed: ({ id }) =>
       notConfirmed(draft, id, {
         back: landingUnknown,
-        next: dual(2, (back: Draft, _rows: Sides): Stepped =>
+        next: dual(2, (back: State, _rows: Sides): Stepped =>
           Stepped.make(
-            { draft: { ...back, waitsForPicture: true }, effects: [DraftEffect.cases.Ask.make({})] },
+            { state: { ...back, waitsForPicture: true }, intents: [Intent.cases.Ask.make({})] },
             { disableChecks: true }
           )
         )
@@ -249,7 +249,7 @@ export const transition: {
     ConfirmStale: ({ accepts, id }) =>
       notConfirmed(draft, id, {
         back: notLanded,
-        next: dual(2, (back: Draft, rows: Sides): Stepped => {
+        next: dual(2, (back: State, rows: Sides): Stepped => {
           const gone = partsNamed(accepts)
           const stripped = editing(back, (book) => {
             for (const [rowId, sent] of R.toEntries(rows)) {
@@ -265,10 +265,10 @@ export const transition: {
           return then(sending(holdingBack(stripped, { until: draft.confirmOn, accepts, said: O.none() })), (after) =>
             Stepped.make(
               {
-                draft: after,
-                effects: [
-                  DraftEffect.cases.Say.make({ what: Said.cases.AcceptsTakenBack.make({ accepts }) }),
-                  DraftEffect.cases.Ask.make({})
+                state: after,
+                intents: [
+                  Intent.cases.Say.make({ what: Said.cases.AcceptsTakenBack.make({ accepts }) }),
+                  Intent.cases.Ask.make({})
                 ]
               },
               { disableChecks: true }

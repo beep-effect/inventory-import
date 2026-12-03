@@ -244,7 +244,7 @@ const tab: {
       Effect.zip(testTime),
       Effect.flatMap(
         Effect.fnUntraced(function* ([
-          [leaving, review, imports, importView, machine, tabs, support, noticed],
+          [leaving, review, imports, importView, DraftState, tabs, support, noticed],
           time
         ]): Effect.fn.Return<Tab, never, Scope.Scope> {
           const saves: Array<SaveRequest> = []
@@ -306,7 +306,7 @@ const tab: {
             decide: dual(3, (id: ImportId, rowId: string, to: typeof out): void =>
               registry.set(
                 review.draftEventsOf(id),
-                machine.DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(to) } })
+                DraftState.Message.cases.Decided.make({ changes: { [rowId]: O.some(to) } })
               )
             ),
             /** The lines above the review, each row's: its sides, as decision and whether this tab's, and theirs. */

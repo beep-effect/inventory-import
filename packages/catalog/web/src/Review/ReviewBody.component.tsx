@@ -218,7 +218,7 @@ export function ReviewBody(props: ReviewBodyProps) {
         return
       }
     }
-    happened(DraftState.DraftEvent.cases.ConfirmPressed.make({}))
+    happened(DraftState.Message.cases.ConfirmPressed.make({}))
   }
 
   if (O.isNone(worked) || O.isNone(recheckRead)) return <ReviewStepSkeleton title={`Review ${view.fileName}`} />
@@ -329,14 +329,14 @@ export function ReviewBody(props: ReviewBodyProps) {
             canDecide={props.canImport}
             modeled={modeled}
             onSettle={(picks) =>
-              modeled ? settleModel(picks) : happened(DraftState.DraftEvent.cases.Settled.make({ picks }))
+              modeled ? settleModel(picks) : happened(DraftState.Message.cases.Settled.make({ picks }))
             }
           />
           {modeled ? <ReviewRefusals id={view.id} /> : null}
           <NotImportedYet why={heldBack} replacing={replacing} />
           <NotSavedYet
             rows={notSaved}
-            onSaveAgain={() => (modeled ? retryModel() : happened(DraftState.DraftEvent.cases.SaveAgain.make({})))}
+            onSaveAgain={() => (modeled ? retryModel() : happened(DraftState.Message.cases.SaveAgain.make({})))}
           />
           <MatchTakeBacks taken={matchNotices} />
           <ReaderWarnings table={table} />

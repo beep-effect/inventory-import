@@ -27,7 +27,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
-import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import {
   draftEventsOf,
@@ -87,7 +87,7 @@ type World = {
   readonly leaveOut: (rowId: string) => void
   readonly region: () => readonly [ReadonlyArray<string>, number]
   readonly give: (view: ImportView) => void
-  readonly happened: (event: DraftEvent) => void
+  readonly happened: (event: DraftState.Message) => void
   readonly epoch: () => number
 }
 const worldOn = (options: {
@@ -162,7 +162,7 @@ const worldOn = (options: {
           return [R.keys(saved(state)), state.undo.length] as const
         },
         give: (view: ImportView) => registry.set(importViewOf(id), view),
-        happened: (event: DraftEvent) => registry.set(draftEventsOf(id), event),
+        happened: (event: DraftState.Message) => registry.set(draftEventsOf(id), event),
         /** Which region the draft is at: one more each time the region must start again. */
         epoch: () => registry.get(regionEpochOf(id))
       }
@@ -193,10 +193,10 @@ describe("the region beside the draft", () => {
       expect(page.said).toEqual(["Updated with what changed on another screen"])
 
       // The person's own match brings a new view too: the region follows it, and nothing is said of another screen.
-      t.happened(DraftEvent.cases.MatchStarted.make({}))
+      t.happened(DraftState.Message.cases.MatchStarted.make({}))
       t.give(t.atRevision({ revision: 13, decisions: { "row-5": out } }))
       yield* settle
-      t.happened(DraftEvent.cases.MatchEnded.make({}))
+      t.happened(DraftState.Message.cases.MatchEnded.make({}))
       expect([t.region()[0], page.said.length]).toEqual([["row-5"], 1])
     })
   )

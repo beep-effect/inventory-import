@@ -12,7 +12,7 @@ import * as R from "effect/Record"
 
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
-import { Draft, DraftEffect, Stepped, changesBetween, deltaOf, hasDecision, only, sameDecision } from "./Draft.state.ts"
+import { changesBetween, deltaOf, hasDecision, heldAt, heldDecisions, only, sameDecision } from "./Draft.rules.ts"
 import { changesOf, shown } from "./DraftHolds.rules.ts"
 import { lined } from "./DraftLines.rules.ts"
 import { matchWithin, oldestOf } from "./DraftParts.rules.ts"
@@ -20,7 +20,10 @@ import { sending } from "./DraftSends.rules.ts"
 import { ConfirmPhase } from "./values/ConfirmPhase.value.ts"
 import { Flight } from "./values/Flight.value.ts"
 import { HeldBack } from "./values/HeldBack.value.ts"
+import { Intent } from "./values/Intent.value.ts"
 import type { Side } from "./values/Side.value.ts"
+import { State } from "./values/State.value.ts"
+import { Stepped } from "./values/Stepped.value.ts"
 
 /** Why a confirm is held back: the revision its newer picture is at, the accepts taken back, and the server's words. */
 interface HoldWhy {
@@ -37,9 +40,9 @@ interface HoldWhy {
  * The person's rows are saved as any decision is.
  */
 export const holdingBack: {
-  (draft: Draft, why: HoldWhy): Draft
-  (why: HoldWhy): (draft: Draft) => Draft
-} = dual(2, (draft: Draft, why: HoldWhy): Draft => {
+  (draft: State, why: HoldWhy): State
+  (why: HoldWhy): (draft: State) => State
+} = dual(2, (draft: State, why: HoldWhy): State => {
   const before = O.match(draft.heldBack, { onNone: () => HeldBack.make({}), onSome: identity })
   return reached({
     ...draft,
@@ -62,11 +65,11 @@ export const holdingBack: {
  * A held-back confirm, as the screen holds it now: read once the picture held has reached the revision it waits for
  * (and read from then on), with the rows the server decides otherwise than when the person pressed.
  */
-export const reached = (draft: Draft): Draft =>
+export const reached = (draft: State): State =>
   O.match(draft.heldBack, {
     onNone: () => draft,
     onSome: (why) => {
-      const read = why.read || (O.isSome(draft.held) && Draft.heldAt(draft) >= draft.heldUntil)
+      const read = why.read || (O.isSome(draft.held) && heldAt(draft) >= draft.heldUntil)
       // Rows whose decisions were taken back are named apart, not counted again here.
       const apart = R.keys(
         R.filter(
@@ -76,7 +79,7 @@ export const reached = (draft: Draft): Draft =>
       ).length
       return read === why.read && apart === why.apart
         ? draft
-        : Draft.make(
+        : State.make(
             { ...draft, heldBack: HeldBack.makeOption({ ...why, read, apart }, { disableChecks: true }) },
             { disableChecks: true }
           )
@@ -90,10 +93,10 @@ export const reached = (draft: Draft): Draft =>
  * first.
  */
 const rides: {
-  (side: Side, rowId: string): (draft: Draft) => boolean
-  (draft: Draft, side: Side, rowId: string): boolean
-} = dual(3, (draft: Draft, side: Side, rowId: string): boolean => {
-  const theirs = R.get(Draft.heldDecisions(draft), rowId)
+  (side: Side, rowId: string): (draft: State) => boolean
+  (draft: State, side: Side, rowId: string): boolean
+} = dual(3, (draft: State, side: Side, rowId: string): boolean => {
+  const theirs = R.get(heldDecisions(draft), rowId)
   return (
     O.isNone(matchWithin(draft, side)) &&
     (side.live || sameDecision(side.decision, theirs) || hasDecision(side.seen, theirs))
@@ -106,29 +109,29 @@ const rides: {
  * `flight`, so no save goes out beside the confirm. Nothing is confirmed while a line asks (Benjamin, 2026-11-21: "Wait
  * until she picks"), whether pressed now or waiting on a save.
  */
-export const confirming = (input: Draft): Stepped => {
+export const confirming = (input: State): Stepped => {
   const draft = lined(input)
   if (!R.isEmptyReadonlyRecord(draft.lines)) {
     return only(
-      Draft.make(
+      State.make(
         { ...draft, confirm: ConfirmPhase.Enum.Idle, seenWhileWaiting: O.none(), stopped: draft.stopped + 1 },
         { disableChecks: true }
       )
     )
   }
   if (O.isNone(draft.held))
-    return only(Draft.make({ ...draft, confirm: ConfirmPhase.Enum.Idle }, { disableChecks: true }))
+    return only(State.make({ ...draft, confirm: ConfirmPhase.Enum.Idle }, { disableChecks: true }))
   if (!R.every(draft.unsent, (side, rowId) => rides(draft, side, rowId))) {
-    const saved = sending(Draft.make({ ...draft, confirm: ConfirmPhase.Enum.Waiting }, { disableChecks: true }))
-    return O.isSome(saved.draft.flight)
+    const saved = sending(State.make({ ...draft, confirm: ConfirmPhase.Enum.Waiting }, { disableChecks: true }))
+    return O.isSome(saved.state.flight)
       ? saved
-      : { ...saved, draft: { ...saved.draft, confirm: ConfirmPhase.Enum.Idle } }
+      : { ...saved, state: { ...saved.state, confirm: ConfirmPhase.Enum.Idle } }
   }
   const id = draft.lastId + 1
   const { revision } = draft.held.value
   return Stepped.make(
     {
-      draft: {
+      state: {
         ...draft,
         lastId: id,
         flight: O.some(Flight.make({ id, rows: draft.unsent }, { disableChecks: true })),
@@ -137,8 +140,8 @@ export const confirming = (input: Draft): Stepped => {
         seenWhileWaiting: O.none(),
         confirmOn: revision
       },
-      effects: [
-        DraftEffect.cases.Confirm.make(
+      intents: [
+        Intent.cases.Confirm.make(
           {
             id,
             revision,
