@@ -386,7 +386,9 @@ Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
   Git ignores it: the package's turbo task `encoded:write` (`beep-cli laws encoded --write --package .`) writes it
   before the package's type-check, tests and build, so it is never edited by hand and never committed
   (goals/merge-conflicts, step 3). The task is each package's own, so a change elsewhere leaves the package's tasks
-  replayable (goals/ci-cache, step 7); `bun run beep laws encoded --write` writes every package's by hand.
+  replayable (goals/ci-cache, step 7). A package configured by `config-sync` or `create-package` with no comparisons
+  gets a skipped test at the same path (an empty module in a package with no test runner), so a cache hit also
+  replaces obsolete comparisons; `bun run beep laws encoded --write` writes every package's by hand.
 
 `rg -n 'S\.Opaque<\w+>\(\)|S\.Class<\w+>\(' <package>/src` finds none without the brand.
 `opaque-structs:check` refuses a named struct schema.

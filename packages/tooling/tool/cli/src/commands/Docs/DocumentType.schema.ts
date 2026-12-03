@@ -190,8 +190,24 @@ export const linkFields = [
     name: "from",
     schema: DocumentPath,
     kind: "opened-from",
-    targets: ["Goal", "Exploration"],
+    targets: ["Exploration"],
     inverse: "goals",
+    property: O.some("prov:wasDerivedFrom")
+  },
+  {
+    name: "about",
+    schema: DocumentPath,
+    kind: "about",
+    targets: ["Goal", "Exploration"],
+    inverse: "subject of",
+    property: O.none<string>()
+  },
+  {
+    name: "carriedFrom",
+    schema: DocumentPath,
+    kind: "carried-from",
+    targets: ["Goal"],
+    inverse: "continued by",
     property: O.some("prov:wasDerivedFrom")
   },
   {
@@ -258,8 +274,8 @@ const tags = Tags.pipe(
   S.OptionFromOptionalKey,
   S.withConstructorDefault(Effect.succeedNone)
 )
-const from = DocumentPath.pipe(
-  S.annotateKey({ description: "The identifier of its exploration or goal" }),
+const about = DocumentPath.pipe(
+  S.annotateKey({ description: "The goal or exploration this document is about" }),
   S.OptionFromOptionalKey,
   S.withConstructorDefault(Effect.succeedNone)
 )
@@ -285,7 +301,6 @@ export class HistoryFrontmatter extends S.Opaque<HistoryFrontmatter, { readonly 
     type: S.tag("History").pipe(S.annotateKey({ description: "The document type" })),
     title,
     description,
-    from,
     date: DocumentDay.pipe(
       S.annotateKey({ description: "The day the lane wrote it, when the name does not say" }),
       S.OptionFromOptionalKey,
@@ -303,7 +318,6 @@ export declare namespace HistoryFrontmatter {
     readonly type: "History"
     readonly title: string
     readonly description: string
-    readonly from?: string
     readonly date?: string
   }
 }
@@ -319,7 +333,7 @@ export class ReferenceFrontmatter extends S.Opaque<ReferenceFrontmatter, { reado
     title,
     description,
     tags,
-    from
+    about
   }).pipe(closedFields, $I.annoteSchema("ReferenceFrontmatter", { description: "The frontmatter of a reference page" }))
 ) {}
 
@@ -330,7 +344,7 @@ export declare namespace ReferenceFrontmatter {
     readonly title: string
     readonly description: string
     readonly tags?: ReadonlyArray<string>
-    readonly from?: string
+    readonly about?: string
   }
 }
 
@@ -344,8 +358,7 @@ export class ResearchFrontmatter extends S.Opaque<ResearchFrontmatter, { readonl
     type: S.tag("Research").pipe(S.annotateKey({ description: "The document type" })),
     title,
     description,
-    tags,
-    from
+    tags
   }).pipe(closedFields, $I.annoteSchema("ResearchFrontmatter", { description: "The frontmatter of a research report" }))
 ) {}
 
@@ -356,7 +369,6 @@ export declare namespace ResearchFrontmatter {
     readonly title: string
     readonly description: string
     readonly tags?: ReadonlyArray<string>
-    readonly from?: string
   }
 }
 
@@ -369,8 +381,7 @@ export class PlanFrontmatter extends S.Opaque<PlanFrontmatter, { readonly brand:
   S.Struct({
     type: S.tag("Plan").pipe(S.annotateKey({ description: "The document type" })),
     title,
-    description,
-    from
+    description
   }).pipe(closedFields, $I.annoteSchema("PlanFrontmatter", { description: "The frontmatter of a goal's plan" }))
 ) {}
 
@@ -380,7 +391,6 @@ export declare namespace PlanFrontmatter {
     readonly type: "Plan"
     readonly title: string
     readonly description: string
-    readonly from?: string
   }
 }
 
@@ -395,8 +405,11 @@ export class GoalFrontmatter extends S.Opaque<GoalFrontmatter, { readonly brand:
     title,
     description,
     status: GoalStatus.pipe(S.annotateKey({ description: "Where the goal stands: active, done or dropped" })),
-    from: DocumentPath.pipe(
-      S.annotateKey({ description: "The exploration whose decisions it logs, or the goal it carries on" })
+    from: DocumentPath.pipe(S.annotateKey({ description: "The exploration whose decisions it logs" })),
+    carriedFrom: DocumentPath.pipe(
+      S.annotateKey({ description: "The goal this one continues" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe(closedFields, $I.annoteSchema("GoalFrontmatter", { description: "The frontmatter of a goal's SPEC" }))
 ) {}
@@ -409,6 +422,7 @@ export declare namespace GoalFrontmatter {
     readonly description: string
     readonly status: GoalStatus.Encoded
     readonly from: string
+    readonly carriedFrom?: string
   }
 }
 
@@ -517,8 +531,7 @@ export class CaptureFrontmatter extends S.Opaque<CaptureFrontmatter, { readonly 
   S.Struct({
     type: S.tag("Capture").pipe(S.annotateKey({ description: "The document type" })),
     title,
-    description,
-    from
+    description
   }).pipe(
     closedFields,
     $I.annoteSchema("CaptureFrontmatter", { description: "The frontmatter of an exploration's capture" })
@@ -531,7 +544,6 @@ export declare namespace CaptureFrontmatter {
     readonly type: "Capture"
     readonly title: string
     readonly description: string
-    readonly from?: string
   }
 }
 
@@ -632,7 +644,7 @@ export class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand:
     title,
     description,
     tags,
-    from
+    about
   }).pipe(closedFields, $I.annoteSchema("NoteFrontmatter", { description: "The frontmatter of a note" }))
 ) {}
 
@@ -643,7 +655,7 @@ export declare namespace NoteFrontmatter {
     readonly title: string
     readonly description: string
     readonly tags?: ReadonlyArray<string>
-    readonly from?: string
+    readonly about?: string
   }
 }
 
