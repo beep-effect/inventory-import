@@ -21,6 +21,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import type { RepoError } from "../../src/Cli.errors.ts"
@@ -135,4 +136,53 @@ export const onMain = Effect.fn("onMain")(function* (): Effect.fn.Return<void, R
   ])
   // Work goes on a branch of its own, as a pull request's does.
   yield* repo.run("git", ["checkout", "-q", "-b", "work"])
+})
+
+/**
+ * Builds the checkout of a pull request's run once `main` has merged the branch too, from the branch `onMain` leaves:
+ * `main` moves on with what `mainMovesOn` writes, the branch, cut before it, commits what `branchWrites` writes,
+ * GitHub's merge of the branch into that `main` is made and checked out, and then `main` merges the branch as well.
+ * HEAD so has two merge bases with `main`: the `main` its merge was made on, on main's first-parent line, and the
+ * branch's last commit, the newer, which `git merge-base` alone would take, counting main's own change as the
+ * branch's. With `branchOlder` the branch's commit is dated before main's, so git lists main's base first: a check
+ * that takes either end of the list, and not the base on main's line, passes one order and fails the other.
+ */
+export const mergedTwice = Effect.fn("mergedTwice")(function* <E, R>(input: {
+  readonly mainMovesOn: Effect.Effect<void, E, R>
+  readonly branchWrites: Effect.Effect<void, E, R>
+  readonly branchOlder?: boolean
+}): Effect.fn.Return<void, E | RepoError, R | Repo> {
+  const repo = yield* Repo
+  const git = (args: ReadonlyArray<string>) => repo.run("git", args)
+  const as = (at: string) => ({
+    env: {
+      GIT_AUTHOR_NAME: "Test",
+      GIT_AUTHOR_EMAIL: "test@example.test",
+      GIT_COMMITTER_NAME: "Test",
+      GIT_COMMITTER_EMAIL: "test@example.test",
+      GIT_AUTHOR_DATE: at,
+      GIT_COMMITTER_DATE: at
+    }
+  })
+  const commit = (at: string) =>
+    Effect.andThen(
+      git(["add", "--all"]),
+      repo.run("git", ["-c", "commit.gpgsign=false", "commit", "-q", "-m", at], as(at))
+    )
+  const mergeWork = (at: string) =>
+    repo.run("git", ["-c", "commit.gpgsign=false", "merge", "-q", "--no-ff", "-m", at, "work"], as(at))
+  yield* git(["checkout", "-q", "main"])
+  yield* input.mainMovesOn
+  yield* commit("2099-01-01T12:30:00Z")
+  yield* git(["checkout", "-q", "work"])
+  yield* input.branchWrites
+  yield* commit(input.branchOlder === true ? "2099-01-01T12:10:00Z" : "2099-01-01T12:48:00Z")
+  // The merge the pull request's run checks out.
+  yield* git(["checkout", "-q", "--detach", "main"])
+  yield* mergeWork("2099-01-01T12:49:00Z")
+  const pull = yield* git(["rev-parse", "HEAD"])
+  // Main merges the branch before the run checks out, so main holds the branch's last commit too.
+  yield* git(["checkout", "-q", "main"])
+  yield* mergeWork("2099-01-01T12:51:00Z")
+  yield* git(["checkout", "-q", "--detach", Str.trim(pull.stdout)])
 })

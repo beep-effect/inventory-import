@@ -46,7 +46,7 @@ describe("docs check, the decisions", () => {
         Effect.andThen(freeze([log]), checked)
       )
       expect(printed(report)).toEqual([
-        "out: docs:check OK  1 frozen logs are as they were frozen; 1 decision files are named and say their state"
+        "out: docs:check OK  1 frozen logs are as they were frozen; 1 decision files are named and say their state; 0 entries of supersedes: are answered by superseded_by:"
       ])
     })
   )

@@ -32,6 +32,27 @@ copied tests included, with no override.
 
 **What fails the check.** Write to these from the start (in name order, which `docs:check` holds):
 
+- **A decision is frozen once answered** (Benjamin, 2026-12-03,
+  `explorations/knowledge-format/decisions/2026-12-03-a-decision-is-frozen-once-answered.md`; goals/decisions-frozen,
+  step 1; `docs:check`): on a branch, a decision file `main` holds as answered (or superseded), in the root's
+  `decisions/`, an exploration's or a goal's, keeps its body and every value of its frontmatter as `main` has them,
+  compared with where the branch left `main` as the plan law is, on a branch of Markdown alone too. Four edits pass:
+  a key `main` lacks added, `governs:` changed, added or taken away (it follows the code that cites the decision:
+  `explorations/knowledge-format/decisions/2026-12-03-the-freeze-skips-governs.md`), a link's destination changed (its
+  text and every other character kept; an autolink's address is its text, and stays), and the marks
+  `bun run beep decisions supersede` writes. A change of mind is a new decision whose `supersedes:` lists what it
+  replaces by identifier, its path without `.md`, a part after `#` (`decisions/2026-11-29-a#the second clause`); each
+  entry must name a decision file other than its own, and no ring of decisions may each supersede the next whole;
+  a decision whose state is `open` supersedes nothing (its `supersedes:` is refused, and the command marks nothing for
+  it: `explorations/knowledge-format/decisions/2026-12-03-an-open-decision-supersedes-nothing.md`);
+  the command writes the answering entry into the old file's `superseded_by:`,
+  with `state: superseded` only when the whole is replaced. The check holds the pair equal both ways, and
+  `state: superseded` exactly where a mark names the whole, so `rg '^superseded_by:'` finds every superseded decision.
+  The one value written before the freeze that would be refused now, the sentence under `supersedes:` in
+  `explorations/merge-conflicts/decisions/2026-11-29-no-law-registry.md`, stays, named with its day in `legacyValues`
+  (`Decisions/Decisions.data.ts`); adding one is Benjamin's decision. The frozen logs
+  stay held by their hash. Its tests are `packages/tooling/tool/cli/test/DecisionsFrozen.test.ts`, the nine edits
+  made to decisions on `main` after they landed among them.
 - **A defect is named at its place** (decided for Benjamin by the orchestrator, 2026-12-01;
   `docs/standards/errors.md`; goals/reference-grade, step 6): no `Effect.orDie` or `Effect.orDieWith` in any code file
   under `apps/` and `packages/` that is not a test (`or-die:check`, `bun run beep laws or-die`). A failure a person can
