@@ -17,7 +17,7 @@
  *    that.
  * 3. Every test (`*.test.ts`, `*.test.tsx`) sits in `test/<Module>/` (the app's `test/web/<Module>/`) of a listed
  *    module; a file under `test/` that is no `*.test.ts(x)` (in `test/support/`, `test/fixtures/`, a helper) is no
- *    test and not read, nor is the drift test `@beep/repo-cli#encoded:write` writes at `test/Encoded.types.test.ts`, nor the
+ *    test and not read, nor is the drift test each package's `encoded:write` writes at `test/Encoded.types.test.ts`, nor the
  *    app's `test/` outside `test/web/`.
  *
  * A file under an `internal/` folder is block-files' (`src/internal/` holds `identity.ts` and nothing else) and is not

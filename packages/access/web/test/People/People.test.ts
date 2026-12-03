@@ -47,6 +47,12 @@ const table = vi.hoisted(() => vi.fn<(props: Parameters<typeof ListTable<PersonR
 vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: table }))
 vi.mock("@inventory/ui/TableSkeleton.component", () => ({ TableSkeleton: () => null }))
 vi.mock("@inventory/access-web/Session/Session.atoms", () => ({ actor: Atom.make<O.Option<Member>>(O.none()) }))
+// The page header's grey line reads how much room the page has (`isNarrow`), from the window and the sidebar's cookie:
+// a desk's 1440 pixels here.
+vi.hoisted(() => {
+  vi.stubGlobal("document", { cookie: "" })
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
+})
 
 const dana = Person.make({
   memberId: MemberId.make("mem_dana"),

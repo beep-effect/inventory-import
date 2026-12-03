@@ -132,6 +132,49 @@ describe("laws model-inputs", () => {
     })
   )
 
+  // Before, only a domain package was read, so a contract's mutants could name a test no input of theirs reads.
+  it.effect(
+    "holds the mutants of a package that is not a domain one, and passes over one with no mutants",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const narrow = { inputs: ["src/**", "mutants/**"] }
+      const report = yield* inTree(
+        {
+          "packages/rules/package.json": json({ name: "@x/rules", beep: { layer: "contract" } }),
+          "packages/rules/turbo.json": json({ tasks: { mutants: narrow, "mutants:sample": narrow } }),
+          "packages/rules/mutants/mutants.json": json({
+            stories: ["test/Sku.test.ts"],
+            sample: [],
+            mutants: [
+              {
+                key: "sku-case",
+                target: "Sku",
+                kind: "check",
+                file: "src/Sku.ts",
+                anchors: ["export"],
+                old: "toUpperCase()",
+                new: "toLowerCase()",
+                expect: "story",
+                trialRules: [],
+                trialStories: ["Sku: is upper case"]
+              }
+            ]
+          }),
+          "packages/rules/src/Sku.ts": "export const sku = (s: string) => s.toUpperCase()\n",
+          "packages/rules/test/Sku.test.ts": 'import { sku } from "../src/Sku.ts"\n',
+          "packages/plain/package.json": json({ name: "@x/plain", beep: { layer: "contract" } }),
+          "packages/plain/turbo.json": json({ tasks: { mutants: { inputs: ["src/**"] } } }),
+          "packages/plain/test/Other.test.ts": 'import { x } from "../lib/X.ts"\n',
+          "packages/plain/lib/X.ts": "export const x = 1\n"
+        },
+        Effect.map(modelInputs(), render(modelInputsSentence))
+      )
+      expect(A.drop(printed(report), 1)).toEqual([
+        'err:   packages/rules/test/Sku.test.ts, which packages/rules/mutants/mutants.json names, is in no input of mutants in packages/rules/turbo.json: add "test/**/*.test.ts" to its inputs',
+        'err:   packages/rules/test/Sku.test.ts, which packages/rules/mutants/mutants.json names, is in no input of mutants:sample in packages/rules/turbo.json: add "test/**/*.test.ts" to its inputs'
+      ])
+    })
+  )
+
   // Each case below passed before the law read $TURBO_DEFAULT$ as the package's own files, walked from each code file a
   // task's inputs read, cut a ?query or #hash, read an import() of a template, and mapped .cjs to .cts.
   it.effect(

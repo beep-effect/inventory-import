@@ -16,7 +16,7 @@ import { CsvReadOptions } from "@beep/csv/CsvOptions"
 
 import type { Outcome } from "@inventory/review/Draft/Act.rules"
 import { act, actsOf, changedOf, labelOf, writtenOf } from "@inventory/review/Draft/Act.rules"
-import { OtherAnswer, otherAnswers } from "@inventory/review/Draft/Answers.rules"
+import { OtherAnswer, RowAnswer, answerOf, otherAnswers } from "@inventory/review/Draft/Answers.rules"
 import { Primary, confirmLine, heldLine, primary, result } from "@inventory/review/Draft/Confirm.rules"
 import { appliedGroups, count } from "@inventory/review/Draft/Counts.rules"
 import { emptyState, fromDraft, proposing, restored, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
@@ -51,7 +51,7 @@ import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.val
 import { kept as keptPlace } from "@inventory/review/Draft/values/RowPlace.value"
 import { RowView, decidedOf, leftOutReasonOf, openProblem, rivalOf } from "@inventory/review/Draft/values/RowView.value"
 import { SavedDecisions } from "@inventory/review/Draft/values/SavedDecisions.value"
-import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+import { TotalCells, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 import { Choice } from "@inventory/review/Region/values/Choice.value"
 import { Fix } from "@inventory/review/Region/values/Fix.value"
@@ -61,7 +61,15 @@ import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { Why } from "@inventory/review/Region/values/Why.value"
-import { columns, columnsUnmatched, makeRows, problemKinds, recheck } from "@inventory/review/fixtures/fabrication"
+import {
+  columns,
+  columnsUnmatched,
+  guessedNameKind,
+  makeRows,
+  problemKinds,
+  recheck,
+  weakNameRows
+} from "@inventory/review/fixtures/fabrication"
 import {
   lineColumns,
   lineKinds,
@@ -1787,6 +1795,81 @@ describe("a model's weak guess", () => {
     expect(weakGuess({ by: O.some("model"), confidence: O.some("medium") })).toBe(false)
     // A rule's low proposal is a question with two readings, answered by a press: it stays one.
     expect(weakGuess({ by: O.some("rule"), confidence: O.some("low") })).toBe(false)
+  })
+
+  // DECISIONS.md "Known wrong or missing", line 1: the rule had a test, the row's answer had none. The gallery's
+  // "A weak name guess" draws these same rows.
+  const weakFile = [...makeRows({ size: 12, clean: true }), ...weakNameRows]
+  const weakViews = (file: ReadonlyArray<ReviewRow>) =>
+    viewRows({
+      columns,
+      fixable: fixableBy([]),
+      rejects: false,
+      rows: file,
+      state: proposing(file),
+      recheck: O.some(recheck)
+    })
+  const answers = (file: ReadonlyArray<ReviewRow>) =>
+    A.filterMap(weakViews(file), (view) =>
+      RowView.guards.needs(view) ? Result.succeed(answerOf(view.problem, view)) : Result.failVoid
+    )
+
+  it("is offered on its row as a guess beside the name box, never preselected: the row waits and its name stays empty", () => {
+    const shown = A.filter(weakViews(weakFile), (view) => Str.startsWith("weak-")(view.row.id))
+    expect(A.map(shown, (view) => [view.row.line, view.status, TotalCells.textOrEmpty(view.cells, "name")])).toEqual([
+      [14, "needs", ""],
+      [15, "needs", ""]
+    ])
+    const offered = answers(weakFile)
+    expect(A.every(offered, RowAnswer.$is("Guess"))).toBe(true)
+    expect(
+      A.filterMap(offered, (answer) =>
+        RowAnswer.$is("Guess")(answer)
+          ? Result.succeed([answer.column, answer.fix.to, answer.fix.why.basis])
+          : Result.failVoid
+      )
+    ).toEqual([
+      [
+        "name",
+        "Hex bolt M10 × 40",
+        'Name is empty on row 14; its description says "M10 x 40 zinc plated, box of 100", and the name uses words that are not in it.'
+      ],
+      [
+        "name",
+        "Flat washer M10",
+        'Name is empty on row 15; its description says "M10 washer, zinc", and the name uses words that are not in it.'
+      ]
+    ])
+    // Nothing is ready that the person did not take: twelve clean rows import, the two guesses wait.
+    expect(
+      result({
+        words: defaultReviewWords,
+        views: weakViews(weakFile),
+        problemKinds: [...problemKinds, guessedNameKind]
+      }).ready.length
+    ).toBe(12)
+  })
+
+  it("while the same guess rated medium is the row's one-press answer", () => {
+    const medium = A.map(weakFile, (row) =>
+      ReviewRow.withProblem(
+        row,
+        O.map(ReviewRow.problemOf(row), (problem) =>
+          Problem.make({
+            ...problem,
+            answer: O.match(Problem.fixOf(problem), {
+              onNone: () => problem.answer,
+              onSome: (fix) => ({
+                kind: "fix" as const,
+                column: Problem.columnOf(problem),
+                fix: Fix.make({ ...fix, confidence: O.some("medium") })
+              })
+            })
+          })
+        )
+      )
+    )
+    expect(A.map(answers(medium), (answer) => RowAnswer.$is("Accept")(answer))).toEqual([true, true])
   })
 })
 

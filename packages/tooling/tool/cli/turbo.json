@@ -370,29 +370,6 @@
       ],
       "outputs": []
     },
-    // Writes each package's drift test of its written-out Encoded types (`beep laws encoded --write`), and removes one
-    // a package no longer needs. Git ignores the files (goals/merge-conflicts, step 3): every package's `check` and
-    // `test` wait for this task, and its outputs are the files, so a replay puts them back. What a package exports
-    // (its package.json) names the import a test writes, and oxfmt orders the imports, so both are inputs.
-    "encoded:write": {
-      "inputs": [
-        "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/.oxfmtrc.json",
-        "$TURBO_ROOT$/bun.lock",
-        "$TURBO_ROOT$/**/package.json",
-        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
-        "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
-        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
-        "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "src/**",
-        "$TURBO_ROOT$/package.json",
-        "$TURBO_ROOT$/turbo.json"
-      ],
-      "outputs": ["$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts", "!$TURBO_ROOT$/**/node_modules/**"]
-    },
     // Every prop named on<X> is a function, never an atom (`beep laws event-props`), but in the files its ledger names:
     // every code file under apps/ and packages/ is an input, with its ledger and the law's own source.
     "event-props:check": {

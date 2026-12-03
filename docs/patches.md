@@ -1,7 +1,7 @@
 ---
 type: Tooling Guide
 title: Patching a dependency
-description: When the repository patches a dependency and how: one file a defect, a header that says what it applies to and when it goes, a test of its own that fails without it, the three checks that hold all of it, and what a re-pin and a dependency update do with a patch.
+description: "When the repository patches a dependency and how: one file a defect, a header that says what it applies to and when it goes, a test of its own that fails without it, the three checks that hold all of it, and what a re-pin and a dependency update do with a patch."
 tags: [tooling, dependencies, patches]
 ---
 
