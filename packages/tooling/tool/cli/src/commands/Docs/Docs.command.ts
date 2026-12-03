@@ -466,15 +466,13 @@ const docsModelCommand = Command.make(
     )
   },
   (flags) =>
-    Effect.gen(function* () {
-      const taskHash = yield* Config.option(Config.String("TURBO_HASH"))
-      const extractor = yield* Layer.build(DocExtractorLive)
-      const findings = yield* docsModel({
-        ...flags,
-        usePreparedInputs: flags.usePreparedInputs && O.isSome(taskHash)
-      }).pipe(Effect.provideContext(extractor))
-      return yield* emit(modelSentence)(findings)
-    })
+    Config.option(Config.String("TURBO_HASH")).pipe(
+      Effect.flatMap((taskHash) =>
+        docsModel({ ...flags, usePreparedInputs: flags.usePreparedInputs && O.isSome(taskHash) })
+      ),
+      (model) => Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(model, extractor)),
+      Effect.flatMap(emit(modelSentence))
+    )
 ).pipe(
   Command.withShortDescription(
     "The documentation model of every package, or of one: a record for each module and export, each link resolved; written to .data/docs/"

@@ -13,6 +13,7 @@
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -216,6 +217,28 @@ export interface ModelOptions {
 const workspaceFingerprint = ".data/docs/workspace.sha256"
 const validFingerprint = S.is(S.String.check(S.isPattern(/^[a-f0-9]{64}$/)))
 
+// Other Turbo runs may consume this fingerprint while this run refreshes it.
+const writeFingerprint = Effect.fn("Docs.writeFingerprint")(function* ({
+  file,
+  hash
+}: {
+  readonly file: string
+  readonly hash: string
+}): Effect.fn.Return<void, RepoError, Repo | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const directory = repo.dirname(file)
+  yield* Effect.gen(function* () {
+    yield* fs.makeDirectory(directory, { recursive: true })
+    const temp = yield* fs.makeTempFileScoped({ directory, prefix: ".fingerprint-" })
+    yield* fs.writeFileString(temp, hash)
+    yield* fs.rename(temp, file)
+  }).pipe(
+    Effect.scoped,
+    Effect.mapError((cause) => RepoError.make({ path: file, message: cause.message }))
+  )
+})
+
 /**
  * Reads the packages, and writes their model where it is not current.
  *
@@ -223,7 +246,7 @@ const validFingerprint = S.is(S.String.check(S.isPattern(/^[a-f0-9]{64}$/)))
  */
 export const docsModel = Effect.fn("Docs.model")(function* (
   options: ModelOptions
-): Effect.fn.Return<ReadonlyArray<ModelFinding>, RepoError, Repo | DocExtractor> {
+): Effect.fn.Return<ReadonlyArray<ModelFinding>, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
   const repo = yield* Repo
   const extractor = yield* DocExtractor
   const started = yield* Clock.currentTimeMillis
@@ -236,7 +259,7 @@ export const docsModel = Effect.fn("Docs.model")(function* (
       })
     }
     const hash = yield* extractor.workspaceHash(all)
-    yield* repo.write(repo.join(repo.root, workspaceFingerprint), hash)
+    yield* writeFingerprint({ file: repo.join(repo.root, workspaceFingerprint), hash })
     return [ModelFinding.cases.Inputs.make({ output: workspaceFingerprint })]
   }
   const asked = O.map(options.package, (written) => Str.replace(/\/+$/, "")(Str.replace(/^\.\//, "")(written)))
@@ -277,7 +300,7 @@ export const docsModel = Effect.fn("Docs.model")(function* (
           (workspaceHash) => extractor.inputHash({ packages: chosen, workspaceHash })
         )
   if (inputsOnly) {
-    yield* repo.write(repo.join(repo.root, fingerprint), hash)
+    yield* writeFingerprint({ file: repo.join(repo.root, fingerprint), hash })
     return [ModelFinding.cases.Inputs.make({ output: fingerprint })]
   }
   const present = yield* repo.exists(path)

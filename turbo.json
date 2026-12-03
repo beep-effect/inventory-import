@@ -85,6 +85,7 @@
     // Hash the workspace source and config bytes once before the package compilers discover their own inputs.
     "@beep/repo-cli#doc-workspace-inputs": {
       "dependsOn": ["@beep/repo-cli#patches:installed"],
+      "inputs": ["package.json"],
       "cache": false
     },
 

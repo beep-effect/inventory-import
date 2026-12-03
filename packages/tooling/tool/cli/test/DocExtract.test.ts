@@ -297,7 +297,7 @@ const byName = (apis: ReadonlyArray<DocApi.Encoded>) => (apiName: string) =>
 describe("docs model", () => {
   it.effect(
     "reuses the workspace and package fingerprints prepared by the model task graph",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const local = { package: O.some("."), force: true }
       const workspaceInputs = { package: O.none<string>(), force: false, workspaceInputsOnly: true }
       const prepared = { ...local, inputsOnly: true, usePreparedInputs: true }
