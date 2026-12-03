@@ -10,9 +10,7 @@ import { Activity } from "@inventory/kernel/Activity"
 import type { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
 import type { DisplayName } from "@inventory/kernel/Text"
 
-import { $AccessContractId } from "../internal/identity.ts"
-
-const $I = $AccessContractId.create("Activity/AuditTrail")
+import { $I } from "../internal/identity.ts"
 
 /**
  * The organization's audit trail: at most its newest 500 lines, newest first.
@@ -21,7 +19,7 @@ const $I = $AccessContractId.create("Activity/AuditTrail")
  */
 export const AuditTrail = S.Array(Activity.json)
   .check(S.isMaxLength(500))
-  .pipe($I.annoteSchema("AuditTrail", { description: "The organization's audit trail, newest first" }))
+  .pipe($I.annotate("AuditTrail", { description: "The organization's audit trail, newest first" }))
 
 /**
  * The decoded value of `AuditTrail`.

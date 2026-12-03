@@ -17,6 +17,8 @@ import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { BetterAuthConfigError } from "@beep/better-auth/BetterAuthError"
 import { AuthSecret, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
 
+import { minimumSecretLength } from "../src/internal/signingSecret.ts"
+
 // Validation can rebuild a Redacted wrapper. Compare the protected value without printing it.
 const sameSecret = S.toEquivalence(AuthSecret.cases.Configured.fields.secret)
 
@@ -31,11 +33,13 @@ describe("the sign-in settings", () => {
           Configured: ({ secret }) => {
             assertTrue(O.isSome(settings.secret), "A configured signing secret requires a secret in the settings")
             expect(sameSecret(settings.secret.value, secret)).toBe(true)
-            expect(secret.pipe(Redacted.value, Str.length)).toBeGreaterThanOrEqual(32)
+            expect(secret.pipe(Redacted.value, Str.length)).toBeGreaterThanOrEqual(minimumSecretLength)
           },
           Ephemeral: () => {
             expect(settings.production).toBe(false)
-            expect(O.exists(settings.secret, (secret) => secret.pipe(Redacted.value, Str.length) >= 32)).toBe(false)
+            expect(
+              O.exists(settings.secret, (secret) => secret.pipe(Redacted.value, Str.length) >= minimumSecretLength)
+            ).toBe(false)
           }
         }),
         onFailure: ({ problem }) => {
@@ -44,7 +48,7 @@ describe("the sign-in settings", () => {
             onNone: () => expect(problem).toBe("MissingSecret"),
             onSome: (secret) => {
               expect(problem).toBe("ShortSecret")
-              expect(secret.pipe(Redacted.value, Str.length)).toBeLessThan(32)
+              expect(secret.pipe(Redacted.value, Str.length)).toBeLessThan(minimumSecretLength)
             }
           })
         }
@@ -63,28 +67,35 @@ describe("the sign-in settings", () => {
     assertSuccess(chosen, AuthSecret.cases.Ephemeral.make({}))
   })
 
-  it("rejects 31 characters in production with instructions and falls back in development", () => {
-    const secret = Redacted.make(Str.repeat(31)("x"))
+  it("rejects a secret one character below the minimum in production with instructions and falls back in development", () => {
+    const secret = Redacted.make(Str.repeat(minimumSecretLength - 1)("x"))
     const configured = O.some(secret)
     const production = resolveAuthSecret(BetterAuthSettings.make({ secret: configured, production: true }))
     assertFailure(production, BetterAuthConfigError.make({ problem: "ShortSecret" }))
     expect(production.failure.message).toContain(
-      "BETTER_AUTH_SECRET is shorter than 32 characters. Set it with `wrangler secret put BETTER_AUTH_SECRET`"
+      `BETTER_AUTH_SECRET is shorter than ${minimumSecretLength} characters.`
     )
+    expect(production.failure.message).toContain("Set it with `wrangler secret put BETTER_AUTH_SECRET`")
     assertSuccess(
       resolveAuthSecret(BetterAuthSettings.make({ secret: configured, production: false })),
       AuthSecret.cases.Ephemeral.make({})
     )
   })
 
-  it.each([32, 33])("retains the configured %i-character secret in either environment", (length) => {
-    const secret = Redacted.make(Str.repeat(length)("x"))
-    const expected = AuthSecret.cases.Configured.make({ secret })
-    for (const production of [true, false]) {
-      const chosen = resolveAuthSecret(BetterAuthSettings.make({ secret: O.some(secret), production }))
-      assertSuccess(chosen, expected)
-      assertTrue(AuthSecret.guards.Configured(chosen.success), "A secret at or above the minimum should be configured")
-      expect(sameSecret(chosen.success.secret, secret)).toBe(true)
+  it.each([minimumSecretLength, minimumSecretLength + 1])(
+    "retains the configured %i-character secret in either environment",
+    (length) => {
+      const secret = Redacted.make(Str.repeat(length)("x"))
+      const expected = AuthSecret.cases.Configured.make({ secret })
+      for (const production of [true, false]) {
+        const chosen = resolveAuthSecret(BetterAuthSettings.make({ secret: O.some(secret), production }))
+        assertSuccess(chosen, expected)
+        assertTrue(
+          AuthSecret.guards.Configured(chosen.success),
+          "A secret at or above the minimum should be configured"
+        )
+        expect(sameSecret(chosen.success.secret, secret)).toBe(true)
+      }
     }
-  })
+  )
 })

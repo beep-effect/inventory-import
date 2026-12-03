@@ -14,9 +14,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { Email } from "@beep/schema/Email"
 
-import { $BetterAuthId } from "./internal/identity.ts"
-
-const $I = $BetterAuthId.create("BetterAuthClient")
+import { $I } from "./internal/identity.ts"
 
 /**
  * Text a person typed into a form, sent as it is: Better Auth checks and bounds it on the server, and its refusal
@@ -33,7 +31,7 @@ export class Credentials extends S.Opaque<Credentials, { readonly brand: unique 
   S.Struct({
     email: Email.pipe(S.annotateKey({ description: "The email the account signs in with" })),
     password: S.RedactedFromValue(Typed).pipe(S.annotateKey({ description: "The password as typed, never logged" }))
-  }).pipe($I.annoteSchema("Credentials", { description: "An email and its password, as typed on the sign-in form" }))
+  }).pipe($I.annotate("Credentials", { description: "An email and its password, as typed on the sign-in form" }))
 ) {}
 
 /**
@@ -58,7 +56,7 @@ export class NewAccount extends S.Opaque<NewAccount, { readonly brand: unique sy
     name: Typed.pipe(S.annotateKey({ description: "The person's name, shown beside what they do" })),
     email: Email.pipe(S.annotateKey({ description: "The email the account will sign in with" })),
     password: S.RedactedFromValue(Typed).pipe(S.annotateKey({ description: "The password as typed, never logged" }))
-  }).pipe($I.annoteSchema("NewAccount", { description: "A new account, as typed on the sign-up form" }))
+  }).pipe($I.annotate("NewAccount", { description: "A new account, as typed on the sign-up form" }))
 ) {}
 
 /**
@@ -83,7 +81,7 @@ export class NewOrganization extends S.Opaque<NewOrganization, { readonly brand:
   S.Struct({
     name: Typed.pipe(S.annotateKey({ description: "The organization's name, as typed" })),
     slug: Typed.pipe(S.annotateKey({ description: "Its unique slug: lowercase words joined by hyphens" }))
-  }).pipe($I.annoteSchema("NewOrganization", { description: "A new organization the signed-in person will run" }))
+  }).pipe($I.annotate("NewOrganization", { description: "A new organization the signed-in person will run" }))
 ) {}
 
 /**
@@ -107,7 +105,7 @@ export declare namespace NewOrganization {
  * @category errors
  */
 export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readonly brand: unique symbol }>(
-  $I`BetterAuthRefused`
+  $I.id("BetterAuthRefused")
 )(
   "BetterAuthRefused",
   {
@@ -121,9 +119,9 @@ export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readon
       S.annotateKey({ description: "Better Auth's own message, if any: the provider's text, not the app's words" })
     )
   },
-  $I.annoteError<BetterAuthRefused>("BetterAuthRefused", {
+  {
     description: "Better Auth did not do what the browser asked"
-  })
+  }
 ) {}
 
 /**
@@ -137,16 +135,16 @@ export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readon
 export class BetterAuthClientNotLoaded extends S.TaggedError<
   BetterAuthClientNotLoaded,
   { readonly brand: unique symbol }
->($I`BetterAuthClientNotLoaded`)(
+>($I.id("BetterAuthClientNotLoaded"))(
   "BetterAuthClientNotLoaded",
   {
     cause: S.Defect({ includeStack: true }).pipe(
       S.annotateKey({ description: "What the browser rejected the import of the client with" })
     )
   },
-  $I.annoteError<BetterAuthClientNotLoaded>("BetterAuthClientNotLoaded", {
+  {
     description: "Better Auth's browser client could not be fetched"
-  })
+  }
 ) {}
 
 /**
@@ -213,7 +211,7 @@ export class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: uniqu
         })
       )
     ).pipe(S.annotateKey({ description: "The refusal, or none when Better Auth did what was asked" }))
-  }).pipe($I.annoteSchema("ClientAnswer", { description: "Whether Better Auth did what the browser asked" }))
+  }).pipe($I.annotate("ClientAnswer", { description: "Whether Better Auth did what the browser asked" }))
 ) {}
 
 /**

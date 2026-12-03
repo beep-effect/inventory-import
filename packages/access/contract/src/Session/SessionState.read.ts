@@ -14,12 +14,10 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { Member } from "@inventory/kernel/Member"
 
-import { $AccessContractId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { AccountEmail } from "../values/AccountEmail.value.ts"
 import { OrganizationChoice } from "./values/OrganizationChoice.value.ts"
 import { SignInFeatures } from "./values/SignInFeatures.value.ts"
-
-const $I = $AccessContractId.create("Session/SessionState")
 
 /**
  * The three states a session can be in, as the browser sees it.
@@ -27,7 +25,7 @@ const $I = $AccessContractId.create("Session/SessionState")
  * @category schemas
  */
 export const SessionStatus = LiteralKit(["SignedOut", "NoOrganization", "Ready"]).pipe(
-  $I.annoteSchema("SessionStatus", {
+  $I.annotate("SessionStatus", {
     description: "signed-out: nobody. NoOrganization: signed in, in no organization yet (or not the chosen one). ready."
   })
 )
@@ -72,7 +70,7 @@ export class SignedOut extends S.Opaque<SignedOut, { readonly brand: unique symb
     features
   }).pipe(
     S.annotateKey({ description: "A session with nobody signed in" }),
-    $I.annoteSchema("SignedOut", { description: "Nobody is signed in." })
+    $I.annotate("SignedOut", { description: "Nobody is signed in." })
   )
 ) {}
 /** The encoded value of `SignedOut`, written out. */
@@ -98,7 +96,7 @@ export class NoOrganization extends S.Opaque<NoOrganization, { readonly brand: u
     features
   }).pipe(
     S.annotateKey({ description: "A signed-in session without an active organization" }),
-    $I.annoteSchema("NoOrganization", {
+    $I.annotate("NoOrganization", {
       description: "Signed in, in no organization yet (or not in the chosen one)."
     })
   )
@@ -131,7 +129,7 @@ export class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
     features
   }).pipe(
     S.annotateKey({ description: "A signed-in session with a member ready to act" }),
-    $I.annoteSchema("Ready", { description: "A member is signed in and ready to act." })
+    $I.annotate("Ready", { description: "A member is signed in and ready to act." })
   )
 ) {}
 /** The encoded value of `Ready`, written out; `actor` is the kernel's `Member` as it is written. */
@@ -167,7 +165,7 @@ export const SessionState = SessionStatus.mapMembers(
   ])
 ).pipe(
   S.toTaggedUnion("status"),
-  $I.annoteSchema("SessionState", {
+  $I.annotate("SessionState", {
     description: "Who is signed in and as whom they act, and what the sign-in page offers."
   }),
   withStatics((schema) => ({

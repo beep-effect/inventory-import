@@ -18,12 +18,10 @@ import { AccessMemoryRef, AccessMemoryState, SeedAccount, emptyTable } from "./A
 import { AuditTrailStore } from "./Activity/AuditTrailStore.port.ts"
 import { PeopleStore } from "./People/PeopleStore.port.ts"
 import { MemberDirectory } from "./Session/MemberDirectory.port.ts"
-import { $AccessDomainId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 
 export { AccessMemoryState, MembershipLink, MemoryAccount, MemoryMembership } from "./AccessState.memory.ts"
 export { AccessMemoryRef } from "./AccessState.memory.ts"
-
-const $I = $AccessDomainId.create("Access.memory")
 
 /** The accounts, memberships, and audit lines supplied to the access twin. */
 export class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand: unique symbol }>()(
@@ -31,7 +29,7 @@ export class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand:
     ...AccessMemoryState.fields,
     accounts: emptyTable(SeedAccount)
   }).pipe(
-    $I.annoteSchema("AccessSeedInput", {
+    $I.annotate("AccessSeedInput", {
       description: "The twin seed boundary, normalizing account keys and filling absent tables"
     })
   )

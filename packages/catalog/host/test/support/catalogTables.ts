@@ -4,59 +4,8 @@
  * @packageDocumentation
  */
 
-import { confirmPlan } from "@inventory/catalog-host/ConfirmPlan.table"
-import { confirmPlanPiece } from "@inventory/catalog-host/ConfirmPlanPiece.table"
-import { importBatch } from "@inventory/catalog-host/ImportBatch.table"
-import { importBatchRow } from "@inventory/catalog-host/ImportBatchRow.table"
-import { importChange } from "@inventory/catalog-host/ImportChange.table"
-import { importChangeRow } from "@inventory/catalog-host/ImportChangeRow.table"
-import { importChunk } from "@inventory/catalog-host/ImportChunk.table"
-import { importDecision } from "@inventory/catalog-host/ImportDecision.table"
-import { importDecisionHistory } from "@inventory/catalog-host/ImportDecisionHistory.table"
-import { importDraft } from "@inventory/catalog-host/ImportDraft.table"
-import { importDraftFact } from "@inventory/catalog-host/ImportDraftFact.table"
-import { importDraftTakenBack } from "@inventory/catalog-host/ImportDraftTakenBack.table"
-import { importFileRow } from "@inventory/catalog-host/ImportFileRow.table"
-import { importLineRow } from "@inventory/catalog-host/ImportLineRow.table"
-import { importOutcome } from "@inventory/catalog-host/ImportOutcome.table"
-import { importOutcomeRow } from "@inventory/catalog-host/ImportOutcomeRow.table"
-import { importReplaced } from "@inventory/catalog-host/ImportReplaced.table"
-import { importSuggestion } from "@inventory/catalog-host/ImportSuggestion.table"
-import { importUpload } from "@inventory/catalog-host/ImportUpload.table"
-import { importUploadChunk } from "@inventory/catalog-host/ImportUploadChunk.table"
-import { importWriteList } from "@inventory/catalog-host/ImportWriteList.table"
-import { item } from "@inventory/catalog-host/Item.table"
-import { itemRow } from "@inventory/catalog-host/ItemRow.table"
-import { itemRowCopy } from "@inventory/catalog-host/ItemRowCopy.table"
-import { projectionMarker } from "@inventory/catalog-host/ProjectionMarker.table"
-
-export const catalogTables = {
-  importUpload,
-  importUploadChunk,
-  importDraft,
-  importChunk,
-  importDecision,
-  importSuggestion,
-  importBatch,
-  importOutcome,
-  importChange,
-  importWriteList,
-  item,
-  importReplaced,
-  projectionMarker,
-  importDraftFact,
-  importDecisionHistory,
-  importDraftTakenBack,
-  itemRow,
-  itemRowCopy,
-  confirmPlan,
-  confirmPlanPiece,
-  importFileRow,
-  importBatchRow,
-  importOutcomeRow,
-  importChangeRow,
-  importLineRow
-}
+import { catalogTables } from "../../src/internal/catalogTables.ts"
+export { catalogTables }
 
 const id = "7c13a2c8-b43c-4cea-b100-b7b6713a90b3"
 const at = "2026-01-01T00:00:00.000Z"

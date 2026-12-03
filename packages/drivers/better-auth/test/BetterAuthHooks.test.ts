@@ -13,14 +13,12 @@ import { APIError } from "better-auth/api"
 
 import { HookRefused, hook } from "@beep/better-auth/Hooks"
 
-import { $BetterAuthId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 
-const $I = $BetterAuthId.create("BetterAuthHooksTest")
-
-class HookRejection extends S.TaggedError<HookRejection, { readonly brand: unique symbol }>()(
+class HookRejection extends S.TaggedError<HookRejection, { readonly brand: unique symbol }>($I.id("HookRejection"))(
   "HookRejection",
   { cause: S.Defect({ includeStack: true }).pipe(S.annotateKey({ description: "The original rejected value" })) },
-  $I.annoteError<HookRejection>("HookRejection", { description: "The rejection captured from a Better Auth hook" })
+  { description: "The rejection captured from a Better Auth hook" }
 ) {}
 
 describe("a Better Auth hook as an Effect", () => {
