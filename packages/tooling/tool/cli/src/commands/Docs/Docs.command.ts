@@ -18,6 +18,7 @@ import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
 import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
 import { CommandsRow, CommandsRows } from "./CommandsPage.schema.ts"
 import { okf, okfSentence } from "./Okf.check.ts"
+import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
 import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
 
 const verbose = Flag.Boolean("verbose").pipe(
@@ -31,8 +32,8 @@ const write = Flag.Boolean("write").pipe(
 )
 
 /**
- * `docs check`: the frozen logs are unchanged and each decision file is whole, a plan's status cells are one word,
- * `docs/commands.md` is current, then `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle.
+ * `docs check`: the frozen logs are unchanged and each decision file is whole, a plan's status cells are one word
+ * and a plan main holds changes only in them and new rows, `docs/commands.md` is current, then `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle.
  *
  * @param root - The root command, read when the check runs.
  * @returns The command.
@@ -41,6 +42,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
   Command.make("check", { verbose }, (flags) =>
     Effect.flatMap(decisions(), emit(decisionsSentence)).pipe(
       Effect.andThen(Effect.flatMap(planStatus(), emit(planStatusSentence))),
+      Effect.andThen(Effect.flatMap(planChanges(), emit(planChangesSentence))),
       Effect.andThen(Effect.flatMap(commandsPage({ root: root(), write: false }), emit(commandsPageSentence))),
       Effect.andThen(Effect.flatMap(okf(flags.verbose), emit(okfSentence)))
     )
@@ -52,7 +54,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
       CommandsRow.make({
         table: "root",
         command: "`bun run docs:check`",
-        does: "Checks that `docs/`, `explorations/` and `goals/` are Open Knowledge Format bundles (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, and that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, and that this page is what `bun run beep docs commands --write` writes from the commands' own words. Needs bash"
+        does: "Checks that `docs/`, `explorations/` and `goals/` are Open Knowledge Format bundles (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, and that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), and that this page is what `bun run beep docs commands --write` writes from the commands' own words. Needs bash"
       }),
       CommandsRow.make({
         table: "check",
