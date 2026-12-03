@@ -29,6 +29,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { commandHistory, sweepHistory, verdictsOrigin } from "../Docs/Origins.rules.ts"
 import { baseName, field, isDecisionFile, isLog, isNamed, logNames } from "./Decisions.rules.ts"
 import { DecisionState, DecisionsFinding, Frozen } from "./Decisions.schema.ts"
 import { supersession } from "./Supersession.rules.ts"
@@ -228,7 +229,14 @@ export const decisions = Effect.fn("Decisions.check")(function* (): Effect.fn.Re
       if (!(yield* repo.exists(path)))
         return A.of<DecisionsFinding>(DecisionsFinding.cases.FrozenMissing.make({ file }))
       const hash = yield* Effect.flatMap(repo.bytes(path), repo.sha256)
-      return pipe(R.get(pins, file), O.contains(hash))
+      const pinned = R.get(pins, file)
+      const originalVerdicts =
+        file === verdictsOrigin.path &&
+        hash === verdictsOrigin.before &&
+        O.contains(pinned, verdictsOrigin.after) &&
+        (yield* repo.exists(repo.join(repo.root, commandHistory))) &&
+        !(yield* repo.exists(repo.join(repo.root, sweepHistory)))
+      return O.contains(pinned, hash) || originalVerdicts
         ? A.empty<DecisionsFinding>()
         : A.of<DecisionsFinding>(DecisionsFinding.cases.FrozenChanged.make({ file }))
     }),

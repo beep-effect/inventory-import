@@ -15,6 +15,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Command from "effect/cli/Command"
@@ -23,7 +24,7 @@ import * as Flag from "effect/cli/Flag"
 import { helpTreeOf } from "@beep/cli-help/Walk"
 
 import { door, example, examples } from "../../Door.data.ts"
-import { emit } from "../../Report.schema.ts"
+import { emit, out } from "../../Report.schema.ts"
 import { choiceSentence, choices } from "../Decisions/Choice.check.ts"
 import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
 import { ChoiceFinding } from "../Decisions/Decisions.schema.ts"
@@ -44,6 +45,7 @@ import { docsMap, mapSentence } from "./Map.check.ts"
 import { lawRows } from "./Map.rules.ts"
 import type { LawRow } from "./Map.schema.ts"
 import { okfCheck, okfSentence } from "./Okf.check.ts"
+import { docsMigrateOrigins, inheritedOrigins } from "./Origins.task.ts"
 import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
 import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
 import { docsRetype, retypeSentence } from "./Retype.task.ts"
@@ -146,8 +148,13 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
             Effect.andThen(Effect.flatMap(okfCheck(), emit(okfSentence)))
           )
         )
-        const links = yield* Effect.result(fieldReport(true))
-        const types = yield* typesCheck()
+        const inherited = yield* inheritedOrigins()
+        if (HashSet.size(inherited) > 0)
+          yield* emit(out)([
+            `docs check  ${HashSet.size(inherited)} inherited origin fields await docs migrate-origins --write`
+          ])
+        const links = yield* Effect.result(fieldReport({ check: true, inherited }))
+        const types = yield* typesCheck(inherited)
         const unread = A.filter(choiceFindings, ChoiceFinding.guards.Unread)
         yield* emit(typeSentence)(
           A.filter(
@@ -228,7 +235,7 @@ const docsMapCommand = (root: () => Command.Command.Any) =>
  * nothing (goals/documents-graph, step 1); `docs check` refuses the two lists.
  */
 const docsGraphCommand = Command.make("graph", {}, () =>
-  withCorpus(Effect.flatMap(docsGraph(), emit(graphSentence)).pipe(Effect.andThen(fieldReport(false))))
+  withCorpus(Effect.flatMap(docsGraph(), emit(graphSentence)).pipe(Effect.andThen(fieldReport({ check: false }))))
 ).pipe(
   Command.withShortDescription(
     "The documents of docs/, goals/, explorations/ and decisions/ read as one graph: counts, unparsed frontmatter and missing link targets and typed field counts; fails nothing"
@@ -237,6 +244,35 @@ const docsGraphCommand = Command.make("graph", {}, () =>
     "Read every Markdown file git would commit under `docs/`, `goals/`, `explorations/` and the root `decisions/` as one corpus: the frontmatter parsed as YAML, every link of the body outside code (a fence, an indented block, a code span, a comment, in a quote or not) resolved against its file, the whole a graph of documents and links (goals/documents-graph, step 1). Print the count of documents, of each `type` and of links (to a file that is there, to a path where nothing is, outside the repository), then each document that could not be read, each frontmatter block that is no YAML mapping and each link to a path where nothing is, with the file and the line. For each link field print its value count, resolved count and each unresolved identifier with the kinds it takes. Fails nothing: it exits 0 whatever it finds in the documents."
   ),
   example({ does: "Counts the documents, their types and their links, and lists what does not parse or resolve" })
+)
+
+/** Preview or apply the frontmatter origin migration. */
+const migrateOriginsCommand = Command.make(
+  "migrate-origins",
+  {
+    write: Flag.Boolean("write").pipe(
+      Flag.withDescription("Apply the listed origin changes to the Markdown files"),
+      Flag.withDefault(false)
+    )
+  },
+  ({ write }) =>
+    withCorpus(
+      Effect.flatMap(
+        docsMigrateOrigins(write),
+        emit((line) => line)
+      )
+    )
+).pipe(
+  Command.withShortDescription(
+    "Split goal predecessors, rename reference and note subjects, and remove redundant origins"
+  ),
+  Command.withDescription(
+    "List every origin change in the corpus. With --write, validate all targets before replacing the files; running it again leaves migrated files alone."
+  ),
+  examples([
+    { does: "Previews the changes without writing" },
+    { words: "--write", does: "Applies the changes to the Markdown files" }
+  ])
 )
 
 /**
@@ -329,6 +365,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsCommandsCommand(root),
       docsGraphCommand,
       docsMapCommand(root),
+      migrateOriginsCommand,
       docsModelCommand,
       docsRetypeCommand
     ])

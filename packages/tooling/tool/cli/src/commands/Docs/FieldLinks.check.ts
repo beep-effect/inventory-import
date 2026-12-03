@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -38,9 +39,13 @@ const nonGoalDestinations = (input: {
 }
 
 /** Render the same edge findings in the graph and in the documents check. */
-export const fieldReport = Effect.fn("Docs.fieldReport")(function* (
-  check: boolean
-): Effect.fn.Return<number, CheckFailed | RepoError, Corpus> {
+export const fieldReport = Effect.fn("Docs.fieldReport")(function* ({
+  check,
+  inherited = HashSet.empty<string>()
+}: {
+  readonly check: boolean
+  readonly inherited?: HashSet.HashSet<string>
+}): Effect.fn.Return<number, CheckFailed | RepoError, Corpus> {
   const corpus = yield* Corpus
   const graph = yield* corpus.graph
   const edges = A.filter(graph.edges, Edge.guards.Field)
@@ -54,7 +59,8 @@ export const fieldReport = Effect.fn("Docs.fieldReport")(function* (
       ...(!check && field.name === "from" ? nonGoalDestinations({ graph, values }) : []),
       ...A.flatMap(findings, ({ from, line, written, target }) => {
         if (FieldTarget.guards.Resolved(target)) return []
-        const say = check && !FieldTarget.guards.Legacy(target) ? err : out
+        const awaiting = field.name === "from" && HashSet.has(inherited, from) && FieldTarget.guards.WrongKind(target)
+        const say = check && !awaiting && !FieldTarget.guards.Legacy(target) ? err : out
         return [
           say(`${from}:${line}  ${field.name}: ${written} — ${target.reason}; takes ${A.join(field.targets, " or ")}`)
         ]
