@@ -1,0 +1,8 @@
+{
+  "packages/drivers/d1/src/D1.service.ts": 1,
+  "packages/drivers/d1/src/D1Check.schema.ts": 1,
+  "packages/drivers/d1/src/D1Instant.schema.ts": 1,
+  "packages/drivers/d1/src/Drizzle.service.ts": 1,
+  "packages/drivers/d1/src/DrizzleCheck.rules.ts": 3,
+  "packages/drivers/d1/src/DrizzleColumn.rules.ts": 1
+}

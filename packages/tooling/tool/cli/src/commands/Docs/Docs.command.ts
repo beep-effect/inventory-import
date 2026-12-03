@@ -35,6 +35,8 @@ import { DocExtractorLive } from "./DocExtract.service.ts"
 import { docsModel, modelSentence } from "./DocModel.task.ts"
 import { DocumentTypeName } from "./DocumentType.schema.ts"
 import { TypeFinding, typeSentence, typesCheck } from "./DocumentTypes.check.ts"
+import { ExamplesRun } from "./Examples.schema.ts"
+import { docsExamples, examplesSentence } from "./Examples.task.ts"
 import { fieldReport } from "./FieldLinks.check.ts"
 import { docsGraph, graphSentence } from "./Graph.task.ts"
 import { helpFindings, helpSentence, helpTargets } from "./Help.check.ts"
@@ -331,6 +333,35 @@ const docsModelCommand = Command.make(
   ])
 )
 
+const docsExamplesCommand = Command.make(
+  "examples",
+  {
+    write: Flag.Boolean("write").pipe(
+      Flag.withDescription(
+        "Write each package's generated examples that are missing or stale, and remove one not needed"
+      ),
+      Flag.withDefault(false)
+    ),
+    folder: Flag.String("package").pipe(
+      Flag.withDescription(
+        "Only the package in this folder, from where the command is run: packages/kernel, or . (its turbo task)"
+      ),
+      Flag.optional
+    )
+  },
+  (flags) =>
+    Effect.flatMap(docsExamples(ExamplesRun.make({ write: flags.write, only: flags.folder })), emit(examplesSentence))
+).pipe(
+  Command.withShortDescription("Every ts fence of a doc block is written out as a test of its package"),
+  Command.withDescription(
+    "Every `ts` fence of a doc block in a package's `src` is written out under its `test/doc-examples/`, git-ignored, so the package's type-check checks it and its tests run it, each `// =>` line an assertion on the value of the expression it trails; a fence opened `ts check` is type-checked only, one opened `ts broken` is left out while it fails (`docs/laws.md`). `--write` writes every package's; each package's turbo task `examples:write` runs `--write --package .` before its own type-check, tests and build. Fails on a `// =>` line that trails nothing it can assert"
+  ),
+  examples([
+    { does: "Says which package's generated examples are missing or stale" },
+    { words: "--write --package packages/kernel", does: "Writes the kernel package's examples as tests" }
+  ])
+)
+
 /**
  * The `docs` group, under the root command it is given.
  *
@@ -344,6 +375,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
     Command.withSubcommands([
       docsCheckCommand(root),
       docsCommandsCommand(root),
+      docsExamplesCommand,
       docsGraphCommand,
       docsMapCommand(root),
       docsModelCommand,

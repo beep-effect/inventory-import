@@ -249,6 +249,26 @@ copied tests included, with no override.
   its own help in its process and the other two through their unlisted `help-tree` command (`@beep/cli-help`).
 - **Every Effect runs**: an Effect that is built and not yielded, returned or assigned is an error (the work never
   happens). `return yield*` a failure; `yield*`, never a bare `yield`.
+- **Every example in a doc block runs as a test** (the documentation exploration's decisions "an example is a titled
+  fence run as a test" and "a fence that needs a service is type-checked only"; `Docs/Examples.task.ts`,
+  `Laws/UnrunExamples.check.ts`). Each `ts` fence of a doc block in a package's `src` is written out under the
+  package's `test/doc-examples/`, git-ignored, by its turbo task `examples:write` (`bun run beep docs examples
+  --write`, `--package .` for one), which its `check`, `test` and `build` wait for: one module a fence, its relative
+  imports read from the source's folder, and one test file a source that runs them. So the package's type-check
+  checks every fence and `bun run test` runs it. A line `expr // => expected` asserts the value of the expression it
+  trails (the `// =>` comment may stand alone on the next line), and `const a = expr // => expected` asserts `a`, compared with `Equal.equals` (a port of Effect's
+  `@effect/doctest`); a `// =>` line that trails nothing it can assert, or one inside an `if` or a loop with no
+  braces, fails the writer, so the check. Each assertion records that it ran, and a fence's test fails when one of
+  its `// =>` lines never ran (one in a function the fence never calls, or under a guard that is false), so a wrong
+  value cannot pass by not running. A package whose tsconfig does not include `test`, or that has fences to run and
+  no `test` script, is refused and nothing is written for it. A fence opened `ts check` needs a service a test
+  cannot give it: it is type-checked and not run. One opened `ts broken` fails today: it is neither, until it is fixed. The kit's hashed
+  files and what the shapes laws leave out are not read; a fence of another language is no example.
+  - `bun run beep laws unrun-examples` checks each file's `ts check` and `ts broken` counts separately.
+    `bun run beep laws example-ledger` writes the first ledgers, named `ledgers/unrun-examples-check.json`
+    and `ledgers/unrun-examples-broken.json`. Each file's count for each mark can only fall against main.
+    Fixing a broken fence gives its file no additional service allowance. The doc-migration goal takes the broken
+    count to zero. The empty ledger then refuses every new `ts broken` fence.
 - **Every runnable thing is a command, and the root keeps its sixteen names** (Benjamin, 2026-11-29 and 2026-12-03,
   explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md;
   `scripts:check`, `bun run beep laws scripts`; `docs/standards/commands-only.md`): no script file, no interpreter line
