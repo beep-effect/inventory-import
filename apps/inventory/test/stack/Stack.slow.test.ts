@@ -479,33 +479,35 @@ test(
     // The decisions go as the Review step sends them, through the model's acts: the old save writes the site's
     // store alone, and the model would then confirm a different set of rows.
     const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
-    const decide = Effect.fnUntraced(function* (act: {
-      readonly row: string
-      readonly step: string
-      readonly decision: Parameters<typeof decisionFromFlags>[0]
-    }) {
-      const flags = yield* S.encodeEffect(FlagsText)(decisionFromFlags(act.decision))
-      return yield* member.DecideRow(
-        {
-          importId: staged.id,
-          row: RowId.make(act.row),
-          step: act.step,
-          sawGroup: 0,
-          covered: false,
-          asItReads: false,
-          opening: 0,
-          saw: 0,
-          sawUndone: 0,
-          flags,
-          madeOn: 0,
-          label: act.step
-        },
-        { headers }
-      )
-    })
-    yield* decide({ row: "row-55", step: "accept-55", decision: { accepted: ["unitCost"] } })
-    const decided = yield* decide({ row: "row-18", step: "revert-18", decision: { reverted: ["uom"] } })
-    yield* member.ImportReview({ importId: staged.id }, { headers, atLeast: decided.commits })
+    const decided = yield* Effect.forEach(
+      [
+        { row: "row-55", step: "accept-55", decision: decisionFromFlags({ accepted: ["unitCost"] }) },
+        { row: "row-18", step: "revert-18", decision: decisionFromFlags({ reverted: ["uom"] }) }
+      ],
+      (act) =>
+        Effect.flatMap(S.encodeEffect(FlagsText)(act.decision), (flags) =>
+          member.DecideRow(
+            {
+              importId: staged.id,
+              row: RowId.make(act.row),
+              step: act.step,
+              sawGroup: 0,
+              covered: false,
+              asItReads: false,
+              opening: 0,
+              saw: 0,
+              sawUndone: 0,
+              flags,
+              madeOn: 0,
+              label: act.step
+            },
+            { headers }
+          )
+        ),
+      { concurrency: 1 }
+    )
+    const last = yield* Effect.fromOption(A.last(decided))
+    yield* member.ImportReview({ importId: staged.id }, { headers, atLeast: last.commits })
     const reviewed = yield* client.imports.get({ params })
     const press = pressed(reviewed)
     yield* client.imports.commit({
