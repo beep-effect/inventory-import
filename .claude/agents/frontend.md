@@ -50,9 +50,9 @@ from: in `packages/catalog/web/src`, `ItemsPage.screen.tsx` (a list the server p
 in `packages/access/web/src`, `People/PeoplePage.screen.tsx` (its table's cells in `People/PeopleTable.component.tsx`, its columns in `People/PeopleTable.atoms.ts`); in `src/web/pages`, `ActivityPage.screen.tsx`.
 `@inventory/review` (`packages/review`) holds the review grid and the one-decision-at-a-time queue for a phone: use it before
 writing anything similar.
-The upload's atoms (`startUpload`, `uploadState`, `cancelUpload` in `packages/catalog/web/src/Upload.atoms.ts`) read
+The upload's atoms (`startUpload`, `uploadState`, `cancelUpload` in `packages/catalog/web/src/Upload/Upload.atoms.ts`) read
 a chosen CSV or Excel file in a worker and send its rows to the server in pieces, with progress, Cancel and
-`SheetChooser` (`packages/catalog/web/src/internal/SheetChooser.tsx`) for the sheet: never write another reader.
+`SheetChooser` (`packages/catalog/web/src/Upload/SheetChooser.component.tsx`) for the sheet: never write another reader.
 The rest of a screen's behaviour: `useSavedProgress` from `@inventory/review/SavedProgress/SavedProgress.hook` (a refresh loses
 nothing), `sayError` from `@inventory/client/SayError.rules` (words for any failure) and `toastError` from
 `@inventory/client/Toast.browser` (the same words as a toast), `newRequestId` from `@inventory/client/Call.runtime`

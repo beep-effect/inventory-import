@@ -186,7 +186,7 @@ A route beside the HttpApi (a frame document, a stream):
 ## 7. Reading a spreadsheet (.csv and .xlsx)
 
 The reader exists; do not write another. A file the person chooses is read by setting the `startUpload` atom to it
-(`@inventory/catalog-web/Upload`, [the kit](kit.md) "Steps and upload"): a module worker runs the reader, so the page never freezes, and
+(`@inventory/catalog-web/Upload/Upload.atoms`, [the kit](kit.md) "Steps and upload"): a module worker runs the reader, so the page never freezes, and
 the screen shows its progress and Cancel. Inside the worker and in tests, `readSpreadsheet({ file, sheet?,
 onProgress? })` from `@inventory/catalog-web/Reading/Spreadsheet.rules` returns an `Effect<SpreadsheetTable, FileProblem>` (shapes in
 `packages/catalog/domain/src/Reading/Spreadsheet.rules.ts` and `packages/catalog/contract/src/Staging/values/FileProblem.value.ts`): `columns` (header as found, a

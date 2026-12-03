@@ -89,7 +89,7 @@ can do about it.
   `Effect.logError("The file reader stopped", cause)`; the Worker's entry answers 500 with the security headers and an
   empty body, and logs "The app could not answer" with the cause (`unanswered` in `apps/inventory/src/server/App.layer.ts`);
   the CLI prints `sayEnding(cause)` (`packages/tooling/tool/cli/src/Ending.rules.ts`) and `runMain` prints nothing.
-  Check: `packages/catalog/web/test/Reading/ReaderWorker.test.ts`, `packages/catalog/web/test/UploadOwner.test.ts` ("an upload
+  Check: `packages/catalog/web/test/Reading/ReaderWorker.test.ts`, `packages/catalog/web/test/Upload/UploadOwner.test.ts` ("an upload
   whose reader failed"), `apps/inventory/test/server/Crashes.test.ts` and `packages/tooling/tool/cli/test/Ending.test.ts`.
 - **A stack crosses only between our own ends**: a defect carried from the reader worker to the page, the cause of a
   wrapped driver error that is only logged, and a cause kept for the console are `S.Defect({ includeStack: true })`.

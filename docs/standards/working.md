@@ -28,7 +28,7 @@ can follow.
 - **A large file never freezes the page.** The file chooser closes as soon as a file is picked; the screen then says
   what is happening while the file is read and sent, with a progress bar, the counts ("Reading rows: 12,000 of 50,000")
   and a way to cancel. Choose the file on the Upload step (`packages/catalog/web/src/UploadStep.screen.tsx`, the upload's atoms from
-  `@inventory/catalog-web/Upload`): the file is read in a worker and sent in pieces, the screen shows its progress and Cancel, and
+  `@inventory/catalog-web/Upload/Upload.atoms`): the file is read in a worker and sent in pieces, the screen shows its progress and Cancel, and
   nothing calls `readSpreadsheet` on the page's thread. Check: on Import, a 50,000-row file, scrolling and typing go on
   while it reads and saves.
 - **A long step is shown step by step**, never one long wait with no word: reading, checking, saving, each with its

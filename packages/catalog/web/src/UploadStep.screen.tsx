@@ -58,7 +58,7 @@ import { importAddress } from "./Import/ImportAddress.rules.ts"
 import { leftToDecide } from "./Import/ImportWords.rules.ts"
 import { giveView, openImports as openImportsRead, pastImports, removeImportOf } from "./Import/Imports.atoms.ts"
 import { ImportStep } from "./Import/values/ImportStep.value.ts"
-import { UploadEnd, cancelUpload, startUpload, uploadState } from "./Upload.atoms.ts"
+import { UploadEnd, cancelUpload, startUpload, uploadState } from "./Upload/Upload.atoms.ts"
 import {
   RowEstimate,
   UploadFailureStep,
@@ -67,7 +67,7 @@ import {
   isBusy,
   isStoppable,
   progressOf
-} from "./Upload.state.ts"
+} from "./Upload/Upload.state.ts"
 
 /**
  * What the picker offers: the spreadsheets the reader takes, and the ones it recognises to say how to convert them

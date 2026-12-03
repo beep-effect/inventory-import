@@ -160,7 +160,7 @@ The API runs in workerd, locally and deployed. Measured in this repo:
 - **No filesystem.** Read uploaded files in the browser, or send their text in a JSON payload. Do not use multipart
   persistence.
 - **Spreadsheets (.csv, .xlsx)**: the reader is installed; do not write another. `startUpload` from
-  `@inventory/catalog-web/Upload` (an atom: set it to the chosen file; `uploadState` is its progress, `cancelUpload` its Cancel)
+  `@inventory/catalog-web/Upload/Upload.atoms` (an atom: set it to the chosen file; `uploadState` is its progress, `cancelUpload` its Cancel)
   reads a chosen .csv or .xlsx in a worker into one table with typed cells and Notes, then sends its rows to the
   server in pieces (`POST /api/v1/imports/uploads`, then the chunks, then finish), with its progress and Cancel;
   `SheetChooser` picks the sheet. Pattern 7 in `docs/patterns.md` has the shape, the limits and the samples.

@@ -54,19 +54,19 @@ import { sameMemberKey } from "@inventory/kernel/Member"
 import { navigate } from "@inventory/ui/Route.browser"
 import { leavingApp } from "@inventory/ui/Route.data"
 
-import { catalogKeys } from "./Catalog.data.ts"
-import type { Client } from "./Catalog.runtime.ts"
-import { apiPrefixOf, call, catalogRuntime, fork } from "./Catalog.runtime.ts"
-import { importAddress } from "./Import/ImportAddress.rules.ts"
-import { importTableOf, importViewOf, openWorkbookOf } from "./Import/ImportView.atoms.ts"
-import { OpenWorkbook } from "./Import/values/OpenWorkbook.value.ts"
-import { reader } from "./Reading/Reader.browser.ts"
-import { ReadMessage } from "./Reading/Reader.rules.ts"
-import { ReadRequest } from "./Reading/values/ReadRequest.value.ts"
-import { ReaderCause } from "./Reading/values/ReaderCause.value.ts"
-import { ReaderProgress } from "./Reading/values/ReaderProgress.value.ts"
-import { StagedRows } from "./Reading/values/StagedRows.value.ts"
-import { ReaderWorkbook } from "./Reading/values/WorkbookDetails.value.ts"
+import { catalogKeys } from "../Catalog.data.ts"
+import type { Client } from "../Catalog.runtime.ts"
+import { apiPrefixOf, call, catalogRuntime, fork } from "../Catalog.runtime.ts"
+import { importAddress } from "../Import/ImportAddress.rules.ts"
+import { importTableOf, importViewOf, openWorkbookOf } from "../Import/ImportView.atoms.ts"
+import { OpenWorkbook } from "../Import/values/OpenWorkbook.value.ts"
+import { reader } from "../Reading/Reader.browser.ts"
+import { ReadMessage } from "../Reading/Reader.rules.ts"
+import { ReadRequest } from "../Reading/values/ReadRequest.value.ts"
+import { ReaderCause } from "../Reading/values/ReaderCause.value.ts"
+import { ReaderProgress } from "../Reading/values/ReaderProgress.value.ts"
+import { StagedRows } from "../Reading/values/StagedRows.value.ts"
+import { ReaderWorkbook } from "../Reading/values/WorkbookDetails.value.ts"
 import { UploadFailureStep, UploadState, rowsOf } from "./Upload.state.ts"
 
 export type { UploadState } from "./Upload.state.ts"
@@ -154,7 +154,7 @@ const set: {
     )
   }
   // While the rows are saving, fetch the review's code, so it is ready when the import is.
-  if (UploadState.guards.Saving(next)) prefetchChunk(() => import("./ReviewStep.screen.tsx"))
+  if (UploadState.guards.Saving(next)) prefetchChunk(() => import("../ReviewStep.screen.tsx"))
 })
 
 /** How an upload ended, for a caller that keeps something until it does (the chosen file, for Continue). */
@@ -289,7 +289,7 @@ const program: {
           void,
           FileProblem | LeftBehind | Refused<"putChunk">
         > {
-          // The rows crossed the threads in the wire's form (Reading/values/StagedRows.value.ts): decoded once here.
+          // The rows crossed the threads in the wire's form (`StagedRows`): decoded once here.
           // Our own reader made them, so rows that do not decode are a defect, not the file's problem.
           const decoded = yield* S.decodeEffect(StagedRows)(message.rows).pipe(
             Effect.catchTag("SchemaError", () =>
