@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
+import * as Inspectable from "effect/Inspectable"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -33,36 +34,45 @@ export const resolveIdentifier = (input: {
   const decoded = decodeId(value)
   if (O.isNone(decoded)) return missing("expected a goal, exploration, decision or numbered plan step identifier")
   const id = decoded.value
-  const packet = typeof id === "string"
-  const [base, step] = packet ? Str.split("#")(id) : []
-  const goal = packet && Str.startsWith("goals/")(id)
-  const kind = packet ? (goal ? "Goal" : "Exploration") : "Decision"
-  const path = packet ? `${base}/${goal ? "SPEC" : "README"}.md` : decisionFile(id)
+  const { kind, path } = DocumentIdentifier.match(id, {
+    Goal: ({ slug }) => ({ kind: "Goal", path: `goals/${slug}/SPEC.md` }),
+    Step: ({ slug }) => ({ kind: "Goal", path: `goals/${slug}/SPEC.md` }),
+    Exploration: ({ slug }) => ({ kind: "Exploration", path: `explorations/${slug}/README.md` }),
+    Decision: (reference) => ({ kind: "Decision", path: decisionFile(reference) })
+  })
   const doc = HashMap.get(byPath, path)
   if (O.isNone(doc)) return missing(`no such ${Str.toLowerCase(kind)} at ${path}`)
-  const rightType = packet
-    ? O.contains(doc.value.type, kind)
-    : O.isSome(
-        resolveDecisionFile({
-          reference: id,
-          isDecision: (file) => O.exists(HashMap.get(byPath, file), (document) => O.contains(document.type, "Decision"))
-        })
-      )
+  const rightType = DocumentIdentifier.guards.Decision(id)
+    ? O.isSome(resolveDecisionFile({ reference: id, isDecision: () => O.contains(doc.value.type, kind) }))
+    : O.contains(doc.value.type, kind)
   if (!rightType)
     return FieldTarget.cases.WrongKind.make({
       reason: `${path} has type ${O.getOrElse(doc.value.type, () => "(none)")}, expected ${kind}`
     })
-  const actual = step === undefined ? kind : "Step"
-  const target = step === undefined ? path : `${base}/PLAN.md`
-  const line =
-    step === undefined
-      ? O.none<number>()
-      : O.flatMap(HashMap.get(byPath, target), (plan) =>
-          O.contains(plan.type, "Plan") ? R.get(plan.steps, step) : O.none()
-        )
-  if (step !== undefined && O.isNone(line)) return missing(`goal exists but has no step ${step} in ${target}`)
-  if (!A.contains(targets, actual)) return FieldTarget.cases.WrongKind.make({ reason: `names a ${actual}` })
-  return FieldTarget.cases.Resolved.make({ path: target, part: packet ? O.fromUndefinedOr(step) : id.part, line })
+  const target = DocumentIdentifier.guards.Step(id) ? `goals/${id.slug}/PLAN.md` : path
+  let line = O.none<number>()
+  if (DocumentIdentifier.guards.Step(id)) {
+    const rows = O.flatMap(HashMap.get(byPath, target), (plan) =>
+      O.contains(plan.type, "Plan") ? R.get(plan.steps, id.number) : O.none()
+    )
+    if (O.isNone(rows)) return missing(`goal exists but has no step ${id.number} in ${target}`)
+    if (rows.value.length > 1)
+      return FieldTarget.cases.Ambiguous.make({
+        reason: `step ${id.number} occurs on lines ${A.join(A.map(rows.value, String), ", ")} in ${target}`
+      })
+    line = O.some(rows.value[0])
+  }
+  const addressKind = DocumentIdentifier.guards.Step(id) ? "Step" : kind
+  if (!A.contains(targets, addressKind)) return FieldTarget.cases.WrongKind.make({ reason: `names a ${addressKind}` })
+  return FieldTarget.cases.Resolved.make({
+    path: target,
+    part: DocumentIdentifier.guards.Step(id)
+      ? O.some(id.number)
+      : DocumentIdentifier.guards.Decision(id)
+        ? id.part
+        : O.none(),
+    line
+  })
 }
 
 /** The values of a single field, retaining the original spelling on each edge. */
@@ -74,11 +84,20 @@ const edgesOf = (input: {
 }): ReadonlyArray<Edge.Field> => {
   const { field, document, mapping, byPath } = input
   const raw = mapping.fields[field.name]
-  const line = mapping.keys[field.name]
-  if (line === undefined) return []
-  const decoded = S.decodeUnknownOption(field.schema)(raw)
-  if (O.isNone(decoded)) return []
-  return A.map(A.ensure<string>(decoded.value), (written) => {
+  const keyLine = mapping.keys[field.name]
+  if (keyLine === undefined) return []
+  const values = A.isArray(raw) ? raw : [raw]
+  return A.map(values, (entry: unknown, index) => {
+    const line = mapping.itemLines[field.name]?.[index] ?? keyLine
+    if (typeof entry !== "string")
+      return Edge.cases.Field.make({
+        from: document.path,
+        line,
+        field: field.name,
+        written: Inspectable.toStringUnknown(entry, 0),
+        target: missing("expected a text identifier")
+      })
+    const written = entry
     const value = field.name === "goals" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(written) ? `goals/${written}` : written
     const kept = A.some(
       legacyValues,

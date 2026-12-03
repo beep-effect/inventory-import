@@ -28,8 +28,6 @@ import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -39,10 +37,9 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { MarkdownTableRow } from "../../Text.schema.ts"
 import { MainBase } from "./AgainstMain.schema.ts"
 import { againstMain } from "./AgainstMain.task.ts"
-import { isRule, isStatusHeading } from "./PlanStatus.check.ts"
+import { planTables } from "./PlanStatus.check.ts"
 
 const $I = $RepoCliId.create("commands/Docs/PlanChanges.check")
 
@@ -213,9 +210,6 @@ export const planChangesSentence: (finding: PlanChangesFinding) => Line = PlanCh
     )
 })
 
-/** The cells of a table's row; nothing when the line is not a row. */
-const cellsOf = S.decodeOption(MarkdownTableRow)
-
 /** One row of a table: its line, counted from 1, and its cells. */
 interface Row {
   readonly line: number
@@ -238,38 +232,21 @@ interface Read {
 
 /** A plan's text as its tables and lines of prose: a table is a row followed by a rule, and the rows under them. */
 const readPlan = (text: string): Read => {
+  const tables = A.fromIterable(planTables({ text, first: 1 }))
+  const prose: Array<Row> = []
   const lines = Str.split("\n")(text)
-  const step = ({ at, read }: { readonly at: number; readonly read: Read }): Read => {
-    if (at >= A.length(lines)) return read
-    const here = pipe(
-      A.get(lines, at),
-      O.getOrElse(() => "")
-    )
-    const heading = pipe(
-      cellsOf(here),
-      O.filter(() => pipe(A.get(lines, at + 1), O.exists(isRule)))
-    )
-    if (O.isSome(heading)) {
-      const under = A.takeWhile(A.drop(lines, at + 2), (row) => O.isSome(cellsOf(row)))
-      const table: Table = {
-        line: at + 1,
-        heading: heading.value,
-        status: A.findFirstIndex(heading.value, isStatusHeading),
-        rows: A.map(under, (row, offset) => ({
-          line: at + 3 + offset,
-          cells: pipe(cellsOf(row), O.getOrElse(A.empty<string>))
-        }))
-      }
-      return step({ at: at + 2 + A.length(under), read: { ...read, tables: A.append(read.tables, table) } })
+  let table = 0
+  for (let at = 0; at < lines.length; at++) {
+    const next = tables[table]
+    if (next?.line === at + 1) {
+      at += next.rows.length + 1
+      table++
+      continue
     }
-    return step({
-      at: at + 1,
-      read: Str.isEmpty(Str.trim(here))
-        ? read
-        : { ...read, prose: A.append(read.prose, { line: at + 1, cells: [here] }) }
-    })
+    const here = lines[at] ?? ""
+    if (!Str.isEmpty(Str.trim(here))) prose.push({ line: at + 1, cells: [here] })
   }
-  return step({ at: 0, read: { tables: A.empty(), prose: A.empty() } })
+  return { tables, prose }
 }
 
 /** A table's heading as one text, by which a table on main is found in the plan as it is now. */
@@ -282,18 +259,25 @@ const keyOf = (row: Row): string =>
     O.getOrElse(() => "")
   )
 
-/** Numbered steps in status tables, keyed by their first cell. */
-export const planSteps = (text: string): Readonly<Record<string, number>> =>
-  R.fromEntries(
-    A.flatMap(readPlan(text).tables, (table) =>
-      O.isNone(table.status)
-        ? []
-        : A.filterMap(table.rows, (row) => {
-            const number = /^(0|[1-9]\d*)(?:$|[.:](?:\s|$))/.exec(keyOf(row))?.[1]
-            return number === undefined ? Result.failVoid : Result.succeed([number, row.line] as const)
-          })
-    )
-  )
+/** Numbered rows of the first steps table, retaining every row with the same number. */
+export const planSteps = (body: {
+  readonly text: string
+  readonly first: number
+}): Readonly<Record<string, readonly [number, ...ReadonlyArray<number>]>> => {
+  const steps: Record<string, [number, ...Array<number>]> = {}
+  for (const table of planTables(body)) {
+    if (O.isNone(table.status) || !/^(?:#|step)$/i.test(table.heading[0] ?? "")) continue
+    for (const row of table.rows) {
+      const number = /^(0|[1-9]\d*)(?:$|[.:](?:\s|$))/.exec(keyOf(row))?.[1]
+      if (number === undefined) continue
+      const previous = steps[number]
+      if (previous !== undefined) previous.push(row.line)
+      else steps[number] = [row.line]
+    }
+    break
+  }
+  return steps
+}
 
 /** A row's cells but its status cell. */
 const outsideStatus = ({

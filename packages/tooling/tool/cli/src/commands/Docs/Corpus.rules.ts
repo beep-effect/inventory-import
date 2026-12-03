@@ -210,6 +210,16 @@ export const frontmatterOf = (text: string): Frontmatter => {
               ? Result.succeed([pair.key.value, lineOf(pair.key)] as const)
               : Result.failVoid
           )
+          const itemLines = A.filterMap(contents.items, (pair) =>
+            isScalar(pair.key) && P.isString(pair.key.value) && isSeq(pair.value)
+              ? Result.succeed([
+                  pair.key.value,
+                  A.map(pair.value.items, (item) =>
+                    O.match(startOf(item), { onNone: () => lineOf(pair.key), onSome: lineAt })
+                  )
+                ] as const)
+              : Result.failVoid
+          )
           return Result.match(
             fieldsOf(() => parsed.toJS()),
             {
@@ -217,7 +227,12 @@ export const frontmatterOf = (text: string): Frontmatter => {
               onFailure: (reason) => Frontmatter.cases.Unparsed.make({ line: lineOf(contents), reason }),
               onSuccess: O.match({
                 onNone: () => holdsOf({ contents, line: lineOf(contents) }),
-                onSome: (fields) => Frontmatter.cases.Mapping.make({ fields, keys: R.fromEntries(keys) })
+                onSome: (fields) =>
+                  Frontmatter.cases.Mapping.make({
+                    fields,
+                    keys: R.fromEntries(keys),
+                    itemLines: R.fromEntries(itemLines)
+                  })
               })
             }
           )
@@ -324,13 +339,14 @@ export const documentOf = (input: {
   const { path, text, known } = input
   const frontmatter = frontmatterOf(text)
   return O.map(corpusFolderOf(path), (folder) => {
-    const body = readBody(bodyOf(text))
+    const source = bodyOf(text)
+    const body = readBody(source)
     return Document.make({
       path,
       folder,
       type: typeOf(frontmatter),
       frontmatter,
-      steps: Str.endsWith("/PLAN.md")(path) ? planSteps(text) : {},
+      steps: Str.endsWith("/PLAN.md")(path) ? planSteps(source) : {},
       headings: body.headings,
       links: A.map(body.links, (link) =>
         BodyLink.make({

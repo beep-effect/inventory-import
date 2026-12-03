@@ -12,15 +12,24 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { DecisionFrontmatter, DecisionReferenceFromString } from "../Decisions/Decisions.schema.ts"
+import {
+  DecisionFile,
+  DecisionFrontmatter,
+  DecisionId,
+  DecisionReference,
+  DecisionReferenceFromString,
+  decisionFile
+} from "../Decisions/Decisions.schema.ts"
 import { Reach } from "../Laws/Reach.schema.ts"
 import {
   DocumentDay,
@@ -86,20 +95,68 @@ export declare namespace DocumentTypeName {
     | "Glossary"
 }
 
-/** The settled packet and step spellings, together with the decision reference codec. */
-export const DocumentIdentifier = S.Union([
-  S.String.check(S.isPattern(/^goals\/[a-z0-9]+(?:-[a-z0-9]+)*$/)).pipe(S.annotateKey({ description: "A goal" })),
-  S.String.check(S.isPattern(/^explorations\/[a-z0-9]+(?:-[a-z0-9]+)*$/)).pipe(
-    S.annotateKey({ description: "An exploration" })
-  ),
-  S.String.check(S.isPattern(/^goals\/[a-z0-9]+(?:-[a-z0-9]+)*#(?:0|[1-9]\d*)$/)).pipe(
-    S.annotateKey({ description: "A numbered step" })
-  ),
-  S.String.check(S.isPattern(/^(?:(?:goals|explorations)\/[^/#]+\/)?decisions\//)).pipe(
-    S.decodeTo(DecisionReferenceFromString),
-    S.annotateKey({ description: "A decision or a named part" })
+const slug = S.String.check(S.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/))
+const number = S.String.check(S.isPattern(/^(?:0|[1-9]\d*)$/))
+const decisionFields = {
+  ...DecisionReference.fields,
+  decision: DecisionId.check(
+    S.makeFilter((decision) => S.is(DecisionFile)(decisionFile({ decision })), {
+      arbitraryConstraint: { patterns: [{ source: "^decisions/[a-z]+$", flags: "" }] }
+    })
   )
-]).pipe($I.annoteSchema("DocumentIdentifier", { description: "A goal, exploration, numbered step or decision" }))
+}
+const identifiers = S.TaggedUnion({
+  Goal: { slug },
+  Exploration: { slug },
+  Step: { slug, number },
+  Decision: decisionFields
+})
+
+/** Constructors for the four decoded address forms. */
+export const identifierCases = identifiers.cases
+
+/** The written identifier decoded to its kind and address. */
+export const DocumentIdentifier = S.Union([
+  S.TemplateLiteralParser(["goals/", slug]).pipe(
+    S.decodeTo(
+      identifiers.cases.Goal,
+      SchemaTransformation.transform({
+        decode: ([, slug]) => identifierCases.Goal.make({ slug }),
+        encode: (id) => ["goals/", id.slug] as const
+      })
+    )
+  ),
+  S.TemplateLiteralParser(["explorations/", slug]).pipe(
+    S.decodeTo(
+      identifiers.cases.Exploration,
+      SchemaTransformation.transform({
+        decode: ([, slug]) => identifierCases.Exploration.make({ slug }),
+        encode: (id) => ["explorations/", id.slug] as const
+      })
+    )
+  ),
+  S.TemplateLiteralParser(["goals/", slug, "#", number]).pipe(
+    S.decodeTo(
+      identifiers.cases.Step,
+      SchemaTransformation.transform({
+        decode: ([, slug, , number]) => identifierCases.Step.make({ slug, number }),
+        encode: (id) => ["goals/", id.slug, "#", id.number] as const
+      })
+    )
+  ),
+  DecisionReferenceFromString.pipe(
+    S.decodeTo(
+      identifiers.cases.Decision,
+      SchemaTransformation.transform<DecisionReference.Encoded & { readonly _tag: "Decision" }, DecisionReference>({
+        decode: (reference) => identifierCases.Decision.make(reference, { disableChecks: true }),
+        encode: (id) => DecisionReference.make({ decision: id.decision, part: id.part })
+      })
+    )
+  )
+]).pipe(
+  $I.annoteSchema("DocumentIdentifier", { description: "A goal, exploration, numbered step or decision" }),
+  S.toTaggedUnion("_tag")
+)
 
 /** The decoded value of `DocumentIdentifier`. */
 export type DocumentIdentifier = typeof DocumentIdentifier.Type
@@ -144,6 +201,15 @@ export const linkFields = [
     property: O.none<string>()
   }
 ] as const
+
+/** The frontmatter fields the graph reads. */
+export const LinkField = LiteralKit(A.map(linkFields, (field) => field.name)).pipe(
+  $I.annoteSchema("LinkField", { description: "A declared document link field" })
+)
+export type LinkField = typeof LinkField.Type
+export declare namespace LinkField {
+  export type Encoded = (typeof linkFields)[number]["name"]
+}
 
 const verified = Generated.pipe(
   S.annotate({ expected: "a mapping of by (the reviewer) and at (an ISO 8601 time)" }),
