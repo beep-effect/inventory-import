@@ -70,6 +70,7 @@ export declare const Service: <Self, Shape>() => (key: string) => new () => { re
 `
 
 const fakeDomain = `
+export type Rule = () => boolean
 export declare const Event: (name: string, fields: object, annotations: { readonly description: string }) => new () => object
 export declare const Rejection: (
   name: string,
@@ -118,6 +119,7 @@ const items = `/**
  */
 
 import * as Domain from "@alchemy.run/domain"
+import type { Rule as KitRule } from "@alchemy.run/domain"
 import * as Context from "effect/Context"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -140,7 +142,7 @@ const tool =
   (name: string, options: object): A | string =>
     name
 
-type Rule = () => boolean
+type Asked = typeof S.String
 
 /**
  * An item.
@@ -244,7 +246,17 @@ export const StoreLive = Layer.succeed(Store, { count: () => 1 })
 /**
  * A rule that always holds.
  */
-export const Holds: Rule = () => true
+export const Holds: KitRule = () => true
+
+export const Answer: Asked = S.String
+
+export type StoreLayer = Layer.Layer<Store>
+
+export declare namespace Store {
+  export type Id = string
+}
+
+export type nameOf = typeof nameOf
 
 /**
  * Adds a quantity to a count.
@@ -290,6 +302,8 @@ export const limit = 3
 
 /**
  * Another name for {@link Item}.
+ *
+ * @category converting
  */
 export type Alias = Item
 `
@@ -306,7 +320,7 @@ const tree = {
       allowImportingTsExtensions: true,
       noEmit: true,
       types: [],
-      paths: { "effect/*": ["./stand-in/effect/*.ts"], "@alchemy.run/domain": ["./stand-in/domain.ts"] }
+      paths: { "effect/*": ["./stand-in/effect/*.ts"] }
     },
     include: ["src"]
   }),
@@ -315,7 +329,7 @@ const tree = {
   "packages/fixture/stand-in/effect/schema/Model.ts": fakeModel,
   "packages/fixture/stand-in/effect/Layer.ts": fakeLayer,
   "packages/fixture/stand-in/effect/Context.ts": fakeContext,
-  "packages/fixture/stand-in/domain.ts": fakeDomain,
+  "node_modules/@alchemy.run/domain/index.d.ts": fakeDomain,
   "packages/fixture/src/Item.schema.ts": items,
   "packages/fixture/src/Terms.ts": terms,
   "packages/fixture/src/Odd.weird.ts": odd
@@ -440,6 +454,8 @@ describe("docs model, the repository's additions", () => {
       expect(A.some(recordsOf(model), (api) => api.apiName === "Item.Encoded")).toBe(true)
       // A class and the interface merged with it are one record, the interface without a block.
       expect(A.map(named(model)("Box").twins, (twin) => [twin.form, twin.hasBlock])).toEqual([["interface", false]])
+      expect(A.map(named(model)("Store").twins, (twin) => twin.form)).toEqual(["namespace"])
+      expect(A.map(named(model)("nameOf").twins, (twin) => twin.form)).toEqual(["type"])
       // A link to the name reaches the value's record.
       expect(A.map(named(model)("Alias").links, (link) => link.resolution)).toEqual([
         Resolved.make({ apiId: `root-declaration:value:${itemsModule}.Item`, apiFqn: `${itemsModule}.Item` })
@@ -462,6 +478,8 @@ describe("docs model, the repository's additions", () => {
           "StoreShape",
           "StoreLive",
           "Holds",
+          "Answer",
+          "StoreLayer",
           "addTo",
           "nameOf",
           "limit",
@@ -479,10 +497,12 @@ describe("docs model, the repository's additions", () => {
         ["StoreShape", "interface", { role: "services", from: "generated" }],
         ["StoreLive", "constant", { role: "layers", from: "generated" }],
         ["Holds", "function", { role: "properties", from: "generated" }],
+        ["Answer", "schema", { role: "models", from: "generated" }],
+        ["StoreLayer", "type", { role: "layers", from: "generated" }],
         ["addTo", "dual", null],
         ["nameOf", "function", { role: "getters", from: "written" }],
         ["limit", "constant", { role: "constants", from: "written" }],
-        ["Alias", "type", null]
+        ["Alias", "type", { role: "converting", from: "written" }]
       ])
       expect(api("Store").tags.category).toBe("models")
     })

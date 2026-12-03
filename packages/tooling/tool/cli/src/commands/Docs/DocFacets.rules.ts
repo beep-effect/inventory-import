@@ -15,9 +15,9 @@
  *   schema class, a block class of the domain kit and an interface are `models`, a `…Shape` interface `services`; a
  *   `TaggedError` class and a `Domain.Rejection` are `errors`; a `Context.Service`, a `Context.Reference`, a
  *   `Domain.RequestContext` and an `RpcMiddleware.Service` are `services`; a value typed `Layer.Layer`, made by a
- *   `Layer` function or by `.toLayer(…)` is `layers`; a `const` typed `Rule`, `Asked`, `Sometimes` or `Invariant` is
- *   `properties`; a `Command.make` is `programs` and a `Metric` instrument `constants`. A type alias, a function and a
- *   dual have their role written.
+ *   `Layer` function or by `.toLayer(…)` is `layers`; a `const` typed with the domain kit's `Rule`, `Asked`, `Sometimes` or
+ *   `Invariant` is `properties`; a `Command.make` is `programs` and a `Metric` instrument `constants`. Other type aliases, functions and duals
+ *   have their role written.
  * - A dual's overloads are its call signatures: one whose parameters reach the dual's arity is data-first, and the
  *   others are data-last; with no arity written, one that answers a function is data-last. A dual whose signatures do
  *   not give one of each is read as a function.
@@ -236,16 +236,28 @@ const isLayerType =
       })
     )
 
-const isPropertyType = (type: ts.TypeNode): boolean =>
-  O.exists(typeReferenceName(type), (reference) => A.contains(propertyTypes, reference.name))
+const isPropertyType =
+  (checker: ts.TypeChecker) =>
+  (type: ts.TypeNode): boolean => {
+    if (!ts.isTypeReferenceNode(type)) return false
+    const symbol = checker.getSymbolAtLocation(type.typeName)
+    if (symbol === undefined) return false
+    const target = (symbol.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(symbol) : symbol
+    return (
+      A.contains(propertyTypes, target.getName()) &&
+      A.some(target.declarations ?? [], (declaration) =>
+        /\/node_modules\/@alchemy\.run\/domain\/(?!.*\/node_modules\/)/.test(declaration.getSourceFile().fileName)
+      )
+    )
+  }
 
 // The role a `const` decides by its type or the call that makes it.
 const constRole =
-  (imports: Imports) =>
+  ({ imports, checker }: FacetContext) =>
   (declaration: ts.VariableDeclaration): O.Option<DocCategory.Encoded> => {
     const type = O.fromNullishOr(declaration.type)
     if (O.exists(type, isLayerType(imports))) return O.some("layers")
-    if (O.exists(type, isPropertyType)) return O.some("properties")
+    if (O.exists(type, isPropertyType(checker))) return O.some("properties")
     return O.flatMap(O.fromNullishOr(declaration.initializer), (initializer): O.Option<DocCategory.Encoded> => {
       if (A.contains(chainMethods(initializer), "toLayer")) return O.some("layers")
       return O.flatMap(chainHead(imports)(initializer), (head): O.Option<DocCategory.Encoded> => {
@@ -337,7 +349,7 @@ export const facetsOf =
     }
     if (ts.isModuleDeclaration(declaration)) return O.some({ form: "namespace", role: O.none() })
     if (ts.isVariableDeclaration(declaration)) {
-      const role = constRole(imports)(declaration)
+      const role = constRole(context)(declaration)
       if (isDualCall(imports)(declaration)) return O.some({ form: "dual", role })
       const type = valueType(checker)(declaration.name)
       if (O.exists(type, isSchemaType)) return O.some({ form: "schema", role: O.orElse(role, () => O.some("models")) })
