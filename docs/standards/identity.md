@@ -13,9 +13,11 @@ literal, beside Effect's own constructor, and an identifier is the package's npm
 
 **Where this stands.** The composer is `@beep/identity-next/Identity`
 (`packages/foundation/modeling/identity-next`), built under that name until the vendored `@beep/identity` is deleted
-at the goal's close, when it takes the name `@beep/identity`. No package uses it yet: until a package is swept (the
-plan's rows 3 to 29) it uses the old composer of `@beep/identity/packages`, and the law that holds the rules below
-comes with step 2. Today the types are what is checked.
+at the goal's close, when it takes the name `@beep/identity`. No package's `src` uses it yet
+(`@inventory/usage-domain`'s tests hold the cases that need `LiteralKit` or a block): until a package is swept
+(`packages/kernel` in step 2, the others in the plan's rows 3 to 29) it uses the old composer of
+`@beep/identity/packages`, and the law that holds the rules below comes with step 2. Today the types are what is
+checked.
 
 ## The composer line
 
@@ -42,7 +44,8 @@ Check: held by the law from step 2 of goals/identity (rule 1 below).
 
 - **`$I.annotate("Name", { description })`**, for a schema that is not a class, last in its pipe. It keeps the
   schema's statics (a `LiteralKit`'s `Enum`, a tagged union's `cases` and `match`). Data-first,
-  `$I.annotate(schema, "Name", { description })`, for a recursive schema.
+  `$I.annotate(schema, "Name", { description })`, for a recursive schema. An `S.Opaque` class is named by annotating
+  the struct inside it: `S.Opaque<Shelf, Brand>()(S.Struct(fields).pipe($I.annotate("Shelf", { description })))`.
 
   ```ts
   const Role = LiteralKit(["admin", "viewer"]).pipe($I.annotate("Role", { description: "What a member may do" }))
@@ -69,7 +72,8 @@ Each refusal prints its reason as the compiler's message:
 - a record with no `description`, an empty one, an `identifier` of the caller's own, a key neither Effect nor the domain
   library knows (a typo), or an index signature that would hide one;
 - an `annotate` record whose keys do not fit the schema's type (`examples`, `toEquivalence`, `toFormatter`);
-- `annotate` on a class (`S.Class`, `S.TaggedError`, `S.Opaque`), which takes its name from `id`;
+- `annotate` on a class: `S.Class` and `S.TaggedError` take their name from `id`, and `S.Opaque` from the struct
+  inside it, annotated;
 - a pipeable `annotate` kept in a const with no schema in sight.
 
 The keys of the ontology pointer (`term`, `path`, `noTerm`) are declared to Effect's annotations in
@@ -122,8 +126,11 @@ new composer.
 ## What the composer does not name
 
 - A span, a metric, a `Config` key, an endpoint, a struct field, a brand, an atom or a Cloudflare resource.
-- A test: the law does not read one. A test that names a fixture uses its package's `$I`, and the law requires nothing
-  of it.
+- A test, a story or a fixture: the law does not read one. A test that names a fixture uses its package's `$I`, and
+  the law requires nothing of it.
+- A term of the ontology: no IRI, CURIE, authority or registry (`term`, `path`, `noTerm` stay the pointer's).
 - A check: it carries a plain record and no name.
 - A `Domain.RequestContext`: it keeps its literal key.
 - A `Domain.Relation`: it takes no name.
+
+The composer wraps no Effect constructor: there is no maker such as `$I.Class`.

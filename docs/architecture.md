@@ -438,7 +438,8 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         (testing/) the sole `throw`, for a test double that fails as the platform does. And
                         @beep/identity-next (modeling/identity-next): the names a package gives its declarations, one
                         composer with three verbs (docs/standards/identity.md); built under that name until the vendored
-                        @beep/identity goes and it takes the name (goals/identity), and nothing imports it yet. And
+                        @beep/identity goes and it takes the name (goals/identity), and no package's `src` imports it
+                        yet (the tests of `@inventory/usage-domain` do). And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
                         Effect, the page's one runtime and `perKey` (goals/ui-grammar, step 7); every family may
                         import it, and it imports only `@beep/identity` and `effect`. Never edit
