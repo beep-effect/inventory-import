@@ -6,7 +6,7 @@ state: answered
 reversal: "Drop questions over the graph to a nice-to-have and score the formats on the other three."
 ---
 
-Question: Open Knowledge Format asks one thing of a file, a `type`. On `main` 27 type values are in use (`Note` beside `note`, one type that is a sentence), no type says which fields it must carry, and a link has no kind. Which of four things must the next standard give?
+Question: Open Knowledge Format asks one thing of a file, a `type`. On `main` 27 type values are in use (`Note` beside `note`), no type says which fields it must carry, and a link has no kind. Which of four things must the next standard give?
 
 Answer: all four are must-haves.
 
