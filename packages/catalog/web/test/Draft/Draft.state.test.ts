@@ -142,6 +142,28 @@ describe("the review's draft, whatever order things happen in", () => {
 })
 
 describe("the orderings that lost or hid a decision", () => {
+  it("dismissing a closed tab's refused leave-out keeps the origin of its waiting leave-out with an accepted fix", () => {
+    const C = Command.cases
+    expect(
+      broken([
+        C.TakeUp.make({ row: "a", to: "out", beside: "refused", as: "waiting" }),
+        C.SomeoneConfirms.make({}),
+        C.TakeUp.make({ row: "c", to: "acceptedOut", beside: "refused", as: "waiting" }),
+        C.SomeoneReopens.make({}),
+        C.Leave.make({}),
+        C.OtherAnswerSent.make({}),
+        C.Settle.make({ row: "c", which: "theirs" }),
+        C.SaveSignedOut.make({ which: "last" }),
+        C.SaveAgain.make({}),
+        C.OtherAnswerArrives.make({}),
+        C.ServerTakesSave.make({ which: "last" }),
+        C.SaveFails.make({ which: "last" }),
+        C.ComeBackQuickly.make({}),
+        C.TakeUp.make({ row: "c", to: "accepted", beside: "another", as: "waiting" })
+      ])
+    ).toEqual(O.none())
+  })
+
   it("her decision of a row, sent while somebody confirmed and landed after they reopened, is this tab's after a reload", () => {
     // Found on CI (run 47059909650). Somebody confirms while her "out" of row b is on its way: the closed picture ends
     // the draft, and that save is no longer waited for (a stray). Somebody reopens, and the server takes the stray

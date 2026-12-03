@@ -726,8 +726,17 @@ export const settles: {
         const on = (value: Value): boolean => A.some(line.sides, (side) => isPartOf(value, side.decision))
         Keep.match(keep, {
           Theirs: () => {
+            // Dismissing a refusal leaves the row waiting beside it. The refused side can equal that decision
+            // without its accept, so matching the line alone would forget which tab made the waiting decision.
+            const waiting = R.get(world.current.draft.unsent, rowId)
             updateWorld(world, {
-              facts: A.filter(world.current.facts, (fact) => !(fact.row === rowId && on(fact.value)))
+              facts: A.filter(
+                world.current.facts,
+                (fact) =>
+                  fact.row !== rowId ||
+                  !on(fact.value) ||
+                  O.exists(waiting, (side) => side.here === fact.here && isPartOf(fact.value, side.decision))
+              )
             })
             // Picked over a decision of hers that could be sent, what is saved stays; a refused one dismissed promises
             // nothing of what else of hers waits.
