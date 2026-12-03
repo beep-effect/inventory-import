@@ -1,7 +1,7 @@
 /**
  * `docs map` and its part of `docs check`: every kind's laws are laws of `bun run beep laws`; a guide's unknown law,
- * missing file and file of another kind each refused; a folder archive when its goal is done or its exploration
- * graduated; and the page refused when missing, written, held, then refused again at a planted stale line.
+ * missing file and file of another kind each refused; a standard's rules counted; and the page refused when missing,
+ * written, held, then refused again at a planted stale line, a new goal leaving it as it is.
  *
  * @packageDocumentation
  */
@@ -16,9 +16,8 @@ import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { frontmatterOf } from "../src/commands/Docs/Corpus.rules.ts"
 import { docsMap } from "../src/commands/Docs/Map.check.ts"
-import { documentRow, guideFindings, isArchive, standardRow } from "../src/commands/Docs/Map.rules.ts"
+import { guideFindings, standardRow } from "../src/commands/Docs/Map.rules.ts"
 import { MapFinding } from "../src/commands/Docs/Map.schema.ts"
 import { kindGuides } from "../src/commands/Laws/KindGuides.data.ts"
 import { KindGuide } from "../src/commands/Laws/KindGuides.schema.ts"
@@ -63,28 +62,6 @@ describe("the kinds' guides", () => {
     expect(findings(KindGuide.make({ copy: O.some("packages/a/src/Other.rules.ts"), laws: ["block-files"] }))).toEqual([
       "CopyOtherKind view packages/a/src/Other.rules.ts rules"
     ])
-  })
-})
-
-describe("a goal's or an exploration's folder", () => {
-  const row = (status: string) =>
-    documentRow({
-      file: "goals/thing/SPEC.md",
-      frontmatter: frontmatterOf(`---\ntype: Goal\ndescription: A thing\nstatus: ${status}\n---\n`)
-    })
-
-  it("is archive when its goal is done or dropped or its exploration graduated, and active otherwise", () => {
-    expect(A.map(["done", "dropped", "graduated", "active", "parked"], (status) => isArchive(row(status)))).toEqual([
-      true,
-      true,
-      true,
-      false,
-      false
-    ])
-  })
-
-  it("is titled by its file's name when its frontmatter has no title", () => {
-    expect(row("active").title).toBe("SPEC.md")
   })
 })
 
@@ -149,6 +126,12 @@ describe("docs map", () => {
         const absent = yield* check(false)
         const written = yield* check(true)
         const current = yield* check(false)
+        // A new goal packet: the map names no goal, so it stays current.
+        yield* repo.write(
+          repo.join(repo.root, "goals/new/SPEC.md"),
+          "---\ntype: Goal\ntitle: New\ndescription: New work.\nstatus: active\n---\n"
+        )
+        const afterGoal = yield* check(false)
         const file = repo.join(repo.root, "docs/map.md")
         const page = yield* repo.text(file)
         const lines = Str.split(page, "\n")
@@ -165,20 +148,21 @@ describe("docs map", () => {
         )
         const planted = yield* check(false)
         return {
-          runs: A.map([absent, written, current, planted], (findings) => A.map(pageOnly(findings), said)),
+          runs: A.map([absent, written, current, afterGoal, planted], (findings) => A.map(pageOnly(findings), said)),
           missing: A.length(A.filter(absent, MapFinding.guards.CopyMissing)),
           planted: at + 1,
           page
         }
       })
       const { runs, missing, planted, page } = yield* inTree(repository, run())
-      expect(runs).toEqual([["Stale 1"], ["Written"], ["Current"], [`Stale ${planted}`]])
+      expect(runs).toEqual([["Stale 1"], ["Written"], ["Current"], ["Current"], [`Stale ${planted}`]])
       // The temporary repository holds none of the files to copy: each kind that names one is refused.
       expect(missing).toBe(A.length(A.getSomes(A.map(R.values(kindGuides), (guide) => guide.copy))))
       expect(page).toContain("| [Tables](standards/tables.md) | Every table on tablecn. |")
       expect(page).not.toContain("[Standards](standards/index.md)")
-      expect(page).toContain("| [`goals/old/`](../goals/old/SPEC.md) | done | Done work. |")
-      expect(page).toContain("| [`explorations/open/`](../explorations/open/README.md) | active | A question. |")
+      expect(page).not.toContain("goals/old/")
+      expect(page).toContain("[Goals](../goals/README.md)")
+      expect(page).toContain("[Explorations](../explorations/README.md)")
       expect(page).toContain("| `.sealed.ts` | one Domain.Sealed value | domain | none yet |")
     })
   )
