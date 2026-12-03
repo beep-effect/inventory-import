@@ -29,3 +29,4 @@ from: explorations/merge-conflicts
 
 The last item of [SPEC](SPEC.md) is open: the 50-merge count failed after step 10 and is counted again over the 50
 merges after step 13's merge (`eece0638`) ([the step 7 notes](history/2026-11-29-step-7-census.md), "The count again, 2026-12-03").
+That count failed, 1 of 50, on two status cells of adjacent rows ([the count after eece0638](history/2026-12-03-census-after-eece0638.md)).
