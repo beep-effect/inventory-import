@@ -1,0 +1,100 @@
+/**
+ * The root scripts that go (goals/root-scripts, step 8) and the command each one ran, as data: what `scripts rewrite`
+ * writes in place of a mention of one, and what the Bash hook answers a removed name with. What a rewrite of a file
+ * finds is a finding of its own.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+const $I = $RepoCliId.create("commands/RootScripts/RootScripts.schema")
+
+/** One root script that goes: its name, and the line that runs its command from the root. */
+export class RemovedScript extends S.Opaque<RemovedScript, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.NonEmptyString.pipe(S.annotateKey({ description: "The root script's name (`docs:check`)" })),
+    command: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The line that runs its command from the root (`bun run beep docs check`)" })
+    ),
+    passesDashes: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "Whether words after a `--` still go after a `--`: true where the command hands them on to another tool (turbo's flags after `check run --tier ci --`)"
+      })
+    )
+  }).pipe($I.annoteSchema("RemovedScript", { description: "A root script that goes, with its command" }))
+) {}
+/** `RemovedScript` as it is written. */
+export declare namespace RemovedScript {
+  export interface Encoded {
+    readonly name: string
+    readonly command: string
+    readonly passesDashes: boolean
+  }
+}
+
+/** A text with every mention of a removed script rewritten, and how many there were. */
+export class Rewritten extends S.Opaque<Rewritten, { readonly brand: unique symbol }>()(
+  S.Struct({
+    text: S.String.pipe(S.annotateKey({ description: "The text, each mention naming its command" })),
+    mentions: S.Int.pipe(S.annotateKey({ description: "How many mentions were rewritten" }))
+  }).pipe($I.annoteSchema("Rewritten", { description: "A text with its mentions of removed scripts rewritten" }))
+) {}
+/** `Rewritten` as it is written. */
+export declare namespace Rewritten {
+  export interface Encoded {
+    readonly text: string
+    readonly mentions: number
+  }
+}
+
+/**
+ * What `scripts rewrite` finds: a file it rewrote, a file it would rewrite without `--write`, or no mention in any
+ * file it was given.
+ *
+ * @category schemas
+ */
+export const RewriteFinding = S.TaggedUnion({
+  Wrote: {
+    file: S.String.pipe(S.annotateKey({ description: "The file, as it was given" })),
+    mentions: S.Int.pipe(S.annotateKey({ description: "How many mentions it rewrote" }))
+  },
+  Would: {
+    file: S.String.pipe(S.annotateKey({ description: "The file, as it was given" })),
+    mentions: S.Int.pipe(S.annotateKey({ description: "How many mentions `--write` would rewrite" }))
+  },
+  Clean: {
+    files: S.Int.pipe(S.annotateKey({ description: "How many files it read" }))
+  }
+}).pipe($I.annoteSchema("RewriteFinding", { description: "What a rewrite of mentions of removed scripts finds" }))
+export type RewriteFinding = typeof RewriteFinding.Type
+/** Each case of `RewriteFinding`, and the encoded values written out. */
+export declare namespace RewriteFinding {
+  export type Wrote = Extract<RewriteFinding, { readonly _tag: "Wrote" }>
+  export namespace Wrote {
+    export interface Encoded {
+      readonly _tag: "Wrote"
+      readonly file: string
+      readonly mentions: number
+    }
+  }
+  export type Would = Extract<RewriteFinding, { readonly _tag: "Would" }>
+  export namespace Would {
+    export interface Encoded {
+      readonly _tag: "Would"
+      readonly file: string
+      readonly mentions: number
+    }
+  }
+  export type Clean = Extract<RewriteFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+      readonly files: number
+    }
+  }
+  export type Encoded = Wrote.Encoded | Would.Encoded | Clean.Encoded
+}
