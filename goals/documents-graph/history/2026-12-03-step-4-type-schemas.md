@@ -305,3 +305,7 @@ The full docs command exited 1. The decision on allowing `verified` on Guide and
 `b3f390863` on this branch, predates the five fields and is new relative to main. The who-chose rule requires
 all five on that answered decision. The review instruction protects decision files from edits. Its existing
 Answer and frontmatter are intact pending the owner's resolution.
+
+Main then incorporated the who-chose branch in `3ae21d4f68e1b4b6827897a00aaf070bedd6c797`.
+After merging that revision, both generated pages were current (434 command rows and 65 module kinds).
+At 16:15:04 UTC the real-tree check repeated the same census and the same single who-chose refusal.

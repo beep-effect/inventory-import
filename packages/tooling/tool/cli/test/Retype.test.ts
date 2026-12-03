@@ -174,8 +174,7 @@ describe("docs retype", () => {
                         truncate: (length) => file.truncate(length),
                         writeAll: () =>
                           Effect.fail(
-                            PlatformError.systemError({
-                              _tag: "Unknown",
+                            PlatformError.badArgument({
                               module: "FileSystem",
                               method: "write",
                               description: "fixture write failure"
