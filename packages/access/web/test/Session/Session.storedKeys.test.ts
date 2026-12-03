@@ -78,9 +78,16 @@ const auth = vi.hoisted(() => ({
   switchGate: Array<Deferred.Deferred<void>>(),
   refuseSwitch: false,
   refuseSignOut: false,
-  refuseSignIn: false
+  refuseSignIn: false,
+  wrongPassword: false
 }))
 const refused = BetterAuthRefused.make({ status: O.none(), sentence: O.some("Refused") })
+/** Better Auth's answer to a wrong email or password, with its own text, which the app never shows. */
+const wrongPassword = BetterAuthRefused.make({
+  status: O.some(401),
+  code: O.some("INVALID_EMAIL_OR_PASSWORD"),
+  sentence: O.some("Invalid email or password")
+})
 /** What the app says of `refused`, which came with no answer: never Better Auth's "Refused". */
 const unreached = "The server could not be reached. Check the connection and try again."
 vi.mock("@beep/better-auth/Client", () => ({
@@ -101,7 +108,7 @@ vi.mock("@beep/better-auth/Client", () => ({
       Effect.suspend(() => {
         auth.calls.push("sign-in")
         auth.credentials.push(credentials)
-        return auth.refuseSignIn ? Effect.fail(refused) : Effect.void
+        return auth.refuseSignIn ? Effect.fail(auth.wrongPassword ? wrongPassword : refused) : Effect.void
       }),
     signUp: () => Effect.void,
     createOrganization: () => Effect.void
@@ -200,6 +207,7 @@ afterEach(() => {
   auth.refuseSwitch = false
   auth.refuseSignOut = false
   auth.refuseSignIn = false
+  auth.wrongPassword = false
   server.pending.length = 0
   vi.restoreAllMocks()
 })
@@ -469,6 +477,24 @@ it.effect.each(["replacement sign-in", "sign-out"])(
     expect(auth.calls).toEqual(action === "sign-out" ? ["sign-out"] : ["sign-out", "sign-in"])
     expect(shared).toEqual({ "signed-in": "yes" })
     expect(tab).toEqual({ "signed-out-here": "yes" })
+    expect(route.exits).toEqual([])
+  })
+)
+
+it.effect(
+  "a test account the menu could not sign in as is said in its own sentence, never the sign-in page's",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    openPage({ shared: { "signed-in": "yes" }, tab: {} })
+    auth.refuseSignOut = true
+    auth.refuseSignIn = true
+    auth.wrongPassword = true
+    const result = yield* Effect.result(signInAs({ email: "marcus@example-works.test", password: "a password" }))
+    assertFailure(
+      result,
+      SessionRefused.make({
+        reason: "That account could not be signed in. Try again, or sign out and sign in with its email."
+      })
+    )
     expect(route.exits).toEqual([])
   })
 )

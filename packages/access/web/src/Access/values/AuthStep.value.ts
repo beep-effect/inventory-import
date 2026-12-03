@@ -11,15 +11,23 @@ import { $AccessWebId } from "../../internal/identity.ts"
 
 const $I = $AccessWebId.create("Access")
 
-/** What was asked of Better Auth: signing in or out, making an account or an organization, or switching to one. */
-export const AuthStep = LiteralKit(["sign-in", "sign-up", "sign-out", "create-organization", "switch"]).pipe(
-  $I.annoteSchema("AuthStep", { description: "What was asked of Better Auth when it refused" })
-)
+/**
+ * What was asked of Better Auth: signing in (or in as a test account, from the menu) or out, making an account or an
+ * organization, or switching to one.
+ */
+export const AuthStep = LiteralKit([
+  "sign-in",
+  "sign-in-as",
+  "sign-up",
+  "sign-out",
+  "create-organization",
+  "switch"
+]).pipe($I.annoteSchema("AuthStep", { description: "What was asked of Better Auth when it refused" }))
 
 /** One step asked of Better Auth. */
 export type AuthStep = typeof AuthStep.Type
 
 /** `AuthStep` as written. */
 export declare namespace AuthStep {
-  export type Encoded = "sign-in" | "sign-up" | "sign-out" | "create-organization" | "switch"
+  export type Encoded = "sign-in" | "sign-in-as" | "sign-up" | "sign-out" | "create-organization" | "switch"
 }

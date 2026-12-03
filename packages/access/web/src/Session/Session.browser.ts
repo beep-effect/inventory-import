@@ -198,7 +198,7 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
     )
   )
   yield* auth.signIn(Credentials.make(account)).pipe(
-    Effect.catchTag("BetterAuthRefused", flow(refusedAs("sign-in"), Effect.fail)),
+    Effect.catchTag("BetterAuthRefused", flow(refusedAs("sign-in-as"), Effect.fail)),
     Effect.matchEffect({
       onSuccess: () =>
         Effect.sync(() => {

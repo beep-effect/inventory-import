@@ -1,6 +1,6 @@
 /**
- * The app's sentences for Better Auth's refusals, by code, and the two said whatever the code: too many attempts, and a
- * sign-up the server closed. Read by `AuthWords.rules.ts`.
+ * The app's sentences for Better Auth's refusals, by code, and the three said whatever the code: too many attempts, a
+ * sign-up the server closed, and a test account the menu could not sign in as. Read by `AuthWords.rules.ts`.
  *
  * @packageDocumentation
  */
@@ -16,6 +16,12 @@ export const tooManyAttempts = "Too many attempts. Wait a minute, then try again
  */
 export const signUpClosed =
   "New accounts are not open here. Ask the person who runs this app to add your email, then try again."
+
+/**
+ * Said for a test account the person's menu could not sign in as (Benjamin, 2026-12-03, "a refused sign in as has its
+ * own sentence"): the person typed no email or password, so the sign-in page's "check both" would not fit.
+ */
+export const signInAsRefused = "That account could not be signed in. Try again, or sign out and sign in with its email."
 
 const alreadyAnAccount = "An account with this email already exists. Sign in instead, or use another email."
 const nameTaken = "An organization with this name already exists. Choose another name."

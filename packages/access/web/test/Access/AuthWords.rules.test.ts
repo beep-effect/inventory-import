@@ -5,11 +5,12 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
-import { signUpClosed, tooManyAttempts } from "@inventory/access-web/Access/AuthWords.data"
+import { signInAsRefused, signUpClosed, tooManyAttempts } from "@inventory/access-web/Access/AuthWords.data"
 import { AuthStep } from "@inventory/access-web/Access/values/AuthStep.value"
 
 import { authSentence } from "../../src/Access/AuthWords.rules.ts"
@@ -87,7 +88,26 @@ describe("authSentence", () => {
     )
   })
 
-  it.each(AuthStep.literals)(
+  it("says a test account the menu could not sign in as in its own sentence, whatever its code", () => {
+    expect(signInAsRefused).toBe(
+      "That account could not be signed in. Try again, or sign out and sign in with its email."
+    )
+    for (const answer of [
+      { status: O.some(401), code: O.some("INVALID_EMAIL_OR_PASSWORD") },
+      { status: O.some(400), code: O.some("FUTURE_REFUSAL") },
+      { status: O.some(500), code: O.none() }
+    ]) {
+      expect(authSentence({ refused: refusal(answer), step: "sign-in-as" })).toBe(signInAsRefused)
+    }
+    expect(authSentence({ refused: refusal({ status: O.some(429), code: O.none() }), step: "sign-in-as" })).toBe(
+      tooManyAttempts
+    )
+    expect(authSentence({ refused: refusal({ status: O.none(), code: O.none() }), step: "sign-in-as" })).toBe(
+      "The server could not be reached. Check the connection and try again."
+    )
+  })
+
+  it.each(A.filter(AuthStep.literals, (step) => !AuthStep.is["sign-in-as"](step)))(
     "says an unknown code at %s by what did not happen, never in Better Auth's text",
     (step) => {
       const said = authSentence({ refused: refusal({ status: O.some(400), code: O.some("FUTURE_REFUSAL") }), step })
