@@ -58,8 +58,12 @@ import { ImportStep } from "./values/ImportStep.value.ts"
 const matchStep = loadChunk(() => import("../Match/MatchStep.screen.tsx")).pipe(
   Effect.map((module) => module.MatchStep)
 )
-const reviewStep = loadChunk(() => import("../ReviewStep.screen.tsx")).pipe(Effect.map((module) => module.ReviewStep))
-const resultStep = loadChunk(() => import("../ResultStep.screen.tsx")).pipe(Effect.map((module) => module.ResultStep))
+const reviewStep = loadChunk(() => import("../Review/ReviewStep.screen.tsx")).pipe(
+  Effect.map((module) => module.ReviewStep)
+)
+const resultStep = loadChunk(() => import("../Result/ResultStep.screen.tsx")).pipe(
+  Effect.map((module) => module.ResultStep)
+)
 
 const steps: ReadonlyArray<{ readonly value: ImportStep; readonly title: string }> = [
   { value: ImportStep.Enum.upload, title: "Upload" },

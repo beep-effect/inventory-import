@@ -11,7 +11,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import { Problem, StoredDifference } from "@inventory/catalog-domain/Review/Review.rules"
-import { toRegionProblem } from "@inventory/catalog-web/ImportReview"
+import { toRegionProblem } from "@inventory/catalog-web/Review/ImportReview.rules"
 import { Choice } from "@inventory/review/Region/values/Choice.value"
 
 const changed = Problem.make({

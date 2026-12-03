@@ -244,24 +244,23 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     yield* write({ key, batch })
   let sessionDays = HashMap.empty<string, string>()
   const unreadFiles = MutableList.make<{ readonly segment: Segment; readonly batch: DatedRows }>()
+  const loadPart = Effect.fnUntraced(function* (
+    locations: A.NonEmptyReadonlyArray<Located>
+  ): Effect.fn.Return<TranscriptPart> {
+    const { segment } = A.headNonEmpty(locations)
+    const file = path.join("segments", `${segment.sha256}.seg`)
+    for (const { folder } of locations) {
+      const sent = path.join(data, "sent", path.basename(folder))
+      for (const directory of A.dedupe([folder, sent])) {
+        const bytes = yield* fs.readFile(path.join(directory, file)).pipe(Effect.option)
+        if (O.isSome(bytes) && (yield* hash(bytes.value)) === segment.sha256) return { segment, bytes }
+      }
+    }
+    return { segment, bytes: O.none() }
+  })
   for (const group of R.values(A.groupBy(MutableList.takeAll(segments), fileKey))) {
-    const parts = A.dedupeWith(
-      A.sort(group, byOffset),
-      (a, b) => offset(a) === offset(b) && a.segment.sha256 === b.segment.sha256
-    )
-    const loaded = yield* Effect.forEach(
-      parts,
-      Effect.fnUntraced(function* ({ segment, folder }): Effect.fn.Return<TranscriptPart> {
-        const file = path.join("segments", `${segment.sha256}.seg`)
-        const bytes = yield* fs.readFile(path.join(folder, file)).pipe(
-          Effect.catch(() => fs.readFile(path.join(data, "sent", path.basename(folder), file))),
-          Effect.option
-        )
-        if (O.isSome(bytes) && (yield* hash(bytes.value)) !== segment.sha256) return { segment, bytes: O.none() }
-        return { segment, bytes }
-      }),
-      { concurrency: 1 }
-    )
+    const replicas = A.groupBy(A.sort(group, byOffset), (location) => `${offset(location)}:${location.segment.sha256}`)
+    const loaded = yield* Effect.forEach(R.values(replicas), loadPart, { concurrency: 1 })
     if (A.isArrayNonEmpty(loaded)) {
       const location = A.headNonEmpty(group)
       const key = fileKey(location)
