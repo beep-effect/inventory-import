@@ -2,7 +2,7 @@ name: Deploy
 
 # Trunk, with release branches and tags (decisions "releases and deploys", docs/releasing.md):
 # - a preview for each pull request, destroyed when it closes;
-# - staging after a push to main whose CI run passed, while that commit is still main's head;
+# - staging after a push to main whose CI run passed, unless a newer commit of main passed CI already;
 # - production after CI passed on a push to release/<major>.<minor>, only when that branch's head commit carries its
 #   release tag, v<major>.<minor>.<patch>, and only after the approval the `production` environment asks for. A tag
 #   pushed alone starts nothing, and nothing deploys production from main.
@@ -141,7 +141,7 @@ jobs:
 
   staging:
     name: Staging
-    # After CI passed on a push to main, in this repository: main's head, deployed as it was checked. The trigger's
+    # After CI passed on a push to main, in this repository: that commit, deployed as it was checked. The trigger's
     # `branches: [main]` reads only the branch's name, so a pull request from a fork's own `main` starts this workflow
     # too; this condition is what keeps it out.
     if: >-
@@ -152,6 +152,10 @@ jobs:
     # 45 minutes, as the preview's job, for the same wait.
     timeout-minutes: 45
     environment: staging
+    # A job's permissions replace the workflow's: the guard asks GitHub for main's last passing push run.
+    permissions:
+      contents: read
+      actions: read
     # A group of its own only for a run that deploys: any other run of this workflow gets a group nobody shares, so
     # it cannot cancel a staging deploy that is waiting, whether or not GitHub reads a skipped job's group.
     concurrency:
@@ -179,8 +183,10 @@ jobs:
         with:
           # The commit CI checked, not whatever main holds by now.
           ref: ${{ github.event.workflow_run.head_sha }}
-      # The guard is a command (`bun run beep ci main-head`), so node, bun and the install come first and always run.
-      # That costs an install on a run that deploys nothing because main has moved on.
+          # With its history: the guard asks git which of two commits of main is the newer.
+          fetch-depth: 0
+      # The guard is a command (`bun run beep ci staging-turn`), so node, bun and the install come first and always
+      # run. That costs an install on a run that deploys nothing because a newer commit passed first.
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -188,15 +194,16 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      # Staging never goes backwards: a CI run that is run again for an older commit, or one that finishes after a
-      # newer commit's, deploys nothing. Only the commit main is at now deploys; an older one's turn has passed, and
-      # main's own CI run deploys main. When git cannot say where main is, the job fails. `git ls-remote` lists every
-      # ref whose name ends as the one asked for, so only the line whose name is exactly main's is read.
-      - name: Deploy only the commit main is at
+      # Staging never goes backwards, and no longer waits for main to stand still (Benjamin, 2026-12-03): the commit
+      # deploys unless a newer commit of main has passed CI already, whose own run deploys it. So a CI run that is run
+      # again for an older commit, or one that finishes after a newer commit's, deploys nothing, and a commit main has
+      # moved on from still deploys. When GitHub or git cannot say which is newer, the job fails.
+      - name: Deploy unless a newer commit of main passed
         id: head
         env:
           CHECKED: ${{ github.event.workflow_run.head_sha }}
-        run: bun run beep ci main-head "$CHECKED"
+          GH_TOKEN: ${{ github.token }}
+        run: bun run beep ci staging-turn "$CHECKED"
       # The plan, then the guard on it, as in the preview's job.
       - name: Show the plan
         if: steps.head.outputs.deploy == 'true'

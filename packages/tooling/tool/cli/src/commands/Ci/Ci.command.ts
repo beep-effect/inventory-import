@@ -8,8 +8,9 @@
  * - `ci tested-main` (ci.yml, `rest`): on a pull request, the `main` the run merged the head with, for the merge gate.
  * - `ci shared-cache` (ci.yml, five jobs): turbo's shared cache for the job, or a sentence when there is none.
  * - `ci robot-pin` (ci.yml, `reason`): the reasoner's pin, for the steps that set up Java and keep the jar.
- * - `ci main-head <commit>` (deploy.yml, `staging`) and `ci release-head <branch> <tag> <commit>` (`production`):
- *   deploy only while the commit CI checked is still the head.
+ * - `ci staging-turn <commit>` (deploy.yml, `staging`): deploy unless a newer commit of main passed CI already.
+ * - `ci release-head <branch> <tag> <commit>` (`production`): deploy only while the commit CI checked is still the
+ *   head.
  * - `ci reference <commit>` (reference.yml, `move`): after a passing push run of main, the reference point moves forward
  *   to the commit it checked (docs/reference.md).
  * - `ci security <base> [<pr>]` (fallow.yml, `audit`): fallow's security candidates, in the summary and a sticky
@@ -28,13 +29,13 @@ import { example } from "../../Door.data.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import {
   ledgerBaseStep,
-  mainHeadStep,
   nightlyFailedStep,
   referenceStep,
   releaseHeadStep,
   robotPinStep,
   securityStep,
   sharedCacheStep,
+  stagingTurnStep,
   testedMainStep
 } from "./Ci.task.ts"
 import { CiGitHubLive } from "./CiGitHub.service.ts"
@@ -102,20 +103,22 @@ export const ciTestedMainCommand = Command.make("tested-main", {}, () => testedM
   ])
 )
 
-/** `ci main-head <commit>`. */
-export const ciMainHeadCommand = Command.make("main-head", { commit }, (args) => mainHeadStep(args.commit)).pipe(
+/** `ci staging-turn <commit>`. */
+export const ciStagingTurnCommand = Command.make("staging-turn", { commit }, (args) =>
+  stagingTurnStep(args.commit)
+).pipe(
   Command.withDescription(
-    "Staging's guard: `deploy=true` while main is at the commit, `deploy=false` when it has moved on; exit 1 when git cannot say"
+    "Staging's guard: `deploy=true` unless a newer commit of main passed CI already, `deploy=false` when one has; exit 1 when GitHub or git cannot say"
   ),
   example({
     words: '"$GITHUB_SHA"',
-    does: "Says deploy=true while main is still at the commit CI checked, deploy=false once it moved"
+    does: "Says deploy=true unless a newer commit of main passed CI already, deploy=false when one has"
   }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
-      command: "`bun run beep ci main-head <commit>`",
-      does: "`deploy.yml`, job `staging`: `deploy=true` while main on origin is at the commit, `deploy=false` with a sentence when it has moved on, exit 1 when git cannot say where main is. Only the `ls-remote` line whose name is exactly `refs/heads/main` is read"
+      command: "`bun run beep ci staging-turn <commit>`",
+      does: "`deploy.yml`, job `staging`: `deploy=true` when the commit is the head of main's last passing push run (`gh run list`, `GH_TOKEN`) or newer than it, `deploy=false` with a sentence when that head is a newer commit, whose own run deploys it. Main is fetched by name to compare the two. Exit 1 when GitHub lists no passing run, when `gh` or the fetch fails, or when neither commit's history holds the other"
     })
   ])
 )
@@ -224,7 +227,7 @@ export const ciSteps = A.make(
   ciTestedMainCommand,
   ciSharedCacheCommand,
   ciRobotPinCommand,
-  ciMainHeadCommand,
+  ciStagingTurnCommand,
   ciReleaseHeadCommand,
   ciReferenceCommand,
   ciSecurityCommand,
