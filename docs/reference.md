@@ -7,6 +7,9 @@ tags: [tooling, reference]
 
 # The reference point
 
+What is where, generated from the structure (each module kind with the one file to copy and the laws that hold it,
+and the standards), is [the map](map.md).
+
 Read this repository at the branch **`reference`**, not at `main`. It is the last commit of `main` whose push run of
 CI passed, every job of it: `main` can be red for the minutes between a merge and its fix, and `reference` is not.
 

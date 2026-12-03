@@ -18,7 +18,7 @@ import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { AccessClient } from "@inventory/access-web/Access.runtime"
-import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
+import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog.runtime"
 import { makeApi } from "@inventory/client/Call.runtime"
 import { takeEarly } from "@inventory/client/Early.browser"
 

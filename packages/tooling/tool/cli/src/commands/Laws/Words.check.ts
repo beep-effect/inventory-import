@@ -8,11 +8,9 @@
  * package (`internal/uiPackages.ts`): each package's `src/`, the app's `src/web/`, never a test and never the kit's
  * vendored folders. What it reads in a file, and what that reading leaves out, is in `internal/wordsCode.ts`.
  *
- * `ledgers/words.json` (in each package) names the files that break the rule today, each with how many names, which
- * only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused
- * for its first place. `noticeWords` (in `Notices.rules.ts` of catalog-web) is listed, to be renamed `noticeSentence`
- * when catalog-web moves to the rule. A file's line comes off in the commit that
- * fixes it.
+ * `ledgers/words.json` (in each package) names the files that break the rule today, each with how many names, which only
+ * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
+ * its first place. A file's line comes off in the commit that fixes it.
  *
  * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
  *

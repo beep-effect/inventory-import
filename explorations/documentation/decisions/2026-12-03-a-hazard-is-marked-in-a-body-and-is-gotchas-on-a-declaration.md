@@ -3,6 +3,8 @@ type: Decision
 title: "a hazard is // hazard: in a body and the Gotchas section on a declaration"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Comments.check.ts
 ---
 
 Raised under [prose comments stay](2026-12-03-prose-comments-stay-and-the-loop-proposes.md): about 256 line

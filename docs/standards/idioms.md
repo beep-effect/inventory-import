@@ -42,12 +42,14 @@ if (A.isReadonlyArrayNonEmpty(inserted)) {
 }
 ```
 
-Check: `bun run beep laws empty-checks` (`empty-checks:check`, in `bun run check`) refuses a `.length`, `A.length(…)`
+The law (`empty-checks:check`, in `bun run check`) refuses a `.length`, `A.length(…)`
 or `Str.length(…)` compared with `0` (or with `1` by `>=` or `<`) either way round, one negated, one that is the test
 of an `if`, a `?:`, a `while`, a `do … while` or a `for`, an operand of `&&` or `||`, or the value of `Boolean(…)`, and
 any `===`, `!==`, `==` or `!=` with the literal `""`. An optional chain (`xs?.length`) counts the same. It reads
 syntax only, so its line names both predicates; the type-check refuses `Str.isEmpty` on an array, so a wrong pick
 cannot pass.
+
+Check: `bun run beep laws empty-checks`
 
 ## ID-2. A module opens with a JSDoc header, never a `//` comment
 
@@ -70,7 +72,7 @@ one, but if it has a header, the header is JSDoc. The header comes first in the 
 directive comment (`// @ts-…`, `/// <reference …>`, `// oxlint-…`, `// eslint-…`) may come before it. A
 `"use client"` directive comes after it.
 
-Check: `bun run beep laws module-headers` (`module-headers:check`, in `bun run check`) reads the first comment of each
+The law (`module-headers:check`, in `bun run check`) reads the first comment of each
 file, past a hashbang and those directives, before any statement. In any file, a `//` or a `/* */` comment there is
 refused, and so is a comment placed after an opening `"use client"`. In a source module, no comment there is refused,
 and so is a JSDoc block with no `@packageDocumentation`, which is either a header missing its tag or the doc of the
@@ -78,6 +80,8 @@ first declaration. A test is a file under a `test/`, `tests/` or `__tests__/` fo
 `*.spec.*`; a configuration file is one named `*.config.*`; the vendored ui components are
 `packages/foundation/ui-system/ui/src/components/` and `packages/foundation/ui-system/ui/src/hooks/`. Everything
 else is a source module.
+
+Check: `bun run beep laws module-headers`
 
 ## ID-3. A list method the type-check does not flag is still an `effect/Array` call
 
@@ -101,12 +105,14 @@ Mutation (`push`, `splice`, `pop`, `shift`), `.length` and indexing are outside 
 keeps the code's cost and meaning. A `Uint8Array` of a file's bytes keeps its own methods, which `effect/Array` does
 not cover; the three files that scan bytes are the law's named exceptions, and a fourth is my decision.
 
-Check: `bun run beep laws native-arrays` (`native-arrays:check`, in `bun run check`) refuses a call of one of those
+The law (`native-arrays:check`, in `bun run check`) refuses a call of one of those
 eight methods on any value, and `Array.from(…)` or `Array.of(…)`, through an optional chain too. It reads syntax only:
 the string methods of the same names never reach it, since the type-check refuses them first. It does not read a call
 on a namespace import (`A.sort(…)`, `Str.slice(…)`), on a tagged union's guards (`ViewChange.guards.sort(change)`,
 whose keys are case names) or on a computed member, nor a plain `.mjs` script. It reads the vendored ui components
 as well.
+
+Check: `bun run beep laws native-arrays`
 
 ## The laws' lists
 

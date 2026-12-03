@@ -20,8 +20,10 @@ import { door } from "../../Door.data.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { lawPackageDir } from "../../Turbo.schema.ts"
 import { forwardTargets } from "../Forward/Forward.data.ts"
 import { Forwarded } from "../Forward/Forward.schema.ts"
+import { LineTarget } from "./CommandsPage.schema.ts"
 import { HelpFinding } from "./Help.schema.ts"
 
 /** A tree as the JSON `help-tree` prints. */
@@ -81,25 +83,25 @@ const forwardedTree = Effect.fn("Help.forwardedTree")(function* (
 })
 
 /**
- * The help of the three CLIs: `beep`'s from its root, then each forwarded CLI's.
+ * The three CLIs, each with its entry and its help: `beep`'s from its root, then each forwarded CLI's.
  *
  * @param root - `beep`'s root command.
- * @returns The trees.
+ * @returns The CLIs.
  * @category rules
  */
-export const helpTrees = Effect.fn("Help.trees")(function* (
+export const helpTargets = Effect.fn("Help.targets")(function* (
   root: Command.Command.Any
-): Effect.fn.Return<ReadonlyArray<HelpTree>, RepoError, Repo> {
-  const forwarded = yield* Effect.forEach(Forwarded.literals, forwardedTree, { concurrency: "unbounded" })
-  return A.prepend(forwarded, helpTreeOf({ root, door }))
+): Effect.fn.Return<ReadonlyArray<LineTarget>, RepoError, Repo> {
+  const forwarded = yield* Effect.forEach(
+    Forwarded.literals,
+    (cli) =>
+      Effect.map(forwardedTree(cli), (tree) =>
+        LineTarget.make({ entry: `${forwardTargets[cli].folder}/${forwardTargets[cli].entry}`, bins: [], tree })
+      ),
+    { concurrency: "unbounded" }
+  )
+  return A.prepend(
+    forwarded,
+    LineTarget.make({ entry: `${lawPackageDir}/src/bin.main.ts`, bins: ["beep-cli"], tree: helpTreeOf({ root, door }) })
+  )
 })
-
-/**
- * The help law: the three CLIs' help, and what it lacks.
- *
- * @param root - `beep`'s root command.
- * @returns The findings.
- * @category rules
- */
-export const help = (root: Command.Command.Any): Effect.Effect<ReadonlyArray<HelpFinding>, RepoError, Repo> =>
-  Effect.map(helpTrees(root), helpFindings).pipe(Effect.withSpan("Help.check"))

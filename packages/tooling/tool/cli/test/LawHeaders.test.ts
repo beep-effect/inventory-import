@@ -1,6 +1,6 @@
 /**
  * The header of every law (`*.check.ts`) says the rule and its reason, and carries no provenance: no person's name,
- * no date, no goal, no step and no pull request number (`docs/standards/documentation.md`, DOC-14). Who decided and
+ * no date, no goal, no step and no pull request number (the documentation standard, DOC-14). Who decided and
  * when live in the decision files and in git. The provenance law reads every comment once it is built; this holds the
  * laws' own headers until then.
  *

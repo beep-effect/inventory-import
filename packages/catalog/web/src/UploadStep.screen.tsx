@@ -51,8 +51,9 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inv
 import { Progress } from "@inventory/ui/components/progress"
 
 import { catalogRuntime } from "./Catalog.runtime.ts"
+import { resultOf } from "./Catalog/Drawn.rules.ts"
+import { NewerVersion } from "./Catalog/NewerVersion.component.tsx"
 import { giveView, openImports as openImportsRead, pastImports, removeImport } from "./Imports.atoms.ts"
-import { NewerVersion } from "./NewerVersion.screen.tsx"
 import { pastImportColumnsShortAtom, pastImportRows } from "./PastImports.screen.tsx"
 import { UploadEnd, cancelUpload, startUpload, uploadState } from "./Upload.atoms.ts"
 import {
@@ -65,7 +66,6 @@ import {
   progressOf
 } from "./Upload.state.ts"
 import { leftToDecide } from "./internal/format.tsx"
-import { resultOf } from "./internal/result.ts"
 import { ImportStep, importAddress } from "./internal/route.ts"
 
 /**

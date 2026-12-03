@@ -131,7 +131,7 @@ const fetchOne = Effect.fn("AlchemyRepin.fetchOne")(function* ({
   return { name, address, data, members, raw, manifest }
 })
 
-/** Step 1's fetching: every package the roots need, from the stack the script kept, each read once. */
+/** The fetching the first step does: every package the roots need, from the stack the script kept, each read once. */
 const fetchAll = Effect.fn("AlchemyRepin.fetchAll")(function* (
   commit: string
 ): Effect.fn.Return<ReadonlyArray<Fetched>, RepoError, AlchemyRegistry | Deflate | Repo | Digest.Digest> {
@@ -463,7 +463,7 @@ const headOfMain = Effect.gen(function* () {
   )
 })
 
-/** Steps 1 to 9, each said as it starts. */
+/** The first nine steps, each said as it starts. */
 const moved = Effect.fn("AlchemyRepin.moved")(function* ({
   commit,
   installed

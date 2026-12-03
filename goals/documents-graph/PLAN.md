@@ -13,8 +13,8 @@ from: explorations/knowledge-format
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | The corpus reader: the four folders read once, frontmatter parsed as YAML, body links taken outside code and resolved, a plain TypeScript graph; `bun run beep docs graph` prints the counts and the two lists of findings; nothing fails | nothing | todo |
-| 2 | Frontmatter that is not a YAML mapping and a body link with no target fail `docs check`; the frozen log that does not parse is settled by Benjamin's word | 1 | todo |
+| 1 | The corpus reader: the four folders read once, frontmatter parsed as YAML, body links taken outside code and resolved, a plain TypeScript graph; `bun run beep docs graph` prints the counts and the two lists of findings; nothing fails | nothing | done [history](history/2026-12-03-step-1-corpus-reader.md) |
+| 2 | Frontmatter that is not a YAML mapping and a body link with no target fail `docs check`; the frozen log that does not parse is settled by Benjamin's word | 1 | done [history](history/2026-12-03-step-2-refusals.md) |
 | 3 | OKF 0.3 held by our own TypeScript, the root `decisions/` included; the vendored Bash validator no longer run | 2 | todo |
 | 4 | A schema for every document type; the closed list of types by Benjamin's word; an undeclared type or key a finding, then refused | 3 | todo |
 | 5 | Link fields with their kind, the types they take, their inverse's name and published property; identifiers resolved; a missing or wrong-kind target a finding, then refused | 4 | todo |

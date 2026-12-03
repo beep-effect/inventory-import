@@ -90,8 +90,7 @@ The tags a declaration's block may carry are `@see`, `@deprecated`, `@default` a
 carries `@packageDocumentation`. Every other tag is refused, among them `@example` (DOC-6), `@param`,
 `@returns`, `@typeParam` (DOC-3), `@since` and `@stability` (DOC-5), `@author` and `@internal`.
 
-**Open: the order of the tags.** Whether the four tags come in a fixed order, and which order, is not settled. Until
-it is, write them in any order; the law of step 6 checks the list, and checks an order only once one is set.
+The tags come in any order: the law checks that each is one of the four, never their order ([decision](../../explorations/documentation/decisions/2026-12-03-the-allowed-tags-have-no-fixed-order.md)).
 
 Check: planned (step 6). The fixer that removes the refused tags is planned (step 10).
 
@@ -110,10 +109,9 @@ An example is a heading line, the word Example and a title, then one fence. The 
 in a few words ("Counting one row"). The `@example` tag is refused. An example earns its place by showing what the signature does
 not: a behaviour, a composition, an inference. A one-line call that teaches nothing is left out.
 
-**Open: the spelling of the heading.** Two spellings are in use: `**Example** (Title)`, which Effect's checker reads
-and the repository's 80 headings already use, and `**Example (Title)**`, as the decision and the brief write it. Which
-one the law accepts is not settled. The examples on this page and in the skill use the first; the law of step 6 is
-built to the answer, and a fixer moves the other spelling.
+The heading is spelled `**Example** (Title)`: the word Example in bold, the title in parentheses after it. Effect's
+checker reads this spelling and the repository's 80 headings already use it; the law accepts it alone, and a fixer
+moves `**Example (Title)**` ([decision](../../explorations/documentation/decisions/2026-12-03-an-example-heading-is-example-then-the-title.md)).
 
 Check: the layout and the refusal of `@example` are planned (step 6). Whether an example teaches, the loop reads.
 
@@ -308,13 +306,11 @@ A comment that rests on a decision names it as `decision: <slug>`, where `<slug>
 entries are not files. No other way of naming a decision in a comment is allowed ("decision of …", "his answer of
 …").
 
-**Open: a slug that names two files.** File names are not unique across `decisions/` folders: two folders each hold
-a `2026-11-29-packet-home.md`, and four hold a `2026-12-03-the-brief-matches.md`. A pointer must name one file, or
-the existence check passes for the wrong one and DOC-17 cannot tell which decision must list it. Whether a pointer
-names its packet as well as the file, or every file name is made unique and the uniqueness checked, is not settled.
-Until it is, name only a decision whose file name no other `decisions/` folder holds.
+Every decision file's name is unique across the repository, so a slug names one file, and the law checks the
+uniqueness. The two names that are shared today (`2026-11-29-packet-home`, `2026-12-03-the-brief-matches`) are
+renamed by the step that adds that check ([decision](../../explorations/documentation/decisions/2026-12-03-decision-file-names-are-unique-across-the-repository.md)).
 
-Check: planned (step 8), built to the answer.
+Check: planned (step 8).
 
 ### DOC-17. A decision that code names lists what it governs
 

@@ -17,7 +17,7 @@ tree and changes nothing) and only then writes, so a check, a dry run and a writ
 | `bun run version-sync` | Names every place where a version or a date differs from its one source, and fails. `-- --write` rewrites them, `-- --dry-run` lists what would be written | yes |
 | `bun run config-sync` | Writes the lists and paths that follow from the workspaces. `-- --dry-run` lists what would be written | as `config-sync:check` |
 | `bun run config-sync:check` | Names what `config-sync` would write, and fails | yes |
-| `bun run lockfile:check` | `bun.lock` holds what every package.json asks for, so a fresh `bun install` changes nothing (`beep deps lockfile`): a copy of the manifests resolved again from bun's cache, never the network, and compared with `bun.lock` byte for byte, writing nothing in the working tree | yes |
+| `bun run lockfile:check` | `bun.lock` holds what every package.json asks for, so a fresh `bun install` changes nothing: a copy of the manifests resolved again from bun's cache, never the network, and compared with `bun.lock` byte for byte, writing nothing in the working tree | yes |
 | `bun run deps:lint` | syncpack: one version of a dependency across the packages, Effect's pinned exactly, and every dependency of the catalog asked for as `catalog:`. The exact pins of the root's catalog are held in `bun run check` by `config-sync:check` (its rule pins) | no |
 | `bun run deps:outdated` | syncpack: what has a newer version, the held dependencies left out | no: it asks the registry |
 

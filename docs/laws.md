@@ -39,6 +39,14 @@ copied tests included, with no override.
   in a comment or a string are no place; the kit's hashed files and every test are left out. What it does not see is
   in the header of `Laws/internal/orDieCode.ts`. Its ledger (`ledgers/or-die.json`, in each package) held 158 places
   in 56 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
+- **A document's frontmatter is a YAML mapping, and its links lead somewhere** (Benjamin, 2026-12-03,
+  explorations/knowledge-format/decisions/2026-12-03-the-bundles-move-to-okf-0-3-with-plain-key-names.md;
+  goals/documents-graph, step 2; `docs:check`): every Markdown file git would commit under `docs/`, `goals/`,
+  `explorations/` and the root `decisions/` has frontmatter that YAML reads as a mapping whose keys are text, or no
+  frontmatter block at all (a `---` on the first line that no later `---` line closes is a block, and refused), and
+  no link of its body outside code (a fence, an indented block, a code span, a comment) names a path where git holds nothing (a file git ignores is nothing, as on CI). Each refusal names the file and the
+  line; `bun run beep docs graph` prints the same lists and fails nothing. A link's anchor is not checked, nor a link
+  written as an HTML tag; a Markdown link inside an HTML block is checked, though GitHub shows it as text.
 - **A typed value is decoded or proved** (Benjamin, 2026-11-30 and 2026-12-01; `docs/standards/schema-first.md`,
   SF-11; goals/reference-grade, step 5): no property named `disableChecks` outside a schema's decode, that is the
   `decode` of `S.decodeTo`, `S.decode` or a `SchemaTransformation`, in any code file under `apps/` and `packages/`
@@ -85,6 +93,47 @@ copied tests included, with no override.
   or a version while its schema decodes to a primitive, with the schema to use, once for a field in a session.
   `bun run beep schema-idioms hint <file>` says the same for a whole file, and `lookup <topic>` lists what
   `effect/Schema` ships for a wire type. It refuses nothing: a hint you decline is not repeated.
+- **Comments carry the why, never who, when or where** (the documentation exploration's decisions "a comment
+  carries no provenance", "no path in a comment", "a path into other people's code is a path", "a decision lists what
+  it governs" and "the hazard form";
+  `Laws/Comments.check.ts`, what each reads in the header of `Laws/internal/commentsCode.ts`). Four laws read every
+  comment, line, block and doc block, in every code file git would commit, tests included, leaving out what the
+  shapes laws leave out and the kit's hashed files; code inside a comment (a fenced block, an `@example`, a `///`
+  directive) is not read, and a prose `//` comment stays legal: no law judges prose.
+  - No date, person's name, goal's path or name, plan step or pull request number (`provenance:check`, `bun run beep
+    laws provenance`): who and when live in the decision and in git. A date, a step, a number or a goal's bare name
+    inside backticks is data or a command and passes, as does a line that opens with a step of the code in the one
+    form `Step <n>:` (`Step 1: read the header`) and a goal's name followed by "law". A step that opens a line in
+    another form (`Step 7 adds`, a `step 6).` wrapped from the line before) is a plan's, and a decision's file name
+    (`<date>-<slug>.md`) is refused in backticks too. One place a line.
+  - No repository path (`comment-paths:check`, `bun run beep laws comment-paths`): a token with a slash that ends in a
+    file's extension, starts with `./` or `../`, or starts at a top folder (`apps/`, `packages/`, `docs/`, `goals/`,
+    `src/`, `test/` and their kin). Code is named in backticks or linked with `@see {@link X}`. A web address, a
+    package's name (`@beep/schema`), a module's path (`effect/Array`) and a package's key pattern (`./internal/*`)
+    pass. A path into code that is not ours counts as one of ours does (`node_modules/alchemy/src/TelemetryRelay.ts`,
+    `effect/reactivity/Atom.ts:2532`): an upstream file moves between versions too, so it becomes the module and the
+    identifier in backticks, or a link with a pinned version. One place a path.
+  - A pointer to a decision is a line of its own, `decision: <slug>` (`decision-pointers:check`, `bun run beep laws
+    decision-pointers`). It names one file `<date>-<slug>.md` of a `decisions/` folder, never an entry of a frozen
+    `DECISIONS.md`, and that decision's frontmatter lists what it governs, one line a file from the root or a
+    declaration in it (`governs:` then `  - <file>` or `  - <file>#<name>`): the file, or the declaration the pointer
+    sits in or stands above. Each entry must name a file that is there and a name it declares at its top. A pointer
+    inside a sentence (`as decision: a-choice says`) is refused: the law could not check it.
+  - A hazard in a function's body is a line `// hazard: <what can go wrong>`, in that spelling; on a declaration it is
+    the **Gotchas** section of its doc block (`hazards:check`, `bun run beep laws hazards`). The mark in a doc block,
+    in a block comment, outside a body, or spelt `Hazard:`, `Warning:`, `Gotcha:`, `Caution:`, `Danger:`, `Beware:`
+    or `Careful:` is refused.
+
+  Each has a ledger (`ledgers/<law>.json`, in each package), written by `bun run beep laws comment-ledgers` from the
+  tree, again on each run while main holds no part of it (a branch that merges main takes main's new places into its
+  first ledger), and left alone once main holds one; it is compared with main's as the bans' ledgers are, and only
+  falls. A ledger with no place is its root part alone, `{}`, so main holds it at nothing and a later change's
+  new ledger part is refused, not taken in whole; a ledger worked down to nothing keeps that root part too. When it
+  was written, provenance held 1,174 places in 573 files and paths 1,311 in 573; the pointer and hazard ledgers were
+  empty, each the root's `{}`. A reading of 30 hits of each found one false positive among the provenance
+  hits (a test's fixed instant written as a date) and none among the paths. What they do not see: a person named
+  other than Benjamin, a goal's one-word name without the word goal, a date written another way than `YYYY-MM-DD`, and
+  a path with no slash (`kit.ts`).
 - **Conditions are booleans**: `if (name !== "")`, `if (count > 0)`, `if (O.isSome(row))`. Not
   `if (name)` or `if (row)`: a count of 0 is false.
 - **Effect 4 only**: an API that Effect 4 removed or renamed is an error.
@@ -366,7 +415,7 @@ ledger part, so a base from before the marker is still a base.
   tests and the kit's vendored folders left out; a `.tsx` of no such ending is not read (its ending is
   `laws block-files`'). A screen declares one component, named for its stem (`ItemsPage.screen.tsx` declares
   `ItemsPage`): every other component it declares at its top, exported or not, is refused, a capitalised function that
-  returns text and a constant it draws as JSX (`lazyScreen(…)`, `React.lazy(…)`, an alias) among them, and so is a screen whose
+  returns text and a constant it draws as JSX (`React.lazy(…)`, a factory's result, an alias) among them, and so is a screen whose
   one component is named otherwise or leaves under another name, and one with none. A screen is read at every depth:
   a function component declared inside one of its functions (a declaration, an arrow or function expression bound to a
   capitalised name, `memo`, `forwardRef`, `memo(Inner)` around another component it draws) is a second one too, and its
@@ -375,8 +424,8 @@ ledger part, so a base from before the marker is still a base.
   of the module only, nor a component bound with `let` or `var` (the finder reads `const`), nor a `memo(Inner)` the
   screen does not draw. Every component a component file
   exports, by its declared name and each name it is exported under, is its stem or starts with it (`PageHeader`,
-  `PageHeaderContent`, `PageHeaderSkeleton`); a component it does not export passes, the app's `lazyScreen` constants
-  among them, and nothing declared inside its functions is read. A component's skeleton is `<Component>Skeleton` in
+  `PageHeaderContent`, `PageHeaderSkeleton`); a component it does not export passes, and nothing declared inside its
+  functions is read. A component's skeleton is `<Component>Skeleton` in
   that component's file; a screen's is its own `<Screen>Skeleton.component.tsx` in the screen's module
   (`ReviewStepSkeleton.component.tsx` exports `ReviewStepSkeleton`). A skeleton's sentence gives both homes, unless it
   is named for the screen it sits in. The stem is the file's name before its ending, never its folder (`Notices/KeptNotices.component.tsx`).
@@ -447,7 +496,8 @@ ledger part, so a base from before the marker is still a base.
   class named `...Words` are a table's shape and pass; a schema or a guard named `...Sentence` passes. Not read: a
   local, a parameter, a re-export, a property and a name with the word in its middle (`sourceWordsFor`). Its ledger
   (`ledgers/words.json` in seven packages) held 48 places in 27 files when it landed, `noticeWords` among them by
-  Benjamin's ruling (renamed with catalog-web). Its tests are `packages/tooling/tool/cli/test/Words.test.ts`.
+  Benjamin's ruling (renamed `noticeSentence` with catalog-web, step 12 of goals/ui-grammar). Its tests are
+  `packages/tooling/tool/cli/test/Words.test.ts`.
 
 **Where a file sits and how it is read**, laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in

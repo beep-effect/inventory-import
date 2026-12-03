@@ -20,9 +20,9 @@ In this order, each section a bold line of its own, at most once, and left out w
 2. `**When to use**`: the case to reach for it.
 3. `**Details**`: how it behaves; what each parameter means goes here, never in `@param`.
 4. `**Gotchas**`: a concrete trap.
-5. `**Example** (Title)`, each over one `ts` fence (section 4). The heading's exact spelling is still open
-   (DOC-6); write this one, which Effect's checker reads.
-6. Tags: `@see`, `@deprecated`, `@default`, `@category`. Their order is still open (DOC-4). No other tag on a
+5. `**Example** (Title)`, each over one `ts` fence (section 4), in exactly that spelling (DOC-6); the law
+   refuses `**Example (Title)**`.
+6. Tags: `@see`, `@deprecated`, `@default`, `@category`. In any order (DOC-4). No other tag on a
    declaration: no `@example`, `@param`, `@returns`, `@typeParam`, `@since`, `@stability`, `@author` or
    `@internal`.
 
@@ -224,8 +224,8 @@ The full tests are in DOC-12. Cases placed on catalog-domain, with the reason:
   review's own `ReviewOutcome`".
 - **A decision is `decision: <slug>`**, the file name of a decision in a `decisions/` folder, without `.md`; never a
   path, never an entry of a frozen `DECISIONS.md`. That decision then lists the declaration in its `governs:`
-  frontmatter. Name only a decision whose file name no other `decisions/` folder holds: how a pointer tells two
-  files of one name apart is still open (DOC-16). `ConfirmChanged.rules.ts` names its decision by a path today; under the standard its sentence ends:
+  frontmatter. Every decision file's name is unique across the repository, so the slug names one file
+  (DOC-16). `ConfirmChanged.rules.ts` names its decision by a path today; under the standard its sentence ends:
 
   ```ts
    * The sentence never says an item changed that the server does not know changed: the one item the confirm compares

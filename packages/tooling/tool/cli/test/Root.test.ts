@@ -85,6 +85,7 @@ const mounted = [
   "release",
   "schema-idioms",
   "scratch",
+  "scripts",
   "vendor",
   "version-sync"
 ]

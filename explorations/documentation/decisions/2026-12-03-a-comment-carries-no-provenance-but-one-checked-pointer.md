@@ -3,6 +3,8 @@ type: Decision
 title: "a comment carries no provenance; a decision is named in one form, and the law checks the file exists"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Comments.check.ts
 ---
 
 Raised by research [04](../research/04-this-repository-census.md) and [07](../research/07-the-loop-and-the-laws.md):
