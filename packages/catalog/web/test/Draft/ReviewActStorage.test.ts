@@ -24,12 +24,11 @@ import {
   screenParts,
   tabHasReviewActs
 } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
+import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+import { ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+import { StoredReviewQueue } from "@inventory/catalog-web/Draft/values/StoredReviewQueue.value"
 import { RequestId } from "@inventory/kernel/Ids"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
-
-import { QueuedReviewAct } from "../../src/Draft/values/QueuedReviewAct.value.ts"
-import { ActSent } from "../../src/Draft/values/ReviewActEntry.value.ts"
-import { StoredReviewQueue } from "../../src/Draft/values/StoredReviewQueue.value.ts"
 
 it.effect(
   "restores each tab's queue status and original command id from its saved entry",
