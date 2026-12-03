@@ -26,7 +26,7 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
-import { HostBudgetFile, HostReadings, WidthText } from "./HostBudget.schema.ts"
+import { HostBudgetFile, HostReadings, WidthText, WorkerCountText } from "./HostBudget.schema.ts"
 
 const $I = $RepoCliId.create("commands/Check/HostBudget.service")
 
@@ -64,15 +64,16 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           Effect.orElseSucceed(() => O.none<string>())
         )
 
-      /** A variable read as a width; one set to anything else is said and passed over. */
-      const widthVariable = Effect.fnUntraced(function* (name: string): Effect.fn.Return<O.Option<WidthText>> {
+      /** A variable read as a width its tool takes; one set to anything else is said and passed over. */
+      const widthVariable = Effect.fnUntraced(function* (
+        name: string,
+        schema: typeof WidthText | typeof WorkerCountText,
+        expected: string
+      ): Effect.fn.Return<O.Option<string>> {
         const text = yield* given(name)
         if (O.isNone(text)) return O.none()
-        const width = S.decodeOption(WidthText)(Str.trim(text.value))
-        if (O.isNone(width))
-          yield* Console.error(
-            `${name}=${text.value} is not a width (a count of at least 1, or a percentage such as 50%), so it is passed over.`
-          )
+        const width = S.decodeOption(schema)(Str.trim(text.value))
+        if (O.isNone(width)) yield* Console.error(`${name}=${text.value} is not ${expected}, so it is passed over.`)
         return width
       })
 
@@ -89,8 +90,17 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
       })
 
       const readings: HostBudgetShape["readings"] = Effect.gen(function* () {
-        const turboVariable = yield* widthVariable("TURBO_CONCURRENCY")
-        const vitestVariable = yield* widthVariable("VITEST_MAX_WORKERS")
+        const turboVariable = yield* widthVariable(
+          "TURBO_CONCURRENCY",
+          WidthText,
+          "a width (a count of at least 1, or a percentage such as 50%)"
+        )
+        // Vitest reads this variable with Number.parseInt, so a percentage would start that many workers.
+        const vitestVariable = yield* widthVariable(
+          "VITEST_MAX_WORKERS",
+          WorkerCountText,
+          "a worker count (a count of at least 1; vitest reads no percentage here)"
+        )
         const file = yield* budgetFile()
         return HostReadings.make({
           turboVariable,

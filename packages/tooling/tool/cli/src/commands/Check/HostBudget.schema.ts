@@ -46,6 +46,29 @@ export declare namespace WidthText {
 }
 
 /**
+ * A worker count as vitest reads `VITEST_MAX_WORKERS`: a count of at least one, and no percentage. Vitest reads the
+ * variable with `Number.parseInt`, after its own handling of a percentage, so `50%` would start fifty workers, not half
+ * the CPUs.
+ *
+ * @category schemas
+ */
+export const WorkerCountText = S.String.check(
+  S.isPattern(/^[1-9][0-9]*$/, { expected: "a count of at least 1 (vitest reads no percentage from the variable)" })
+).pipe(
+  $I.annoteSchema("WorkerCountText", {
+    description: "A worker count as vitest reads VITEST_MAX_WORKERS: no percentage"
+  })
+)
+
+/** A worker count as vitest reads `VITEST_MAX_WORKERS`. */
+export type WorkerCountText = typeof WorkerCountText.Type
+
+/** The encoded value of `WorkerCountText`, written out. */
+export declare namespace WorkerCountText {
+  export type Encoded = string
+}
+
+/**
  * One width of a check run and where it came from, highest first: the caller's own (`--concurrency` as written, which
  * turbo reads), a variable of the environment, the host's budget file, or derived from the host.
  *
@@ -155,8 +178,10 @@ export class HostReadings extends S.Opaque<HostReadings, { readonly brand: uniqu
       S.annotateKey({ description: "TURBO_CONCURRENCY, when it is set to a width" }),
       S.OptionFromOptionalKey
     ),
-    vitestVariable: WidthText.pipe(
-      S.annotateKey({ description: "VITEST_MAX_WORKERS, when it is set to a width" }),
+    vitestVariable: WorkerCountText.pipe(
+      S.annotateKey({
+        description: "VITEST_MAX_WORKERS, when it is set to a count (vitest reads no percentage there)"
+      }),
       S.OptionFromOptionalKey
     ),
     file: HostBudgetFile.pipe(

@@ -159,12 +159,26 @@ describe("the host's readings", () => {
             budget: { turbo_concurrency: 3, vitest_max_workers: 2 }
           })
         },
-        variables: { TURBO_CONCURRENCY: "4", VITEST_MAX_WORKERS: "50%" }
+        variables: { TURBO_CONCURRENCY: "4", VITEST_MAX_WORKERS: "2" }
       })
       expect(readings.turboVariable).toEqual(O.some("4"))
-      expect(readings.vitestVariable).toEqual(O.some("50%"))
+      expect(readings.vitestVariable).toEqual(O.some("2"))
       expect(readings.file).toEqual(O.some(budgetFile({ turbo: 3, vitest: 2 })))
       expect(readings.cpus).toBeGreaterThanOrEqual(1)
+    })
+  )
+
+  it.effect(
+    "takes a percentage for turbo but not for vitest, which would read 50% as fifty workers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const readings = yield* readingsWith({
+        tree: {},
+        variables: { TURBO_CONCURRENCY: "50%", VITEST_MAX_WORKERS: "50%" }
+      })
+      expect(readings.turboVariable).toEqual(O.some("50%"))
+      expect(readings.vitestVariable).toEqual(O.none())
+      const widths = checkWidths({ args: ["run", "check"], host: HostReadings.make({ ...readings, cpus: 4 }) })
+      expect(vitestWidthEnv(widths)).toEqual({ VITEST_MAX_WORKERS: "1" })
     })
   )
 
@@ -298,8 +312,8 @@ layer(here)("CI's check", (it) => {
         const widths = checkWidths({ args: words, host: HostReadings.make({ ...host, vitestVariable: variable }) })
         expect(Width.guards.Caller(widths.turbo), run).toBe(true)
         expect(turboWidthArgs(widths), run).toEqual([])
-        // The laws start no test worker; a step that runs tests names its workers.
-        if (Str.includes("beep check packages")(run)) expect(vitestWidthEnv(widths), run).toEqual({})
+        expect(Width.guards.Environment(widths.vitest), run).toBe(true)
+        expect(vitestWidthEnv(widths), run).toEqual({})
       }
     })
   )
