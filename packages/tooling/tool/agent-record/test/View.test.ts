@@ -20,12 +20,15 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 const transcript = [
   '{"type":"user","sessionId":"viewer-fixture","timestamp":"2031-01-02T00:00:01Z","cwd":"/invented/widgets","message":{"content":"invented-prompt-body"}}',
-  '{"type":"assistant","sessionId":"viewer-fixture","timestamp":"2031-01-02T00:00:02Z","cwd":"/invented/widgets","message":{"id":"m","model":"invented-model","usage":{"input_tokens":13,"output_tokens":7,"cache_read_input_tokens":0,"cache_creation_input_tokens":0},"content":[{"type":"tool_use","name":"<InventedTool>","id":"t","input":{"marker":"invented-tool-body"}}]}}'
+  '{"type":"assistant","sessionId":"viewer-fixture","timestamp":"2031-01-02T00:00:02Z","cwd":"/invented/widgets","message":{"id":"m","model":"invented-model","usage":{"input_tokens":13,"output_tokens":7,"cache_read_input_tokens":0,"cache_creation_input_tokens":0},"content":[{"type":"tool_use","name":"<InventedTool>","id":"t","input":{"marker":"invented-tool-body"}},{"type":"tool_use","name":"InventedSuccess","id":"s"},{"type":"tool_use","name":"InventedFailure","id":"f"}]}}',
+  '{"type":"user","timestamp":"2031-01-02T00:00:03Z","message":{"content":[{"type":"tool_result","tool_use_id":"s","is_error":false},{"type":"tool_result","tool_use_id":"f","is_error":true}]}}',
+  '{"type":"assistant","timestamp":"2031-01-02T00:00:04Z","message":{"id":"another-model-call","usage":{"input_tokens":2,"output_tokens":1,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}'
 ]
 const other =
   '{"type":"user","sessionId":"another-fixture","timestamp":"2031-01-02T00:00:01Z","cwd":"/invented/widgets"}\n'
@@ -85,16 +88,32 @@ layer(services)("agents view", (it) => {
           expect(page.status).toBe(200)
           expect(page.headers["cache-control"]).toBe("no-store")
           const html = yield* page.text
-          expect(Str.split(html, "<strong>Turn</strong>")).toHaveLength(3)
-          expect(html).toContain("<strong>Model call</strong>")
-          expect(html).toContain("<strong>Tool call</strong>")
-          expect(html).toContain("&lt;InventedTool&gt;")
-          expect(html).toContain("<dd>unknown</dd>")
+          expect(Str.split(html, "<strong>Turn</strong>")).toHaveLength(5)
+          expect(Str.split(html, "<strong>Model call</strong>")).toHaveLength(3)
+          expect(Str.split(html, "<strong>Tool call</strong>")).toHaveLength(4)
+          expect(html).toContain("<dt>Model</dt><dd>unknown</dd>")
+          expect(html).toContain("<dt>Tool</dt><dd>&lt;InventedTool&gt;</dd></div><div><dt>Result</dt><dd>unknown</dd>")
+          expect(html).toContain("<dt>Tool</dt><dd>InventedSuccess</dd></div><div><dt>Result</dt><dd>succeeded</dd>")
+          expect(html).toContain("<dt>Tool</dt><dd>InventedFailure</dd></div><div><dt>Result</dt><dd>failed</dd>")
           expect(html).toContain("<dt>Input tokens</dt><dd>13</dd>")
           expect(html).toContain("<dt>Output tokens</dt><dd>7</dd>")
           expect(html).not.toMatch(/another-fixture|invented-(prompt|tool)-body|<InventedTool>/)
           expect((yield* client.get(new URL("/", url))).status).toBe(404)
-          expect((yield* client.post(new URL("/v1/traces", url))).status).toBe(404)
+          const wrongHost = HttpClientRequest.get(url).pipe(HttpClientRequest.setHeader("host", "elsewhere.invalid"))
+          expect((yield* client.execute(wrongHost)).status).toBe(404)
+          const endpoint = new URL("/v1/traces", url)
+          expect((yield* client.post(endpoint)).status).toBe(404)
+          const token = Str.slice(new URL(url).pathname, 1)
+          const authorized = HttpClientRequest.post(endpoint).pipe(
+            HttpClientRequest.setHeader("authorization", `Bearer ${token}`)
+          )
+          const malformed = authorized.pipe(HttpClientRequest.bodyText("{}", "application/json"))
+          expect((yield* client.execute(malformed)).status).toBe(400)
+          const duplicate = authorized.pipe(HttpClientRequest.bodyText('{"resourceSpans":[]}', "application/json"))
+          expect((yield* client.execute(duplicate)).status).toBe(409)
+          const retained = yield* client.get(url)
+          const retainedHtml = yield* retained.text
+          expect(retainedHtml).toBe(html)
           return url
         })
       )
