@@ -1,8 +1,6 @@
 /**
- * An atom is named for what it is, never for being an atom (goals/ui-grammar, step 6;
- * explorations/module-taxonomy/decisions/2026-11-29-how-an-atom-is-named.md and
- * 2026-11-29-perkey-is-the-one-way-to-key-an-atom.md). The law reads the exported names of every `.atoms.ts` file of
- * the UI packages (`internal/uiPackages.ts`), their tests and the kit's vendored folders left out, and refuses:
+ * An atom is named for what it is, never for being an atom. The law reads the exported names of every `.atoms.ts`
+ * file of the UI packages (`internal/uiPackages.ts`), their tests and the kit's vendored folders left out, and refuses:
  *
  * 1. an exported name made by `perKey(…)` or `Atom.family(…)` that does not end in `Of` (`rowsOf(id)`);
  * 2. an exported name made by `ScopedAtom.make(…)` that does not end in `Scope` (`RegionScope`);
@@ -17,7 +15,7 @@
  * - a name in any other file: a screen's or a component's atoms are `atom-builds`' (they move to a `.atoms.ts` and are
  *   named right there), and a `.runtime.ts` holds free names.
  *
- * `ledgers/atom-names.json`, in each package, names the files that broke the rule on 2026-11-30, each with how many
+ * `ledgers/atom-names.json`, in each package, names the files that broke the rule when the law came, each with how many
  * names, which only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not
  * listed is refused for its first name. A file's line comes off in the commit that renames its last name.
  *

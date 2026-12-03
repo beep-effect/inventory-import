@@ -13,9 +13,9 @@ Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
 | 1 | The thirteen categories placed by hand on catalog-domain; the three weak tests rewritten | nothing | done [step 1](history/2026-12-03-step-1-categories.md) |
-| 2 | `docs/standards/documentation.md`, the changed lines of `docs/building.md` and `engineering.md`, the skill | 1 | todo |
+| 2 | `docs/standards/documentation.md`, the changed lines of `docs/building.md` and `engineering.md`, the skill | 1 | done [step 2](history/2026-12-03-step-2-standard.md) |
 | 3 | The model's schema, and a probe that ts-morph reads this project | nothing | done |
-| 4 | The extractor's service contract and `bun run beep docs model`: sections, examples, links | 3 | todo |
+| 4 | The extractor's service contract and `bun run beep docs model`: sections, examples, links | 3 | done |
 | 5 | The model's additions: module record, overload records, the merged twin, kind and form, annotation fields | 4 | todo |
 | 6 | Laws on the block: present on every export, layout, allowed tags, link targets, overload blocks | 5 | todo |
 | 7 | Laws on the category and the annotation lead, with their two fixers | 5 | todo |

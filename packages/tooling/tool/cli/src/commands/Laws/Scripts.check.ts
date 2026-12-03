@@ -1,8 +1,7 @@
 /**
- * Every runnable thing in this repository is an effect/cli command on a CLI's `bin.main.ts` (Benjamin, 2026-11-29: "As
- * we do in beep-effect I want no `.mjs` or `.sh` scripts to be used where a proper effect/cli tooling module can stand
- * in its place"; `docs/standards/commands-only.md`). The law refuses three kinds of place, each counted in the file it
- * is in:
+ * Every runnable thing in this repository is an effect/cli command on a CLI's `bin.main.ts`: no `.mjs` or `.sh`
+ * script where an effect/cli module can stand in its place (`docs/standards/commands-only.md`). The law refuses three
+ * kinds of place, each counted in the file it is in:
  *
  * 1. A script file, among the files git would commit: a name ending `.mjs`, `.cjs`, `.js`, `.sh`, `.bash`, `.zsh`,
  *    `.py`, `.d.mts` or `.d.cts`, and every file with a folder (or a name) `scripts` on its path. Each is 1 place.
@@ -14,9 +13,9 @@
  *    lines and comments not counted. Each is 1 place in that workflow. How a workflow and a line are read, and what
  *    that reading cannot see, is in `internal/scriptsCode.ts`.
  *
- * One list, `scriptsExceptions`: each path that keeps its scripts on purpose, with why; Benjamin's decisions, and an
- * exception that names no file fails the run. The law has no ledger: the places of 2026-11-29 were each ported to a
- * command and the ledger deleted empty (goals/commands-only), so every place outside the exceptions is refused.
+ * One list, `scriptsExceptions`: each path that keeps its scripts on purpose, with why; each given by the repository's
+ * owner, and an exception that names no file fails the run. The law has no ledger: the places it found were each ported
+ * to a command and the ledger deleted empty, so every place outside the exceptions is refused.
  *
  * The same reading of a path answers Claude Code's hook on `Write` (`laws scripts-hook`): a file the law would count
  * as a script file is refused before it exists. The hook judges the file by the checkout it is in (a worktree is one),

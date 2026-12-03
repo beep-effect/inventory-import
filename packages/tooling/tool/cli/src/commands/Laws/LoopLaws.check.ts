@@ -1,15 +1,15 @@
 /**
- * The package quality loop's four laws (explorations/ideal-architecture, decision of 2026-12-01, "four law candidates
- * start as laws"; goals/quality-shortlist-build, part 1). The loop saw each pattern in three packages or more. Each law
+ * The package quality loop's four laws. The loop saw each pattern in three packages or more. Each law
  * reads the syntax tree of every code file, as the shape-rules laws do (`internal/listed.ts`), and prints the fix. Each
- * has a ledger of the places on 2026-12-01, one part a package, and that number only falls (`internal/ledger.ts`).
+ * has a ledger of the places when it came, one part a package, and that number only falls (`internal/ledger.ts`).
  *
  * - `test-asserts:check`: a test narrows a `Result`, an `Exit` or an `Option` with an `effect/vitest` assert that
  *   names the expected value, never `assertTrue(Result.isSuccess(x))` and its kin, nor
  *   `expect(O.isSome(x)).toBe(true)`. Only test files are read.
  * - `option-identity:check`: where the defaults law does not read (`defaultsReads`: packages/tooling, the kit's
- *   vendored folders, apps/inventory/cli), an `Option` with a fallback is `O.getOrElse(x, () => y)`, never `O.match` whose `onSome` gives its value back. Everywhere else the defaults law
- *   reads, and counts both as a fallback (decision of 2026-12-01, "an O.match identity is a fallback").
+ *   vendored folders, apps/inventory/cli), an `Option` with a fallback is `O.getOrElse(x, () => y)`, never `O.match`
+ *   whose `onSome` gives its value back. Everywhere else the defaults law reads, and counts both as a fallback: an
+ *   `O.match` identity is a fallback.
  * - `literal-aliases:check`: a named set of words is a `LiteralKit` of `@beep/schema` and its type, never a type alias
  *   that is a union of string literals. An alias inside a `declare namespace` (a schema's encoded side) is not read.
  * - `test-bodies:check`: a test body that runs a generator is `Effect.fnUntraced(function* () { … })`, never an arrow

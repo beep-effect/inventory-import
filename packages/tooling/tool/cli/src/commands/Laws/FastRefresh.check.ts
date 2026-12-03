@@ -1,17 +1,17 @@
 /**
- * A file of screens exports components and nothing else (Benjamin, 2026-11-23: "Yes, build it", on his editor's
- * `react(only-export-components)` warning). Vite's fast refresh keeps a component's state across an edit only when
+ * A file of screens exports components and nothing else, as the editor's `react(only-export-components)` warning
+ * asks. Vite's fast refresh keeps a component's state across an edit only when
  * its file exports nothing but components; a file that also exports an atom, a constant or a helper reloads the page
  * and loses what the person typed. The rule is oxlint's `react/only-export-components`, an error, run over our own
  * screen code from the root (`.oxlintrc.fast-refresh.jsonc`): the app's `src/web`, and four of the five packages the
- * build names as having screens (`screenPackages` in `apps/inventory/vite.config.ts`: `packages/foundation/ui-system/ui`, `packages/review`,
- * `packages/access/web`, `packages/catalog/web`; not `packages/foundation/ui-system/form`), each under `src/`
- * (`screenFolders` in `internal/uiPackages.ts`).
+ * build names as having screens (`screenPackages` in `apps/inventory/vite.config.ts`:
+ * `packages/foundation/ui-system/ui`, `packages/review`, `packages/access/web`, `packages/catalog/web`; not
+ * `packages/foundation/ui-system/form`), each under `src/` (`screenFolders` in `internal/uiPackages.ts`).
  *
- * Not read: the registry's components and hooks under `packages/foundation/ui-system/ui/src/components/` and `packages/foundation/ui-system/ui/src/hooks/`,
- * whose exports their registry sets (a component beside its `cva` variants, a hook beside its provider): 22 places
- * in 17 files on 2026-11-23, which a later `shadcn add` would put back. Benjamin chose this ("Skip registry folders",
- * 2026-11-23) for this rule alone: the readonly and dual laws still read those folders.
+ * Not read: the registry's components and hooks under `packages/foundation/ui-system/ui/src/components/` and
+ * `packages/foundation/ui-system/ui/src/hooks/`, whose exports their registry sets (a component beside its `cva`
+ * variants, a hook beside its provider), which a later `shadcn add` would put back. They are skipped for this rule
+ * alone: the readonly and dual laws still read those folders.
  *
  * `ledgers/fast-refresh.json` names the files that break the rule today, each with how many places, which only falls,
  * held against the files there are and against main (`internal/ledger.ts`). The profile is held as written, and a

@@ -4,6 +4,11 @@
  * take-back. A twin whose counts drifted from the adapter's fails here, fast. The twin's refusals (a stale accept, a
  * confirm overtaken by a save, a revision ahead of the draft) are held in the domain package's Endpoints.test.ts.
  *
+ * The same steps through the catalog's model, on the memory host and its Api in process: the file staged, rows 55 and
+ * 18 decided, the confirm, a second import of the same file and the first one taken back. What `ImportConfirmed` and
+ * `ImportTakenBack` say is held to what was stored: the Result step's counts (`ImportResultCounts`) and the item rows
+ * `ItemRows` wrote, 155 for the first confirm. Said plainly: a test of what each valid act does, not a proof.
+ *
  * @packageDocumentation
  */
 
@@ -11,6 +16,7 @@ import { expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -45,11 +51,14 @@ import type {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
+import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
@@ -61,11 +70,16 @@ import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/Confir
 import { prepareConfirm } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
+import type { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
-import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import type { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { CrossSiteRequest, Forbidden } from "@inventory/kernel/AccessError"
@@ -229,20 +243,62 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
   }
 )
 
+const organizationId = marcus.organizationId
+const itemText = S.fromJsonString(ItemFields)
+const firstImport = ImportId.make("00000000-0000-4000-8000-000000000025")
+const firstConfirm = ConfirmId.make("00000000-0000-4000-8000-000000000026")
+const secondImport = ImportId.make("00000000-0000-4000-8000-000000000027")
+const secondConfirm = ConfirmId.make("00000000-0000-4000-8000-000000000028")
+const actor = Actor.make({
+  organizationId,
+  memberId: marcus.id,
+  name: marcus.name,
+  role: marcus.role,
+  agent: O.none()
+})
+
+/** A confirm's four counts, as `ImportConfirmed` carries them and the Result step reads them. */
+type Counts = {
+  readonly created: number
+  readonly updated: number
+  readonly already: number
+  readonly notImported: number
+}
+
+/** The four counts alone, in the order the twin's test reads them: created, updated, already there, not imported. */
+const countsOf = (counts: Counts): Counts => ({
+  created: counts.created,
+  updated: counts.updated,
+  already: counts.already,
+  notImported: counts.notImported
+})
+
+/** The item rows `ItemRows` stored, as the stored items a later import's review is compared against. */
+const storedItemsOf = Effect.fnUntraced(function* (
+  rows: ReadonlyArray<ItemRow>
+): Effect.fn.Return<ReadonlyArray<StoredItem>, SchemaError> {
+  return yield* Effect.forEach(
+    rows,
+    (row, at) =>
+      Effect.map(S.decodeEffect(itemText)(row.fields), (fields) =>
+        StoredItem.make({
+          ...fields,
+          id: ItemId.make(`00000000-0000-4000-8000-${Str.padStart(12, "0")(`${at + 1}`)}`),
+          createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
+          createdBy: marcus.name,
+          revision: 1
+        })
+      ),
+    { concurrency: 1 }
+  )
+})
+
 it.effect(
-  "stages the messy sample through the model Api and accepts the plan matching the projected review",
+  "stages, confirms, loads again and takes back the messy sample through the model Api, its events' counts the stored ones",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const table = yield* stage(new File([messy], "items_messy.csv")).pipe(Effect.orDie)
-    const organizationId = marcus.organizationId
-    const importId = ImportId.make("00000000-0000-4000-8000-000000000025")
-    const commandId = ConfirmId.make("00000000-0000-4000-8000-000000000026")
     const memory = InMemory.make({ manual: true })
     const drafts = yield* Layer.build(draftRowsMemory)
-    const compared = { table, storedItems: [], createdIds: [], suggestions: [] }
-    yield* Ref.update(Context.get(drafts, DraftRowsMemory).ref, (state) => ({
-      ...state,
-      compared: HashMap.set(state.compared, importId, compared)
-    }))
     const verdictOf: SessionLookupShape["verdictOf"] = () =>
       Effect.fail(NotSignedIn.make({ reason: "This test supplies the member's session." }))
     const memberNow: SessionLookupShape["memberNow"] = () => Effect.succeedSome(marcus)
@@ -260,93 +316,124 @@ it.effect(
         )
       )
     ).pipe(Effect.orDie)
-    const actor = Actor.make({
-      organizationId,
-      memberId: marcus.id,
-      name: marcus.name,
-      role: marcus.role,
-      agent: O.none()
-    })
     const session = Session.of((effect) =>
       effect.pipe(Effect.provideService(CurrentActor, actor), Effect.annotateLogs("session", "session given by a test"))
     )
     const over = Context.add(services, Session, session)
     const server = yield* CatalogServerApi.clientInProcess.pipe(Effect.provideContext(over))
     const member = yield* CatalogMemberApi.clientInProcess.pipe(Effect.provideContext(over))
-    const initial = review({ ...compared, itemsOf: itemsOfRow, choices: [], decisions: {} })
-    const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(initial.mapping)).pipe(Effect.orDie)
-    const staged = yield* server
-      .StageImport({
-        importId,
-        fileName: table.fileName,
-        rows: table.rows.length,
-        columns
-      })
-      .pipe(Effect.orDie)
-    yield* memory.control.drain
-    const opened = yield* member.ImportReview({ importId }, { atLeast: staged.commits }).pipe(Effect.orDie)
-    expect(opened.progress).toMatchObject({ ready: 155, needs: 45, rows: 200 })
-
-    const flags = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ accepted: ["unitCost"] })).pipe(Effect.orDie)
-    yield* member
-      .DecideRow({
-        importId,
-        row: RowId.make("row-55"),
-        step: "accept-55",
-        sawGroup: 0,
-        covered: false,
-        asItReads: false,
-        opening: 0,
-        saw: 0,
-        sawUndone: 0,
-        flags,
-        madeOn: 0,
-        label: "Accept row 55 cost"
-      })
-      .pipe(Effect.orDie)
-    const reverted = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ reverted: ["uom"] })).pipe(Effect.orDie)
-    const decided = yield* member
-      .DecideRow({
-        importId,
-        row: RowId.make("row-18"),
-        step: "revert-18",
-        sawGroup: 0,
-        covered: false,
-        asItReads: false,
-        opening: 0,
-        saw: 0,
-        sawUndone: 0,
-        flags: reverted,
-        madeOn: 0,
-        label: "Revert row 18 unit"
-      })
-      .pipe(Effect.orDie)
-    yield* memory.control.drain
-    const read = yield* member.ImportReview({ importId }, { atLeast: decided.commits }).pipe(Effect.orDie)
-    const current = review({
-      ...compared,
-      itemsOf: itemsOfRow,
-      choices: read.choices,
-      decisions: R.fromEntries(A.map(read.decisions, (row) => [row.row, row.decision] as const))
-    })
-    const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: [] })).pipe(Effect.orDie)
+    /** What the screen opens an import with: `ImportReview`'s answer. */
+    type Opened = Effect.Success<ReturnType<typeof member.ImportReview>>
     const imports = Context.get(services, Import)
-    const prepared = yield* prepareConfirm({
-      importId,
-      commandId,
-      organizationId,
-      seen: read.place.change,
-      shown,
-      readLastChange: imports
-        .get(Import.ref(importId))
-        .pipe(Effect.map((state) => (ImportState.guards.Open(state) ? state.changes : 0))),
-      readStoredItems: Effect.succeed([]),
-      readAuthor: () => Effect.succeedSome(marcus.name)
-    }).pipe(Effect.provideContext(services), Effect.orDie)
-    const confirmed = yield* server.ConfirmImport(prepared, { commandId }).pipe(Effect.orDie)
+    const itemRows = Context.get(services, ItemRowsMemory).ref
     const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
-    yield* Effect.repeat(tick, { times: 5 })
-    const status = yield* member.ImportStatus.get(importId, { atLeast: confirmed.commits }).pipe(Effect.orDie)
+    const changesOf = (importId: ImportId) =>
+      imports
+        .get(Import.ref(importId))
+        .pipe(
+          Effect.map((state) =>
+            ImportState.guards.Open(state) || ImportState.guards.Imported(state) ? state.changes : 0
+          )
+        )
+    const storedRows = Effect.map(Ref.get(itemRows), (state) => state.rows.pipe(HashMap.values, A.fromIterable))
+
+    /** Stages the file as `importId`, its review compared against `storedItems`, and opens it as the screen does. */
+    const opened = Effect.fnUntraced(function* (input: {
+      readonly importId: ImportId
+      readonly storedItems: ReadonlyArray<StoredItem>
+    }): Effect.fn.Return<Opened> {
+      const compared = { table, storedItems: A.map(input.storedItems, fieldsOf), createdIds: [], suggestions: [] }
+      yield* Ref.update(Context.get(drafts, DraftRowsMemory).ref, (state) => ({
+        ...state,
+        compared: HashMap.set(state.compared, input.importId, compared)
+      }))
+      const initial = review({ ...compared, itemsOf: itemsOfRow, choices: [], decisions: {} })
+      const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(initial.mapping)).pipe(Effect.orDie)
+      const staged = yield* server
+        .StageImport({ importId: input.importId, fileName: table.fileName, rows: table.rows.length, columns })
+        .pipe(Effect.orDie)
+      yield* memory.control.drain
+      return yield* member.ImportReview({ importId: input.importId }, { atLeast: staged.commits }).pipe(Effect.orDie)
+    })
+
+    /**
+     * Presses Confirm on what `read` shows, lets the items be written, and answers the counts `ImportConfirmed` carries
+     * and what the Result step's query reads then.
+     */
+    const confirmed = Effect.fnUntraced(function* (input: {
+      readonly importId: ImportId
+      readonly commandId: ConfirmId
+      readonly read: Opened
+      readonly storedItems: ReadonlyArray<StoredItem>
+    }): Effect.fn.Return<{ readonly said: Counts; readonly result: ResultCounts }> {
+      const current = review({
+        table,
+        storedItems: A.map(input.storedItems, fieldsOf),
+        createdIds: [],
+        suggestions: [],
+        itemsOf: itemsOfRow,
+        choices: input.read.choices,
+        decisions: R.fromEntries(A.map(input.read.decisions, (row) => [row.row, row.decision] as const))
+      })
+      const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: input.storedItems })).pipe(
+        Effect.orDie
+      )
+      const prepared = yield* prepareConfirm({
+        importId: input.importId,
+        commandId: input.commandId,
+        organizationId,
+        seen: input.read.place.change,
+        shown,
+        readLastChange: changesOf(input.importId),
+        readStoredItems: Effect.succeed(input.storedItems),
+        readAuthor: () => Effect.succeedSome(marcus.name)
+      }).pipe(Effect.provideContext(services), Effect.orDie)
+      const receipt = yield* server.ConfirmImport(prepared, { commandId: input.commandId }).pipe(Effect.orDie)
+      yield* Effect.repeat(tick, { times: 5 })
+      // The Api's receipt carries no events: the confirm sent again under its id is answered with the events it
+      // recorded, and decides nothing twice.
+      const first = yield* imports
+        .send(prepared, { commandId: input.commandId })
+        .pipe(Effect.provideService(CurrentActor, actor), Effect.orDie)
+      const said = yield* A.findFirst(first.events, S.is(ImportConfirmed.Event)).pipe(Effect.fromOption, Effect.orDie)
+      const result = yield* member
+        .ImportResultCounts({ importId: input.importId }, { atLeast: receipt.commits })
+        .pipe(Effect.orDie)
+      return { said: countsOf(said), result }
+    })
+
+    const first = yield* opened({ importId: firstImport, storedItems: [] })
+    expect(first.progress).toMatchObject({ ready: 155, needs: 45, rows: 200 })
+    const decide = (row: {
+      readonly row: string
+      readonly step: string
+      readonly flags: string
+      readonly label: string
+    }) =>
+      member
+        .DecideRow({
+          importId: firstImport,
+          row: RowId.make(row.row),
+          step: row.step,
+          sawGroup: 0,
+          covered: false,
+          asItReads: false,
+          opening: 0,
+          saw: 0,
+          sawUndone: 0,
+          flags: row.flags,
+          madeOn: 0,
+          label: row.label
+        })
+        .pipe(Effect.orDie)
+    const accepted = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ accepted: ["unitCost"] })).pipe(Effect.orDie)
+    yield* decide({ row: "row-55", step: "accept-55", flags: accepted, label: "Accept row 55 cost" })
+    const reverted = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ reverted: ["uom"] })).pipe(Effect.orDie)
+    const decided = yield* decide({ row: "row-18", step: "revert-18", flags: reverted, label: "Revert row 18 unit" })
+    yield* memory.control.drain
+    const read = yield* member.ImportReview({ importId: firstImport }, { atLeast: decided.commits }).pipe(Effect.orDie)
+    const once = yield* confirmed({ importId: firstImport, commandId: firstConfirm, read, storedItems: [] })
+    const status = yield* member.ImportStatus.get(firstImport).pipe(Effect.orDie)
     expect(status).toMatchObject({
       status: "Imported",
       writtenAt: 3,
@@ -355,5 +442,52 @@ it.effect(
       already: 0,
       notImported: 45
     })
+    // What the confirm said it would do is what was stored: the Result step's counts and the item rows.
+    expect(once.said).toEqual({ created: 155, updated: 0, already: 0, notImported: 45 })
+    expect(once.result).toMatchObject({ kind: "written", ...once.said, takenBack: 0, rows: 200 })
+    const storedFirst = yield* storedRows
+    expect(A.countBy(storedFirst, (row) => row.importId === firstImport)).toBe(155)
+
+    // The same file again: all 155 already there, row 55 (stored after its accept) among them, and row 18 is the one
+    // new item.
+    const stock = yield* storedItemsOf(storedFirst).pipe(Effect.orDie)
+    const again = yield* opened({ importId: secondImport, storedItems: stock })
+    expect(again.progress).toMatchObject({ ready: 1, needs: 44, rows: 200 })
+    const twice = yield* confirmed({
+      importId: secondImport,
+      commandId: secondConfirm,
+      read: again,
+      storedItems: stock
+    })
+    expect(twice.said).toEqual({ created: 1, updated: 0, already: 155, notImported: 44 })
+    expect(twice.result).toMatchObject({ kind: "written", ...twice.said, takenBack: 0, rows: 200 })
+    const storedBoth = yield* storedRows
+    expect([storedBoth.length, A.countBy(storedBoth, (row) => row.importId === secondImport)]).toEqual([156, 1])
+
+    // Taking the first import back removes its 155 and keeps the second's one.
+    const seen = yield* changesOf(firstImport)
+    const pressed = TakeBackImport.Command.make({ importId: firstImport, seen, kept: 0, keptReplaced: 0 })
+    const back = yield* server.TakeBackImport(pressed, { commandId: "take-back-25" }).pipe(Effect.orDie)
+    yield* Effect.repeat(tick, { times: 12 })
+    const recorded = yield* imports
+      .send(pressed, { commandId: "take-back-25" })
+      .pipe(Effect.provideService(CurrentActor, actor), Effect.orDie)
+    const taken = yield* A.findFirst(recorded.events, S.is(ImportTakenBack.Event)).pipe(Effect.fromOption, Effect.orDie)
+    expect([taken.removed, taken.kept, taken.restored, taken.keptReplaced]).toEqual([155, 0, 0, 0])
+    const walked = yield* imports.get(Import.ref(firstImport))
+    expect(walked).toMatchObject({ status: "TakenBack", removed: 155, kept: 0 })
+    const afterBack = yield* member
+      .ImportResultCounts({ importId: firstImport }, { atLeast: back.commits })
+      .pipe(Effect.orDie)
+    expect(afterBack).toMatchObject({
+      kind: "written",
+      created: 0,
+      already: 0,
+      notImported: 45,
+      takenBack: taken.removed,
+      rows: 200
+    })
+    const left = yield* storedRows
+    expect(A.map(left, (row) => row.importId)).toEqual([secondImport])
   }, Effect.scoped)
 )

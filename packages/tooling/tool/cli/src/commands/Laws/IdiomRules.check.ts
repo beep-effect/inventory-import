@@ -1,8 +1,8 @@
 /**
- * Benjamin's idiom rules of 2026-11-29 (goals/idiom-rules, I2 and I3, and ID-3 of docs/standards/idioms.md), each held
+ * The idiom rules I2 and I3 (and ID-3 of docs/standards/idioms.md), each held
  * by a law over every code file (`internal/listed.ts`), as the shape-rules laws are (`ShapeRules.check.ts`), but with
- * no ledger: each sweep left none, so every place is refused but a named exception. The one thing a reader must not break: each
- * reads syntax only, so its words name both fixes and the type-check settles which one fits.
+ * no ledger: each sweep left none, so every place is refused but a named exception. The one thing a reader must not
+ * break: each reads syntax only, so its words name both fixes and the type-check settles which one fits.
  *
  * - `empty-checks:check` (I2): every emptiness test is a predicate of `effect/Array` or `effect/String`, never a
  *   `.length` against zero or one, a `.length` as a condition, or a comparison with `""`. I1, an emptiness rule on data
@@ -11,7 +11,7 @@
  *   comment, and every source module has one; a blank line follows the header (`docs/standards/imports.md`, IM-2).
  * - `native-arrays:check` (ID-3): an array method `@effect/tsgo`'s `preferEffectArray` does not flag (`.includes`,
  *   `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`, `.concat`) and `Array.from`/`Array.of` are
- *   `effect/Array` calls (Benjamin, 2026-11-29, "native array and string methods"). It reads TypeScript only, the
+ *   `effect/Array` calls. It reads TypeScript only, the
  *   vendored ui components among it.
  *
  * What none reads is what the shapes laws leave out (`shapesLeftOut`), the kit's hashed files among it.

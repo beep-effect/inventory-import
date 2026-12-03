@@ -24,7 +24,9 @@ Benjamin's request is in [CAPTURE.md](CAPTURE.md). Decisions are one file each i
 ## Where the documents stand
 
 Counted on `main` at `918786d6` on 2026-12-03; [report 01](research/01-the-documents-as-they-are.md) has the whole
-count and how it was made.
+count and how it was made. The list is that day's snapshot: since step 3 of
+[the documents-graph goal](../../goals/documents-graph/PLAN.md), `bun run docs:check` holds all four folders,
+`decisions/` included, to OKF 0.3 with the repository's own TypeScript check, and runs no Bash validator.
 
 - 937 Markdown documents: `docs/` 64, `goals/` 279, `explorations/` 514 and the root `decisions/` 80. The first
   three are each checked as an Open Knowledge Format v0.2 bundle by `bun run docs:check`; `decisions/` is not.

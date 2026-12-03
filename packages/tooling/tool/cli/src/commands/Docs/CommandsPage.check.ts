@@ -4,8 +4,7 @@
  * (`CommandsPage.rules.ts`); every law's line must run a command of a CLI, so the laws' table names what each holds.
  *
  * No lane edits the page: a command's words change beside the command, the page's own words in
- * `CommandsPage.data.ts` (explorations/merge-conflicts/decisions/2026-12-01-commands-page-generated.md, refined by
- * explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md).
+ * `CommandsPage.data.ts`, so two lanes never meet on it.
  *
  * @packageDocumentation
  */

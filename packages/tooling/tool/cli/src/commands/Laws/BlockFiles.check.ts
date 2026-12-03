@@ -1,7 +1,7 @@
 /**
  * Every block of a model has the file its kind is kept in, so a reader finds a block by its file's name and Verify's
- * inputs can name each kind by its ending (goals/alchemy-domain-uptake/INVENTORY.md, tests-06; the library's own
- * layout, `@alchemy.run/domain/skills/alchemy-domain/references/layout.md`; Benjamin, 2026-11-26, "Hold all kinds").
+ * inputs can name each kind by its ending, as the library's own layout does (`@alchemy.run/domain`'s skill, its
+ * layout reference). Every kind is held.
  *
  * In a workspace whose `beep.layer` is `domain`, every block under `src` sits in a file whose ending keeps its kind:
  * a `Domain.View`, `Query`, `Projection`, `Stream`, `Policy`, `Saga`, `ExternalSystem`, `Api`, `Rewrite` or
@@ -20,16 +20,16 @@
  * `.rejection.ts` or beside the aggregate or decision that returns it; a `Domain.RequestContext` in `.context.ts`,
  * with the schema it carries. A relation in a `.model.ts`, and a rejection in a `.aggregate.ts` or `.decision.ts`, is
  * kept only where the file declares its model, aggregate or decision. A command or an event is never kept in an
- * aggregate's or a decision's file (explorations/module-taxonomy, decisions 1 and 20): each has a file of its own. A hand-written `Context.Service` port is free in any other file
- * (`.port.ts`, a memory twin), and refused in a file with one of those endings. (`.tsx`, `.mts` or `.cts`
+ * aggregate's or a decision's file: each has a file of its own. A hand-written `Context.Service` port is free in any
+ * other file (`.port.ts`, a memory twin), and refused in a file with one of those endings. (`.tsx`, `.mts` or `.cts`
  * the same, and each refusal keeps the file's own.)
  *
- * In a `domain` or `contract` workspace two endings are reserved (decision 32: "A `Domain.Command` takes `.command.ts`;
- * a payload left in `contract` becomes `.payload.ts`"): a file ending `.command.ts` declares a `Domain.Command`, and
+ * In a `domain` or `contract` workspace two endings are reserved (a `Domain.Command` takes `.command.ts`; a payload
+ * left in `contract` becomes `.payload.ts`): a file ending `.command.ts` declares a `Domain.Command`, and
  * one ending `.external.ts` a `Domain.ExternalSystem`. In a `contract` workspace those two endings hold their block and
  * nothing else of what this law reads, ports and `RpcMiddleware.Service`s included, but that a contract's
- * `.command.ts` holds its command's events and rejections beside it, as a model's does (the law's owner's call,
- * 2026-11-26, not a decision of Benjamin's: a contract cannot import its model, so a command left there keeps what it
+ * `.command.ts` holds its command's events and rejections beside it, as a model's does (a contract cannot import its
+ * model, so a command left there keeps what it
  * records and refuses with). Outside those two endings a contract declares no block of the library, and any other
  * moves to the domain package beside it; its ports and `RpcMiddleware.Service`s, which are not the library's, are free
  * there, so a contract keeps its ports.
@@ -42,20 +42,20 @@
  * the reserved and the eleven endings must hold their block: a `.model.ts`, `.aggregate.ts`, `.decision.ts`,
  * `.rejection.ts` or `.context.ts` that declares none of its own is not refused for that, and is left to review.
  *
- * Every ending and layer comes from the registry of kinds (`Kinds.schema.ts`; goals/module-kinds, steps 1 and 2). In a
+ * Every ending and layer comes from the registry of kinds (`Kinds.schema.ts`). In a
  * workspace whose `beep.layer` is `contract`, `domain`, `host` or `web`, each file under `src` but those under
  * `internal/` has an ending that names a kind its layer holds: a file with no ending, an ending that is no kind, one
  * that says what another kind says (`.store.ts`, a port's) and a kind of another layer are each refused. A host's and
  * a web's files are asked their ending and their imports only.
  *
- * Every other package has a layer too (`layerOf`; goals/module-kinds-everywhere, step 5): the kernel, a driver, the
+ * Every other package has a layer too (`layerOf`): the kernel, a driver, the
  * client, the review kit, the infrastructure, the ontology, a tool, an app, a library. Its files are asked their
  * ending alone. A library's file with no ending is named for its module and is held, and one vendored from
  * beep-effect is not asked. The registry names no file by its path, so every file outside `internal/` is asked.
  *
  * In a UI package (`internal/uiPackages.ts`: a slice's web package, the client, the review kit, the kit and the form
  * package, and an app's `src/web/` alone) `internal/` is no exemption, and `src/internal/` holds `identity.ts` and
- * nothing else (explorations/ideal-architecture, decisions of 2026-11-29): every other file under an `internal/`
+ * nothing else: every other file under an `internal/`
  * folder there, a nested one and a nested `identity.ts` included, is refused once and told to move to its module's
  * folder with the ending of its kind. A domain, a contract, a host, the kernel, a driver, a tool, the infrastructure,
  * the ontology and a modeling library keep the exemption, and so do an app's `src/server`, `src/api` and `src/build`.
@@ -74,9 +74,9 @@
  * picks `Event` or `Command` by name out of such a file, a type included; a domain's tests are read for that too, and
  * for `decide` and `evolve` (decision 25f). A domain's or a contract's `.event.ts` holds
  * its event alone. A module's files of a kind that takes a folder (`commands/`, `events/`) sit in that folder whatever
- * their count (decision 25a), with the union that joins them. A domain's or a contract's `.value.ts` and `.id.ts` sit in
- * `values/` by the same rule, each exports the name its file is named for, and an id's file holds one id (decisions 22
- * and 23c).
+ * their count (decision 25a), with the union that joins them. A domain's or a contract's `.value.ts` and `.id.ts` sit
+ * in `values/` by the same rule, each exports the name its file is named for, and an id's file holds one id (decisions
+ * 22 and 23c).
  *
  * The blocks are read from each file's syntax tree (`internal/blocksCode.ts`), never from its text, so a comment, a
  * string or a fixture that names one is not taken for it, and a callee is read through what only wraps it

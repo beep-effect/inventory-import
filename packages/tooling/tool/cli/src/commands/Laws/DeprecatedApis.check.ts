@@ -1,7 +1,8 @@
 /**
  * No deprecated API is used: not one of a library's, not one of this repository's own packages', not a deprecated
  * overload, property or prop. The rule is oxlint's `typescript/no-deprecated`, which reads each file's types, in the
- * profile beep-effect runs it in (`.oxlintrc.deprecated-apis.jsonc`): one rule, an error, on the same engine (`tsrs-lint`).
+ * profile beep-effect runs it in (`.oxlintrc.deprecated-apis.jsonc`): one rule, an error, on the same engine
+ * (`tsrs-lint`).
  *
  * What the law adds is that nothing is left unread and nothing is turned off. oxlint passes over a file its config
  * ignores, drops a finding a comment or an `overrides` entry turns off, and reads a file no tsconfig includes without
@@ -13,10 +14,9 @@
  * - asks `tsgolint` (the linter `tsrs-lint` is a port of, and the one that says it) which project each file has, and
  *   fails on a file that has none, JavaScript included.
  *
- * Two folders are left out, each by name and by Benjamin's decision (`leftOut`): `.agents/`, the agent skills,
- * vendored as they were published, most from other people and some from his own beep-effect; and `scratchpad/`,
- * where an idea is tried under the type-checker only and this law applies when its code graduates into a package
- * (decision "the scratchpad", 2026-11-22).
+ * Two folders are left out, each by name and each a named exception (`leftOut`): `.agents/`, the agent skills,
+ * vendored as they were published, most from other people and some from beep-effect; and `scratchpad/`,
+ * where an idea is tried under the type-checker only and this law applies when its code graduates into a package.
  *
  * "Every file git would commit" is git's answer to give, so this asks git, and fails when git does not answer.
  *

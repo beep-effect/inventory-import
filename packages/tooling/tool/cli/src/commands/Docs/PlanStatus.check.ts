@@ -4,8 +4,7 @@
  *
  * A status cell is the line of a plan two lanes most often both change. One word merges cleanly or conflicts on one
  * word; a sentence in the cell conflicts on every edit of it. What a step needs said beyond its word is a file of the
- * goal's `history/` folder, which a lane adds and no other lane edits
- * (explorations/merge-conflicts/decisions/2026-11-29-plan-status-four-words.md).
+ * goal's `history/` folder, which a lane adds and no other lane edits.
  *
  * @packageDocumentation
  */

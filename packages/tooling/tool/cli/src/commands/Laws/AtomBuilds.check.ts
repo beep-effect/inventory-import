@@ -1,28 +1,24 @@
 /**
  * An atom is built only in a `.atoms.ts` or a `.runtime.ts` file, and `Atom.family` only in the package that holds
- * `perKey` (goals/ui-grammar, step 6; explorations/module-taxonomy/decisions/2026-11-29-atoms-are-built-only-in-an-
- * atoms-file.md as refined after the dry run, 2026-11-29-perkey-is-the-one-way-to-key-an-atom.md,
- * 2026-11-30-the-atoms-law-reads-source-not-tests.md and 2026-11-30-a-modules-runtime-file-holds-free-named-registry-
- * functions.md). A screen, a component or a hook reads atoms and builds none, so state has one home; a keyed atom is
+ * `perKey`. A screen, a component or a hook reads atoms and builds none, so state has one home; a keyed atom is
  * made with `perKey`, which keeps every entry while the page is open.
  *
  * The law reads the source of every UI package (`internal/uiPackages.ts`): a package's `src/`, an app's `src/web/`.
- * Tests are not read (Benjamin, 2026-11-30: an atom a test builds is the case's input), nor the kit's vendored folders,
+ * Tests are not read (an atom a test builds is the case's input), nor the kit's vendored folders,
  * nor a declaration file. Which calls are builds, how one place is counted, and what it cannot see are in
- * `internal/atomBuildsCode.ts`; in short, it reads a file's syntax tree alone, so a builder reached through another file
- * (a re-export, a helper such as `perKey`, `ofMember` or a kit's `query` and `write`, a runtime known only by its type)
- * is not seen: that is the type-checker half, left for a follow-up.
+ * `internal/atomBuildsCode.ts`; in short, it reads a file's syntax tree alone, so a builder reached through another
+ * file (a re-export, a helper such as `perKey`, `ofMember` or a kit's `query` and `write`, a runtime known only by its
+ * type) is not seen: that is the type-checker half, left for a follow-up.
  *
  * The package that holds `perKey` is found from the code, never written here: the one workspace whose source (`src/`,
  * not a test) has a file that exports a value named `perKey`: `@beep/browser`
- * (`packages/foundation/browser/browser/src/PerKey.runtime.ts`) since step 7 of goals/ui-grammar moved it there from the
- * client, which the law followed with no edit. No such package, or more than one, refuses the run, since the law cannot
- * say where `Atom.family` may be called.
+ * (`PerKey.runtime.ts`); when it moved there from the client, the law followed with no edit. No such package, or more
+ * than one, refuses the run, since the law cannot say where `Atom.family` may be called.
  *
- * `ledgers/atom-builds.json`, in each package: the files that held places on 2026-11-30, each with how many, which only
- * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
- * its first place. The places leave in steps 7 to 13 of goals/ui-grammar, as atoms move to their module's `.atoms.ts`
- * and `Atom.family` becomes `perKey`. The law has no exception.
+ * `ledgers/atom-builds.json`, in each package: the files that held places when the law came, each with how many, which
+ * only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused
+ * for its first place. The places leave as atoms move to their module's `.atoms.ts` and `Atom.family` becomes `perKey`.
+ * The law has no exception.
  *
  * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
  *

@@ -1,17 +1,16 @@
 /**
- * A prop named `on<X>` is a function, never an atom (Benjamin, 2026-11-29, explorations/module-taxonomy "four smaller
- * conventions join the ui-grammar goal": "a prop named `on<X>` is always a function; a prop that takes an atom is
- * named for the atom"; goals/ui-grammar, step 6). A name that starts `on` tells the caller the component calls it when
- * something happens; a prop that hands the component an atom to write is a value, and is named for that value.
+ * A prop named `on<X>` is a function, never an atom; a prop that takes an atom is named for the atom. A name that
+ * starts `on` tells the caller the component calls it when something happens; a prop that hands the component an atom
+ * to write is a value, and is named for that value.
  *
  * The law reads the source of every UI package (`internal/uiPackages.ts`): a package's `src/`, an app's `src/web/`;
  * its tests and the kit's vendored folders are left out. Which props it reads, which types pass, and what it cannot
  * see are in `internal/eventPropsCode.ts`. Each refused prop is one place.
  *
- * `ledgers/event-props.json`, in each package: the files that held places on 2026-11-30, each with how many, which only
- * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
- * its first place. Step 10 of goals/ui-grammar renamed the review region's `onState` and `onAct` to `keepState` and
- * `keepAct` and took its line off: no package holds one now. The law has no exception.
+ * `ledgers/event-props.json`, in each package: the files that held places when the law came, each with how many, which
+ * only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused
+ * for its first place. No package holds one now: the review region's `onState` and `onAct` became `keepState` and
+ * `keepAct`. The law has no exception.
  *
  * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
  *

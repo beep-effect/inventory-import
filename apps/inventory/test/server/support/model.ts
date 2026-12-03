@@ -34,12 +34,14 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { Models } from "../../../src/server/Models.service.ts"
 
 /**
- * One event of an import's history: its tag, who sent it (none for an event that names nobody), its command, and the
- * items it says were removed and kept (none for an event that counts none).
+ * One event of an import's history: its tag, who sent it (none for an event that names nobody), the agent that acted
+ * for them (none for an event that names none), its command, and the items it says were removed and kept (none for an
+ * event that counts none).
  */
 export interface Recorded {
   readonly tag: string
   readonly by: O.Option<string>
+  readonly agent: O.Option<string>
   readonly commandId: string
   readonly removed: O.Option<number>
   readonly kept: O.Option<number>
@@ -58,6 +60,10 @@ export const recorded = Effect.fn("test.recorded")(function* (input: {
   return A.map(history.entries, ({ event, envelope }) => ({
     tag: event._tag,
     by: P.hasProperty(event, "by") && P.isString(event.by) ? O.some(event.by) : O.none(),
+    agent:
+      P.hasProperty(event, "agent") && O.isOption(event.agent)
+        ? O.filter(event.agent, (agent: unknown): agent is string => P.isString(agent))
+        : O.none(),
     commandId: envelope.commandId,
     removed: P.hasProperty(event, "removed") && P.isNumber(event.removed) ? O.some(event.removed) : O.none(),
     kept: P.hasProperty(event, "kept") && P.isNumber(event.kept) ? O.some(event.kept) : O.none()

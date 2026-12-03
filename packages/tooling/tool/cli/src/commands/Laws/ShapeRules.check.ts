@@ -1,15 +1,15 @@
 /**
- * Benjamin's shape rules of 2026-11-29 (goals/shape-rules, R1 to R6), each held by a law (`internal/listed.ts`). The
- * sweep emptied and deleted their ledgers (step 7), so each refuses every place outside a named exception:
+ * The shape rules R1 to R6, each held by a law (`internal/listed.ts`). Their ledgers were emptied and deleted once
+ * every place was fixed, so each refuses every place outside a named exception:
  *
  * - `service-shape:check` (R1): a service's shape is a named `XShape` interface, and its layer names each member,
  *   `const member: XShape["member"] = …`, ending `return X.of({ member, … })`.
  * - `fn-return:check` (R2): every `Effect.fn` and `Effect.fnUntraced` generator states `Effect.fn.Return<A, E, R>`.
  * - `dual:check` (R3, beside the older reader in `Shapes.check.ts`): a generator given a name, of two values or more,
- *   is `dual`, whatever its values are called. Widened the same day ("dual, widened"): a plain function given a name
- *   at module scope, of two values or more, is `dual` too, but a React hook; goals/dual-everywhere emptied and
- *   deleted that reader's ledger, so it too refuses every place. Widened again on 2026-11-30 ("dual covers class
- *   statics"): a static method, or a static field holding a function, of a class at module scope.
+ *   is `dual`, whatever its values are called. Widened: a plain function given a name at module scope, of two
+ *   values or more, is `dual` too, but a React hook; that reader's ledger was emptied and deleted too, so it refuses
+ *   every place. Widened again to class statics: a static method, or a static field holding a function, of a class at
+ *   module scope.
  * - `schema-types:check` (R4, R5): an exported schema exports its types under its own name, and no code writes
  *   `typeof X.Type` or `typeof X.Encoded` but R4's own line.
  * - `opaque-structs:check` (R6): no named struct schema; each is an `S.Opaque` class.

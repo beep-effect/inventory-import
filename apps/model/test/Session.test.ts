@@ -13,6 +13,7 @@ import { describe, expect, layer } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -24,6 +25,8 @@ import type { Expiry } from "@alchemy.run/domain/RequestContext"
 import { CurrentExpiry } from "@alchemy.run/domain/RequestContext"
 
 import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
+import { actingAgentHeader } from "@inventory/catalog-domain/Actor/values/ActingAgent.value"
+import { suggester } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -32,7 +35,7 @@ import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 
-import { asCatalogMember, asSessionMember, verdictOn } from "../src/Session.layer.ts"
+import { asCatalogMember, asCatalogServerCall, asSessionMember, verdictOn } from "../src/Session.layer.ts"
 
 const ana = Member.make({
   id: MemberId.make("mem_ana"),
@@ -141,6 +144,37 @@ layer(anaUntilAMinuteOn)("the catalog model's Session on the one session lookup"
           agent: O.none()
         })
       )
+    })
+  )
+
+  it.effect(
+    "reads no agent on the member Api's session, whatever a page's headers name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+      const named = Headers.fromInput({ [actingAgentHeader]: "Suggestions" })
+      const actor = yield* asCatalogMember(CatalogActor.CurrentActor, named)
+      expect(actor.agent).toEqual(O.none())
+    })
+  )
+
+  it.effect(
+    "on the server Api, puts the named agent's run on the member, and none when no agent is named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+      const named = Headers.fromInput({ [actingAgentHeader]: "Suggestions" })
+      const acting = yield* asCatalogServerCall(CatalogActor.CurrentActor, named)
+      expect([acting.memberId, acting.role, acting.agent]).toEqual([ana.id, ana.role, O.some(suggester)])
+      const alone = yield* asCatalogServerCall(CatalogActor.CurrentActor, Headers.empty)
+      expect(alone.agent).toEqual(O.none())
+    })
+  )
+
+  it.effect(
+    "on the server Api, dies on an agent the server does not run, and runs nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+      const ran = yield* Ref.make(false)
+      const named = Headers.fromInput({ [actingAgentHeader]: "Assistant" })
+      const exit = yield* asCatalogServerCall(Ref.set(ran, true), named).pipe(Effect.exit)
+      const didRun = yield* Ref.get(ran)
+      expect([Exit.hasDies(exit), didRun]).toEqual([true, false])
     })
   )
 })

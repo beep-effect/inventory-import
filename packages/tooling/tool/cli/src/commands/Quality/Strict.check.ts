@@ -5,12 +5,12 @@
  * 1. The package's Effect plugin options (its `tsconfig.base.json`) must equal the root's (`tsconfig.base.json`,
  *    copied from beep-effect) everywhere but `overrides`: `plugins` replaces the inherited list whole, so a drift
  *    would be silent otherwise.
- * 2. Stage C turned four style rules off for own code until 2026-11-29, when its findings were fixed and its override
- *    removed; a ceiling file still names them, at 0, so an override that comes back is counted. Findings are counted
- *    here with such an override taken out,
- *    in the files under the ceiling file's `own` folders and outside its `vendored` ones (stage D), and the count
- *    must equal its `ceiling`: above it fails (new findings), below it fails too until the ceiling is lowered to the
- *    new count, so the recorded number only ever falls and stays true. `quality ceilings` keeps the packages' sum.
+ * 2. Stage C once turned four style rules off for own code, until its findings were fixed and its override removed; a
+ *    ceiling file still names them, at 0, so an override that comes back is counted. Findings are counted here with
+ *    such an override taken out, in the files under the ceiling file's `own` folders and outside its `vendored` ones
+ *    (stage D), and the count must equal its `ceiling`: above it fails (new findings), below it fails too until the
+ *    ceiling is lowered to the new count, so the recorded number only ever falls and stays true. `quality ceilings`
+ *    keeps the packages' sum.
  *
  * @packageDocumentation
  */

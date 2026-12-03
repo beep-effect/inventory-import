@@ -1,10 +1,10 @@
 /**
  * No `try` statement is written: code that can fail is an Effect, or a `Result` or an `Option` outside one
- * (Benjamin's rule, 2026-11-22: "In beep-effect I've banned try/catch blocks as my preference is either using
- * Effect(s) or effect/Result for code which can fail with errors. I want this enforced repo wide."). A `try` hides
+ * (code that can fail with errors is written with Effect or `effect/Result`, repository wide). A `try` hides
  * what can fail from the type: its `catch` is handed `unknown`, and what it answers is a value no caller can tell
  * from a success. Inside an Effect, `Effect.try` or `Effect.tryPromise` with a `catch` that returns a typed error;
- * outside one, `Result.try` or `Option.liftThrowable`; for a `finally`, `Effect.ensuring` or `Effect.acquireUseRelease`.
+ * outside one, `Result.try` or `Option.liftThrowable`; for a `finally`, `Effect.ensuring` or
+ * `Effect.acquireUseRelease`.
  *
  * What is refused: every `try` statement, with a `catch`, a `finally` or both, nested or not, in a function, a method
  * or an arrow, in every code file git would commit (TypeScript and JavaScript, sources, tests, scripts and the
@@ -17,16 +17,15 @@
  * `no-restricted-syntax`, a rule named `no-try…`, or no rule at all), as the deprecated-API law refuses one for its
  * rule.
  *
- * Three paths are not read, each by name and by Benjamin's decision (`tryLeftOut`): `.agents/`, the agent skills, as for
- * the deprecated-API law; `scratchpad/`, where an idea is tried under the type-checker only and this law applies when
- * its code graduates into a package (decision "the scratchpad", 2026-11-22); and `apps/inventory/public/theme-init.js`,
- * which "runs before the app loads and cannot import Effect without loading the library before first paint"
- * (explorations/ideal-architecture/DECISIONS.md, "2026-11-22 — no `try` statement, repository wide").
+ * Three paths are not read, each by name and each a named exception (`tryLeftOut`): `.agents/`, the agent skills, as
+ * for the deprecated-API law; `scratchpad/`, where an idea is tried under the type-checker only and this law applies
+ * when its code graduates into a package; and `apps/inventory/public/theme-init.js`,
+ * which "runs before the app loads and cannot import Effect without loading the library before first paint".
  *
  * A file nested too deep (brackets, chained operators, or statements nested without braces), one too large, or one
  * the parser reads with errors (`internal/budget.ts`) is refused as a whole, once, at the line being read, in words
- * that say which: never handed to a parser that would die on it, never passed in silence. "Every file git would commit" is git's answer to give, so this
- * asks git, and fails when git does not answer.
+ * that say which: never handed to a parser that would die on it, never passed in silence. "Every file git would commit"
+ * is git's answer to give, so this asks git, and fails when git does not answer.
  *
  * @packageDocumentation
  */

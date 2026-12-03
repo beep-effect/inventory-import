@@ -6,7 +6,7 @@ description: "Generated from the structure: every module kind with what it holds
 
 # The map
 
-Written by `bun run beep docs map --write` from the module kinds' registry (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`), each kind's guide beside it (`KindGuides.data.ts`), the laws of `bun run beep laws` with the reach each carries, the standards' frontmatter and numbered rules (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit this page by hand: change the registry, a guide or a document, then run the command. `bun run docs:check` refuses a page that is behind them, a file to copy that is not there or is of another kind, a law that `bun run beep laws` does not have, and a law or a standard that names no reach. [The reference point](reference.md) says which commit to read it at.
+Written by `bun run beep docs map --write` from the module kinds' registry (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`), each kind's guide beside it (`KindGuides.data.ts`), the laws of `bun run beep laws` with the reach each carries, the standards' frontmatter and numbered rules (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit this page by hand: change the registry, a guide or a document, then run the command. `bun run beep docs check` refuses a page that is behind them, a file to copy that is not there or is of another kind, a law that `bun run beep laws` does not have, and a law or a standard that names no reach. [The reference point](reference.md) says which commit to read it at.
 
 ## Module kinds
 
@@ -166,7 +166,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 
 ## Standards
 
-The rules in `docs/standards/`, one file a subject, each with what it covers. A numbered rule (`## XX-N.`) ends with one line: `Check:` and the command that holds it, or `Judged:` and who judges it; `bun run docs:check` refuses a rule with neither (explorations/ideal-architecture/decisions/2026-12-03-every-numbered-rule-ends-with-its-check-or-who-judges-it.md). A standard with none numbered yet waits for its ids. Its reach is the `reach:` of its frontmatter, in the words of the laws above.
+The rules in `docs/standards/`, one file a subject, each with what it covers. A numbered rule (`## XX-N.`) ends with one line: `Check:` and the command that holds it, or `Judged:` and who judges it; `bun run beep docs check` refuses a rule with neither (explorations/ideal-architecture/decisions/2026-12-03-every-numbered-rule-ends-with-its-check-or-who-judges-it.md). A standard with none numbered yet waits for its ids. Its reach is the `reach:` of its frontmatter, in the words of the laws above.
 
 | Standard | What it covers | Numbered rules | Reach |
 | --- | --- | --- | --- |
@@ -176,6 +176,7 @@ The rules in `docs/standards/`, one file a subject, each with what it covers. A 
 | [Commands only](standards/commands-only.md) | Every runnable thing is a command on a CLI's one bin.main.ts, never a .mjs, .sh or .py script, a scripts folder, a .ts file run directly or inline code in a package.json or a workflow; a check refuses every one outside two named exceptions, and an edit hook refuses a new script as it is written. | none numbered yet | offered to beep-effect |
 | [Settings, logs and traces](standards/config-and-logs.md) | Settings and secrets come through Effect Config on the server, a missing setting turns its feature off, and logs, failures and spans are useful without leaking anything. | none numbered yet | kit |
 | [Deprecated APIs](standards/deprecated-apis.md) | No API marked deprecated is used, whether a library's or one of our own packages', and a check that reads every file's types holds it; with what that check cannot see. | none numbered yet | offered to beep-effect |
+| [Documentation](standards/documentation.md) | How a doc block, an example, a link, a dual's overloads, a schema's lead, a category and a comment are written (DOC-1 to DOC-20), each rule ending with the law that holds it or who judges it until its law is built. | 20: 5 checked by a command, 15 judged | offered to beep-effect |
 | [Effect imports](standards/effect-imports.md) | Every Effect module is imported whole from its own path under one fixed name, never through the "effect" barrel or a folder of modules, and a check holds it. | 5: 3 checked by a command, 2 judged | offered to beep-effect |
 | [Engineering targets](standards/engineering.md) | How the code is designed, tested, documented and measured, the server's rules for data, and how close development stays to production. | none numbered yet | kit |
 | [An error says what to do next](standards/errors.md) | An error says what went wrong and what to do instead, in the person's words, every problem at once, and never shows technical detail. | none numbered yet | kit |

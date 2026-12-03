@@ -1,6 +1,6 @@
 /**
- * No test waits in real time, and no source reads the wall clock where `TestClock` cannot reach it (Benjamin,
- * 2026-11-29, "a law for real waits, with a ledger"; `docs/standards/engineering.md`, "Tests"). A real wait makes a
+ * No test waits in real time, and no source reads the wall clock where `TestClock` cannot reach it
+ * (`docs/standards/engineering.md`, "Tests"). A real wait makes a
  * test slow, and on a busy machine lets the code's next timer fire first, so a right test fails now and then; a read
  * of the wall clock in source is one no test can set. The law refuses, in every code file git would commit under
  * `apps/` and `packages/`:
@@ -13,10 +13,11 @@
  * How a file is read, and what that reading cannot see, is in `internal/waitsCode.ts`. Not read: the files of
  * beep-effect's kit that `vendor:check` holds by their hashes (`kit.ts`), its copied tests among them.
  *
- * Two lists. `waitsExceptions`: each path that keeps its waits on purpose, with why; each is Benjamin's to give, and an
- * exception that names no file fails the run. It holds none yet. `ledgers/waits.json`: the files that held places on
- * 2026-11-29, each with how many, which only falls (`internal/ledger.ts`, compared with the ledger where the branch
- * left main); a file not listed is refused for its first place. A file's line comes off in the commit that fixes it.
+ * Two lists. `waitsExceptions`: each path that keeps its waits on purpose, with why; each is given by the repository's
+ * owner, and an exception that names no file fails the run. It holds none yet. `ledgers/waits.json`: the files that
+ * held places when the law came, each with how many, which only falls (`internal/ledger.ts`, compared with the ledger
+ * where the branch left main); a file not listed is refused for its first place. A file's line comes off in the commit
+ * that fixes it.
  *
  * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
  *

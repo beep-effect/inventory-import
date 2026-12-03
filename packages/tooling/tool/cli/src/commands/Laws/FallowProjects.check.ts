@@ -1,6 +1,6 @@
 /**
  * Every TypeScript project that compiles files is named in `typeAware.projects` of `.fallowrc.jsonc`, and the list
- * names nothing else (goals/fallow, decision 9). fallow takes the list as plain paths, not globs, and it counts a
+ * names nothing else. fallow takes the list as plain paths, not globs, and it counts a
  * candidate in a file no listed project holds as `no-project`, which fails nothing: without this law a new package's
  * tsconfig would take its files out of the type-aware pass in silence.
  *

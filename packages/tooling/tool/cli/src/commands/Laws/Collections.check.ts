@@ -1,9 +1,9 @@
 /**
- * `collections:check`: Effect's collections, never the native `Map` or `Set` (Benjamin, 2026-11-29, "Effect's
- * collections, round one"), held over every code file git would commit (`internal/listed.ts`), scripts, `.mjs` and the
- * vendored ui kit included. It replaced five nested oxlint `no-restricted-globals` blocks that left most packages
- * unread and could not see a type. The one thing a reader must not break: it has no ledger, so every place is refused
- * but a named exception, and adding one is Benjamin's decision.
+ * `collections:check`: Effect's collections, never the native `Map` or `Set`, held over every code file git would
+ * commit (`internal/listed.ts`), scripts, `.mjs` and the vendored ui kit included. It replaced five nested oxlint
+ * `no-restricted-globals` blocks that left most packages unread and could not see a type. The one thing a reader must
+ * not break: it has no ledger, so every place is refused but a named exception, and adding one is the repository
+ * owner's decision.
  *
  * @packageDocumentation
  */

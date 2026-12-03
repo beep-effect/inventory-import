@@ -18,6 +18,7 @@ import type { Line } from "../../Report.schema.ts"
 import { readLine } from "../../Text.schema.ts"
 import { censusLines, targetLines } from "./Conflicts.rules.ts"
 import { ReplayedMerge } from "./Conflicts.schema.ts"
+import { driverCommand, driverName } from "./Driver.data.ts"
 
 /** The commit a revision names, or a failure that says it names none. */
 const commitOf = Effect.fn("Conflicts.commitOf")(function* (
@@ -29,7 +30,10 @@ const commitOf = Effect.fn("Conflicts.commitOf")(function* (
   return yield* readLine(answer.stdout)
 })
 
-/** One merge of the range, replayed: its two parents merged again in memory, and the files that conflicted. */
+/**
+ * One merge of the range, replayed: its two parents merged again in memory, and the files that conflicted. The merge
+ * driver is named for the replay, so a file the attributes file gives it is merged as a registered clone merges it.
+ */
 const replay = Effect.fn("Conflicts.replay")(function* ({
   commit,
   day,
@@ -37,7 +41,15 @@ const replay = Effect.fn("Conflicts.replay")(function* ({
   second
 }: MergeOfTwo): Effect.fn.Return<O.Option<ReplayedMerge>, RepoError, Repo> {
   const repo = yield* Repo
-  const merged = yield* repo.run("git", ["merge-tree", "--write-tree", "--name-only", first, second])
+  const merged = yield* repo.run("git", [
+    "-c",
+    `merge.${driverName}.driver=${driverCommand}`,
+    "merge-tree",
+    "--write-tree",
+    "--name-only",
+    first,
+    second
+  ])
   if (merged.code > 1) {
     const said = yield* readLine(merged.stderr)
     return yield* RepoError.make({

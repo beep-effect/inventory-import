@@ -84,6 +84,9 @@ something is already `NonEmptyReadonlyArray` and is tested for nothing. Every mo
 a lead on what it is for and the one thing a reader must not break, then `@packageDocumentation`; a vendored component
 may go without one, but a header it has is JSDoc, and its `"use client"` comes after it. `empty-checks:check`,
 `module-headers:check` and `native-arrays:check` refuse a new break, and the edit hook says so at once with the line.
+Every doc block and comment you write follows `docs/standards/documentation.md`, which the `documentation` skill
+teaches: a component's lead is one line on what the person does with it, and no comment carries a date, name, path or
+step.
 
 ## Cases, unions and words a screen branches on
 

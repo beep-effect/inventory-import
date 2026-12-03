@@ -1363,6 +1363,11 @@ export const importsEndpoints = Effect.gen(function* () {
       fileName: draft.fileName,
       source: { table, review: current, suggestions }
     }).pipe(Effect.provideContext(asking))
+    // Recorded in the catalog's model where the server runs one, once the suggestions and their line are stored, under
+    // the line's id; without a model, or with nothing proposed, the request writes only what it writes today.
+    if (O.isSome(commands) && O.isSome(done.audited)) {
+      yield* commands.value.recordSuggestion({ importId: draft.id, commandId: done.audited.value })
+    }
     return SuggestOutcome.make({
       made: done.made,
       suggestions: yield* suggestionStore.list(draft.id, actor.organizationId),

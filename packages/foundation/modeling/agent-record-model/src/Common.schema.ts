@@ -1,0 +1,204 @@
+/**
+ * What every layer of the record names: a content hash, a harness, a repository, the person, machine and account
+ * behind a record, and a setting a harness may not have recorded. Nothing here names one repository's own things: a
+ * repository is a field, never a constant.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $AgentRecordModelId } from "./internal/identity.ts"
+
+const $I = $AgentRecordModelId.create("Common")
+
+/**
+ * A SHA-256 digest as 64 lower-case hex digits: the name of a segment's bytes, and the fingerprint of an erased
+ * secret.
+ *
+ * @category models
+ */
+export const Sha256 = S.String.check(
+  S.isPattern(/^[0-9a-f]{64}$/, { expected: "a SHA-256 digest as 64 lower-case hex digits" })
+).pipe(S.brand("Sha256"), $I.annoteSchema("Sha256", { description: "A SHA-256 digest as 64 lower-case hex digits" }))
+export type Sha256 = typeof Sha256.Type
+export declare namespace Sha256 {
+  export type Encoded = string
+}
+
+/**
+ * The coding-agent harnesses whose own files the record can hold. Only Claude Code is read at first; the others are
+ * named so a source of theirs can be declared before its reader exists.
+ *
+ * @category models
+ */
+export const Harness = LiteralKit([
+  "claude-code",
+  "codex",
+  "grok",
+  "t3-code",
+  "junie",
+  "cursor",
+  "antigravity",
+  "opencode"
+]).pipe($I.annoteSchema("Harness", { description: "A coding-agent harness whose own files the record holds" }))
+export type Harness = typeof Harness.Type
+export declare namespace Harness {
+  export type Encoded = Harness
+}
+
+/**
+ * A repository as `owner/name` on its forge, the field that scopes every record: a machine sends only the sessions
+ * of the repositories it enrolled.
+ *
+ * @category models
+ */
+export const RepositoryName = S.String.check(
+  S.isPattern(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, { expected: "a repository as owner/name" })
+).pipe(S.brand("RepositoryName"), $I.annoteSchema("RepositoryName", { description: "A repository as owner/name" }))
+export type RepositoryName = typeof RepositoryName.Type
+export declare namespace RepositoryName {
+  export type Encoded = string
+}
+
+/**
+ * A person, as their GitHub login: bound to the ingest token the Worker issued, and stamped by the Worker.
+ *
+ * @category models
+ */
+export const GitHubLogin = S.String.check(
+  S.isPattern(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/, { expected: "a GitHub login" })
+).pipe(S.brand("GitHubLogin"), $I.annoteSchema("GitHubLogin", { description: "A person, as their GitHub login" }))
+export type GitHubLogin = typeof GitHubLogin.Type
+export declare namespace GitHubLogin {
+  export type Encoded = string
+}
+
+/**
+ * A machine, as the name it enrolled under.
+ *
+ * @category models
+ */
+export const MachineName = S.String.check(
+  S.isPattern(/^[a-z0-9][a-z0-9-]{0,62}$/, { expected: "a machine name of small letters, digits and hyphens" })
+).pipe(S.brand("MachineName"), $I.annoteSchema("MachineName", { description: "A machine, as it enrolled" }))
+export type MachineName = typeof MachineName.Type
+export declare namespace MachineName {
+  export type Encoded = string
+}
+
+const SettingKind = LiteralKit(["known", "unknown"]).pipe(
+  $I.annoteSchema("SettingKind", { description: "Whether the harness recorded the setting" })
+)
+
+/**
+ * A setting the harness did not record. It is never filled with a default.
+ *
+ * @category models
+ */
+export class UnknownSetting extends S.Opaque<UnknownSetting, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag(SettingKind.Enum.unknown) }).pipe(
+    $I.annoteSchema("UnknownSetting", { description: "A setting the harness did not record" })
+  )
+) {}
+
+/** `UnknownSetting` on the wire. */
+export declare namespace UnknownSetting {
+  export interface Encoded {
+    readonly kind: "unknown"
+  }
+}
+
+/**
+ * A text setting the harness recorded, as it recorded it: a model name, an effort, a version, a route.
+ *
+ * @category models
+ */
+export class KnownText extends S.Opaque<KnownText, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(SettingKind.Enum.known),
+    value: S.NonEmptyString.pipe(S.annotateKey({ description: "The value, as the harness wrote it" }))
+  }).pipe($I.annoteSchema("KnownText", { description: "A text setting the harness recorded" }))
+) {}
+
+/** `KnownText` on the wire. */
+export declare namespace KnownText {
+  export interface Encoded {
+    readonly kind: "known"
+    readonly value: string
+  }
+}
+
+/**
+ * A text setting, recorded or unknown. Decoding refuses a missing one: "unknown" is written, never assumed.
+ *
+ * @category models
+ */
+export const TextSetting = SettingKind.mapMembers(() => Tuple.make(KnownText, UnknownSetting)).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annoteSchema("TextSetting", { description: "A text setting, recorded or unknown" })
+)
+export type TextSetting = typeof TextSetting.Type
+export declare namespace TextSetting {
+  export type Encoded = KnownText.Encoded | UnknownSetting.Encoded
+}
+
+/**
+ * An on-or-off setting the harness recorded: ultracode, fast mode.
+ *
+ * @category models
+ */
+export class KnownFlag extends S.Opaque<KnownFlag, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(SettingKind.Enum.known),
+    value: S.Boolean.pipe(S.annotateKey({ description: "Whether it was on" }))
+  }).pipe($I.annoteSchema("KnownFlag", { description: "An on-or-off setting the harness recorded" }))
+) {}
+
+/** `KnownFlag` on the wire. */
+export declare namespace KnownFlag {
+  export interface Encoded {
+    readonly kind: "known"
+    readonly value: boolean
+  }
+}
+
+/**
+ * An on-or-off setting, recorded or unknown. An unrecorded flag is unknown, never off.
+ *
+ * @category models
+ */
+export const FlagSetting = SettingKind.mapMembers(() => Tuple.make(KnownFlag, UnknownSetting)).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annoteSchema("FlagSetting", { description: "An on-or-off setting, recorded or unknown" })
+)
+export type FlagSetting = typeof FlagSetting.Type
+export declare namespace FlagSetting {
+  export type Encoded = KnownFlag.Encoded | UnknownSetting.Encoded
+}
+
+/**
+ * Who wrote a record: the person (stamped by the Worker from the token), the machine and the harness account. An
+ * account the harness did not record is unknown.
+ *
+ * @category models
+ */
+export class Writer extends S.Opaque<Writer, { readonly brand: unique symbol }>()(
+  S.Struct({
+    person: GitHubLogin.pipe(S.annotateKey({ description: "The person, as the ingest token names them" })),
+    machine: MachineName.pipe(S.annotateKey({ description: "The machine the record came from" })),
+    account: TextSetting.pipe(S.annotateKey({ description: "The harness account, when the harness records it" }))
+  }).pipe($I.annoteSchema("Writer", { description: "The person, machine and account behind a record" }))
+) {}
+
+/** `Writer` on the wire. */
+export declare namespace Writer {
+  export interface Encoded {
+    readonly person: string
+    readonly machine: string
+    readonly account: TextSetting.Encoded
+  }
+}

@@ -1,6 +1,6 @@
 # Inventory import
 
-[![fallow health](https://raw.githubusercontent.com/kriegcloud/inventory-import/badges/health.svg)](https://fallow.tools/docs/analysis/health/)
+[![fallow health](https://raw.githubusercontent.com/beep-effect/inventory-import/badges/health.svg)](https://fallow.tools/docs/analysis/health/)
 
 For an operations admin at a warehouse who is moving off spreadsheets: load inventory items in bulk from a messy
 .csv or .xlsx, see what was fixed for you, settle what is wrong in the app, and know exactly what got in.
@@ -44,6 +44,12 @@ exactly what `bun.lock` says and starts it:
 bun install --frozen-lockfile && bun run dev
 ```
 
+The install also registers this clone's merge driver (`bun run beep conflicts install`, run by the root's `prepare`
+line): `.gitattributes` gives it the goals' plans, whose tables it merges row by row, and the generated pages
+`docs/commands.md` and `docs/map.md`, which it keeps as this side wrote them for their own command to write again
+(`bun run beep docs commands --write`, `bun run beep docs map --write`). A clone installed before the driver existed
+runs `bun run beep conflicts install` once.
+
 Open http://localhost:1337 once the log says `[Website] ready at` (about 16 seconds; the next free port when 1337 is
 taken). In development the app opens already signed in, as the first test account, Dana Whitfield, admin of Example
 Works (test); the others are one click away in the menu under her name. `bun run dev` starts the app's own stack on
@@ -85,7 +91,7 @@ delete `.alchemy/state` and `.alchemy/local` at the root, and start it again.
 | `bun run preview` | The production build on http://localhost:4173, with every security header, compressed as Cloudflare compresses it (`PREVIEW_COMPRESSION=off` sends it as it is) |
 | `bun run --cwd apps/inventory build:report` | The production build, and what each of its chunks is made of (`.scratch/bundle/client.html`, a treemap) |
 | `bun run beep app auth schema` | After a change to Better Auth's options, prints the migration it still needs (Node 22.18 or newer) |
-| `bun run beep deps update` | Moves every dependency of every package to its newest version, except the ones held back with a reason in `.syncpackrc.json`, then installs. `-- --dry-run` only says what would move |
+| `bun run beep deps update` | Moves every dependency of every package to its newest version, except the ones held back with a reason in `.syncpackrc.json`, then installs. `--dry-run` only says what would move |
 | `bun run version-sync` | Checks that every version written in more than one place equals its one source; `-- --write` rewrites the places that differ |
 | `bun run config-sync` | Writes the configuration that follows from the workspaces (syncpack's sources, tsconfig references, each package's scripts); `config-sync:check` only compares ([docs/sync-commands.md](docs/sync-commands.md)) |
 | `bun run beep scratch new <name> --template probe` | Starts an experiment in `scratchpad/experiments/<name>`, from a template whose test already passes (`probe`, `service`, `screen`, `verify`, `served`). `scratch:test`, `scratch:check` and `scratch:list` run, type-check and list the experiments; `scratch:graduate` and `scratch:drop` end one ([docs/scratchpad.md](docs/scratchpad.md)). No check, build or deploy reads the scratchpad |

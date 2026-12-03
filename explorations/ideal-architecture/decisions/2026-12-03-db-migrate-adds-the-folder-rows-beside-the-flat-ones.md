@@ -3,6 +3,10 @@ type: Decision
 title: "db migrate adds the folder rows beside the flat ones"
 date: 2026-12-03
 state: superseded
+supersedes:
+  - "explorations/ideal-architecture/decisions/2026-12-03-db-migrate-renames-the-local-ledgers-rows"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row"
 ---
 
 Superseded the same day by

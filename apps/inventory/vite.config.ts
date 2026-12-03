@@ -48,7 +48,7 @@ const buildSettings = (mode: string): BuildSettings => {
     httpsKey: env["INVENTORY_HTTPS_KEY_PEM"],
     previewCompression: env["PREVIEW_COMPRESSION"] !== "off",
     bundleReport: env["BUNDLE_REPORT"] === "1",
-    // `bun run dev:alchemy` (the trial of `alchemy dev`, goals/alchemy-uptake) starts Vite itself and adds its own
+    // `bun run beep infra dev` (the trial of `alchemy dev`, goals/alchemy-uptake) starts Vite itself and adds its own
     // Cloudflare plugin, with the stack's bindings; it sets this before the file is read. Two Cloudflare plugins in
     // one server each start the Worker, so ours stands down. Unset everywhere else.
     servedByAlchemy: env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"] === "1",

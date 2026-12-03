@@ -2,9 +2,8 @@
  * A `ref` on an element is a DOM ref or a callback that stays the same across draws: never a function written in
  * the element, a call, or a function made inside the component. React calls a ref callback again whenever it is
  * given a new function, so one made on each draw runs after every draw: an effect with no dependency list under
- * another name, which the atoms lint cannot see because no import gives it away (goals/atoms, Benjamin's answer
- * "No, follow the brief"). The function handed to `useAtomSubscribe` is held to the same: a new one on each draw
- * unsubscribes and subscribes after every draw.
+ * another name, which the atoms lint cannot see because no import gives it away. The function handed to
+ * `useAtomSubscribe` is held to the same: a new one on each draw unsubscribes and subscribes after every draw.
  *
  * Each screen is read from its syntax tree, and a name is judged by where the file binds it. What passes: a name the
  * file binds at its top level or imports and no function sets again or writes into; what a hook holds (`useRef(null)`,
@@ -35,10 +34,9 @@
  * What it does not see: a ref among spread props (`{...first}`); a steady callback on an element whose `key` changes
  * (React makes the element anew, and calls the callback, whenever the key does: an effect on the key); a hook that
  * hands back a new function on each draw; and a prop's name shared by two unrelated components, which is judged as
- * one. The vendored kit is read like our own screens since its batch 4 (goals/atoms, 2026-11-29); the scratchpad
+ * one. The vendored kit is read like our own screens; the scratchpad
  * (`scratchpad/`) is left out by name: an experiment's
- * screen is tried there under the type-checker only, and this law applies to it when it graduates into a package
- * (decision "the scratchpad", 2026-11-22).
+ * screen is tried there under the type-checker only, and this law applies to it when it graduates into a package.
  *
  * "Every file git would commit" is git's answer to give, so this asks git, and fails when git does not answer.
  *

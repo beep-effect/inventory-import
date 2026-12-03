@@ -2,7 +2,7 @@
  * THE MODELS, FROM THE SITE'S WORKER. The site reaches the app's models two ways, and only these: a member's page
  * through the forwarding route (`Model.route.ts`), to the member Api alone, and the site's own code (the allowance's
  * gateway below) to the server Api. Where they run is chosen once, in worker.main.ts: under `bun run dev`,
- * `bun run dev:alchemy` and deployed, in the model's Worker over the service binding the stack declares (`MODEL`);
+ * `bun run beep infra dev` and deployed, in the model's Worker over the service binding the stack declares (`MODEL`);
  * under plain Vite (`bun run --cwd apps/inventory dev`, one Worker), in memory inside this Worker, on the model Worker's
  * own composition (`modelsOn`) with `Domain.InMemory` in place of Durable Objects, and nothing pushed live to another
  * request (Benjamin, 2026-11-30: "dev starts Alchemy's stack"). Both answer the same calls the same way: the harness
@@ -45,6 +45,7 @@ import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ActingAgent, actingAgentHeader } from "@inventory/catalog-domain/Actor/values/ActingAgent.value"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -314,8 +315,9 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
           Effect.provideContext(hosted.usage),
           Effect.provideContext(perCall)
         )
+        // Behind the server Api's session, as the model's Worker serves it: the agent a send names is read there.
         const catalogServer: ModelsShape["catalogServer"] = CatalogServerApi.clientInProcess.pipe(
-          Effect.provideContext(hosted.catalog)
+          Effect.provideContext(hosted.catalogServer)
         )
         const catalogMember: ModelsShape["catalogMember"] = CatalogMemberApi.clientInProcess.pipe(
           Effect.provideContext(hosted.catalog)
@@ -599,6 +601,8 @@ const ReopenRefusal = S.Union([
 const RemoveRefusal = S.Union([HasItemsInForce, ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn]).pipe(
   S.toTaggedUnion("_tag")
 )
+/** The refusals a suggestion's record is answered with. */
+const RecordSuggestionRefusal = S.Union([ImportNotFound, NotOpen, NotPermitted]).pipe(S.toTaggedUnion("_tag"))
 
 /**
  * The import's commands sent to the catalog's model as the person whose request this is (host-18, Benjamin's "Three
@@ -606,8 +610,10 @@ const RemoveRefusal = S.Union([HasItemsInForce, ImportNotFound, NotOpen, NotPerm
  * Each send is answered only once `DraftRows` has handled what it recorded (`ImportReview` with the receipt), so the
  * view the endpoint then answers names the import's new last change. A refusal the endpoint says in words comes back
  * typed; anything else (a model that cannot be reached, a count the model finds not adding up) is a defect, said as a
- * 500 with nothing written in D1. The one thing not to break: every send carries the press's own command id, so a
- * press sent again is answered with the first receipt.
+ * 500 with nothing written in D1. A request for suggestions is recorded after its D1 write, as the person with the
+ * `Suggestions` agent acting for them (the server Api's session puts the agent's run on them, `ActingAgent`), and its
+ * refusals and faults are logged, never said: the suggestions are already stored. The one thing not to break: every
+ * send carries the press's own command id, so a press sent again is answered with the first receipt.
  */
 export const ImportCommandsOverCatalog = Layer.effect(
   ImportCommands,
@@ -705,7 +711,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       readonly press: string
       readonly headers: Headers.Headers
       /** The model's refusal, logged as it came. */
-      readonly refused: HasItemsInForce | MoreKeptThanInForce | NotImported | NotOpen
+      readonly refused: HasItemsInForce | ImportNotFound | MoreKeptThanInForce | NotImported | NotOpen | NotPermitted
       readonly d1: Readonly<Record<string, number | string>>
     }): Effect.fn.Return<void, never, Scope.Scope> {
       const held = yield* heldNow({ importId, headers })
@@ -875,6 +881,30 @@ export const ImportCommandsOverCatalog = Layer.effect(
       yield* settled({ importId, commits: receipt.commits, headers })
     }, Effect.scoped)
 
-    return ImportCommands.of({ press, confirm, takeBack, reopen, remove })
+    const recordSuggestion: ImportCommandsShape["recordSuggestion"] = Effect.fn("ImportCommands.recordSuggestion")(
+      function* ({ importId, commandId }): Effect.fn.Return<void, never, Scope.Scope> {
+        // The person's own session, with the agent named: the server Api's session acts for them as `Suggestions`.
+        const person = yield* carriedNow
+        const headers = Headers.set(person, actingAgentHeader, ActingAgent.Enum.Suggestions)
+        const server = yield* models.catalogServer
+        yield* namesFlow(commandId)
+        yield* server.RecordSuggestion({ importId }, { commandId, headers }).pipe(
+          Effect.asVoid,
+          // The suggestions and their line are stored: D1's write went ahead, and the log says what each holds.
+          Effect.catchIf(
+            S.is(RecordSuggestionRefusal),
+            (refused) => disagreed({ importId, press: commandId, headers, refused, d1: { status: "open" } }),
+            (failure) =>
+              Effect.logWarning("The catalog model's Worker failed", {
+                step: "ImportCommands.recordSuggestion",
+                failure
+              })
+          )
+        )
+      },
+      Effect.scoped
+    )
+
+    return ImportCommands.of({ press, confirm, takeBack, reopen, remove, recordSuggestion })
   })
 )

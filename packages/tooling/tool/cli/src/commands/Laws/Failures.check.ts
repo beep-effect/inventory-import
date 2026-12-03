@@ -1,19 +1,20 @@
 /**
- * The failure laws of goals/failures-said (Benjamin, 2026-11-29, "laws for the mechanical shapes"), each held over
+ * The failure laws, one for each mechanical shape of a failure, each held over
  * every code file (`internal/listed.ts`), as the idiom-rules laws are, with no ledger: the sweep that brought each in
  * left no place, so every place is refused. The one thing a reader must not break: each reads syntax only, and a test
  * is not read, since an assertion may squash a cause to compare it.
  *
  * - `squash:check`: a cause reaches words whole, through `failureOf` or `sayCause` of
- *   `@inventory/client/SayError.rules` or `toastCause` of `@inventory/client/Toast.browser`, never through `Cause.squash`, which turns an interrupt into an error the person then
- *   reads as "Something went wrong" and drops a defect that stands beside a failure.
+ *   `@inventory/client/SayError.rules` or `toastCause` of `@inventory/client/Toast.browser`, never through
+ *   `Cause.squash`, which turns an interrupt into an error the person then reads as "Something went wrong" and drops a
+ *   defect that stands beside a failure.
  * - `cause-string:check`: a cause is made text by `Formatter.format` (`effect/Formatter`), never by `String(cause)` or
  *   `${cause}`, which read "[object Object]" for an object and lose a nested cause.
  * - `swallow:check`: a failure dropped on purpose names its log level: `Effect.ignore({ log: "Warn" })`, never a bare
  *   `Effect.ignore`, `Effect.ignoreCause` or a promise's `.catch(() => {})`, where nothing is ever known of it.
  * - `reporting:check`: every error class with a 4xx `httpApiStatus` declares how it is reported,
  *   `[ErrorReporter.severity]` at Warn for a 409 and a 429 and Info for the rest, so a refusal is one line with no
- *   stack at its level (Benjamin, 2026-11-29, "a routine refusal is one log line with no stack").
+ *   stack at its level.
  * - `die:check`: a defect is a tagged error, `Invariant` of `@inventory/kernel/Invariant` or one named for what
  *   broke, never a text given to `Effect.die`. Unlike the others it reads tests too: a test's defect is searched for
  *   by its tag as well.

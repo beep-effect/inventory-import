@@ -1,0 +1,887 @@
+/**
+ * One source file read from its syntax tree and the type-checker into the records of the documentation model: a
+ * record for each export (a declaration, a name re-exported, a namespace), for each type declared in an exported
+ * namespace and for each member of theirs that carries a block, each with its block read into sections, examples,
+ * tags and links, every link with the declaration the type-checker gave its name. A port of `parseSourceFileDocs` of
+ * Effect's `@effect/jsdocs` and the functions it calls.
+ *
+ * **Details**
+ *
+ * The module documented is never imported: everything is read from the tree and the checker's symbols. Effect keeps
+ * a declaration only when its block keeps the layout; here every export has a record, its lead absent when it has no
+ * block, so a law can say which block is missing. A member, as in Effect, has a record only when it carries a block.
+ * A name imported into the file and linked is followed through its import to its declaration, and so is a name
+ * re-exported. Each link is left unresolved here; the model resolves them once it holds every record.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as MutableHashSet from "effect/MutableHashSet"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { ts } from "ts-morph"
+
+import type { BlockProblem } from "./DocBlock.rules.ts"
+import { fenceStretches, readBlock } from "./DocBlock.rules.ts"
+import type { WrittenLink } from "./DocLinks.rules.ts"
+import { isUrlTarget, writtenLink, writtenLinks } from "./DocLinks.rules.ts"
+import type {
+  DocApi,
+  DocBucket,
+  DocDiagnostic,
+  DocLink,
+  DocLinkSymbol,
+  DocRange,
+  DocScope,
+  DocSeeTag
+} from "./DocModel.schema.ts"
+import { DocCategory, DocLinkResolution } from "./DocModel.schema.ts"
+
+/**
+ * What a file is read against: the repository's root, the file from it, its module's import path, whether its
+ * package's `exports` open the module, and the type-checker of its project.
+ *
+ * @category models
+ */
+export interface SourceContext {
+  readonly root: string
+  readonly file: string
+  readonly moduleName: string
+  readonly exported: boolean
+  readonly checker: ts.TypeChecker
+}
+
+/**
+ * A file read: its records, each link still unresolved, and what the reading found wrong in its blocks and links.
+ *
+ * @category models
+ */
+export interface SourceReading {
+  readonly apis: ReadonlyArray<DocApi.Encoded>
+  readonly diagnostics: ReadonlyArray<DocDiagnostic.Encoded>
+}
+
+/**
+ * The resolution a link holds until the model resolves it.
+ *
+ * @category constants
+ */
+export const unresolvedLink: DocLink.Encoded["resolution"] = DocLinkResolution.cases.Unresolved.make({
+  reason: "not-found",
+  candidates: []
+})
+
+const signatureFlags = ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseSingleQuotesForStringLiteralType
+
+// A block read, with its links tied to their declarations.
+interface Block {
+  readonly reading: ReturnType<typeof readBlock>
+  readonly see: ReadonlyArray<DocSeeTag.Encoded>
+  readonly links: ReadonlyArray<DocLink.Encoded>
+}
+
+// What one record is made from.
+interface RecordInput {
+  readonly scope: DocScope.Encoded
+  readonly bucket: DocBucket.Encoded | null
+  readonly apiName: string
+  readonly localName: string
+  readonly signature: string | null
+  readonly parentApiName: string | null
+  readonly namespacePath: ReadonlyArray<string>
+  readonly memberPath: ReadonlyArray<string>
+  readonly sourcePath: ReadonlyArray<string | number>
+  readonly range: DocRange.Encoded
+  readonly block: O.Option<Block>
+}
+
+const emptyBlock: Pick<DocApi.Encoded, "description" | "examples" | "tags" | "see" | "links"> = {
+  description: { lead: null, whenToUse: null, details: null, gotchas: null },
+  examples: [],
+  tags: { category: null, deprecated: null, default: null },
+  see: [],
+  links: []
+}
+
+const isCategory = S.is(DocCategory)
+
+const rangeOf = (node: ts.Node): DocRange.Encoded => [node.getStart(), node.getEnd()]
+
+const hasModifier =
+  (kind: ts.SyntaxKind) =>
+  (node: ts.Node): boolean =>
+    ts.canHaveModifiers(node) && A.some(ts.getModifiers(node) ?? [], (modifier) => modifier.kind === kind)
+
+const isExported = hasModifier(ts.SyntaxKind.ExportKeyword)
+const isDefault = hasModifier(ts.SyntaxKind.DefaultKeyword)
+const isPrivate = hasModifier(ts.SyntaxKind.PrivateKeyword)
+
+// A file path from the root, written with `/`.
+const fromRoot =
+  (root: string) =>
+  (file: string): string =>
+    Str.startsWith(`${root}/`)(file) ? Str.slice(root.length + 1)(file) : file
+
+const isModuleBlock = (doc: ts.JSDoc): boolean =>
+  A.some(doc.tags ?? [], (tag) => tag.tagName.text === "packageDocumentation")
+
+// The block a declaration carries: the last doc block before it, the module's own block left out.
+const jsDocOf = (node: ts.Node): O.Option<ts.JSDoc> =>
+  A.last(A.filter(A.filter(ts.getJSDocCommentsAndTags(node), ts.isJSDoc), (doc) => !isModuleBlock(doc)))
+
+type LinkNode = ts.JSDocLink | ts.JSDocLinkCode | ts.JSDocLinkPlain
+
+interface FoundLink {
+  readonly node: LinkNode
+  readonly inSee: boolean
+}
+
+const isLinkNode = (node: ts.Node): node is LinkNode =>
+  ts.isJSDocLink(node) || ts.isJSDocLinkCode(node) || ts.isJSDocLinkPlain(node)
+
+// Every link node of a block, and whether a `@see` tag holds it.
+const linkNodesOf = (doc: ts.JSDoc): ReadonlyArray<FoundLink> => {
+  let found = A.empty<FoundLink>()
+  const visit =
+    (inSee: boolean) =>
+    (node: ts.Node): undefined => {
+      if (isLinkNode(node)) {
+        found = A.append(found, { node, inSee })
+        return undefined
+      }
+      ts.forEachChild(node, visit(inSee || ts.isJSDocSeeTag(node)))
+      return undefined
+    }
+  ts.forEachChild(doc, visit(false))
+  return found
+}
+
+// The symbol a link's name means, through an import alias to the declaration it names.
+const symbolOf =
+  (checker: ts.TypeChecker) =>
+  (name: ts.EntityName | ts.JSDocMemberName): O.Option<ts.Symbol> => {
+    const direct = O.fromNullishOr(checker.getSymbolAtLocation(name))
+    const symbol = O.orElse(direct, () =>
+      ts.isQualifiedName(name) || ts.isJSDocMemberName(name)
+        ? O.fromNullishOr(checker.getSymbolAtLocation(name.right))
+        : O.none()
+    )
+    return O.map(symbol, (found) =>
+      (found.flags & ts.SymbolFlags.Alias) === 0 ? found : checker.getAliasedSymbol(found)
+    )
+  }
+
+const declarationOf = (symbol: ts.Symbol): O.Option<ts.Declaration> =>
+  O.orElse(O.fromNullishOr(symbol.valueDeclaration), () => A.head(symbol.getDeclarations() ?? []))
+
+// The symbol a name means: an exported declaration's own symbol for the local one a lookup finds, and an import
+// alias followed to the declaration it names.
+const unaliased =
+  (checker: ts.TypeChecker) =>
+  (found: ts.Symbol): ts.Symbol => {
+    const symbol = checker.getExportSymbolOfSymbol(found)
+    return (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol)
+  }
+
+// A name of a symbol's exports or members: a namespace's or a module's export, a class's static or instance member.
+const memberOf =
+  (checker: ts.TypeChecker) =>
+  (symbol: ts.Symbol) =>
+  (name: string): O.Option<ts.Symbol> => {
+    const key = ts.escapeLeadingUnderscores(name)
+    return O.firstSomeOf([
+      O.fromNullishOr(symbol.exports?.get(key)),
+      O.fromNullishOr(symbol.members?.get(key)),
+      (symbol.flags & ts.SymbolFlags.Module) === 0
+        ? O.none()
+        : A.findFirst(checker.getExportsOfModule(symbol), (found) => found.name === name)
+    ])
+  }
+
+// The symbol a link's written target names, looked up from where the link is written: the checker gives a link no
+// name when its target is on the next line of the comment, so it is found by its text, part by part.
+const symbolByTarget =
+  (checker: ts.TypeChecker) =>
+  (location: ts.Node) =>
+  (target: string): O.Option<ts.Symbol> => {
+    const parts = A.filter(Str.split(Str.replace(/:[A-Za-z]+$/, "")(target), /[.#]/), Str.isNonEmpty)
+    return O.flatMap(
+      A.matchLeft(parts, { onEmpty: () => O.none(), onNonEmpty: (head, rest) => O.some({ head, rest }) }),
+      ({ head, rest }) =>
+        A.reduce(
+          rest,
+          O.map(O.fromNullishOr(checker.resolveName(head, location, ts.SymbolFlags.All, false)), unaliased(checker)),
+          (found, part) =>
+            O.map(
+              O.flatMap(found, (symbol) => memberOf(checker)(symbol)(part)),
+              unaliased(checker)
+            )
+        )
+    )
+  }
+
+interface LinkContext {
+  readonly context: SourceContext
+  readonly sourceFile: ts.SourceFile
+}
+
+// The declaration a link node's name resolves to, its file from the root and its stretch; a link the checker read no
+// name for is looked up by its written target.
+const linkSymbol =
+  (link: LinkContext) =>
+  (found: { readonly node: LinkNode; readonly target: string }): O.Option<DocLinkSymbol.Encoded> =>
+    O.flatMap(
+      O.match(O.fromNullishOr(found.node.name), {
+        onNone: () => symbolByTarget(link.context.checker)(found.node)(found.target),
+        onSome: symbolOf(link.context.checker)
+      }),
+      (symbol) =>
+        O.map(declarationOf(symbol), (declaration) => ({
+          file: fromRoot(link.context.root)(declaration.getSourceFile().fileName),
+          range: rangeOf(declaration)
+        }))
+    )
+
+/**
+ * A link's text as the source holds it, read as its block's text reads: each line's leading `*` of the comment and the
+ * one space after it taken off, as Effect reads a link from the block's description.
+ *
+ * @category converting
+ */
+export const linkSource = (source: string): string => Str.replace(/[ \t]*\r?\n[ \t]*\*?[ \t]?/g, "\n")(source)
+
+// A link's writing with its spacing made alike: a `@see` tag's text trims each line, the source does not.
+const linkKey = (written: string): string => Str.replace(/\s+/g, " ")(written)
+
+const diagnostic =
+  (code: string) =>
+  (message: string) =>
+  (range: DocRange.Encoded): DocDiagnostic.Encoded => ({ code, message, range })
+
+interface ReadLink {
+  readonly written: WrittenLink
+  readonly node: LinkNode
+  readonly symbol: O.Option<DocLinkSymbol.Encoded>
+}
+
+const docLink = (read: ReadLink): DocLink.Encoded => ({
+  raw: read.written.raw,
+  target: read.written.target,
+  text: read.written.text,
+  range: [read.node.pos, read.node.end],
+  symbol: O.getOrNull(read.symbol),
+  resolution: unresolvedLink
+})
+
+// A block's links read and tied to their declarations, with what is wrong with any: Effect's link diagnostics.
+const blockOf =
+  (link: LinkContext) =>
+  (doc: ts.JSDoc): { readonly block: Block; readonly diagnostics: ReadonlyArray<DocDiagnostic.Encoded> } => {
+    const text = link.sourceFile.text
+    const raw = Str.slice(doc.pos, doc.end)(text)
+    const reading = readBlock(raw)
+    const fences = fenceStretches(raw)
+    const inFence = (node: LinkNode): boolean =>
+      A.some(fences, ([start, end]) => node.pos - doc.pos >= start && node.pos - doc.pos < end)
+    let diagnostics = A.map(reading.problems, (found: BlockProblem) =>
+      diagnostic(found.code)(found.message)([doc.pos, doc.end])
+    )
+    const read = A.getSomes(
+      A.map(
+        A.filter(linkNodesOf(doc), (found) => !inFence(found.node)),
+        (found) => {
+          const written = writtenLink(linkSource(Str.slice(found.node.pos, found.node.end)(text)))
+          const range: DocRange.Encoded = [found.node.pos, found.node.end]
+          if (Str.isEmpty(written.target)) {
+            diagnostics = A.append(
+              diagnostics,
+              diagnostic("malformed-link")(`Malformed JSDoc inline link: ${written.raw}`)(range)
+            )
+            return O.none()
+          }
+          if (isUrlTarget(written.target)) {
+            diagnostics = A.append(
+              diagnostics,
+              diagnostic("url-link")(`JSDoc inline link must target a TypeScript symbol: ${written.raw}`)(range)
+            )
+            return O.none()
+          }
+          const symbol = linkSymbol(link)({ node: found.node, target: written.target })
+          if (O.isNone(symbol)) {
+            diagnostics = A.append(
+              diagnostics,
+              diagnostic("unresolved-link")(`Unresolved JSDoc inline link: ${written.raw}`)(range)
+            )
+          }
+          return O.some({ found, read: { written, node: found.node, symbol } })
+        }
+      )
+    )
+    const inline = A.map(
+      A.filter(read, (entry) => !entry.found.inSee),
+      (entry) => docLink(entry.read)
+    )
+    // A `@see` tag's links are read from its text, then tied in order to the link nodes the checker read in the tags.
+    const seeRead = A.filter(read, (entry) => entry.found.inSee)
+    const used = MutableHashSet.empty<number>()
+    const see = A.map(reading.see, (seeText): DocSeeTag.Encoded => ({
+      text: seeText,
+      links: A.getSomes(
+        A.map(
+          A.filter(writtenLinks(seeText), (written) => !isUrlTarget(written.target) && Str.isNonEmpty(written.target)),
+          (written) =>
+            O.map(
+              A.findFirst(
+                seeRead,
+                (entry) =>
+                  linkKey(entry.read.written.raw) === linkKey(written.raw) &&
+                  !MutableHashSet.has(used, entry.read.node.pos)
+              ),
+              (entry) => {
+                MutableHashSet.add(used, entry.read.node.pos)
+                return docLink(entry.read)
+              }
+            )
+        )
+      )
+    }))
+    return { block: { reading, see, links: inline }, diagnostics }
+  }
+
+// A value's signature: each call signature of its type as a `declare function` line, as the checker prints it.
+const signatureOf =
+  (context: SourceContext) =>
+  (named: { readonly name: string; readonly node: ts.Node }): string | null => {
+    const lines = O.match(
+      O.map(O.fromNullishOr(context.checker.getSymbolAtLocation(named.node)), (symbol) =>
+        (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : context.checker.getAliasedSymbol(symbol)
+      ),
+      {
+        onNone: () => A.empty<string>(),
+        onSome: (symbol) =>
+          A.dedupe(
+            A.map(context.checker.getTypeOfSymbolAtLocation(symbol, named.node).getCallSignatures(), (signature) => {
+              const printed = context.checker.signatureToString(
+                signature,
+                named.node,
+                signatureFlags,
+                ts.SignatureKind.Call
+              )
+              const shown = Str.replaceAll(
+                `${context.root}/`,
+                "./"
+              )(Str.replace(/import\((?:"[^"]+"|'[^']+')\)\./g, "")(printed))
+              return `declare function ${named.name}${shown}`
+            })
+          )
+      }
+    )
+    return A.isReadonlyArrayEmpty(lines) ? null : A.join(lines, "\n")
+  }
+
+const memberName = (member: ts.TypeElement | ts.ClassElement): O.Option<string> => {
+  if (!(
+    ts.isPropertySignature(member) ||
+    ts.isMethodSignature(member) ||
+    ts.isPropertyDeclaration(member) ||
+    ts.isMethodDeclaration(member) ||
+    ts.isGetAccessorDeclaration(member) ||
+    ts.isSetAccessorDeclaration(member)
+  )) {
+    return O.none()
+  }
+  const name = member.name
+  if (ts.isPrivateIdentifier(name)) return O.none()
+  const written = ts.isComputedPropertyName(name) ? name.expression.getText() : name.getText()
+  return O.liftPredicate(Str.replace(/^['"]|['"]$/g, "")(written), Str.isNonEmpty)
+}
+
+const memberType = (member: ts.TypeElement | ts.ClassElement): O.Option<ts.TypeNode> =>
+  ts.isPropertySignature(member) ||
+  ts.isMethodSignature(member) ||
+  ts.isPropertyDeclaration(member) ||
+  ts.isMethodDeclaration(member) ||
+  ts.isGetAccessorDeclaration(member) ||
+  ts.isSetAccessorDeclaration(member)
+    ? O.fromNullishOr(member.type)
+    : O.none()
+
+// A member with a block, its name, its stretch and its own members.
+interface Member {
+  readonly name: string
+  readonly range: DocRange.Encoded
+  readonly doc: ts.JSDoc
+  readonly members: ReadonlyArray<Member>
+}
+
+// The documented members of a type written in place: Effect's `parseMembersFromTsType`.
+const membersOfType = (type: O.Option<ts.TypeNode>): ReadonlyArray<Member> =>
+  O.match(type, {
+    onNone: () => A.empty<Member>(),
+    onSome: (node): ReadonlyArray<Member> => {
+      if (ts.isTypeLiteralNode(node)) return membersOf(node.members)
+      if (ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node)) {
+        return A.flatMap(node.types, (item) => membersOfType(O.some(item)))
+      }
+      if (ts.isParenthesizedTypeNode(node) || ts.isTypeOperatorNode(node)) return membersOfType(O.some(node.type))
+      if (ts.isArrayTypeNode(node)) return membersOfType(O.some(node.elementType))
+      if (ts.isConditionalTypeNode(node)) {
+        return A.flatMap([node.checkType, node.extendsType, node.trueType, node.falseType], (item) =>
+          membersOfType(O.some(item))
+        )
+      }
+      if (ts.isTypeReferenceNode(node))
+        return A.flatMap(node.typeArguments ?? [], (item) => membersOfType(O.some(item)))
+      if (ts.isMappedTypeNode(node)) return membersOfType(O.fromNullishOr(node.type))
+      if (ts.isIndexedAccessTypeNode(node)) {
+        return A.flatMap([node.objectType, node.indexType], (item) => membersOfType(O.some(item)))
+      }
+      if (ts.isFunctionTypeNode(node) || ts.isConstructorTypeNode(node)) return membersOfType(O.some(node.type))
+      return A.empty<Member>()
+    }
+  })
+
+// The members of an interface, a class or a type literal that carry a block: Effect's `parseTsMembers`, private ones
+// left out.
+const membersOf = (members: ReadonlyArray<ts.TypeElement | ts.ClassElement>): ReadonlyArray<Member> =>
+  A.getSomes(
+    A.map(members, (member) => {
+      if (
+        ts.isCallSignatureDeclaration(member) ||
+        ts.isConstructSignatureDeclaration(member) ||
+        ts.isIndexSignatureDeclaration(member) ||
+        ts.isConstructorDeclaration(member) ||
+        isPrivate(member)
+      ) {
+        return O.none()
+      }
+      return O.flatMap(jsDocOf(member), (doc) =>
+        O.map(memberName(member), (name) => ({
+          name,
+          range: rangeOf(member),
+          doc,
+          members: membersOfType(memberType(member))
+        }))
+      )
+    })
+  )
+
+// The documented members of a declaration: Effect's `parseDeclarationMembersTs`.
+const declarationMembers = (node: ts.Node): ReadonlyArray<Member> => {
+  if (ts.isInterfaceDeclaration(node) || ts.isClassDeclaration(node)) return membersOf(node.members)
+  if (ts.isTypeAliasDeclaration(node)) return membersOfType(O.some(node.type))
+  if (ts.isVariableDeclaration(node)) return membersOfType(O.fromNullishOr(node.type))
+  if (ts.isFunctionDeclaration(node)) return membersOfType(O.fromNullishOr(node.type))
+  return A.empty<Member>()
+}
+
+// A record of the model from what it is made of: Effect's `makeApi`, with this model's empty facets.
+const recordOf =
+  (context: SourceContext) =>
+  (input: RecordInput): DocApi.Encoded => {
+    const apiFqn = `${context.moduleName}.${input.apiName}`
+    const importable = input.scope === "root-declaration" && context.exported
+    const parts = O.match(input.block, {
+      onNone: () => emptyBlock,
+      onSome: (block) => ({
+        description: block.reading.description,
+        examples: block.reading.examples,
+        tags: block.reading.tags,
+        see: block.see,
+        links: block.links
+      })
+    })
+    const category = parts.tags.category
+    return {
+      id: `${input.scope}:${input.bucket ?? "none"}:${apiFqn}`,
+      scope: input.scope,
+      moduleName: context.moduleName,
+      apiName: input.apiName,
+      localName: input.localName,
+      signature: input.signature,
+      parentApiName: input.parentApiName,
+      apiFqn,
+      hasFqnCollision: false,
+      bucket: input.bucket,
+      importable,
+      namespacePath: input.namespacePath,
+      memberPath: input.memberPath,
+      source: { file: context.file, path: input.sourcePath, range: input.range },
+      ...parts,
+      importGuidance:
+        importable && input.bucket === "value" && /^[$A-Z_a-z][$\w]*$/.test(input.apiName)
+          ? {
+              style: "named-module",
+              importDeclaration: `import { ${input.apiName} } from "${context.moduleName}"`,
+              usage: input.apiName
+            }
+          : null,
+      kind: null,
+      form: null,
+      category: category !== null && isCategory(category) ? { role: category, from: "written" } : null,
+      overloads: [],
+      twins: [],
+      annotations: null
+    }
+  }
+
+// The parts of a root declaration that differ by its syntax.
+interface Root {
+  readonly name: string
+  readonly bucket: DocBucket.Encoded
+  readonly nameNode: ts.Node
+  readonly docHost: ts.Node
+  readonly rangeNode: ts.Node
+  readonly membersHost: ts.Node
+}
+
+const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> => {
+  if (ts.isVariableStatement(statement)) {
+    return A.getSomes(
+      A.map(statement.declarationList.declarations, (declaration): O.Option<Root> =>
+        ts.isIdentifier(declaration.name)
+          ? O.some({
+              name: declaration.name.text,
+              bucket: "value",
+              nameNode: declaration.name,
+              docHost: declaration,
+              rangeNode: declaration,
+              membersHost: declaration
+            })
+          : O.none()
+      )
+    )
+  }
+  if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name !== undefined) {
+    return [
+      {
+        name: statement.name.text,
+        bucket: "value",
+        nameNode: statement.name,
+        docHost: statement,
+        rangeNode: statement,
+        membersHost: statement
+      }
+    ]
+  }
+  if (ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) {
+    return [
+      {
+        name: statement.name.text,
+        bucket: "type",
+        nameNode: statement.name,
+        docHost: statement,
+        rangeNode: statement,
+        membersHost: statement
+      }
+    ]
+  }
+  return A.empty<Root>()
+}
+
+/**
+ * The records of one source file and what is wrong in its blocks and links, read from its syntax tree and its
+ * project's type-checker.
+ *
+ * @category converting
+ */
+export const readSource = (input: {
+  readonly context: SourceContext
+  readonly sourceFile: ts.SourceFile
+}): SourceReading => {
+  const { context, sourceFile } = input
+  const link: LinkContext = { context, sourceFile }
+  const make = recordOf(context)
+  let apis = A.empty<DocApi.Encoded>()
+  let diagnostics = A.empty<DocDiagnostic.Encoded>()
+  const read = (doc: O.Option<ts.JSDoc>): O.Option<Block> =>
+    O.map(doc, (found) => {
+      const result = blockOf(link)(found)
+      diagnostics = A.appendAll(diagnostics, result.diagnostics)
+      return result.block
+    })
+  const addMembers = (owner: {
+    readonly members: ReadonlyArray<Member>
+    readonly parentApiName: string
+    readonly namespacePath: ReadonlyArray<string>
+    readonly memberPath: ReadonlyArray<string>
+    readonly sourcePath: ReadonlyArray<string | number>
+  }): void =>
+    A.forEach(owner.members, (member, index) => {
+      const memberPath = A.append(owner.memberPath, member.name)
+      const sourcePath = [...owner.sourcePath, "members", index]
+      apis = A.append(
+        apis,
+        make({
+          scope: "member",
+          bucket: null,
+          apiName: `${owner.parentApiName}.${A.join(memberPath, ".")}`,
+          localName: member.name,
+          signature: null,
+          parentApiName: owner.parentApiName,
+          namespacePath: owner.namespacePath,
+          memberPath,
+          sourcePath,
+          range: member.range,
+          block: read(O.some(member.doc))
+        })
+      )
+      addMembers({ ...owner, members: member.members, memberPath, sourcePath })
+    })
+  let namespaceIndex = 0
+  const addNamespace = (namespace: {
+    readonly node: ts.ModuleDeclaration
+    readonly outer: ReadonlyArray<string>
+    readonly sourcePath: ReadonlyArray<string | number>
+  }): void => {
+    if (!ts.isIdentifier(namespace.node.name)) return
+    const namespacePath = A.append(namespace.outer, namespace.node.name.text)
+    const apiName = A.join(namespacePath, ".")
+    apis = A.append(
+      apis,
+      make({
+        scope: "namespace",
+        bucket: null,
+        apiName,
+        localName: namespace.node.name.text,
+        signature: null,
+        parentApiName: A.isReadonlyArrayEmpty(namespace.outer) ? null : A.join(namespace.outer, "."),
+        namespacePath,
+        memberPath: [],
+        sourcePath: namespace.sourcePath,
+        range: rangeOf(namespace.node),
+        block: read(jsDocOf(namespace.node))
+      })
+    )
+    const body = namespace.node.body
+    if (body === undefined || !ts.isModuleBlock(body)) return
+    let declarationIndex = 0
+    let nestedIndex = 0
+    A.forEach(body.statements, (statement) => {
+      if (!isExported(statement)) return
+      if (ts.isModuleDeclaration(statement)) {
+        addNamespace({
+          node: statement,
+          outer: namespacePath,
+          sourcePath: [...namespace.sourcePath, "namespaces", nestedIndex]
+        })
+        nestedIndex += 1
+        return
+      }
+      if (!(ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement))) return
+      const sourcePath = [...namespace.sourcePath, "declarations", declarationIndex]
+      declarationIndex += 1
+      const declarationApi = `${apiName}.${statement.name.text}`
+      apis = A.append(
+        apis,
+        make({
+          scope: "namespace-declaration",
+          bucket: "type",
+          apiName: declarationApi,
+          localName: statement.name.text,
+          signature: null,
+          parentApiName: apiName,
+          namespacePath,
+          memberPath: [],
+          sourcePath,
+          range: rangeOf(statement),
+          block: read(jsDocOf(statement))
+        })
+      )
+      addMembers({
+        members: declarationMembers(statement),
+        parentApiName: declarationApi,
+        namespacePath,
+        memberPath: [],
+        sourcePath
+      })
+    })
+  }
+  let declarationIndex = 0
+  const addRoot = (
+    root: Root & { readonly signature: string | null; readonly statementBlock: O.Option<Block> }
+  ): void => {
+    const sourcePath = ["declarations", declarationIndex]
+    declarationIndex += 1
+    apis = A.append(
+      apis,
+      make({
+        scope: "root-declaration",
+        bucket: root.bucket,
+        apiName: root.name,
+        localName: root.name,
+        signature: root.signature,
+        parentApiName: null,
+        namespacePath: [],
+        memberPath: [],
+        sourcePath,
+        range: rangeOf(root.rangeNode),
+        block: O.orElse(read(jsDocOf(root.docHost)), () => root.statementBlock)
+      })
+    )
+    addMembers({
+      members: declarationMembers(root.membersHost),
+      parentApiName: root.name,
+      namespacePath: [],
+      memberPath: [],
+      sourcePath
+    })
+  }
+  const overloaded = MutableHashSet.empty<string>()
+  const signature = signatureOf(context)
+  A.forEach(sourceFile.statements, (statement) => {
+    if (ts.isExportDeclaration(statement)) {
+      const clause = statement.exportClause
+      if (clause === undefined) return
+      if (ts.isNamespaceExport(clause)) {
+        apis = A.append(
+          apis,
+          make({
+            scope: "namespace",
+            bucket: null,
+            apiName: clause.name.text,
+            localName: clause.name.text,
+            signature: statement.getText(),
+            parentApiName: null,
+            namespacePath: [clause.name.text],
+            memberPath: [],
+            sourcePath: ["namespaces", namespaceIndex],
+            range: rangeOf(statement),
+            block: read(jsDocOf(statement))
+          })
+        )
+        namespaceIndex += 1
+        return
+      }
+      // A name's block is written in the braces, or above the statement for every name it lists: read once.
+      const statementBlock = read(jsDocOf(statement))
+      A.forEach(clause.elements, (specifier) => {
+        const target = O.map(O.fromNullishOr(context.checker.getSymbolAtLocation(specifier.name)), (symbol) =>
+          (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : context.checker.getAliasedSymbol(symbol)
+        )
+        const typeOnly =
+          statement.isTypeOnly ||
+          specifier.isTypeOnly ||
+          O.exists(target, (symbol) => (symbol.flags & ts.SymbolFlags.Value) === 0)
+        const name = specifier.name.getText()
+        addRoot({
+          name,
+          bucket: typeOnly ? "type" : "value",
+          nameNode: specifier.name,
+          docHost: specifier,
+          rangeNode: specifier,
+          membersHost: specifier,
+          signature: typeOnly ? null : signature({ name, node: specifier.name }),
+          statementBlock
+        })
+      })
+      return
+    }
+    if (!isExported(statement) || isDefault(statement)) return
+    if (ts.isModuleDeclaration(statement)) {
+      addNamespace({ node: statement, outer: [], sourcePath: ["namespaces", namespaceIndex] })
+      namespaceIndex += 1
+      return
+    }
+    if (ts.isEnumDeclaration(statement)) {
+      diagnostics = A.append(diagnostics, diagnostic("enum")("Enums are not allowed")(rangeOf(statement)))
+      return
+    }
+    if (ts.isFunctionDeclaration(statement) && statement.name !== undefined) {
+      // An overloaded function is one record, read from its first declaration.
+      if (MutableHashSet.has(overloaded, statement.name.text)) return
+      MutableHashSet.add(overloaded, statement.name.text)
+    }
+    A.forEach(rootsOf(statement), (root) =>
+      addRoot({
+        ...root,
+        statementBlock: O.none(),
+        signature: root.bucket === "value" ? signature({ name: root.name, node: root.nameNode }) : null
+      })
+    )
+  })
+  return { apis, diagnostics }
+}
+
+interface ExportMatch {
+  readonly value: unknown
+  readonly star: O.Option<string>
+  readonly specificity: number
+  readonly prefix: number
+}
+
+const bySpecificity: Order.Order<ExportMatch> = Order.combine(
+  Order.mapInput(Order.flip(Order.Number), (match: ExportMatch) => match.specificity),
+  Order.mapInput(Order.flip(Order.Number), (match: ExportMatch) => match.prefix)
+)
+
+// The entry of an `exports` map that answers a subpath: the exact key, else the most specific `*` pattern, with the
+// text the `*` stands for: Effect's `getPackageExportMatch`.
+const exportEntry =
+  (exports: Readonly<Record<string, unknown>>) =>
+  (subpath: string): O.Option<{ readonly value: unknown; readonly star: O.Option<string> }> =>
+    O.orElse(
+      O.map(R.get(exports, subpath), (value) => ({ value, star: O.none<string>() })),
+      () => {
+        const matches = A.getSomes(
+          A.map(R.toEntries(exports), ([key, value]) =>
+            O.flatMap(Str.indexOf("*")(key), (at): O.Option<ExportMatch> => {
+              const prefix = Str.slice(0, at)(key)
+              const suffix = Str.slice(at + 1)(key)
+              return Str.startsWith(".")(key) &&
+                Str.startsWith(prefix)(subpath) &&
+                Str.endsWith(suffix)(subpath) &&
+                subpath.length >= prefix.length + suffix.length
+                ? O.some({
+                    value,
+                    star: O.some(Str.slice(prefix.length, subpath.length - suffix.length)(subpath)),
+                    specificity: prefix.length + suffix.length,
+                    prefix: prefix.length
+                  })
+                : O.none()
+            })
+          )
+        )
+        return O.map(A.head(A.sort(matches, bySpecificity)), (match) => ({ value: match.value, star: match.star }))
+      }
+    )
+
+// Whether an export's value (a path, a list, a map of conditions) opens the expected file: Effect's
+// `packageExportTargetMatches`.
+const opens =
+  (expected: { readonly target: string; readonly star: O.Option<string> }) =>
+  (value: unknown): boolean => {
+    if (P.isString(value)) {
+      const target = O.match(expected.star, { onNone: () => value, onSome: (star) => Str.replaceAll("*", star)(value) })
+      return target === expected.target
+    }
+    if (A.isArray(value)) return A.some(value, opens(expected))
+    if (P.isObject(value)) return A.some(R.values(value), opens(expected))
+    return false
+  }
+
+/**
+ * A source file's module: its import path, its package's name followed by the file's path under `src/` without its
+ * extension (a folder for an `index`), and whether the package's `exports` open that path onto the file.
+ *
+ * @category getters
+ */
+export const moduleOf = (input: {
+  readonly packageName: string
+  readonly exports: Readonly<Record<string, unknown>>
+  readonly underSrc: string
+}): { readonly moduleName: string; readonly exported: boolean } => {
+  const bare = Str.replace(/\.tsx?$/, "")(input.underSrc)
+  const subpath = bare === "index" ? "" : Str.replace(/\/index$/, "")(bare)
+  const exportKey = Str.isEmpty(subpath) ? "." : `./${subpath}`
+  const exported = O.exists(exportEntry(input.exports)(exportKey), (entry) =>
+    opens({ target: `./src/${input.underSrc}`, star: entry.star })(entry.value)
+  )
+  return { moduleName: Str.isEmpty(subpath) ? input.packageName : `${input.packageName}/${subpath}`, exported }
+}

@@ -172,6 +172,8 @@ describe("frontmatter", () => {
         '---\ntype: Decision\ntitle: "A \\"quoted\\" title"\nstate: answered\nstate: open\nnote:\n---\n\n# Body\n'
       yield* asserts.decoding().succeedEffect(text, { type: "Decision", title: 'A "quoted" title', state: "answered" })
       yield* asserts.decoding().succeedEffect("# No frontmatter\n", {})
+      // A block never closed by `---` is no frontmatter: its body is not read as fields.
+      yield* asserts.decoding().succeedEffect("---\ntype: Decision\n\nBody\nstate: answered\n", {})
       yield* asserts
         .encoding()
         .succeedEffect(
