@@ -1062,3 +1062,102 @@ No chunk appeared or went, and every other chunk kept its size.
   `pastImportsAnswer` does.
 - The cells' `when` is read from `@inventory/ui/Dates.rules`, which `internal/format.tsx` only handed on.
 - `DraftHolds.test.ts` changed: opening `./*.data` made its relative import one the imports law refuses.
+
+### What was built (C2)
+
+One commit: the table view's shapes and rules, and the line that says who answered, into the `Assistant/` module.
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/internal/view.ts` | `src/Assistant/ViewPatch.rules.ts` (`describe`, `applyChange`, `revert`, `applyAll`, `revertAll`, `overtaken`, `takeBack`, type `Kept`; private `labelOf`, `valueSentence` (was `valueWords`), the in-memory `Target` and its readers) | rename (`git mv`, then the shapes and the words taken out) |
+| | `src/Assistant/values/Sort.value.ts` (`Sort`) | added |
+| | `src/Assistant/values/ViewFilter.value.ts` (`ViewFilter`) | added |
+| | `src/Assistant/values/ViewState.value.ts` (`ViewState`) | added |
+| | `src/Assistant/values/FilterRestore.value.ts` (`FilterRestore`, private before, with its type and `Encoded`) | added |
+| | `src/Assistant/values/Patch.value.ts` (`Patch`; `StoredPatch` and `PatchModel` stay private) | added |
+| | `src/Assistant/ViewPatch.data.ts` (`operatorWords`, private before) | added |
+| `src/internal/answeredBy.ts` | `src/Assistant/AnsweredBy.rules.ts` (`answeredByLine`); the hand-on of the contract's `modelSentences` and `ModelTrouble` is dropped | rename |
+| `test/tableView.test.ts` | `test/Assistant/tableView.test.ts` | rename |
+
+Every schema was moved as it was written: no identifier, annotation or encoded field changed. The stored `Patch` text
+is pinned by `tableView.test.ts` (the old filter patches, the `isBetween` filter, the JSON schema's descriptions) and
+`StoredConversation.test.ts` (the whole conversation as text), both of which passed before and after.
+
+Importers rewritten, each once, to its final path:
+
+- `apps/inventory/src/web/web.main.tsx`: `modelSentences` from `@inventory/catalog-contract/Answer/AiUnavailable.rejection`,
+  the contract's own file, which `internal/answeredBy.ts` only handed on (the same object).
+- `src/TableAssistant.screen.tsx` (4 lines: the rules and three values), `src/ItemsPage.screen.tsx` (`ViewState`),
+  `src/Conversation.state.ts` (the rules, `Patch`, `ViewState`): relative paths into `./Assistant/`.
+- Tests: `test/Conversation.test.ts` (`answeredByLine` through `./*.rules`, `Patch` by relative path),
+  `test/StoredConversation.test.ts` (four values by relative path), `test/TableAssistant.test.ts` (`ViewFilter` by
+  relative path), `test/Assistant/tableView.test.ts` (the rules through `./*.rules`, four values by relative path).
+  The values are read by relative path because `./*.value` stays closed: nothing outside the package reads one.
+- `docs/kit.md` lines 27 and 267 name the new files. `docs/standards/errors.md` names `answeredByLine` without a path
+  and was left. No `vi.mock`, `vi.doMock`, dynamic import, vite config or skill reference (`rg --hidden`) named the
+  files or keys.
+
+The keys `./TableViewState` (4 readers, all tests) and `./AnsweredByWords` (the app's `web.main.tsx` and one test) go
+in the same commit. `beep.modules` gains `Assistant`. `bun run beep laws encoded --write` was run.
+
+### The ledger lines (C2)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `block-files` | 55 lines, 99 places | 53, 97 |
+| `module-folders` | 49 lines | 48 |
+| `pattern-keys` | 20 lines | 18 |
+| `words` | 8 lines, 15 places | 7, 13 |
+
+- Fell: `internal/view.ts` (block-files 1, pattern-keys 1, words 2), `internal/answeredBy.ts` (block-files 1,
+  pattern-keys 1), `test/tableView.test.ts` (module-folders 1). The new files break none of these laws.
+- The defaults baseline: `internal/view.ts` `[4, 0, 0, 0]` goes, carried with `from` to
+  `Assistant/values/Patch.value.ts` `[1, 0, 0, 0]` (the decode's `O.match(columnFilters, { onNone: A.empty, ... })`)
+  and `Assistant/ViewPatch.rules.ts` `[3, 0, 0, 0]` (the three `O.match` lines of `applyChange` and `revert`). No
+  place was respelled.
+- `bun run beep laws defaults` says four files hold fewer places than their lines; none is a file of this pull request
+  (`Workspace.component.tsx`, access-web's `Session.atoms.ts` and `SignIn.rules.ts`, the host's `importRows.ts`), so
+  they were left for their owners.
+
+### What was proven (C2)
+
+A new test came first: "each change in the past tense" in `tableView.test.ts`, every operator in its words with its
+values, a yes-or-no column's Yes and No, a column the catalog does not name, no value, each order, search, column and
+clear. It was written against `internal/view.ts` through the old key and passed there, then moved with the file. A
+second new test, "a filter on a column the table does not describe" (a text filter of the first value, an empty one
+when none is given), was written after the move: breaking `ViewFilter`'s two constructor defaults showed no test held
+them.
+
+Each change below was made once on the moved code, run, seen to fail, and undone:
+
+- `operatorWords` saying "is under" for `lt`: the operator test failed.
+- `valueSentence` giving No for "true", and "and" for "or" in a list: the two new words tests failed.
+- `Patch` encoding an all-columns restore as `columnFilters`: the old-filter-patches test failed.
+- `answeredByLine` spelling "Openrouter": `Conversation.test.ts` "who answered, in a line" failed.
+- `ViewFilter`'s default variant "number", and its default value "x": the new unknown-column test failed each time.
+
+`bun run check:changed` passed: catalog-web 627 tests in 73 files, the app 246 in 48, every root law.
+`bunx fallow architecture --cycles` found no cycle. `tsrs` passed for catalog-web's source and tests.
+
+### The build after (C2)
+
+`bun run build` in `apps/inventory` after C1 and after C2, exit 0 both times: 66 lines of JavaScript each (65 chunks
+and the Worker's bundle), the same names. Two sizes moved by 0.01 kB: `ItemsPage.screen` 51.40 to 51.39 kB and
+`ReviewDraft.atoms` 48.51 to 48.50 kB. The table view's rules sit in the Items page's chunk, as before.
+
+### Not checked (C2)
+
+- Not seen on screen: this session started no dev server.
+- `bun run check` (the full check) was not run.
+- No test reads `web.main.tsx`'s `modelSentences`; the type-check holds the import, and it is the object the old file
+  handed on.
+
+### What differs from the plan (C2)
+
+- `FilterRestore` has a value file of its own (`values/FilterRestore.value.ts`). It was private to `view.ts`, but both
+  `Patch` and the rules (`applyChange`, `revert`) build and read it, so it is a shape another file imports. The plan
+  listed four value files, not five.
+- `valueSentence` stays private: nothing outside the rules file reads it. `operatorWords` is exported, since the rules
+  read it from the data file.
+- The defaults line of `view.ts` was carried with `from` to both files rather than followed by the rename, as C1 did
+  for its screen.

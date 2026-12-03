@@ -22,8 +22,9 @@ import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
-import type { ViewState } from "./internal/view.ts"
-import { Patch, overtaken, takeBack } from "./internal/view.ts"
+import { overtaken, takeBack } from "./Assistant/ViewPatch.rules.ts"
+import { Patch } from "./Assistant/values/Patch.value.ts"
+import type { ViewState } from "./Assistant/values/ViewState.value.ts"
 
 /** One change a request made, what it says, what takes it back, and whether the person removed it. */
 export class Applied extends S.Opaque<Applied, { readonly brand: unique symbol }>()(

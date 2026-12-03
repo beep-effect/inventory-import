@@ -24,12 +24,13 @@ import {
   stillAsked,
   useTableView
 } from "@inventory/catalog-web/TableAssistant"
-import { ViewFilter } from "@inventory/catalog-web/TableViewState"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
+
+import { ViewFilter } from "../src/Assistant/values/ViewFilter.value.ts"
 
 // The page's module asks how wide the window is when it is first read: a desk-wide page with no sidebar cookie.
 vi.hoisted(() => {

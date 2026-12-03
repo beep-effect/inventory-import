@@ -43,6 +43,10 @@ import { Input } from "@inventory/ui/components/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Spinner } from "@inventory/ui/components/spinner"
 
+import { applyAll, describe, overtaken, takeBack } from "./Assistant/ViewPatch.rules.ts"
+import { Sort } from "./Assistant/values/Sort.value.ts"
+import { ViewFilter } from "./Assistant/values/ViewFilter.value.ts"
+import { ViewState } from "./Assistant/values/ViewState.value.ts"
 import {
   answererName,
   conversationKey,
@@ -53,8 +57,6 @@ import {
 } from "./Conversation.state.ts"
 import { Applied, Conversation, Entry } from "./Conversation.state.ts"
 import { askAssistant } from "./Items.atoms.ts"
-import { Sort, ViewState } from "./internal/view.ts"
-import { ViewFilter, applyAll, describe, overtaken, takeBack } from "./internal/view.ts"
 
 /** Two column visibilities that show and hide the same columns, whatever order they were written in. */
 const sameVisibility = S.toEquivalence(ViewState.fields.visibility)

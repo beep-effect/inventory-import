@@ -46,6 +46,5 @@
   "packages/catalog/web/test/UploadRetries.test.ts": 1,
   "packages/catalog/web/test/Vendors.form.test.ts": 1,
   "packages/catalog/web/test/reviewHonesty.test.ts": 1,
-  "packages/catalog/web/test/reviewParity.test.ts": 1,
-  "packages/catalog/web/test/tableView.test.ts": 1
+  "packages/catalog/web/test/reviewParity.test.ts": 1
 }

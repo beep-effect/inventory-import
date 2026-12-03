@@ -14,10 +14,11 @@ import { onTestFinished, vi } from "vitest"
 
 import { HideChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { answeredByLine } from "@inventory/catalog-web/AnsweredByWords"
+import { answeredByLine } from "@inventory/catalog-web/Assistant/AnsweredBy.rules"
 import { Entry, answererName, lastAnsweredByRules, readConversation } from "@inventory/catalog-web/Conversation"
-import { Patch } from "@inventory/catalog-web/TableViewState"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
+
+import { Patch } from "../src/Assistant/values/Patch.value.ts"
 
 const entry = (answeredBy: AnsweredBy | null): Entry =>
   Entry.make({

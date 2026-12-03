@@ -24,8 +24,12 @@ import {
   readConversation,
   writeConversation
 } from "@inventory/catalog-web/Conversation"
-import { Patch, Sort, ViewFilter, ViewState } from "@inventory/catalog-web/TableViewState"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
+
+import { Patch } from "../src/Assistant/values/Patch.value.ts"
+import { Sort } from "../src/Assistant/values/Sort.value.ts"
+import { ViewFilter } from "../src/Assistant/values/ViewFilter.value.ts"
+import { ViewState } from "../src/Assistant/values/ViewState.value.ts"
 
 /** The global `localStorage` the conversation reads, over `kept`. */
 const keptIn = (kept: Record<string, string>): void => {

@@ -103,6 +103,14 @@
       "held": [1, 0, 0, 0],
       "from": ["packages/catalog/web/src/PastImports.screen.tsx"]
     },
+    "packages/catalog/web/src/Assistant/ViewPatch.rules.ts": {
+      "held": [3, 0, 0, 0],
+      "from": ["packages/catalog/web/src/internal/view.ts"]
+    },
+    "packages/catalog/web/src/Assistant/values/Patch.value.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/catalog/web/src/internal/view.ts"]
+    },
     "packages/catalog/web/src/Catalog.runtime.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Conversation.state.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Draft/Draft.runtime.ts": [1, 0, 0, 0],
@@ -136,7 +144,6 @@
     "packages/catalog/web/src/Upload.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/UploadStep.screen.tsx": [2, 0, 0, 0],
     "packages/catalog/web/src/internal/WhyFlagged.tsx": [1, 0, 0, 0],
-    "packages/catalog/web/src/internal/view.ts": [4, 0, 0, 0],
     "packages/catalog/web/test/Draft/Draft.state.test.ts": [2, 0, 0, 0],
     "packages/catalog/web/test/Draft/DraftModel.test.ts": [2, 0, 0, 0],
     "packages/catalog/web/test/Draft/KeptRows.test.ts": [4, 0, 0, 0],

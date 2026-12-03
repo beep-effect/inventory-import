@@ -26,9 +26,7 @@
     "./CsvCorpus": "./test/csvCorpus.ts",
     "./XlsxParityCases": "./test/xlsxParityCases.ts",
     "./Conversation": "./src/Conversation.state.ts",
-    "./TableViewState": "./src/internal/view.ts",
     "./Route": "./src/internal/route.ts",
-    "./AnsweredByWords": "./src/internal/answeredBy.ts",
     "./UploadMachine": "./src/Upload.state.ts",
     "./*.screen": "./src/*.screen.tsx",
     "./*.component": "./src/*.component.tsx",
@@ -87,6 +85,7 @@
     "layer": "web",
     "modules": [
       "Activity",
+      "Assistant",
       "Catalog",
       "Draft",
       "Items",
