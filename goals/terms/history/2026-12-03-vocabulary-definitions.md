@@ -2,7 +2,6 @@
 type: History
 title: Glossary terms can use the ERP vocabulary’s definitions
 description: The names a term can cite, how the glossary reads their definitions and the fixtures that check them.
-from: goals/terms
 ---
 
 A term carries exactly one of `description` and `vocabulary`.
