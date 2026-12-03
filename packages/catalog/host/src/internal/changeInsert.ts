@@ -105,37 +105,27 @@ export const plannedChanges = (
   )
 
 export declare namespace ChangeInsert {
-  export type Encoded =
-    | {
-        readonly rowNumber: number
-        readonly part: number
-        readonly sku: string
-        readonly status: "Ready" | "Update"
-        readonly decidedByName: string | null
-        readonly field: Field.Encoded
-        readonly from: string
-        readonly to: string
-        readonly source: ChangeSource.Encoded
-        readonly decidedBy: "Person" | "Rule"
-        readonly basis: string | null
-        readonly confidence: Confidence.Encoded | null
-        readonly how: ChangeHow
-        readonly basisFormat: "Case"
-      }
-    | {
-        readonly rowNumber: number
-        readonly part: number
-        readonly sku: string
-        readonly status: "Ready" | "Update"
-        readonly decidedByName: string | null
-        readonly field: Field.Encoded
-        readonly from: string
-        readonly to: string
-        readonly source: ChangeSource.Encoded
-        readonly decidedBy: "Person" | "Rule"
-        readonly basis: string | null
-        readonly confidence: Confidence.Encoded | null
-        readonly how: ChangeHow | ChangeHowWords
-        readonly basisFormat?: null
-      }
+  interface Columns {
+    readonly rowNumber: number
+    readonly part: number
+    readonly sku: string
+    readonly status: "Ready" | "Update"
+    readonly decidedByName: string | null
+    readonly field: Field.Encoded
+    readonly from: string
+    readonly to: string
+    readonly source: ChangeSource.Encoded
+    readonly decidedBy: "Person" | "Rule"
+    readonly basis: string | null
+    readonly confidence: Confidence.Encoded | null
+  }
+  interface Recorded extends Columns {
+    readonly how: ChangeHow
+    readonly basisFormat: "Case"
+  }
+  interface Historical extends Columns {
+    readonly how: ChangeHow | ChangeHowWords
+    readonly basisFormat?: null
+  }
+  export type Encoded = Recorded | Historical
 }
