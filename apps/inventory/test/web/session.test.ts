@@ -33,6 +33,8 @@ import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+import { readerTags } from "@beep/locale/LocaleTag"
+import { browserTimeZone } from "@beep/locale/ReaderRequest"
 
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
@@ -215,11 +217,11 @@ describe("the page's start", () => {
         Effect.map((sent) => sent.headers)
       )
       expect(A.map(t.page.asked, (request) => request.headers)).toEqual([{}])
-      t.registry.set(t.session.readerLanguage, "en-XA")
+      t.registry.set(t.session.readerLanguage, readerTags.preview)
       const preview = yield* headers
-      expect(preview["x-reader-time-zone"]).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
-      expect(preview["x-reader-preview"]).toBe("en-XA")
-      t.registry.set(t.session.readerLanguage, "es")
+      expect(preview["x-reader-time-zone"]).toBe(browserTimeZone())
+      expect(preview["x-reader-preview"]).toBe(readerTags.preview)
+      t.registry.set(t.session.readerLanguage, readerTags.spanish)
       expect((yield* headers)["x-reader-preview"]).toBeUndefined()
     })
   )
@@ -228,10 +230,10 @@ describe("the page's start", () => {
     "keeps the current language when a session refresh omits Content-Language",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* load({ ...pageStart() })
-      t.registry.set(t.session.readerLanguage, "es")
+      t.registry.set(t.session.readerLanguage, readerTags.spanish)
       answerAt(t.page, 0, nobody, 200)
       yield* AtomRegistry.getResult(t.registry, t.session.session).pipe(Effect.orDie)
-      expect(t.registry.get(t.session.readerLanguage)).toBe("es")
+      expect(t.registry.get(t.session.readerLanguage)).toBe(readerTags.spanish)
     })
   )
   it.effect(
