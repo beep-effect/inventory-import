@@ -69,7 +69,7 @@
     "packages/catalog/domain/src/Confirm/ConfirmPress.rules.ts": [1, 0, 0, 0],
     "packages/catalog/domain/src/Draft/DecisionHistory.rules.ts": [2, 0, 0, 0],
     "packages/catalog/domain/src/Draft/DraftRows.projection.ts": [1, 0, 0, 0],
-    "packages/catalog/domain/src/Draft/DraftStore.memory.ts": [9, 0, 0, 0],
+    "packages/catalog/domain/src/Draft/DraftStore.memory.ts": [8, 0, 0, 0],
     "packages/catalog/domain/src/Import/Rematch.rules.ts": [3, 0, 0, 0],
     "packages/catalog/domain/src/Import/Waited.rules.ts": [1, 0, 0, 0],
     "packages/catalog/domain/src/Import/values/ConfirmWrite.value.ts": [1, 0, 0, 0],

@@ -98,10 +98,7 @@ class UploadPiece extends S.Opaque<UploadPiece, { readonly brand: unique symbol 
 
 const asStaged = DraftPlace.make({ change: 0, standing: "open" })
 const noFile: DraftCompared = {
-  table: StagedTable.make(
-    { fileName: "", kind: "csv", sheet: O.none(), headerRowNumber: 1, columns: [], rows: [], notes: [] },
-    { disableChecks: true }
-  ),
+  table: O.none(),
   storedItems: [],
   createdIds: [],
   suggestions: []
@@ -284,11 +281,11 @@ export const DraftStoreD1 = Layer.effect(
             : yield* pendingTable({ scope: scope.value, by: staged.value.by })
         if (O.isNone(pending) && (O.isNone(draft) || O.isNone(draft.value.head))) return noFile
         const table = yield* O.match(pending, {
-          onSome: Effect.succeed,
+          onSome: Effect.succeedSome,
           onNone: () =>
             O.match(draft, {
-              onSome: (one) => imports.table(one, organizationId),
-              onNone: () => Effect.succeed(noFile.table)
+              onSome: (one) => Effect.asSome(imports.table(one, organizationId)),
+              onNone: () => Effect.succeedNone
             })
         })
         // An incoming match or SKU edit can introduce a key before its facts are written. Keep the organization's

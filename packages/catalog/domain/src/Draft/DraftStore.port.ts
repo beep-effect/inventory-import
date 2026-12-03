@@ -30,13 +30,14 @@ import type { UndoLevel } from "./values/UndoLevel.value.ts"
 
 /**
  * What an import's review is compared against when a match is read: its staged file, the organization's stored items
- * under the file's keys, the rows the import itself created, and its suggestions.
+ * under the file's keys, the rows the import itself created, and its suggestions. The file is none when the store holds
+ * none for the import: a staged table has one column at least, so no file is not a table of none.
  *
  * @category models
  * @since 0.0.0
  */
 export type DraftCompared = {
-  readonly table: StagedTable
+  readonly table: O.Option<StagedTable>
   readonly storedItems: ReadonlyArray<ItemFields>
   readonly createdIds: ReadonlyArray<string>
   readonly suggestions: ReadonlyArray<Suggestion>

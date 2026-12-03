@@ -118,15 +118,9 @@ export declare namespace DraftRowsState {
  */
 export const emptyDrafts: DraftRowsState = DraftRowsState.make({})
 
-/**
- * A file with no columns and no rows: what an import the test gave nothing for is compared against. Built as a value,
- * not decoded, since the staged table's schema asks for one column at least.
- */
+/** What an import the test gave nothing for is compared against: no file, and nothing beside it. */
 const noFile: DraftCompared = {
-  table: StagedTable.make(
-    { fileName: "", kind: "csv", sheet: O.none(), headerRowNumber: 1, columns: [], rows: [], notes: [] },
-    { disableChecks: true }
-  ),
+  table: O.none(),
   storedItems: [],
   createdIds: [],
   suggestions: []
@@ -314,7 +308,10 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
       importId
     }: Parameters<DraftStoreShape["compared"]>[0]): Effect.fn.Return<DraftCompared> {
       const state = yield* Ref.get(ref)
-      return O.match(HashMap.get(state.compared, importId), { onNone: () => noFile, onSome: identity })
+      return O.match(HashMap.get(state.compared, importId), {
+        onNone: () => noFile,
+        onSome: (held) => ({ ...held, table: O.some(held.table) })
+      })
     })
     const write: DraftStoreShape["write"] = Effect.fn("DraftStore.write")(function* (
       writes: ReadonlyArray<DraftWrite>

@@ -881,7 +881,26 @@ export const outOfForce = (
       return { rows: one.rows, taken: [...sofar.taken, ...one.taken] }
     }
   )
-  const reads = R.filterMap(read.rows, (row) =>
+  return OutOfForce.make({ reads: readsOf(read.rows), takenBack: read.taken })
+}
+
+/**
+ * What the decisions made read as when the store holds no file for the import: no column of a match reads, so no match
+ * moves one and none takes anything back. It is what `outOfForce` finds for the same decisions over a file of no
+ * columns, which no staged table can be.
+ *
+ * @example
+ * outOfForceWithoutFile(DecisionsMade.make({ own: {}, groups: [] }))
+ * // { reads: {}, takenBack: [] }
+ * @category rules
+ * @since 0.0.0
+ */
+export const outOfForceWithoutFile = (made: DecisionsMade): OutOfForce =>
+  OutOfForce.make({ reads: readsOf(rowsMade(made)), takenBack: [] })
+
+// Each row as its own decision and the group parts still in force read together; a row with neither reads as nothing.
+const readsOf = (rows: Readonly<Record<string, RowMade>>): SavedDecisions =>
+  R.filterMap(rows, (row) =>
     O.match(
       readThrough(
         O.map(row.own, (own) => own.decision),
@@ -890,8 +909,6 @@ export const outOfForce = (
       { onNone: () => Result.failVoid, onSome: Result.succeed }
     )
   )
-  return OutOfForce.make({ reads, takenBack: read.taken })
-}
 
 /**
  * What one match took back, as `takenBackOfMatch` names it: each part of that matching by row, field and kind, a part
