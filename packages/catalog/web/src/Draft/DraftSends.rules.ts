@@ -11,15 +11,18 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { RowDecision } from "./Draft.state.ts"
-import { Draft, DraftEffect, Stepped, deltaOf, eachDecision, only } from "./Draft.state.ts"
+import { deltaOf, eachDecision, flying, only } from "./Draft.rules.ts"
 import { noSides, overBound } from "./DraftHolds.data.ts"
 import { changeLatest, changesOf, editing, latest, noneLive } from "./DraftHolds.rules.ts"
 import { lined } from "./DraftLines.rules.ts"
 import { firstSent, matchWithin, oldestOf } from "./DraftParts.rules.ts"
 import { Flight } from "./values/Flight.value.ts"
+import { Intent } from "./values/Intent.value.ts"
 import type { Sides } from "./values/Side.value.ts"
 import { Side } from "./values/Side.value.ts"
+import type { RowDecision } from "./values/State.value.ts"
+import { State } from "./values/State.value.ts"
+import { Stepped } from "./values/Stepped.value.ts"
 import { Waiting } from "./values/Waiting.value.ts"
 
 // -- Sends -----------------------------------------------------------------------------------------------------------
@@ -35,25 +38,25 @@ import { Waiting } from "./values/Waiting.value.ts"
 const overOf = (side: Side): ReadonlyArray<O.Option<RowDecision>> => A.takeRight(eachDecision(side.seen), overBound)
 
 /** Sends what waits when nothing is out: one save carries every row changed since the last one was sent. */
-export const sending = (input: Draft): Stepped => {
+export const sending = (input: State): Stepped => {
   const draft = lined(input)
   if (O.isSome(draft.flight) || R.isEmptyReadonlyRecord(draft.unsent)) return only(draft)
   // With no picture held (the draft was let go, and the step has not read the import since) nothing says whether the
   // import can still be decided; nor while a picture is awaited after a confirm that was refused or lost.
   if (O.isNone(draft.held) || draft.waitsForPicture)
-    return Stepped.make({ draft, effects: [DraftEffect.cases.Ask.make({})] }, { disableChecks: true })
+    return Stepped.make({ state: draft, intents: [Intent.cases.Ask.make({})] }, { disableChecks: true })
   const rows = R.map(draft.unsent, (side) => firstSent(draft, side))
   const id = draft.lastId + 1
   return Stepped.make(
     {
-      draft: {
+      state: {
         ...draft,
         lastId: id,
         flight: O.some(Flight.make({ id, rows }, { disableChecks: true })),
         unsent: R.filter(draft.unsent, (side) => O.isSome(matchWithin(draft, side)))
       },
-      effects: [
-        DraftEffect.cases.Send.make(
+      intents: [
+        Intent.cases.Send.make(
           {
             id,
             delta: deltaOf(changesOf(rows)),
@@ -76,10 +79,10 @@ export const sending = (input: Draft): Stepped => {
  * them is live any more.
  */
 const backToUnsent: {
-  (rows: Sides, mayHold: (sent: Side) => Side["seen"]): (draft: Draft) => Draft
-  (draft: Draft, rows: Sides, mayHold: (sent: Side) => Side["seen"]): Draft
-} = dual(3, (draft: Draft, rows: Sides, mayHold: (sent: Side) => Side["seen"]): Draft =>
-  editing(noneLive(Draft.make({ ...draft, flight: O.none() }, { disableChecks: true })), (book) => {
+  (rows: Sides, mayHold: (sent: Side) => Side["seen"]): (draft: State) => State
+  (draft: State, rows: Sides, mayHold: (sent: Side) => Side["seen"]): State
+} = dual(3, (draft: State, rows: Sides, mayHold: (sent: Side) => Side["seen"]): State =>
+  editing(noneLive(State.make({ ...draft, flight: O.none() }, { disableChecks: true })), (book) => {
     for (const [rowId, sent] of R.toEntries(rows)) {
       if (O.isSome(latest(book, rowId))) {
         changeLatest(book, rowId, (side) =>
@@ -94,21 +97,21 @@ const backToUnsent: {
 
 /** Back, with a fate not known: the server may hold each of them. */
 export const landingUnknown: {
-  (draft: Draft, rows: Sides): Draft
-  (rows: Sides): (draft: Draft) => Draft
-} = dual(2, (draft: Draft, rows: Sides): Draft => backToUnsent(draft, rows, (sent) => [sent.decision]))
+  (draft: State, rows: Sides): State
+  (rows: Sides): (draft: State) => State
+} = dual(2, (draft: State, rows: Sides): State => backToUnsent(draft, rows, (sent) => [sent.decision]))
 
 /** Back, with the server's word that it wrote none of them. */
 export const notLanded: {
-  (draft: Draft, rows: Sides): Draft
-  (rows: Sides): (draft: Draft) => Draft
-} = dual(2, (draft: Draft, rows: Sides): Draft => backToUnsent(draft, rows, () => []))
+  (draft: State, rows: Sides): State
+  (rows: Sides): (draft: State) => State
+} = dual(2, (draft: State, rows: Sides): State => backToUnsent(draft, rows, () => []))
 
 /** The rows out with this id: none where another save or confirm is out, or none is. */
 export const outWith: {
-  (draft: Draft, id: number): O.Option<Sides>
-  (id: number): (draft: Draft) => O.Option<Sides>
-} = dual(2, (draft: Draft, id: number): O.Option<Sides> =>
+  (draft: State, id: number): O.Option<Sides>
+  (id: number): (draft: State) => O.Option<Sides>
+} = dual(2, (draft: State, id: number): O.Option<Sides> =>
   O.map(
     O.filter(draft.flight, (flight) => flight.id === id),
     (flight) => flight.rows
@@ -117,11 +120,11 @@ export const outWith: {
 
 /** An answer nobody waits for any more has come: nothing is remembered of its save. */
 export const withoutStray: {
-  (draft: Draft, id: number): Draft
-  (id: number): (draft: Draft) => Draft
-} = dual(2, (draft: Draft, id: number): Draft =>
+  (draft: State, id: number): State
+  (id: number): (draft: State) => State
+} = dual(2, (draft: State, id: number): State =>
   R.has(draft.strays, `${id}`)
-    ? Draft.make({ ...draft, strays: R.remove(draft.strays, `${id}`) }, { disableChecks: true })
+    ? State.make({ ...draft, strays: R.remove(draft.strays, `${id}`) }, { disableChecks: true })
     : draft
 )
 
@@ -132,7 +135,7 @@ export const withoutStray: {
  * closed), for this browser to keep: none when there are none. The fate of a save that is out is not known after a
  * reload: what it carries may be on the server.
  */
-export const waiting = (draft: Draft): O.Option<Waiting> => {
+export const waiting = (draft: State): O.Option<Waiting> => {
   if (draft.ended) {
     return O.map(draft.leftOver, (named) =>
       Waiting.make({
@@ -143,7 +146,7 @@ export const waiting = (draft: Draft): O.Option<Waiting> => {
       })
     )
   }
-  const { lines, unsent: rows } = landingUnknown(draft, Draft.flying(draft))
+  const { lines, unsent: rows } = landingUnknown(draft, flying(draft))
   return R.isEmptyReadonlyRecord(rows) && R.isEmptyReadonlyRecord(lines)
     ? O.none()
     : O.some(Waiting.make({ rows, lines, confirms: draft.confirms, leftOver: O.none() }, { disableChecks: true }))

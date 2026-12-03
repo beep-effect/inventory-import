@@ -30,7 +30,7 @@ import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewF
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { askBeforeLeaving } from "@inventory/catalog-web/Draft/Leaving.atoms"
 import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
@@ -322,7 +322,10 @@ const page: {
             return registry.mount(followDraftOf(id))
           },
           decide: (rowId: string) =>
-            registry.set(draftEventsOf(id), DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
+            registry.set(
+              draftEventsOf(id),
+              DraftState.Message.cases.Decided.make({ changes: { [rowId]: O.some(out) } })
+            ),
           answer: dual(2, (n: number, revision: number): Effect.Effect<boolean> => {
             const requiredEntry1 = A.get(saves, n)
             assertTrue(O.isSome(requiredEntry1), "expected saves[n]")
@@ -796,7 +799,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       t.registry.set(t.who, marcus)
       yield* settle
       browser.said.length = 0
-      t.registry.set(draftEventsOf(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.Message.cases.ConfirmPressed.make({}))
       yield* settle
       // The button said what that screen showed: nothing is confirmed, row 2 is not imported unseen. The screen is
       // drawn again for Marcus (row 2 as the server holds it), and says why.
@@ -808,7 +811,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       // Dana's row stays kept for her.
       expect(R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))).toBe(true)
       // Marcus presses again, on what he now sees: that is confirmed.
-      t.registry.set(draftEventsOf(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.Message.cases.ConfirmPressed.make({}))
       yield* settle
       expect(A.map(t.commits, (commit) => [commit.revision, R.keys(commit.set)])).toEqual([[4, []]])
     })
@@ -1041,7 +1044,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       // Dana leaves row 2 out, and presses the confirm while its save is out: the confirm waits.
       t.decide("row-2")
       yield* settle
-      t.registry.set(draftEventsOf(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.Message.cases.ConfirmPressed.make({}))
       yield* settle
       // Marcus signs in on this page; then Dana's save answers, and the confirm that waited for it is due.
       t.registry.set(t.who, marcus)
@@ -1083,7 +1086,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       expect([A.length(t.saves), session.times(), t.registry.get(session.asked)]).toEqual([1, 1, true])
       // The cookie is Marcus's now; the page still says Dana. She presses Save again: the save waits for the answer.
       server.current = { ...server.current, signedOut: false }
-      t.registry.set(draftEventsOf(id), DraftEvent.cases.SaveAgain.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.Message.cases.SaveAgain.make({}))
       yield* settle
       expect(A.length(t.saves)).toBe(1)
       // The answer: Marcus. The page is left, never his; nothing of Dana's goes as him, and her row stays kept for her.
@@ -1125,7 +1128,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       t.decide("row-2")
       yield* settle
       server.current = { ...server.current, signedOut: false }
-      t.registry.set(draftEventsOf(id), DraftEvent.cases.SaveAgain.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.Message.cases.SaveAgain.make({}))
       yield* settle
       expect(A.length(t.saves)).toBe(1)
       // The answer: Dana is still signed in. The held save goes.
@@ -1163,7 +1166,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
       t.decide("row-2")
       yield* settle
       server.current = { ...server.current, signedOut: false }
-      t.registry.set(draftEventsOf(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.Message.cases.ConfirmPressed.make({}))
       yield* settle
       expect(t.commits).toEqual([])
       yield* session.answer(memberOf({ ...memberStart, account: "mem_marcus", id: "mem_marcus" }))
@@ -1356,7 +1359,7 @@ describe("what the runner asks for while nobody looks", () => {
       leave()
       yield* settle
       server.current = { ...server.current, view: O.some(viewAt({ id, revision: 4 })) }
-      t.registry.set(draftEventsOf(id), DraftEvent.cases.SaveAgain.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.Message.cases.SaveAgain.make({}))
       yield* settle
       expect(A.map(t.saves, (save) => save.payload.set)).toEqual([{ "row-2": out }])
     })

@@ -124,8 +124,11 @@
       "from": ["packages/catalog/web/src/internal/view.ts"]
     },
     "packages/catalog/web/src/Catalog.runtime.ts": [1, 0, 0, 0],
+    "packages/catalog/web/src/Draft/Draft.rules.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/catalog/web/src/Draft/Draft.state.ts"]
+    },
     "packages/catalog/web/src/Draft/Draft.runtime.ts": [1, 0, 0, 0],
-    "packages/catalog/web/src/Draft/Draft.state.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Draft/DraftConfirm.rules.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Draft/DraftHolds.rules.ts": [3, 0, 0, 0],
     "packages/catalog/web/src/Draft/DraftLines.rules.ts": [2, 0, 0, 0],
