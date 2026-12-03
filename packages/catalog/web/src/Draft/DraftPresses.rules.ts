@@ -151,9 +151,12 @@ export const picking: {
             A.filter(sides, (one) => one !== side),
             mayHold
           )
+          // Picking a side is a new decision here. Keep earlier sends with that decision across a reload.
+          const earlier = O.match(R.get(book.sentBefore, rowId), { onNone: A.empty, onSome: identity })
+          delete book.sentBefore[rowId]
           book.unsent[rowId] = {
             ...side,
-            seen: eachDecision([...side.seen, ...(said ? [theirs] : []), ...others]),
+            seen: eachDecision([...side.seen, ...(said ? [theirs] : []), ...others, ...earlier]),
             // Hers from this tab now, whichever tab made it: this tab sends it.
             here: true,
             overtaken: false,
