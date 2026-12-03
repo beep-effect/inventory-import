@@ -1,19 +1,16 @@
 /**
  * `...Words` is a table of constants in a `.data.ts` file; a function that builds a sentence is named `...Sentence`
- * and sits in a `.rules.ts` file (Benjamin, 2026-11-29, explorations/module-taxonomy "four smaller conventions join the
- * ui-grammar goal"; 2026-11-30 "the words law reads values only"). A screen's words are then found in one kind of file,
+ * and sits in a `.rules.ts` file; the law reads values only. A screen's words are then found in one kind of file,
  * and a name says whether it is a table to read or a function to call. A layer that holds no `.data.ts` holds no
- * table of words: in the client a table is told to move to the web package that shows it (Benjamin, 2026-11-30, "the
- * client holds no word tables"), so this law never names a file `laws block-files` refuses. The law reads the house
+ * table of words: in the client a table is told to move to the web package that shows it (the client holds no word
+ * tables), so this law never names a file `laws block-files` refuses. The law reads the house
  * source of every UI
  * package (`internal/uiPackages.ts`): each package's `src/`, the app's `src/web/`, never a test and never the kit's
  * vendored folders. What it reads in a file, and what that reading leaves out, is in `internal/wordsCode.ts`.
  *
  * `ledgers/words.json` (in each package) names the files that break the rule today, each with how many names, which only
  * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
- * its first place. `noticeSentence` (`packages/catalog/web/src/Notices/Notices.rules.ts`) was listed as `noticeWords`
- * by Benjamin's ruling of 2026-11-30 until catalog-web's own step renamed it. A file's line comes off in the commit
- * that fixes it.
+ * its first place. A file's line comes off in the commit that fixes it.
  *
  * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
  *

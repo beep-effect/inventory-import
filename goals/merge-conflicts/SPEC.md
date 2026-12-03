@@ -2,7 +2,7 @@
 type: Goal
 title: "merge-conflicts"
 description: Logs, plans, ledgers, a generated test and the root registries laid out so two unrelated lanes never edit the same lines, a protocol for sweeps, and a census command that proves it.
-status: active
+status: done
 from: explorations/merge-conflicts
 ---
 
@@ -49,8 +49,10 @@ change to what a law counts. Conflicts between two feature branches in the same 
 - [x] `bun run beep conflicts census` reproduces research 01's counts on the commit it measured, but two: source and
       tests 259 (research 01: 253) and bookkeeping only 98 (99), from the rule that sorts a file into its kind
       ([decision](../../explorations/merge-conflicts/decisions/2026-12-03-census-reproduces-research-01.md)).
-- [ ] Over the 50 merges after step 7 lands, the census reports no merge that conflicted in a log, plan, ledger,
-      generated test or root registry only.
+- [x] Over the 50 merges after step 7 lands, the census reports no merge that conflicted in a log, plan, ledger,
+      generated test or root registry only. Counted after step 13's merge, `eece0638`, through step 14's merge
+      driver: `bun run beep conflicts census --after eece0638 --limit 50` passes on main `4e3dd0a7`
+      ([notes](history/2026-12-03-merge-driver.md)).
 
 ## Decisions
 

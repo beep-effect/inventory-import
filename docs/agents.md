@@ -16,6 +16,7 @@ beep-effect (`.agents/skills/README.md`, "From beep-effect"): `effect-first-deve
 `turborepo`, `quality-review-fix-loop`, `unslop`, `sparql-expert` and the eight `ontology-*` skills. They still name
 beep-effect's standards and paths in places; where they disagree with this file, this file wins. The rest are other
 people's, vendored with only their commands written for bun, and `create-beep-app` is Benjamin's starter tool.
+`documentation` is this repository's own.
 `/in-your-own-words`, `/grill-me` and `/teach` are Benjamin's to type (`disable-model-invocation`); `grilling` is the
 one you can run yourself, to put open decisions to him as questions.
 
@@ -25,6 +26,7 @@ one you can run yourself, to put open decisions to him as questions.
 | A bug survives one fix | `/diagnosing-bugs` | Reproduce first; no second guess without evidence |
 | Writing or changing Effect code | `effect-first-development`, `schema-first-development` | Schema first, then the `Context.Service` contract, then the implementation; check each API against Effect 4's source. Where they name beep-effect paths or packages that do not exist here, follow "Effect (version 4)" in [building](building.md) |
 | Refactoring code whose rules belong in a schema | `crispen` | Absorbs guard and decode helpers into existing schemas; not for new models |
+| Writing or changing a doc block, an example, a `@category` or a comment | `documentation` | Teaches [standards/documentation.md](standards/documentation.md), which wins where they differ: the block's layout, a dual's blocks, a schema's lead from its annotation, the thirteen categories, `ts` and `ts check` fences, and comments with no date, name, path or step |
 | Choosing a schema for a field, or checking what `effect/Schema` already ships | `schema-first-development`, `references/schema-index/` | `bun run beep schema-idioms lookup <string\|number\|bigint\|date\|other\|collections\|constructors\|getters>` prints one slice of the index, generated from the installed effect. In Claude Code a hook hints a field named like a richer value as it is written ([laws](laws.md)) |
 | Choosing an Effect module for a need | `effect-first-development`, `references/module-index/` | `bun run beep effect-idioms lookup <need>` prints the modules for one need from the installed Effect packages |
 | Starting a schema-heavy session in any harness | the prompt in [standards/schema-first-development-prompt.md](standards/schema-first-development-prompt.md) | Fill its fields and paste it; this repository's standards win where it drifts |
@@ -41,7 +43,7 @@ one you can run yourself, to put open decisions to him as questions.
 | Sign-in, sessions, organisations or roles | The six Better Auth skills, with the `better-auth` MCP server for its docs | Sign-in is installed: read [docs/auth.md](auth.md) first; where a skill disagrees with it, it wins (the skills assume a framework and a database the CLI can reach). After adding a plugin or field, `bun run beep app auth schema` prints the migration to add |
 | A Drizzle table, a Drizzle query, `drizzle.config.ts` or a drizzle-kit migration | `drizzle`, with no Drizzle MCP server | Read [standards/tables.md](standards/tables.md) first; where the skill disagrees with it, it wins. Never `push`, `migrate` or `pull` against a database Alchemy manages. The skill is drizzle-kit 1.0.0-rc.6's own, copied as published plus one section of ours ([decision](../explorations/ideal-architecture/decisions/2026-12-03-the-drizzle-skill-comes-back-without-its-mcp.md)). Drizzle is pinned in the root catalog and not yet used by any package (goals/drizzle) |
 | Closing a goal | `/quality-review-fix-loop` | Read-only reviewers in parallel, then fixes by file ownership. Product findings come to Benjamin, not to a fixer |
-| Adding or changing anything under `docs/`, `explorations/` or `goals/` | `okf-open-knowledge-format` | Frontmatter with `type`, `title`, `description`; list a `docs/` file in its folder's `index.md`, then `bun run beep docs check`. Links inside `docs/` are relative (`../kit.md`), never `/`-rooted |
+| Adding or changing anything under `docs/`, `explorations/`, `goals/` or the root `decisions/` | `okf-open-knowledge-format` | Frontmatter with `type`, `title`, `description`; list a `docs/` file in its folder's `index.md`, then `bun run beep docs check`, which holds the files to OKF 0.3 by the repository's own check (the skill describes 0.2, and its `scripts/validate.sh` is not run). Links inside `docs/` are relative (`../kit.md`), never `/`-rooted |
 | Starting a new repository, or adding a starter module | `create-beep-app` | Benjamin's starter tool; `beep.json` records which modules this repository was made with |
 
 ## Sub-agents

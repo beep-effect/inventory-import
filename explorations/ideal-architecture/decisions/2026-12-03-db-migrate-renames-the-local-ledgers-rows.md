@@ -3,6 +3,8 @@ type: Decision
 title: "db migrate renames the local ledger's fourteen rows"
 date: 2026-12-03
 state: superseded
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones"
 ---
 
 Superseded the same day by

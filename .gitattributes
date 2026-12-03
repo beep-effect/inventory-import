@@ -1,0 +1,5 @@
+# A plan's tables merge row by row, and a generated page is written again by its command, never merged as text:
+# `bun run beep conflicts merge --help` (registered by `bun run beep conflicts install`, which `bun install` runs).
+goals/*/PLAN.md merge=beep
+docs/commands.md merge=beep
+docs/map.md merge=beep
