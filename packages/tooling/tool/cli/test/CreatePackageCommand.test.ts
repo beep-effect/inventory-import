@@ -63,7 +63,7 @@ layer(TestLayer)((it) => {
       ["charts", "--family", "ui-system", "--layer", "review", "--module", "Charts/Bars"],
       '--module "Charts/Bars" cannot name a module\'s folder, and laws module-folders would refuse it in beep.modules'
     ],
-    [["stripe", "--family", "drivers", "--module", "Stripe"], "--family drivers takes no --module (Stripe)"],
+    [["a-b-c-d-e", "--family", "drivers", "--module", "Stripe"], "--family drivers takes no --module (Stripe)"],
     [
       ["pricing", "--family", "context", "--layer", "web", "--module", tooLong],
       `--module "${tooLong}" is too long for the module's first file`

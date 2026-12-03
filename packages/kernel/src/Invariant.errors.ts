@@ -7,9 +7,7 @@
 
 import * as S from "effect/Schema"
 
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("Invariant")
+import { $I } from "./internal/identity.ts"
 
 /**
  * Something the code relies on did not hold: a count that answered no row, a binding that is not there. It goes to
@@ -20,16 +18,16 @@ const $I = $KernelId.create("Invariant")
  *
  * @category errors
  */
-export class Invariant extends S.TaggedError<Invariant, { readonly brand: unique symbol }>($I`Invariant`)(
+export class Invariant extends S.TaggedError<Invariant, { readonly brand: unique symbol }>($I.id("Invariant"))(
   "Invariant",
   {
     message: S.String.pipe(
       S.annotateKey({ description: "What broke, for whoever reads the log: never row content or a secret." })
     )
   },
-  $I.annoteError<Invariant>("Invariant", {
+  {
     description: "A broken invariant: something the code relies on did not hold. A defect, never a refusal."
-  })
+  }
 ) {}
 
 /**

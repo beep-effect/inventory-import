@@ -142,7 +142,7 @@ describe("laws internals", () => {
             'import { RowSchema, helper } from "./internal/rows.ts"',
             'import * as Rows from "./internal/rows.ts"',
             "export const take = (row: Row): number => helper(row)",
-            "export class State extends Made<State>()({ rows: List(RowSchema) }, $I.note()) {}",
+            'export class State extends Made<State>($I.id("State"))({ rows: List(RowSchema) }, $I.named("State", { description: "State" })) {}',
             "export interface Shape { readonly one: Rows.Row }",
             "export declare namespace State { export type Encoded = { readonly rows: ReadonlyArray<Row> } }",
             "const inside = (row: Row): Row => row",

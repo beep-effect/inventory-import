@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/identity-next": "workspace:*",
     "@beep/schema": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "effect": "catalog:"

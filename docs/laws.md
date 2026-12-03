@@ -469,9 +469,10 @@ copied tests included, with no override.
 `Str.includes("x")(name)`, `R.toEntries(r)`); `concurrency` stated on every `Effect.forEach` and `Effect.all`
 (`{ concurrency: 1 }` keeps them sequential); no `yield*` inside a call's arguments (yield, then call); time from
 `Clock` or `DateTime`, randomness from `Random`, ids from `effect/crypto/SecureRandom`, logs through `Effect.log`, never
-`console`; service keys that follow the package and path (`"@inventory/app/server/Activities"`, as the
-`deterministicKeys` rule derives it); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
+`console`; service keys from the package composer (`$I.id("Activities")`); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
 `effect/Function`; see `hasRole`; `dual:check`). Schema classes carry a brand and are built with `.make`.
+
+A package not yet swept still uses the old composer.
 
 **How a ledger line follows its file** (`Laws/internal/ledger.ts`, for every law whose ledger lists a number of
 places a file; its tests are `packages/tooling/tool/cli/test/LedgerCarry.test.ts`). A ledger only falls, and it is
@@ -748,6 +749,23 @@ ledger part, so a base from before the marker is still a base.
   exact: every file under `src/components` and `src/hooks` has one key, every key names a file that exists, and no
   wildcard reaches into either folder, so a component the shadcn CLI adds cannot be forgotten. The kit's house files
   are `laws pattern-keys`'. Its tests are `packages/tooling/tool/cli/test/Exports.test.ts`.
+- **`laws identity`** (`identity:check`) checks the [eight identity rules](standards/identity.md) in the source of
+  each workspace that uses the new maker in `src/internal/identity.ts`. A maker elsewhere in unswept source
+  gets R1, including when it is aliased. `--write` repairs mechanical cases and formats the changed
+  files. Before writing source, it checks all proposed names together. Declarations that would share a name
+  stay for their author to distinguish. Both write modes check the resulting package source and report outstanding work. `--write --tests` converts
+  old composer calls in the package's own `test/` and an app's `cli/test/`. Source comes from its `src/` and an app's `cli/src/` with the
+  nearest package manifest as the boundary. Nested test, fixture and story sources are excluded. The reader follows
+  local const bindings, literal object spreads, static member projections and literal arrays. It cannot enumerate
+  the members of an imported object or the result of an arbitrary function. Such a spread or projection alone is
+  insufficient evidence of a schema: real packages export lookup tables, helpers and literal lists this way.
+  A schema-shaped method on an imported value is checked because schemas can be imported. The fixer leaves a
+  receiver whose schema type depends on another file for the writer. A local ordinary object, function or literal
+  can use the same method names. After a naming annotation only the documented schema operations and the imported
+  `withStatics` helper preserve the name. A class or error lists its annotation fields explicitly and supplies a
+  nonblank description. `--census` counts pending conversions across all owned workspaces, excluding valid
+  persisted request-context keys. A block with a record the reader cannot resolve still needs a composer call
+  at the block and counts in the bare-block column.
 - **`laws internals`** reads every workspace against [the public-surface standard](standards/internals.md), PS-1
   to PS-14: its `exports`, every file under `src/` and `test/` (and an app's `cli/`), and each file's imports, with
   a key resolved as node resolves it. It lists each place that breaks a rule under the rule's name, a vendored one

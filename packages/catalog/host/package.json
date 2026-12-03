@@ -60,6 +60,7 @@
   },
   "dependencies": {
     "@beep/d1": "workspace:*",
+    "@beep/identity-next": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/openrouter": "workspace:*",
     "@beep/schema": "workspace:*",
