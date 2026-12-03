@@ -8,6 +8,7 @@
 import * as Str from "effect/String"
 
 import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import { Code } from "@inventory/ui/Code.component"
 import { NotSet } from "@inventory/ui/NotSet.component"
 import type { Tone } from "@inventory/ui/StatusPill.component"
 import { StatusPill } from "@inventory/ui/StatusPill.component"
@@ -23,11 +24,11 @@ export function ResultTableText(props: ResultTableTextProps) {
 }
 
 const outcomeTone = {
-  created: "success",
-  updated: "success",
-  already: "neutral",
-  notImported: "danger",
-  takenBack: "outline"
+  Created: "Success",
+  Updated: "Success",
+  Already: "Neutral",
+  NotImported: "Danger",
+  TakenBack: "Outline"
 } as const satisfies Record<OutcomeKind, Tone>
 
 /** What the outcome cell takes: what the confirm did with the row. */
@@ -36,4 +37,32 @@ export type ResultTableOutcomeProps = { readonly outcome: OutcomeKind }
 /** Where a row stands, in words and colour. */
 export function ResultTableOutcome(props: ResultTableOutcomeProps) {
   return <StatusPill tone={outcomeTone[props.outcome]}>{importWords[props.outcome]}</StatusPill>
+}
+
+/** The name of the item in this row. */
+export type ResultTableNameProps = { readonly name: string }
+
+/** The name column shows the file's text. */
+export function ResultTableName(props: ResultTableNameProps) {
+  return <ResultTableText value={props.name} />
+}
+
+/** The outcome of this row. */
+export type ResultTableStatusProps = { readonly outcome: OutcomeKind }
+
+/** The status column shows the outcome as a pill. */
+export function ResultTableStatus(props: ResultTableStatusProps) {
+  return <ResultTableOutcome outcome={props.outcome} />
+}
+
+/** The SKU of the item in this row. */
+export type ResultTableSkuProps = { readonly sku: string }
+
+/** The SKU column shows the file's code. */
+export function ResultTableSku(props: ResultTableSkuProps) {
+  return (
+    <Code>
+      <ResultTableText value={props.sku} />
+    </Code>
+  )
 }

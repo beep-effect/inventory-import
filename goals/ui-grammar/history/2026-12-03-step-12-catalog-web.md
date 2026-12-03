@@ -2,7 +2,6 @@
 type: History
 title: "Step 12, packages/catalog/web: every file and where it went, and every ledger line that fell"
 description: Where each file of packages/catalog/web went in each pull request of step 12, how many importers each move rewrote, each catalog ledger line before and after, what was proven by breaking the code, the build's chunk lists, what was not checked, and what differs from the plan.
-from: goals/ui-grammar
 ---
 
 # packages/catalog/web, 2026-12-03
@@ -2349,3 +2348,401 @@ Not seen on screen: "Preparing" with an estimate ("of about"), Cancel pressed mi
 result was not read), the file-not-kept line and "Stopped before it was saved", the sheet chooser of an .xlsx with
 several sheets, the "This file has no items" refusal, a German browser locale, and a build (the step's close looks at
 an upload in a build).
+
+## Pull request F
+
+### F1. Review rules, cell forms and match notices
+
+Paths in the next table are inside `packages/catalog/web`. A reader is a distinct source or test file with an import from the old file or its package key, counted on the base commit.
+
+| Before | After | Readers before |
+| --- | --- | ---: |
+| `src/internal/cellDrafts.ts` | `src/Review/CellDrafts.rules.ts`, `src/Review/values/DimensionsDraft.value.ts`, `src/Review/values/VendorDraft.value.ts` | 7 |
+| `src/Dimensions.form.ts` | `src/Review/Dimensions.form.ts` | 3 |
+| `src/ImportReview.rules.ts` | `src/Review/ImportReview.rules.ts`, `src/Review/ImportReview.data.ts`, `src/Review/values/StoredAnswer.value.ts` | 9 |
+| `src/MatchNotices.atoms.ts` | `src/Review/MatchNotices.atoms.ts` | 2 |
+| `src/TakeBack.rules.ts` | `src/Review/TakeBack.rules.ts` | 3 |
+| `src/Vendors.form.ts` | `src/Review/Vendors.form.ts`, `src/Review/Vendors.rules.ts` | 3 |
+| `src/internal/CellForms.tsx` | `src/Review/VendorsForm.component.tsx`, `src/Review/DimensionsForm.component.tsx`, `src/Review/CellFormActions.component.tsx`, `src/Review/CellForms.rules.ts` | 1 |
+| `src/internal/WhyFlagged.tsx` | `src/Review/WhyFlagged.component.tsx`, `src/Review/WhyFlagged.rules.ts` | 1 |
+| `test/CellFormsFocus.test.ts` | `test/Review/CellFormsFocus.test.ts` | 0 |
+| `test/Dimensions.form.test.ts` | `test/Review/Dimensions.form.test.ts` | 0 |
+| `test/ItemImport.test.ts` | `test/Review/ItemImport.test.ts` | 0 |
+| `test/ReviewRules.test.ts` | `test/Review/ReviewRules.test.ts` | 0 |
+| `test/Vendors.form.test.ts` | `test/Review/Vendors.form.test.ts` | 0 |
+| `test/reviewHonesty.test.ts` | `test/Review/reviewHonesty.test.ts` | 0 |
+| `test/reviewParity.test.ts` | `test/Review/reviewParity.test.ts` | 0 |
+
+The two exact package keys, `./CellDrafts` and `./ImportReview`, closed. All readers use existing patterns or relative imports. The two form definitions remain private. The two new tests in `test/Review/` cover draft defaults, popover actions, field errors and proposal wording. The fold tests already live under Review. The test of the review draft stays with its atoms for F4.
+
+The vendor rules also provide the count check used by the form. Each preceding vendor is a valid placeholder, so the import reader names the same line and box as before. Building those lines from the known index keeps the form’s three-line limit in one place and avoids importing the form from its own rules.
+
+### F1 ledgers
+
+Paths below start in `packages/catalog/web/`. A missing line counts as zero. The WhyFlagged display trims stay with the component. Its one fallback picks a label for a proposal and follows that function into the rules under the defaults split rule. The cell draft trims follow their rules. The old combined component had no trim, so its exact exemption was removed.
+
+| Law | Old file | New file with a line | Before | After |
+| --- | --- | --- | ---: | ---: |
+| block-files | `src/ImportReview.rules.ts` | — | 1 | 0 |
+| block-files | `src/internal/CellForms.tsx` | — | 1 | 0 |
+| block-files | `src/internal/WhyFlagged.tsx` | — | 1 | 0 |
+| block-files | `src/internal/cellDrafts.ts` | — | 1 | 0 |
+| comment-paths | `test/Dimensions.form.test.ts` | — | 1 | 0 |
+| comment-paths | `test/Vendors.form.test.ts` | — | 1 | 0 |
+| comment-paths | `test/reviewHonesty.test.ts` | — | 1 | 0 |
+| comment-paths | `test/reviewParity.test.ts` | — | 2 | 0 |
+| module-folders | `src/Dimensions.form.ts` | — | 1 | 0 |
+| module-folders | `src/ImportReview.rules.ts` | — | 1 | 0 |
+| module-folders | `src/MatchNotices.atoms.ts` | — | 1 | 0 |
+| module-folders | `src/TakeBack.rules.ts` | — | 1 | 0 |
+| module-folders | `src/Vendors.form.ts` | — | 1 | 0 |
+| module-folders | `test/CellFormsFocus.test.ts` | — | 1 | 0 |
+| module-folders | `test/Dimensions.form.test.ts` | — | 1 | 0 |
+| module-folders | `test/ItemImport.test.ts` | — | 1 | 0 |
+| module-folders | `test/ReviewRules.test.ts` | — | 1 | 0 |
+| module-folders | `test/Vendors.form.test.ts` | — | 1 | 0 |
+| module-folders | `test/reviewHonesty.test.ts` | — | 1 | 0 |
+| module-folders | `test/reviewParity.test.ts` | — | 1 | 0 |
+| pattern-keys | `src/ImportReview.rules.ts` | — | 1 | 0 |
+| pattern-keys | `src/internal/cellDrafts.ts` | — | 1 | 0 |
+| props-types | `src/internal/CellForms.tsx` | — | 2 | 0 |
+| props-types | `src/internal/WhyFlagged.tsx` | — | 1 | 0 |
+| provenance | `src/ImportReview.rules.ts` | `src/Review/ImportReview.rules.ts` | 3 | 3 |
+| provenance | `test/CellFormsFocus.test.ts` | `test/Review/CellFormsFocus.test.ts` | 1 | 1 |
+| provenance | `test/Dimensions.form.test.ts` | — | 1 | 0 |
+| provenance | `test/Vendors.form.test.ts` | — | 1 | 0 |
+| test-asserts | `test/ItemImport.test.ts` | `test/Review/ItemImport.test.ts` | 15 | 15 |
+| test-asserts | `test/ReviewRules.test.ts` | `test/Review/ReviewRules.test.ts` | 7 | 7 |
+| test-asserts | `test/Vendors.form.test.ts` | `test/Review/Vendors.form.test.ts` | 1 | 1 |
+| test-asserts | `test/reviewHonesty.test.ts` | `test/Review/reviewHonesty.test.ts` | 4 | 4 |
+| test-asserts | `test/reviewParity.test.ts` | `test/Review/reviewParity.test.ts` | 1 | 1 |
+| unchecked | `src/internal/cellDrafts.ts` | `src/Review/CellDrafts.rules.ts` | 1 | 1 |
+| words | `src/ImportReview.rules.ts` | — | 1 | 0 |
+| words | `src/Vendors.form.ts` | — | 3 | 0 |
+| words | `src/internal/CellForms.tsx` | — | 1 | 0 |
+| words | `src/internal/WhyFlagged.tsx` | — | 1 | 0 |
+| defaults-baseline | `src/ImportReview.rules.ts` | `src/Review/ImportReview.rules.ts` | [2, 0, 0, 0] | [2, 0, 0, 0] |
+| defaults-baseline | `src/MatchNotices.atoms.ts` | `src/Review/MatchNotices.atoms.ts` | [1, 0, 0, 0] | [1, 0, 0, 0] |
+| defaults-baseline | `src/internal/WhyFlagged.tsx` | `src/Review/WhyFlagged.rules.ts` | [1, 0, 0, 0] | [1, 0, 0, 0] |
+
+### F1 checks
+
+Changing the default unit from cm to in failed the draft defaults test. Replacing the Keep label failed all three keep-or-replace button tests. Changing the shared Save label, ignoring a field error’s message and replacing the word “empty” each failed its own popover test. Changing the match notice key, writing width in the length field, withholding a vendor name and reducing the number of named take-back rows each failed a test. The focused tests passed after restoring these changes.
+
+Fallow found no import cycles. The production identity check passed before and after. This part had no browser walk, deployment or live import. The existing fold files, lazy imports, screen prefetch and two import-time atom modules stay in place. F2 owns the Review screen split, F3 the Result screen and F4 the draft and live-review atoms.
+
+### F1 production chunks
+
+Both builds emitted 57 browser and 11 Worker JavaScript files. All sizes below are kB before gzip as Vite reported them. The four lazy modules still have separate browser chunks.
+
+| Environment | Chunk | Before | After |
+| --- | --- | ---: | ---: |
+| Browser | `ActivityPage.screen` | 6.62 | 6.62 |
+| Browser | `Catalog.data` | 11.12 | 11.12 |
+| Browser | `CatalogForms.runtime` | 3.09 | 3.09 |
+| Browser | `ColumnMatch.hook` | 1.61 | 1.61 |
+| Browser | `Csv` | 38.69 | 38.69 |
+| Browser | `Csv.rules` | 27.05 | 27.05 |
+| Browser | `Drawn.rules` | 0.34 | 0.34 |
+| Browser | `HeldCsv.rules` | 0.17 | 0.17 |
+| Browser | `ImportPage.screen` | 82.06 | 82.06 |
+| Browser | `ImportView.atoms` | 42.59 | 42.58 |
+| Browser | `ImportWords.data` | 0.20 | 0.20 |
+| Browser | `ItemsPage.screen` | 51.45 | 51.44 |
+| Browser | `ListTable.component` | 5.26 | 5.26 |
+| Browser | `MatchStep.screen` | 3.38 | 3.38 |
+| Browser | `NotImported.rules` | 0.46 | 0.46 |
+| Browser | `NotSet.component` | 0.15 | 0.15 |
+| Browser | `Optimistic.rules` | 104.36 | 104.37 |
+| Browser | `Otlp.layer` | 15.91 | 15.91 |
+| Browser | `PageHeader.component` | 1.49 | 1.49 |
+| Browser | `PastImports.component` | 3.58 | 3.58 |
+| Browser | `PeoplePage.screen` | 8.62 | 8.62 |
+| Browser | `PhoneDrawer.component` | 31.51 | 31.51 |
+| Browser | `ProposedValue.component` | 4.24 | 4.24 |
+| Browser | `Reader.main` | 245.99 | 245.99 |
+| Browser | `ResultStep.screen` | 10.05 | 10.05 |
+| Browser | `ReviewDraft.atoms` | 48.54 | 48.53 |
+| Browser | `ReviewStep.screen` | 259.13 | 259.11 |
+| Browser | `ReviewStepSkeleton.component` | 1.83 | 1.83 |
+| Browser | `SavedProgress.atoms` | 2.18 | 2.18 |
+| Browser | `SessionDecode.rules` | 0.14 | 0.14 |
+| Browser | `SheetLayout.rules` | 13.60 | 13.60 |
+| Browser | `StatusPill.component` | 5.51 | 5.51 |
+| Browser | `TablePageSkeleton.component` | 0.55 | 0.55 |
+| Browser | `TableSkeleton.component` | 7.40 | 7.40 |
+| Browser | `Views.component` | 0.41 | 0.41 |
+| Browser | `Workspace.component` | 18.71 | 18.71 |
+| Browser | `Xlsx.rules` | 108.11 | 108.11 |
+| Browser | `alert-dialog` | 4.56 | 4.56 |
+| Browser | `badge` | 1.61 | 1.61 |
+| Browser | `browserClient` | 40.66 | 40.66 |
+| Browser | `calendar` | 71.96 | 71.96 |
+| Browser | `data-table` | 31.97 | 31.97 |
+| Browser | `data-table-date-filter` | 2.88 | 2.88 |
+| Browser | `data-table-filter-menu` | 13.67 | 13.67 |
+| Browser | `data-table-records` | 2.13 | 2.13 |
+| Browser | `data-table-slider-filter` | 15.76 | 15.77 |
+| Browser | `data-table-sort-menu` | 5.98 | 5.98 |
+| Browser | `data-table-toolbar` | 9.87 | 9.87 |
+| Browser | `data-table-view-options` | 33.08 | 33.09 |
+| Browser | `dialog` | 2.49 | 2.49 |
+| Browser | `dropdown-menu` | 32.01 | 32.01 |
+| Browser | `index` | 1,415.73 | 1,415.69 |
+| Browser | `itemText` | 1.52 | 1.52 |
+| Browser | `progress` | 2.19 | 2.19 |
+| Browser | `rotate-ccw-clock` | 0.29 | 0.29 |
+| Browser | `sortable` | 56.50 | 56.50 |
+| Browser | `sparkles` | 0.54 | 0.54 |
+| Worker | `bun-sqlite-dialect-C1xgdqho` | 3.15 | 3.15 |
+| Worker | `compiled-query` | 0.44 | 0.44 |
+| Worker | `d1-sqlite-dialect-CFQyWgtB` | 5.26 | 5.26 |
+| Worker | `dist` | 15.65 | 15.65 |
+| Worker | `dist (second)` | 228.43 | 228.43 |
+| Worker | `factory` | 290.28 | 290.28 |
+| Worker | `index` | 6,322.46 | 6,322.46 |
+| Worker | `kysely-adapter` | 0.08 | 0.08 |
+| Worker | `node-sqlite-dialect` | 3.14 | 3.14 |
+| Worker | `sqlite-adapter` | 2.13 | 2.13 |
+| Worker | `sqlite-introspector-DeY-XxNH` | 281.43 | 281.43 |
+
+### F2. The Review step
+
+The old `packages/catalog/web/src/ReviewStep.screen.tsx` had six direct readers. Three loaded the screen (the app's address preload, ImportPage and Upload), and three replaced it in tests (ImportPage, UploadOwner and UploadRetries). All six now name the screen in `Review/`. The app uses the existing screen pattern. The exact `./ReviewStep` key closed. The frontend guide, architecture, kit, review-table guide, prefetch example and atom-builds example now point to the code they describe.
+
+The following files are all under `packages/catalog/web/src/Review/`. The code in each came from that one screen.
+
+| File | What moved |
+| --- | --- |
+| `ReviewStep.screen.tsx` | The deferred first paint and its skeleton |
+| `ReviewBody.component.tsx` | The region, its two draft sources, editors, number format and line focus callback |
+| `AboveReview.component.tsx` | The scrolling notices above the region |
+| `NotSavedYet.component.tsx` | The unsaved row count and Save again |
+| `ReviewRefusals.component.tsx` | A refused action and its dismissal |
+| `ReviewLines.component.tsx` | LinesAsking became ReviewLines and LinesOf became ReviewLinesGroup. The first stopped row receives the body's focus callback. |
+| `MatchTakeBacks.component.tsx` | The decisions a column match took back |
+| `NotImportedYet.component.tsx` | A refused confirmation and the changes it would make |
+| `ReaderWarnings.component.tsx` | The reader's warnings in file order |
+| `ReviewStep.atoms.ts` | The local and live review, rows, columns, read-only state, recheck, draft epoch and line count. The keyed atoms use perKey and names ending in Of. |
+
+Only ReviewBody and ReviewLines import the new atoms file. The Refusals component added since the earlier research moved with its own props. The waiting-line count now uses the required perKey in place of Atom.family. Its string key and initial count are the same. `linesShownOf` keeps each group key it encounters for the life of the page. The focus callback travels through both line components because the group assigns the ref. F1 already moved ItemImport and the other Review tests. The fold tests and their support from #735 are still in place. F4 owns the ReviewDraft test.
+
+| Ledger for the old screen | Before | After |
+| --- | ---: | ---: |
+| atom-builds | 15 | 0 |
+| component-names | 9 | 0 |
+| fast-refresh | 0 | 0 |
+| props-types | 2 | 0 |
+| pattern-keys | 1 | 0 |
+| module-folders | 1 | 0 |
+| block-files | 1 | 0 |
+
+The branch had one named import from Draft.state. ReviewBody now reads the module as DraftState. The plan counted two block-files places. The old screen had no fast-refresh line. No line carried to any new file.
+
+The new ReviewBody test draws the region with the import and its table in a test registry. Suppressing the reader's notes failed its check of the warning, title and row count. Starting the list at nine rows failed the ReviewLines test, which checks the tenth row, the count still hidden, the save notice and the region below. Returning an empty component from ImportPage's Review loader failed its page test. Prefetching the skeleton in Upload failed both upload tests at their checks of the screen mock. Omitting the Review preload from the app's review address failed the workspace test. Restoring all five changes passed all 39 tests across the six files.
+
+No import cycle was found. The production app's first JavaScript file has no static route to ReviewStep, ReviewDraft, ResultStep or NotImported. The compiled Review and Result screens both import ReviewDraft. TabRows uses a dynamic import in a test. The production identity check passed. Browser interaction, a live import and hosted checks remain with the orchestrator.
+
+### F2 production chunks
+
+The production build emitted the same 57 browser and 11 Worker JavaScript chunks. Sizes are kB before gzip. The browser's file reader worker is listed with the browser files.
+
+| Environment | Chunk | Before | After |
+| --- | --- | ---: | ---: |
+| Browser | `ActivityPage.screen` | 6.62 | 6.62 |
+| Browser | `Catalog.data` | 11.12 | 11.12 |
+| Browser | `CatalogForms.runtime` | 3.09 | 3.09 |
+| Browser | `ColumnMatch.hook` | 1.61 | 1.61 |
+| Browser | `Csv` | 38.69 | 38.69 |
+| Browser | `Csv.rules` | 27.05 | 27.05 |
+| Browser | `Drawn.rules` | 0.34 | 0.34 |
+| Browser | `HeldCsv.rules` | 0.17 | 0.17 |
+| Browser | `ImportPage.screen` | 82.06 | 82.06 |
+| Browser | `ImportView.atoms` | 42.58 | 42.58 |
+| Browser | `ImportWords.data` | 0.20 | 0.20 |
+| Browser | `ItemsPage.screen` | 51.44 | 51.44 |
+| Browser | `ListTable.component` | 5.26 | 5.26 |
+| Browser | `MatchStep.screen` | 3.38 | 3.38 |
+| Browser | `NotImported.rules` | 0.46 | 0.46 |
+| Browser | `NotSet.component` | 0.15 | 0.15 |
+| Browser | `Optimistic.rules` | 104.37 | 104.37 |
+| Browser | `Otlp.layer` | 15.91 | 15.91 |
+| Browser | `PageHeader.component` | 1.49 | 1.49 |
+| Browser | `PastImports.component` | 3.58 | 3.58 |
+| Browser | `PeoplePage.screen` | 8.62 | 8.62 |
+| Browser | `PhoneDrawer.component` | 31.51 | 31.51 |
+| Browser | `ProposedValue.component` | 4.24 | 4.24 |
+| Browser | `Reader.main` | 245.99 | 245.99 |
+| Browser | `ResultStep.screen` | 10.05 | 10.05 |
+| Browser | `ReviewDraft.atoms` | 48.53 | 48.53 |
+| Browser | `ReviewStep.screen` | 259.11 | 259.13 |
+| Browser | `ReviewStepSkeleton.component` | 1.83 | 1.83 |
+| Browser | `SavedProgress.atoms` | 2.18 | 2.18 |
+| Browser | `SessionDecode.rules` | 0.14 | 0.14 |
+| Browser | `SheetLayout.rules` | 13.60 | 13.60 |
+| Browser | `StatusPill.component` | 5.51 | 5.51 |
+| Browser | `TablePageSkeleton.component` | 0.55 | 0.55 |
+| Browser | `TableSkeleton.component` | 7.40 | 7.40 |
+| Browser | `Views.component` | 0.41 | 0.41 |
+| Browser | `Workspace.component` | 18.71 | 18.71 |
+| Browser | `Xlsx.rules` | 108.11 | 108.11 |
+| Browser | `alert-dialog` | 4.56 | 4.56 |
+| Browser | `badge` | 1.61 | 1.61 |
+| Browser | `browserClient` | 40.66 | 40.66 |
+| Browser | `calendar` | 71.96 | 71.96 |
+| Browser | `data-table` | 31.97 | 31.97 |
+| Browser | `data-table-date-filter` | 2.88 | 2.88 |
+| Browser | `data-table-filter-menu` | 13.67 | 13.67 |
+| Browser | `data-table-records` | 2.13 | 2.13 |
+| Browser | `data-table-slider-filter` | 15.77 | 15.77 |
+| Browser | `data-table-sort-menu` | 5.98 | 5.98 |
+| Browser | `data-table-toolbar` | 9.87 | 9.87 |
+| Browser | `data-table-view-options` | 33.09 | 33.09 |
+| Browser | `dialog` | 2.49 | 2.49 |
+| Browser | `dropdown-menu` | 32.01 | 32.01 |
+| Browser | `index` | 1,415.69 | 1,415.69 |
+| Browser | `itemText` | 1.52 | 1.52 |
+| Browser | `progress` | 2.19 | 2.19 |
+| Browser | `rotate-ccw-clock` | 0.29 | 0.29 |
+| Browser | `sortable` | 56.50 | 56.50 |
+| Browser | `sparkles` | 0.54 | 0.54 |
+| Worker | `bun-sqlite-dialect-C1xgdqho` | 3.15 | 3.15 |
+| Worker | `compiled-query` | 0.44 | 0.44 |
+| Worker | `d1-sqlite-dialect-CFQyWgtB` | 5.26 | 5.26 |
+| Worker | `dist` | 15.65 | 15.65 |
+| Worker | `dist (second)` | 228.43 | 228.43 |
+| Worker | `factory` | 290.28 | 290.28 |
+| Worker | `index` | 6,322.46 | 6,322.46 |
+| Worker | `kysely-adapter` | 0.08 | 0.08 |
+| Worker | `node-sqlite-dialect` | 3.14 | 3.14 |
+| Worker | `sqlite-adapter` | 2.13 | 2.13 |
+| Worker | `sqlite-introspector-DeY-XxNH` | 281.43 | 281.43 |
+
+### F3. The Result step
+
+The old Result screen had three direct readers. The import page loads the screen from
+`Result/ResultStep.screen.tsx` on demand and the app preloads it at a Result address through the existing
+screen pattern. The row test now reads the atoms directly, so it no longer needs a window or toast stand-in.
+The exact `./ResultStep` package key closed. The architecture and patterns guides and the frontend agent's
+screen list name the moved screen.
+
+| Former part of the screen | Where it lives under `src/Result/` |
+| --- | --- |
+| The Result step with its actions and table | `ResultStep.screen.tsx`, with `ResultStepProps` |
+| The changed items and their “and … more” line | `ChangedList.component.tsx`, with `ChangedListItem` |
+| The name, status and SKU cells | `ResultTable.component.tsx`, beside the text and outcome components |
+| The five columns, widths, sort keys, reasons and row numbers | `ResultTable.data.ts` |
+| The chosen filter, stored answer, filtered rows and CSV download | `ResultStep.atoms.ts`, with `chosenFilterOf`, `viewAnswerOf`, `shownRowsOf` and `saveNotImported` |
+| Choosing the opening view, filtering rows, item counts and history lines | `ResultStep.rules.ts` |
+| The six filter names | `values/ResultFilter.value.ts`; the literals, order and description follow the original schema |
+
+The source lost its atom-builds line (3), component-names line (2), and one place each in block-files,
+fast-refresh, module-folders, pattern-keys and props-types. Moving `ResultRows.test.ts` into `test/Result/`
+removed a second module-folders line. With no defaults allowance on either destination, the defaults law found
+one fallback in `ResultStep.rules.ts` (the person's filter) and two in `ResultTable.data.ts` (a reason and the
+name of the person who decided). These three places carry their original line in the defaults baseline.
+No other line carries.
+
+Changing the original filter's “all” literal failed its new pin before the move. Ignoring a person's choice
+failed the moved row test. Drawing the SKU in the Name column failed the table test, which reads all five
+cells. Saying “plus” for the extra changed items failed the changed-list test. Returning no screen from the
+Result loader failed the import-page test. Omitting Result from the preload failed the app's workspace test.
+Fallow found no import cycles. The code and tests still import the CSV rules and the review draft at the
+points that loaded them before.
+
+### F3 production chunks
+
+Both production builds passed the identity check. Each emitted the full F2 list above, 57 browser JavaScript
+files and 11 Worker JavaScript files, with the following differences in Vite's reported sizes (kB before gzip).
+Every unlisted name and size in the F2 “After” column matches both F3 builds.
+
+| Browser chunk before | Browser chunk after | Before | After |
+| --- | --- | ---: | ---: |
+| `ResultStep.screen` | `ResultStep.screen` | 10.05 | 10.13 |
+| `ImportPage.screen` | `ImportPage.screen` | 82.06 | 82.05 |
+| `ReviewDraft.atoms` | `SaveFile.browser` | 48.53 | 48.53 |
+
+The Result and Review screen chunks both import the renamed shared file. It contains the draft's refusal
+“Nothing was confirmed. Your decisions are kept in this browser; confirm again once you are signed in as
+yourself.” The entry chunk has no static import of either screen, the shared draft code or the CSV writer.
+The compiled Result chunk still imports `NotImported.rules` dynamically. The existing large-chunk warning
+appeared in both builds. No browser session, live import or hosted check was run for this part.
+
+### F4. The draft and the live review
+
+`src/ReviewDraft.atoms.ts` moved to `src/Review/ReviewDraft.atoms.ts`. Its 20 exported keyed
+atoms gained `Of` names, including `regionStateOf` for the old `reviewStateAt` and `reviewUntickedOf`
+for `reviewUntickedAt`. Its 14 source and test readers include the Result screen and the tab-reload test,
+whose dynamic import and failure message now name the same new path. Readers of `draftOf` import it
+from `Draft/Draft.atoms.ts`. The screen and the draft share the same `ReviewLocal` codec in
+`Review/values/ReviewLocal.value.ts`, including its state object's identity and its constructor defaults.
+`Review/ReviewDraft.rules.ts` holds `acceptsSentence` and its private row and field sentence builders.
+
+`src/LiveReview.atoms.ts` moved to `src/Review/LiveReview.atoms.ts`. Its 11 exported keyed atoms gained
+`Of` names, including the write atoms. The model's state is exported directly as `liveReviewStateOf`.
+The seven source and test readers now get the review read from `Import/Imports.atoms.ts` as `importReviewOf`
+where they used the old hand-on. The queue request schemas stay private. `test/ReviewDraft.test.ts`
+moved to `test/Review/ReviewDraft.test.ts`. The earlier F parts placed the item import test and closed all four exact keys.
+G4 removed the LiveReview block-files entry in `887b09061`.
+
+| Ledger | Change in F4 |
+| --- | --- |
+| atom-names | Removed 20 on ReviewDraft and 11 on LiveReview |
+| block-files | Removed 3 on ReviewDraft and 2 on its test. Both now read the draft state module whole |
+| module-folders | Removed one each for both atoms files and the test |
+| words | Removed all 3 on ReviewDraft. The package ledger is empty |
+| defaults | LiveReview keeps 4 fallback places. ReviewDraft keeps 3 and carries the fourth to its rules file for the field label |
+| provenance, unchecked, test-asserts | Both atoms files keep 1 provenance place each. ReviewDraft keeps its 5 unchecked places and its test keeps 7 test-asserts places at the new paths |
+
+Before the move, copying a region state instead of preserving its reference failed the region's write test.
+Changing the saved-progress screen name failed the stored-key and reload test. Skipping the field label
+lookup failed the tests for a save answer and a refused confirm. Changing the local codec's suggestions
+property failed the new encoded-shape test, which pins the empty decisions, undo and redo arrays as well
+as the absent suggestions. The tab-reload and model-queue tests ran with their new imports.
+
+The builds before and after F4 both passed build identity. The 57 browser and 11 Worker JavaScript chunks
+kept every name and reported size from the F3 list, apart from content hashes. The two lazy screen chunks
+still import the 48.53 kB shared draft code in `SaveFile.browser`. The 10.13 kB Result chunk still loads
+`NotImported.rules` (0.46 kB) on demand. The 259.13 kB Review chunk and the draft code remain outside
+the initial entry's static imports. Fallow found no import cycles. F4 had no browser walk or hosted run.
+
+### Independent reviews of F
+
+The move review compared F1 through F4 with E, inspected import chunks, compared the screen words and ran 142 focused tests.
+Two changes to the loaders escaped the existing tests. Removing the Saving guard fetched Review while the file was still being read.
+Adding Review to the Result preload fetched both screens on a direct visit to Result. The upload test now checks before the first
+header arrives. The workspace test gives Review a fresh module factory for the Result visit. Each deliberate change failed its
+new assertion. With both loaders restored, all 23 upload-owner tests and all four workspace tests passed.
+
+The laws review traced the defaults and ledger entries to their sources and checked that the moved tests still run in their
+original projects. Its two documentation corrections point to the atom that calls the domain review and credit G4 for the
+earlier LiveReview allowance removal.
+
+### F after the locale laws landed
+
+The four list indents now use logical start padding. The direction ledger drops the four old occurrences.
+The Review body and flagged-row counts use the existing `countText` grouping for stock quantities and row counts.
+The stock-value property test still computes cents with BigDecimal and formats the whole-dollar digits with `countText`.
+The locale-format ledger drops the old Review screen, WhyFlagged, and review-honesty entries (two places each).
+
+The eleven Result plural expressions moved as ten on the screen and one in its rules. The two Review screen expressions
+moved one each to MatchTakeBacks and ReaderWarnings. The four on ReviewDraft, one on WhyFlagged and one in reviewParity
+followed their renamed files. These source and destination totals match.
+
+### The screen check of pull request F
+
+Dana Whitfield opened items_messy.csv on a fresh local database. Review read 200 rows and offered to import 155 and skip 45. Why flagged? showed two SKU clashes, including row 148 against row 43. On row 91, Dana typed 10, 20 and 30 in the dimensions dialog and kept cm. The Ready count rose to 156. Expanding Zinc-Plated Spring showed the original dimensions without a height, the new 10 × 20 × 30 cm and Dana's name.
+
+In the vendors dialog for row 80, adding an empty second vendor and pressing Save reported the first vendor's missing unit cost and the second vendor's missing name. After Dana typed 12.50 for the first cost, only the message under the second name remained. Escape closed the dialog. Separately, uploading a three-row Windows-1252 CSV showed the reader warning above Review. It named the encoding, identified row 2 and suggested saving as CSV UTF-8. Row 2 displayed Café bolt with its accent.
+
+The confirmation counted 156 to import and 44 to skip. The first confirmation received HTTP 401 and showed “We could not tell who you are.” Reload preserved the edit. Confirming again opened Result. Dana selected all four filters and read their counts: 44 not imported, 156 imported, zero already there and 200 in all. The downloaded CSV contained a header with the reason column and 44 data rows. On a fresh Result load, the browser fetched the not-imported writer after Dana pressed Download.
+
+From View items, Dana changed AAT-7076 to Brass Washer M6 checked. Back on Result, taking back the import removed 155 items and kept the edited washer. The history named Dana. Uploading the same sample again showed one stored difference. Its two choices displayed the stored and incoming names. Keeping the stored washer put one row under Already there. Undo brought the difference back and offered Redo.
+
+The save-again message appeared briefly after the choice. That choice did not show competing decisions requiring a choice between two screens. The HTTP 401 above occurred on import confirmation. The first attempt to undo the dimensions edit had no visible effect. Undo of the stored-item decision was observed separately.
+
+Dana also opened the same three-row Review in two tabs. After the second tab imported the rows, the first tab still offered Leave out. Pressing it for Café bolt briefly showed Save again and two to import. The tab then opened Result with all three rows imported, including Café bolt. Both tabs agreed on the result.
+
+In a separate browser run, Dana took the browser offline and pressed Leave out on Café bolt. The model requests failed with the browser's disconnected error. Pressing Save again while offline left “1 decision is not saved yet” visible alongside the connection warning. After reconnecting and retrying, the notice cleared. Reload still showed one row left out, Dana's name and the Put back button. This was a transport failure. A server refusal while connected was not seen on this walk.
+
+Two independent browser sessions then opened the same row with a missing height. One entered 10 × 20 × 30 cm while offline. The other saved 11 × 20 × 30 cm while connected. On reconnecting, the first browser showed “1 row waits for you.” The line for row 2 displayed both sets of dimensions and offered Use mine and Keep theirs. Pressing Import left the competing row on Review. Pressing Keep theirs cleared the line. After reload, all three rows were ready and row 2 was marked Edited by Dana.

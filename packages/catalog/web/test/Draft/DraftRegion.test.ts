@@ -1,6 +1,6 @@
 /**
  * The review region's own state beside the draft, wired: the region holds its decisions with their undo history
- * (`reviewState`), and the draft says when it must start again from what is shown now. What is held here is that the
+ * (`reviewStateOf`), and the draft says when it must start again from what is shown now. What is held here is that the
  * region really does: after another person's row arrives, what the region reads is what the screen shows, said once
  * as a change from another screen, and not said for the person's own match; and a return inside the idle time, when
  * the view changed meanwhile, does not find the region as it was.
@@ -30,14 +30,14 @@ import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
 import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import {
-  draftEvents,
-  followDraft,
-  regionEpoch,
-  reviewLocal,
-  reviewState,
-  reviewStateAt,
-  rowsNotSaved
-} from "@inventory/catalog-web/ReviewDraft.atoms"
+  draftEventsOf,
+  followDraftOf,
+  regionEpochOf,
+  regionStateOf,
+  reviewLocalOf,
+  reviewStateOf,
+  rowsNotSavedOf
+} from "@inventory/catalog-web/Review/ReviewDraft.atoms"
 import { libraryClockFaked, libraryTimePasses, settle, testTime } from "@inventory/client/TestWorld"
 import { act } from "@inventory/review/Draft/Act.rules"
 import { saved } from "@inventory/review/Draft/DraftStart.rules"
@@ -133,9 +133,9 @@ const worldOn = (options: {
         open: () => {
           const stops = [
             registry.mount(importViewShownOf(id)),
-            registry.mount(reviewLocal(id)),
-            registry.mount(followDraft(id)),
-            registry.mount(reviewStateAt(id)(registry.get(regionEpoch(id))))
+            registry.mount(reviewLocalOf(id)),
+            registry.mount(followDraftOf(id)),
+            registry.mount(regionStateOf(id)(registry.get(regionEpochOf(id))))
           ]
           return () => {
             for (const stop of stops) stop()
@@ -145,12 +145,12 @@ const worldOn = (options: {
         /** The person leaves a row out, in the region. */
         leaveOut: (rowId: string) =>
           registry.set(
-            reviewState(id),
+            reviewStateOf(id),
             act({
               columns: reviewColumns,
               rows,
-              state: registry.get(reviewState(id)),
-              action: { type: "leaveOut" as const, rowIds: [rowId] },
+              state: registry.get(reviewStateOf(id)),
+              action: { type: "LeaveOut" as const, rowIds: [rowId] },
               recheck: O.none(),
               fixable: () => false,
               rejects: false
@@ -158,13 +158,13 @@ const worldOn = (options: {
           ),
         /** The rows the region holds a decision for, and how many steps its Undo can take back. */
         region: () => {
-          const state = registry.get(reviewState(id))
+          const state = registry.get(reviewStateOf(id))
           return [R.keys(saved(state)), state.undo.length] as const
         },
         give: (view: ImportView) => registry.set(importViewOf(id), view),
-        happened: (event: DraftEvent) => registry.set(draftEvents(id), event),
+        happened: (event: DraftEvent) => registry.set(draftEventsOf(id), event),
         /** Which region the draft is at: one more each time the region must start again. */
-        epoch: () => registry.get(regionEpoch(id))
+        epoch: () => registry.get(regionEpochOf(id))
       }
     })
   )
@@ -215,7 +215,7 @@ describe("the region beside the draft", () => {
       expect(t.region()).toEqual([["row-2"], 1])
       page.said.length = 0
       const before = t.epoch()
-      const previousRegion = reviewStateAt(id)(before)
+      const previousRegion = regionStateOf(id)(before)
       leave()
       // The step is gone (the draft was let go) before anything changes: what follows is not seen by a step on screen.
       yield* settle
@@ -252,7 +252,7 @@ describe("the region beside the draft", () => {
         ["row-2"],
         ["Not saved yet"]
       ])
-      expect(t.registry.get(rowsNotSaved(id))).toBe(1)
+      expect(t.registry.get(rowsNotSavedOf(id))).toBe(1)
       // The button says what it does: it sends the row now, wherever the person is.
       const description = A.last(page.descriptions)
       assertTrue(O.isSome(description), "the refusal toast was recorded")
@@ -260,7 +260,7 @@ describe("the region beside the draft", () => {
       expect(description.value.value).toContain("Save again sends it now")
       // The network is back, the person has gone to another page, and presses Save again on what was said: the row
       // goes, as one that waited, over what the server may hold of it (nothing, when it was decided, or itself).
-      const previousRegion = reviewStateAt(id)(t.epoch())
+      const previousRegion = regionStateOf(id)(t.epoch())
       expect(t.registry.getNodes().has(previousRegion)).toBe(true)
       leave()
       yield* libraryTimePasses("300 millis")
@@ -273,7 +273,7 @@ describe("the region beside the draft", () => {
         { over: {}, set: { "row-2": out }, clear: [] },
         { over: { "row-2": [O.none(), O.some(out)] }, set: { "row-2": out }, clear: [] }
       ])
-      expect([t.registry.get(rowsNotSaved(id)), page.said]).toEqual([0, ["Not saved yet"]])
+      expect([t.registry.get(rowsNotSavedOf(id)), page.said]).toEqual([0, ["Not saved yet"]])
     })
   )
 })

@@ -20,6 +20,7 @@ import type { DocumentGraph } from "./Corpus.schema.ts"
 import { Edge, FieldTarget } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
 import { linkFields } from "./DocumentType.schema.ts"
+import { fieldIssue } from "./FieldLinks.rules.ts"
 
 /** Where the existing origin fields on non-goal documents lead. */
 const nonGoalDestinations = (input: {
@@ -59,17 +60,15 @@ export const fieldReport = Effect.fn("Docs.fieldReport")(function* ({
         `field links  ${field.name}: ${A.length(values)} ${values.length === 1 ? "value" : "values"}, ${A.length(values) - A.length(findings)} resolved`
       ),
       ...(!check && field.name === "from" ? nonGoalDestinations({ graph, values }) : []),
-      ...A.flatMap(findings, ({ from, line, written, target }) => {
-        if (
-          FieldTarget.guards.Resolved(target) ||
-          (field.name === "confirms" && A.contains(confirmationsReported, from))
-        )
+      ...A.flatMap(findings, (edge) => {
+        if (field.name === "decides" || (field.name === "confirms" && A.contains(confirmationsReported, edge.from)))
           return []
-        const awaiting = field.name === "from" && HashSet.has(inherited, from) && FieldTarget.guards.WrongKind(target)
-        const say = check && !awaiting && !FieldTarget.guards.Legacy(target) ? err : out
-        return [
-          say(`${from}:${line}  ${field.name}: ${written} — ${target.reason}; takes ${A.join(field.targets, " or ")}`)
-        ]
+        const awaiting =
+          field.name === "from" && HashSet.has(inherited, edge.from) && FieldTarget.guards.WrongKind(edge.target)
+        return A.map(
+          A.fromOption(fieldIssue(edge)),
+          check && !awaiting && !FieldTarget.guards.Legacy(edge.target) ? err : out
+        )
       })
     ]
   })

@@ -5,9 +5,12 @@
  * @packageDocumentation
  */
 
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import type { ModelTrouble } from "./values/AiTrouble.value.ts"
+import type { Book, Catalog } from "@beep/locale/Catalog"
+import * as English from "@beep/locale/English"
+
 import { AiTrouble } from "./values/AiTrouble.value.ts"
 
 /**
@@ -17,14 +20,22 @@ import { AiTrouble } from "./values/AiTrouble.value.ts"
  *
  * @example modelSentences.busy // "The model is busy right now. Try again in a minute."
  */
-export const modelSentences: Readonly<Record<ModelTrouble, string>> = {
-  noKey: "No AI key is set up, so the model was not asked. Everything else works without it.",
-  off: "AI is turned off, so the model was not asked. Everything else works without it.",
-  refused: "AI is not available on this copy of the app. Everything else works without it.",
-  busy: "The model is busy right now. Try again in a minute.",
-  badAnswer: "The model answered, but its answer could not be used. Nothing it said was kept; try again.",
-  down: "The model is not answering right now. Try again later."
-}
+const englishTroubles = {
+  NoKey: "No AI key is set up, so the model was not asked. Everything else works without it.",
+  Off: "AI is turned off, so the model was not asked. Everything else works without it.",
+  Refused: "AI is not available on this copy of the app. Everything else works without it.",
+  Busy: "The model is busy right now. Try again in a minute.",
+  BadAnswer: "The model answered, but its answer could not be used. Nothing it said was kept; try again.",
+  Down: "The model is not answering right now. Try again later."
+} satisfies Catalog<typeof AiTrouble>
+
+/** The model troubles, rendered by the active reader. */
+export const modelTroubles = { cases: AiTrouble, en: englishTroubles, es: {}, "es-MX": {} } satisfies Book<
+  typeof AiTrouble
+>
+
+/** The same catalog words that the app supplies to its shared failure presenter. */
+export const modelSentences = R.map(englishTroubles, (_text, kind) => English.words.say(kind, modelTroubles))
 
 /**
  * The model could not be used: no key, AI turned off, a provider that is down or busy, a timeout, or an answer that
@@ -34,7 +45,6 @@ export const modelSentences: Readonly<Record<ModelTrouble, string>> = {
 export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand: unique symbol }>()(
   "AiUnavailable",
   {
-    reason: S.String.annotateKey({ description: "What happened, in words for the person. No provider text." }),
     kind: AiTrouble,
     retryable: S.Boolean.annotateKey({
       description:
@@ -42,12 +52,15 @@ export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand
     })
   },
   { httpApiStatus: 503, description: "No model could answer. Features fall back to their non-AI path." }
-) {}
+) {
+  get reason(): string {
+    return English.words.say(this.kind, modelTroubles)
+  }
+}
 /** `AiUnavailable` on the wire. */
 export declare namespace AiUnavailable {
   export interface Encoded {
     readonly _tag: "AiUnavailable"
-    readonly reason: string
     readonly kind: AiTrouble.Encoded
     readonly retryable: boolean
   }
@@ -60,4 +73,4 @@ export declare namespace AiUnavailable {
  * aiUnavailable({ kind: "busy", retryable: true }).reason // "The model is busy right now. Try again in a minute."
  */
 export const aiUnavailable = (input: { readonly kind: AiTrouble; readonly retryable: boolean }): AiUnavailable =>
-  AiUnavailable.make({ reason: modelSentences[input.kind], kind: input.kind, retryable: input.retryable })
+  AiUnavailable.make(input)

@@ -2,7 +2,6 @@
 type: Research
 title: "Multilingual ontologies: how FOLIO and the standards carry a label in every language"
 description: "Reads FOLIO's OWL file, its Python library and its Explorer, the W3C and IETF rules for language-tagged labels (RDF 1.2, BCP 47, SKOS, SHACL, OntoLex), QUDT, gist and Wikidata, and this repository's vocabulary, projector and gates, and says where English is fixed today and what a label, definition and altLabels per language would take."
-from: explorations/i18n
 ---
 
 # Multilingual ontologies: how FOLIO and the standards carry a label in every language

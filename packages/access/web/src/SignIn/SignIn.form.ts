@@ -9,7 +9,6 @@
 import * as Effect from "effect/Effect"
 import { dual, flow, identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -111,7 +110,7 @@ export class SignInForm extends S.Opaque<SignInForm, { readonly brand: unique sy
 ) {
   /** The Better Auth credentials for this validated form. */
   static toCredentials(fields: SignInForm): Credentials {
-    return Credentials.make({ email: fields.email, password: Redacted.value(fields.password) })
+    return Credentials.make({ email: fields.email, password: fields.password })
   }
 }
 
@@ -136,7 +135,7 @@ export class SignUpForm extends S.Opaque<SignUpForm, { readonly brand: unique sy
 ) {
   /** The Better Auth account for this validated form. */
   static toNewAccount(fields: SignUpForm): NewAccount {
-    return NewAccount.make({ name: fields.name, email: fields.email, password: Redacted.value(fields.password) })
+    return NewAccount.make({ name: fields.name, email: fields.email, password: fields.password })
   }
 }
 
@@ -181,6 +180,7 @@ const FieldSentence = S.String.check(
 export class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { readonly brand: unique symbol }>()(
   "SignUpFieldRefused",
   {
+    // literal-case: Better Auth field names.
     field: S.Literals(["email", "password"]).pipe(
       S.annotateKey({ description: "The sign-up box Better Auth refused" })
     ),
@@ -193,6 +193,7 @@ export class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { read
 export declare namespace SignUpFieldRefused {
   export interface Encoded {
     readonly _tag: "SignUpFieldRefused"
+    // literal-case: Better Auth field names.
     readonly field: "email" | "password"
     readonly reason: string
   }
@@ -208,6 +209,7 @@ export const refusedOf =
  * The Better Auth codes that refuse one sign-up box, read as that box: a duplicate account's two codes refuse the
  * email, and the Have I Been Pwned plugin's refuses the password.
  */
+// literal-case: Better Auth error codes and field names.
 export const RefusedBox = S.Literals([
   "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
   "USER_ALREADY_EXISTS",
@@ -219,6 +221,7 @@ export type RefusedBox = typeof RefusedBox.Type
 
 /** The Better Auth codes that name a box. */
 export declare namespace RefusedBox {
+  // literal-case: Better Auth error codes.
   export type Encoded = "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" | "USER_ALREADY_EXISTS" | "PASSWORD_COMPROMISED"
 }
 
@@ -230,10 +233,10 @@ const refusedBox = S.decodeUnknownOption(RefusedBox)
  */
 const signUpRefusedOf = (refused: BetterAuthRefused): SignInRefused | SignUpFieldRefused =>
   O.contains(refused.status, 429)
-    ? refusedOf("sign-up")(refused)
+    ? refusedOf("SignUp")(refused)
     : O.match(O.flatMap(refused.code, refusedBox), {
-        onNone: () => refusedOf("sign-up")(refused),
-        onSome: (field) => SignUpFieldRefused.make({ field, reason: authSentence({ refused, step: "sign-up" }) })
+        onNone: () => refusedOf("SignUp")(refused),
+        onSome: (field) => SignUpFieldRefused.make({ field, reason: authSentence({ refused, step: "SignUp" }) })
       })
 
 /** Asks who is signed in again, as the page does after any sign-in: the app's first screen follows the answer. */
@@ -256,7 +259,7 @@ export const makeSignInForms = (options: {
   ): Effect.fn.Return<void, SignInRefused | ChunkNotLoaded, AtomRegistry.AtomRegistry> {
     yield* options.auth
       .signIn(SignInForm.toCredentials(fields))
-      .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("sign-in"), Effect.fail)))
+      .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("SignIn"), Effect.fail)))
     yield* options.signedIn
   })
 
@@ -270,7 +273,7 @@ export const makeSignInForms = (options: {
       .pipe(Effect.catchTag("BetterAuthRefused", flow(signUpRefusedOf, Effect.fail)))
     yield* options.auth
       .createOrganization(NewOrganization.make({ name: account.organization, slug }))
-      .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("create-organization"), Effect.fail)))
+      .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("CreateOrganization"), Effect.fail)))
     yield* options.signedIn
   })
 

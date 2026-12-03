@@ -68,11 +68,11 @@ const toCell: {
 } = dual(2, (cell: XlsxRow["cells"][number], system: XlsxDateSystem): Cell => {
   const empty = (): Cell => withShown(emptyCell, O.none(), cell.formula)
   return XlsxValue.match(cell.value, {
-    Text: ({ text }) => withShown(Str.isEmpty(text) ? emptyCell : { type: "text", text }, O.none(), cell.formula),
-    Boolean: ({ value }) => withShown({ type: "boolean", text: value ? "TRUE" : "FALSE" }, O.none(), cell.formula),
-    Error: ({ code }) => withShown({ type: "error", text: code }, O.none(), cell.formula),
+    Text: ({ text }) => withShown(Str.isEmpty(text) ? emptyCell : { type: "Text", text }, O.none(), cell.formula),
+    Boolean: ({ value }) => withShown({ type: "Boolean", text: value ? "TRUE" : "FALSE" }, O.none(), cell.formula),
+    Error: ({ code }) => withShown({ type: "Error", text: code }, O.none(), cell.formula),
     Number: ({ value }) =>
-      withShown({ type: "number", text: numberText(value) }, XlsxCell.shown(cell, system), cell.formula),
+      withShown({ type: "Number", text: numberText(value) }, XlsxCell.shown(cell, system), cell.formula),
     Date: ({ serial }) => {
       const at = XlsxCalendar.fromSerial(serial, system)
       const text = dateText({
@@ -84,7 +84,7 @@ const toCell: {
         M: at.minute,
         S: at.second
       })
-      return withShown({ type: "date", text }, XlsxCell.shown(cell, system), cell.formula)
+      return withShown({ type: "Date", text }, XlsxCell.shown(cell, system), cell.formula)
     },
     Blank: empty,
     Unreadable: empty
@@ -97,20 +97,20 @@ const problemOf: {
   (error: XlsxParseError, fileName: string, bytes: number): FileProblem
 } = dual(3, (error: XlsxParseError, fileName: string, bytes: number): FileProblem => {
   const finding = error.fatal.finding
-  if (XlsxFatalFinding.guards.LimitExceeded(finding) && XlsxLimit.is.inputBytes(finding.limit)) {
+  if (XlsxFatalFinding.guards.LimitExceeded(finding) && XlsxLimit.is.InputBytes(finding.limit)) {
     return fileProblem.tooManyBytes({ fileName, bytes, limitBytes: maxFileBytes.xlsx, what: "workbooks" })
   }
   if (
     XlsxFatalFinding.guards.LimitExceeded(finding) &&
-    (XlsxLimit.is.inflatedBytes(finding.limit) || XlsxLimit.is.partBytes(finding.limit))
+    (XlsxLimit.is.InflatedBytes(finding.limit) || XlsxLimit.is.PartBytes(finding.limit))
   ) {
-    return fileProblem.unreadable({
+    return fileProblem.Unreadable({
       fileName,
       why: `: it unpacks to more than ${Math.round(maxWorkbookInflatedBytes / (1024 * 1024))} MB`,
       todo: "Split it into smaller files, or delete sheets and columns that are not needed, and choose it again."
     })
   }
-  return fileProblem.unreadable({ fileName, why: ": it looks damaged or incomplete" })
+  return fileProblem.Unreadable({ fileName, why: ": it looks damaged or incomplete" })
 })
 
 /**
@@ -139,8 +139,8 @@ const unreadableNote: {
 } = dual(2, (unreadable: A.NonEmptyReadonlyArray<string>, unreadableRows: ReadonlyArray<number>): Note =>
   Note.make(
     {
-      kind: "unreadableCells",
-      level: "warning",
+      kind: "UnreadableCells",
+      level: "Warning",
       message: `${plural(unreadable.length, "cell", "cells")} could not be read and ${unreadable.length === 1 ? "was" : "were"} left empty: ${listed(unreadable, 5)}. The file itself holds no usable value there; open it in Excel and retype ${unreadable.length === 1 ? "it" : "them"} if ${unreadable.length === 1 ? "it matters" : "they matter"}.`,
       rows: unreadableRows
     },
@@ -237,8 +237,8 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
         notes.push(
           Note.make(
             {
-              kind: "formatNotShown",
-              level: "info",
+              kind: "FormatNotShown",
+              level: "Info",
               message: `${plural(cells, "cell has", "cells have")} the number format ${code}, which is not shown here as Excel shows it; the stored ${cells === 1 ? "value was" : "values were"} read.`,
               rows: []
             },

@@ -527,6 +527,7 @@ describe("patches prove", () => {
     return printed(render(patchesProveSentence)(findings))
   })
   const expects: {
+    // literal-case: vitest's matcher names, written into generated test text
     (options: { readonly how?: "toBe" | "not.toBe" }): (what: string) => string
     (what: string, options: { readonly how?: "toBe" | "not.toBe" }): string
   } = dual(

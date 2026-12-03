@@ -53,40 +53,40 @@ const $I = $CsvId.create("internal/machine")
 
 /** Where the machine is inside a record. */
 export class FieldStart extends S.Opaque<FieldStart, { readonly brand: unique symbol }>()(
-  S.Struct({ mode: S.tag("fieldStart") }).pipe($I.annoteSchema("FieldStart", { description: "Before a field" }))
+  S.Struct({ mode: S.tag("FieldStart") }).pipe($I.annoteSchema("FieldStart", { description: "Before a field" }))
 ) {}
 
 /** `FieldStart` on the wire. */
 export declare namespace FieldStart {
   export interface Encoded {
-    readonly mode: "fieldStart"
+    readonly mode: "FieldStart"
   }
 }
 /** Inside a field that did not start with a quote. */
 export class Unquoted extends S.Opaque<Unquoted, { readonly brand: unique symbol }>()(
-  S.Struct({ mode: S.tag("unquoted") }).pipe($I.annoteSchema("Unquoted", { description: "Inside an unquoted field" }))
+  S.Struct({ mode: S.tag("Unquoted") }).pipe($I.annoteSchema("Unquoted", { description: "Inside an unquoted field" }))
 ) {}
 
 /** `Unquoted` on the wire. */
 export declare namespace Unquoted {
   export interface Encoded {
-    readonly mode: "unquoted"
+    readonly mode: "Unquoted"
   }
 }
 /** Inside a quoted field. */
 export class Quoted extends S.Opaque<Quoted, { readonly brand: unique symbol }>()(
-  S.Struct({ mode: S.tag("quoted") }).pipe($I.annoteSchema("Quoted", { description: "Inside a quoted field" }))
+  S.Struct({ mode: S.tag("Quoted") }).pipe($I.annoteSchema("Quoted", { description: "Inside a quoted field" }))
 ) {}
 
 /** `Quoted` on the wire. */
 export declare namespace Quoted {
   export interface Encoded {
-    readonly mode: "quoted"
+    readonly mode: "Quoted"
   }
 }
 /** Just after a quote inside a quoted field: it closes the field or starts a doubled quote. */
 export class QuoteInQuoted extends S.Opaque<QuoteInQuoted, { readonly brand: unique symbol }>()(
-  S.Struct({ mode: S.tag("quoteInQuoted") }).pipe(
+  S.Struct({ mode: S.tag("QuoteInQuoted") }).pipe(
     $I.annoteSchema("QuoteInQuoted", { description: "Just after a quote inside a quoted field" })
   )
 ) {}
@@ -94,13 +94,13 @@ export class QuoteInQuoted extends S.Opaque<QuoteInQuoted, { readonly brand: uni
 /** `QuoteInQuoted` on the wire. */
 export declare namespace QuoteInQuoted {
   export interface Encoded {
-    readonly mode: "quoteInQuoted"
+    readonly mode: "QuoteInQuoted"
   }
 }
 /** Spaces after a closing quote; a delimiter or line break next drops them (papaparse's rule). */
 export class AfterQuoteSpaces extends S.Opaque<AfterQuoteSpaces, { readonly brand: unique symbol }>()(
   S.Struct({
-    mode: S.tag("afterQuoteSpaces"),
+    mode: S.tag("AfterQuoteSpaces"),
     spaces: CsvIndex.pipe(S.annotateKey({ description: "Spaces seen after the closing quote" }))
   }).pipe($I.annoteSchema("AfterQuoteSpaces", { description: "Spaces after a closing quote" }))
 ) {}
@@ -108,13 +108,13 @@ export class AfterQuoteSpaces extends S.Opaque<AfterQuoteSpaces, { readonly bran
 /** `AfterQuoteSpaces` on the wire. */
 export declare namespace AfterQuoteSpaces {
   export interface Encoded {
-    readonly mode: "afterQuoteSpaces"
+    readonly mode: "AfterQuoteSpaces"
     readonly spaces: CsvIndex.Encoded
   }
 }
 
 /** Where the machine is inside a record. */
-const Mode = LiteralKit(["fieldStart", "unquoted", "quoted", "quoteInQuoted", "afterQuoteSpaces"])
+const Mode = LiteralKit(["FieldStart", "Unquoted", "Quoted", "QuoteInQuoted", "AfterQuoteSpaces"])
 export const MachineMode = Mode.mapMembers(() =>
   Tuple.make(FieldStart, Unquoted, Quoted, QuoteInQuoted, AfterQuoteSpaces)
 ).pipe(S.toTaggedUnion("mode"), $I.annoteSchema("MachineMode", { description: "Where the machine is in a record" }))
@@ -324,7 +324,7 @@ export interface Step {
 
 type Mode = typeof Mode.Type
 
-const isFatal = CsvDiagnostic.isAnyOf(["fatal"])
+const isFatal = CsvDiagnostic.isAnyOf(["Fatal"])
 
 /** The working references and append-only buffers for one chunk. */
 class Run {
@@ -359,7 +359,7 @@ class Run {
   constructor(state: MachineState, config: MachineConfig) {
     this.config = config
     this.mode = MutableRef.make<Mode>(state.mode.mode)
-    this.spaces = MutableRef.make<number>(MachineMode.guards.afterQuoteSpaces(state.mode) ? state.mode.spaces : 0)
+    this.spaces = MutableRef.make<number>(MachineMode.guards.AfterQuoteSpaces(state.mode) ? state.mode.spaces : 0)
     MutableList.appendAll(this.cells, state.cells)
     this.field = MutableRef.make<string>(state.field)
     this.fieldQuoted = MutableRef.make<boolean>(state.fieldQuoted)
@@ -384,7 +384,7 @@ class Run {
   }
 
   snapshot(): Step {
-    const mode: MachineMode = Mode.is.afterQuoteSpaces(this.mode.current)
+    const mode: MachineMode = Mode.is.AfterQuoteSpaces(this.mode.current)
       ? AfterQuoteSpaces.make({ spaces: this.spaces.current })
       : MachineMode.cases[this.mode.current].make({})
     return {
@@ -437,7 +437,7 @@ class Run {
     (maximum: number, at: CsvTextSpan): (limit: CsvTextLimit) => void
     (limit: CsvTextLimit, maximum: number, at: CsvTextSpan): void
   } = dual(3, (limit: CsvTextLimit, maximum: number, at: CsvTextSpan): void => {
-    this.report(CsvDiagnostic.cases.fatal.make({ finding: LimitExceeded.make({ limit, maximum, at }) }))
+    this.report(CsvDiagnostic.cases.Fatal.make({ finding: LimitExceeded.make({ limit, maximum, at }) }))
   })
 
   /** Moves past one consumed unit that is not a line break. */
@@ -455,9 +455,9 @@ class Run {
 
   checkField(): void {
     const { maxFieldLength, maxRecordLength } = this.config.limits
-    if (this.field.current.length > maxFieldLength) this.limit("fieldLength", maxFieldLength, this.here(0))
+    if (this.field.current.length > maxFieldLength) this.limit("FieldLength", maxFieldLength, this.here(0))
     else if (this.offset.current - this.recordOffset.current > maxRecordLength)
-      this.limit("recordLength", maxRecordLength, this.here(0))
+      this.limit("RecordLength", maxRecordLength, this.here(0))
   }
 
   endField(): void {
@@ -465,16 +465,16 @@ class Run {
     MutableList.append(this.cells, FinishedCell.make({ text: cell, quoted: this.fieldQuoted.current }))
     this.field.current = ""
     this.fieldQuoted.current = false
-    this.mode.current = "fieldStart"
+    this.mode.current = "FieldStart"
     this.spaces.current = 0
     const { maxFieldsPerRecord } = this.config.limits
-    if (this.cells.length > maxFieldsPerRecord) this.limit("fieldsPerRecord", maxFieldsPerRecord, this.here(0))
+    if (this.cells.length > maxFieldsPerRecord) this.limit("FieldsPerRecord", maxFieldsPerRecord, this.here(0))
     else this.checkField()
   }
 
   /** Finishes the current record's last field and emits the record with how it ended. */
   endRecord(end: CsvRecordEnd): void {
-    if (!Mode.is.fieldStart(this.mode.current) || this.cells.length === 0 || this.content.current) this.endField()
+    if (!Mode.is.FieldStart(this.mode.current) || this.cells.length === 0 || this.content.current) this.endField()
     if (this.stopped.current) return
     const cells = MutableList.takeAll(this.cells)
     const recordIndex = this.record.current
@@ -496,7 +496,7 @@ class Run {
           if (first !== end && !CsvRecordEnd.is.EndOfInput(first) && !this.mixedReported.current) {
             this.mixedReported.current = true
             this.report(
-              CsvDiagnostic.cases.warning.make({
+              CsvDiagnostic.cases.Warning.make({
                 finding: MixedTerminators.make({ at: span, first, other: end })
               })
             )
@@ -506,7 +506,7 @@ class Run {
     }
     if (!A.isArrayNonEmpty(cells)) return
     if (
-      CsvBlankLineRule.is.skip(this.config.blankLines) &&
+      CsvBlankLineRule.is.Skip(this.config.blankLines) &&
       cells.length === 1 &&
       !cells[0].quoted &&
       Str.isEmpty(cells[0].text)
@@ -524,7 +524,7 @@ class Run {
               RaggedRecord.make({ at: span, record: recordIndex, expected: width, actual: cells.length })
             )
           )
-          if (CsvRaggedRule.is.pad(this.config.ragged)) {
+          if (CsvRaggedRule.is.Pad(this.config.ragged)) {
             while (cells.length < width) {
               cells.push(FinishedCell.make({ text: "", quoted: false }))
             }
@@ -536,7 +536,7 @@ class Run {
     this.emitted.current += 1
     const { maxRecords } = this.config.limits
     if (this.emitted.current > maxRecords) {
-      this.limit("records", maxRecords, span)
+      this.limit("Records", maxRecords, span)
       return
     }
     MutableList.append(this.records, RawRecord.make({ cells, record: recordIndex, span, end }))
@@ -563,9 +563,9 @@ class Run {
     if (lineFeedFollows) {
       // The CR was already counted as a line break; the LF joins it.
       this.offset.current += 1
-      this.endRecord("CRLF")
+      this.endRecord("Crlf")
     } else {
-      this.endRecord("CR")
+      this.endRecord("Cr")
     }
   }
 
@@ -591,11 +591,11 @@ class Run {
    * answers `i` itself has changed the mode, or stopped the run, and the same unit is read again.
    */
   private readonly step = Mode.match({
-    fieldStart: () => this.plainStep,
-    unquoted: () => this.plainStep,
-    quoted: () => this.quotedStep,
-    quoteInQuoted: () => this.closingQuoteStep,
-    afterQuoteSpaces: () => this.afterSpacesStep
+    FieldStart: () => this.plainStep,
+    Unquoted: () => this.plainStep,
+    Quoted: () => this.quotedStep,
+    QuoteInQuoted: () => this.closingQuoteStep,
+    AfterQuoteSpaces: () => this.afterSpacesStep
   })
 
   /** At the start of a field, or inside one written without quotes. */
@@ -607,7 +607,7 @@ class Run {
     const length = text.length
     const c = text[i]
     if (c === "\r" || c === "\n") {
-      if (Mode.is.fieldStart(this.mode.current) && !this.content.current) {
+      if (Mode.is.FieldStart(this.mode.current) && !this.content.current) {
         // A blank line: a record of one empty cell.
         this.startRecordIfNeeded()
       }
@@ -616,7 +616,7 @@ class Run {
         this.held.current = true
       } else {
         this.breakLine(1)
-        this.endRecord("LF")
+        this.endRecord("Lf")
       }
       return i + 1
     }
@@ -626,8 +626,8 @@ class Run {
       this.advance(1)
       return i + 1
     }
-    if (c === '"' && Mode.is.fieldStart(this.mode.current)) {
-      this.mode.current = "quoted"
+    if (c === '"' && Mode.is.FieldStart(this.mode.current)) {
+      this.mode.current = "Quoted"
       this.fieldQuoted.current = true
       this.quoteOffset.current = this.offset.current
       this.quoteLine.current = this.line.current
@@ -645,7 +645,7 @@ class Run {
     }
     // A run of ordinary characters, read no further than the first unit that crosses a cap, so the cap's finding
     // names that unit however the text was cut into pieces.
-    this.mode.current = "unquoted"
+    this.mode.current = "Unquoted"
     const { maxFieldLength, maxRecordLength } = this.config.limits
     const budget = Math.max(
       0,
@@ -674,7 +674,7 @@ class Run {
   } = dual(2, (text: string, i: number): number => {
     const length = text.length
     if (text[i] === '"') {
-      this.mode.current = "quoteInQuoted"
+      this.mode.current = "QuoteInQuoted"
       this.advance(1)
       return i + 1
     }
@@ -714,7 +714,7 @@ class Run {
     this.crInQuotes.current = false
     if (c === '"') {
       this.field.current += '"'
-      this.mode.current = "quoted"
+      this.mode.current = "Quoted"
       this.advance(1)
       this.checkField()
       return i + 1
@@ -725,11 +725,11 @@ class Run {
       return i + 1
     }
     if (c === "\r" || c === "\n") {
-      this.mode.current = "unquoted"
+      this.mode.current = "Unquoted"
       return i
     }
     if (c === " ") {
-      this.mode.current = "afterQuoteSpaces"
+      this.mode.current = "AfterQuoteSpaces"
       this.spaces.current = 1
       this.advance(1)
       return i + 1
@@ -737,7 +737,7 @@ class Run {
     this.quoteFinding(TextAfterClosingQuote)
     if (this.stopped.current) return i
     this.field.current += '"'
-    this.mode.current = "quoted"
+    this.mode.current = "Quoted"
     this.checkField()
     return i
   })
@@ -755,7 +755,7 @@ class Run {
       return i + 1
     }
     if (c === delimiter || c === "\r" || c === "\n") {
-      if (CsvQuoteRule.is.strict(this.config.quotes)) {
+      if (CsvQuoteRule.is.Strict(this.config.quotes)) {
         this.quoteFinding(TextAfterClosingQuote)
         return i
       }
@@ -764,7 +764,7 @@ class Run {
         this.advance(1)
         return i + 1
       }
-      this.mode.current = "unquoted"
+      this.mode.current = "Unquoted"
       return i
     }
     this.quoteFinding(TextAfterClosingQuote)
@@ -774,10 +774,10 @@ class Run {
     this.checkField()
     if (this.stopped.current) return i
     if (c !== '"') {
-      this.mode.current = "quoted"
+      this.mode.current = "Quoted"
       return i
     }
-    this.mode.current = "quoteInQuoted"
+    this.mode.current = "QuoteInQuoted"
     this.advance(1)
     return i + 1
   })
@@ -788,16 +788,16 @@ class Run {
       this.releaseHeld(false)
       return
     }
-    if (Mode.is.quoted(this.mode.current)) {
+    if (Mode.is.Quoted(this.mode.current)) {
       const at = this.span(this.quoteOffset.current, 1, this.quoteLine.current, this.quoteCharacter.current)
       this.report(
-        CsvDiagnostic.cases.fatal.make({
+        CsvDiagnostic.cases.Fatal.make({
           finding: UnterminatedQuote.make({ at, record: this.record.current, field: this.cells.length })
         })
       )
       return
     }
-    if (Mode.is.afterQuoteSpaces(this.mode.current) && CsvQuoteRule.is.strict(this.config.quotes)) {
+    if (Mode.is.AfterQuoteSpaces(this.mode.current) && CsvQuoteRule.is.Strict(this.config.quotes)) {
       this.quoteFinding(TextAfterClosingQuote)
       return
     }

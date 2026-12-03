@@ -23,7 +23,7 @@ const $I = $AccessContractId.create("Session/SessionState")
  *
  * @category schemas
  */
-export const SignUpOffer = LiteralKit(["open", "invited", "closed"]).pipe(
+export const SignUpOffer = LiteralKit(["Open", "Invited", "Closed"]).pipe(
   $I.annoteSchema("SignUpOffer", { description: "Whether making an account is offered, and to whom" })
 )
 
@@ -35,10 +35,10 @@ export const SignUpOffer = LiteralKit(["open", "invited", "closed"]).pipe(
 export type SignUpOffer = typeof SignUpOffer.Type
 /** The encoded value of `SignUpOffer`, written out. */
 export declare namespace SignUpOffer {
-  export type Encoded = "open" | "invited" | "closed"
+  export type Encoded = "Open" | "Invited" | "Closed"
 }
 
-const defaultSignUp = Effect.succeed(SignUpOffer.Enum.closed)
+const defaultSignUp = Effect.succeed(SignUpOffer.Enum.Closed)
 
 /**
  * What the settings turned on that the sign-in page must know before anyone signs in. Everything here is public: the

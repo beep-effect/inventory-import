@@ -10,6 +10,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { SealedHistoryText } from "../values/Below.value.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { Level, decision } from "../values/Level.value.ts"
@@ -76,7 +77,7 @@ const decidedFields = {
   ...decision,
   change: Change.pipe(S.annotateKey({ description: "The change of its import that recorded the decision" })),
   under: Level,
-  below: S.String.pipe(S.annotateKey({ description: "Every decision below that one, sealed into one text" })),
+  below: SealedHistoryText.pipe(S.annotateKey({ description: "Every decision below that one, sealed into one text" })),
   belowSize: S.Int.pipe(S.annotateKey({ description: "How long `below` is" })),
   undone: Undone
 }

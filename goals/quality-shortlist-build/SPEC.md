@@ -3,7 +3,8 @@ type: Goal
 title: "Build the quality loop's shortlist"
 description: Build what Benjamin decided on the package quality loop's shortlist on 2026-12-01, 27 answers settling 255 held findings, one pull request a package, each part after the running goal that moves its package, with four new laws and the beep-effect list.
 status: active
-from: goals/package-quality-loop
+from: explorations/ideal-architecture
+carriedFrom: goals/package-quality-loop
 ---
 
 # Build the quality loop's shortlist

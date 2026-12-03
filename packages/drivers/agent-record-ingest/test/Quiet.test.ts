@@ -26,7 +26,7 @@ it.effect(
     const receipt = (machine: string) => (receivedAt: string) => ({
       person,
       machine,
-      harness: "claude-code",
+      harness: "ClaudeCode",
       receivedAt
     })
     const input = yield* S.decodeUnknownEffect(QuietInput)({
@@ -45,10 +45,10 @@ it.effect(
     })
     const quiet = yield* S.encodeEffect(S.Array(QuietNotice))(quietOnes(input))
     const expected: ReadonlyArray<QuietNotice.Encoded> = [
-      { person, machine: "boundary", harness: "claude-code", since: "2030-01-02T00:00:00.000Z", hasReceipt: true },
-      { person, machine: "idle", harness: "codex", since: "2030-01-01T00:00:00.000Z", hasReceipt: false },
-      { person, machine: "never", harness: "claude-code", since: "2030-01-01T00:00:00.000Z", hasReceipt: false },
-      { person, machine: "old", harness: "claude-code", since: "2030-01-01T23:00:00.000Z", hasReceipt: true }
+      { person, machine: "boundary", harness: "ClaudeCode", since: "2030-01-02T00:00:00.000Z", hasReceipt: true },
+      { person, machine: "idle", harness: "Codex", since: "2030-01-01T00:00:00.000Z", hasReceipt: false },
+      { person, machine: "never", harness: "ClaudeCode", since: "2030-01-01T00:00:00.000Z", hasReceipt: false },
+      { person, machine: "old", harness: "ClaudeCode", since: "2030-01-01T23:00:00.000Z", hasReceipt: true }
     ]
     deepStrictEqual(
       A.sort(

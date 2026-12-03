@@ -83,6 +83,7 @@ import {
 import { internals } from "./Internals.check.ts"
 import { InternalsRule, internalsSentence } from "./Internals.schema.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
+import { literalCase, literalCaseSentence } from "./LiteralCase.check.ts"
 import { directionRule, directionSpecFor, formatSpec, messageSpec, pluralSpec } from "./Locale.check.ts"
 import {
   literalAliases,
@@ -120,6 +121,8 @@ import {
   opaqueStructsSentence,
   schemaTypes,
   schemaTypesSentence,
+  secretFields,
+  secretFieldsSentence,
   serviceShapeSentence,
   serviceShapes
 } from "./ShapeRules.check.ts"
@@ -933,7 +936,9 @@ export const runsCommand = Command.make("runs", { files }, (flags) =>
 
 /** `laws schema-types`: every exported schema exports its types under its own name (R4, R5). */
 export const schemaTypesCommand = Command.make("schema-types", {}, () =>
-  Effect.flatMap(schemaTypes, emit(schemaTypesSentence))
+  Effect.flatMap(Effect.all([schemaTypes, secretFields], { concurrency: 1 }), ([types, fields]) =>
+    emit((line: Line) => line)([...A.map(types, schemaTypesSentence), ...A.map(fields, secretFieldsSentence)])
+  )
 ).pipe(
   Command.withDescription(
     "Every exported schema exports its types under its own name, and no code writes typeof X.Type"
@@ -1192,6 +1197,19 @@ export const literalAliasesCommand = Command.make("literal-aliases", {}, () =>
   example({ does: "Checks that every named set of words is a LiteralKit, never a union type alias" })
 )
 
+/** `laws literal-case`: every literal member and tag is PascalCase, or its call is marked with why it keeps its spelling. */
+export const literalCaseCommand = Command.make("literal-case", {}, () =>
+  Effect.flatMap(literalCase(), emit(literalCaseSentence))
+).pipe(
+  Command.withShortDescription(
+    "Every literal member and tag is PascalCase, or its call carries the mark literal-case with why it keeps its spelling"
+  ),
+  Command.withDescription(
+    "Every string member of a LiteralKit, S.Literals or S.Literal, every S.tag, S.tagDefaultOmit, S.TaggedStruct, S.TaggedClass, S.TaggedError, Data.TaggedError or Data.TaggedClass tag and every S.TaggedUnion or Data.TaggedEnum key in code under apps/ and packages/, tests included, is PascalCase (an acronym as one word), or its call carries `// literal-case: <why>` on the line above it (`docs/standards/schema-first.md`, SF-12)"
+  ),
+  example({ does: "Checks that every literal member and tag is PascalCase or marked with why" })
+)
+
 /** `laws option-identity`: where the defaults law does not read, an Option's fallback is O.getOrElse, never an identity O.match. */
 export const optionIdentityCommand = Command.make("option-identity", {}, () =>
   Effect.flatMap(optionIdentity, emit(optionIdentitySentence))
@@ -1284,6 +1302,7 @@ export const lawsCommand = Command.make("laws").pipe(
     internalsCommand.pipe(withReach("offered to beep-effect")),
     keysCommand.pipe(withReach("offered to the kit")),
     literalAliasesCommand.pipe(withReach("offered to beep-effect")),
+    literalCaseCommand.pipe(withReach("offered to beep-effect")),
     formatLawCommand.pipe(withReach("own")),
     loggersCommand.pipe(withReach("offered to beep-effect")),
     lowerCommand.pipe(withReach("own")),

@@ -72,7 +72,7 @@ const world = Effect.gen(function* () {
     const rows: RowServerShape["rows"] = answersAfter("20 millis")(Effect.sync(() => `rows of ${session}`))
     return RowServer.of({ rows })
   })
-  const rows = makeApiAtoms(RowServer).query((server) => server.rows, { keep: "unwatched", reactivityKeys: O.none() })
+  const rows = makeApiAtoms(RowServer).query((server) => server.rows, { keep: "Unwatched", reactivityKeys: O.none() })
   const registry = yield* registryOnTestClock({
     api: layer,
     initialValues: [provideMember(signedIn)],

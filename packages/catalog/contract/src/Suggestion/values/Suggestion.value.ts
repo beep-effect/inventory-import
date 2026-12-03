@@ -12,9 +12,11 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
+import { storedEvidence } from "../../Import/ProposalEvidence.catalog.ts"
 import { Confidence } from "../../Import/values/Confidence.value.ts"
+import { ProposalEvidence } from "../../Import/values/ProposalEvidence.value.ts"
 import { maxNameLength } from "../../Item/values/ItemFields.value.ts"
-import { Category } from "../../values/Category.value.ts"
+import { Category, categoryFromWord } from "../../values/Category.value.ts"
 import { Field } from "../../values/Field.value.ts"
 import { RowId } from "../../values/RowId.id.ts"
 import { SuggestionId } from "../../values/SuggestionId.id.ts"
@@ -23,13 +25,13 @@ import { SuggestionBy } from "./SuggestionBy.value.ts"
 import { SuggestionKind } from "./SuggestionKind.value.ts"
 
 const suggestionId = SuggestionId.pipe(S.annotateKey({ description: "The suggestion's id" }))
-const SuggestionConfidence = Confidence.pick(["medium", "low"]).pipe(
+const SuggestionConfidence = Confidence.pick(["Medium", "Low"]).pipe(
   S.annotateKey({
     description: "How sure it is, set by the guard from the file's rows, never by the model: medium at most"
   })
 )
 type SuggestionConfidence = typeof SuggestionConfidence.Type
-const suggestionBasis = S.String.pipe(
+const suggestionBasis = ProposalEvidence.pipe(
   S.annotateKey({ description: "One sentence of evidence, written by code from the file's rows" })
 )
 // What a suggestion for one row's cell says: the row, the cell as the file has it, and the value suggested.
@@ -45,14 +47,14 @@ const rowSuggestion = {
 }
 
 class NameSuggestion extends S.Opaque<NameSuggestion, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("name"), ...rowSuggestion }).annotate({
+  S.Struct({ kind: S.tag("Name"), ...rowSuggestion }).annotate({
     identifier: "NameSuggestion",
     description: "A name for a row whose name is empty, from its description"
   })
 ) {}
 
 class CategorySuggestion extends S.Opaque<CategorySuggestion, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("category"), ...rowSuggestion }).annotate({
+  S.Struct({ kind: S.tag("Category"), ...rowSuggestion }).annotate({
     identifier: "CategorySuggestion",
     description: "A listed category for a row whose category is not one of them"
   })
@@ -60,7 +62,7 @@ class CategorySuggestion extends S.Opaque<CategorySuggestion, { readonly brand: 
 
 class ColumnSuggestion extends S.Opaque<ColumnSuggestion, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("column"),
+    kind: S.tag("Column"),
     id: suggestionId,
     field: Field,
     column: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
@@ -98,40 +100,40 @@ export declare namespace Suggestion {
   export type Encoded = Name.Encoded | Category.Encoded | Column.Encoded
   export namespace Name {
     export interface Encoded {
-      readonly kind: "name"
+      readonly kind: "Name"
       readonly id: string
       readonly rowId: string
       readonly rowNumber: number
       readonly from: string
       readonly to: string
       readonly by: SuggestionBy.Encoded
-      readonly confidence: "medium" | "low"
-      readonly basis: string
+      readonly confidence: "Medium" | "Low"
+      readonly basis: ProposalEvidence.Encoded
     }
   }
   export namespace Category {
     export interface Encoded {
-      readonly kind: "category"
+      readonly kind: "Category"
       readonly id: string
       readonly rowId: string
       readonly rowNumber: number
       readonly from: string
       readonly to: string
       readonly by: SuggestionBy.Encoded
-      readonly confidence: "medium" | "low"
-      readonly basis: string
+      readonly confidence: "Medium" | "Low"
+      readonly basis: ProposalEvidence.Encoded
     }
   }
   export namespace Column {
     export interface Encoded {
-      readonly kind: "column"
+      readonly kind: "Column"
       readonly id: string
       readonly field: Field.Encoded
       readonly column: number
       readonly heading: string
       readonly by: SuggestionBy.Encoded
-      readonly confidence: "medium" | "low"
-      readonly basis: string
+      readonly confidence: "Medium" | "Low"
+      readonly basis: ProposalEvidence.Encoded
     }
   }
 }
@@ -168,17 +170,17 @@ export declare namespace NewSuggestion {
 /** The field a suggestion is for: its own for a column, and the one its kind names for a row's cell. */
 export const suggestionField = (suggestion: NewSuggestion): Field =>
   NewSuggestion.match(suggestion, {
-    name: (): Field => "name",
-    category: (): Field => "category",
-    column: (column) => column.field
+    Name: (): Field => "name",
+    Category: (): Field => "category",
+    Column: (column) => column.field
   })
 
 /** A new suggestion as it is stored, with its id. */
 export const storedSuggestion = (input: { readonly id: SuggestionId; readonly made: NewSuggestion }): Suggestion =>
   NewSuggestion.match(input.made, {
-    name: (cell): Suggestion => NameSuggestion.make({ ...cell, id: input.id }),
-    category: (cell): Suggestion => CategorySuggestion.make({ ...cell, id: input.id }),
-    column: (column): Suggestion => ColumnSuggestion.make({ ...column, id: input.id })
+    Name: (cell): Suggestion => NameSuggestion.make({ ...cell, id: input.id }),
+    Category: (cell): Suggestion => CategorySuggestion.make({ ...cell, id: input.id }),
+    Column: (column): Suggestion => ColumnSuggestion.make({ ...column, id: input.id })
   })
 
 /**
@@ -208,11 +210,11 @@ export const suggestionToStored = (suggestion: Suggestion): StoredSuggestionRow 
     kind: suggestion.kind,
     field: suggestionField(suggestion),
     by: suggestion.by.kind,
-    model: SuggestionBy.guards.model(suggestion.by) ? O.some(suggestion.by.model) : O.none<string>(),
+    model: SuggestionBy.guards.Model(suggestion.by) ? O.some(suggestion.by.model) : O.none<string>(),
     confidence: suggestion.confidence,
-    basis: suggestion.basis
+    basis: storedEvidence(suggestion.basis)
   }
-  return Suggestion.guards.column(suggestion)
+  return Suggestion.guards.Column(suggestion)
     ? {
         ...shared,
         rowId: O.none(),
@@ -242,13 +244,18 @@ const decodeStored = S.decodeUnknownOption(Suggestion)
  */
 export const suggestionFromStored = (row: StoredSuggestionRow): O.Option<Suggestion> => {
   const by: SuggestionBy.Encoded = O.match(
-    O.filter(row.model, (model) => row.by === "model" && Str.isNonEmpty(model)),
-    { onNone: () => ({ kind: "rule" }), onSome: (model) => ({ kind: "model", model }) }
+    O.filter(row.model, (model) => row.by === "Model" && Str.isNonEmpty(model)),
+    { onNone: () => ({ kind: "Rule" }), onSome: (model) => ({ kind: "Model", model }) }
   )
-  const said = { id: row.id, by, confidence: row.confidence, basis: row.basis }
-  if (SuggestionKind.is.column(row.kind)) {
+  const said = {
+    id: row.id,
+    by,
+    confidence: row.confidence,
+    basis: ProposalEvidence.cases.Legacy.make({ text: row.basis })
+  }
+  if (SuggestionKind.is.Column(row.kind)) {
     return O.flatMap(row.column, (column) =>
-      decodeStored({ kind: "column", field: row.field, column, heading: row.to, ...said })
+      decodeStored({ kind: "Column", field: row.field, column, heading: row.to, ...said })
     )
   }
   const { kind } = row
@@ -275,7 +282,7 @@ export const suggestionFits = (input: {
   readonly file: Readonly<Record<Field, string>>
 }): boolean =>
   SuggestionKind.match(input.kind, {
-    name: () => isBlank(input.file.name) && isProposableName(input.to),
-    category: () => isCategory(input.to) && !isCategory(input.file.category),
-    column: () => false
+    Name: () => isBlank(input.file.name) && isProposableName(input.to),
+    Category: () => isCategory(input.to) && !O.isSome(categoryFromWord(input.file.category)),
+    Column: () => false
   })

@@ -2,7 +2,6 @@
 type: History
 title: "Step 15, regenerate pages before the merge commit"
 description: The two Git hooks that stage the pages from the merged sources.
-from: goals/merge-conflicts
 ---
 
 The file driver runs while Git is still assembling the index. It defers generated pages. Once the automatic merge

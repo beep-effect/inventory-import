@@ -17,7 +17,7 @@ import { NoteKind } from "./NoteKind.value.ts"
 export class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: NoteKind,
-    level: S.Literals(["info", "warning"]).annotateKey({
+    level: S.Literals(["Info", "Warning"]).annotateKey({
       description: "warning: the person should look before importing. info: how the file was read."
     }),
     message: S.String.annotateKey({ description: "One sentence for the screen, written for the person." }),
@@ -30,7 +30,7 @@ export class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
 export declare namespace Note {
   export interface Encoded {
     readonly kind: NoteKind.Encoded
-    readonly level: "info" | "warning"
+    readonly level: "Info" | "Warning"
     readonly message: string
     readonly rows: ReadonlyArray<number>
   }

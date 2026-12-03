@@ -53,6 +53,7 @@ import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/Import
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -147,6 +148,7 @@ type ConfirmErrors =
   | DraftMoved
   | AcceptsTakenBack
   | BadRequestProblem
+  | RequestRejected
   | InternalServerErrorProblem
   | CrossSiteRequest
   | HttpClientError
@@ -157,6 +159,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       ConfirmErrors,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items"> | Models | SqlClient.SqlClient | Scope.Scope
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -185,7 +188,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       // With the confirm's receipt: who and when, and no count, while the items' counts are not written.
       const confirmed = yield* receiptOf({ importId: staged.id, is: isA.ImportConfirmed })
       const atConfirm = yield* countsAfter({ importId: staged.id, receipt: confirmed })
-      expect(atConfirm.kind).toBe("writing")
+      expect(atConfirm.kind).toBe("Writing")
 
       // With the receipt of the items written: it waits for their counts, and answers nothing while the gate is shut.
       const written = yield* receiptOf({ importId: staged.id, is: isA.ItemsWritten })
@@ -195,7 +198,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       expect(meanwhile).toBeUndefined()
       yield* host.batchesWritten.open
       const counts = yield* asked.pipe(Fiber.join, delivering)
-      assertTrue(ResultCounts.guards.written(counts), `expected the counts, read ${counts.kind}`)
+      assertTrue(ResultCounts.guards.Written(counts), `expected the counts, read ${counts.kind}`)
       expect([counts.created, counts.updated, counts.already, counts.notImported, counts.takenBack]).toEqual([
         155, 0, 0, 45, 0
       ])
@@ -258,7 +261,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       expect(before).toEqual([])
 
       // On the memory host the key's run is tried again when the import's next event comes: here, its take-back.
-      const view = yield* delivering(client.imports.get({ params: { id: staged.id } }).pipe(marcus))
+      const view = yield* delivering(client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus))
       yield* delivering(client.imports.takeBack({ params: { id: staged.id }, payload: takeBackOf(view) }).pipe(marcus))
       yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
       const after = yield* counted(staged.id)
@@ -267,7 +270,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       // Read with the receipt of the take-back's walk, the Result says what the walk did: every row taken back.
       const walked = yield* receiptOf({ importId: staged.id, is: isA.ItemsTakenBack })
       const counts = yield* delivering(countsAfter({ importId: staged.id, receipt: walked }))
-      assertTrue(ResultCounts.guards.written(counts), `expected the counts, read ${counts.kind}`)
+      assertTrue(ResultCounts.guards.Written(counts), `expected the counts, read ${counts.kind}`)
       expect([
         counts.created,
         counts.updated,

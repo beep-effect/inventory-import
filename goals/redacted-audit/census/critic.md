@@ -2,7 +2,7 @@
 type: Reference
 title: "The critic's reading of the census"
 description: What the seven readers missed, which of their traced leaks hold, and the recorded rules the goal must not contradict.
-from: goals/redacted-audit
+about: goals/redacted-audit
 ---
 
 # The critic's reading of the census

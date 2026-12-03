@@ -10,22 +10,33 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
+import { ComparedValue } from "@inventory/catalog-contract/Import/values/ComparedValue.value"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { Problem, StoredDifference } from "@inventory/catalog-domain/Review/Review.rules"
-import { toRegionProblem } from "@inventory/catalog-web/ImportReview"
+import { toRegionProblem } from "@inventory/catalog-web/Review/ImportReview.rules"
 import { Choice } from "@inventory/review/Region/values/Choice.value"
 
 const changed = Problem.make({
-  kind: "changed",
-  tone: "decision",
+  kind: "Changed",
+  tone: "Decision",
   field: O.some("sku"),
-  message: "SKU SHH-9574 is already there with other values.",
+  reason: RowReason.cases.StoredDiffers.make({
+    sku: "SHH-9574",
+    differences: [
+      {
+        field: "name",
+        stored: ComparedValue.cases.Text.make({ text: "Oak Foam Insert, edited" }),
+        file: ComparedValue.cases.Text.make({ text: "Oak Foam Insert XL" })
+      }
+    ]
+  }),
   ask: O.none(),
-  choices: ["keep", "replace"]
+  choices: ["Keep", "Replace"]
 })
 
 const buttonsOf = (stored: ReadonlyArray<StoredDifference>): ReadonlyArray<string> => {
   const { answer } = toRegionProblem(changed, { withoutRivals: false, stored })
-  return answer.kind === "pick" ? A.map(answer.choices, Choice.buttonText) : []
+  return answer.kind === "Pick" ? A.map(answer.choices, Choice.buttonText) : []
 }
 
 describe("the Keep or replace buttons", () => {

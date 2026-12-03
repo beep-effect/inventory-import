@@ -90,6 +90,7 @@
         "@alchemy.run/sql": "2.0.0-beta.88-3b8fa1b",
         "@alchemy.run/test": "2.0.0-beta.88",
         "@beep/infra": "workspace:*",
+        "@beep/locale": "workspace:*",
         "@beep/test-throw": "workspace:*",
         "@cloudflare/vite-plugin": "^1.70.2",
         "@cloudflare/workers-types": "catalog:",
@@ -249,6 +250,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity-next": "workspace:*",
+        "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/xlsx": "workspace:*",
         "@inventory/kernel": "workspace:*",
@@ -267,6 +269,7 @@
         "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
         "@beep/csv": "workspace:*",
         "@beep/identity-next": "workspace:*",
+        "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/xlsx": "workspace:*",
@@ -274,6 +277,7 @@
         "@inventory/kernel": "workspace:*",
         "alchemy": "2.0.0-beta.88-3b8fa1b",
         "effect": "catalog:",
+        "jsonc-parser": "3.3.1",
       },
       "devDependencies": {
         "@effect/platform-node": "catalog:",
@@ -780,6 +784,7 @@
       "dependencies": {
         "@beep/identity": "workspace:*",
         "@beep/identity-next": "workspace:*",
+        "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/vocabulary": "workspace:*",

@@ -66,7 +66,7 @@ const scope = vi.hoisted(() => {
  * What the CSV reader's chunk does when it is fetched: load as built, not load (a deploy replaced it), or break while it
  * reads (a bug).
  */
-const CsvChunk = LiteralKit(["built", "missing", "broken"])
+const CsvChunk = LiteralKit(["Built", "Missing", "Broken"])
 type CsvChunk = typeof CsvChunk.Type
 
 /** What the platform hands back when it fails: a body whose stream fails with `reason`, so reading it rejects. */
@@ -80,9 +80,9 @@ const readIn = Effect.fn("test.readIn")(function* (input: {
 }): Effect.fn.Return<ReadonlyArray<ReadMessage>, ModuleNotLoaded> {
   scope.posted.length = 0
   vi.resetModules()
-  if (CsvChunk.is.built(input.csv)) vi.doUnmock("../../src/Reading/Csv.rules.ts")
+  if (CsvChunk.is.Built(input.csv)) vi.doUnmock("../../src/Reading/Csv.rules.ts")
   // The CSV chunk as the worker meets it when it did not load or breaks: `SpreadsheetReader.rules.ts` takes `readCsv`.
-  else if (CsvChunk.is.missing(input.csv))
+  else if (CsvChunk.is.Missing(input.csv))
     // Asking for the chunk rejects, as a failed fetch does.
     vi.doMock("../../src/Reading/Csv.rules.ts", () =>
       throwInTest(new DOMException("Failed to fetch dynamically imported module", "NetworkError"))
@@ -123,7 +123,7 @@ describe("the reader worker", () => {
   it.effect(
     "posts the decoded head and one row of the CSV in order",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModuleNotLoaded> {
-      const said = yield* readIn({ csv: "built", file: csvFile() })
+      const said = yield* readIn({ csv: "Built", file: csvFile() })
       const [headMessage, chunkMessage, done] = said
       assertTrue(ReadMessage.$is("Head")(headMessage), "expected the staged head")
       assertTrue(ReadMessage.$is("Chunk")(chunkMessage), "expected a staged chunk")
@@ -154,7 +154,7 @@ describe("the reader worker", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModuleNotLoaded> {
       const text = Str.repeat(3_000)("private text")
       const file = new File([`SKU,Item\nBRK-040,${text}\n`], "items.csv")
-      const said = yield* readIn({ csv: "built", file })
+      const said = yield* readIn({ csv: "Built", file })
       const crashed = onlyOne({ said, tag: "Crashed" })
       const cause = yield* S.decodeEffect(ReaderCause)(crashed.cause)
       expect(Cause.hasDies(cause)).toBe(true)
@@ -169,7 +169,7 @@ describe("the reader worker", () => {
   it.effect(
     "refuses a CSV with headers and no rows before sending a head or chunk",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded> {
-      const said = yield* readIn({ csv: "built", file: new File(["SKU,Item\n"], "headers.csv") })
+      const said = yield* readIn({ csv: "Built", file: new File(["SKU,Item\n"], "headers.csv") })
       const { kind, fileName, problem, todo } = fileProblem.noRows({ fileName: "headers.csv" })
       expect(onlyOne({ said, tag: "Refused" }).problem).toEqual({ kind, fileName, problem, todo })
     })
@@ -182,7 +182,7 @@ describe("the reader worker", () => {
         arrayBuffer: () =>
           failing(new DOMException("The requested file could not be read", "NotReadableError")).arrayBuffer()
       })
-      const said = yield* readIn({ csv: "built", file: gone })
+      const said = yield* readIn({ csv: "Built", file: gone })
       const moved = yield* S.decodeEffect(FileMoved)(onlyOne({ said, tag: "Moved" }).error)
       assertTrue(S.is(FileMoved)(moved))
     })
@@ -191,7 +191,7 @@ describe("the reader worker", () => {
   it.effect(
     "says a chunk of its code that did not load as a newer version, never a crash",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModuleNotLoaded> {
-      const said = yield* readIn({ csv: "missing", file: csvFile() })
+      const said = yield* readIn({ csv: "Missing", file: csvFile() })
       const outdated = yield* S.decodeEffect(ChunkNotLoaded)(onlyOne({ said, tag: "Outdated" }).error)
       assertTrue(S.is(ChunkNotLoaded)(outdated))
     })
@@ -200,7 +200,7 @@ describe("the reader worker", () => {
   it.effect(
     "sends a crash with its whole cause and the stack, for the page's one record",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModuleNotLoaded> {
-      const said = yield* readIn({ csv: "broken", file: csvFile() })
+      const said = yield* readIn({ csv: "Broken", file: csvFile() })
       const crashed = onlyOne({ said, tag: "Crashed" })
       const crash = yield* S.decodeEffect(ReaderCause)(crashed.cause)
       const pretty = Cause.pretty(crash)

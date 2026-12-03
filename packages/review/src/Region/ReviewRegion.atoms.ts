@@ -44,6 +44,6 @@ export const noActs: RegionInput["keepAct"] = Atom.writable(
   () => undefined
 )
 /** The rules' fixes are proposals. */
-export const proposes: RegionInput["ruleFixes"] = Atom.make<RuleFixMode>(ruleFixModes.propose)
+export const proposes: RegionInput["ruleFixes"] = Atom.make<RuleFixMode>(ruleFixModes.Propose)
 /** No words of the caller's own: the region says its defaults. */
 export const noWordsGiven: RegionInput["words"] = Atom.make({})

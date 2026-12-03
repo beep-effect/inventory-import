@@ -38,7 +38,12 @@ import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSort
 import { isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import {
+  Suggestion,
+  suggestionFromStored,
+  suggestionToStored
+} from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { Category, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
@@ -146,7 +151,7 @@ const textOf: {
     name: () => O.some(item.name),
     sku: () => O.some(item.sku),
     description: () => item.description,
-    category: () => O.some(item.category),
+    category: () => O.some(categoryWords[item.category]),
     uom: () => O.some(item.uom),
     isActive: () => O.some(`${isActive(item.stocking)}`),
     lotTracked: () => O.some(`${item.lotTracked}`),
@@ -186,7 +191,10 @@ const passes: {
   (filter: ItemFilter): (item: StoredItem) => O.Option<boolean>
 } = dual(2, (item: StoredItem, filter: ItemFilter): O.Option<boolean> => {
   const has = O.filter(textOf(item, filter.id), Str.isNonEmpty)
-  const values = listOf(filter.value)
+  const supplied = listOf(filter.value)
+  const values = ItemFilterColumn.is.category(filter.id)
+    ? A.map(supplied, (value) => (S.is(Category)(value) ? categoryWords[value] : value))
+    : supplied
   const typed = O.filter(A.head(values), Str.isNonEmpty)
   const filled = O.isSome(has)
   const text = O.match(has, { onNone: () => leftOutText, onSome: Str.toLowerCase })
@@ -264,7 +272,10 @@ const pageOf: {
   const words = A.map(searchWords(query.search), Str.toLowerCase)
   const haystack = (item: StoredItem): string =>
     Str.toLowerCase(
-      A.join([item.sku, item.name, ...A.fromOption(item.description), item.category, A.join(item.tags, " ")], " ")
+      A.join(
+        [item.sku, item.name, ...A.fromOption(item.description), categoryWords[item.category], A.join(item.tags, " ")],
+        " "
+      )
     )
   const searched = A.filter(items, (item) => A.every(words, (word) => Str.includes(word)(haystack(item))))
   const narrowed = A.filter(searched, (item) => {
@@ -465,7 +476,7 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
                   organizationId: org,
                   actorId: actor.id,
                   actorName: actor.name,
-                  action: "Edited an item",
+                  action: "EditedAnItem",
                   detail: `${stored.sku} ${change.name}`,
                   at
                 })
@@ -490,9 +501,9 @@ export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogM
     const ref = yield* CatalogMemoryRef
     const where = (suggestion: Suggestion): string =>
       Suggestion.match(suggestion, {
-        column: (column) => `:${column.field}`,
-        name: (cell) => `${cell.rowId}:name`,
-        category: (cell) => `${cell.rowId}:category`
+        Column: (column) => `:${column.field}`,
+        Name: (cell) => `${cell.rowId}:name`,
+        Category: (cell) => `${cell.rowId}:category`
       })
     const list: SuggestionStoreShape["list"] = dual(
       2,
@@ -532,8 +543,12 @@ export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogM
             ...state,
             suggestions: [
               ...state.suggestions,
-              ...A.map(made, (suggestion) =>
-                MemSuggestion.make({ organizationId: org, importId: write.draft, suggestion })
+              ...A.getSomes(
+                A.map(made, (suggestion) =>
+                  O.map(suggestionFromStored(suggestionToStored(suggestion)), (stored) =>
+                    MemSuggestion.make({ organizationId: org, importId: write.draft, suggestion: stored })
+                  )
+                )
               )
             ],
             activity: A.append(state.activity, write.audit)

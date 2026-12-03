@@ -2,7 +2,6 @@
 type: History
 title: Mutants where no proof reads the code
 description: Step 8's second lane. The runner takes a mutant with no proof, held by the stories alone, and a package two folders deep, so the contracts, access-domain and @inventory/review can have mutants.
-from: goals/reference-grade
 ---
 
 # Mutants where no proof reads the code

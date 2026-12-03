@@ -12,6 +12,8 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
@@ -26,7 +28,7 @@ import { CommandFailed, ToolUnstarted } from "./Cli.errors.ts"
 export interface ToolRun {
   readonly command: string
   readonly args: ReadonlyArray<string>
-  readonly env: Readonly<Record<string, string>>
+  readonly env: Readonly<Record<string, string | Redacted.Redacted<string>>>
 }
 
 /** A tool left running: what it says on both of its streams, as text in the order it said it, and how it ends. */
@@ -130,7 +132,7 @@ const make = Effect.fnUntraced(function* (
 
   const options = (tool: ToolRun) => ({
     cwd: root,
-    env: { ...tool.env },
+    env: R.map(tool.env, (value) => (typeof value === "string" ? value : Redacted.value(value))),
     extendEnv: true,
     // In the terminal's process group, as `spawnSync` and `spawn` start a child: Ctrl-C reaches it directly.
     detached: false
@@ -139,6 +141,7 @@ const make = Effect.fnUntraced(function* (
   /** The tool started with these streams, for as long as the scope lasts. */
   const spawned = (input: {
     readonly tool: ToolRun
+    // literal-case: property names on the referenced type.
     readonly streams: Pick<ChildProcess.CommandOptions, "stdin" | "stdout" | "stderr" | "detached" | "forceKillAfter">
   }) =>
     spawner

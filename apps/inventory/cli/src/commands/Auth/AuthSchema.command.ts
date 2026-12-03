@@ -25,6 +25,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -93,7 +94,7 @@ const planned = Effect.fn("auth.planned")(function* (
     passwordToVerify: O.none(),
     backgroundTasks: O.none(),
     database,
-    secret: Str.repeat(32)("x")
+    secret: Redacted.make(Str.repeat(32)("x"))
   })
   const failed = (cause: unknown) =>
     CommandFailed.make({ message: `Better Auth could not plan its migrations: ${Formatter.format(cause)}` })

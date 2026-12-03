@@ -215,14 +215,14 @@ const world = Effect.fnUntraced(function* (
     return Server.of({ read, edit })
   })
   const api = makeApiAtoms(Server)
-  const itemShown = shown(api.query((server) => server.read, { keep: "unwatched", reactivityKeys: O.none() }))
+  const itemShown = shown(api.query((server) => server.read, { keep: "Unwatched", reactivityKeys: O.none() }))
   const dependent = api.query(
     () =>
       Effect.sync(() => {
         dependentReads++
         return dependentAnswer
       }),
-    { keep: "unwatched", reactivityKeys: O.some(dependentKeys) }
+    { keep: "Unwatched", reactivityKeys: O.some(dependentKeys) }
   )
   const edit = optimisticWrite({
     settled: options.trackSettled ? O.some(dependentKeys) : O.none(),

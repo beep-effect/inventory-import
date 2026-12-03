@@ -13,6 +13,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -52,7 +53,7 @@ export const siteAuth = ({ store, secureCookies }: { readonly store: MemoryDB; r
   betterAuth(
     authOptions({
       database: memoryAdapter(store),
-      secret: siteSecret,
+      secret: Redacted.make(siteSecret),
       baseURL: secureCookies ? O.some("https://inventory.example.test") : O.none(),
       secureCookies,
       pwnedPasswordCheck: false,

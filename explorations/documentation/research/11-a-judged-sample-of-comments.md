@@ -2,7 +2,6 @@
 type: Research
 title: "A judged sample of comments: what Benjamin's three fears measure to"
 description: "A fixed-stride sample of 250 line-comment runs and 150 JSDoc blocks from our own source at 79d29c24, plus all 20 directive comments, each read with the code under it and put in one of eight classes (why, restates, stands in for a name, excuses a fix, provenance, a decision, stale, hazard), with counts scaled to the population, quoted examples, the mixed cases, and what share beep-effect's comment grammar, a no-line-comment rule and today's rule with a provenance ban would remove, rewrite or keep."
-from: explorations/documentation
 ---
 
 # A judged sample of comments

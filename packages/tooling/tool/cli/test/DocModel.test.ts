@@ -34,7 +34,7 @@ const changeRole = changeApi(0)
 const changeHasRole = changeApi(1)
 
 const [role, hasRole] = fixture.apis
-const roleId = "root-declaration:value:@inventory/kernel/Role.Role"
+const roleId = "RootDeclaration:Value:@inventory/kernel/Role.Role"
 
 // The fixture's links of hasRole with the first one's resolution replaced.
 const withResolution = (resolution: unknown) =>
@@ -50,7 +50,7 @@ const refusals: ReadonlyArray<readonly [string, unknown]> = [
     "a module hash that is not a sha256",
     { ...fixture, modules: A.map(fixture.modules, (module) => ({ ...module, hash: "abc" })) }
   ],
-  ["a role outside the closed list", changeRole((api) => ({ ...api, category: { role: "rules", from: "written" } }))],
+  ["a role outside the closed list", changeRole((api) => ({ ...api, category: { role: "rules", from: "Written" } }))],
   ["a category with no source", changeRole((api) => ({ ...api, category: { role: "models" } }))],
   ["a form no declaration has", changeRole((api) => ({ ...api, form: "enum" }))],
   ["a file kind the registry does not know", changeRole((api) => ({ ...api, kind: "helpers" }))],
@@ -63,7 +63,7 @@ const refusals: ReadonlyArray<readonly [string, unknown]> = [
   ],
   [
     "a twin of a form a twin cannot have",
-    changeRole((api) => ({ ...api, twins: A.map(api.twins, (twin) => ({ ...twin, form: "class" })) }))
+    changeRole((api) => ({ ...api, twins: A.map(api.twins, (twin) => ({ ...twin, form: "Class" })) }))
   ],
   [
     "an example with no title",
@@ -92,7 +92,7 @@ const refusals: ReadonlyArray<readonly [string, unknown]> = [
     "a dual whose overloads are all data-first",
     changeHasRole((api) => ({
       ...api,
-      overloads: A.map(api.overloads, (overload) => ({ ...overload, form: "data-first" }))
+      overloads: A.map(api.overloads, (overload) => ({ ...overload, form: "DataFirst" }))
     }))
   ],
   [
@@ -106,7 +106,7 @@ const refusals: ReadonlyArray<readonly [string, unknown]> = [
   ["another value's twins on a dual", changeHasRole((api) => ({ ...api, twins: role?.twins ?? [] }))],
   [
     "twins on a type",
-    changeRole((api) => ({ ...api, bucket: "type", id: "root-declaration:type:@inventory/kernel/Role.Role" }))
+    changeRole((api) => ({ ...api, bucket: "Type", id: "RootDeclaration:Type:@inventory/kernel/Role.Role" }))
   ],
   ["an id that is not <scope>:<bucket>:<apiFqn>", changeRole((api) => ({ ...api, id: "x" }))],
   ["the same record twice", { ...fixture, apis: [...fixture.apis, role] }],
@@ -120,7 +120,7 @@ const refusals: ReadonlyArray<readonly [string, unknown]> = [
     "a resolved link to a record the model does not hold",
     withResolution(
       DocLinkResolution.cases.Resolved.make({
-        apiId: "root-declaration:value:@inventory/kernel/Role.Rank",
+        apiId: "RootDeclaration:Value:@inventory/kernel/Role.Rank",
         apiFqn: "@inventory/kernel/Role.Rank"
       })
     )
@@ -131,7 +131,7 @@ const refusals: ReadonlyArray<readonly [string, unknown]> = [
   ],
   [
     "an unresolved link whose candidate the model does not hold",
-    withResolution(DocLinkResolution.cases.Unresolved.make({ reason: "ambiguous", candidates: ["value:Rank"] }))
+    withResolution(DocLinkResolution.cases.Unresolved.make({ reason: "Ambiguous", candidates: ["value:Rank"] }))
   ],
   [
     "an ontology pointer through an unknown helper",
@@ -150,7 +150,7 @@ describe("DocModel", () => {
       expect(A.map(model.modules, (module) => module.id)).toEqual(["module:@inventory/kernel/Role"])
       const [schema, dual] = model.apis
       // A schema and its twins are one record, with its annotation and its generated role.
-      expect(A.map(schema?.twins ?? [], (twin) => twin.form)).toEqual(["type", "namespace"])
+      expect(A.map(schema?.twins ?? [], (twin) => twin.form)).toEqual(["Type", "Namespace"])
       expect(
         O.flatMap(O.fromUndefinedOr(schema), (api) =>
           O.flatMap(api.annotations, (annotations) => O.map(annotations.about, (about) => about.term))
@@ -160,8 +160,8 @@ describe("DocModel", () => {
         O.some("models")
       )
       // A dual has a record for each overload, each with its form, and its links resolved or not.
-      expect(A.map(dual?.overloads ?? [], (overload) => overload.form)).toEqual(["data-last", "data-first"])
-      expect(O.flatMap(O.fromUndefinedOr(dual), (api) => api.form)).toEqual(O.some("dual"))
+      expect(A.map(dual?.overloads ?? [], (overload) => overload.form)).toEqual(["DataLast", "DataFirst"])
+      expect(O.flatMap(O.fromUndefinedOr(dual), (api) => api.form)).toEqual(O.some("Dual"))
       expect(A.map(dual?.links ?? [], (link) => DocLinkResolution.guards.Resolved(link.resolution))).toEqual([
         true,
         false

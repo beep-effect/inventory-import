@@ -15,9 +15,11 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
@@ -39,6 +41,7 @@ import { TypeFinding, typeSentence, typesCheck } from "./DocumentTypes.check.ts"
 import { ExamplesRun } from "./Examples.schema.ts"
 import { docsExamples, examplesSentence } from "./Examples.task.ts"
 import { fieldReport } from "./FieldLinks.check.ts"
+import { docsGlossary, migrateGlossary } from "./Glossary.task.ts"
 import { docsGraph, graphSentence } from "./Graph.task.ts"
 import { helpFindings, helpSentence, helpTargets } from "./Help.check.ts"
 import { lawsPageOrder, lawsPageSentence } from "./LawsPage.check.ts"
@@ -49,6 +52,7 @@ import { okfCheck, okfSentence } from "./Okf.check.ts"
 import { docsMigrateOrigins, inheritedOrigins } from "./Origins.task.ts"
 import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
 import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
+import { docsPacket, docsTermLinks, graphQuestions } from "./Questions.task.ts"
 import { docsRetype, retypeSentence } from "./Retype.task.ts"
 import { ruleChecks } from "./RuleChecks.check.ts"
 import { ruleChecksSentence } from "./RuleChecks.rules.ts"
@@ -62,6 +66,11 @@ const write = Flag.Boolean("write").pipe(
 
 const writeMap = Flag.Boolean("write").pipe(
   Flag.withDescription("Write docs/map.md when it differs from what the kinds and the standards make"),
+  Flag.withDefault(false)
+)
+
+const writeGlossary = Flag.Boolean("write").pipe(
+  Flag.withDescription("Write the generated glossary page or apply the trade term migration"),
   Flag.withDefault(false)
 )
 
@@ -92,6 +101,26 @@ const lawRowsOf = (root: Command.Command.Any): ReadonlyArray<LawRow> =>
  */
 const withCorpus = <A, E, R>(self: Effect.Effect<A, E, R | Corpus>) =>
   Effect.flatMap(Layer.build(CorpusLive), (corpus) => Effect.provideContext(self, corpus))
+
+const glossaryCommand = Command.make("glossary", { write: writeGlossary }, ({ write }) =>
+  withCorpus(Effect.flatMap(docsGlossary(write), emit(identity)))
+).pipe(
+  Command.withShortDescription("Check or regenerate the glossary from the term files"),
+  Command.withDescription(
+    "Check the generated glossary of working and trade words, including each mistake and both directions of broader relations. Use --write to update the page."
+  ),
+  example({ words: "--write", does: "Regenerate the glossary page" })
+)
+
+const migrateGlossaryCommand = Command.make("migrate-glossary", { write: writeGlossary }, ({ write }) =>
+  withCorpus(Effect.flatMap(migrateGlossary(write), emit(identity)))
+).pipe(
+  Command.withShortDescription("Migrate the 48 trade entries to individual term files"),
+  Command.withDescription(
+    "Preview the trade glossary migration. With --write, create the missing term files and generate the page. An existing term must match the migration exactly."
+  ),
+  example({ words: "--write", does: "Write the reviewed trade terms and generate the glossary" })
+)
 
 /**
  * The page against the three CLIs' help, then whether that help is whole; each CLI is read once.
@@ -143,6 +172,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
             Effect.andThen(Effect.flatMap(planStatus(), emit(planStatusSentence))),
             Effect.andThen(Effect.flatMap(planChanges(), emit(planChangesSentence))),
             Effect.andThen(pageAndHelp(root())),
+            Effect.andThen(Effect.flatMap(docsGlossary(false), emit(identity))),
             Effect.andThen(Effect.flatMap(docsMap({ laws: lawRowsOf(root()), write: false }), emit(mapSentence))),
             Effect.andThen(Effect.flatMap(lawsPageOrder(), emit(lawsPageSentence))),
             Effect.andThen(
@@ -168,6 +198,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
             )
           })
         )
+        const questions = yield* Effect.result(graphQuestions(true))
         const types = yield* typesCheck(inherited)
         const unread = [
           ...A.filter(choiceFindings, ChoiceFinding.guards.Unread),
@@ -184,6 +215,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
               !A.some(unread, (one) => one.file === finding.file && one.key === finding.key)
           )
         )
+        yield* Effect.fromResult(questions)
         yield* Effect.fromResult(links)
         return yield* Effect.fromResult(rest)
       })
@@ -255,7 +287,12 @@ const docsMapCommand = (root: () => Command.Command.Any) =>
  * nothing (goals/documents-graph, step 1); `docs check` refuses the two lists.
  */
 const docsGraphCommand = Command.make("graph", {}, () =>
-  withCorpus(Effect.flatMap(docsGraph(), emit(graphSentence)).pipe(Effect.andThen(fieldReport({ check: false }))))
+  withCorpus(
+    Effect.flatMap(docsGraph(), emit(graphSentence)).pipe(
+      Effect.andThen(fieldReport({ check: false })),
+      Effect.andThen(graphQuestions(false))
+    )
+  )
 ).pipe(
   Command.withShortDescription(
     "The documents of docs/, goals/, explorations/ and decisions/ read as one graph: counts, unparsed frontmatter and missing link targets and typed field counts; fails nothing"
@@ -264,6 +301,37 @@ const docsGraphCommand = Command.make("graph", {}, () =>
     "Read every Markdown file git would commit under `docs/`, `goals/`, `explorations/` and the root `decisions/` as one corpus: the frontmatter parsed as YAML, every link of the body outside code (a fence, an indented block, a code span, a comment, in a quote or not) resolved against its file, the whole a graph of documents and links (goals/documents-graph, step 1). Print the count of documents, of each `type` and of links (to a file that is there, to a path where nothing is, outside the repository), then each document that could not be read, each frontmatter block that is no YAML mapping and each link to a path where nothing is, with the file and the line. For each link field print its value count, resolved count and each unresolved identifier with the kinds it takes. Fails nothing: it exits 0 whatever it finds in the documents."
   ),
   example({ does: "Counts the documents, their types and their links, and lists what does not parse or resolve" })
+)
+
+const docsLinksCommand = Command.make(
+  "links",
+  {
+    identifier: Argument.String("identifier").pipe(Argument.withDescription("A term identifier such as terms/goal"))
+  },
+  ({ identifier }) => withCorpus(docsTermLinks(identifier))
+).pipe(
+  Command.withShortDescription("List the documents that point at a glossary term"),
+  Command.withDescription(
+    "Print each incoming document use and narrower term once, in path order. Only typed frontmatter links count."
+  ),
+  example({ words: "terms/goal", does: "Lists documents using Goal and terms that name it as broader" })
+)
+
+/** Print one goal packet by its checked identifier. */
+const docsPacketCommand = Command.make(
+  "packet",
+  {
+    goal: Argument.String("goal").pipe(Argument.withDescription("The goal identifier, such as goals/forms"))
+  },
+  ({ goal }) => withCorpus(docsPacket(goal))
+).pipe(
+  Command.withShortDescription(
+    "Print the goal's documents, decisions that decide it or one of its steps, and cited frozen logs"
+  ),
+  Command.withDescription(
+    "Print each path once, in order. Include documents in the goal folder, decisions whose decides field names the goal or one of its numbered steps, and frozen logs cited by the goal specification or plan. A cited log is included whole."
+  ),
+  example({ words: "goals/forms", does: "Prints the forms goal's packet" })
 )
 
 /** Preview or apply the frontmatter origin migration. */
@@ -416,9 +484,13 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsCommandsCommand(root),
       docsExamplesCommand,
       docsGraphCommand,
+      glossaryCommand,
+      migrateGlossaryCommand,
       docsMapCommand(root),
       migrateOriginsCommand,
       docsModelCommand,
+      docsPacketCommand,
+      docsLinksCommand,
       docsRetypeCommand
     ])
   )

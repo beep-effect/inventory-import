@@ -20,6 +20,7 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
+import { Stream } from "../../Report.schema.ts"
 import type { IssueComment, OpenIssue, ReferenceFacts, RobotPin, SecurityReport } from "./Ci.schema.ts"
 import { CacheSettings } from "./Ci.schema.ts"
 import {
@@ -122,11 +123,11 @@ export const ghWarning =
 export const sharedCache = (settings: {
   readonly api: O.Option<string>
   readonly team: O.Option<string>
-  readonly token: O.Option<string>
+  readonly token: O.Option<Redacted.Redacted<string>>
   readonly mode: string
 }): O.Option<CacheSettings> =>
   O.map(O.all({ api: settings.api, team: settings.team, token: settings.token }), ({ api, team, token }) =>
-    CacheSettings.make({ api, team, token: Redacted.make(token), mode: settings.mode })
+    CacheSettings.make({ api, team, token, mode: settings.mode })
   )
 
 /**
@@ -364,33 +365,33 @@ export const referencePush: (move: ReferenceMove) => O.Option<string> = Referenc
  *
  * @category rendering
  */
-export const referenceSaid: (move: ReferenceMove) => { readonly to: "out" | "err"; readonly text: string } =
+export const referenceSaid: (move: ReferenceMove) => { readonly to: Stream; readonly text: string } =
   ReferenceMove.match({
     Unknown: ({ checked }) => ({
-      to: "err" as const,
+      to: Stream.Enum.Err,
       text: `git could not say where main is, so the reference point stays where it is (asked for ${checked}).`
     }),
     NotOnMain: ({ checked, main }) => ({
-      to: "err" as const,
+      to: Stream.Enum.Err,
       text: `Not moving the reference point to ${checked}: main's history (at ${main}) does not hold it.`
     }),
     Start: ({ checked }) => ({
-      to: "out" as const,
+      to: Stream.Enum.Out,
       text: `The reference point starts at ${checked}, the first commit whose push run of main passed.`
     }),
     Forward: ({ from, checked }) => ({
-      to: "out" as const,
+      to: Stream.Enum.Out,
       text: `The reference point moves from ${from} to ${checked}, whose push run of main passed.`
     }),
     Kept: ({ reference, checked }) => ({
-      to: "out" as const,
+      to: Stream.Enum.Out,
       text:
         reference === checked
           ? `The reference point is at ${checked} already.`
           : `The reference point stays at ${reference}: it holds ${checked} already, so a later run moved it first.`
     }),
     Apart: ({ reference, checked }) => ({
-      to: "err" as const,
+      to: Stream.Enum.Err,
       text: `Not moving the reference point to ${checked}: it is at ${reference}, and neither history holds the other: it was moved off main's history, which the branch's ruleset refuses.`
     })
   })

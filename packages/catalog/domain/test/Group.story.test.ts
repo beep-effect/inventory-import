@@ -119,8 +119,8 @@ const label = "6,000 fixes accepted"
 const danasRows = '[["row-1","row-2"]]'
 const danasLabel = "900 fixes accepted"
 // A group's patches as the screen encodes them (`GroupPatches`).
-const patch = '[{"kind":"accept","column":"unitCost","lift":false}]'
-const leaveOut = '[{"kind":"leaveOut"}]'
+const patch = '[{"kind":"Accept","column":"unitCost","lift":false}]'
+const leaveOut = '[{"kind":"LeaveOut"}]'
 const accepted = '{"accepted":["unitCost"]}'
 const leftOut = '{"out":true}'
 const kept = '{"kept":true}'
@@ -450,12 +450,17 @@ it.effect(
       Story.when(group({ seen: 2 })),
       Story.rejected(StepTaken.make({})),
       Story.provide(CurrentActor, dana),
-      Story.when(undoGroup({ undo: 2 })),
+      Story.when(undoGroup({ undo: 1 })),
       Story.rejected(NotYourStep.make({})),
+      Story.when(undoGroup({ undo: 2 })),
+      Story.rejected(NotYourStep.make({ otherAuthor: true })),
       Story.provide(CurrentActor, ana),
       Story.when(undoGroup({ undo: 2 })),
       Story.then(g1, GroupUndone.Event.make({ change: 3 })),
       Story.then(life, groupCounted({ change: 3, label: "undo", top: 0 })),
+      Story.when(undoGroup({ undo: 2 })),
+      Story.rejected(NotYourStep.make({})),
+      Story.provide(CurrentActor, dana),
       Story.when(undoGroup({ undo: 2 })),
       Story.rejected(NotYourStep.make({}))
     )

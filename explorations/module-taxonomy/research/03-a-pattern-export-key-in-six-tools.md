@@ -2,7 +2,6 @@
 type: Research
 title: "A pattern export key in six tools"
 description: "The experiment decision 25b asks for before any export key changes: the catalog's model and contract given one pattern key for each kind in a copy of the repository, and the type-check, Vite, the Worker's build, Verify, the docs check and the app's two .mjs scripts run against it, each with its command and what it printed. All six resolve the key; one law outside the six, laws boundaries, does not read it."
-from: explorations/module-taxonomy
 ---
 
 # A pattern export key in six tools

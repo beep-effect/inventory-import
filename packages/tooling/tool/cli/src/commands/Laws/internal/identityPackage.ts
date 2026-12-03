@@ -69,7 +69,7 @@ export const readPackage = (input: {
     for (const finding of one.findings) read.findings.push({ ...finding, file })
     for (const declaration of one.declarations) {
       read.declarations.push({ ...declaration, file })
-      if ((declaration.covered || declaration.naming === "composer") && O.isSome(declaration.name)) {
+      if ((declaration.covered || declaration.naming === "Composer") && O.isSome(declaration.name)) {
         const name = Str.capitalize(declaration.name.value)
         counts = HashMap.set(counts, name, 1 + O.getOrElse(HashMap.get(counts, name), () => 0))
       }

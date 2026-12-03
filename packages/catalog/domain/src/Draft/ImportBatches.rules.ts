@@ -15,8 +15,11 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
+import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 
 import type { ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
 import { ItemWriteSkipReason } from "../Import/values/ItemWriteTotals.value.ts"
@@ -36,7 +39,7 @@ import { BatchCounts } from "./values/ImportBatch.value.ts"
  * @category constants
  * @since 0.0.0
  */
-export const alreadyThere = "This SKU is already there. It is skipped, not changed."
+export const alreadyThere = englishFailure(ReviewFailure.cases.AlreadyStoredAtWrite.make({}))
 
 /**
  * The name a confirm's or take-back's line carries when the member record holds no member for who acted: they are no
@@ -56,7 +59,8 @@ export const formerMember = "A former member"
  *
  * @since 0.0.0
  */
-export const changedAfterConfirm = (sku: string): string => `${sku} changed after you confirmed`
+export const changedAfterConfirm = (sku: string): string =>
+  englishFailure(ReviewFailure.cases.ChangedAfterConfirm.make({ sku }))
 
 /**
  * What one row of a plan came to, its reason and who left it out.
@@ -66,7 +70,7 @@ export const changedAfterConfirm = (sku: string): string => `${sku} changed afte
  */
 export type RowCame = {
   readonly outcome: OutcomeKind
-  readonly reason: string
+  readonly reason: OutcomeReason
   readonly decidedBy: DecidedBy
 }
 
@@ -126,31 +130,43 @@ export const rowCame: {
   (row: PlannedRow, skipped: O.Option<ItemWriteSkipReason>): RowCame
 } = dual(2, (row: PlannedRow, skipped: O.Option<ItemWriteSkipReason>): RowCame => {
   const written: {
-    (outcome: "created" | "updated"): (sku: string) => RowCame
-    (sku: string, outcome: "created" | "updated"): RowCame
-  } = dual(2, (sku: string, outcome: "created" | "updated"): RowCame =>
+    (outcome: "Created" | "Updated"): (sku: string) => RowCame
+    (sku: string, outcome: "Created" | "Updated"): RowCame
+  } = dual(2, (sku: string, outcome: "Created" | "Updated"): RowCame =>
     O.match(skipped, {
-      onNone: (): RowCame => ({ outcome, reason: "", decidedBy: DecidedBy.cases.nobody.make({}) }),
+      onNone: (): RowCame => ({
+        outcome,
+        reason: OutcomeReason.cases.AsWritten.make({ text: "" }),
+        decidedBy: DecidedBy.cases.Nobody.make({})
+      }),
       onSome: (why): RowCame =>
         ItemWriteSkipReason.match(why, {
-          changedSince: (): RowCame => ({
-            outcome: "notImported",
-            reason: changedAfterConfirm(sku),
-            decidedBy: DecidedBy.cases.nobody.make({})
+          ChangedSince: (): RowCame => ({
+            outcome: "NotImported",
+            reason: OutcomeReason.cases.ChangedAfterConfirm.make({ sku }),
+            decidedBy: DecidedBy.cases.Nobody.make({})
           }),
-          alreadyThere: (): RowCame => ({
-            outcome: "already",
-            reason: alreadyThere,
-            decidedBy: DecidedBy.cases.nobody.make({})
+          AlreadyThere: (): RowCame => ({
+            outcome: "Already",
+            reason: OutcomeReason.cases.AlreadyStoredAtWrite.make({}),
+            decidedBy: DecidedBy.cases.Nobody.make({})
           })
         })
     })
   )
   return PlannedRow.match(row, {
-    update: (one): RowCame => written(one.sku, "updated"),
-    ready: (one): RowCame => written(one.sku, "created"),
-    already: (one): RowCame => ({ outcome: "already", reason: one.reason, decidedBy: DecidedBy.cases.nobody.make({}) }),
-    notImported: (one): RowCame => ({ outcome: "notImported", reason: one.reason, decidedBy: one.decidedBy })
+    Update: (one): RowCame => written(one.sku, "Updated"),
+    Ready: (one): RowCame => written(one.sku, "Created"),
+    Already: (one): RowCame => ({
+      outcome: "Already",
+      reason: OutcomeReason.cases.AsWritten.make({ text: one.reason }),
+      decidedBy: DecidedBy.cases.Nobody.make({})
+    }),
+    NotImported: (one): RowCame => ({
+      outcome: "NotImported",
+      reason: OutcomeReason.cases.AsWritten.make({ text: one.reason }),
+      decidedBy: one.decidedBy
+    })
   })
 })
 
@@ -169,8 +185,8 @@ export const countsOf: {
   return BatchCounts.make({
     created: done.created,
     updated: done.updated,
-    already: count("already"),
-    notImported: count("notImported")
+    already: count("Already"),
+    notImported: count("NotImported")
   })
 })
 
@@ -187,7 +203,7 @@ export const importedLine = (input: {
   readonly updated: number
   readonly fileName: string
 }) => ({
-  action: "Imported items" as const,
+  action: "ImportedItems" as const,
   detail: `Created ${input.created} items${input.updated === 0 ? "" : ` and replaced ${input.updated}`} from ${input.fileName}`
 })
 
@@ -200,7 +216,8 @@ export const importedLine = (input: {
  *
  * @since 0.0.0
  */
-export const keptChangedSince = (sku: string): string => `${sku} had changed since, so it was kept`
+export const keptChangedSince = (sku: string): string =>
+  englishFailure(ReviewFailure.cases.KeptChangedSince.make({ sku }))
 
 /**
  * The words of a take-back's line, from what its walk did: today's words. `kept` counts every item kept, created or
@@ -217,7 +234,7 @@ export const takenBackLine = (input: {
   readonly kept: number
   readonly fileName: string
 }) => ({
-  action: "Took back an import" as const,
+  action: "TookBackAnImport" as const,
   detail:
     `${input.fileName}: removed ${input.removed} ${input.removed === 1 ? "item" : "items"}`
     + (input.restored === 0
@@ -246,7 +263,7 @@ export const batchLineId = (place: { readonly stream: string; readonly seq: numb
   nameUuidOf(`ImportBatches:${place.stream}:${place.seq}`)
 
 /** A row of a plan that writes an item: a ready row or an update row. */
-type PlannedItem = Extract<PlannedRow, { readonly status: "ready" | "update" }>
+type PlannedItem = Extract<PlannedRow, { readonly status: "Ready" | "Update" }>
 
 /**
  * What a confirm's write comes to once its items are written, from its plan and what the saga reports it did: every
@@ -273,18 +290,20 @@ export const confirmWrote = (input: {
   readonly counts: BatchCounts
 } => {
   const { importId, batch, plan, done, at } = input
-  const outcomes = A.map(plan.rows, (row) =>
-    BatchOutcome.make({
+  const outcomes = A.map(plan.rows, (row) => {
+    const came = rowCame(row, skippedOf(done, row))
+    return BatchOutcome.make({
       importId,
       rowNumber: row.rowNumber,
       part: row.part,
       sku: row.sku,
       name: row.name,
-      ...rowCame(row, skippedOf(done, row))
+      ...came,
+      reason: englishFailure(came.reason)
     })
-  )
+  })
   // The rows that write an item (`plannedItems` in the confirm's rules) and were not skipped.
-  const wrote = A.filter(A.filter(plan.rows, PlannedRow.isAnyOf(["ready", "update"])), (row: PlannedItem): boolean =>
+  const wrote = A.filter(A.filter(plan.rows, PlannedRow.isAnyOf(["Ready", "Update"])), (row: PlannedItem): boolean =>
     O.isNone(skippedOf(done, row))
   )
   const changes = A.flatMap(wrote, (row: PlannedItem): ReadonlyArray<BatchChange> =>
@@ -319,7 +338,7 @@ export const afterWalk: {
   const kept = HashSet.fromIterable(A.map(walk.keptRows, (one) => one.row))
   return HashSet.has(kept, skipKeyOf(row))
     ? BatchOutcome.make({ ...row, reason: keptChangedSince(row.sku) })
-    : (OutcomeKind.is.created(row.outcome) || OutcomeKind.is.updated(row.outcome)) && Str.isEmpty(row.reason)
-      ? BatchOutcome.make({ ...row, outcome: "takenBack", reason: "", decidedBy: DecidedBy.cases.nobody.make({}) })
+    : (OutcomeKind.is.Created(row.outcome) || OutcomeKind.is.Updated(row.outcome)) && Str.isEmpty(row.reason)
+      ? BatchOutcome.make({ ...row, outcome: "TakenBack", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) })
       : row
 })

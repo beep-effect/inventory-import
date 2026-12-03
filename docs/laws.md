@@ -115,10 +115,36 @@ copied tests included, with no override.
 - **A document's link fields resolve to the kinds they take**. `bun run beep docs check` resolves a goal or
   exploration by kind and slug, a decision by its path without the extension, and a numbered plan step by its
   unique first-cell number in the first numbered steps table outside code fences. Only a goal carries `from`, naming its exploration. Its optional `carriedFrom` names the goal it continues. A reference or note may name a goal or exploration in `about`. An origin inherited unchanged from main may await `bun run beep docs migrate-origins --write`. The field `goals` takes goals, and both supersession
-  fields take decisions. A term lives at `docs/terms/<slug>.md`; its `broader` field names another term by
-  `terms/<slug>`. The graph prints counts and gives each unresolved value with its file, line and allowed
+  fields take decisions. A decision’s optional `decides` field takes one goal, numbered step or exploration.
+  An active goal’s SPEC or PLAN citing a superseded decision fails the documents check with the citation line.
+  A term lives at `docs/terms/<slug>.md`; its `broader` field names another term by
+  `terms/<slug>`.
+  All non-Term types may list glossary identifiers in `terms`. Together with `broader`, these are
+  the incoming references counted by `docs links terms/<slug>` and the unused-term inventory.
+  The graph prints counts and gives each unresolved value with its file, line and allowed
   kinds. The frozen prose value of `supersedes` stays a finding. Code declarations under `governs` belong to the
   decision-pointers law.
+- **A generated glossary matches its term files.** Run
+  `bun run beep docs glossary --write` after changing a term. The migration command accepts the reviewed
+  hand-written glossary and preserves each entry’s label, definition, section and mistake. A term defines itself
+  with `description` or cites an exact ERP entry name with `vocabulary`. The glossary reads the cited definition from
+  `bun run beep ontology definitions`.
+- **A literal member and a tag are PascalCase** (Benjamin, 2026-12-03, "Law + trait";
+  `docs/standards/schema-first.md`, SF-12; goals/pascal-case-literals, step 4): in any code file under `apps/` and
+  `packages/`, tests included, every string member of a `LiteralKit`, `S.Literals` or `S.Literal`, every tag of
+  `S.tag`, `S.tagDefaultOmit`, `S.TaggedStruct`, `S.TaggedClass`, `S.TaggedError`, `Data.TaggedError` or
+  `Data.TaggedClass`, and every key of an `S.TaggedUnion` or a `Data.TaggedEnum` type literal is PascalCase: a capital,
+  then letters and digits, each word cased as one, an acronym too, so `HTTPError` and `CSV` are refused as surely as
+  `sign-in` (the empty string is never refused) (`bun run beep laws literal-case`). Each refusal names the file and
+  line, the member and the word to write (`sign-in` is `SignIn`, `HTTPError` is `HttpError`). A word a third party
+  defines or reads as written, or one a decision keeps, carries the mark `// literal-case: <why>` on the line directly
+  above the call, or above the nearest statement, property, class field or array element that holds it; one mark keeps
+  one call, never a call inside it or a second call on its line; a mark with no why is refused. `S`, `Data` and
+  `LiteralKit` are known by the file's own imports. The law reads the syntax tree; the vendored ui components and
+  hooks, a package with a `vendor.json` and the kit's hashed files are left out. What it does not see (a plain
+  TypeScript union, a computed member, a member spread from another kit's `.literals`, a `Data.TaggedEnum` built
+  through a type alias) is in the header of `Laws/internal/literalCaseCode.ts`, and is the trait
+  `literals-are-pascal-case`'s to judge. The `literal-case:check` task runs in `bun run check` without a ledger.
 - **A new decision says who chose** (Benjamin, 2026-12-03,
   `explorations/knowledge-format/decisions/2026-12-03-who-chose-is-fields-on-a-new-decision.md` and
   `2026-12-03-the-who-chose-fields.md`; goals/decisions-frozen, step 2; `docs:check`): a decision file `main` does not

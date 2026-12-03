@@ -20,7 +20,7 @@ import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/Clie
 
 import { authServer, browser } from "./support/browser.ts"
 
-const sessionError = (cause: unknown) => BetterAuthError.make({ operation: "session", cause })
+const sessionError = (cause: unknown) => BetterAuthError.make({ operation: "Session", cause })
 
 const dana = Result.getOrThrow(
   S.decodeResult(NewAccount)({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" })
@@ -37,7 +37,10 @@ describe("Better Auth's signed-in browser client", () => {
       expect(created.data?.user).toMatchObject({ email: Redacted.value(dana.email), name: dana.name })
 
       const fresh = browser(server)
-      const capitals = yield* S.decodeEffect(Credentials)({ email: "DANA@EXAMPLE-WORKS.TEST", password: dana.password })
+      const capitals = yield* S.decodeEffect(Credentials)({
+        email: "DANA@EXAMPLE-WORKS.TEST",
+        password: Redacted.value(dana.password)
+      })
       yield* fresh.client.signIn(capitals)
       const signedIn = yield* fresh.getSession()
       expect(signedIn.data?.user).toMatchObject({
@@ -54,7 +57,7 @@ describe("Better Auth's signed-in browser client", () => {
       const server = authServer()
       yield* browser(server).client.signUp(dana)
       const refused = yield* Effect.flip(
-        browser(server).client.signIn(Credentials.make({ email: dana.email, password: "not-the-one" }))
+        browser(server).client.signIn(Credentials.make({ email: dana.email, password: Redacted.make("not-the-one") }))
       )
       assertSome(refused.status, 401)
       assertSome(refused.sentence, "Invalid email or password")

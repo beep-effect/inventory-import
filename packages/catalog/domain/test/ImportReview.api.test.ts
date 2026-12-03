@@ -21,6 +21,7 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
@@ -77,7 +78,7 @@ import type {
   NoLongerThere,
   PutBackSince
 } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -118,14 +119,14 @@ const elena: Actor = Actor.make({
 
 // The texts as the screen writes them: a decision's flags, a group's patch and the rows that got it.
 const typed = '{"edits":{"name":"Hex bolt M8"}}'
-const leaveOutPatch = '[{"kind":"leaveOut"}]'
+const leaveOutPatch = '[{"kind":"LeaveOut"}]'
 const rowsThreeAndFour = '[["row-3","row-4"]]'
 
 /** What the import's review is compared against: a file of its own, and a row an earlier confirm created. */
 const compared = {
   table: StagedTable.make({
     fileName: "items.csv",
-    kind: "csv",
+    kind: "Csv",
     sheet: O.none(),
     headerRowNumber: 1,
     // The file the column texts are written for: A "Name", B "Cost", C "SKU", D "Unit", E "Tags", F to J headed by
@@ -159,7 +160,7 @@ const columnsOf = S.decodeUnknownEffect(ColumnsText)
 /** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
 const told = (refusal: unknown): unknown =>
   S.is(ImportNotFound)(refusal)
-    ? { refused: refusal._tag, reason: refusal.reason }
+    ? { refused: refusal._tag, reason: refusal.pipe(S.encodeResult(ImportNotFound), Result.getOrThrow).reason }
     : S.is(NotSignedIn)(refusal)
       ? { refused: refusal._tag }
       : S.is(ConsistencyTimeout)(refusal)
@@ -190,7 +191,7 @@ const decisionRow = (stored: {
 const recordOf = (removed: Ref.Ref<HashSet.HashSet<string>>): Layer.Layer<SessionLookup> => {
   const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
     function* (): Effect.fn.Return<never, NotSignedIn> {
-      return yield* NotSignedIn.make({ reason: "The test reads no session." })
+      return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
     }
   )
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
@@ -375,7 +376,7 @@ describe("StageImport through CatalogServerApi", () => {
         const { member, server } = yield* host.clientsAs(sessionAs(ana))
         const receipt = yield* server.StageImport(upload, finish)
         const read = yield* member.ImportReview({ importId }, { atLeast: receipt.commits })
-        expect(read.place).toEqual(DraftPlace.make({ standing: "open", change: 0 }))
+        expect(read.place).toEqual(DraftPlace.make({ standing: "Open", change: 0 }))
         expect(read.fileName).toBe("November stock.csv")
         expect(read.progress.needsAtStart).toBe(3)
         const written = yield* Ref.get(host.written)
@@ -387,7 +388,7 @@ describe("StageImport through CatalogServerApi", () => {
           O.some([
             DraftUploadActivity.make({
               by: ana.memberId,
-              action: "Uploaded a file",
+              action: "UploadedAFile",
               detail: "November stock.csv: 3 rows staged, nothing imported yet"
             })
           ])
@@ -407,7 +408,7 @@ describe("ImportReview, read right after the act it follows", () => {
     > {
       const { asAna, receipt } = yield* staged
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: receipt.commits })
-      expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
+      expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "Open" }))
       expect(read.decisions).toEqual([])
       expect(read.takenBack).toEqual([])
       const byHeading = yield* columnsOf(columnsByHeading)
@@ -452,7 +453,7 @@ describe("ImportReview, read right after the act it follows", () => {
       expect(read.decisions).toEqual([
         decisionRow({ row: "row-3", flags: { edits: { name: "Hex bolt M8" } }, holds: 1, by: "ana" })
       ])
-      expect(read.place).toEqual(DraftPlace.make({ change: 1, standing: "open" }))
+      expect(read.place).toEqual(DraftPlace.make({ change: 1, standing: "Open" }))
     }, Effect.scoped)
   )
 
@@ -488,7 +489,7 @@ describe("ImportReview, read right after the act it follows", () => {
         decisionRow({ row: "row-3", flags: { out: true, edits: { name: "Hex bolt M8" } }, holds: 2, by: "ana" }),
         decisionRow({ row: "row-4", flags: { out: true }, holds: 2, by: "ana" })
       ])
-      expect(read.place).toEqual(DraftPlace.make({ change: 2, standing: "open" }))
+      expect(read.place).toEqual(DraftPlace.make({ change: 2, standing: "Open" }))
       expect(read).toMatchObject({
         own: {
           "row-3": { change: 1, madeOn: 0, by: "ana", decision: decisionFromFlags({ edits: { name: "Hex bolt M8" } }) }
@@ -499,7 +500,7 @@ describe("ImportReview, read right after the act it follows", () => {
             change: 2,
             madeOn: 0,
             by: "ana",
-            parts: [{ patch: { kind: "leaveOut" }, rows: ["row-3", "row-4"] }]
+            parts: [{ patch: { kind: "LeaveOut" }, rows: ["row-3", "row-4"] }]
           }
         ]
       })
@@ -509,7 +510,7 @@ describe("ImportReview, read right after the act it follows", () => {
       ])
       const undo = yield* asAna.member.UndoGroup({ importId, step: "g1", undo: 2, opening: 0, seen: 2 })
       const after = yield* asAna.member.ImportReview({ importId }, { atLeast: undo.commits })
-      expect(after.place).toEqual(DraftPlace.make({ change: 3, standing: "open" }))
+      expect(after.place).toEqual(DraftPlace.make({ change: 3, standing: "Open" }))
       expect(after.groups).toEqual([])
       expect(after.own).toEqual(read.own)
       expect(after.decisions).toEqual([
@@ -541,7 +542,7 @@ describe("ImportReview, read right after the act it follows", () => {
         MatchingColumns.make({ matching: 0, change: 0, columns: byHeading }),
         MatchingColumns.make({ matching: 1, change: 1, columns: byHand })
       ])
-      expect(read.place).toEqual(DraftPlace.make({ change: 1, standing: "open" }))
+      expect(read.place).toEqual(DraftPlace.make({ change: 1, standing: "Open" }))
     }, Effect.scoped)
   )
 })
@@ -562,18 +563,18 @@ describe("ImportReview, the review it runs", () => {
       // The unit from column G since the first matching, the tags none on purpose since the second; the fields whose
       // columns their headings give are no choice.
       expect(read.choices).toEqual([
-        MappingChoice.make({ field: "uom", column: O.some(6), by: "person", at: 1 }),
-        MappingChoice.make({ field: "tags", column: O.none(), by: "person", at: 2 })
+        MappingChoice.make({ field: "uom", column: O.some(6), by: "Person", at: 1 }),
+        MappingChoice.make({ field: "tags", column: O.none(), by: "Person", at: 2 })
       ])
       const how = A.map(
         read.mapping,
         (match) => [match.field, match.how, O.map(matchedColumn(match), (column) => column.index)] as const
       )
-      expect(A.filter(how, ([, kind]) => kind !== "none")).toEqual([
-        ["sku", "heading", O.some(2)],
-        ["name", "heading", O.some(0)],
-        ["uom", "person", O.some(6)],
-        ["unitCost", "heading", O.some(1)]
+      expect(A.filter(how, ([, kind]) => kind !== "None")).toEqual([
+        ["sku", "Heading", O.some(2)],
+        ["name", "Heading", O.some(0)],
+        ["uom", "Person", O.some(6)],
+        ["unitCost", "Heading", O.some(1)]
       ])
       expect(read.fileName).toBe("items.csv")
       expect(A.map(read.unusedColumns, (column) => column.index)).toEqual([3, 4, 5, 7, 8, 9])
@@ -608,7 +609,7 @@ describe("ImportReview, when a fact is past the place", () => {
       }))
       const read = yield* asAna.member.ImportReview({ importId })
       const byHeading = yield* columnsOf(columnsByHeading)
-      expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
+      expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "Open" }))
       expect(read.columnsAt).toEqual([MatchingColumns.make({ matching: 0, change: 0, columns: byHeading })])
       expect(read).toMatchObject({ own: {}, groups: [] })
     }, Effect.scoped)
@@ -649,7 +650,7 @@ describe("ImportReview, who may read it", () => {
       const { clientsAs, receipt } = yield* staged
       const asPriya = yield* clientsAs(sessionAs(priya))
       const read = yield* asPriya.member.ImportReview({ importId }, { atLeast: receipt.commits })
-      expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
+      expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "Open" }))
     }, Effect.scoped)
   )
 
@@ -671,6 +672,7 @@ describe("ImportReview, who may read it", () => {
       const asElena = yield* clientsAs(sessionAs(elena))
       const another = yield* answer(asElena.member.ImportReview({ importId }, { atLeast: receipt.commits }))
       expect(another).toEqual(notThere)
+      expect(another).toHaveProperty("reason._tag", "MissingImport")
       const unstaged = yield* answer(asAna.member.ImportReview({ importId: neverStaged }))
       expect(unstaged).toEqual(notThere)
       yield* remove(ana)
@@ -754,7 +756,7 @@ describe("ImportReview, when the rows do not come", () => {
       // Without a receipt, the initial reading uses the committed staging before DraftRows has written it.
       const now = yield* asAna.member.ImportReview({ importId })
       expect(now.fileName).toBe("items.csv")
-      expect(now.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
+      expect(now.place).toEqual(DraftPlace.make({ change: 0, standing: "Open" }))
     }, Effect.scoped),
     { timeout: 30_000 }
   )

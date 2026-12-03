@@ -57,7 +57,7 @@ const notConfirmed: {
   O.match(outWith(draft, id), {
     onNone: () => only(withoutStray(draft, id)),
     onSome: (rows) => {
-      const back: Draft = { ...by.back(draft, rows), confirm: ConfirmPhase.Enum.idle }
+      const back: Draft = { ...by.back(draft, rows), confirm: ConfirmPhase.Enum.Idle }
       return O.match(draft.closedSeen, { onNone: () => by.next(back, rows), onSome: (seen) => closing(back, seen) })
     }
   })
@@ -148,7 +148,7 @@ export const transition: {
                     )
                   }
                 }),
-                confirm: ConfirmPhase.Enum.idle
+                confirm: ConfirmPhase.Enum.Idle
               },
               effects: [
                 DraftEffect.cases.Say.make({ what: Said.cases.Refused.make({ reason }) }),
@@ -166,7 +166,7 @@ export const transition: {
     ConfirmPressed: () => {
       // While the newer picture is being read after a confirm that was not made, the button waits for it.
       if (
-        draft.confirm !== ConfirmPhase.Enum.idle ||
+        draft.confirm !== ConfirmPhase.Enum.Idle ||
         O.isNone(draft.held) ||
         O.exists(draft.heldBack, (why) => !why.read)
       ) {
@@ -179,7 +179,7 @@ export const transition: {
       // A line asks: said at once, whatever is out.
       if (!R.isEmptyReadonlyRecord(pressed.lines)) return confirming(pressed)
       // Their own save is out: the confirm waits for its answer, and goes on the picture that save leaves.
-      if (O.isSome(pressed.flight)) return only({ ...pressed, confirm: ConfirmPhase.Enum.waiting })
+      if (O.isSome(pressed.flight)) return only({ ...pressed, confirm: ConfirmPhase.Enum.Waiting })
       // The picture held is known to be behind (somebody else saved before the person's last save): the newer one
       // is asked for, and the confirm waits for the person to have seen it.
       if (O.isSome(pressed.landed)) {
@@ -199,7 +199,7 @@ export const transition: {
       O.isNone(outWith(draft, id))
         ? only(withoutStray(draft, id))
         : closing(
-            Draft.make({ ...draft, confirm: ConfirmPhase.Enum.idle, flight: O.none() }, { disableChecks: true }),
+            Draft.make({ ...draft, confirm: ConfirmPhase.Enum.Idle, flight: O.none() }, { disableChecks: true }),
             Picture.make({ revision, decisions }, { disableChecks: true })
           ),
     // Nothing was written. The newer picture is asked for, and the person's rows are saved as any decision is.

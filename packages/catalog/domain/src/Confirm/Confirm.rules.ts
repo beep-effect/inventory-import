@@ -12,9 +12,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { changeDecidedBy } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import type { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { DisplayName } from "@inventory/kernel/Text"
 
@@ -61,7 +63,7 @@ export const maxSentence = 600
  */
 export const fitted = (reasons: ReadonlyArray<string>): string =>
   A.match(A.filter(reasons, isSentence), {
-    onEmpty: () => unreadReason,
+    onEmpty: () => englishReason(unreadReason),
     onNonEmpty: (sentences) => {
       const whole = A.join(sentences, " ")
       if (whole.length <= maxReason) return whole
@@ -81,6 +83,9 @@ export const fitted = (reasons: ReadonlyArray<string>): string =>
     }
   })
 
+/** The English sentence the outcome stores until it can store review cases. */
+const storedReason = (reasons: ReadonlyArray<RowReason>): string => fitted(A.map(reasons, englishReason))
+
 /** The row whose decision left this one out: its own, or the kept row it is left out for. */
 const leftOutBy = (row: { readonly id: string; readonly leftOutFor: O.Option<string> }): string =>
   O.match(row.leftOutFor, { onNone: () => row.id, onSome: (kept) => kept })
@@ -92,8 +97,8 @@ const leftOutBy = (row: { readonly id: string; readonly leftOutFor: O.Option<str
  */
 export const plannedItems = (
   plan: ConfirmPlan
-): ReadonlyArray<Extract<PlannedRow, { readonly status: "ready" | "update" }>> =>
-  A.filter(plan.rows, PlannedRow.isAnyOf(["ready", "update"]))
+): ReadonlyArray<Extract<PlannedRow, { readonly status: "Ready" | "Update" }>> =>
+  A.filter(plan.rows, PlannedRow.isAnyOf(["Ready", "Update"]))
 
 /**
  * The plan of a confirm, from the review as it stands. A ready row is created, or replaces the stored item when the
@@ -119,28 +124,28 @@ export const confirmPlan = (input: {
       name: row.values.name
     }
     // Every problem of the row, so the not-imported rows and their download name each one.
-    const why = fitted(row.reasons)
-    if (ReviewedRow.guards.ready(row)) {
+    const why = storedReason(row.reasons)
+    if (ReviewedRow.guards.Ready(row)) {
       const made = {
         ...at,
         item: row.item.value,
         changes: A.map(row.changes, (change) =>
           PlannedChange.make({
             change,
-            decidedByName: changeDecidedBy(change) === "person" ? who(row.id) : O.none()
+            decidedByName: changeDecidedBy(change) === "Person" ? who(row.id) : O.none()
           })
         )
       }
       return row.update ? PlannedUpdate.make(made) : PlannedReady.make(made)
     }
-    if (ReviewedRow.guards.already(row)) return PlannedAlready.make({ ...at, reason: why })
+    if (ReviewedRow.guards.Already(row)) return PlannedAlready.make({ ...at, reason: why })
     return PlannedNotImported.make({
       ...at,
       reason: why,
       // A row left out because another was kept holds no decision: whoever decided the kept row left it out.
-      decidedBy: ReviewedRow.guards.out(row)
-        ? DecidedBy.cases.person.make({ name: who(leftOutBy(row)) })
-        : DecidedBy.cases.nobody.make({})
+      decidedBy: ReviewedRow.guards.Out(row)
+        ? DecidedBy.cases.Person.make({ name: who(leftOutBy(row)) })
+        : DecidedBy.cases.Nobody.make({})
     })
   })
   return ConfirmPlan.make({ draft: input.draft, rows })

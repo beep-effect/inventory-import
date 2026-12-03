@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Schema first
-description: Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union, annotates keys as keys, generates only valid values, exports its types under its own name, every struct an S.Opaque class, and builds a value with its checks off only inside a schema's decode.
+description: Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union whose members and tags are PascalCase, annotates keys as keys, generates only valid values, exports its types under its own name, every struct an S.Opaque class, and builds a value with its checks off only inside a schema's decode.
 tags: [schema, effect, engineering]
 status: draft
 reach: offered to beep-effect
@@ -63,7 +63,7 @@ schema `effect/Schema` ships, never kept as the string or number it arrived as.
 | a size in bytes | `S.ByteSizeFromNumber`, `S.ByteSizeFromBigInt`, `S.ByteSizeFromString` |
 | a decimal amount | `S.BigDecimalFromString` |
 | bytes in text | `S.Uint8ArrayFromBase64`, `S.Uint8ArrayFromBase64Url`, `S.Uint8ArrayFromHex`; text in text: `S.StringFromBase64`, `S.StringFromBase64Url`, `S.StringFromHex`, `S.StringFromUriComponent` |
-| a secret | `S.Redacted`, `S.RedactedFromValue` (settings: `Config.redacted`) |
+| a secret | `S.Redacted`, `S.RedactedFromValue` (settings: `Config.Redacted`) |
 | a URL, query parameters | `S.URLFromString`, `S.URL`, `S.UrlParams`, `S.URLSearchParams` |
 | JSON | `S.fromJsonString(schema)`, `S.Json`, `S.JsonObject`, `S.JsonArray` |
 | a version | `S.SemVerFromString`, `S.SemVerRangeFromString` |
@@ -82,8 +82,13 @@ export const Received = S.Struct({
 }).pipe($I.annotate("Received", { description: "When a file arrived, its wait and its size" }))
 ```
 
-No field holding a time, duration, byte size, amount or secret is `S.String`, `S.Int` or `S.Finite`
-(`rg -n '(At|[dD]ate|Bytes|Ms|Secret)\??:\s*S\.(String|Int|Finite)' <package>/src` finds none).
+The sensitive-field check in `bun run beep laws schema-types` reads password, token, signing secret, API key,
+private key and email fields, including tagged-error fields. It follows local schema aliases, checks and decoding
+pipelines. A review checks the decoded type of an imported codec. The public local test-account password
+is the recorded exception.
+
+No field holding a time, duration, byte size or amount is `S.String`, `S.Int` or `S.Finite`
+(`rg -n '(At|[dD]ate|Bytes|Ms)\??:\s*S\.(String|Int|Finite)' <package>/src` finds none).
 
 Judged: the reviewer (`.claude/agents/reviewer.md`)
 
@@ -131,7 +136,7 @@ Check: `bun run beep laws defaults`
 Ask of every field what it starts as and what it is when the input leaves it out. When one value answers both, put it
 on the field: `S.withConstructorDefault(...)` for `make`, `S.withDecodingDefaultTypeKey(...)` (or
 `S.withDecodingDefaultKey`) for decoding. An array starts empty, a flag starts at its usual value, an `Option` starts
-as `Effect.succeedNone`, a tag is `S.tag("value")`. Never a default for an identity, an authority, provenance, money,
+as `Effect.succeedNone`, a tag is `S.tag("Value")`. Never a default for an identity, an authority, provenance, money,
 or a field whose empty value is the widest one. No `*Defaults` object, no `??` fallback in business code.
 
 ```ts
@@ -209,13 +214,13 @@ in memory, read with its `.match` or `.matchOrElse` (Benjamin, 2026-11-30, "A na
 an inline `S.Literals` in one field that nothing branches on may stay.
 
 ```ts
-const DelimiterChoiceKind = LiteralKit(["detect", "fixed"])
+const DelimiterChoiceKind = LiteralKit(["Detect", "Fixed"])
 class Detect extends S.Opaque<Detect, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("detect") }).pipe($I.annotate("Detect", { description: "Find the delimiter" }))
+  S.Struct({ kind: S.tag("Detect") }).pipe($I.annotate("Detect", { description: "Find the delimiter" }))
 ) {}
 class Fixed extends S.Opaque<Fixed, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("fixed"),
+    kind: S.tag("Fixed"),
     delimiter: S.Literals([",", ";"]).pipe(S.annotateKey({ description: "The delimiter" }))
   }).pipe($I.annotate("Fixed", { description: "Use this delimiter" }))
 ) {}
@@ -224,8 +229,8 @@ export const DelimiterChoice = DelimiterChoiceKind.mapMembers(() => Tuple.make(D
   $I.annotate("DelimiterChoice", { description: "How the delimiter is chosen" })
 )
 export const describeChoice = DelimiterChoice.match({
-  detect: () => "detected",
-  fixed: ({ delimiter }) => `fixed ${delimiter}`
+  Detect: () => "detected",
+  Fixed: ({ delimiter }) => `fixed ${delimiter}`
 })
 ```
 
@@ -444,3 +449,56 @@ schema's decode or a `make` of `S.toEncoded(X)`, from the syntax tree. A test is
 is in the header of `Laws/internal/uncheckedCode.ts`.
 
 Check: `bun run beep laws unchecked`
+
+## SF-12. A literal member and a tag are PascalCase
+
+My rule, 2026-12-03 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-literal-members-are-pascal-case-stored-values-too.md)).
+Every string member of a literal union or a discriminated union of ours is PascalCase, as Effect names its own tags: a
+`LiteralKit`, `S.Literals` or `S.Literal` member, an `S.tag`, `S.TaggedStruct`, `S.TaggedClass` or `S.TaggedError`
+tag, a `Data.TaggedEnum` member, and a member of a plain TypeScript string-literal union. Never kebab-case, snake_case,
+camelCase or lower case. The member then reads as a property (`ShownForm.Enum.SignIn`, `ShownForm.is.SignIn`,
+`{ SignIn: () => … }`), never as a quoted key (`ShownForm.Enum["sign-in"]`). An acronym is cased as one word: `Csv`,
+`Xlsx`, `Sku`, `HttpError`
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-an-acronym-in-a-member-is-one-word.md)).
+
+The encoded value is the same word: what is stored in D1, inside stored JSON, sent on our API or put in a URL is
+PascalCase too, and a change to a stored word is a migration that rewrites the rows. A word shown to a person comes
+from a words map (`defaultReviewWords`, `importWords`), never from the member.
+
+A value a third party defines or reads as written stays as it is: an HTTP method or header, a MIME type, a Better Auth
+role, endpoint or field, an ISO or UN code (a currency, a unit), a CSS or DOM value, a value a person types on a
+command line, an OpenTelemetry attribute, a provider's API value. So does a member that mirrors a name it must equal (a
+property key or a column, as `Field`'s `sku` and `unitCost`; a file ending, as `KindEnding`'s `command`; an HttpApi
+group or endpoint), a word people write by hand in our Markdown or `package.json` (`state: answered`, `beep.layer`),
+and a word in a page's address (`?step=upload`)
+([names](../../explorations/ideal-architecture/decisions/2026-12-03-a-member-that-mirrors-a-name-keeps-its-spelling.md),
+[documents](../../explorations/ideal-architecture/decisions/2026-12-03-words-people-write-in-our-documents-are-kept.md),
+[addresses](../../explorations/ideal-architecture/decisions/2026-12-03-words-in-an-address-are-kept.md)). The call
+carries the mark `// literal-case: <why>` on the line directly above it, so the exception is said where it is made.
+
+Where no migration reaches a stored word (a Durable Object's storage, the browser's storage), the decode also reads
+the old word and gives the new one, so a value saved before the change still opens.
+
+```ts
+// Refused: the members are quoted wherever they are read.
+export const ShownForm = LiteralKit(["sign-in", "sign-up"])
+ShownForm.match(current, { "sign-in": () => ShownForm.Enum["sign-up"], "sign-up": () => ShownForm.Enum["sign-in"] })
+
+// Kept.
+export const ShownForm = LiteralKit(["SignIn", "SignUp"])
+ShownForm.match(current, { SignIn: () => ShownForm.Enum.SignUp, SignUp: () => ShownForm.Enum.SignIn })
+
+// Kept: the browser defines these words.
+// literal-case: the DOM (HTMLInputElement.autocomplete)
+const Autocomplete = LiteralKit(["email", "current-password", "new-password"])
+```
+
+`literal-case:check`, part of `bun run check`, reads the syntax tree of every code file under `apps/` and `packages/`,
+tests included, and refuses a string member that is not PascalCase in a `LiteralKit`, `S.Literals`, `S.Literal` or
+`S.tag` call, a `Tagged*` tag and a `Data.TaggedEnum` member, unless the call carries the mark
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-pascal-case-literals-is-a-law-and-a-trait.md)).
+A plain TypeScript union, and whether a marked member really is a third party's, are the trait
+[`literals-are-pascal-case`](../../.agents/traits/literals-are-pascal-case.md)'s to judge. What the law does not see is
+in the header of `Laws/internal/literalCaseCode.ts`.
+
+Check: `bun run beep laws literal-case`

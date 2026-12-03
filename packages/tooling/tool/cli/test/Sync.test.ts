@@ -138,9 +138,9 @@ describe("the text a sync command reads and repairs", () => {
   })
 
   it("a dry run wins over a write, and neither is a check", () => {
-    expect(modeOf({ write: true, dryRun: true })).toBe("dry-run")
-    expect(modeOf({ write: true, dryRun: false })).toBe("write")
-    expect(modeOf({ write: false, dryRun: false })).toBe("check")
+    expect(modeOf({ write: true, dryRun: true })).toBe("DryRun")
+    expect(modeOf({ write: true, dryRun: false })).toBe("Write")
+    expect(modeOf({ write: false, dryRun: false })).toBe("Check")
   })
 })
 
@@ -171,10 +171,14 @@ const permitted = (drifts: ReadonlyArray<Drift>): boolean =>
  */
 class Candidate extends S.Opaque<Candidate, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: file names of a fixture, not members
     file: S.Literals(["a.ts", "b/c.ts"]),
     line: S.Int.check(S.isBetween({ minimum: 1, maximum: 3 })),
+    // literal-case: the place words of a fixture, not a member
     what: S.Literal("a place"),
+    // literal-case: the found text of a fixture, not a member
     found: S.Literal("x"),
+    // literal-case: the expected text of a fixture, not a member
     expected: S.Literal("y"),
     start: S.Int.check(S.isBetween({ minimum: 0, maximum: 12 })),
     end: S.Int.check(S.isBetween({ minimum: 0, maximum: 12 })),

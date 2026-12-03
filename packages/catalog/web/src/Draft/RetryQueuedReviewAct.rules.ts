@@ -176,8 +176,8 @@ export const retryQueuedReviewAct = Effect.fnUntraced(function* ({
       reverted: A.filter(old.reverted, (field) => !A.contains(moved, field)),
       edits: old.edits,
       stored:
-        skuMoved || A.some(parts, (part) => TakenBackKind.is.stored(part.kind)) ? nothingDecided.stored : old.stored,
-      place: skuMoved && RowPlace.guards.kept(old.place) ? nothingDecided.place : old.place
+        skuMoved || A.some(parts, (part) => TakenBackKind.is.Stored(part.kind)) ? nothingDecided.stored : old.stored,
+      place: skuMoved && RowPlace.guards.Kept(old.place) ? nothingDecided.place : old.place
     })
     if (S.toEquivalence(FlagsText)(stripped, nothingDecided)) return drop
     const flags = yield* S.encodeEffect(FlagsText)(stripped)

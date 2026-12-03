@@ -22,6 +22,7 @@ import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
+import { RequestValidation } from "@inventory/kernel/RequestValidation"
 import { SameOrigin } from "@inventory/kernel/SameOrigin"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ModelCallsUncounted, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
@@ -61,7 +62,7 @@ export declare namespace AiRoute {
 export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol }>()(
   S.Struct({
     available: S.Boolean.annotateKey({ description: "False with no key, or with AI_ENABLED=false." }),
-    provider: S.Literals([...AiProvider.literals, "none"]).annotateKey({
+    provider: S.Literals([...AiProvider.literals, "None"]).annotateKey({
       description: "The provider asked first, or none when AI is off."
     }),
     model: S.String.annotateKey({ description: "The model asked first (AI_MODEL), even when AI is off." }),
@@ -81,7 +82,7 @@ export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol
 export declare namespace AiStatus {
   export interface Encoded {
     readonly available: boolean
-    readonly provider: AiProvider.Encoded | "none"
+    readonly provider: AiProvider.Encoded | "None"
     readonly model: string
     readonly routes: ReadonlyArray<AiRoute.Encoded>
     readonly reason: string
@@ -164,8 +165,8 @@ export class SystemApi extends HttpApiGroup.make("system")
   .annotate(OpenApi.Description, "Whether the stack works, as the current member sees it.") {}
 
 /**
- * Everything the browser can call. A request that does not match its Schema gets a 400 problem document listing
- * every field that is wrong at once (`errors: "all"`, `HttpApiMiddleware.ProblemDetails`); a write that did not come
+ * Everything the browser can call. A request that does not match its Schema gets a 400 with a bounded list of
+ * validation issues (`errors: "all"`, `RequestValidation`); a write that did not come
  * from this app's own pages is refused first (`SameOrigin`).
  */
 export class Api extends HttpApi.make("inventory")
@@ -176,6 +177,7 @@ export class Api extends HttpApi.make("inventory")
   .add(ItemsApi)
   .add(PeopleApi)
   .add(AssistantApi)
+  .middleware(RequestValidation)
   .middleware(HttpApiMiddleware.ProblemDetails)
   .middleware(ReaderMiddleware)
   .middleware(SameOrigin)

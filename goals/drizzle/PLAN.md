@@ -2,7 +2,6 @@
 type: Plan
 title: "Drizzle, plan"
 description: "The steps that bring Drizzle v1 rc in: the pins and the standard, the re-housing of the fourteen migrations, the driver service and its batch bridge, the tables with their checks, the baseline and the three commands, Better Auth on its Drizzle adapter, the stores moved one by one, and the laws that hold it."
-from: explorations/ideal-architecture
 ---
 
 # Plan

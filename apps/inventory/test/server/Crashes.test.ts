@@ -81,7 +81,7 @@ layer(
         // A setting that does not decode stops the app's layer from building: every request meets it.
         settings: { ...testSettings, LOG_LEVEL: "info" },
         member: dana,
-        ai: OpenRouterTest.off("noKey", ModelId.make("test/model"))
+        ai: OpenRouterTest.off("NoKey", ModelId.make("test/model"))
       })
     ),
     keepingLog

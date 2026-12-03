@@ -11,13 +11,12 @@
  * @packageDocumentation
  */
 
-import { describe, expect, layer } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
@@ -68,66 +67,64 @@ const tableOf: {
 } = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable => stagedTableOf({ fileName, headings, lines }))
 const item = { category: "packaging", uom: "EA", quantity_on_hand: "10" }
 
-// Each run has SKUs of its own, so an item one run stocks is never another's.
-const runs = MutableRef.make(0)
-
 const picks = {
-  replaceSack: { stored: "replace", edits: { name: "Sack" } },
-  keepSack: { stored: "keep", edits: { name: "Sack" } },
-  sack: { edits: { name: "Sack" } },
-  out: { out: true },
-  nothing: {},
-  replace: { stored: "replace" },
-  keep: { stored: "keep" },
-  both: { stored: "replace", accepted: ["unitCost"] }
+  ReplaceSack: { stored: "Replace", edits: { name: "Sack" } },
+  KeepSack: { stored: "Keep", edits: { name: "Sack" } },
+  Sack: { edits: { name: "Sack" } },
+  Out: { out: true },
+  Nothing: {},
+  Replace: { stored: "Replace" },
+  Keep: { stored: "Keep" },
+  Both: { stored: "Replace", accepted: ["unitCost"] }
 } satisfies Record<string, RowDecisionFlags.Encoded>
 
-const Who = S.Literals(["dana", "marcus"])
+const Who = S.Literals(["Dana", "Marcus"])
 type Who = typeof Who.Type
 const rowPress = {
   who: Who,
+  // literal-case: These are the existing fixture row identifiers.
   row: S.Literals(["row-2", "row-3"]),
-  pick: S.Literals(["replaceSack", "keepSack", "sack", "out", "nothing", "replace", "keep", "both"])
+  pick: S.Literals(["ReplaceSack", "KeepSack", "Sack", "Out", "Nothing", "Replace", "Keep", "Both"])
 }
 class Save extends S.Opaque<Save, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("save"), ...rowPress, lost: S.Boolean }).annotate({
+  S.Struct({ kind: S.tag("Save"), ...rowPress, lost: S.Boolean }).annotate({
     identifier: "Save",
     description: "A save that may have lost its reply"
   })
 ) {}
 
 class Live extends S.Opaque<Live, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("live"), ...rowPress }).annotate({
+  S.Struct({ kind: S.tag("Live"), ...rowPress }).annotate({
     identifier: "Live",
     description: "A live row press followed by a fresh read"
   })
 ) {}
 
 const StepKind = LiteralKit([
-  "save",
-  "live",
-  "read",
-  "matchCost",
-  "matchCostBack",
-  "matchSku",
-  "matchSkuBack",
-  "stock",
-  "unstock",
-  "confirm"
+  "Save",
+  "Live",
+  "Read",
+  "MatchCost",
+  "MatchCostBack",
+  "MatchSku",
+  "MatchSkuBack",
+  "Stock",
+  "Unstock",
+  "Confirm"
 ]).annotate({ description: "What happened while a row decision could be waiting" })
 
 const Step = StepKind.mapMembers(() =>
   Tuple.make(
     Save,
     Live,
-    S.Struct({ kind: S.tag("read"), who: Who }),
-    S.Struct({ kind: S.tag("matchCost") }),
-    S.Struct({ kind: S.tag("matchCostBack") }),
-    S.Struct({ kind: S.tag("matchSku") }),
-    S.Struct({ kind: S.tag("matchSkuBack") }),
-    S.Struct({ kind: S.tag("stock") }),
-    S.Struct({ kind: S.tag("unstock") }),
-    S.Struct({ kind: S.tag("confirm") })
+    S.Struct({ kind: S.tag("Read"), who: Who }),
+    S.Struct({ kind: S.tag("MatchCost") }),
+    S.Struct({ kind: S.tag("MatchCostBack") }),
+    S.Struct({ kind: S.tag("MatchSku") }),
+    S.Struct({ kind: S.tag("MatchSkuBack") }),
+    S.Struct({ kind: S.tag("Stock") }),
+    S.Struct({ kind: S.tag("Unstock") }),
+    S.Struct({ kind: S.tag("Confirm") })
   )
 ).pipe(S.toTaggedUnion("kind"))
 type Step = typeof Step.Type
@@ -160,7 +157,7 @@ type Press = { readonly who: string; readonly at: number }
 type Held = { readonly decision: RowDecision; readonly authorId: string; readonly savedAt: number }
 
 const rows = ["row-2", "row-3"] as const
-const members: Readonly<Record<Who, Member>> = { dana, marcus }
+const members: Readonly<Record<Who, Member>> = { Dana: dana, Marcus: marcus }
 
 /** One run: the sacks staged with SKUs of its own, and each step done in turn as its person. */
 const played = Effect.fnUntraced(function* (
@@ -183,22 +180,21 @@ const played = Effect.fnUntraced(function* (
 > {
   const imports = yield* importsEndpoints
   const ref = yield* CatalogMemoryRef
-  const run = MutableRef.incrementAndGet(runs)
-  const sack = `P${run}-SACK`
-  const canvas = `P${run}-CANVAS`
+  const sack = "P-SACK"
+  const canvas = "P-CANVAS"
   const sacks = tableOf(
     [
       { ...item, sku: sack, name: "Jute Sack", unit_cost: "5", "Net cost": "7", "Alt code": sack },
       { ...item, sku: canvas, name: "Canvas Sack", unit_cost: "3", "Net cost": "3", "Alt code": canvas }
     ],
-    `sacks-${run}.csv`
+    "sacks.csv"
   )
   const stockTable = tableOf(
     [
       { ...item, sku: sack, name: "Jute Sack", unit_cost: "5" },
       { ...item, sku: canvas, name: "Canvas Sack", unit_cost: "3" }
     ],
-    `stock-${run}.csv`
+    "stock.csv"
   )
   const view = yield* stage(sacks).pipe(as(marcus))
   const params = { id: view.id }
@@ -214,7 +210,7 @@ const played = Effect.fnUntraced(function* (
   const readScreen = Effect.fnUntraced(function* (
     who: Member
   ): Effect.fn.Return<Screen, ImportNotFound | StorageUnavailable> {
-    const now = yield* imports.get({ params }).pipe(as(who))
+    const now = yield* imports.get({ query: { row: [] }, params }).pipe(as(who))
     const readAt = yield* Ref.get(clock)
     const screen: Screen = {
       revision: now.revision,
@@ -225,8 +221,8 @@ const played = Effect.fnUntraced(function* (
     return screen
   })
   const screens = yield* Ref.make<Readonly<Record<Who, Screen>>>({
-    dana: yield* readScreen(dana),
-    marcus: yield* readScreen(marcus)
+    Dana: yield* readScreen(dana),
+    Marcus: yield* readScreen(marcus)
   })
   const stocks = yield* Ref.make<ReadonlyArray<ImportId>>([])
   const held = Effect.map(Ref.get(ref), (state): Readonly<Record<string, Held>> =>
@@ -282,7 +278,7 @@ const played = Effect.fnUntraced(function* (
     })
   })
   const confirm = Effect.gen(function* () {
-    const now = yield* imports.get({ params }).pipe(as(marcus))
+    const now = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
     yield* imports
       .commit({
         params,
@@ -299,7 +295,7 @@ const played = Effect.fnUntraced(function* (
     step: Live
   ): Effect.fn.Return<void, ImportNotFound | DraftBusy | Forbidden | RevisionAhead | StorageUnavailable> {
     const who = members[step.who]
-    const now = yield* imports.get({ params }).pipe(as(who))
+    const now = yield* imports.get({ query: { row: [] }, params }).pipe(as(who))
     const done = yield* Effect.result(
       imports
         .decide({
@@ -401,19 +397,19 @@ const played = Effect.fnUntraced(function* (
       Ref.update(clock, (at) => at + 1).pipe(
         Effect.andThen(() =>
           Step.match(step, {
-            save,
-            live,
-            read: ({ who }) =>
+            Save: save,
+            Live: live,
+            Read: ({ who }) =>
               Effect.flatMap(readScreen(members[who]), (screen) =>
                 Ref.update(screens, (all) => ({ ...all, [who]: screen }))
               ),
-            matchCost: () => match("unitCost", "Net cost"),
-            matchCostBack: () => match("unitCost", "unit_cost"),
-            matchSku: () => match("sku", "Alt code"),
-            matchSkuBack: () => match("sku", "sku"),
-            stock: () => stock,
-            unstock: () => unstock,
-            confirm: () => confirm
+            MatchCost: () => match("unitCost", "Net cost"),
+            MatchCostBack: () => match("unitCost", "unit_cost"),
+            MatchSku: () => match("sku", "Alt code"),
+            MatchSkuBack: () => match("sku", "sku"),
+            Stock: () => stock,
+            Unstock: () => unstock,
+            Confirm: () => confirm
           })
         )
       ),
@@ -422,11 +418,16 @@ const played = Effect.fnUntraced(function* (
 })
 
 describe("a row that waited, over any order of saves, lost answers, matches, items and confirms", () => {
-  layer(App)("is never written over what somebody else decided", (it) => {
+  describe("is never written over what somebody else decided", () => {
     it.effect.prop(
       "a row not named was last pressed by its sender or before her screen read it, and stored as a decision she named",
       [S.Array(Step).check(S.isMinLength(12), S.isMaxLength(30))],
-      ([steps]) => played(steps),
+      // Each generated history starts with its own empty store, including when a failing case is shrunk.
+      ([steps]) =>
+        Layer.build(App).pipe(
+          Effect.flatMap((context) => played(steps).pipe(Effect.provideContext(context))),
+          Effect.scoped
+        ),
       // 2,000 runs took 24 s alone on two pinned cores, the stand-in for CI's runner: 180 s leaves room for the rest of
       // the check running beside it, and a hang still fails within the job's 15 minutes. A pull request's CI runs 500
       // (`runsOf`); the push to main and the nightly run 2,000.
@@ -435,7 +436,7 @@ describe("a row that waited, over any order of saves, lost answers, matches, ite
   })
 })
 
-const example = [Step.cases.save.make({ who: "dana", row: "row-2", pick: "sack", lost: false })]
+const example = [Step.cases.Save.make({ who: "Dana", row: "row-2", pick: "Sack", lost: false })]
 const beforeWrite = Invariant.make({ message: "Injected defect before the decision write" })
 const withDecide = (
   replacement: Effect.Effect<Decided>
@@ -464,6 +465,6 @@ layer(withDecide(Effect.die(beforeWrite)))("a defective save", (it) => {
   )
 })
 
-layer(withDecide(Effect.succeed(Decided.cases.closed.make({}))))("a refused save", (it) => {
+layer(withDecide(Effect.succeed(Decided.cases.Closed.make({}))))("a refused save", (it) => {
   it.effect("accepts the typed refusal and checks that the row stays unchanged", () => played(example))
 })

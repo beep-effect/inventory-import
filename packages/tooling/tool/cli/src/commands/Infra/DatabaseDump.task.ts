@@ -167,7 +167,7 @@ export const tablesQuery = "select name, sql from sqlite_master where type = 'ta
  * What a listed table is: the app's rows; a full-text index or a table SQLite keeps for one; SQLite's or Cloudflare's
  * own; or the migrations' ledger. Only the app's are dumped.
  */
-const TableKind = LiteralKit(["app", "searchIndex", "system", "ledger"])
+const TableKind = LiteralKit(["App", "SearchIndex", "System", "Ledger"])
 type TableKind = typeof TableKind.Type
 
 /**
@@ -199,15 +199,15 @@ export const dumpTables = (listed: ReadonlyArray<ListedTable>): ReadonlyArray<st
   const virtual = A.map(A.filter(listed, madeVirtual), (table) => table.name)
   const kindOf = (name: string): TableKind =>
     A.contains(virtual, name) || A.some(virtual, (index) => Str.startsWith(`${index}_`)(name))
-      ? "searchIndex"
+      ? "SearchIndex"
       : Str.startsWith("sqlite_")(name) || Str.startsWith("_cf_")(name)
-        ? "system"
+        ? "System"
         : A.contains(ledgers, name)
-          ? "ledger"
-          : "app"
+          ? "Ledger"
+          : "App"
   return A.filter(
     A.map(listed, (table) => table.name),
-    (name) => TableKind.is.app(kindOf(name))
+    (name) => TableKind.is.App(kindOf(name))
   )
 }
 

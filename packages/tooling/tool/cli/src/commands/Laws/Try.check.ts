@@ -117,7 +117,7 @@ export declare namespace TryFinding {
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
-      readonly form: "catch" | "finally" | "both"
+      readonly form: "Catch" | "Finally" | "Both"
       readonly inExample: boolean
     }
   }
@@ -152,15 +152,15 @@ const forFinally = "Effect.ensuring or Effect.acquireUseRelease for the finally"
 
 /** What to write instead of a `try` statement of each form. */
 const insteadOf: (form: TryForm) => string = TryForm.match({
-  catch: () => forCatch,
-  finally: () => forFinally,
-  both: () => `${forCatch}; ${forFinally}`
+  Catch: () => forCatch,
+  Finally: () => forFinally,
+  Both: () => `${forCatch}; ${forFinally}`
 })
 
 const formWords: (form: TryForm) => string = TryForm.match({
-  catch: () => "with a catch",
-  finally: () => "with a finally",
-  both: () => "with a catch and a finally"
+  Catch: () => "with a catch",
+  Finally: () => "with a finally",
+  Both: () => "with a catch and a finally"
 })
 
 /**

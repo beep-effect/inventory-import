@@ -2,7 +2,6 @@
 type: Research
 title: "Merge conflicts: a census of main, and what beep-effect does about the same files"
 description: "Every merge commit reachable from main replayed with git merge-tree: which files conflicted, how often and why, beside beep-effect's treatment of decision logs, generated files and root scripts."
-from: explorations/merge-conflicts
 ---
 
 # Conflict census

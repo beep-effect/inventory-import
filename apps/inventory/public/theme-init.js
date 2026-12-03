@@ -7,7 +7,10 @@
 
 try {
   var t = localStorage.getItem("theme")
-  if (t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+  // Dark and System as stored now, dark and system as a browser stored them before the words were PascalCase.
+  var dark = t === "Dark" || t === "dark"
+  var system = t === "System" || t === "system"
+  if (dark || (system && matchMedia("(prefers-color-scheme: dark)").matches)) {
     document.documentElement.classList.add("dark")
   }
 } catch (e) {}

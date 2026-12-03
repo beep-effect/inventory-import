@@ -2,7 +2,6 @@
 type: Plan
 title: "party-slice, plan"
 description: The steps of the party-slice goal, their status, what the design left unchecked, the current blocker and the choices made along the way.
-from: explorations/erp-ontology
 ---
 
 # Plan

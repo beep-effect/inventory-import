@@ -2,7 +2,6 @@
 type: History
 title: "Pull request 4, the app and the rest, and the retries out"
 description: The clock rows merged in pull request 363 and the last step that closes the waits ledger and removes test retries.
-from: goals/test-services
 ---
 
 # The app and the rest, 2026-11-30

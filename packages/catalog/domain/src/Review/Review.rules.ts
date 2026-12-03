@@ -23,14 +23,18 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
+import type { Formatters } from "@beep/locale/Formatters"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ComparedValue } from "@inventory/catalog-contract/Import/values/ComparedValue.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { RowLocation, RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
@@ -42,7 +46,7 @@ import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { categories } from "@inventory/catalog-contract/values/Category.value"
+import { categoryFromWord } from "@inventory/catalog-contract/values/Category.value"
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
@@ -59,8 +63,7 @@ import {
   readUnitCost,
   readVendors,
   tagsOf,
-  wasRead,
-  wholeNumber
+  wasRead
 } from "./CellReading.rules.ts"
 import { canonical, cellValue, hasSpacesRound, inCapitals, isBlank, isSku, sameValues } from "./CellRules.rules.ts"
 import { keepSome } from "./Mapping.rules.ts"
@@ -88,7 +91,7 @@ export { RowPart } from "./values/RowPart.value.ts"
  *
  * @category constants
  */
-export const ruleFixes: RuleFixMode = "apply"
+export const ruleFixes: RuleFixMode = "Apply"
 
 /**
  * Where an item is, as a sentence names it after "row": the row's number, and the file's word for the item when
@@ -96,8 +99,8 @@ export const ruleFixes: RuleFixMode = "apply"
  *
  * @category formatting
  * @example
- * rowPlace({ rowNumber: 8 }) // "8"
- * rowPlace({ rowNumber: 8, label: "Feb" }) // "8 · Feb"
+ * rowPlace({ rowNumber: 8, label: O.none() }) // "8"
+ * rowPlace({ rowNumber: 8, label: O.some("Feb") }) // "8 · Feb"
  */
 export const rowPlace = (input: { readonly rowNumber: number; readonly label: O.Option<string> }): string =>
   O.match(O.filter(input.label, Str.isNonEmpty), {
@@ -106,8 +109,14 @@ export const rowPlace = (input: { readonly rowNumber: number; readonly label: O.
   })
 
 /** Where an item of the file is, for a sentence: its row, and its word when its row holds several. */
-const placeOf = (row: { readonly rowNumber: number; readonly part: O.Option<RowPart> }): string =>
-  rowPlace({ rowNumber: row.rowNumber, label: O.map(row.part, (part) => part.label) })
+const placeOf = (row: { readonly rowNumber: number; readonly part: O.Option<RowPart> }): RowLocation =>
+  RowLocation.make({
+    rowNumber: row.rowNumber,
+    label: O.filter(
+      O.map(row.part, (part) => part.label),
+      Str.isNonEmpty
+    )
+  })
 
 /**
  * How one row of the file becomes items: given the row as staged and its values by field as the columns read
@@ -159,9 +168,9 @@ const isItemName = S.is(ItemFields.fields.name)
 export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: ProblemKindId,
-    tone: S.Literals(["blocker", "decision"]),
+    tone: S.Literals(["Blocker", "Decision"]),
     field: S.Option(Field),
-    message: S.String,
+    reason: RowReason,
     ask: S.Option(S.String),
     choices: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
     note: S.Option(S.String).pipe(S.withConstructorDefault(Effect.succeedNone)),
@@ -173,10 +182,10 @@ export declare namespace Problem {
   export interface Encoded {
     readonly kind: ProblemKindId.Encoded
     /** blocker: only a typed or chosen value settles it (Cannot import). decision: there is a proposal or a choice to take. */
-    readonly tone: "blocker" | "decision"
+    readonly tone: "Blocker" | "Decision"
     readonly field: O.Option<Field.Encoded>
-    /** A full sentence naming the column and the value: the reason in the not-imported file. */
-    readonly message: string
+    /** The case the catalog words for the not-imported file. */
+    readonly reason: RowReason.Encoded
     /** What the edit button says when typing is the only honest option. */
     readonly ask: O.Option<string>
     /** The values the field may take, when it is one of a list (a category, a unit, true or false); empty otherwise. */
@@ -235,6 +244,29 @@ export const differenceLine = (difference: {
 }): string =>
   `${fieldLabels[difference.field]} is ${compared(difference.stored)} in Items, ${compared(difference.file)} in this file`
 
+/** A side of a comparison keeps its typed amount or count until the catalog writes it. */
+const comparedValue = (input: {
+  readonly field: Field
+  readonly text: string
+  readonly unit: string
+}): ComparedValue => {
+  const { field, text, unit } = input
+  if (Str.isEmpty(text)) return ComparedValue.cases.Empty.make({})
+  if (Field.is.unitCost(field)) {
+    const amount = readUnitCost(text)
+    if (O.isSome(amount)) return ComparedValue.cases.Dollars.make({ amount: amount.value })
+  }
+  if (Field.is.quantityOnHand(field) || Field.is.reorderPoint(field)) {
+    const count = readCount(text)
+    if (O.isSome(count)) return ComparedValue.cases.Quantity.make({ count: count.value, unit })
+  }
+  if (Field.is.isActive(field) || Field.is.lotTracked(field)) {
+    if (text === "true") return ComparedValue.cases.Yes.make({})
+    if (text === "false") return ComparedValue.cases.No.make({})
+  }
+  return ComparedValue.cases.Text.make({ text })
+}
+
 /** One side of a difference as Items shows it: money as dollars and cents, a count with its separators and unit. */
 const shownSide = (input: { readonly field: Field; readonly text: string; readonly uom: string }): string => {
   const { field, text, uom } = input
@@ -287,8 +319,8 @@ const reviewedFields = {
   changes: S.Array(Change),
   stored: S.Array(StoredDifference),
   comparedSku: S.Option(S.String),
-  reason: S.Option(S.String),
-  reasons: S.Array(S.String)
+  reason: S.Option(RowReason),
+  reasons: S.Array(RowReason)
 }
 
 const itemPresent = S.Option(ItemFields).pipe(S.refine(O.isSome<ItemFields>))
@@ -297,8 +329,8 @@ const itemAbsent = S.Option(ItemFields).pipe(S.refine(O.isNone<ItemFields>))
 class ReviewedReady extends S.Opaque<ReviewedReady, { readonly brand: unique symbol }>()(
   S.Struct({
     ...reviewedFields,
-    status: S.tag("ready"),
-    outcome: S.tag("ready"),
+    status: S.tag("Ready"),
+    outcome: S.tag("Ready"),
     item: itemPresent,
     update: S.Boolean
   }).annotate({ identifier: "ReviewedReady", description: "A review row with the ready outcome." })
@@ -307,8 +339,8 @@ class ReviewedReady extends S.Opaque<ReviewedReady, { readonly brand: unique sym
 class ReviewedDecision extends S.Opaque<ReviewedDecision, { readonly brand: unique symbol }>()(
   S.Struct({
     ...reviewedFields,
-    status: S.tag("needs"),
-    outcome: S.tag("decision"),
+    status: S.tag("Needs"),
+    outcome: S.tag("Decision"),
     item: itemAbsent,
     update: S.tag(false)
   }).annotate({ identifier: "ReviewedDecision", description: "A review row with the decision outcome." })
@@ -317,8 +349,8 @@ class ReviewedDecision extends S.Opaque<ReviewedDecision, { readonly brand: uniq
 class ReviewedCannot extends S.Opaque<ReviewedCannot, { readonly brand: unique symbol }>()(
   S.Struct({
     ...reviewedFields,
-    status: S.tag("needs"),
-    outcome: S.tag("cannot"),
+    status: S.tag("Needs"),
+    outcome: S.tag("Cannot"),
     item: itemAbsent,
     update: S.tag(false)
   }).annotate({ identifier: "ReviewedCannot", description: "A review row with the cannot outcome." })
@@ -327,8 +359,8 @@ class ReviewedCannot extends S.Opaque<ReviewedCannot, { readonly brand: unique s
 class ReviewedOut extends S.Opaque<ReviewedOut, { readonly brand: unique symbol }>()(
   S.Struct({
     ...reviewedFields,
-    status: S.tag("out"),
-    outcome: S.tag("out"),
+    status: S.tag("Out"),
+    outcome: S.tag("Out"),
     item: itemAbsent,
     update: S.tag(false)
   }).annotate({ identifier: "ReviewedOut", description: "A review row with the out outcome." })
@@ -337,8 +369,8 @@ class ReviewedOut extends S.Opaque<ReviewedOut, { readonly brand: unique symbol 
 class ReviewedAlready extends S.Opaque<ReviewedAlready, { readonly brand: unique symbol }>()(
   S.Struct({
     ...reviewedFields,
-    status: S.tag("already"),
-    outcome: S.tag("already"),
+    status: S.tag("Already"),
+    outcome: S.tag("Already"),
     item: itemAbsent,
     update: S.tag(false)
   }).annotate({ identifier: "ReviewedAlready", description: "A review row with the already outcome." })
@@ -387,37 +419,37 @@ export declare namespace ReviewedRow {
     /** The normalized SKU of the stored item used for the row's same-SKU comparison, when there was one. */
     readonly comparedSku: O.Option<string>
     /** Why it would not be imported, as its first problem says it; none when ready. */
-    readonly reason: O.Option<string>
+    readonly reason: O.Option<RowReason.Encoded>
     /**
-     * Every reason it would not be imported, one sentence per problem, the first being `reason`; empty when ready. A
+     * Every reason it would not be imported, one case per problem, the first being `reason`; empty when ready. A
      * row with two problems (two preferred vendors, and a SKU another row has) names both: the not-imported rows
      * store these joined, and the screen shows them all or says how many more there are.
      */
-    readonly reasons: ReadonlyArray<string>
+    readonly reasons: ReadonlyArray<RowReason.Encoded>
   }
   interface Ready extends Common {
-    readonly outcome: "ready"
-    readonly status: "ready"
+    readonly outcome: "Ready"
+    readonly status: "Ready"
     readonly update: boolean
   }
   interface Decision extends Common {
-    readonly outcome: "decision"
-    readonly status: "needs"
+    readonly outcome: "Decision"
+    readonly status: "Needs"
     readonly update: false
   }
   interface Cannot extends Common {
-    readonly outcome: "cannot"
-    readonly status: "needs"
+    readonly outcome: "Cannot"
+    readonly status: "Needs"
     readonly update: false
   }
   interface Out extends Common {
-    readonly outcome: "out"
-    readonly status: "out"
+    readonly outcome: "Out"
+    readonly status: "Out"
     readonly update: false
   }
   interface Already extends Common {
-    readonly outcome: "already"
-    readonly status: "already"
+    readonly outcome: "Already"
+    readonly status: "Already"
     readonly update: false
   }
   export type Encoded = Ready | Decision | Cannot | Out | Already
@@ -520,7 +552,9 @@ export const maxRowsNamed = 10
  *
  * @category constants
  */
-export const unreadReason = "A value could not be read."
+export const unreadReason = RowReason.cases.UnreadableValue.make({})
+
+const sameReason = S.toEquivalence(RowReason)
 
 const emptyDecision: RowDecision = nothingDecided
 
@@ -548,7 +582,7 @@ const typedValue: {
   (decision: RowDecision, field: Field): O.Option<string>
 } = dual(2, (decision: RowDecision, field: Field): O.Option<string> => R.get(decision.edits, field))
 
-type Rival = { readonly id: string; readonly place: string; readonly same: boolean }
+type Rival = { readonly id: string; readonly place: RowLocation; readonly same: boolean }
 
 /**
  * Where one of the rows that share a SKU stands, from its own decision alone: left out by the person; kept over the
@@ -557,29 +591,29 @@ type Rival = { readonly id: string; readonly place: string; readonly same: boole
  *
  * @category models
  */
-export const RivalStanding = LiteralKit(["leftOut", "kept", "decided", "undecided"]).annotate({
+export const RivalStanding = LiteralKit(["LeftOut", "Kept", "Decided", "Undecided"]).annotate({
   identifier: "RivalStanding",
   description: "Where a row that shares its SKU with others stands, from its own decision alone"
 })
 export type RivalStanding = typeof RivalStanding.Type
 export declare namespace RivalStanding {
-  export type Encoded = "leftOut" | "kept" | "decided" | "undecided"
+  export type Encoded = "LeftOut" | "Kept" | "Decided" | "Undecided"
 }
 
 /**
  * A row's standing among the rows that share its SKU.
  *
  * @category getters
- * @example standingOf(decisionFromFlags({ accepted: ["uom"] })) // "undecided": an accepted fix is no decision on the row
+ * @example standingOf(decisionFromFlags({ accepted: ["uom"] })) // "Undecided": an accepted fix is no decision on the row
  */
 export const standingOf = (decision: RowDecision): RivalStanding =>
-  RowPlace.guards.leftOut(decision.place)
-    ? "leftOut"
+  RowPlace.guards.LeftOut(decision.place)
+    ? "LeftOut"
     : hasKeep(decision)
-      ? "kept"
-      : !R.isEmptyRecord(decision.edits) || !StoredChoice.guards.undecided(decision.stored)
-        ? "decided"
-        : "undecided"
+      ? "Kept"
+      : !R.isEmptyRecord(decision.edits) || !StoredChoice.guards.Undecided(decision.stored)
+        ? "Decided"
+        : "Undecided"
 
 /**
  * The rule for rows that share a SKU (decision 14 of the alchemy-domain brief): a keep is one decision, on the kept
@@ -590,35 +624,35 @@ export const standingOf = (decision: RowDecision): RivalStanding =>
  * row with none is settled. A row the person left out is not asked about: the caller counts it out.
  *
  * @category getters
- * @example amongRivals({ own: "undecided", rivals: [{ standing: "kept", row: 4 }] }).leftOutFor // some({ standing: "kept", row: 4 })
- * @example amongRivals({ own: "kept", rivals: [{ standing: "undecided" }] }).contenders // []
- * @example amongRivals({ own: "kept", rivals: [{ standing: "kept" }] }).contenders.length // 1: two keeps clash
+ * @example amongRivals({ own: "Undecided", rivals: [{ standing: "Kept", row: 4 }] }).leftOutFor // some({ standing: "Kept", row: 4 })
+ * @example amongRivals({ own: "Kept", rivals: [{ standing: "Undecided" }] }).contenders // []
+ * @example amongRivals({ own: "Kept", rivals: [{ standing: "Kept" }] }).contenders.length // 1: two keeps clash
  */
 export const amongRivals = <Rival extends { readonly standing: RivalStanding }>(input: {
   readonly own: RivalStanding
   readonly rivals: ReadonlyArray<Rival>
 }): { readonly leftOutFor: O.Option<Rival>; readonly contenders: ReadonlyArray<Rival> } => {
-  const keeper = A.findFirst(input.rivals, (rival) => RivalStanding.is.kept(rival.standing))
-  const kept = RivalStanding.is.kept(input.own) || O.isSome(keeper)
+  const keeper = A.findFirst(input.rivals, (rival) => RivalStanding.is.Kept(rival.standing))
+  const kept = RivalStanding.is.Kept(input.own) || O.isSome(keeper)
   return {
-    leftOutFor: RivalStanding.is.undecided(input.own) ? keeper : O.none(),
+    leftOutFor: RivalStanding.is.Undecided(input.own) ? keeper : O.none(),
     contenders: A.filter(
       input.rivals,
-      (rival) => !RivalStanding.is.leftOut(rival.standing) && !(kept && RivalStanding.is.undecided(rival.standing))
+      (rival) => !RivalStanding.is.LeftOut(rival.standing) && !(kept && RivalStanding.is.Undecided(rival.standing))
     )
   }
 }
 
 /** Kinds that are a choice between things the screen already shows, even with no proposal attached. */
-const choiceKinds: ReadonlyArray<ProblemKindId> = ["clash", "duplicate", "changed", "discontinued"]
+const choiceKinds: ReadonlyArray<ProblemKindId> = ["Clash", "Duplicate", "Changed", "Discontinued"]
 
 // A stored suggestion beside a blocker does not change the row's outcome: a name nobody typed is still missing, and
 // the row is counted under Cannot import with the suggestion offered beside it, until the person accepts it.
 const toneOf: {
-  (proposed: O.Option<Proposal>): (kind: ProblemKindId) => "blocker" | "decision"
-  (kind: ProblemKindId, proposed: O.Option<Proposal>): "blocker" | "decision"
-} = dual(2, (kind: ProblemKindId, proposed: O.Option<Proposal>): "blocker" | "decision" =>
-  O.exists(proposed, (p) => O.isNone(p.suggestionId)) || A.contains(choiceKinds, kind) ? "decision" : "blocker"
+  (proposed: O.Option<Proposal>): (kind: ProblemKindId) => "Blocker" | "Decision"
+  (kind: ProblemKindId, proposed: O.Option<Proposal>): "Blocker" | "Decision"
+} = dual(2, (kind: ProblemKindId, proposed: O.Option<Proposal>): "Blocker" | "Decision" =>
+  O.exists(proposed, (p) => O.isNone(p.suggestionId)) || A.contains(choiceKinds, kind) ? "Decision" : "Blocker"
 )
 
 /**
@@ -661,7 +695,7 @@ const problemsOf: {
           kind: wrong.kind,
           tone: toneOf(wrong.kind, proposed),
           field: O.some(field),
-          message: wrong.message,
+          reason: wrong.reason,
           ask: wrong.ask,
           choices: wrong.choices,
           proposal: proposed
@@ -673,39 +707,44 @@ const problemsOf: {
       Str.isNonEmpty(key) && O.isSome(ctx.storedOf(key)) && skuKey({ sku: row.file.sku }) !== key
         ? [
             Problem.make({
-              kind: "stored",
-              tone: "blocker",
+              kind: "Stored",
+              tone: "Blocker",
               field: O.some("sku"),
-              message: `SKU ${named(cellValue(values.sku))} is already there: an item your organization has uses it.`,
+              reason: RowReason.cases.SkuInUse.make({ sku: cellValue(values.sku) }),
               ask: O.some("Type another SKU")
             })
           ]
         : []
     const ids = A.map(rivals, (rival) => rival.id)
     // The first rows by name, then how many more: a SKU on thousands of rows would otherwise name them all.
+    const places = A.map(A.take(rivals, maxRowsNamed), (rival) => rival.place)
+    const remaining = rivals.length - places.length
     const first = A.join(
-      A.map(A.take(rivals, maxRowsNamed), (rival) => named(rival.place)),
+      A.map(places, (place) => named(rowPlace(place))),
       ", "
     )
     const where =
-      rivals.length > maxRowsNamed ? `${first} and ${wholeNumber.format(rivals.length - maxRowsNamed)} more` : first
+      rivals.length > maxRowsNamed ? `${first} and ${ctx.formatters.count(rivals.length - maxRowsNamed)} more` : first
     // Rows that agree in every field are copies; rows that share only the SKU are two items clashing over it.
     const copies = A.every(rivals, (rival) => rival.same)
-    const twice: ReadonlyArray<Problem> = A.isReadonlyArrayEmpty(rivals)
-      ? []
-      : [
+    const twice: ReadonlyArray<Problem> = A.isReadonlyArrayNonEmpty(places)
+      ? [
           Problem.make({
-            kind: copies ? "duplicate" : "clash",
-            tone: "decision",
+            kind: copies ? "Duplicate" : "Clash",
+            tone: "Decision",
             field: O.some("sku"),
-            message: copies
-              ? `This row is a copy of row ${where}.`
-              : `SKU ${named(inCapitals(cellValue(values.sku)))} is also on row ${where} with different values. Keep one row, or leave one out.`,
+            reason: copies
+              ? RowReason.cases.CopyOfRows.make({ rivals: { places, remaining } })
+              : RowReason.cases.ClashingRows.make({
+                  sku: inCapitals(cellValue(values.sku)),
+                  rivals: { places, remaining }
+                }),
             ask: O.some("Type another SKU"),
             note: O.some(`${copies ? "copy of" : "also"} row ${where}`),
             rivals: ids
           })
         ]
+      : []
     const safe = (problem: Problem): boolean => O.exists(problem.proposal, (p) => p.lossless)
     return [...A.filter(found, (p) => !safe(p)), ...taken, ...A.fromOption(changed), ...twice, ...A.filter(found, safe)]
   }
@@ -726,7 +765,7 @@ export const readsAsItem = (values: Readonly<Record<Field, string>>): boolean =>
  */
 const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> => {
   const blank = (field: Field): boolean => isBlank(values[field])
-  const category = A.findFirst(categories, (candidate) => candidate === values.category)
+  const category = categoryFromWord(values.category)
   const uom = A.findFirst(uoms, (candidate) => candidate === values.uom)
   const cost = readUnitCost(values.unitCost)
   const quantity = blank("quantityOnHand") ? O.some(0) : readCount(values.quantityOnHand)
@@ -822,10 +861,10 @@ const stockValue = (rows: ReadonlyArray<ReviewedRow>): string =>
 // Where a reviewed row stands before its record is made: left out, already there, waiting on the person, or ready with
 // the item it reads as. Made and read in memory only.
 type Standing = Data.TaggedEnum<{
-  readonly out: {}
-  readonly already: {}
-  readonly waiting: {}
-  readonly ready: { readonly item: ItemFields }
+  readonly Out: {}
+  readonly Already: {}
+  readonly Waiting: {}
+  readonly Ready: { readonly item: ItemFields }
 }>
 const Standing = Data.taggedEnum<Standing>()
 
@@ -834,19 +873,17 @@ const Standing = Data.taggedEnum<Standing>()
  * the two rows say different things (Benjamin, 2026-11-29: "Reason names the kept row").
  *
  * @category formatting
- * @example leftOutForKept({ sku: "ABC-0001", kept: "4", copy: true })
- * // "This row is a copy of row 4, which was kept. It is left out."
- * @example leftOutForKept({ sku: "ABC-0001", kept: "4", copy: false })
- * // "SKU ABC-0001 is also on row 4 with different values. Row 4 was kept, so this row is left out."
+ * @example leftOutForKept({ sku: "ABC-0001", kept: RowLocation.make({ rowNumber: 4, label: O.none() }), copy: true })
+ * // KeptCopy with row number 4
  */
 export const leftOutForKept = (input: {
   readonly sku: string
-  readonly kept: string
+  readonly kept: RowLocation
   readonly copy: boolean
-}): string =>
+}): RowReason =>
   input.copy
-    ? `This row is a copy of row ${named(input.kept)}, which was kept. It is left out.`
-    : `SKU ${named(inCapitals(input.sku))} is also on row ${named(input.kept)} with different values. Row ${named(input.kept)} was kept, so this row is left out.`
+    ? RowReason.cases.KeptCopy.make({ kept: input.kept })
+    : RowReason.cases.KeptClash.make({ sku: inCapitals(input.sku), kept: input.kept })
 
 /**
  * Reviews the file. Every row lands in exactly one of four places and the counts add up to the rows. A row is ready
@@ -863,6 +900,7 @@ export const leftOutForKept = (input: {
  * @category getters
  */
 export const review = (input: {
+  readonly formatters: Formatters
   readonly table: StagedTable
   readonly choices: ReadonlyArray<MappingChoice>
   readonly decisions: SavedDecisions
@@ -896,7 +934,7 @@ export const review = (input: {
         const to = canonical(field, typed.value)
         return {
           value: to,
-          change: to === text ? O.none() : O.some(Change.cases.typed.make({ field, from: text, to }))
+          change: to === text ? O.none() : O.some(Change.cases.Typed.make({ field, from: text, to }))
         }
       }
       if (O.isSome(proposed) && inForce(proposed.value, decision)) {
@@ -905,8 +943,8 @@ export const review = (input: {
         const proposal = { field, from: text, to: p.to, basis: p.basis, confidence: O.some(p.confidence) }
         // In force without an accept only when it is a form-only rule's fix: `inForce` says so.
         const change = accepted
-          ? Change.cases.acceptedProposal.make({ ...proposal, source: p.by })
-          : Change.cases.appliedByRule.make(proposal)
+          ? Change.cases.AcceptedProposal.make({ ...proposal, source: p.by })
+          : Change.cases.AppliedByRule.make(proposal)
         return { value: p.to, change: O.some(change) }
       }
       return { value: text, change: O.none() }
@@ -926,7 +964,7 @@ export const review = (input: {
     // the person's own act on the row (`theirs`, below).
     const stored = O.isSome(storedItem) && O.isSome(item) ? differences(storedItem.value, item.value) : []
     const differs = A.isReadonlyArrayNonEmpty(stored)
-    const replace = differs && StoredChoice.guards.replace(decision.stored)
+    const replace = differs && StoredChoice.guards.Replace(decision.stored)
     // What the person did to this row stands: a row they typed a value on, accepted a proposal on, or chose to
     // replace the stored item with, is not put away as already there because a cell of it does not read. It waits
     // and shows that cell. An accepted proposal counts as a typed value does: the same SKU reached either way gives
@@ -935,12 +973,12 @@ export const review = (input: {
     const theirs =
       !R.isEmptyRecord(decision.edits)
       || A.isReadonlyArrayNonEmpty(decision.accepted)
-      || StoredChoice.guards.replace(decision.stored)
+      || StoredChoice.guards.Replace(decision.stored)
     const already =
       mine
       || (O.isSome(storedItem)
         && isSku(values.sku)
-        && (O.isNone(item) ? !theirs : !differs || StoredChoice.guards.keep(decision.stored)))
+        && (O.isNone(item) ? !theirs : !differs || StoredChoice.guards.Keep(decision.stored)))
     return {
       row,
       decision,
@@ -951,12 +989,11 @@ export const review = (input: {
       item,
       stored,
       comparedSku: O.map(storedItem, skuKey),
-      differs,
       replace,
       already,
       mine,
-      keptStored: differs && StoredChoice.guards.keep(decision.stored),
-      out: RowPlace.guards.leftOut(decision.place)
+      keptStored: differs && StoredChoice.guards.Keep(decision.stored),
+      out: RowPlace.guards.LeftOut(decision.place)
     }
   })
 
@@ -968,7 +1005,7 @@ export const review = (input: {
   const rows = A.map(first, (entry): ReviewedRow => {
     const group = O.match(R.get(groups, `sku:${entry.key}`), { onNone: A.empty, onSome: identity })
     const twins = A.filter(group, (other) => other.row.id !== entry.row.id)
-    const kept = A.some(group, (other) => RivalStanding.is.kept(standingOf(other.decision)))
+    const kept = A.some(group, (other) => RivalStanding.is.Kept(standingOf(other.decision)))
     const among = amongRivals({
       own: standingOf(entry.decision),
       rivals: A.map(twins, (other) => ({ standing: standingOf(other.decision), entry: other }))
@@ -976,20 +1013,31 @@ export const review = (input: {
     // Left out by the keep of another row with its SKU. A row already there is skipped whatever its rivals hold.
     const keeper = entry.out || entry.already ? O.none() : O.map(among.leftOutFor, (rival) => rival.entry)
     const sku = cellValue(entry.values.sku)
+    const storedUnit = O.match(
+      A.findFirst(entry.stored, (diff) => Field.is.uom(diff.field)),
+      {
+        onNone: () => entry.values.uom,
+        onSome: (diff) => diff.stored
+      }
+    )
     const changed: O.Option<Problem> =
-      entry.differs && StoredChoice.guards.undecided(entry.decision.stored)
+      A.isReadonlyArrayNonEmpty(entry.stored) && StoredChoice.guards.Undecided(entry.decision.stored)
         ? Problem.makeOption({
-            kind: "changed",
-            tone: "decision",
+            kind: "Changed",
+            tone: "Decision",
             field: O.some("sku"),
             // Every field that differs, as Items holds it beside the file's value, so the person sees what a replace
             // writes over before choosing.
-            message: `SKU ${named(sku)} is already there with other values: ${A.join(
-              A.map(shownDifferences(entry.stored, entry.values.uom), differenceLine),
-              "; "
-            )}. Keep the stored item, or replace it with this row.`,
+            reason: RowReason.cases.StoredDiffers.make({
+              sku,
+              differences: A.map(entry.stored, (diff) => ({
+                field: diff.field,
+                stored: comparedValue({ field: diff.field, text: diff.stored, unit: storedUnit }),
+                file: comparedValue({ field: diff.field, text: diff.file, unit: entry.values.uom })
+              }))
+            }),
             ask: O.none(),
-            choices: ["keep", "replace"],
+            choices: ["Keep", "Replace"],
             note: O.some(`${plural(entry.stored.length, "value differs", "values differ")}`)
           })
         : O.none()
@@ -1007,42 +1055,42 @@ export const review = (input: {
           })),
       changed
     )
-    const twice = (problem: Problem): boolean => problem.kind === "duplicate" || problem.kind === "clash"
+    const twice = (problem: Problem): boolean => problem.kind === "Duplicate" || problem.kind === "Clash"
     const problems = A.filter(all, (problem) => !twice(problem) || A.isReadonlyArrayNonEmpty(among.contenders))
     const standing: Standing =
       entry.out || O.isSome(keeper)
-        ? Standing.out()
+        ? Standing.Out()
         : entry.already
-          ? Standing.already()
+          ? Standing.Already()
           : A.isReadonlyArrayNonEmpty(problems)
-            ? Standing.waiting()
-            : O.match(entry.item, { onNone: () => Standing.waiting(), onSome: (item) => Standing.ready({ item }) })
+            ? Standing.Waiting()
+            : O.match(entry.item, { onNone: () => Standing.Waiting(), onSome: (item) => Standing.Ready({ item }) })
     const reason = Standing.$match(standing, {
-      out: () =>
+      Out: () =>
         O.some(
           O.match(keeper, {
-            onNone: () => "You left this row out.",
+            onNone: () => RowReason.cases.LeftOut.make({}),
             onSome: (kept) =>
               leftOutForKept({ sku, kept: placeOf(kept.row), copy: sameValues(entry.values, kept.values) })
           })
         ),
-      already: () =>
+      Already: () =>
         O.some(
           entry.mine
-            ? "This row was imported from this file earlier."
+            ? RowReason.cases.PreviouslyImported.make({})
             : entry.keptStored
-              ? `SKU ${named(sku)} is already there with other values. You kept the stored item.`
-              : `SKU ${named(sku)} is already there. It is skipped, not changed.`
+              ? RowReason.cases.KeptStored.make({ sku })
+              : RowReason.cases.AlreadyThere.make({ sku })
         ),
       // A row that waits with no problem left still has a reason: one that does not read as an item.
-      waiting: () =>
+      Waiting: () =>
         O.orElse(
-          O.map(A.head(problems), (problem) => problem.message),
+          O.map(A.head(problems), (problem) => problem.reason),
           () => O.some(unreadReason)
         ),
-      ready: () => O.none()
+      Ready: () => O.none()
     })
-    const waits = Standing.$is("waiting")(standing)
+    const waits = Standing.$is("Waiting")(standing)
     const shown = waits ? problems : []
     const fields = {
       rowNumber: entry.row.rowNumber,
@@ -1061,22 +1109,25 @@ export const review = (input: {
       // Every problem of a row that waits, in the order the screen asks them: a row with two names both.
       reasons:
         waits && A.isReadonlyArrayNonEmpty(problems)
-          ? A.dedupe(A.map(problems, (problem) => problem.message))
+          ? A.dedupeWith(
+              A.map(problems, (problem) => problem.reason),
+              sameReason
+            )
           : A.fromOption(reason)
     }
-    const item = Standing.$is("ready")(standing) ? O.some(standing.item) : O.none<ItemFields>()
+    const item = Standing.$is("Ready")(standing) ? O.some(standing.item) : O.none<ItemFields>()
     if (O.isSome(item)) {
       return ReviewedReady.make({ ...fields, item, update: entry.replace }, { disableChecks: true })
     }
     const blocked = { ...fields, item }
-    if (Standing.$is("out")(standing)) return ReviewedOut.make(blocked, { disableChecks: true })
-    if (Standing.$is("already")(standing)) return ReviewedAlready.make(blocked, { disableChecks: true })
-    return A.isReadonlyArrayEmpty(shown) || A.some(shown, (problem) => problem.tone === "blocker")
+    if (Standing.$is("Out")(standing)) return ReviewedOut.make(blocked, { disableChecks: true })
+    if (Standing.$is("Already")(standing)) return ReviewedAlready.make(blocked, { disableChecks: true })
+    return A.isReadonlyArrayEmpty(shown) || A.some(shown, (problem) => problem.tone === "Blocker")
       ? ReviewedCannot.make(blocked, { disableChecks: true })
       : ReviewedDecision.make(blocked, { disableChecks: true })
   })
 
-  const ready = A.filter(rows, ReviewedRow.guards.ready)
+  const ready = A.filter(rows, ReviewedRow.guards.Ready)
   const readyItems = A.map(ready, (row) => row.item.value)
   const readyQuantities = keepSome(uoms, (unit): O.Option<UnitTotal> => {
     const inUnit = A.filter(readyItems, (item) => item.uom === unit)
@@ -1089,8 +1140,8 @@ export const review = (input: {
           )
         )
   })
-  const byRule = A.map(A.filter(rows, ReviewedRow.isAnyOf(["ready", "decision", "cannot"])), (row) =>
-    A.countBy(row.changes, Change.guards.appliedByRule)
+  const byRule = A.map(A.filter(rows, ReviewedRow.isAnyOf(["Ready", "Decision", "Cannot"])), (row) =>
+    A.countBy(row.changes, Change.guards.AppliedByRule)
   )
 
   return Review.make(
@@ -1102,12 +1153,12 @@ export const review = (input: {
       counts: {
         rows: rows.length,
         fileRows: ctx.fileRows,
-        ready: A.countBy(rows, ReviewedRow.guards.ready),
-        needs: A.countBy(rows, ReviewedRow.isAnyOf(["decision", "cannot"])),
-        decision: A.countBy(rows, ReviewedRow.guards.decision),
-        cannot: A.countBy(rows, ReviewedRow.guards.cannot),
-        out: A.countBy(rows, ReviewedRow.guards.out),
-        already: A.countBy(rows, ReviewedRow.guards.already),
+        ready: A.countBy(rows, ReviewedRow.guards.Ready),
+        needs: A.countBy(rows, ReviewedRow.isAnyOf(["Decision", "Cannot"])),
+        decision: A.countBy(rows, ReviewedRow.guards.Decision),
+        cannot: A.countBy(rows, ReviewedRow.guards.Cannot),
+        out: A.countBy(rows, ReviewedRow.guards.Out),
+        already: A.countBy(rows, ReviewedRow.guards.Already),
         updates: A.countBy(rows, (row) => row.update)
       },
       fixed: {
@@ -1132,6 +1183,7 @@ export const review = (input: {
  * @category getters
  */
 export const recheckRow = (input: {
+  readonly formatters: Formatters
   readonly table: StagedTable
   readonly choices: ReadonlyArray<MappingChoice>
   readonly storedItems: ReadonlyArray<ItemFields>
@@ -1182,8 +1234,15 @@ export const firstDecisions = (input: {
   readonly mode: RuleFixMode
   readonly itemsOf: ItemsOfRow
 }): SavedDecisions => {
-  if (RuleFixMode.is.apply(input.mode)) return {}
-  const current = review({ ...input, decisions: {}, storedItems: [], createdIds: [], suggestions: [] })
+  if (RuleFixMode.is.Apply(input.mode)) return {}
+  const current = review({
+    formatters: englishReviewFormatters,
+    ...input,
+    decisions: {},
+    storedItems: [],
+    createdIds: [],
+    suggestions: []
+  })
   return R.fromEntries(
     keepSome(current.rows, (row) => {
       const safe = A.map(
@@ -1209,6 +1268,7 @@ export const needsAtStart = ({
   readonly itemsOf: ItemsOfRow
 }): number =>
   review({
+    formatters: englishReviewFormatters,
     table,
     choices: [],
     decisions: firstDecisions({ table, choices: [], mode: ruleFixes, itemsOf }),

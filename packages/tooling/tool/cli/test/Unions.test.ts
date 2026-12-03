@@ -74,29 +74,29 @@ const compareWords =
 const unionWords =
   'an S.Union of structs with no S.toTaggedUnion: close it with .pipe(S.toTaggedUnion("<tag>")) so it has .match, .guards and .cases; see docs/standards/schema-first.md, SF-6'
 
-/** A schema that declares the words `open` and `done`. */
+/** A schema that declares the words `Open` and `Done`. */
 const declaring = `import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
-export const Status = LiteralKit(["open", "done"])
-export const Moved = S.TaggedStruct("moved", { to: S.String })
+export const Status = LiteralKit(["Open", "Done"])
+export const Moved = S.TaggedStruct("Moved", { to: S.String })
 `
 
 /** Source with one place of each form, and a word no schema declares. */
 const byHand = `import * as S from "effect/Schema"
-export const a = (x: Row) => x.status === "open"
-export const b = (x: Row) => "done" !== x?.kind
+export const a = (x: Row) => x.status === "Open"
+export const b = (x: Row) => "Done" !== x?.kind
 switch (row.kind) {
-  case "open":
+  case "Open":
     break
 }
-export const U = S.Union([S.Struct({ kind: S.Literal("a") }), S.String])
+export const U = S.Union([S.Struct({ kind: S.Literal("A") }), S.String])
 export const node = (n: Node) => n.type === "Identifier"
 `
 
 /** Source that tells its unions apart through the schemas, and closes its unions. */
 const throughSchemas = `import * as S from "effect/Schema"
 class Item extends S.Class<Item>("Item")({ sku: S.String }) {}
-const Other = S.Struct({ kind: S.Literal("other") })
+const Other = S.Struct({ kind: S.Literal("Other") })
 export const U = S.Union([Item, Other]).pipe(S.toTaggedUnion("kind"))
 export const V = S.toTaggedUnion("kind")(S.Union([Item, Other]))
 export const W = S.Union([S.String, S.Number])
@@ -104,23 +104,23 @@ switch (event._tag) {
   case "Done":
     break
 }
-// x.status === "open" in a comment is no place.
-export const said = 'x.status === "open"'
+// x.status === "Open" in a comment is no place.
+export const said = 'x.status === "Open"'
 `
 
 describe("laws unions", () => {
   it("reads each form from the syntax tree, with the word compared and the words the file declares", () => {
     const read = readUnions({ file: "packages/x/src/a.ts", source: byHand })
     expect(A.map(read.found, ({ line, form }) => [line, form])).toEqual([
-      [2, "compare"],
-      [3, "compare"],
-      [4, "switch"],
-      [8, "union"],
-      [9, "compare"]
+      [2, "Compare"],
+      [3, "Compare"],
+      [4, "Switch"],
+      [8, "Union"],
+      [9, "Compare"]
     ])
-    expect(A.map(read.found, ({ words }) => words)).toEqual([["open"], ["done"], ["open"], [], ["Identifier"]])
-    expect(read.declared).toEqual(["a"])
-    expect(readUnions({ file: "packages/x/src/s.ts", source: declaring }).declared).toEqual(["done", "moved", "open"])
+    expect(A.map(read.found, ({ words }) => words)).toEqual([["Open"], ["Done"], ["Open"], [], ["Identifier"]])
+    expect(read.declared).toEqual(["A"])
+    expect(readUnions({ file: "packages/x/src/s.ts", source: declaring }).declared).toEqual(["Done", "Moved", "Open"])
     expect(readUnions({ file: "packages/x/src/b.ts", source: throughSchemas }).found).toEqual([])
   })
 
@@ -140,12 +140,12 @@ describe("laws unions", () => {
         {
           "packages/x/src/Status.schema.ts": declaring,
           "packages/x/src/a.ts": byHand,
-          "apps/y/src/Screen.screen.tsx": 'export const v = (r: Row) => r.kind === "moved"\n',
-          "packages/x/test/a.test.ts": 'export const v = (r: Row) => r.kind === "moved"\n',
-          "packages/x/src/b.spec.ts": 'export const v = (r: Row) => r.kind === "moved"\n',
-          "tools/src/a.ts": 'export const v = (r: Row) => r.kind === "moved"\n',
+          "apps/y/src/Screen.screen.tsx": 'export const v = (r: Row) => r.kind === "Moved"\n',
+          "packages/x/test/a.test.ts": 'export const v = (r: Row) => r.kind === "Moved"\n',
+          "packages/x/src/b.spec.ts": 'export const v = (r: Row) => r.kind === "Moved"\n',
+          "tools/src/a.ts": 'export const v = (r: Row) => r.kind === "Moved"\n',
           "packages/foundation/x/vendor.json": json({ files: [{ path: "src/kit.ts", sha256: "0" }] }),
-          "packages/foundation/x/src/kit.ts": 'export const v = (r: Row) => r.kind === "moved"\n'
+          "packages/foundation/x/src/kit.ts": 'export const v = (r: Row) => r.kind === "Moved"\n'
         },
         inRepository
       )
@@ -184,7 +184,7 @@ describe("laws unions", () => {
         const report = yield* inTree(
           held,
           inRepositoryAfter({
-            "packages/x/src/a.ts": `${byHand}export const c = (x: Row) => x.mode !== "done"\n`,
+            "packages/x/src/a.ts": `${byHand}export const c = (x: Row) => x.mode !== "Done"\n`,
             "packages/x/src/new.ts": "switch (x) {}\n"
           })
         )
@@ -208,7 +208,7 @@ describe("laws unions", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(
           held,
-          inRepositoryAfter({ "packages/x/src/a.ts": 'export const a = (x: Row) => x.status === "open"\n' })
+          inRepositoryAfter({ "packages/x/src/a.ts": 'export const a = (x: Row) => x.status === "Open"\n' })
         )
         expect(printed(report)).toEqual([
           `err: unions:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`,
@@ -233,7 +233,7 @@ describe("laws unions", () => {
         const fell = yield* inTree(
           held,
           onFilesAfter({
-            after: { "packages/x/src/a.ts": 'export const a = (x: Row) => x.status === "open"\n' },
+            after: { "packages/x/src/a.ts": 'export const a = (x: Row) => x.status === "Open"\n' },
             files: ["packages/x/src/a.ts"]
           })
         )
@@ -246,7 +246,7 @@ describe("laws unions", () => {
       "refuses a new file's place and a listed file that grew, and reads only the files named",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const after: Tree = {
-          "packages/x/src/a.ts": `${byHand}export const c = (x: Row) => x.mode !== "done"\n`,
+          "packages/x/src/a.ts": `${byHand}export const c = (x: Row) => x.mode !== "Done"\n`,
           "packages/x/src/new.ts": "switch (x) {}\n"
         }
         const added = yield* inTree(held, onFilesAfter({ after, files: ["packages/x/src/new.ts"] }))
@@ -271,7 +271,7 @@ describe("laws unions", () => {
     it.effect(
       "refuses a word some schema declares, and passes one no schema declares, a test and a file outside apps/ and packages/",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-        const compared = 'export const v = (r: Row) => r.kind === "moved"\n'
+        const compared = 'export const v = (r: Row) => r.kind === "Moved"\n'
         const after: Tree = {
           "packages/x/src/Status.schema.ts": declaring,
           "packages/x/src/declared.ts": compared,
@@ -300,9 +300,9 @@ describe("laws unions", () => {
           "packages/x/src/nodes.ts":
             'export const v = (n: Node) => {\n  switch (n.type) {\n    case "Identifier":\n    case "Literal":\n      return 1\n    default:\n      return 0\n  }\n}\n',
           "packages/x/src/kit.ts":
-            'export const v = (r: Row) => {\n  switch (r.status) {\n    case "open":\n      return 1\n    case "done":\n      return 2\n  }\n}\n',
+            'export const v = (r: Row) => {\n  switch (r.status) {\n    case "Open":\n      return 1\n    case "Done":\n      return 2\n  }\n}\n',
           "packages/x/src/mixed.ts":
-            'export const v = (n: Node) => {\n  switch (n.type) {\n    case "Identifier":\n      return 1\n    case "done":\n      return 2\n  }\n}\n',
+            'export const v = (n: Node) => {\n  switch (n.type) {\n    case "Identifier":\n      return 1\n    case "Done":\n      return 2\n  }\n}\n',
           "packages/x/src/number.ts":
             'export const v = (n: number) => {\n  switch (n) {\n    case 1:\n      return 1\n    case "Identifier":\n      return 2\n  }\n}\n'
         }

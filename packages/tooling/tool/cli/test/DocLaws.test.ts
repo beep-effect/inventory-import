@@ -196,7 +196,7 @@ describe("documentation laws", () => {
       const plus: ${signatures} = ${make}
       /** Count rows. */
       export default plus`)
-    expect(A.some(documentedDefault.apis, (api) => api.apiName === "default" && api.form === "dual")).toBe(true)
+    expect(A.some(documentedDefault.apis, (api) => api.apiName === "default" && api.form === "Dual")).toBe(true)
     expect(docOverloads(documentedDefault)).toEqual([])
   })
 

@@ -69,7 +69,7 @@ export declare namespace ChangedCheckPlan {
 }
 
 /** What changed: shared root configuration (every package), no package, or some packages. */
-const ChangedScope = LiteralKit(["global", "none", "some"])
+const ChangedScope = LiteralKit(["Global", "None", "Some"])
 type ChangedScope = typeof ChangedScope.Type
 
 /** Plans one invocation; root laws always run whole because most read the whole tree and take seconds. */
@@ -95,12 +95,12 @@ export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => 
     )
   )
   const shortBase = Str.slice(0, 8)(input.base)
-  const scope: ChangedScope = input.globalChange ? "global" : A.isReadonlyArrayEmpty(changed) ? "none" : "some"
+  const scope: ChangedScope = input.globalChange ? "Global" : A.isReadonlyArrayEmpty(changed) ? "None" : "Some"
   const said = ChangedScope.match(scope, {
-    global: () =>
+    Global: () =>
       `shared root configuration changed since ${shortBase}; every package's own tests and proofs, type-check and lint (${changed.length} packages), and all root laws.`,
-    none: () => `no package changed since ${shortBase}; root laws only.`,
-    some: () =>
+    None: () => `no package changed since ${shortBase}; root laws only.`,
+    Some: () =>
       `${changed.length} package${changed.length === 1 ? "" : "s"} changed since ${shortBase} (${A.join(
         A.map(changed, (pkg) => pkg.name),
         ", "
@@ -113,7 +113,7 @@ export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => 
       ...(A.isReadonlyArrayEmpty(changed) ? [] : ["check", "lint"]),
       ...input.rootTasks,
       ...tests,
-      ...(ChangedScope.is.some(scope) ? [`--filter=...[${input.base}]`] : [])
+      ...(ChangedScope.is.Some(scope) ? [`--filter=...[${input.base}]`] : [])
     ],
     sentence: `check:changed: ${said}`
   })

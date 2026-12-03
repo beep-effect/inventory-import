@@ -12,6 +12,7 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $AgentRecordModelId } from "./internal/identity.ts"
+import { storedTag } from "./internal/storedTag.ts"
 
 const $I = $AgentRecordModelId.create("Common")
 
@@ -36,18 +37,58 @@ export declare namespace Sha256 {
  * @category models
  */
 export const Harness = LiteralKit([
-  "claude-code",
-  "codex",
-  "grok",
-  "t3-code",
-  "junie",
-  "cursor",
-  "antigravity",
-  "opencode"
+  "ClaudeCode",
+  "Codex",
+  "Grok",
+  "T3Code",
+  "Junie",
+  "Cursor",
+  "Antigravity",
+  "OpenCode"
 ]).pipe($I.annoteSchema("Harness", { description: "A coding-agent harness whose own files the record holds" }))
 export type Harness = typeof Harness.Type
 export declare namespace Harness {
   export type Encoded = Harness
+}
+
+/** The names printed in notices and used in their storage keys. */
+export const harnessNames = {
+  ClaudeCode: "claude-code",
+  Codex: "codex",
+  Grok: "grok",
+  T3Code: "t3-code",
+  Junie: "junie",
+  Cursor: "cursor",
+  Antigravity: "antigravity",
+  OpenCode: "opencode"
+} as const satisfies Record<Harness, string>
+
+const earlierHarnessWords = [
+  harnessNames.ClaudeCode,
+  harnessNames.Codex,
+  harnessNames.Grok,
+  harnessNames.T3Code,
+  harnessNames.Junie,
+  harnessNames.Cursor,
+  harnessNames.Antigravity,
+  harnessNames.OpenCode
+] as const
+// literal-case: harness values recorded in immutable manifests and receipts before the rename
+const EarlierHarness = S.Literals(earlierHarnessWords).transform([
+  "ClaudeCode",
+  "Codex",
+  "Grok",
+  "T3Code",
+  "Junie",
+  "Cursor",
+  "Antigravity",
+  "OpenCode"
+])
+/** Reads harness names from current and earlier records. */
+export const StoredHarness = S.Union([Harness, EarlierHarness])
+export type StoredHarness = typeof StoredHarness.Type
+export declare namespace StoredHarness {
+  export type Encoded = Harness | (typeof earlierHarnessWords)[number]
 }
 
 /**
@@ -90,7 +131,7 @@ export declare namespace MachineName {
   export type Encoded = string
 }
 
-const SettingKind = LiteralKit(["known", "unknown"]).pipe(
+const SettingKind = LiteralKit(["Known", "Unknown"]).pipe(
   $I.annoteSchema("SettingKind", { description: "Whether the harness recorded the setting" })
 )
 
@@ -100,7 +141,7 @@ const SettingKind = LiteralKit(["known", "unknown"]).pipe(
  * @category models
  */
 export class UnknownSetting extends S.Opaque<UnknownSetting, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(SettingKind.Enum.unknown) }).pipe(
+  S.Struct({ kind: storedTag(SettingKind.Enum.Unknown)("unknown") }).pipe(
     $I.annoteSchema("UnknownSetting", { description: "A setting the harness did not record" })
   )
 ) {}
@@ -108,7 +149,7 @@ export class UnknownSetting extends S.Opaque<UnknownSetting, { readonly brand: u
 /** `UnknownSetting` on the wire. */
 export declare namespace UnknownSetting {
   export interface Encoded {
-    readonly kind: "unknown"
+    readonly kind: "Unknown" | "unknown"
   }
 }
 
@@ -119,7 +160,7 @@ export declare namespace UnknownSetting {
  */
 export class KnownText extends S.Opaque<KnownText, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(SettingKind.Enum.known),
+    kind: storedTag(SettingKind.Enum.Known)("known"),
     value: S.NonEmptyString.pipe(S.annotateKey({ description: "The value, as the harness wrote it" }))
   }).pipe($I.annoteSchema("KnownText", { description: "A text setting the harness recorded" }))
 ) {}
@@ -127,13 +168,13 @@ export class KnownText extends S.Opaque<KnownText, { readonly brand: unique symb
 /** `KnownText` on the wire. */
 export declare namespace KnownText {
   export interface Encoded {
-    readonly kind: "known"
+    readonly kind: "Known" | "known"
     readonly value: string
   }
 }
 
 /**
- * A text setting, recorded or unknown. Decoding refuses a missing one: "unknown" is written, never assumed.
+ * A text setting, recorded or unknown. Decoding refuses a missing one: "Unknown" is written, never assumed.
  *
  * @category models
  */
@@ -153,7 +194,7 @@ export declare namespace TextSetting {
  */
 export class KnownFlag extends S.Opaque<KnownFlag, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(SettingKind.Enum.known),
+    kind: storedTag(SettingKind.Enum.Known)("known"),
     value: S.Boolean.pipe(S.annotateKey({ description: "Whether it was on" }))
   }).pipe($I.annoteSchema("KnownFlag", { description: "An on-or-off setting the harness recorded" }))
 ) {}
@@ -161,7 +202,7 @@ export class KnownFlag extends S.Opaque<KnownFlag, { readonly brand: unique symb
 /** `KnownFlag` on the wire. */
 export declare namespace KnownFlag {
   export interface Encoded {
-    readonly kind: "known"
+    readonly kind: "Known" | "known"
     readonly value: boolean
   }
 }

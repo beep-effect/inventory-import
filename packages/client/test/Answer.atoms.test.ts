@@ -69,7 +69,7 @@ describe("what is built from a read's answer", () => {
         return Server.of({ facets })
       })
       const read = makeApiAtoms(Server).query({
-        keep: "unwatched",
+        keep: "Unwatched",
         reactivityKeys: O.none()
       })((server) => server.facets)
       const answer = answerOf(read)

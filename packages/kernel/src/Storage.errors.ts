@@ -10,6 +10,8 @@ import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 
+import type { Book } from "@beep/locale/Catalog"
+import * as English from "@beep/locale/English"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "./internal/identity.ts"
@@ -20,10 +22,10 @@ import { $I } from "./internal/identity.ts"
  *
  * @category schemas
  */
-export const StorageStep = LiteralKit(["read", "write"]).pipe(
+export const StorageStep = LiteralKit(["Read", "Write"]).pipe(
   $I.annotate("StorageStep", {
     description: "What failed: a read (nothing was loaded) or a write (one batch, so nothing was saved)",
-    examples: ["write"]
+    examples: ["Write"]
   })
 )
 
@@ -40,19 +42,24 @@ export type StorageStep = typeof StorageStep.Type
  * @category models
  */
 export declare namespace StorageStep {
-  export type Encoded = "read" | "write"
+  export type Encoded = "Read" | "Write"
 }
 
 /**
  * What the person reads for each step, after the title "The records could not be reached" (`sayError`).
  *
- * @example storageSentence("write") // "Nothing was saved. Try again in a moment."
+ * @example storageSentence("Write") // "Nothing was saved. Try again in a moment."
  */
-export const storageSentence = (step: StorageStep): string =>
-  StorageStep.match(step, {
-    read: () => "Nothing could be loaded just now. Try again in a moment.",
-    write: () => "Nothing was saved. Try again in a moment."
-  })
+const storageSteps = {
+  cases: StorageStep,
+  en: {
+    Read: "Nothing could be loaded just now. Try again in a moment.",
+    Write: "Nothing was saved. Try again in a moment."
+  },
+  es: {},
+  "es-MX": {}
+} satisfies Book<typeof StorageStep>
+export const storageSentence = English.words.say(storageSteps)
 
 /**
  * The records could not be reached: the database failed a read or a write. Nothing of a failed write was stored. Its
@@ -77,7 +84,7 @@ export class StorageUnavailable extends S.TaggedError<StorageUnavailable, { read
 
   /** Which step failed, on the line the reporter writes. */
   override get [ErrorReporter.attributes](): Readonly<Record<string, unknown>> {
-    return { "app.storage.during": this.during }
+    return { "app.storage.during": StorageStep.match(this.during, { Read: () => "read", Write: () => "write" }) }
   }
 }
 

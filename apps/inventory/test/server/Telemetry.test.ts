@@ -115,7 +115,7 @@ const serving = (settings: Record<string, string>) =>
         const app = inMemoryApp({
           docs: false,
           member: tom,
-          ai: OpenRouterTest.off("noKey", ModelId.make("test/model")),
+          ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")),
           http: network,
           settings
         })

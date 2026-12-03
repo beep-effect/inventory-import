@@ -18,7 +18,7 @@
   "packages/catalog/web/src/Reading/Reader.main.ts": 2,
   "packages/catalog/web/src/Reading/SpreadsheetReader.rules.ts": 1,
   "packages/catalog/web/src/Reading/Xlsx.rules.ts": 3,
-  "packages/catalog/web/src/ReviewDraft.atoms.ts": 5,
+  "packages/catalog/web/src/Review/ReviewDraft.atoms.ts": 5,
   "packages/catalog/web/src/Upload/Upload.atoms.ts": 5,
-  "packages/catalog/web/src/internal/cellDrafts.ts": 1
+  "packages/catalog/web/src/Review/CellDrafts.rules.ts": 1
 }

@@ -7,12 +7,16 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
 import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ResultTableOutcome, ResultTableText } from "@inventory/catalog-web/Result/ResultTable.component"
+import { columns } from "@inventory/catalog-web/Result/ResultTable.data"
+import { Code } from "@inventory/ui/Code.component"
 import { NotSet } from "@inventory/ui/NotSet.component"
 import type { Tone } from "@inventory/ui/StatusPill.component"
 import { StatusPill } from "@inventory/ui/StatusPill.component"
@@ -35,11 +39,11 @@ describe("a value of the file in the result's table", () => {
 
 describe("where a row stands in the result's table", () => {
   const pills: ReadonlyArray<readonly [OutcomeKind, Tone, string]> = [
-    ["created", "success", "Imported"],
-    ["updated", "success", "Updated"],
-    ["already", "neutral", "Already there"],
-    ["notImported", "danger", "Not imported"],
-    ["takenBack", "outline", "Taken back"]
+    ["Created", "Success", "Imported"],
+    ["Updated", "Success", "Updated"],
+    ["Already", "Neutral", "Already there"],
+    ["NotImported", "Danger", "Not imported"],
+    ["TakenBack", "Outline", "Taken back"]
   ]
 
   it("is the outcome's word in the outcome's tone", () => {
@@ -49,4 +53,21 @@ describe("where a row stands in the result's table", () => {
       )
     })
   })
+})
+
+it("shows the name, outcome, reason, SKU and row through the table's columns", () => {
+  const row = RowOutcome.cases.Already.make({
+    rowNumber: 8,
+    part: O.some(2),
+    sku: "BOLT",
+    name: "Hex bolt",
+    reason: OutcomeReason.cases.AsWritten.make({ text: "Already stored." })
+  })
+  expect(A.map(columns, (column) => [column.label, ReactDOMServer.renderToStaticMarkup(column.cell(row))])).toEqual([
+    ["Name", "Hex bolt"],
+    ["Status", markup(React.createElement(StatusPill, { tone: "Neutral", children: "Already there" }))],
+    ["Reason", "Already stored."],
+    ["SKU", markup(React.createElement(Code, { children: "BOLT" }))],
+    ["Row", "8 · 2"]
+  ])
 })

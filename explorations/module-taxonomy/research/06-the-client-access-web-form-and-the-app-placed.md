@@ -2,7 +2,6 @@
 type: Research
 title: "The client, access/web, the form package and the app placed under the UI grammar"
 description: "Every source file of packages/client, packages/access/web, the form package and apps/inventory/src/web given a place under the UI grammar decided on 2026-11-29, with what moves to the new foundation package, why perKey exists beside Atom.family, and the rulings and risks found."
-from: explorations/module-taxonomy
 ---
 
 # The client, access/web, the form package and the app placed under the UI grammar

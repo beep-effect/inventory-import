@@ -61,6 +61,7 @@ import { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImp
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -205,6 +206,7 @@ type PressErrors =
   | DraftMoved
   | AcceptsTakenBack
   | BadRequestProblem
+  | RequestRejected
   | InternalServerErrorProblem
   | CrossSiteRequest
   | HttpClientError
@@ -221,7 +223,9 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([clean], "items_clean.csv"))
       const staged = yield* delivering(upload({ client, table }).pipe(marcus))
-      const opened: ImportView = yield* delivering(client.imports.get({ params: { id: staged.id } }).pipe(marcus))
+      const opened: ImportView = yield* delivering(
+        client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
+      )
       // What the screen shows before any act: what a confirm would do once row 2 is left out and put back.
       const shown = pressOf(opened.press).shown
 
@@ -277,7 +281,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
       // Delivered: the rows catch up, and the plan is built at the import's last change and confirmed.
       yield* host.draftRows.open
       const confirmed = yield* press.pipe(Fiber.join, delivering)
-      expect(confirmed.status).toBe("imported")
+      expect(confirmed.status).toBe("Imported")
       const written = yield* writtenOf(staged.id)
       expect(written).toEqual([Written.make({ change: 3, plans: 1, planAt: 2 })])
       const events = yield* delivering(recorded({ importId: staged.id, memberId: "mem_marcus" }))
@@ -302,7 +306,9 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
       const table = yield* stage(new File([clean], "items_clean_2.csv"))
       const staged = yield* delivering(upload({ client, table }).pipe(marcus))
       const decided = yield* delivering(leaveOutRowTwo(staged.id))
-      const opened = yield* delivering(client.imports.get({ params: { id: staged.id } }).pipe(marcus))
+      const opened = yield* delivering(
+        client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
+      )
       const { shown } = pressOf(opened.press)
       const models = yield* Models
       const server = yield* models.catalogServer
@@ -349,7 +355,9 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
       yield* delivering(
         member.ImportReview({ importId: reference.id }, { atLeast: shownAfter.commits, headers }).pipe(Effect.orDie)
       )
-      const referenceView = yield* delivering(client.imports.get({ params: { id: reference.id } }).pipe(marcus))
+      const referenceView = yield* delivering(
+        client.imports.get({ query: { row: [] }, params: { id: reference.id } }).pipe(marcus)
+      )
       const pictured = pressOf(referenceView.press)
       expect(pictured.seen).toBe(1)
 
@@ -396,7 +404,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
       // already there when an earlier case of this file confirmed the same sample).
       yield* host.groupRows.open
       const confirmed = yield* press.pipe(Fiber.join, delivering)
-      expect(confirmed.status).toBe("imported")
+      expect(confirmed.status).toBe("Imported")
       const written = yield* writtenOf(staged.id)
       expect(written).toEqual([Written.make({ change: 2, plans: 1, planAt: 1 })])
       const brought = yield* factsOf(staged.id)

@@ -2,7 +2,6 @@
 type: Plan
 title: "fallow, plan"
 description: The steps of the fallow goal in two pull requests, their status, and the numbers measured along the way.
-from: explorations/fallow
 ---
 
 # Plan

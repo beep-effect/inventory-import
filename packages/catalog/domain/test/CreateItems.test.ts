@@ -24,6 +24,7 @@ import * as TestClock from "effect/testing/TestClock"
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -133,7 +134,7 @@ it.effect(
         { commandId: "prepare-test" }
       )
       .pipe(Effect.orDie)
-    const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.ready).pipe(Effect.fromOption, Effect.orDie)
+    const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.Ready).pipe(Effect.fromOption, Effect.orDie)
     const fields = yield* S.encodeEffect(S.fromJsonString(ItemFields))(ready.item).pipe(Effect.orDie)
     yield* items
       .send(
@@ -170,7 +171,7 @@ it.effect(
     expect(crate).toEqual(before)
     expect(replayed).toEqual(result)
     expect(result).toMatchObject({
-      result: { created: 2, updated: 0, already: 1, notImported: 1, skipped: [{ row: "row-2", why: "alreadyThere" }] }
+      result: { created: 2, updated: 0, already: 1, notImported: 1, skipped: [{ row: "row-2", why: "AlreadyThere" }] }
     })
     expect(finished).toMatchObject({ confirmedAt: 1, writtenAt: 1, created: 2, inForce: 2, already: 1 })
     expect(crate).toMatchObject({ status: "Stored", organizationId, version: "other-import" })
@@ -206,7 +207,7 @@ it.effect(
       review: reviewForConfirm({ storedItems: confirmStock, out: false }),
       authors: {}
     })
-    const replace = yield* A.findFirst(plan.rows, PlannedRow.guards.update).pipe(Effect.fromOption, Effect.orDie)
+    const replace = yield* A.findFirst(plan.rows, PlannedRow.guards.Update).pipe(Effect.fromOption, Effect.orDie)
     const before = yield* A.findFirst(confirmStock, (item) => item.sku === replace.sku).pipe(
       Effect.fromOption,
       Effect.orDie
@@ -308,7 +309,7 @@ it.effect(
       O.some({ fields: edited, version: "edited" })
     )
     expect(result).toMatchObject({
-      result: { created: 1, updated: 0, already: 1, notImported: 2, skipped: [{ row: "row-3", why: "changedSince" }] }
+      result: { created: 1, updated: 0, already: 1, notImported: 2, skipped: [{ row: "row-3", why: "ChangedSince" }] }
     })
     expect(finished).toMatchObject({ created: 1, updated: 0, already: 1, notImported: 2, replaced: 0, writtenAt: 1 })
     const reopened = yield* imports
@@ -377,6 +378,7 @@ it.effect(
     const plan = confirmPlan({
       draft: importId,
       review: review({
+        formatters: englishReviewFormatters,
         table: manyTable,
         itemsOf: itemsOfRow,
         choices: [],
@@ -387,7 +389,7 @@ it.effect(
       }),
       authors: {}
     })
-    expect(A.filter(plan.rows, PlannedRow.guards.ready)).toHaveLength(70)
+    expect(A.filter(plan.rows, PlannedRow.guards.Ready)).toHaveLength(70)
     yield* plans.stage({
       organizationId,
       plan: StagedConfirmPlan.make({

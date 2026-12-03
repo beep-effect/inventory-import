@@ -1,5 +1,4 @@
 {
-  "packages/catalog/web/src/Catalog/CatalogForms.runtime.ts": 1,
   "packages/catalog/web/src/Catalog/LazyScreen.atoms.ts": 1,
   "packages/catalog/web/src/Catalog/LazyScreen.component.tsx": 1,
   "packages/catalog/web/src/Draft/UndoStays.rules.ts": 1,
@@ -9,7 +8,6 @@
   "packages/catalog/web/src/Reading/Reader.browser.ts": 1,
   "packages/catalog/web/src/Reading/Reader.rules.ts": 1,
   "packages/catalog/web/test/Catalog/Drawn.test.ts": 1,
-  "packages/catalog/web/test/Dimensions.form.test.ts": 1,
   "packages/catalog/web/test/Draft/Draft.state.test.ts": 3,
   "packages/catalog/web/test/Draft/DraftRegion.test.ts": 2,
   "packages/catalog/web/test/Draft/DraftShapes.test.ts": 1,
@@ -28,9 +26,6 @@
   "packages/catalog/web/test/Review/ReviewModelFoldChanged.fold.test.ts": 1,
   "packages/catalog/web/test/Review/ReviewModelFoldOnePerson.fold.test.ts": 1,
   "packages/catalog/web/test/Review/ReviewModelFoldTwoPeople.fold.test.ts": 1,
-  "packages/catalog/web/test/Vendors.form.test.ts": 1,
-  "packages/catalog/web/test/reviewHonesty.test.ts": 1,
-  "packages/catalog/web/test/reviewParity.test.ts": 2,
   "packages/catalog/web/test/support/catalog.ts": 5,
   "packages/catalog/web/test/support/files.ts": 1,
   "packages/catalog/web/test/support/reviewModelFold.ts": 2,

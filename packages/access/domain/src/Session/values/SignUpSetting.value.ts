@@ -34,8 +34,8 @@ const SignUpWords = S.Trim.pipe(
 
 const encodeWords = Match.type<SignUpRule.Encoded>().pipe(
   Match.discriminatorsExhaustive("kind")({
-    open: () => Effect.succeed(["open"]),
-    invited: ({ emails }) => Effect.succeed(emails)
+    Open: () => Effect.succeed(["open"]),
+    Invited: ({ emails }) => Effect.succeed(emails)
   })
 )
 
@@ -43,14 +43,15 @@ const SignUpCodec = SignUpWords.pipe(
   S.decodeTo(SignUpRule, {
     decode: SchemaGetter.transform((words): SignUpRule.Encoded =>
       words.length === 1 && words[0] === "open"
-        ? { kind: "open" }
-        : { kind: "invited", emails: words.length === 1 && words[0] === "closed" ? [] : A.dedupe(words) }
+        ? { kind: "Open" }
+        : { kind: "Invited", emails: words.length === 1 && words[0] === "closed" ? [] : A.dedupe(words) }
     ),
     encode: SchemaGetter.transformEffect(encodeWords)
   })
 )
 
 const GeneratedSettingText = S.Union([
+  // literal-case: these are SIGN_UP environment values.
   S.Literals(["open", ""]),
   S.String.check(S.isPattern(/^[a-z]{1,32}@example\.test$/))
 ])

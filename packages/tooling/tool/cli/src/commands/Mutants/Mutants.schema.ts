@@ -35,30 +35,40 @@ export const mutantsFile = "mutants/mutants.json"
  *
  * @category schemas
  */
-export const MutantKind = LiteralKit(["check", "field", "nothing"]).pipe(
+export const MutantKind = LiteralKit(["Check", "Field", "Nothing"]).pipe(
   $I.annoteSchema("MutantKind", { description: "A check removed, a field given a wrong value, or an act made empty" })
 )
 export type MutantKind = typeof MutantKind.Type
 
 /** `MutantKind` as it is written. */
 export declare namespace MutantKind {
-  export type Encoded = "check" | "field" | "nothing"
+  export type Encoded = "Check" | "Field" | "Nothing"
 }
+
+/** What a run prints for a mutant's kind. */
+export const mutantKindWords: (kind: MutantKind) => string = MutantKind.match({
+  Check: () => "check",
+  Field: () => "field",
+  Nothing: () => "nothing"
+})
 
 /**
  * What must go on holding a mutant, as its first run found: a rule the proof gives as violated, or a story.
  *
  * @category schemas
  */
-export const Holder = LiteralKit(["rule", "story"]).pipe(
+export const Holder = LiteralKit(["Rule", "Story"]).pipe(
   $I.annoteSchema("Holder", { description: "A rule violated in the proof, or a story that fails" })
 )
 export type Holder = typeof Holder.Type
 
 /** `Holder` as it is written. */
 export declare namespace Holder {
-  export type Encoded = "rule" | "story"
+  export type Encoded = "Rule" | "Story"
 }
+
+/** What a run prints for what holds a mutant. */
+export const holderWords: (holder: Holder) => string = Holder.match({ Rule: () => "rule", Story: () => "story" })
 
 /**
  * A mutant's key: letters, digits, `-` and `_`, starting with a letter or a digit. Its copy's folder is named after it
@@ -221,6 +231,7 @@ const text = (description: string) =>
  *
  * @category schemas
  */
+// literal-case: vitest's JSON reporter writes these test statuses
 export const TestStatus = LiteralKit(["passed", "failed", "skipped", "pending", "todo", "disabled"]).pipe(
   $I.annoteSchema("TestStatus", { description: "How one test of a vitest run ended" })
 )
@@ -453,16 +464,16 @@ export declare namespace Trial {
     | NoResult.Encoded
 }
 
-const PassThrough = LiteralKit(["neither", "timeout", "notapplied", "error"]).pipe(
+const PassThrough = LiteralKit(["Neither", "TimedOut", "NotApplied", "NoResult"]).pipe(
   $I.annoteSchema("PassThrough", { description: "A trial classification that also serves as its verdict" })
 )
 
 /** The trial cases whose verdict is the same as their classification. */
 export const passThroughTrial = {
-  Neither: () => PassThrough.Enum.neither,
-  TimedOut: () => PassThrough.Enum.timeout,
-  NotApplied: () => PassThrough.Enum.notapplied,
-  NoResult: () => PassThrough.Enum.error
+  Neither: () => PassThrough.Enum.Neither,
+  TimedOut: () => PassThrough.Enum.TimedOut,
+  NotApplied: () => PassThrough.Enum.NotApplied,
+  NoResult: () => PassThrough.Enum.NoResult
 }
 
 /**
@@ -471,15 +482,31 @@ export const passThroughTrial = {
  *
  * @category schemas
  */
-export const Verdict = LiteralKit(["same", "weaker", "improvement", ...PassThrough.literals]).pipe(
+export const Verdict = LiteralKit(["Same", "Weaker", "Improvement", ...PassThrough.literals]).pipe(
   $I.annoteSchema("Verdict", { description: "A mutant's run compared with what its first run found" })
 )
 export type Verdict = typeof Verdict.Type
 
 /** `Verdict` as it is written. */
 export declare namespace Verdict {
-  export type Encoded = "same" | "weaker" | "improvement" | "neither" | "timeout" | "notapplied" | "error"
+  export type Encoded = "Same" | "Weaker" | "Improvement" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
 }
+
+/** The words a run prints for the trial cases whose verdict is their class. */
+const passThroughWords = {
+  Neither: () => "neither",
+  TimedOut: () => "timeout",
+  NotApplied: () => "notapplied",
+  NoResult: () => "error"
+}
+
+/** What a run prints for a verdict. */
+export const verdictWords: (verdict: Verdict) => string = Verdict.match({
+  Same: () => "same",
+  Weaker: () => "weaker",
+  Improvement: () => "improvement",
+  ...passThroughWords
+})
 
 /**
  * The verdicts that fail a run: every one but held as the first run found, or by more. A verdict added to `Verdict`
@@ -487,14 +514,14 @@ export declare namespace Verdict {
  *
  * @category schemas
  */
-export const FailingVerdict = Verdict.omit(["same", "improvement"]).pipe(
+export const FailingVerdict = Verdict.omit(["Same", "Improvement"]).pipe(
   $I.annoteSchema("FailingVerdict", { description: "A mutant's run that fails the whole run" })
 )
 export type FailingVerdict = typeof FailingVerdict.Type
 
 /** `FailingVerdict` as it is written. */
 export declare namespace FailingVerdict {
-  export type Encoded = "weaker" | "neither" | "timeout" | "notapplied" | "error"
+  export type Encoded = "Weaker" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
 }
 
 /**
@@ -502,21 +529,29 @@ export declare namespace FailingVerdict {
  *
  * @category schemas
  */
-export const TrialClass = LiteralKit(["rule", "proof", "story", ...PassThrough.literals]).pipe(
+export const TrialClass = LiteralKit(["Rule", "Proof", "Story", ...PassThrough.literals]).pipe(
   $I.annoteSchema("TrialClass", { description: "What one run of a mutant found, as a run prints it" })
 )
 export type TrialClass = typeof TrialClass.Type
 
 /** `TrialClass` as it is written. */
 export declare namespace TrialClass {
-  export type Encoded = "rule" | "proof" | "story" | "neither" | "timeout" | "notapplied" | "error"
+  export type Encoded = "Rule" | "Proof" | "Story" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
 }
+
+/** What a run prints for a trial's class. */
+export const trialClassWords: (name: TrialClass) => string = TrialClass.match({
+  Rule: () => "rule",
+  Proof: () => "proof",
+  Story: () => "story",
+  ...passThroughWords
+})
 
 /** The class a trial prints as. */
 export const classOf: (trial: Trial) => TrialClass = Trial.match({
-  Rule: () => TrialClass.Enum.rule,
-  Proof: () => TrialClass.Enum.proof,
-  Story: () => TrialClass.Enum.story,
+  Rule: () => TrialClass.Enum.Rule,
+  Proof: () => TrialClass.Enum.Proof,
+  Story: () => TrialClass.Enum.Story,
   ...passThroughTrial
 })
 

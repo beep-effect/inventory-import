@@ -82,13 +82,13 @@ layer(fixture)("D1 upload duration", (it) => {
       const longCell = StagedCell.make({ text: Str.repeat(32_000)("a"), shown: O.none() })
       const longRow = StagedRow.make({ ...row, cells: A.makeBy(Math.ceil(maxChunkChars / 32_000), () => longCell) })
       const refused = yield* store.putChunk(upload.value, editor, 1, [longRow])
-      assertFailure(refused, fileProblem.tooLong({ fileName: head.fileName, part: "cells" }))
+      assertFailure(refused, fileProblem.tooLong({ fileName: head.fileName, part: "Cells" }))
       MutableRef.set(fail, true)
       const failed = yield* store.putChunk(upload.value, editor, 1, [row]).pipe(Effect.exit)
       assertTrue(Exit.isFailure(failed), "the injected driver failure must be refused")
       assertExitFailure(
         failed,
-        Cause.annotate(Cause.fail(StorageUnavailable.make({ during: "write" })), Cause.annotations(failed.cause))
+        Cause.annotate(Cause.fail(StorageUnavailable.make({ during: "Write" })), Cause.annotations(failed.cause))
       )
       const final = yield* Meter.read(uploadPieceDuration, {})
       expect(final).toEqual(elapsed)

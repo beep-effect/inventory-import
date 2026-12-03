@@ -203,9 +203,9 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
     planAt: staged.planAt,
     plan: staged.digest,
     planId: staged.commandId,
-    created: A.countBy(items, PlannedRow.guards.ready),
-    updated: A.countBy(items, PlannedRow.guards.update),
-    already: A.countBy(staged.plan.rows, PlannedRow.guards.already),
-    notImported: A.countBy(staged.plan.rows, PlannedRow.guards.notImported)
+    created: A.countBy(items, PlannedRow.guards.Ready),
+    updated: A.countBy(items, PlannedRow.guards.Update),
+    already: A.countBy(staged.plan.rows, PlannedRow.guards.Already),
+    notImported: A.countBy(staged.plan.rows, PlannedRow.guards.NotImported)
   })
 })

@@ -89,6 +89,7 @@ const isLeftBehind = S.is(LeftBehind)
  * the reader failing, the person leaving its organization, or a request failing (a typed refusal, the network, an
  * answer that did not decode).
  */
+// literal-case: catalog HTTP API endpoint names
 type Refused<K extends "beginUpload" | "putChunk" | "finishUpload"> = Effect.Error<ReturnType<Client["imports"][K]>>
 type UploadError =
   | FileProblem
@@ -157,7 +158,7 @@ const set: {
     )
   }
   // While the rows are saving, fetch the review's code, so it is ready when the import is.
-  if (UploadState.guards.Saving(next)) prefetchChunk(() => import("../ReviewStep.screen.tsx"))
+  if (UploadState.guards.Saving(next)) prefetchChunk(() => import("../Review/ReviewStep.screen.tsx"))
 })
 
 /** How an upload ended, for a caller that keeps something until it does (the chosen file, for Continue). */
@@ -462,7 +463,7 @@ const start = (input: {
       stop()
       set(registry, UploadState.cases.Idle.make({}))
       // As a save that failed: the chosen file stays kept for the organization it was chosen in, for Continue there.
-      onEnd(UploadEnd.cases.Failed.make({ step: UploadFailureStep.Enum.save }))
+      onEnd(UploadEnd.cases.Failed.make({ step: UploadFailureStep.Enum.Save }))
       void toast.error(`${file.name} was not uploaded`, {
         description:
           "You changed organization while it was on its way. It is kept for the one you chose it in: switch back there and continue it."
@@ -603,12 +604,12 @@ const start = (input: {
     }
     // The file changed on disk: it is read from the disk again only when chosen again, so it is not kept to continue.
     const read = S.is(ReadFailed)(error) || S.is(FileMoved)(error)
-    onEnd(UploadEnd.cases.Failed.make({ step: read ? UploadFailureStep.Enum.read : UploadFailureStep.Enum.save }))
+    onEnd(UploadEnd.cases.Failed.make({ step: read ? UploadFailureStep.Enum.Read : UploadFailureStep.Enum.Save }))
     set(
       registry,
       UploadState.cases.Failed.make({
         fileName: file.name,
-        step: read ? UploadFailureStep.Enum.read : UploadFailureStep.Enum.save,
+        step: read ? UploadFailureStep.Enum.Read : UploadFailureStep.Enum.Save,
         message: S.is(ReadFailed)(error) ? error.message : sayError(error, { fields: {} }).sentence
       })
     )

@@ -3,7 +3,8 @@ type: Goal
 title: "ci-cache"
 description: Turbo's results shared between runs and the workstation on beep-effect's cache Worker, as ci-speed's step 9 built them, seen working once Benjamin's tokens exist and the GitHub stack is deployed.
 status: done
-from: goals/ci-speed
+from: explorations/ideal-architecture
+carriedFrom: goals/ci-speed
 ---
 
 # `ci-cache`

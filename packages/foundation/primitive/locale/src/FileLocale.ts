@@ -19,14 +19,14 @@ const $I = $LocaleId.create("FileLocale")
  *
  * @category models
  */
-export const FileReading = LiteralKit(["as-today"]).pipe(
+export const FileReading = LiteralKit(["AsToday"]).pipe(
   $I.annoteSchema("FileReading", {
     description: "How a file's cells are read: as today, whatever language its reader speaks"
   })
 )
 export type FileReading = typeof FileReading.Type
 export declare namespace FileReading {
-  export type Encoded = "as-today"
+  export type Encoded = "AsToday"
 }
 
 /**
@@ -47,7 +47,7 @@ export interface FileLocaleShape {
 export class FileLocale extends Context.Service<FileLocale, FileLocaleShape>()($I`FileLocale`) {
   /** The file's locale that reads cells as the import reads them today. */
   static readonly asToday: Layer.Layer<FileLocale> = Layer.sync(FileLocale, () => {
-    const reading: FileLocaleShape["reading"] = "as-today"
+    const reading: FileLocaleShape["reading"] = "AsToday"
     return FileLocale.of({ reading })
   })
 }

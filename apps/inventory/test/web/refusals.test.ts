@@ -11,7 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 
 import { sayError } from "@inventory/client/SayError.rules"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
@@ -29,7 +29,7 @@ describe("the usage model's member Api, as the page meets it", () => {
   })
 
   it("says the records not reached in words: nothing could be loaded", () => {
-    const said = sayError(StorageUnavailable.make({ during: "read" }), { fields: {} })
+    const said = sayError(StorageUnavailable.make({ during: "Read" }), { fields: {} })
     expect([said.title, said.sentence]).toEqual([
       "The records could not be reached",
       "Nothing could be loaded just now. Try again in a moment."
@@ -37,7 +37,7 @@ describe("the usage model's member Api, as the page meets it", () => {
   })
 
   it("says its session's refusal in words", () => {
-    const said = sayError(NotSignedIn.make({ reason: "Sign in." }), { fields: {} })
+    const said = sayError(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }), { fields: {} })
     expect(said).not.toEqual(fallback)
     expect(`${said.title} ${said.sentence}`).not.toMatch(/NotSignedIn|Internal server error|\b[45]\d\d\b/)
   })

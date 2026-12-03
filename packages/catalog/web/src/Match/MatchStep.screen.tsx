@@ -80,7 +80,7 @@ export function MatchStep(props: MatchStepProps) {
       cell: ({ match: entry }) => (
         <span className="inline-flex items-center gap-2">
           {fieldLabels[entry.field]}
-          {A.contains(requiredFields, entry.field) ? <StatusPill tone="outline">Required</StatusPill> : null}
+          {A.contains(requiredFields, entry.field) ? <StatusPill tone="Outline">Required</StatusPill> : null}
         </span>
       )
     },
@@ -116,9 +116,9 @@ export function MatchStep(props: MatchStepProps) {
       width: 190,
       cell: ({ match: entry }) =>
         ColumnMatch.match(entry, {
-          heading: () => howWords.heading,
-          person: () => howWords.person,
-          none: () => howWords.none
+          Heading: () => howWords.Heading,
+          Person: () => howWords.Person,
+          None: () => howWords.None
         })
     },
     {

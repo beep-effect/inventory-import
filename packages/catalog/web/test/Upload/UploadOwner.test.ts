@@ -123,7 +123,8 @@ vi.mock("sonner", () => ({
     dismiss: () => undefined
   })
 }))
-vi.mock("../../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => null }))
+const loadedReview = vi.hoisted(() => vi.fn(() => ({ ReviewStep: () => null })))
+vi.mock("../../src/Review/ReviewStep.screen.tsx", loadedReview)
 // What is asked of the server as the page goes, at the app's own edge to the browser's fetch: each method, answered.
 vi.mock("@inventory/client/Http.browser", () => ({
   request: (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -136,7 +137,7 @@ vi.mock("@inventory/client/Http.browser", () => ({
 const uploadId = importId
 const head = {
   fileName: "items.csv",
-  kind: "csv",
+  kind: "Csv",
   headerRowNumber: 1,
   sheet: null,
   columns: [{ index: 0, letter: "A", label: "SKU" }],
@@ -274,6 +275,8 @@ describe("an upload", () => {
     "sends each request with the page's registry, so the API's client names the member its page is for",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
+      yield* Effect.promise(() => vi.dynamicImportSettled())
+      expect(loadedReview).not.toHaveBeenCalled()
       t.begin()
       yield* settle
       t.chunk(0)
@@ -281,6 +284,8 @@ describe("an upload", () => {
       yield* settle
       expect(t.sent).toEqual(["begin", "chunk", "chunk"])
       expect(t.named).toEqual([true, true, true])
+      yield* Effect.promise(() => vi.dynamicImportSettled())
+      expect(loadedReview).toHaveBeenCalledOnce()
       t.says(ReadMessage.Crashed({ message: "Enough.", cause: [] }))
       yield* settle
     })
@@ -465,7 +470,7 @@ describe("an upload, when the person presses another organization", () => {
       yield* settle
       expect(ended(switching)).toBe(false)
       const refused = FileProblem.make({
-        kind: "tooLarge",
+        kind: "TooLarge",
         fileName: "items.csv",
         problem: "items.csv has more rows than one import takes.",
         todo: "Split it into files of 5,000 rows or fewer."
@@ -534,7 +539,7 @@ describe("an upload whose reader failed", () => {
       expect(t.state()).toEqual(
         UploadState.cases.Failed.make({
           fileName: "items.csv",
-          step: "read",
+          step: "Read",
           message: '"items.csv" could not be read.'
         })
       )
@@ -559,7 +564,7 @@ describe("an upload whose reader failed", () => {
       expect(t.state()).toEqual(
         UploadState.cases.Failed.make({
           fileName: "items.csv",
-          step: "read",
+          step: "Read",
           message: '"items.csv" could not be read. Reload the page and choose it again.'
         })
       )
@@ -606,11 +611,11 @@ describe("an upload whose reader failed", () => {
       expect(t.state()).toEqual(
         UploadState.cases.Failed.make({
           fileName: "items.csv",
-          step: "read",
+          step: "Read",
           message: "The file was moved or changed, choose it again."
         })
       )
-      expect(t.ended).toEqual([UploadEnd.cases.Failed.make({ step: "read" })])
+      expect(t.ended).toEqual([UploadEnd.cases.Failed.make({ step: "Read" })])
     })
   )
 })
@@ -653,7 +658,7 @@ describe("Cancel upload", () => {
       yield* Deferred.fail(
         t.deleted,
         FileProblem.make({
-          kind: "unreadable",
+          kind: "Unreadable",
           fileName: "items.csv",
           problem: "The upload is unavailable.",
           todo: "Try again."
@@ -736,12 +741,12 @@ it.effect(
         name: "Items",
         position: 1,
         sheetCount: 1,
-        reason: "chosenByPerson",
+        reason: "ChosenByPerson",
         explanation: "Chosen sheet"
       })
     })
     const wire = yield* S.encodeEffect(WorkbookDetails)(workbook)
-    t.says(ReadMessage.Head({ head: { ...head, kind: "xlsx", sheet: "Items" }, chunkSizes: [1], workbook: wire }))
+    t.says(ReadMessage.Head({ head: { ...head, kind: "Xlsx", sheet: "Items" }, chunkSizes: [1], workbook: wire }))
     t.chunk(0)
     t.says(ReadMessage.Done())
     yield* settle

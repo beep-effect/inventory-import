@@ -102,7 +102,7 @@ const launchRefused = { code: "ENOTDIR", syscall: "spawn", path: "/usr/lib/jvm/f
 const brokenStream = Invariant.make({ message: "the output stream broke" })
 const request = RobotRequest.make({ java: "/fake/java", command: "reason", document: "<s> <p> <o> ." })
 
-const ProcessMode = LiteralKit(["hang", "succeed", "fail", "missing", "unlaunchable", "broken"]).pipe(
+const ProcessMode = LiteralKit(["Hang", "Succeed", "Fail", "Missing", "Unlaunchable", "Broken"]).pipe(
   $I.annoteSchema("ProcessMode", { description: "How the fake subprocess responds to a spawn" })
 )
 type ProcessMode = typeof ProcessMode.Type
@@ -159,7 +159,7 @@ const fixture = Effect.gen(function* () {
   const allowSpawn = yield* Deferred.make<void>()
   const started: FixtureShape["started"] = yield* Deferred.make<void>()
   const released: FixtureShape["released"] = yield* Ref.make(0)
-  const process: FixtureShape["process"] = yield* Ref.make<ProcessMode>("hang")
+  const process: FixtureShape["process"] = yield* Ref.make<ProcessMode>("Hang")
   const unreadable: FixtureShape["unreadable"] = yield* Ref.make<ReadonlyArray<string>>([])
   const vendorThere: FixtureShape["vendorThere"] = yield* Ref.make(true)
   const reportThere: FixtureShape["reportThere"] = yield* Ref.make(true)
@@ -312,15 +312,15 @@ const fakeSpawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner)(
             isRunning: Effect.succeed(false)
           })
         const outcome = yield* ProcessMode.match(mode, {
-          hang: () =>
+          Hang: () =>
             Deferred.await(state.allowSpawn).pipe(
               Effect.as({ exitCode: Effect.never, exitStatus: Effect.never, isRunning: Effect.succeed(true) })
             ),
-          succeed: () => exited(0),
-          fail: () => exited(7),
-          missing: () => Effect.fail(badSpawn),
-          unlaunchable: () => Effect.die(launchRefused),
-          broken: () => exited(0)
+          Succeed: () => exited(0),
+          Fail: () => exited(7),
+          Missing: () => Effect.fail(badSpawn),
+          Unlaunchable: () => Effect.die(launchRefused),
+          Broken: () => exited(0)
         })
         const version = ChildProcess.isStandardCommand(command) ? probeVersion(command.command) : "17.0.2"
         const handle = ChildProcessSpawner.makeHandle({
@@ -328,7 +328,7 @@ const fakeSpawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner)(
           ...outcome,
           kill: () => Effect.void,
           stdin: Sink.drain,
-          stdout: ProcessMode.is.broken(mode) ? Stream.die(brokenStream) : output("stdout"),
+          stdout: ProcessMode.is.Broken(mode) ? Stream.die(brokenStream) : output("stdout"),
           stderr: output(`version "${version}"`),
           all: Stream.empty,
           getInputFd: () => Sink.drain,
@@ -360,7 +360,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
     > {
       const machine = yield* Machine
       const state = yield* Fixture
-      yield* Ref.set(state.process, "hang")
+      yield* Ref.set(state.process, "Hang")
       yield* Ref.set(state.released, 0)
       yield* Ref.set(state.operations, [])
       if (spawn === "immediate") {
@@ -391,7 +391,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkFileNotWritten | MachineNotRead, Machine | Fixture> {
       const machine = yield* Machine
       const state = yield* Fixture
-      yield* Ref.set(state.process, "succeed")
+      yield* Ref.set(state.process, "Succeed")
       yield* Ref.set(state.operations, [])
       yield* Ref.set(state.released, 0)
       const profile = yield* machine.robot(RobotRequest.make({ ...request, command: "validate-profile" }))
@@ -435,7 +435,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       const machine = yield* Machine
       const state = yield* Fixture
       const path = yield* Path.Path
-      yield* Ref.set(state.process, "succeed")
+      yield* Ref.set(state.process, "Succeed")
       yield* Ref.set(state.operations, [])
       const found = yield* machine.javas
       const operations = yield* Ref.get(state.operations)
@@ -470,10 +470,10 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkFileNotWritten | MachineNotRead, Machine | Fixture> {
       const machine = yield* Machine
       const state = yield* Fixture
-      yield* Ref.set(state.process, "fail")
+      yield* Ref.set(state.process, "Fail")
       const nonzero = yield* machine.robot(request)
       const failed = yield* machine.javas
-      yield* Ref.set(state.process, "missing")
+      yield* Ref.set(state.process, "Missing")
       const missing = yield* machine.robot(request)
       expect(nonzero).toStrictEqual(RobotResult.cases.Exited.make({ code: 7, output: 'stdout\nversion "17.0.2"' }))
       expect(missing).toStrictEqual(RobotResult.cases.Stopped.make({ output: String(badSpawn) }))
@@ -512,7 +512,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       yield* Ref.set(state.unreadable, [cacheJar])
       const refused = yield* Effect.flip(machine.jar)
       expect(missing).toStrictEqual(O.none())
-      expect(refused).toStrictEqual(MachineNotRead.make({ step: "read the jar", cause: unreadableFile }))
+      expect(refused).toStrictEqual(MachineNotRead.make({ step: "ReadJar", cause: unreadableFile }))
       expect(refusalSentence(refused)).toBe(
         `The reasoner did not start: the machine could not read the jar: ${Formatter.format(unreadableFile)}. Check that it may be read, then run again.`
       )
@@ -528,16 +528,14 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
     > {
       const machine = yield* Machine
       const state = yield* Fixture
-      yield* Ref.set(state.process, "succeed")
+      yield* Ref.set(state.process, "Succeed")
       yield* Ref.set(state.vendorThere, false)
       const without = yield* machine.javas
       yield* Ref.set(state.vendorThere, true)
       yield* Ref.set(state.unreadable, ["/usr/lib/jvm"])
       const refused = yield* Effect.flip(machine.javas)
       expect(A.map(without, (java) => java.where)).toStrictEqual(["/fake/java-home/bin/java", "java"])
-      expect(refused).toStrictEqual(
-        MachineNotRead.make({ step: "list the Java installations", cause: unreadableFolder })
-      )
+      expect(refused).toStrictEqual(MachineNotRead.make({ step: "ListJavaInstallations", cause: unreadableFolder }))
     })
   )
 
@@ -551,14 +549,14 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       const machine = yield* Machine
       const state = yield* Fixture
       const profile = RobotRequest.make({ ...request, command: "validate-profile" })
-      yield* Ref.set(state.process, "fail")
+      yield* Ref.set(state.process, "Fail")
       yield* Ref.set(state.reportThere, false)
       const unwritten = yield* machine.robot(profile)
       yield* Ref.set(state.reportThere, true)
       yield* Ref.set(state.unreadable, [reportPath])
       const refused = yield* Effect.flip(machine.robot(profile))
       expect(unwritten).toStrictEqual(RobotResult.cases.Exited.make({ code: 7, output: 'stdout\nversion "17.0.2"' }))
-      expect(refused).toStrictEqual(MachineNotRead.make({ step: "read the profile report", cause: unreadableFile }))
+      expect(refused).toStrictEqual(MachineNotRead.make({ step: "ReadProfileReport", cause: unreadableFile }))
     })
   )
 
@@ -567,9 +565,9 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkFileNotWritten | MachineNotRead, Machine | Fixture> {
       const machine = yield* Machine
       const state = yield* Fixture
-      yield* Ref.set(state.process, "unlaunchable")
+      yield* Ref.set(state.process, "Unlaunchable")
       const unlaunched = yield* machine.robot(request)
-      yield* Ref.set(state.process, "broken")
+      yield* Ref.set(state.process, "Broken")
       const run = yield* machine.robot(request).pipe(Effect.catchDefect(Effect.succeed))
       const probe = yield* machine.javas.pipe(Effect.catchDefect(Effect.succeed))
       expect(unlaunched).toStrictEqual(RobotResult.cases.Stopped.make({ output: String(launchRefused) }))
@@ -816,7 +814,7 @@ layer(unwritableMachine)("the reasoner machine on a temporary folder it cannot w
       yield* Ref.set(state.operations, [])
       const refused = yield* Effect.flip(machine.robot(request))
       expect(refused).toBeInstanceOf(WorkFileNotWritten)
-      expect([refused.step, refused.cause]).toStrictEqual(["write the document", badWrite])
+      expect([refused.step, refused.cause]).toStrictEqual(["WriteDocument", badWrite])
       const operations = yield* Ref.get(state.operations)
       expect(A.filter(operations, Operation.guards.Spawn)).toStrictEqual([])
       expect(refusalSentence(refused)).toBe(
@@ -882,7 +880,7 @@ layer(relativeSettings)("the reasoner machine with relative JAVA_HOME and XDG_CA
       const state = yield* Fixture
       const path = yield* Path.Path
       const cwd = path.resolve(".")
-      yield* Ref.set(state.process, "succeed")
+      yield* Ref.set(state.process, "Succeed")
       yield* Ref.set(state.operations, [])
       const javas = yield* machine.javas
       yield* machine.jar

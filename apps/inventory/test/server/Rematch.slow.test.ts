@@ -37,6 +37,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -48,6 +49,7 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -56,6 +58,7 @@ import { TypedApp, as } from "./support/app.ts"
 import { pressed } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
+// literal-case: the CSV test file headers.
 const headings = [
   "sku",
   "name",
@@ -85,7 +88,7 @@ const tableOf: {
 } = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable =>
   StagedTable.make({
     fileName,
-    kind: "csv",
+    kind: "Csv",
     sheet: O.none(),
     headerRowNumber: 1,
     columns: A.map(A.zip(headings, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
@@ -199,11 +202,13 @@ const scenario = Effect.fn("scenario")(function* (input: {
 }): Effect.fn.Return<
   RematchOutcome,
   | Effect.Error<ReturnType<typeof upload>>
+  // literal-case: HttpApi endpoint names.
   | Effect.Error<ReturnType<TestClient["imports"]["match" | "get" | "decide"]>>
   | Effect.Error<ReturnType<TestClient["items"]["list"]>>
   | AcceptsTakenBack
   | DraftMoved
   | ImportView,
+  // literal-case: HttpApi group names.
   TestApiNeeds<"imports" | "items" | "activity"> | SqlClient.SqlClient
 > {
   const { client, saving, matching } = yield* seeded
@@ -226,7 +231,7 @@ const scenario = Effect.fn("scenario")(function* (input: {
       payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] })
     })
     .pipe(marcus)
-  const afterSave = yield* client.imports.get({ params: { id: saving.id } }).pipe(marcus)
+  const afterSave = yield* client.imports.get({ query: { row: [] }, params: { id: saving.id } }).pipe(marcus)
   const refused = yield* Effect.flip(
     client.imports
       .commit({
@@ -235,7 +240,7 @@ const scenario = Effect.fn("scenario")(function* (input: {
       })
       .pipe(marcus)
   )
-  const stillOpen = yield* client.imports.get({ params: { id: saving.id } }).pipe(marcus)
+  const stillOpen = yield* client.imports.get({ query: { row: [] }, params: { id: saving.id } }).pipe(marcus)
   const items = yield* client.items.list().pipe(marcus)
 
   yield* client.imports
@@ -245,7 +250,7 @@ const scenario = Effect.fn("scenario")(function* (input: {
     })
     .pipe(marcus)
   yield* rematch(matching.id)
-  const afterMatch = yield* client.imports.get({ params: { id: matching.id } }).pipe(marcus)
+  const afterMatch = yield* client.imports.get({ query: { row: [] }, params: { id: matching.id } }).pipe(marcus)
   return {
     notApplied: saved.notApplied,
     saved: afterSave.decisions,
@@ -266,6 +271,7 @@ const decided: {
 /** What row 6's unit reads, and the fix it is offered, as the screen draws the import's review from this view. */
 const unitOfRow6 = (view: ImportView) => {
   const drawn = review({
+    formatters: englishReviewFormatters,
     table: reviewed,
     choices: view.choices,
     decisions: view.decisions,
@@ -286,7 +292,7 @@ const unitOfRow6 = (view: ImportView) => {
   )
 }
 /** The confirm wrote nothing: the import is open at the same revision, and only the two stocked items exist. */
-const nothingWritten = ["open", true, 2]
+const nothingWritten = ["Open", true, 2]
 
 layer(TypedApp)("a Replace or Keep-stored across a re-match of the SKU column", (it) => {
   it.effect(
@@ -308,19 +314,21 @@ layer(TypedApp)("a Replace or Keep-stored across a re-match of the SKU column", 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       SqlClient.SqlClient | TestApiNeeds<"items" | "imports" | "activity">
     > {
       const done = yield* scenario({
         before: O.none(),
         rematch: [{ field: "sku", column: column("Alt code") }],
-        set: { "row-2": { stored: "replace" }, "row-3": { stored: "keep" } }
+        set: { "row-2": { stored: "Replace" }, "row-3": { stored: "Keep" } }
       })
       const named = [
-        { rowId: "row-2", field: "sku", kind: "stored" },
-        { rowId: "row-3", field: "sku", kind: "stored" }
+        { rowId: "row-2", field: "sku", kind: "Stored" },
+        { rowId: "row-3", field: "sku", kind: "Stored" }
       ]
       expect([done.notApplied, done.refused, done.confirm]).toEqual([named, named, nothingWritten])
       const undecided = [O.some(decisionFromFlags({})), O.some(decisionFromFlags({}))]
@@ -337,8 +345,8 @@ const brokenSuggestion = Effect.fn("brokenSuggestion")(function* (
   const sql = yield* SqlClient.SqlClient
   yield* sql`INSERT INTO importSuggestion (id, organizationId, importId, kind, rowId, rowNumber, field,
               fromValue, toValue, columnIndex, madeBy, model, confidence, basis, askedById, createdAt)
-              VALUES ('00000000-0000-4000-8000-0000000000b1', 'org_prairie', ${id}, 'name', '', NULL, 'name', '', 'Crate', NULL, 'rule', NULL,
-                'low', 'A row that was never whole.', 'mem_marcus', '2026-11-20T00:00:00.000Z')`
+              VALUES ('00000000-0000-4000-8000-0000000000b1', 'org_prairie', ${id}, 'Name', '', NULL, 'name', '', 'Crate', NULL, 'Rule', NULL,
+                'Low', 'A row that was never whole.', 'mem_marcus', '2026-11-20T00:00:00.000Z')`
 }, Effect.orDie)
 
 layer(TypedApp)("a stored suggestion that never reads as one", (it) => {
@@ -361,19 +369,21 @@ layer(TypedApp)("a stored suggestion that never reads as one", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       SqlClient.SqlClient | TestApiNeeds<"items" | "imports" | "activity">
     > {
       // A name suggestion with no row: the reader never shows such a row, so the judgement never reads it, and the
       // guard on what the judgement read must not count it either.
       const done = yield* scenario({
         rematch: [{ field: "unitCost", column: column("List cost") }],
-        set: { "row-2": { stored: "replace" }, "row-3": { stored: "replace" } },
+        set: { "row-2": { stored: "Replace" }, "row-3": { stored: "Replace" } },
         before: O.some(brokenSuggestion)
       })
-      const named = [{ rowId: "row-3", field: "unitCost", kind: "stored" }]
+      const named = [{ rowId: "row-3", field: "unitCost", kind: "Stored" }]
       expect([done.notApplied, done.refused, done.confirm]).toEqual([named, named, nothingWritten])
     })
   )
@@ -399,9 +409,11 @@ layer(TypedApp)("a keep-one-of-two across a re-match of the SKU column", (it) =>
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       SqlClient.SqlClient | TestApiNeeds<"items" | "imports" | "activity">
     > {
       const done = yield* scenario({
@@ -410,8 +422,8 @@ layer(TypedApp)("a keep-one-of-two across a re-match of the SKU column", (it) =>
         set: { "row-4": { kept: true }, "row-5": { out: true, kept: true } }
       })
       const named = [
-        { rowId: "row-4", field: "sku", kind: "twin" },
-        { rowId: "row-5", field: "sku", kind: "twin" }
+        { rowId: "row-4", field: "sku", kind: "Twin" },
+        { rowId: "row-5", field: "sku", kind: "Twin" }
       ]
       expect([done.notApplied, done.refused, done.confirm]).toEqual([named, named, nothingWritten])
       const after = [O.some(decisionFromFlags({})), O.some(decisionFromFlags({ out: true }))]
@@ -441,19 +453,21 @@ layer(TypedApp)("a Replace or Keep-stored across a re-match of another column", 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       SqlClient.SqlClient | TestApiNeeds<"items" | "imports" | "activity">
     > {
       const done = yield* scenario({
         before: O.none(),
         rematch: [{ field: "unitCost", column: column("List cost") }],
-        set: { "row-2": { stored: "replace" }, "row-3": { stored: "replace" } }
+        set: { "row-2": { stored: "Replace" }, "row-3": { stored: "Replace" } }
       })
-      const named = [{ rowId: "row-3", field: "unitCost", kind: "stored" }]
+      const named = [{ rowId: "row-3", field: "unitCost", kind: "Stored" }]
       expect([done.notApplied, done.refused, done.confirm]).toEqual([named, named, nothingWritten])
-      const after = [O.some(decisionFromFlags({ stored: "replace" })), O.some(decisionFromFlags({}))]
+      const after = [O.some(decisionFromFlags({ stored: "Replace" })), O.some(decisionFromFlags({}))]
       expect(decided(["row-2", "row-3"], done.saved)).toEqual(after)
       expect(decided(["row-2", "row-3"], done.matched)).toEqual(after)
     })
@@ -479,9 +493,11 @@ layer(TypedApp)("a Replace judged after several re-matches of its column", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items">
     > {
       const { client, saving } = yield* seeded
@@ -490,7 +506,7 @@ layer(TypedApp)("a Replace judged after several re-matches of its column", (it) 
         client.imports.match({ params, payload: { field: "unitCost", column: O.some(column(heading)) } }).pipe(dana)
       const once = yield* match("List cost")
       yield* match("Net cost")
-      const replace = flags({ "row-3": { stored: "replace" } })
+      const replace = flags({ "row-3": { stored: "Replace" } })
       // Made while the cost read "unit_cost" (9.00, as "Net cost" reads): the comparison is the same, it stands.
       const before = yield* client.imports
         .decide({
@@ -507,7 +523,7 @@ layer(TypedApp)("a Replace judged after several re-matches of its column", (it) 
         .pipe(marcus)
       expect([before.notApplied, between.notApplied]).toEqual([
         [],
-        [{ rowId: "row-3", field: "unitCost", kind: "stored" }]
+        [{ rowId: "row-3", field: "unitCost", kind: "Stored" }]
       ])
     })
   )
@@ -533,9 +549,11 @@ layer(TypedApp)("an undone fix across a re-match of its field's column", (it) =>
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       SqlClient.SqlClient | TestApiNeeds<"items" | "imports" | "activity">
     > {
       // The unit is matched to "Pack unit", where row 6 says "kg": a new value, with its own fix (KG).
@@ -544,7 +562,7 @@ layer(TypedApp)("an undone fix across a re-match of its field's column", (it) =>
         rematch: [{ field: "uom", column: column("Pack unit") }],
         set: { "row-6": { reverted: ["uom"], edits: { name: "Hemp Rope 10m" } } }
       })
-      const named = [{ rowId: "row-6", field: "uom", kind: "undo" }]
+      const named = [{ rowId: "row-6", field: "uom", kind: "Undo" }]
       expect([done.notApplied, done.refused, done.confirm]).toEqual([named, named, nothingWritten])
       const after = [O.some(decisionFromFlags({ edits: { name: "Hemp Rope 10m" } }))]
       expect(decided(["row-6"], done.saved)).toEqual(after)
@@ -552,7 +570,7 @@ layer(TypedApp)("an undone fix across a re-match of its field's column", (it) =>
       // The fix the person undid was for "each"; the row now reads "kg", and its own fix is in force.
       expect(unitOfRow6(done.matchedView)).toEqual(O.some({ reads: "KG", fix: O.some("KG") }))
       expect(A.map(done.matchedView.takenBack, (entry) => [entry.field, entry.kind, entry.count, entry.rows])).toEqual([
-        ["uom", "undo", 1, ["row-6"]]
+        ["uom", "Undo", 1, ["row-6"]]
       ])
     })
   )
@@ -578,9 +596,11 @@ layer(TypedApp)("a field moved off its column when a person gives that column to
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       SqlClient.SqlClient | TestApiNeeds<"items" | "imports" | "activity">
     > {
       // Name takes the column headed "uom": the unit moves to its next heading match, none here.
@@ -590,8 +610,8 @@ layer(TypedApp)("a field moved off its column when a person gives that column to
         set: { "row-6": { reverted: ["uom"] }, "row-2": { accepted: ["uom"] } }
       })
       const named = [
-        { rowId: "row-6", field: "uom", kind: "undo" },
-        { rowId: "row-2", field: "uom", kind: "accept" }
+        { rowId: "row-6", field: "uom", kind: "Undo" },
+        { rowId: "row-2", field: "uom", kind: "Accept" }
       ]
       expect([done.notApplied, done.refused, done.confirm]).toEqual([named, named, nothingWritten])
       const after = [O.some(decisionFromFlags({})), O.some(decisionFromFlags({}))]
@@ -620,16 +640,18 @@ layer(TypedApp)("what a match took back from the stored decisions", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items">
     > {
       const { client, matching } = yield* seeded
       const params = { id: matching.id }
       const set = flags({
-        "row-3": { stored: "replace" },
-        "row-2": { stored: "keep" },
+        "row-3": { stored: "Replace" },
+        "row-2": { stored: "Keep" },
         "row-4": { kept: true },
         "row-5": { out: true, kept: true },
         "row-6": { edits: { name: "Hemp Rope 10m" } }
@@ -653,14 +675,14 @@ layer(TypedApp)("what a match took back from the stored decisions", (it) => {
         reads: O.some(true)
       }
       const named = [
-        { ...by, kind: "stored", count: 2, rows: ["row-2", "row-3"], saved: O.some({ "row-2": at, "row-3": at }) },
-        { ...by, kind: "twin", count: 2, rows: ["row-4", "row-5"], saved: O.some({ "row-4": at, "row-5": at }) }
+        { ...by, kind: "Stored", count: 2, rows: ["row-2", "row-3"], saved: O.some({ "row-2": at, "row-3": at }) },
+        { ...by, kind: "Twin", count: 2, rows: ["row-4", "row-5"], saved: O.some({ "row-4": at, "row-5": at }) }
       ]
       expect(matched.takenBack).toEqual(named)
-      const read = yield* client.imports.get({ params }).pipe(marcus)
+      const read = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect(read.takenBack).toEqual(named)
       const trail = yield* client.activity.recent().pipe(marcus)
-      const lineOption = A.findFirst(trail, (entry) => entry.action === "Matched a column")
+      const lineOption = A.findFirst(trail, (entry) => entry.action === "MatchedAColumn")
       assertTrue(O.isSome(lineOption), "expected line to be present")
       const line = lineOption.value
       expect(line.detail).toBe(
@@ -680,7 +702,7 @@ layer(TypedApp)("what a match took back from the stored decisions", (it) => {
         .pipe(marcus)
       expect(confirmed.takenBack).toEqual([])
       const reopened = yield* client.imports.reopen({ params }).pipe(marcus)
-      expect([reopened.status, reopened.takenBack]).toEqual(["open", []])
+      expect([reopened.status, reopened.takenBack]).toEqual(["Open", []])
     })
   )
 })
@@ -704,9 +726,11 @@ layer(TypedApp)("a Replace whose row stops reading under the column its field is
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items">
     > {
       const { client } = yield* seeded
@@ -723,7 +747,7 @@ layer(TypedApp)("a Replace whose row stops reading under the column its field is
           payload: SaveRequest.make({
             over: {},
             madeOn: { "row-2": view.revision },
-            set: flags({ "row-2": { stored: "replace" } }),
+            set: flags({ "row-2": { stored: "Replace" } }),
             clear: []
           })
         })
@@ -733,7 +757,7 @@ layer(TypedApp)("a Replace whose row stops reading under the column its field is
         .pipe(dana)
       expect(R.get(matched.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
       expect(A.map(matched.takenBack, (entry) => [entry.field, entry.kind, entry.rows])).toEqual([
-        ["unitCost", "stored", ["row-2"]]
+        ["unitCost", "Stored", ["row-2"]]
       ])
     })
   )
@@ -758,9 +782,11 @@ layer(TypedApp)("a Replace whose row one match stops reading under two fields at
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items">
     > {
       const { client } = yield* seeded
@@ -770,7 +796,7 @@ layer(TypedApp)("a Replace whose row one match stops reading under two fields at
       )
       const view = yield* upload({ client, table: displaced }).pipe(marcus)
       const params = { id: view.id }
-      const replace = flags({ "row-2": { stored: "replace" } })
+      const replace = flags({ "row-2": { stored: "Replace" } })
       const save = client.imports
         .decide({
           params,
@@ -785,9 +811,9 @@ layer(TypedApp)("a Replace whose row one match stops reading under two fields at
       expect(R.get(matched.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
       expect(
         A.map(matched.takenBack, (entry) => [entry.field, entry.matched, entry.reads, entry.kind, entry.rows])
-      ).toEqual([["unitCost", O.some("quantityOnHand"), O.some(false), "stored", ["row-2"]]])
+      ).toEqual([["unitCost", O.some("quantityOnHand"), O.some(false), "Stored", ["row-2"]]])
       const again = yield* save
-      expect(again.notApplied).toEqual([{ rowId: "row-2", field: "unitCost", kind: "stored" }])
+      expect(again.notApplied).toEqual([{ rowId: "row-2", field: "unitCost", kind: "Stored" }])
     })
   )
 })
@@ -811,17 +837,19 @@ layer(TypedApp)("a take-back stored before what was matched and whether it reads
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
       | SqlError.SqlError,
+      // literal-case: HttpApi group names.
       SqlClient.SqlClient | TestApiNeeds<"activity" | "imports" | "items">
     > {
       const { client, matching } = yield* seeded
       const sql = yield* SqlClient.SqlClient
       const params = { id: matching.id }
       yield* sql`UPDATE importDraft SET takenBackJson = json_array(json_object('revision', 1, 'by', 'Dana Whitfield',
-        'field', 'uom', 'kind', 'accept', 'count', 1, 'rows', json_array('row-4'))) WHERE id = ${matching.id}`
+        'field', 'uom', 'kind', 'Accept', 'count', 1, 'rows', json_array('row-4'))) WHERE id = ${matching.id}`
       yield* client.imports
         .decide({
           params,
@@ -861,15 +889,17 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items">
     > {
       const { client, saving, matching } = yield* seeded
       const set = flags({
-        "row-2": { stored: "replace", accepted: ["unitCost"] },
-        "row-3": { stored: "keep" },
+        "row-2": { stored: "Replace", accepted: ["unitCost"] },
+        "row-3": { stored: "Keep" },
         "row-4": { kept: true },
         "row-5": { out: true },
         "row-6": { reverted: ["uom"] }
@@ -897,13 +927,13 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
         })
         .pipe(marcus)
       yield* picked(matching.id)
-      const matched = yield* client.imports.get({ params: { id: matching.id } }).pipe(marcus)
+      const matched = yield* client.imports.get({ query: { row: [] }, params: { id: matching.id } }).pipe(marcus)
       expect([decided(rows, matched.decisions), matched.takenBack]).toEqual([asMade, []])
       const trail = yield* client.activity.recent().pipe(marcus)
       expect(
         A.sort(
           A.map(
-            A.filter(trail, (entry) => entry.action === "Matched a column"),
+            A.filter(trail, (entry) => entry.action === "MatchedAColumn"),
             (entry) => entry.detail
           ),
           Order.String
@@ -921,7 +951,7 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
         .decide({ params, payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }) })
         .pipe(marcus)
       expect(saved.notApplied).toEqual([])
-      const after = yield* client.imports.get({ params }).pipe(marcus)
+      const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect(decided(rows, after.decisions)).toEqual(asMade)
       const confirmed = yield* client.imports
         .commit({
@@ -929,7 +959,7 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
           payload: ConfirmRequest.make({ ...pressed(after), revision: after.revision, madeOn, set, clear: [] })
         })
         .pipe(marcus)
-      expect(confirmed.status).toBe("imported")
+      expect(confirmed.status).toBe("Imported")
     })
   )
 })
@@ -954,9 +984,11 @@ layer(TypedApp)("a field matched to another column and back to the one it read",
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       SqlClient.SqlClient | TestApiNeeds<"items" | "imports" | "activity">
     > {
       const done = yield* scenario({
@@ -968,18 +1000,18 @@ layer(TypedApp)("a field matched to another column and back to the one it read",
           { field: "uom", column: column("uom") }
         ],
         set: {
-          "row-2": { stored: "replace", accepted: ["uom"] },
-          "row-3": { stored: "keep" },
+          "row-2": { stored: "Replace", accepted: ["uom"] },
+          "row-3": { stored: "Keep" },
           "row-4": { kept: true },
           "row-6": { reverted: ["uom"] }
         }
       })
       const named = [
-        { rowId: "row-2", field: "uom", kind: "accept" },
-        { rowId: "row-2", field: "sku", kind: "stored" },
-        { rowId: "row-3", field: "sku", kind: "stored" },
-        { rowId: "row-4", field: "sku", kind: "twin" },
-        { rowId: "row-6", field: "uom", kind: "undo" }
+        { rowId: "row-2", field: "uom", kind: "Accept" },
+        { rowId: "row-2", field: "sku", kind: "Stored" },
+        { rowId: "row-3", field: "sku", kind: "Stored" },
+        { rowId: "row-4", field: "sku", kind: "Twin" },
+        { rowId: "row-6", field: "uom", kind: "Undo" }
       ]
       expect([done.notApplied, done.refused, done.confirm]).toEqual([named, named, nothingWritten])
       expect(decided(["row-2", "row-3", "row-4", "row-6"], done.matched)).toEqual(
@@ -995,7 +1027,7 @@ const matchedLongAgo = Effect.fn("matchedLongAgo")(function* (
 ): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
   yield* sql`UPDATE importDraft SET revision = revision + 1, movesJson = '[]',
-      choicesJson = json_array(json_object('field', 'unitCost', 'column', ${column("List cost")}, 'by', 'person',
+      choicesJson = json_array(json_object('field', 'unitCost', 'column', ${column("List cost")}, 'by', 'Person',
         'at', revision + 1))
     WHERE id = ${id}`
 }, Effect.orDie)
@@ -1020,17 +1052,19 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       SqlClient.SqlClient | TestApiNeeds<"activity" | "imports" | "items">
     > {
       const { client, saving, matching } = yield* seeded
       // Row 2's cost reads 99.00 in every cost column: only not knowing which one it read takes its Replace back.
-      const set = flags({ "row-2": { stored: "replace" }, "row-3": { stored: "keep" } })
+      const set = flags({ "row-2": { stored: "Replace" }, "row-3": { stored: "Keep" } })
       const named = [
-        { rowId: "row-2", field: "unitCost", kind: "stored" },
-        { rowId: "row-3", field: "unitCost", kind: "stored" }
+        { rowId: "row-2", field: "unitCost", kind: "Stored" },
+        { rowId: "row-3", field: "unitCost", kind: "Stored" }
       ]
       const undecided = A.replicate(O.some(decisionFromFlags({})), 2)
       const params = { id: saving.id }
@@ -1067,20 +1101,20 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
         .pipe(dana)
       expect(decided(["row-2", "row-3"], further.decisions)).toEqual(undecided)
       expect(A.map(further.takenBack, (entry) => [entry.field, entry.kind, entry.rows])).toEqual([
-        ["unitCost", "stored", ["row-2", "row-3"]]
+        ["unitCost", "Stored", ["row-2", "row-3"]]
       ])
       // One made after that match and stored is taken back by the next one too, though row 2 compares the same under
       // every cost column, and the entry names it.
       const third = yield* upload({ client, table: reviewed }).pipe(marcus)
       yield* matchedLongAgo(third.id)
-      const since = yield* client.imports.get({ params: { id: third.id } }).pipe(marcus)
+      const since = yield* client.imports.get({ query: { row: [] }, params: { id: third.id } }).pipe(marcus)
       const kept = yield* client.imports
         .decide({
           params: { id: third.id },
           payload: SaveRequest.make({
             over: {},
             madeOn: { "row-2": since.revision },
-            set: flags({ "row-2": { stored: "replace" } }),
+            set: flags({ "row-2": { stored: "Replace" } }),
             clear: []
           })
         })
@@ -1092,7 +1126,7 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
       expect([
         R.get(after.decisions, "row-2"),
         A.map(after.takenBack, (entry) => [entry.field, entry.kind, entry.rows])
-      ]).toEqual([O.some(decisionFromFlags({})), [["unitCost", "stored", ["row-2"]]]])
+      ]).toEqual([O.some(decisionFromFlags({})), [["unitCost", "Stored", ["row-2"]]]])
       // Made before the match that kept no move: still not known, though the further match kept its own.
       const late = yield* client.imports
         .decide({
@@ -1124,22 +1158,24 @@ layer(TypedApp)("a Replace made after a match before moves were kept, and stored
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       SqlClient.SqlClient | TestApiNeeds<"activity" | "imports" | "items">
     > {
       const { client, matching } = yield* seeded
       const params = { id: matching.id }
       yield* matchedLongAgo(matching.id)
-      const long = yield* client.imports.get({ params }).pipe(marcus)
+      const long = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       yield* client.imports
         .decide({
           params,
           payload: SaveRequest.make({
             over: {},
             madeOn: { "row-2": long.revision },
-            set: flags({ "row-2": { stored: "replace" } }),
+            set: flags({ "row-2": { stored: "Replace" } }),
             clear: []
           })
         })
@@ -1149,7 +1185,7 @@ layer(TypedApp)("a Replace made after a match before moves were kept, and stored
         .match({ params, payload: { field: "description", column: O.some(column("Pack unit")) } })
         .pipe(dana)
       expect([R.get(other.decisions, "row-2"), other.takenBack]).toEqual([
-        O.some(decisionFromFlags({ stored: "replace" })),
+        O.some(decisionFromFlags({ stored: "Replace" })),
         []
       ])
       // The confirm carries nothing of its own: the stored Replace is imported as made.

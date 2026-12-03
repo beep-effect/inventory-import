@@ -25,7 +25,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { Node } from "../Laws/internal/tryCode.ts"
-import { child, isNode, parsedAs } from "../Laws/internal/tryCode.ts"
+import { child, isNode, parsedAs, syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
 import type { FenceMode } from "./Examples.schema.ts"
 import { DocFence, FenceModule } from "./Examples.schema.ts"
 
@@ -82,9 +82,9 @@ export const fenceMode = (info: string): O.Option<FenceMode> => {
   const words = Str.split(Str.trim(info), /\s+/)
   if (!O.contains(A.head(words), "ts")) return O.none()
   const rest = A.drop(words, 1)
-  if (A.contains(rest, "broken")) return O.some("broken")
-  if (A.contains(rest, "check")) return O.some("check")
-  return O.some("run")
+  if (A.contains(rest, "broken")) return O.some("Broken")
+  if (A.contains(rest, "check")) return O.some("Check")
+  return O.some("Run")
 }
 
 interface Scan {
@@ -291,7 +291,7 @@ const assertionEdit = (input: {
   const declarations = node["declarations"]
   const only = A.isArray(declarations) && declarations.length === 1 ? A.filter(declarations, isNode) : []
   const name = O.flatMap(A.head(only), (declaration) =>
-    O.filter(child(declaration, "id"), (id) => id.type === "Identifier" && P.isString(id["name"]))
+    O.filter(child(declaration, "id"), (id) => id.type === syntaxNodeTypes.Identifier && P.isString(id["name"]))
   )
   const initialized = A.some(only, (declaration) => O.isSome(child(declaration, "init")))
   if (

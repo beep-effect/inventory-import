@@ -20,7 +20,7 @@ import * as Headers from "effect/http/Headers"
 
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -47,7 +47,7 @@ export const SessionTest = Layer.succeed(Session, (effect, { headers }) =>
   O.match(
     O.flatMap(Headers.get(headers, header), (name) => HashMap.get(people, name)),
     {
-      onNone: () => Effect.fail(NotSignedIn.make({ reason: "The test names no person of this model." })),
+      onNone: () => Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })),
       onSome: (actor) => Effect.provideService(effect, CurrentActor, actor)
     }
   )
@@ -95,7 +95,7 @@ export const RosterTest = Layer.effect(
 
 /** A refusal for every session a test asks to read: the test session names who acts. */
 const noSession = Effect.fn("SessionLookup.verdictOf")(function* (): Effect.fn.Return<never, NotSignedIn> {
-  return yield* NotSignedIn.make({ reason: "The test reads no session." })
+  return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
 })
 
 /**

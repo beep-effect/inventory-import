@@ -101,6 +101,9 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   When Benjamin confirms a delegated choice, record his words in a new dated, answered decision with
   `chose: benjamin` and `confirms:`. List each whole decision once by its quoted path without `.md`.
   Leave the earlier files intact. Run `bun run beep decisions list --unconfirmed` to find outstanding choices.
+- A decision may name the one goal, numbered step or exploration it decides with a scalar `decides:`, for
+  example `decides: goals/forms#7`. Its folder already establishes packet membership. A product decision may
+  omit the field. `bun run beep docs packet goals/forms` prints the goal's files, its deciding files and cited frozen logs.
 - **Sign-ins.** Follow [Asking Benjamin](AGENTS.md#sign-ins-and-credentials). Try the 1Password service account with
   `op-clip` and Claude in Chrome first. If it cannot sign in, put an `op-human` script in
   `~/.local/share/agent-handoffs/` and ask Benjamin to run the one-line command.

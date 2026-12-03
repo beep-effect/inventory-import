@@ -52,23 +52,23 @@ export const ModelLive = (options: { readonly production: boolean }) =>
 /** What will answer a model call, in the contract's words, for `/api/v1/system/status`. */
 export const aiStatusOf = (status: ModelStatus): AiStatus =>
   ModelStatus.match(status, {
-    on: ({ model, fallbackModels }) =>
+    On: ({ model, fallbackModels }) =>
       AiStatus.make({
         available: true,
-        provider: "openrouter",
+        provider: "OpenRouter",
         model,
-        routes: [AiRoute.make({ provider: "openrouter", model, fallbackModels })],
+        routes: [AiRoute.make({ provider: "OpenRouter", model, fallbackModels })],
         reason: `Answers come from OpenRouter (${A.join([model, ...fallbackModels], ", then ")}); then the non-AI path.`
       }),
-    off: ({ why, model }) =>
+    Off: ({ why, model }) =>
       AiStatus.make({
         available: false,
-        provider: "none",
+        provider: "None",
         model,
         routes: [],
         reason: OffReason.match(why, {
-          disabled: () => "AI suggestions are off: AI_ENABLED is set to false.",
-          noKey: () => "AI suggestions are off: no AI key is set."
+          Disabled: () => "AI suggestions are off: AI_ENABLED is set to false.",
+          NoKey: () => "AI suggestions are off: no AI key is set."
         })
       })
   })

@@ -47,6 +47,7 @@ import { StoredResult } from "@inventory/catalog-domain/Draft/values/StoredResul
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -106,10 +107,10 @@ const resultWritten = Effect.fn("test.resultWritten")(function* (
   input: Reader
 ): Effect.fn.Return<ResultCounts, never, Models> {
   const counts = yield* Effect.andThen(TestClock.adjust("25 millis"), Effect.scoped(countsOf(input))).pipe(
-    Effect.repeat({ until: ResultCounts.guards.written, times: 2000 }),
+    Effect.repeat({ until: ResultCounts.guards.Written, times: 2000 }),
     Effect.orDie
   )
-  assertTrue(ResultCounts.guards.written(counts), "expected ImportBatches to write the confirm's counts")
+  assertTrue(ResultCounts.guards.Written(counts), "expected ImportBatches to write the confirm's counts")
   return counts
 })
 
@@ -151,6 +152,7 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
       | RevisionAhead
       | DraftMoved
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -179,7 +181,7 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
 
       // The Result step's numbers, through the registered query, from ImportBatches' own tables.
       const counts = yield* resultWritten(ours)
-      assertTrue(ResultCounts.guards.written(counts), `expected the counts, read ${counts.kind}`)
+      assertTrue(ResultCounts.guards.Written(counts), `expected the counts, read ${counts.kind}`)
       expect([counts.created, counts.updated, counts.already, counts.notImported, counts.takenBack]).toEqual([
         155, 0, 0, 45, 0
       ])
@@ -227,7 +229,7 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
       const theirs = { importId: staged.id, organizationId: "org_northline" }
       const theirLatest = yield* results.latest(theirs)
       const theirPage = yield* results.outcomes({ ...theirs, after: undefined, take: 500 })
-      expect([StoredResult.guards.notConfirmed(theirLatest), theirPage.entries.length]).toEqual([true, 0])
+      expect([StoredResult.guards.NotConfirmed(theirLatest), theirPage.entries.length]).toEqual([true, 0])
       const underTheirs = yield* SqlSchema.findAll({
         Request: Asked,
         Result: StoredCounts,

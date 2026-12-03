@@ -2,7 +2,6 @@
 type: History
 title: "Promise ledger, step 3: access/web, catalog/contract, review"
 description: What step 3 took off the ledger, the one change it made in packages/client to do it, and what was seen on screen.
-from: goals/promise-ledger
 ---
 
 # Step 3: `packages/access/web`, `packages/catalog/contract`, `packages/review`

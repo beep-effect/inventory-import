@@ -15,8 +15,8 @@ import * as ImportState from "../Import.state.ts"
 import {
   ConfirmPlanHistory,
   containsPlanBoundary,
-  planToken,
-  unrecordedPlanHistory
+  isUnrecordedPlanHistory,
+  planToken
 } from "../values/ConfirmPlanHistory.value.ts"
 
 /**
@@ -85,7 +85,7 @@ export const evolve: {
     ? ImportState.Imported.make({
         organizationId: s.organizationId,
         planHistory:
-          s.planHistory.accepted === unrecordedPlanHistory || containsPlanBoundary(e.plan)
+          isUnrecordedPlanHistory(s.planHistory.accepted) || containsPlanBoundary(e.plan)
             ? s.planHistory
             : ConfirmPlanHistory.make({ ...s.planHistory, accepted: s.planHistory.accepted + planToken(e.plan) }),
         rows: s.rows,

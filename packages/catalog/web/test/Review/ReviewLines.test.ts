@@ -1,0 +1,56 @@
+import { RegistryContext } from "@effect/atom-react"
+import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import * as React from "react"
+import * as ReactDOMServer from "react-dom/server"
+import { afterAll, vi } from "vitest"
+
+import { LineGroup } from "@inventory/catalog-web/Draft/values/LineGroup.value"
+import { AboveReview } from "@inventory/catalog-web/Review/AboveReview.component"
+import { NotSavedYet } from "@inventory/catalog-web/Review/NotSavedYet.component"
+import { ReviewLinesGroup } from "@inventory/catalog-web/Review/ReviewLines.component"
+
+import { importId } from "../support/catalog.ts"
+
+vi.hoisted(() => {
+  vi.stubGlobal("document", { cookie: "" })
+  vi.stubGlobal(
+    "window",
+    Object.assign(new EventTarget(), { innerWidth: 1440, location: { pathname: "/", search: "" } })
+  )
+})
+vi.mock("sonner", () => ({ toast: vi.fn() }))
+afterAll(() => vi.unstubAllGlobals())
+
+it("shows the first ten waiting rows, the remaining count and the save notice above the review", () => {
+  const registry = AtomRegistry.make()
+  const group = LineGroup.make({
+    asked: "Since",
+    all: [],
+    lines: A.makeBy(11, (index) => ({ rowId: String(index), text: `Waiting row ${index + 1}`, actions: [] }))
+  })
+  const lines = React.createElement(
+    React.Fragment,
+    {},
+    React.createElement(ReviewLinesGroup, {
+      id: importId,
+      group,
+      stopped: 0,
+      onSettle: () => undefined,
+      onGoToLine: () => undefined
+    }),
+    React.createElement(NotSavedYet, { rows: 1, onSaveAgain: () => undefined })
+  )
+  const html = ReactDOMServer.renderToStaticMarkup(
+    React.createElement(
+      RegistryContext,
+      { value: registry },
+      React.createElement(AboveReview, { lines, children: "Reviewed items" })
+    )
+  )
+  registry.dispose()
+  expect(html).toMatch(/Waiting row 10<.*Show 1 more row.*1 decision is not saved yet.*Save again.*Reviewed items/)
+  expect(html).not.toContain("Waiting row 11")
+})

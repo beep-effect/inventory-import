@@ -20,12 +20,15 @@ import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { englishSuggestionAnswer, englishSuggestionLine } from "@inventory/catalog-contract/Import/Suggestion.catalog"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
+import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import {
@@ -41,6 +44,7 @@ import { propose } from "@inventory/catalog-domain/Suggestion/Suggestions.handle
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
 import { uncountedSentence, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { stage } from "./support/files.ts"
@@ -62,6 +66,7 @@ const sourceOf: {
     Effect.map(stage(new File([messy], "items_messy.csv")), (table): SuggestSource => ({
       table,
       review: review({
+        formatters: englishReviewFormatters,
         ...noHistory,
         table,
         choices: [],
@@ -109,16 +114,16 @@ describe("the guard", () => {
           ],
           categories: [
             { rowNumber: 40, category: "widgets" },
-            { rowNumber: 116, category: "packaging" }
+            { rowNumber: 116, category: "Packaging" }
           ],
           columns: [{ field: "sku", heading: "Internal Notes" }]
         })
       })
       expect(
-        A.map(checked.suggestions, (s) => (s.kind === "column" ? [] : [s.rowNumber, s.kind, s.to, s.by.kind]))
+        A.map(checked.suggestions, (s) => (s.kind === "Column" ? [] : [s.rowNumber, s.kind, s.to, s.by.kind]))
       ).toEqual([
-        [83, "name", "Copper Plate 1/4in", "model"],
-        [116, "category", "packaging", "model"]
+        [83, "Name", "Copper Plate 1/4in", "Model"],
+        [116, "Category", "Packaging", "Model"]
       ])
       expect(A.map(checked.refused, (refused) => refused.why)).toEqual([
         "It is 245 characters long. A name has at most 120.",
@@ -128,10 +133,10 @@ describe("the guard", () => {
         "That field already has a column, or is not a field."
       ])
       // The guard rates: never high, and the evidence is the file's own description.
-      expect(A.every(checked.suggestions, (s) => s.confidence === "medium" || s.confidence === "low")).toBe(true)
+      expect(A.every(checked.suggestions, (s) => s.confidence === "Medium" || s.confidence === "Low")).toBe(true)
       const first = checked.suggestions[0]
       assertDefined(first)
-      expect(first.basis).toContain("Copper plate 1/4in for general use.")
+      expect(first.basis).toMatchObject({ description: "Copper plate 1/4in for general use." })
     })
   )
 })
@@ -151,13 +156,13 @@ describe("a stored suggestion", () => {
       )
       const waiting = yield* sourceOf(stored, {})
       const row = rowOf(waiting, 7)
-      expect([row.outcome, row.values.name, row.item, row.changes]).toEqual(["cannot", "", O.none(), []])
+      expect([row.outcome, row.values.name, row.item, row.changes]).toEqual(["Cannot", "", O.none(), []])
       const proposalOption = O.flatMap(A.head(row.problems), (problem) => problem.proposal)
       assertTrue(O.isSome(proposalOption), "expected proposal to be present")
       const proposal = proposalOption.value
       expect(proposal).toMatchObject({
         to: "Nylon Coil",
-        by: "model",
+        by: "Model",
         lossless: false
       })
       // The counts are the ones the file had before anything was suggested.
@@ -167,15 +172,15 @@ describe("a stored suggestion", () => {
       const takenItemOption = taken.item
       assertTrue(O.isSome(takenItemOption), "expected takenItem to be present")
       const takenItem = takenItemOption.value
-      expect([taken.status, takenItem.name]).toEqual(["ready", "Nylon Coil"])
+      expect([taken.status, takenItem.name]).toEqual(["Ready", "Nylon Coil"])
       expect(taken.changes).toMatchObject([
-        { how: "acceptedProposal", field: "name", to: "Nylon Coil", source: "model" }
+        { how: "AcceptedProposal", field: "name", to: "Nylon Coil", source: "Model" }
       ])
     })
   )
 })
 
-layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("noKey", ModelId.make("test/model")))))(
+layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("NoKey", ModelId.make("test/model")))))(
   "with no model",
   (it) => {
     it.effect(
@@ -191,16 +196,26 @@ layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("noKey", ModelId.
             callTaken
           )
         })
-        expect(AnsweredBy.guards.Rules(proposed.answeredBy)).toBe(true)
+        expect(SuggestionAnswer.guards.Rules(proposed.answeredBy)).toBe(true)
         const calls = yield* Ref.get(taken)
         expect(calls).toBe(0)
-        expect(
-          A.map(proposed.suggestions, (s) => (s.kind === "column" ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]))
-        ).toEqual([
-          [7, "Nylon Coil", "rule", "low"],
-          [83, "Copper Plate 1/4in", "rule", "low"]
-        ])
+        expect(proposed.answeredBy).toEqual(
+          SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.ModelFailed.make({ kind: "NoKey" }) })
+        )
+        expect(englishSuggestionAnswer(proposed.answeredBy)).toBe(
+          "Answered by the fixed rules, not a model: No AI key is set up, so the model was not asked. Everything else works without it. The rules answered instead."
+        )
         expect(proposed.lines).toEqual([
+          SuggestionLine.cases.NamesFromDescription.make({ count: 2 }),
+          SuggestionLine.cases.CategoriesLeft.make({ count: 2 })
+        ])
+        expect(
+          A.map(proposed.suggestions, (s) => (s.kind === "Column" ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]))
+        ).toEqual([
+          [7, "Nylon Coil", "Rule", "Low"],
+          [83, "Copper Plate 1/4in", "Rule", "Low"]
+        ])
+        expect(A.map(proposed.lines, englishSuggestionLine)).toEqual([
           "Suggested 2 names from the description",
           "Left 2 categories for you: a rule does not guess a category"
         ])
@@ -210,7 +225,7 @@ layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("noKey", ModelId.
 )
 
 const answer =
-  '{"names":[{"rowNumber":7,"name":"Nylon Coil"}],"categories":[{"rowNumber":40,"category":"finished-goods"},{"rowNumber":116,"category":"Misc"}],"columns":[]}'
+  '{"names":[{"rowNumber":7,"name":"Nylon Coil"}],"categories":[{"rowNumber":40,"category":"FinishedGoods"},{"rowNumber":116,"category":"Misc"}],"columns":[]}'
 const scripted = OpenRouterTest.scripted([{ text: answer, modelId: O.none() }], {
   model: ModelId.make("scripted/model"),
   fallbackModels: [],
@@ -231,14 +246,14 @@ layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (i
           callTaken
         )
       })
-      expect([AnsweredBy.guards.Model(proposed.answeredBy), yield* Ref.get(taken)]).toEqual([true, 1])
+      expect([SuggestionAnswer.guards.Model(proposed.answeredBy), yield* Ref.get(taken)]).toEqual([true, 1])
       expect(
-        A.map(proposed.suggestions, (s) => (s.kind === "column" ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]))
+        A.map(proposed.suggestions, (s) => (s.kind === "Column" ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]))
       ).toEqual([
-        [7, "Nylon Coil", "model", "medium"],
-        [40, "finished-goods", "model", "low"]
+        [7, "Nylon Coil", "Model", "Medium"],
+        [40, "FinishedGoods", "Model", "Low"]
       ])
-      expect(proposed.lines).toEqual([
+      expect(A.map(proposed.lines, englishSuggestionLine)).toEqual([
         "Suggested 1 name",
         "Suggested 1 category",
         "Turned down 1 suggestion that did not pass the checks"
@@ -246,22 +261,28 @@ layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (i
       const usedUp = yield* propose({
         source,
         fileName: "items_messy.csv",
-        take: Effect.succeed(callsUsedUp(usedUpWords))
+        take: Effect.succeed(callsUsedUp({ reason: usedUpWords, dailyCalls: dailyModelCalls }))
       })
-      expect(AnsweredBy.guards.Rules(usedUp.answeredBy) ? usedUp.answeredBy.reason : usedUp.answeredBy).toContain(
-        "AI calls are used"
+      expect(usedUp.answeredBy).toEqual(
+        SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.CountedAllowanceUsed.make({ count: 40 }) })
       )
-      expect(A.every(usedUp.suggestions, (s) => s.by.kind === "rule")).toBe(true)
+      expect(englishSuggestionAnswer(usedUp.answeredBy)).toBe(
+        "Answered by the fixed rules, not a model: The day's 40 AI calls are used, so the rules answered."
+      )
+      expect(A.every(usedUp.suggestions, (s) => s.by.kind === "Rule")).toBe(true)
       // The calls could not be counted: the model is not asked, and the rules answer with the sentence that says so.
       const unreached = yield* propose({
         source,
         fileName: "items_messy.csv",
         take: Effect.succeed(callsUncounted(uncountedSentence))
       })
-      expect(AnsweredBy.guards.Rules(unreached.answeredBy) ? unreached.answeredBy.reason : unreached.answeredBy).toBe(
-        "The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
+      expect(unreached.answeredBy).toEqual(
+        SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.AllowanceUnavailable.make({}) })
       )
-      expect(A.every(unreached.suggestions, (s) => s.by.kind === "rule")).toBe(true)
+      expect(englishSuggestionAnswer(unreached.answeredBy)).toBe(
+        "Answered by the fixed rules, not a model: The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
+      )
+      expect(A.every(unreached.suggestions, (s) => s.by.kind === "Rule")).toBe(true)
     })
   )
 })

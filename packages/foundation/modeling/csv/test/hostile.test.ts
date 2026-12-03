@@ -38,7 +38,7 @@ describe("hostile input", () => {
       `a,${Str.repeat(size)("x")}\n`,
       CsvReadOptions.default,
       LimitExceeded.make({
-        limit: "fieldLength",
+        limit: "FieldLength",
         maximum: 16 * 1024 * 1024,
         at: CsvTextSpan.make({ offset, length: 0, line: 0, character: offset })
       })
@@ -50,7 +50,7 @@ describe("hostile input", () => {
       Str.repeat(100_001)("a,b\n"),
       options,
       LimitExceeded.make({
-        limit: "records",
+        limit: "Records",
         maximum: 100_000,
         at: CsvTextSpan.make({ offset: 400_000, length: 4, line: 100_000, character: 0 })
       })
@@ -59,7 +59,7 @@ describe("hostile input", () => {
   it("counts only emitted records against the record cap when blank lines are skipped", () => {
     const options = CsvReadOptions.make({
       delimiter: CsvFixedDelimiter.make({ delimiter: "," }),
-      blankLines: "skip",
+      blankLines: "Skip",
       limits: CsvLimits.make({ maxRecords: 2 })
     })
     const atCap = "\na,b\n\nc,d\n"
@@ -74,7 +74,7 @@ describe("hostile input", () => {
       atCap + "e,f",
       options,
       LimitExceeded.make({
-        limit: "records",
+        limit: "Records",
         maximum: 2,
         at: CsvTextSpan.make({ offset: 10, length: 3, line: 4, character: 0 })
       })
@@ -97,7 +97,7 @@ describe("hostile input", () => {
       `${Str.repeat(100_000)(",")}\n`,
       CsvReadOptions.default,
       LimitExceeded.make({
-        limit: "fieldsPerRecord",
+        limit: "FieldsPerRecord",
         maximum: 100_000,
         at: CsvTextSpan.make({ offset: 100_001, length: 0, line: 1, character: 0 })
       })
@@ -147,7 +147,7 @@ describe("hostile input", () => {
       [
         CsvFatal.make({
           finding: LimitExceeded.make({
-            limit: "recordLength",
+            limit: "RecordLength",
             maximum: 7,
             at: CsvTextSpan.make({ offset: 8, length: 0, line: 0, character: 8 })
           })
@@ -167,7 +167,7 @@ describe("hostile input", () => {
       [
         CsvFatal.make({
           finding: LimitExceeded.make({
-            limit: "fieldLength",
+            limit: "FieldLength",
             maximum: 2,
             at: CsvTextSpan.make({ offset: 7, length: 0, line: 1, character: 3 })
           })
@@ -194,7 +194,7 @@ describe("hostile input", () => {
     const expected = A.of(
       CsvFatal.make({
         finding: LimitExceeded.make({
-          limit: "fieldLength",
+          limit: "FieldLength",
           maximum: 2,
           at: CsvTextSpan.make({ offset: 3, length: 0, line: 0, character: 3 })
         })
@@ -205,7 +205,7 @@ describe("hostile input", () => {
   })
 
   it("checks the field cap after a quote joins the field", () => {
-    const options = (quotes: "lenient" | "strict") =>
+    const options = (quotes: "Lenient" | "Strict") =>
       CsvReadOptions.make({
         delimiter: CsvFixedDelimiter.make({ delimiter: "," }),
         quotes,
@@ -213,16 +213,16 @@ describe("hostile input", () => {
       })
     const capAt = (offset: number) =>
       LimitExceeded.make({
-        limit: "fieldLength",
+        limit: "FieldLength",
         maximum: 1,
         at: CsvTextSpan.make({ offset, length: 0, line: 0, character: offset })
       })
     // A stray quote kept by the lenient rule: on main the cell a" came back with no finding.
-    assertFinding('a"', options("lenient"), capAt(2))
+    assertFinding('a"', options("Lenient"), capAt(2))
     // An escaped quote inside quotes: on main the cell a" came back with no finding.
-    assertFinding('"a"""', options("lenient"), capAt(4))
+    assertFinding('"a"""', options("Lenient"), capAt(4))
     // Text after a closing quote, kept by the lenient rule.
-    assertFinding('"a"b', options("lenient"), capAt(3))
+    assertFinding('"a"b', options("Lenient"), capAt(3))
   })
 
   it("reads the whole input as one piece when the piece size is not a whole number of one or more", () => {

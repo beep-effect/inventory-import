@@ -31,7 +31,7 @@ layer(modelAuth({}), { buildPerTest: true })("session failures", (it) => {
       const result = yield* auth.session(new Headers()).pipe(Effect.result)
       assertTrue(Result.isFailure(result))
       const error = result.failure
-      expect(error.operation).toBe(BetterAuthOperation.Enum.session)
+      expect(error.operation).toBe(BetterAuthOperation.Enum.Session)
       expect(error.cause).toBe(cause)
     })
   )
@@ -47,7 +47,7 @@ layer(modelAuth({}), { buildPerTest: true })("session failures", (it) => {
       const error = result.failure
       const expected = yield* authSessionOf(answer).pipe(Effect.result)
       assertTrue(Result.isFailure(expected))
-      expect(error.operation).toBe(BetterAuthOperation.Enum.session)
+      expect(error.operation).toBe(BetterAuthOperation.Enum.Session)
       expect(error.cause).toBeInstanceOf(S.SchemaError)
       expect(error.cause).toEqual(expected.failure)
     })

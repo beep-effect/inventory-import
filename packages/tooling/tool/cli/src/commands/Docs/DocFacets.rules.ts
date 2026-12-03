@@ -370,32 +370,32 @@ export const facetsOf =
       const base = O.flatMap(heritage, (clause) => O.map(A.head(clause.types), (type) => type.expression))
       const decided = classRole(imports)(base)
       const schema = O.exists(O.flatMap(O.fromNullishOr(declaration.name), valueType(checker)), isSchemaType)
-      return O.some({ form: "class", role: O.isSome(decided) ? decided : schema ? O.some("models") : O.none() })
+      return O.some({ form: "Class", role: O.isSome(decided) ? decided : schema ? O.some("models") : O.none() })
     }
-    if (ts.isFunctionDeclaration(declaration)) return O.some({ form: "function", role: O.none() })
+    if (ts.isFunctionDeclaration(declaration)) return O.some({ form: "Function", role: O.none() })
     if (ts.isInterfaceDeclaration(declaration)) {
       return O.some({
-        form: "interface",
+        form: "Interface",
         role: O.some(Str.endsWith("Shape")(declaration.name.text) ? "services" : "models")
       })
     }
     if (ts.isTypeAliasDeclaration(declaration)) {
-      return O.some({ form: "type", role: isLayerType(imports)(declaration.type) ? O.some("layers") : O.none() })
+      return O.some({ form: "Type", role: isLayerType(imports)(declaration.type) ? O.some("layers") : O.none() })
     }
-    if (ts.isModuleDeclaration(declaration)) return O.some({ form: "namespace", role: O.none() })
+    if (ts.isModuleDeclaration(declaration)) return O.some({ form: "Namespace", role: O.none() })
     if (ts.isExportAssignment(declaration)) {
       return O.map(dualCall(context)(declaration.expression), (): DeclarationFacets => ({
-        form: "dual",
+        form: "Dual",
         role: O.none()
       }))
     }
     if (ts.isVariableDeclaration(declaration)) {
       const role = constRole(context)(declaration)
-      if (O.isSome(dualCall({ imports, checker })(declaration.initializer))) return O.some({ form: "dual", role })
+      if (O.isSome(dualCall({ imports, checker })(declaration.initializer))) return O.some({ form: "Dual", role })
       const type = valueType(checker)(declaration.name)
-      if (O.exists(type, isSchemaType)) return O.some({ form: "schema", role: O.orElse(role, () => O.some("models")) })
+      if (O.exists(type, isSchemaType)) return O.some({ form: "Schema", role: O.orElse(role, () => O.some("models")) })
       const callable = O.exists(type, (found) => A.isReadonlyArrayNonEmpty(found.getCallSignatures()))
-      return O.some({ form: callable ? "function" : "constant", role })
+      return O.some({ form: callable ? "Function" : "Constant", role })
     }
     return O.none()
   }
@@ -436,12 +436,12 @@ export const dualForms = ({
   return (signature: ts.Signature): O.Option<DocOverloadForm.Encoded> => {
     const callable = A.isReadonlyArrayNonEmpty(signature.getReturnType().getCallSignatures())
     return O.match(count, {
-      onNone: () => O.some(callable ? "data-last" : "data-first"),
+      onNone: () => O.some(callable ? "DataLast" : "DataFirst"),
       onSome: (n) =>
         signature.getParameters().length >= n
-          ? O.some("data-first")
+          ? O.some("DataFirst")
           : callable && signature.getParameters().length === n - 1
-            ? O.some("data-last")
+            ? O.some("DataLast")
             : O.none()
     })
   }
@@ -528,10 +528,10 @@ const literalText = (expression: ts.Expression): O.Option<string> => {
 }
 
 const aboutHelpers: ReadonlyArray<readonly [string, DocAbout.Encoded["via"]]> = [
-  ["aboutClass", "class"],
-  ["aboutProperty", "property"],
-  ["aboutScheme", "scheme"],
-  ["aboutPath", "path"]
+  ["aboutClass", "Class"],
+  ["aboutProperty", "Property"],
+  ["aboutScheme", "Scheme"],
+  ["aboutPath", "Path"]
 ]
 
 // An ontology pointer written as a call of one of its helpers: the helper and its argument as written.

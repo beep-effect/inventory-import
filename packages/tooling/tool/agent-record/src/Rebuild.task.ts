@@ -39,7 +39,7 @@ interface Located {
   readonly segment: Segment
   readonly folder: string
 }
-const offset = ({ segment }: Located) => (Cursor.guards.bytes(segment.cursor) ? segment.cursor.from : 0)
+const offset = ({ segment }: Located) => (Cursor.guards.Bytes(segment.cursor) ? segment.cursor.from : 0)
 const byOffset = Order.mapInput(Num.Order, offset)
 const manifestJson = S.fromJsonString(Manifest)
 const receiptsJson = Receipt.pipe(S.Array, S.fromJsonString)
@@ -54,7 +54,7 @@ const sourceFile = ({ segment, file }: { readonly segment: Segment; readonly fil
     segment.writer.person,
     segment.writer.machine,
     segment.writer.account.kind,
-    ...(TextSetting.guards.known(segment.writer.account) ? [segment.writer.account.value] : []),
+    ...(TextSetting.guards.Known(segment.writer.account) ? [segment.writer.account.value] : []),
     segment.source.harness,
     segment.source.repository,
     segment.source.root,
@@ -91,7 +91,7 @@ const expectsManifest = ({
 }) => {
   const idle = O.exists(
     receipts,
-    (rs) => A.isReadonlyArrayNonEmpty(rs) && !A.some(rs, (r) => Coverage.guards.covered(r.coverage))
+    (rs) => A.isReadonlyArrayNonEmpty(rs) && !A.some(rs, (r) => Coverage.guards.Covered(r.coverage))
   )
 
   return !idle || A.contains(names, "manifest.json") || A.isReadonlyArrayNonEmpty(entries)
@@ -120,7 +120,7 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
       WitnessUnread.make({
         ...problem,
         parsedBy: ParserVersion.make("claude-code@1"),
-        harness: "claude-code",
+        harness: "ClaudeCode",
         file: `${run}/${problem.file}`
       })
     )

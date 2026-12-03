@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -115,6 +116,15 @@ export declare namespace Tags {
 export const WordList = S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One entry" }))).pipe(
   $I.annoteSchema("WordList", { description: "A list of words a frontmatter key holds", expected: "a list of words" })
 )
+
+/** Optional glossary references shared by the document types that can use terms. */
+export const termReferenceFields = {
+  terms: WordList.pipe(
+    S.annotateKey({ description: "Glossary terms this document uses, by identifier" }),
+    S.OptionFromOptionalKey,
+    S.withConstructorDefault(Effect.succeedNone)
+  )
+}
 
 /** The decoded value of `WordList`. */
 export type WordList = typeof WordList.Type

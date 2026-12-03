@@ -26,9 +26,9 @@ const decodeStrict = S.decodeUnknownEffect(Vocabulary, strict)
 const book = {
   prefLabel: "Book",
   definition: "A written work published as one volume, read by a library's members.",
-  tag: "kind",
-  parent: { kind: "gist", name: "Content" },
-  identity: { kind: "stated", criterion: "The edition's ISBN, the same book being the same edition." },
+  tag: "Kind",
+  parent: { kind: "Gist", name: "Content" },
+  identity: { kind: "Stated", criterion: "The edition's ISBN, the same book being the same edition." },
   ratification: { decision: 3 }
 } as const
 

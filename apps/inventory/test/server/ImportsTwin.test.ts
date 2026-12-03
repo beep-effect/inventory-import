@@ -49,8 +49,13 @@ import type {
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
@@ -83,7 +88,8 @@ import type { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.valu
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { CrossSiteRequest, Forbidden } from "@inventory/kernel/AccessError"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -99,7 +105,7 @@ import { marcus } from "./support/members.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
-layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId.make("test/model")) }))(
+layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")) }))(
   "the messy sample, over the twins",
   (it) => {
     it.effect(
@@ -119,9 +125,11 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
+        // literal-case: HttpApi group names.
         TestApiNeeds<"imports" | "items">
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -138,6 +146,32 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
           rows: 200
         })
         const params = { id: staged.id }
+        const details = yield* client.imports.get({
+          params,
+          query: { row: A.map(["row-3", "row-18", "row-25", "row-999999", "row-25"], (id) => RowId.make(id)) },
+          responseMode: "response-only"
+        })
+        expect(details.status).toBe(200)
+        const detailedBody = yield* details.json
+        expect(detailedBody).toMatchObject({
+          revision: staged.revision,
+          rowDetails: [
+            { id: "row-3", reasons: [], proposals: [] },
+            {
+              id: "row-18",
+              proposals: [
+                {
+                  field: "uom",
+                  basis: ProposalEvidence.cases.OtherRowsSay.make({ cell: "bx", rows: 2, agreeing: 58, to: "BX" })
+                }
+              ]
+            },
+            { id: "row-25", reasons: [RowReason.cases.NegativeCost.make({ cell: "-2.44" })] }
+          ]
+        })
+        const ordinary = yield* client.imports.get({ params, query: { row: [] }, responseMode: "response-only" })
+        const ordinaryBody = yield* ordinary.json
+        expect(ordinaryBody).not.toHaveProperty("rowDetails")
         const saved = yield* client.imports.decide({
           params,
           payload: SaveRequest.make({
@@ -154,14 +188,30 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
           params,
           payload: ConfirmRequest.make({ ...pressed(staged), revision: saved.revision, madeOn: {}, set: {}, clear: [] })
         })
+        const refused = yield* client.imports.decide({
+          params,
+          payload: SaveRequest.make({ over: {}, madeOn: {}, set: {}, clear: [] }),
+          responseMode: "response-only"
+        })
+        expect(refused.status).toBe(409)
+        const refusal = yield* refused.json
+        expect(refusal).toHaveProperty("_tag", "AlreadyImported")
+        expect(refusal).toHaveProperty(
+          "detail",
+          ReviewFailure.cases.AlreadyImported.make({ fileName: "items_messy.csv" })
+        )
+        expect(refusal).not.toHaveProperty("reason")
         const resultOption = confirmed.result
         assertTrue(O.isSome(resultOption), "expected result to be present")
         const result = resultOption.value
         expect([result.created, result.updated, result.already, result.notImported]).toEqual([155, 0, 0, 45])
         expect(result.fixed).toEqual({ rows: 16, cells: 19 })
         const row18 = A.findFirst(result.rows, (row) => row.rowNumber === 18)
-        expect(O.map(row18, (row) => (row.outcome === "notImported" ? [row.decidedBy, row.reason] : row))).toEqual(
-          O.some([{ kind: "nobody" }, 'Unit of measure "bx" is not one of EA, BX, KG, M, L.'])
+        expect(O.map(row18, (row) => (row.outcome === "NotImported" ? [row.decidedBy, row.reason] : row))).toEqual(
+          O.some([
+            { kind: "Nobody" },
+            OutcomeReason.cases.AsWritten.make({ text: 'Unit of measure "bx" is not one of EA, BX, KG, M, L.' })
+          ])
         )
         const stored = yield* client.items.list()
         expect(stored.length).toBe(155)
@@ -172,11 +222,11 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         assertTrue(O.isSome(vendor), "expected the second vendor")
         expect([crate.name, crate.stocking, digits(vendor.value.unitCost)]).toEqual([
           "Fiberglass Crate",
-          { kind: "discontinued", on: "2025-02-26" },
+          { kind: "Discontinued", on: "2025-02-26" },
           "3.87"
         ])
         const past = yield* client.imports.past()
-        expect(A.map(past.imports, (row) => [row.status, row.items, row.notImported])).toEqual([["imported", 155, 45]])
+        expect(A.map(past.imports, (row) => [row.status, row.items, row.notImported])).toEqual([["Imported", 155, 45]])
         const facets = yield* client.items.facets()
         expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
         const page = yield* client.items.page({
@@ -192,7 +242,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
           })
         })
         expect(page.total).toBeGreaterThan(0)
-        expect(A.every(page.data, (item) => item.category === "finished-goods" && Str.includes("Oak")(item.name))).toBe(
+        expect(A.every(page.data, (item) => item.category === "FinishedGoods" && Str.includes("Oak")(item.name))).toBe(
           true
         )
 
@@ -214,13 +264,13 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         const taken = A.filter(back.history, ImportEvent.guards.TakenBack)
         expect(A.map(taken, (event) => [event.removed, event.kept])).toEqual([[155, 0]])
         const left = yield* client.items.list()
-        expect([back.status, left.length]).toEqual(["takenBack", 1])
+        expect([back.status, left.length]).toEqual(["TakenBack", 1])
       })
     )
   }
 )
 
-layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId.make("test/model")) }))(
+layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")) }))(
   "the messy sample confirmed, taken back and confirmed again, over the twins",
   (it) => {
     it.effect(
@@ -300,7 +350,7 @@ it.effect(
     const memory = InMemory.make({ manual: true })
     const drafts = yield* Layer.build(draftRowsMemory)
     const verdictOf: SessionLookupShape["verdictOf"] = () =>
-      Effect.fail(NotSignedIn.make({ reason: "This test supplies the member's session." }))
+      Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     const memberNow: SessionLookupShape["memberNow"] = () => Effect.succeedSome(marcus)
     const directory = Layer.succeed(SessionLookup, SessionLookup.of({ verdictOf, memberNow }))
     const services = yield* Layer.build(
@@ -347,7 +397,13 @@ it.effect(
         ...state,
         compared: HashMap.set(state.compared, input.importId, compared)
       }))
-      const initial = review({ ...compared, itemsOf: itemsOfRow, choices: [], decisions: {} })
+      const initial = review({
+        formatters: englishReviewFormatters,
+        ...compared,
+        itemsOf: itemsOfRow,
+        choices: [],
+        decisions: {}
+      })
       const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(initial.mapping)).pipe(Effect.orDie)
       const staged = yield* server
         .StageImport({ importId: input.importId, fileName: table.fileName, rows: table.rows.length, columns })
@@ -367,6 +423,7 @@ it.effect(
       readonly storedItems: ReadonlyArray<StoredItem>
     }): Effect.fn.Return<{ readonly said: Counts; readonly result: ResultCounts }> {
       const current = review({
+        formatters: englishReviewFormatters,
         table,
         storedItems: A.map(input.storedItems, fieldsOf),
         createdIds: [],
@@ -444,7 +501,7 @@ it.effect(
     })
     // What the confirm said it would do is what was stored: the Result step's counts and the item rows.
     expect(once.said).toEqual({ created: 155, updated: 0, already: 0, notImported: 45 })
-    expect(once.result).toMatchObject({ kind: "written", ...once.said, takenBack: 0, rows: 200 })
+    expect(once.result).toMatchObject({ kind: "Written", ...once.said, takenBack: 0, rows: 200 })
     const storedFirst = yield* storedRows
     expect(A.countBy(storedFirst, (row) => row.importId === firstImport)).toBe(155)
 
@@ -460,7 +517,7 @@ it.effect(
       storedItems: stock
     })
     expect(twice.said).toEqual({ created: 1, updated: 0, already: 155, notImported: 44 })
-    expect(twice.result).toMatchObject({ kind: "written", ...twice.said, takenBack: 0, rows: 200 })
+    expect(twice.result).toMatchObject({ kind: "Written", ...twice.said, takenBack: 0, rows: 200 })
     const storedBoth = yield* storedRows
     expect([storedBoth.length, A.countBy(storedBoth, (row) => row.importId === secondImport)]).toEqual([156, 1])
 
@@ -480,7 +537,7 @@ it.effect(
       .ImportResultCounts({ importId: firstImport }, { atLeast: back.commits })
       .pipe(Effect.orDie)
     expect(afterBack).toMatchObject({
-      kind: "written",
+      kind: "Written",
       created: 0,
       already: 0,
       notImported: 45,

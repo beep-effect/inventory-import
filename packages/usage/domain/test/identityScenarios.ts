@@ -22,8 +22,8 @@ import { $I } from "./identityProbe.ts"
  *
  * @category schemas
  */
-export const Zone = LiteralKit(["front", "back", "cold"]).pipe(
-  $I.annotate("Zone", { description: "Where a shelf stands in the store", examples: ["cold"] })
+export const Zone = LiteralKit(["Front", "Back", "Cold"]).pipe(
+  $I.annotate("Zone", { description: "Where a shelf stands in the store", examples: ["Cold"] })
 )
 
 /** One zone. */
@@ -31,7 +31,7 @@ export type Zone = typeof Zone.Type
 
 /** `Zone` on the wire. */
 export declare namespace Zone {
-  export type Encoded = "front" | "back" | "cold"
+  export type Encoded = "Front" | "Back" | "Cold"
 }
 
 // 7. `@alchemy.run/domain` blocks: the library takes the literal name, the composer the record.

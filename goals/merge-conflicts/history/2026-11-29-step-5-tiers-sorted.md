@@ -2,7 +2,6 @@
 type: History
 title: "Step 5: the three checks name no law, and the root registries are in name order"
 description: What step 5 of the merge-conflicts goal built, how turbo.json was sorted, and what was checked.
-from: goals/merge-conflicts
 ---
 
 # Step 5, 2026-11-29

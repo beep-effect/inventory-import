@@ -69,6 +69,7 @@ const storage = (of: Record<string, string>) =>
     get length() {
       return R.size(of)
     }
+    // literal-case: property names on the referenced type.
   }) satisfies Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">
 
 /** Each request is recorded by the page open when the client sends it. */
@@ -218,7 +219,7 @@ export const openPage = (input: {
   return page
 }
 
-const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false, signUp: "closed" })
+const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false, signUp: "Closed" })
 const organizations = [
   OrganizationChoice.make({ id: OrganizationId.make("org_prairie"), name: DisplayName.make("Prairie") }),
   OrganizationChoice.make({ id: OrganizationId.make("org_northline"), name: DisplayName.make("Northline") })
@@ -227,26 +228,33 @@ const organizations = [
 const sessionJson = (state: SessionState): string =>
   Result.getOrThrowWith(S.encodeResult(S.fromJsonString(SessionState))(state), identity)
 
-/** The web fixtures' test accounts, named in lower case. */
-export const TestAccount = LiteralKit(["dana", "marcus"]).annotate({ description: "A web fixture's test account" })
+/** The web fixtures' test accounts, used in session fixtures. */
+export const TestAccount = LiteralKit(["Dana", "Marcus"]).annotate({ description: "A web fixture's test account" })
 /** The decoded value of `TestAccount`. */
 export type TestAccount = typeof TestAccount.Type
 /** The encoded value of `TestAccount`, written out. */
 export declare namespace TestAccount {
-  export type Encoded = "dana" | "marcus"
+  export type Encoded = "Dana" | "Marcus"
 }
-/** The web fixtures' organizations, named in lower case. */
-export const TestOrganization = LiteralKit(["prairie", "northline"]).annotate({
+/** The web fixtures' organizations, used in session fixtures. */
+export const TestOrganization = LiteralKit(["Prairie", "Northline"]).annotate({
   description: "A web fixture's organization"
 })
 /** The decoded value of `TestOrganization`. */
 export type TestOrganization = typeof TestOrganization.Type
 /** The encoded value of `TestOrganization`, written out. */
 export declare namespace TestOrganization {
-  export type Encoded = "prairie" | "northline"
+  export type Encoded = "Prairie" | "Northline"
 }
 
-/** The session's answer for a member: their account (named in lower case), and the organization they act in. */
+const accountName = { Dana: "dana", Marcus: "marcus" } as const satisfies Record<TestAccount, string>
+/** The organization names used in seeded IDs and session answers. */
+export const organizationName = { Prairie: "prairie", Northline: "northline" } as const satisfies Record<
+  TestOrganization,
+  string
+>
+
+/** The session's answer for a member: their account (used in session fixtures), and the organization they act in. */
 export const signedInAs = ({
   who,
   organization
@@ -256,13 +264,13 @@ export const signedInAs = ({
 }): string =>
   sessionJson(
     Ready.make({
-      email: Result.getOrThrow(S.decodeResult(AccountEmail)(`${who}@example.com`)),
+      email: Result.getOrThrow(S.decodeResult(AccountEmail)(`${accountName[who]}@example.com`)),
       actor: Member.make({
-        id: MemberId.make(`mem_${who}`),
-        name: DisplayName.make(who),
+        id: MemberId.make(`mem_${accountName[who]}`),
+        name: DisplayName.make(accountName[who]),
         role: "admin",
-        organizationId: OrganizationId.make(`org_${organization}`),
-        organizationName: DisplayName.make(organization)
+        organizationId: OrganizationId.make(`org_${organizationName[organization]}`),
+        organizationName: DisplayName.make(organizationName[organization])
       }),
       organizations,
       features

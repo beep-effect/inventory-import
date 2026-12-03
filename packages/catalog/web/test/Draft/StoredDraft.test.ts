@@ -27,7 +27,7 @@ import { claimDraft, keepWaiting, keptWaiting, takeUpGoneTabs } from "@inventory
 import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
 import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
 import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
-import { reviewUntickedAt } from "@inventory/catalog-web/ReviewDraft.atoms"
+import { reviewUntickedOf } from "@inventory/catalog-web/Review/ReviewDraft.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
@@ -223,14 +223,14 @@ describe("the review's saved progress", () => {
       yield* Effect.scoped(
         Effect.gen(function* () {
           const registry = yield* page()
-          registry.set(reviewUntickedAt(importId)(0), unticked)
+          registry.set(reviewUntickedOf(importId)(0), unticked)
         })
       )
       expect(R.keys(browser.kept)).toEqual([
         "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001"
       ])
       const reopened = yield* page()
-      expect(reopened.get(reviewUntickedAt(importId)(0))).toEqual(unticked)
+      expect(reopened.get(reviewUntickedOf(importId)(0))).toEqual(unticked)
     })
   )
 })

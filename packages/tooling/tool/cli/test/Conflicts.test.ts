@@ -71,20 +71,20 @@ describe("conflicts census", () => {
         kindOf
       )
     ).toEqual([
-      "log",
-      "log",
-      "status",
-      "status",
-      "status",
-      "generated",
-      "generated",
-      "generated",
-      "generated",
-      "registry",
-      "registry",
-      "source",
-      "source",
-      "source"
+      "Log",
+      "Log",
+      "Status",
+      "Status",
+      "Status",
+      "Generated",
+      "Generated",
+      "Generated",
+      "Generated",
+      "Registry",
+      "Registry",
+      "Source",
+      "Source",
+      "Source"
     ])
   })
 

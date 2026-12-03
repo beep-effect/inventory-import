@@ -15,7 +15,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { Node } from "./tryCode.ts"
-import { child, children, nameOf, nodes, nodesIn } from "./tryCode.ts"
+import { child, children, nameOf, nodes, nodesIn, syntaxNodeTypes } from "./tryCode.ts"
 
 /** The node itself, or the expression a pair of brackets holds. */
 const unwrapped = (node: Node): Node =>
@@ -65,7 +65,7 @@ const isGuardCall = (input: {
   })
 
 /** Whether a node is the literal `true` or `false`. */
-const isBooleanLiteral = (node: Node): boolean => node.type === "Literal" && P.isBoolean(node["value"])
+const isBooleanLiteral = (node: Node): boolean => node.type === syntaxNodeTypes.Literal && P.isBoolean(node["value"])
 
 /**
  * The places of a test that narrows a `Result`, an `Exit` or an `Option` by hand, each as its offset:
@@ -82,7 +82,7 @@ export const handNarrowings = (program: Node): ReadonlyArray<number> =>
       pick: (node): O.Option<true> =>
         O.flatMap(callOf(node), ({ args, callee }) => {
           const asserted =
-            callee.type === "Identifier" &&
+            callee.type === syntaxNodeTypes.Identifier &&
             A.contains(["assertTrue", "assertFalse"], nameOf(callee)) &&
             O.match(A.head(args), {
               onNone: () => false,
@@ -101,7 +101,7 @@ export const handNarrowings = (program: Node): ReadonlyArray<number> =>
               {
                 onNone: () => false,
                 onSome: (inner) =>
-                  inner.callee.type === "Identifier" &&
+                  inner.callee.type === syntaxNodeTypes.Identifier &&
                   nameOf(inner.callee) === "expect" &&
                   O.match(A.head(inner.args), {
                     onNone: () => false,
@@ -119,7 +119,7 @@ export const handNarrowings = (program: Node): ReadonlyArray<number> =>
 /** Whether a function node gives back its one parameter unchanged: `(a) => a`, or `identity` itself. */
 const isIdentity = (node: Node): boolean => {
   const value = unwrapped(node)
-  if (value.type === "Identifier") return nameOf(value) === "identity"
+  if (value.type === syntaxNodeTypes.Identifier) return nameOf(value) === "identity"
   if (value.type === "MemberExpression") {
     return O.match(memberNames(value), { onNone: () => false, onSome: ({ name }) => name === "identity" })
   }
@@ -128,11 +128,12 @@ const isIdentity = (node: Node): boolean => {
     onEmpty: () => false,
     onNonEmpty: (params) =>
       A.length(params) === 1 &&
-      A.headNonEmpty(params).type === "Identifier" &&
+      A.headNonEmpty(params).type === syntaxNodeTypes.Identifier &&
       O.match(child(value, "body"), {
         onNone: () => false,
         onSome: (body) =>
-          unwrapped(body).type === "Identifier" && nameOf(unwrapped(body)) === nameOf(A.headNonEmpty(params))
+          unwrapped(body).type === syntaxNodeTypes.Identifier &&
+          nameOf(unwrapped(body)) === nameOf(A.headNonEmpty(params))
       })
   })
 }
@@ -144,7 +145,7 @@ const onSomeOf = (handlers: Node): O.Option<Node> =>
         A.findFirst(
           nodes(handlers["properties"]),
           (property) =>
-            property.type === "Property" &&
+            property.type === syntaxNodeTypes.Property &&
             property["computed"] !== true &&
             O.match(child(property, "key"), { onNone: () => false, onSome: (key) => nameOf(key) === "onSome" })
         ),
@@ -219,7 +220,7 @@ export const literalUnionAliases = (program: Node): ReadonlyArray<number> => {
 /** The name a call's callee starts from: `it` for `it.effect.each(…)`, through members and calls. */
 const calleeRoot = (node: Node): string => {
   const at = unwrapped(node)
-  if (at.type === "Identifier") return nameOf(at)
+  if (at.type === syntaxNodeTypes.Identifier) return nameOf(at)
   const next =
     at.type === "MemberExpression" ? child(at, "object") : at.type === "CallExpression" ? child(at, "callee") : O.none()
   return O.match(next, { onNone: () => "", onSome: calleeRoot })

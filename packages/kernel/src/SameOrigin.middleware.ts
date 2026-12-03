@@ -22,15 +22,19 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { CrossSiteRequest } from "./AccessError.errors.ts"
 import { $I } from "./internal/identity.ts"
 
+// literal-case: HTTP method names
 const ReadMethod = LiteralKit(["GET", "HEAD", "OPTIONS"]).pipe(
   $I.annotate("ReadMethod", { description: "Uppercase request methods allowed for reads" })
 )
+// literal-case: Sec-Fetch-Site header values.
 const OwnFetchSite = LiteralKit(["same-origin", "none"]).pipe(
   $I.annotate("OwnFetchSite", { description: "Sec-Fetch-Site values that allow a write" })
 )
+// literal-case: Sec-Fetch-Site header values.
 const FetchSite = LiteralKit(["same-origin", "same-site", "cross-site", "none"]).pipe(
   $I.annotate("FetchSite", { description: "The Sec-Fetch-Site values a browser sends (Fetch Metadata)" })
 )
+// literal-case: serialized opaque Origin header.
 const OpaqueOrigin = LiteralKit(["null"]).pipe(
   $I.annotate("OpaqueOrigin", {
     description: "The Origin a browser sends for an opaque origin: a sandboxed frame, or a redirect across sites"

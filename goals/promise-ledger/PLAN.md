@@ -2,7 +2,6 @@
 type: Plan
 title: Promise ledger, plan
 description: The order of the promise-ledger work, by package from the ledger's own numbers, each step's owner and where it stands.
-from: explorations/ideal-architecture
 ---
 
 # Plan

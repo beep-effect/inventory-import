@@ -2,7 +2,6 @@
 type: Plan
 title: The person's session, plan
 description: The steps from a prepared session to a recorded one - Benjamin runs it, the agent turns each problem it found into a fix or a question, and the hold on new machinery ends.
-from: explorations/ideal-architecture
 ---
 
 # Plan

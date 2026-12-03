@@ -26,7 +26,7 @@ import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -42,8 +42,8 @@ const membership: {
   MemoryMembership.make({
     member,
     link: removed
-      ? MembershipLink.cases.removed.make({})
-      : MembershipLink.cases.linked.make({ userId: UserId.make(`usr_${member.id}`) }),
+      ? MembershipLink.cases.Removed.make({})
+      : MembershipLink.cases.Linked.make({ userId: UserId.make(`usr_${member.id}`) }),
     joinedAt: O.none()
   })
 )
@@ -80,7 +80,7 @@ layer(lookupOver(BetterAuthTest.signedOut))("nobody signed in", (it) => {
     "is refused with the sentence to sign in",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionVerdict, SessionLookup> {
       const refused = yield* Effect.flip(verdictOf(Headers.empty))
-      expect(refused).toEqual(NotSignedIn.make({ reason: "Sign in to continue." }))
+      expect(refused).toEqual(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     })
   )
 })
@@ -110,8 +110,8 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
       const refused = yield* Effect.flip(verdictOf(Headers.fromInput({ [pageMemberHeader]: "mem_dana/org_northline" })))
       expect(refused).toEqual(
         NotSignedIn.make({
-          reason: "This page was opened for somebody else than is signed in now. Load the page again.",
-          cause: "another member"
+          detail: AccessReason.cases.AnotherMember.make({}),
+          cause: "AnotherMember"
         })
       )
     })
@@ -125,8 +125,8 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
       )
       expect(refused).toEqual(
         NotSignedIn.make({
-          reason: "This page was opened for somebody else than is signed in now. Load the page again.",
-          cause: "another member"
+          detail: AccessReason.cases.AnotherMember.make({}),
+          cause: "AnotherMember"
         })
       )
     })
@@ -147,8 +147,8 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
         const refused = yield* Effect.flip(verdictOf(Headers.fromInput({ [pageMemberHeader]: text })))
         expect(refused).toEqual(
           NotSignedIn.make({
-            reason: "This page was opened for somebody else than is signed in now. Load the page again.",
-            cause: "another member"
+            detail: AccessReason.cases.AnotherMember.make({}),
+            cause: "AnotherMember"
           })
         )
       })
@@ -199,7 +199,7 @@ layer(
     "is refused with the sentence to join one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionVerdict, SessionLookup> {
       const refused = yield* Effect.flip(verdictOf(Headers.empty))
-      expect(refused).toEqual(NotSignedIn.make({ reason: "You are signed in but not part of an organization yet." }))
+      expect(refused).toEqual(NotSignedIn.make({ detail: AccessReason.cases.NoOrganization.make({}) }))
     })
   )
 })

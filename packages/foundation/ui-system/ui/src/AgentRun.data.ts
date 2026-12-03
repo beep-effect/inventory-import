@@ -7,4 +7,4 @@
 import type { RunStatus } from "./values/RunStatus.value.ts"
 
 /** What a step's status is called, in words, so it is read without its icon. */
-export const statusWords: Readonly<Record<RunStatus, string>> = { running: "Running", done: "Done", failed: "Failed" }
+export const statusWords: Readonly<Record<RunStatus, string>> = { Running: "Running", Done: "Done", Failed: "Failed" }

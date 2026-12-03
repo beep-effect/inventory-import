@@ -46,15 +46,15 @@ describe("the help law", () => {
     const lines = A.map(helpFindings([helpTreeOf({ root: lacking, door })]), helpSentence)
     expect(A.map(lines, (line) => [line.to, line.text])).toEqual([
       [
-        "err",
+        "Err",
         "docs:check FAIL  `bun run beep keys`'s flag --write has no description: give it one with Flag.withDescription"
       ],
       [
-        "err",
+        "Err",
         "docs:check FAIL  `bun run beep keys`'s argument <file> has no description: give it one with Argument.withDescription"
       ],
       [
-        "err",
+        "Err",
         "docs:check FAIL  `bun run beep keys` has no example: give it one with example from the CLI's Door.data.ts"
       ]
     ])
@@ -64,7 +64,7 @@ describe("the help law", () => {
     const tree = helpTreeOf({ root: whole, door })
     const lines = A.map(helpFindings([tree, tree]), helpSentence)
     expect(A.map(lines, (line) => [line.to, line.text])).toEqual([
-      ["out", "docs:check OK  the help of 2 CLIs is whole: 4 commands, each described with an example"]
+      ["Out", "docs:check OK  the help of 2 CLIs is whole: 4 commands, each described with an example"]
     ])
   })
 

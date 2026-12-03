@@ -1,11 +1,11 @@
 /**
- * The grid's fixed widths that the column widths and the bands both read: a `fill` column's least, the expand
+ * The grid's fixed widths that the column widths and the bands both read: a `Fill` column's least, the expand
  * button's, the actions cell's own chrome. Moved from `GridWidths.rules.ts`.
  *
  * @packageDocumentation
  */
 
-/** A `fill` column's least width when the caller gives none. */
+/** A `Fill` column's least width when the caller gives none. */
 export const fillLeast = 160
 /** The expand button before the row number, with its gap. */
 export const expander = 24 + 4

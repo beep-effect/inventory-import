@@ -34,11 +34,11 @@ const $I = $RepoCliId.create("commands/Laws/ConflictMarkers.check")
 export const conflictMarker = "^(<{7} |[|]{7} |={7}$|>{7} )"
 
 /** Which of the four lines a line is, if any. */
-const markerOf = (line: string): O.Option<"open" | "base" | "between" | "close"> => {
-  if (Str.startsWith(`${Str.repeat(7)("<")} `)(line)) return O.some("open")
-  if (Str.startsWith(`${Str.repeat(7)("|")} `)(line)) return O.some("base")
-  if (line === Str.repeat(7)("=")) return O.some("between")
-  if (Str.startsWith(`${Str.repeat(7)(">")} `)(line)) return O.some("close")
+const markerOf = (line: string): O.Option<"Open" | "Base" | "Between" | "Close"> => {
+  if (Str.startsWith(`${Str.repeat(7)("<")} `)(line)) return O.some("Open")
+  if (Str.startsWith(`${Str.repeat(7)("|")} `)(line)) return O.some("Base")
+  if (line === Str.repeat(7)("=")) return O.some("Between")
+  if (Str.startsWith(`${Str.repeat(7)(">")} `)(line)) return O.some("Close")
   return O.none()
 }
 
@@ -64,10 +64,10 @@ export const markdownMarkers = (lines: ReadonlyArray<string>): ReadonlyArray<num
     }
     if (fenced) return
     O.map(markerOf(line), (marker) => {
-      if (marker === "open") open = true
-      if (marker === "between" && !open) return
+      if (marker === "Open") open = true
+      if (marker === "Between" && !open) return
       found.push(at + 1)
-      if (marker === "close") open = false
+      if (marker === "Close") open = false
     })
   })
   return found

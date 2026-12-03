@@ -2,7 +2,6 @@
 type: Plan
 title: "doc-standard, plan"
 description: The steps of the doc-standard goal and their status.
-from: explorations/documentation
 ---
 
 # Plan

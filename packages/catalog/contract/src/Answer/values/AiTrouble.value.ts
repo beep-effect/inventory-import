@@ -7,10 +7,10 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Why no model answered, in the six cases the screens have words for (`modelSentences`). */
-export const AiTrouble = LiteralKit(["noKey", "off", "refused", "busy", "badAnswer", "down"]).annotate({
+export const AiTrouble = LiteralKit(["NoKey", "Off", "Refused", "Busy", "BadAnswer", "Down"]).annotate({
   description:
-    "noKey: no key is set. off: AI is turned off, with or without a key. refused: the key was refused or its account has no credit left (trying again " +
-    "will not help). busy: rate-limited. badAnswer: an answer that did not fit. down: anything else."
+    "noKey: no key is set. off: AI is turned off, with or without a key. Refused: the key was refused or its account has no credit left (trying again " +
+    "will not help). Busy: rate-limited. BadAnswer: an answer that did not fit. Down: anything else."
 })
 
 export const aiTroubles = AiTrouble.literals
@@ -22,5 +22,5 @@ export type ModelTrouble = AiTrouble
 export type AiTrouble = typeof AiTrouble.Type
 /** The encoded value of `AiTrouble`, written out. */
 export declare namespace AiTrouble {
-  export type Encoded = "noKey" | "off" | "refused" | "busy" | "badAnswer" | "down"
+  export type Encoded = "NoKey" | "Off" | "Refused" | "Busy" | "BadAnswer" | "Down"
 }

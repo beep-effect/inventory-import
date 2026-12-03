@@ -2,7 +2,6 @@
 type: History
 title: "Step 16: the fold's three long properties side by side"
 description: Why the fold test became four files, what keeps each assertion as strong as before, and how long the fold takes after.
-from: goals/ci-speed
 ---
 
 # Step 16, the fold's long properties side by side

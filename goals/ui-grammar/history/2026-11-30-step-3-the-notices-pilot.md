@@ -2,7 +2,6 @@
 type: History
 title: "Step 3, the pilot's notices: what moved, what the pattern key needed, and what was seen on screen"
 description: What step 3's status cell would say beyond its word, the notices of packages/catalog/web as the first module folder under the UI grammar, the first pattern key with a .tsx target in each tool, what three reviewers found, what was typed and read on screen, and two defects met on the way that are not this step's.
-from: goals/ui-grammar
 ---
 
 # The pilot's notices, 2026-11-30

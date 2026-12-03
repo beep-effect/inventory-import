@@ -32,7 +32,7 @@ import { RoleChange } from "./values/RoleChange.value.ts"
 
 /** The people of the organization, as the server has them, with each optimistic change on top while it is saved. */
 export const people = shown(
-  accessApi.query((api) => api.people.list(), { keep: "unwatched", reactivityKeys: O.some(accessKeys.people) })
+  accessApi.query((api) => api.people.list(), { keep: "Unwatched", reactivityKeys: O.some(accessKeys.people) })
 )
 
 /** The people whose role is on its way to the server: their row shows the new role, and waits for it. */

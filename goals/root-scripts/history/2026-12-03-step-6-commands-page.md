@@ -2,7 +2,6 @@
 type: History
 title: "Step 6, the page: docs/commands.md generated from the three CLIs' help and the package.json lines"
 description: The page's 126 hand-written row annotations are gone; every cell is the help's or a package.json line's, a tool line's words are the page's prose, a row's extra words moved into its command's --help, and docs check refuses a law whose line runs no command.
-from: goals/root-scripts
 ---
 
 # Step 6, 2026-12-03

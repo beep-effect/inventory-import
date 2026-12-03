@@ -21,7 +21,7 @@ export class StoreSuggestions extends S.Opaque<StoreSuggestions, { readonly bran
     suggestions: S.Array(Suggestion).pipe(
       S.annotateKey({ description: "The suggestions to store, each with its id already made" })
     ),
-    audit: Activity.pipe(S.annotateKey({ description: '"Asked for suggestions", written in the same batch' }))
+    audit: Activity.pipe(S.annotateKey({ description: '"AskedForSuggestions", written in the same batch' }))
   }).annotate({ identifier: "StoreSuggestions", description: "New suggestions for an import, with their audit line" })
 ) {}
 export declare namespace StoreSuggestions {

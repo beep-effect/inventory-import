@@ -11,6 +11,6 @@
  * @since 0.0.0
  */
 export const uploadedLine = (input: { readonly fileName: string; readonly rowCount: number }) => ({
-  action: "Uploaded a file" as const,
+  action: "UploadedAFile" as const,
   detail: `${input.fileName}: ${input.rowCount} rows staged, nothing imported yet`
 })

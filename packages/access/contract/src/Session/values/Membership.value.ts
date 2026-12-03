@@ -30,7 +30,7 @@ export class Membership extends S.Opaque<Membership, { readonly brand: unique sy
   }).pipe(
     $I.annoteSchema("Membership", {
       description: "An organization the account belongs to, earliest first, and its role there.",
-      ...noTerm("screen")
+      ...noTerm("Screen")
     })
   )
 ) {}

@@ -38,7 +38,7 @@ type Input = {
   readonly commandId: RequestId
   readonly read: ReviewRead
   readonly selected: Pick<DecisionStep, "step" | "change">
-  readonly direction: "undo" | "redo"
+  readonly direction: "Undo" | "Redo"
 }
 
 type ActsOptions = NonNullable<Parameters<Client["ImportActs"]["list"]>[1]>
@@ -146,7 +146,7 @@ export const queueHistoryPress = Effect.fnUntraced(function* (
   const offered = yield* findStep(input)
   if (O.isNone(offered)) return O.none()
   const selected = offered.value
-  if (input.direction === "undo") return yield* undo({ ...input, selected })
+  if (input.direction === "Undo") return yield* undo({ ...input, selected })
   if (!selected.redo) return O.none()
   const { importId, commandId, read } = input
   // Keep the place that backed the press. A decision received after the press must still be able to refuse it.
@@ -202,12 +202,12 @@ export const readReviewHistory = (
           Effect.fnUntraced(function* (entry): Effect.fn.Return<O.Option<HistoryStep>, S.SchemaError> {
             const { step, change, label } = entry
             if (DecisionStep.guards.Row(entry)) {
-              return O.some(HistoryStep.make({ step, change, label, kind: "row", rows: [entry.row] }))
+              return O.some(HistoryStep.make({ step, change, label, kind: "Row", rows: [entry.row] }))
             }
             const group = MutableHashMap.get(groupsByChange, change)
             if (O.isNone(group) || group.value.step !== step) return O.none()
             const rows = yield* decodeGroupRows(group.value.rows)
-            return O.some(HistoryStep.make({ step, change, label, kind: "group", rows: A.dedupe(A.flatten(rows)) }))
+            return O.some(HistoryStep.make({ step, change, label, kind: "Group", rows: A.dedupe(A.flatten(rows)) }))
           }),
           { concurrency: 1 }
         )

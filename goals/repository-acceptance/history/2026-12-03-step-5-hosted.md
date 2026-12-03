@@ -2,7 +2,6 @@
 type: History
 title: "Hosted import and take-back in Acceptance (test)"
 description: The staging revision, row counts, independent inventory reads and take-back for step 5.
-from: goals/repository-acceptance
 ---
 
 # Hosted import and take-back, 2026-12-03

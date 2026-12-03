@@ -27,8 +27,8 @@ import type { OpenWorkbook } from "./values/OpenWorkbook.value.ts"
  * again whenever the person comes back to the tab, however fresh, so decisions made on another screen show up.
  */
 export const importViewOf = perKey((id: ImportId) =>
-  catalogApi.query((api) => api.imports.get({ params: { id } }), {
-    keep: "unwatched",
+  catalogApi.query((api) => api.imports.get({ query: { row: [] }, params: { id } }), {
+    keep: "Unwatched",
     reactivityKeys: O.some(catalogKeys.import(id))
   })
 )
@@ -60,7 +60,7 @@ export const followRemovalOf = perKey((id: ImportId) =>
 
 /** One staged file's rows. They never change once staged: asked for once and kept for the page. */
 export const importTableOf = perKey((id: ImportId) =>
-  catalogApi.query((api) => api.imports.table({ params: { id } }), { keep: "page", reactivityKeys: O.none() })
+  catalogApi.query((api) => api.imports.table({ params: { id } }), { keep: "Page", reactivityKeys: O.none() })
 )
 
 /**

@@ -26,7 +26,7 @@ import { editor } from "./database.ts"
 
 export const head = StagedHead.make({
   fileName: "fixture.csv",
-  kind: "csv",
+  kind: "Csv",
   sheet: O.none(),
   headerRowNumber: 1,
   columns: [StagedColumn.make({ index: 0, letter: "A", label: "SKU" })],
@@ -90,6 +90,6 @@ export const confirm = Effect.fnUntraced(function* (input: {
       audit: line
     })
   )
-  assertTrue(Confirmed.guards.confirmed(result), "the fixture must confirm")
+  assertTrue(Confirmed.guards.Confirmed(result), "the fixture must confirm")
   return id
 })

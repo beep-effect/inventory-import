@@ -22,6 +22,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -48,7 +49,7 @@ const lines = [
 /** A file whose first five columns have headings the app knows and whose last five have none. */
 const table = StagedTable.make({
   fileName: "items.csv",
-  kind: "csv",
+  kind: "Csv",
   sheet: O.none(),
   headerRowNumber: 1,
   columns: A.map(labels, (label, index) =>
@@ -76,7 +77,7 @@ const columnsUnder = (choices: ReadonlyArray<MappingChoice>): FieldColumns =>
     ...matchColumns({ table, choices }),
     ...A.flatMap(choices, (choice): ReadonlyArray<ColumnMatch> =>
       O.match(choice.column, {
-        onNone: () => [ColumnMatch.cases.person.make({ field: choice.field, column: O.none() })],
+        onNone: () => [ColumnMatch.cases.Person.make({ field: choice.field, column: O.none() })],
         onSome: () => []
       })
     )
@@ -134,6 +135,7 @@ const run = (picks: ReadonlyArray<Pick>): Effect.Effect<Run, S.SchemaError | Sto
 /** What `review` reads under some choices, with the column each field reads but not how it was settled. */
 const readingUnder = (choices: ReadonlyArray<MappingChoice>) => {
   const { mapping, ...rest } = review({
+    formatters: englishReviewFormatters,
     table,
     choices,
     decisions: {},
@@ -166,10 +168,10 @@ describe("the choices read back from the columns", () => {
     const skuUnmatched = MatchingColumns.make({
       matching: 1,
       change: 1,
-      columns: fieldColumnsOf([...matchColumns({ table, choices: [] }), ColumnMatch.cases.none.make({ field: "sku" })])
+      columns: fieldColumnsOf([...matchColumns({ table, choices: [] }), ColumnMatch.cases.None.make({ field: "sku" })])
     })
     const derived = choicesAt({ head, columnsAt: [staged, skuUnmatched] })
-    expect(derived).toEqual([MappingChoice.make({ field: "sku", column: O.none(), by: "person", at: 1 })])
+    expect(derived).toEqual([MappingChoice.make({ field: "sku", column: O.none(), by: "Person", at: 1 })])
     expect(readingUnder(derived).columns).toContainEqual(["sku", O.none()])
   })
 })

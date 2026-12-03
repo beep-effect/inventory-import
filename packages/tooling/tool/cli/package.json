@@ -59,6 +59,7 @@
     "keys:check": "bun src/bin.main.ts laws keys",
     "lint": "oxlint --quiet src test",
     "literal-aliases:check": "bun src/bin.main.ts laws literal-aliases",
+    "literal-case:check": "bun src/bin.main.ts laws literal-case",
     "locale-format:check": "bun src/bin.main.ts laws locale-format",
     "lockfile:check": "bun src/bin.main.ts deps lockfile",
     "loggers:check": "bun src/bin.main.ts laws loggers",

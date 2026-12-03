@@ -21,7 +21,7 @@ import { beforeEach, vi } from "vitest"
 import { referenceLine, sayCause, sayError } from "@inventory/client/SayError.rules"
 import { installFailureReporting } from "@inventory/client/SayError.runtime"
 import { toastCause, toastError } from "@inventory/client/Toast.browser"
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -59,18 +59,18 @@ const answered = (options: { readonly status: number; readonly headers: Readonly
   })
 
 /** What the app was handed, in order: a failure's tag-less mark, or a defect. */
-const handed: Array<"failure" | "defect"> = []
+const handed: Array<"Failure" | "Defect"> = []
 
 beforeEach(() => {
   handed.length = 0
   toasted.calls.length = 0
   installFailureReporting({
     failure: () => {
-      handed.push("failure")
+      handed.push("Failure")
     },
     defect: () => {
-      const before = A.filter(handed, (said) => said === "defect").length
-      handed.push("defect")
+      const before = A.filter(handed, (said) => said === "Defect").length
+      handed.push("Defect")
       return O.some(before > 0 ? openedAgain : opened)
     }
   })
@@ -85,7 +85,7 @@ describe("the reference of a failure on our side", () => {
     expect(referenceLine(said)).toEqual(O.some(`Reference ${served}`))
     expect(sayError(failed, { fields: {} }).reference).toEqual(O.some(served))
     // A server's failure is not the browser's bug: it is logged once, never reported as a defect.
-    expect(handed).toEqual(["failure"])
+    expect(handed).toEqual(["Failure"])
   })
 
   it("reads a wrapped HTTP reference and leaves an absent wrapper cause without one", () => {
@@ -103,7 +103,7 @@ describe("the reference of a failure on our side", () => {
   it("reports callable and primitive failures each time", () => {
     const callable = () => undefined
     for (const failure of [callable, callable, "refused", "refused"]) sayError(failure, { fields: {} })
-    expect(handed).toEqual(["failure", "failure", "failure", "failure"])
+    expect(handed).toEqual(["Failure", "Failure", "Failure", "Failure"])
   })
 
   it("is none for a 5xx answer without the header, or with a value that is no trace id", () => {
@@ -114,14 +114,17 @@ describe("the reference of a failure on our side", () => {
   })
 
   it("is none for a refusal, even one whose answer carried the header: a refusal is the app working", () => {
-    const refused = Forbidden.make({ reason: "You are a viewer in Example Works.", required: "editor" })
+    const refused = Forbidden.make({
+      detail: AccessReason.cases.MemberRole.make({ role: "viewer", organization: "Example Works", required: "editor" }),
+      required: "editor"
+    })
     const said = sayError(refused, { fields: {} })
     expect(said.reference).toEqual(O.none())
     expect(referenceLine(said)).toEqual(O.none())
     expect(
       sayError(answered({ status: 429, headers: { [referenceHeader]: served } }), { fields: {} }).reference
     ).toEqual(O.none())
-    expect(handed).toEqual(["failure", "failure"])
+    expect(handed).toEqual(["Failure", "Failure"])
   })
 
   it("is the trace the app opened for a defect met in the browser, reported once", () => {
@@ -129,7 +132,7 @@ describe("the reference of a failure on our side", () => {
     const first = sayCause(cause, { fields: {} })
     expect(O.map(first, (said) => said.title)).toEqual(O.some("Something went wrong on our side"))
     expect(O.flatMap(first, (said) => said.reference)).toEqual(O.some(opened))
-    expect(handed).toEqual(["defect"])
+    expect(handed).toEqual(["Defect"])
   })
 
   it("is one report and one reference when a toast and then an alert say the same defect", () => {
@@ -140,7 +143,7 @@ describe("the reference of a failure on our side", () => {
       `It may not have gone through. Reload the page to see what is stored before trying again.\nReference ${opened}`
     ])
     expect(O.flatMap(alert, (said) => said.reference)).toEqual(O.some(opened))
-    expect(handed).toEqual(["defect"])
+    expect(handed).toEqual(["Defect"])
   })
 
   it("says an answer whose status is no whole number as unreadable, never failing to say it", () => {
@@ -166,10 +169,20 @@ describe("the reference of a failure on our side", () => {
 
   it("is shown in a toast under the sentence, on its own line", () => {
     toastError(answered({ status: 500, headers: { [referenceHeader]: served } }), { lead: O.none() })
-    toastError(Forbidden.make({ reason: "You are a viewer in Example Works.", required: "editor" }), { lead: O.none() })
+    toastError(
+      Forbidden.make({
+        detail: AccessReason.cases.MemberRole.make({
+          role: "viewer",
+          organization: "Example Works",
+          required: "editor"
+        }),
+        required: "editor"
+      }),
+      { lead: O.none() }
+    )
     expect(A.map(toasted.calls, (call) => call.description)).toEqual([
       `It may not have gone through. Reload the page to see what is stored before trying again.\nReference ${served}`,
-      "You are a viewer in Example Works."
+      "You are a viewer in Example Works. This needs the editor role: ask an admin there."
     ])
     expect(A.map(toasted.calls, (call) => call.style?.whiteSpace)).toEqual(["pre-line", undefined])
   })

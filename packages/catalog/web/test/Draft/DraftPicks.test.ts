@@ -223,7 +223,7 @@ describe("the confirm and a row that waits", () => {
       A.map(pressed.effects, DraftEffect.guards.Send),
       pressed.draft.confirm,
       A.map(sends(pressed), (send) => send.over)
-    ]).toEqual([[true], "waiting", [{ "row-1": [O.some(acceptedOut)] }]])
+    ]).toEqual([[true], "Waiting", [{ "row-1": [O.some(acceptedOut)] }]])
   })
 
   it("refused for an accept taken back, a row left with nothing goes as a put-back where the server holds more", () => {
@@ -243,7 +243,7 @@ describe("the confirm and a row that waits", () => {
       DraftEvent.cases.ConfirmStale.make({
         id: confirmed.draft.lastId,
         accepts: [
-          StaleAccept.make({ rowId: "row-1", field: "unitCost", kind: "accept" as const }, { disableChecks: true })
+          StaleAccept.make({ rowId: "row-1", field: "unitCost", kind: "Accept" as const }, { disableChecks: true })
         ]
       })
     )
@@ -259,7 +259,7 @@ describe("the line that names what a match took back", () => {
     revision: 7,
     by: "Marcus Oyelaran",
     field: "unitCost",
-    kind: "accept",
+    kind: "Accept",
     count: 3,
     rows: [RowId.make("row-4"), RowId.make("row-9"), RowId.make("row-12")]
   })

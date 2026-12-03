@@ -32,6 +32,7 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { itemsOfRow, needsAtStart } from "@inventory/catalog-domain/Review/Review.rules"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -65,9 +66,11 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"items" | "imports"> | Models | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -86,7 +89,7 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       const unrecorded = yield* statusOf({ importId: begun.id, memberId: "mem_marcus" })
       assertNone(unrecorded)
 
-      const staged = yield* client.imports.get({ params: { id: begun.id } }).pipe(marcus)
+      const staged = yield* client.imports.get({ query: { row: [] }, params: { id: begun.id } }).pipe(marcus)
       const confirmed = yield* client.imports
         .commit({
           params: { id: staged.id },
@@ -100,20 +103,22 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
         })
         .pipe(marcus)
       const stored = yield* client.items.list().pipe(marcus)
-      expect(confirmed.status).toBe("imported")
+      expect(confirmed.status).toBe("Imported")
       expect(stored.length).toBeGreaterThan(0)
 
       const back = yield* client.imports
         .takeBack({ params: { id: staged.id }, payload: takeBackOf(confirmed) })
         .pipe(marcus)
-      expect(back.status).toBe("takenBack")
+      expect(back.status).toBe("TakenBack")
       const left = yield* client.items.list().pipe(marcus)
       expect(left).toEqual([])
 
       const reopened = yield* client.imports.reopen({ params: { id: staged.id } }).pipe(marcus)
-      expect(reopened.status).toBe("open")
+      expect(reopened.status).toBe("Open")
       yield* client.imports.remove({ params: { id: staged.id }, payload: removeOf(reopened) }).pipe(marcus)
-      const gone = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus, Effect.flip)
+      const gone = yield* client.imports
+        .get({ query: { row: [] }, params: { id: staged.id } })
+        .pipe(marcus, Effect.flip)
       expect(S.is(ImportNotFound)(gone)).toBe(true)
       const after = yield* statusOf({ importId: staged.id, memberId: "mem_marcus" })
       assertNone(after)

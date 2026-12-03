@@ -12,9 +12,11 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -26,7 +28,7 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { ciSteps } from "../src/commands/Ci/Ci.command.ts"
-import { securityMarker } from "../src/commands/Ci/Ci.rules.ts"
+import { securityMarker, sharedCache } from "../src/commands/Ci/Ci.rules.ts"
 import { IssueComment, OpenIssue } from "../src/commands/Ci/Ci.schema.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
@@ -76,6 +78,7 @@ interface Ran {
   readonly output: string
   readonly env: string
   readonly summary: string
+  // literal-case: a test's own words for how a run ended, beside a failure's message text
   readonly ended: "ok" | "stopped" | string
   readonly writes: ReadonlyArray<string>
 }
@@ -364,6 +367,14 @@ layer(TestConsole.layer)("ci shared-cache and ci robot-pin", (it) => {
       {},
       Effect.gen(function* () {
         const all = { API: "https://cache.example", TEAM: "inventory", TOKEN: "t0ken", MODE: "local:rw,remote:r" }
+        const settings = sharedCache({
+          api: O.some(all.API),
+          team: O.some(all.TEAM),
+          token: O.some(Redacted.make(all.TOKEN)),
+          mode: all.MODE
+        })
+        expect(Formatter.format(settings)).toContain("<redacted>")
+        expect(Formatter.format(settings)).not.toContain(all.TOKEN)
         const shared = yield* step({ args: ["shared-cache"], vars: all })
         expect(shared).toMatchObject({
           out: ["The shared cache, team inventory: local:rw,remote:r"],

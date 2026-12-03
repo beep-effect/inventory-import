@@ -2,7 +2,6 @@
 type: Research
 title: "Lane 05: how a rule is enforced here, and what un-vendoring @beep/identity means"
 description: "The anatomy of one law end to end, the identity rules a law could check with the existing machinery, what create-package writes today, and the mechanical cost of taking @beep/identity off beep-effect's vendor sync, measured by running the laws over an owned copy."
-from: explorations/identity
 ---
 
 # Lane 05: enforcement machinery and un-vendoring

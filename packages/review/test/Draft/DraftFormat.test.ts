@@ -62,7 +62,7 @@ describe("a draft saved by the build before the move", () => {
       assertDefined(redo)
       const redone = redo.before
       expect(O.map(O.flatten(HashMap.get(redone, "row-55")), (d) => d.place)).toEqual(
-        O.some({ kind: "leftOut", wasKept: false })
+        O.some({ kind: "LeftOut", wasKept: false })
       )
       // Redo after the restore puts the two rows back out.
       const rows: ReadonlyArray<ReviewRow> = A.map(["row-55", "row-191", "row-148", "row-195"], (id, i) =>
@@ -79,9 +79,9 @@ describe("a draft saved by the build before the move", () => {
         rejects: false,
         rows,
         state,
-        action: Action.cases.redo.make({})
+        action: Action.cases.Redo.make({})
       }).state
-      expect(O.map(R.get(R.fromEntries(after.decisions), "row-191"), (d) => d.place.kind)).toEqual(O.some("leftOut"))
+      expect(O.map(R.get(R.fromEntries(after.decisions), "row-191"), (d) => d.place.kind)).toEqual(O.some("LeftOut"))
     })
   )
 })
@@ -115,8 +115,8 @@ describe("the row place", () => {
     "reads a kept row the person then left out, and putting it back keeps it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decision = yield* S.decodeEffect(ReviewDecisionFromFlags)({ out: true, kept: true })
-      expect(decision.place).toEqual({ kind: "leftOut", wasKept: true })
-      expect(putBack(decision.place).kind).toBe("kept")
+      expect(decision.place).toEqual({ kind: "LeftOut", wasKept: true })
+      expect(putBack(decision.place).kind).toBe("Kept")
       const flags = yield* S.encodeEffect(ReviewDecisionFromFlags)(decision)
       expect(flags).toEqual({ out: true, kept: true })
     })

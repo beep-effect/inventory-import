@@ -2,7 +2,6 @@
 type: History
 title: "Parts built on the night of 2026-12-01"
 description: The pull requests that built parts 9, 10, 12, 15, 18, 23, 26, 30, 31, 35, 36 and 42, where a status's one link cannot hold them all, and what each showed.
-from: goals/quality-shortlist-build
 ---
 
 # Parts built on the night of 2026-12-01

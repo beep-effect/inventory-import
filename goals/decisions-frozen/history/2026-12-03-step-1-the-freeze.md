@@ -2,7 +2,6 @@
 type: History
 title: "Step 1: the freeze, supersedes:, decisions supersede and the instructions"
 description: "What step 1 built (the freeze against main with the compare lifted out of the plan law, supersedes: as a checked list, the command that writes superseded_by:, the check of the pair, the instructions changed), what it printed on the real tree and in a trial of the whole loop, and the five values written before the freeze."
-from: goals/decisions-frozen
 ---
 
 # Step 1, 2026-12-03

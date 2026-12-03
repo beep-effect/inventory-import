@@ -2,7 +2,6 @@
 type: Research
 title: "Lane 08: the chosen design proved on real files, a prototype of the law and three reviews"
 description: "What nine agents found when the three-verb composer was used on real errors, services, schemas and blocks, the identity law was written as a pure function and run over every owned workspace with its autofix, and Identity.ts was attacked on its types, its run time and its reach."
-from: explorations/identity
 ---
 
 # Lane 08: the proof round

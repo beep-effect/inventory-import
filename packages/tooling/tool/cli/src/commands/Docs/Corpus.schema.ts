@@ -68,6 +68,7 @@ const anchorKey = S.Option(S.NonEmptyString).pipe(
  *
  * @category schemas
  */
+// literal-case: the names of the repository's document folders
 export const CorpusFolder = LiteralKit(["docs", "goals", "explorations", "decisions"]).pipe(
   $I.annoteSchema("CorpusFolder", { description: "A folder whose Markdown files are documents of the corpus" })
 )
@@ -85,7 +86,7 @@ export declare namespace CorpusFolder {
  *
  * @category schemas
  */
-export const FrontmatterHolds = LiteralKit(["empty", "scalar", "list"]).pipe(
+export const FrontmatterHolds = LiteralKit(["Empty", "Scalar", "List"]).pipe(
   $I.annoteSchema("FrontmatterHolds", { description: "Nothing, one value or a list, where a mapping was wanted" })
 )
 
@@ -94,7 +95,7 @@ export type FrontmatterHolds = typeof FrontmatterHolds.Type
 
 /** The encoded value of `FrontmatterHolds`, written out. */
 export declare namespace FrontmatterHolds {
-  export type Encoded = "empty" | "scalar" | "list"
+  export type Encoded = "Empty" | "Scalar" | "List"
 }
 
 /**

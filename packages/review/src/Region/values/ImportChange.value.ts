@@ -22,7 +22,7 @@ import { Confidence } from "./Confidence.value.ts"
 const $I = $ReviewId.create("ReviewRegion")
 
 /** Where an imported value came from: a fix's source, or the person. */
-export const ChangeSource = LiteralKit([...MarkSource.literals, "person"]).pipe(
+export const ChangeSource = LiteralKit([...MarkSource.literals, "Person"]).pipe(
   $I.annoteSchema("ChangeSource", { description: "Where an imported value came from: a fix's source, or the person" })
 )
 
@@ -30,11 +30,11 @@ export const ChangeSource = LiteralKit([...MarkSource.literals, "person"]).pipe(
 export type ChangeSource = typeof ChangeSource.Type
 /** The encoded value of `ChangeSource`, written out. */
 export declare namespace ChangeSource {
-  export type Encoded = "rule" | "model" | "unknown" | "person"
+  export type Encoded = "Rule" | "Model" | "Unknown" | "Person"
 }
 
 /** Who put a changed value in force: the person, or a rule by itself. */
-export const ChangeDecider = LiteralKit(["person", "rule"]).pipe(
+export const ChangeDecider = LiteralKit(["Person", "Rule"]).pipe(
   $I.annoteSchema("ChangeDecider", { description: "Who put a changed value in force: the person, or a rule" })
 )
 
@@ -42,11 +42,11 @@ export const ChangeDecider = LiteralKit(["person", "rule"]).pipe(
 export type ChangeDecider = typeof ChangeDecider.Type
 /** The encoded value of `ChangeDecider`, written out. */
 export declare namespace ChangeDecider {
-  export type Encoded = "person" | "rule"
+  export type Encoded = "Person" | "Rule"
 }
 
 /** How a changed value came into force. */
-export const ChangeHow = LiteralKit(["accepted a proposal", "typed or chose a value", "applied by a rule"]).pipe(
+export const ChangeHow = LiteralKit(["AcceptedProposal", "Typed", "AppliedByRule"]).pipe(
   $I.annoteSchema("ChangeHow", { description: "How a changed value came into force" })
 )
 
@@ -54,7 +54,7 @@ export const ChangeHow = LiteralKit(["accepted a proposal", "typed or chose a va
 export type ChangeHow = typeof ChangeHow.Type
 /** The encoded value of `ChangeHow`, written out. */
 export declare namespace ChangeHow {
-  export type Encoded = "accepted a proposal" | "typed or chose a value" | "applied by a rule"
+  export type Encoded = "AcceptedProposal" | "Typed" | "AppliedByRule"
 }
 
 /** What every changed value says, whoever put it in force. */
@@ -70,15 +70,15 @@ const changeFields = {
   confidence: S.Option(Confidence).pipe(S.annotateKey({ description: "The fix's `confidence`" }))
 }
 
-/** Where a proposal came from; `unknown` when the caller did not say who prepared the fix. */
+/** Where a proposal came from; `Unknown` when the caller did not say who prepared the fix. */
 const proposedBy = ChangeSource.pick(MarkSource.literals).pipe(
   S.annotateKey({
-    description: "Where the new value came from; `unknown` when the caller did not say who prepared the fix."
+    description: "Where the new value came from; `Unknown` when the caller did not say who prepared the fix."
   })
 )
 
 /** A value the person put in force. */
-const byPerson = ChangeDecider.pick(["person"]).pipe(S.annotateKey({ description: "The person put it in force" }))
+const byPerson = ChangeDecider.pick(["Person"]).pipe(S.annotateKey({ description: "The person put it in force" }))
 
 /**
  * One changed value of an imported row, with who is behind it: ready to write as an Activity row. `how` says how it
@@ -86,23 +86,23 @@ const byPerson = ChangeDecider.pick(["person"]).pipe(S.annotateKey({ description
  * the person's on both; a proposal the person accepted came from a rule, the model or an unnamed caller and was put
  * in force by the person; a value a rule applied by itself came from where its fix did and was put in force by the
  * rule. `basis` and `confidence` are the fix's `why.basis` and `confidence`, under the names the agent-decisions
- * standard uses. The encoded fields are the ones written before the cases, so a stored change still reads.
+ * standard uses. `changeHowWords` gives the sentence a person reads for each `how`.
  */
 export const ImportChange = ChangeHow.toTaggedUnion("how")({
-  "typed or chose a value": {
+  Typed: {
     ...changeFields,
-    source: ChangeSource.pick(["person"]).pipe(S.annotateKey({ description: "The person typed or chose the value" })),
+    source: ChangeSource.pick(["Person"]).pipe(S.annotateKey({ description: "The person typed or chose the value" })),
     decidedBy: byPerson
   },
-  "accepted a proposal": {
+  AcceptedProposal: {
     ...changeFields,
     source: proposedBy,
     decidedBy: byPerson
   },
-  "applied by a rule": {
+  AppliedByRule: {
     ...changeFields,
     source: proposedBy,
-    decidedBy: ChangeDecider.pick(["rule"]).pipe(S.annotateKey({ description: "A rule put it in force by itself" }))
+    decidedBy: ChangeDecider.pick(["Rule"]).pipe(S.annotateKey({ description: "A rule put it in force by itself" }))
   }
 }).pipe(
   $I.annoteSchema("ImportChange", {
@@ -115,11 +115,11 @@ export type ImportChange = typeof ImportChange.Type
 /** Each case of `ImportChange`, and `ImportChange` as it is encoded. */
 export declare namespace ImportChange {
   /** A value the person typed or chose. */
-  export type Typed = Extract<ImportChange, { readonly how: "typed or chose a value" }>
+  export type Typed = Extract<ImportChange, { readonly how: "Typed" }>
   /** A proposal the person accepted. */
-  export type Accepted = Extract<ImportChange, { readonly how: "accepted a proposal" }>
+  export type Accepted = Extract<ImportChange, { readonly how: "AcceptedProposal" }>
   /** A value a rule applied by itself. */
-  export type Ruled = Extract<ImportChange, { readonly how: "applied by a rule" }>
+  export type Ruled = Extract<ImportChange, { readonly how: "AppliedByRule" }>
   export type Encoded = Typed.Encoded | Accepted.Encoded | Ruled.Encoded
   /** What every case encodes beside its `how`, `source` and `decidedBy`. */
   export interface Common {
@@ -131,23 +131,23 @@ export declare namespace ImportChange {
   }
   export namespace Typed {
     export interface Encoded extends Common {
-      readonly how: "typed or chose a value"
-      readonly source: "person"
-      readonly decidedBy: "person"
+      readonly how: "Typed"
+      readonly source: "Person"
+      readonly decidedBy: "Person"
     }
   }
   export namespace Accepted {
     export interface Encoded extends Common {
-      readonly how: "accepted a proposal"
+      readonly how: "AcceptedProposal"
       readonly source: MarkSource.Encoded
-      readonly decidedBy: "person"
+      readonly decidedBy: "Person"
     }
   }
   export namespace Ruled {
     export interface Encoded extends Common {
-      readonly how: "applied by a rule"
+      readonly how: "AppliedByRule"
       readonly source: MarkSource.Encoded
-      readonly decidedBy: "rule"
+      readonly decidedBy: "Rule"
     }
   }
 }
@@ -157,7 +157,7 @@ export const changeFromMark: {
   (column: string, mark: CellMark): O.Option<ImportChange>
   (mark: CellMark): (column: string) => O.Option<ImportChange>
 } = dual(2, (column: string, mark: CellMark): O.Option<ImportChange> => {
-  if (!CellMark.guards.applied(mark) || mark.from === mark.to) return O.none()
+  if (!CellMark.guards.Applied(mark) || mark.from === mark.to) return O.none()
   const fix = appliedFix(mark.how)
   const common = {
     column,
@@ -168,12 +168,11 @@ export const changeFromMark: {
   }
   return O.some(
     AppliedHow.match(mark.how, {
-      typed: (): ImportChange =>
-        ImportChange.cases["typed or chose a value"].make({ ...common, source: "person", decidedBy: "person" }),
-      accepted: (how): ImportChange =>
-        ImportChange.cases["accepted a proposal"].make({ ...common, source: how.by, decidedBy: "person" }),
-      ruled: (how): ImportChange =>
-        ImportChange.cases["applied by a rule"].make({ ...common, source: how.by, decidedBy: "rule" })
+      Typed: (): ImportChange => ImportChange.cases.Typed.make({ ...common, source: "Person", decidedBy: "Person" }),
+      Accepted: (how): ImportChange =>
+        ImportChange.cases.AcceptedProposal.make({ ...common, source: how.by, decidedBy: "Person" }),
+      Ruled: (how): ImportChange =>
+        ImportChange.cases.AppliedByRule.make({ ...common, source: how.by, decidedBy: "Rule" })
     })
   )
 })

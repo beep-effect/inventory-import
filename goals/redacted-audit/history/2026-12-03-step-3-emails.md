@@ -2,7 +2,6 @@
 type: History
 title: Step 3, email from the boundary to the screen
 description: The JSON logger, published access document, local People screen, sign-in and invitation settings checked after access adopted the kit's redacted email.
-from: goals/redacted-audit
 date: 2026-12-03
 ---
 

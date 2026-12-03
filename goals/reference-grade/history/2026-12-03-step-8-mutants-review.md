@@ -2,7 +2,6 @@
 type: History
 title: Mutants of the review's rules
 description: Step 8's lane for @inventory/review. Forty mutants of the review's rules, held by its stories alone; four survivors of the first run held by three new tests; mutants and mutants:sample wired in the package.
-from: goals/reference-grade
 ---
 
 # Mutants of the review's rules

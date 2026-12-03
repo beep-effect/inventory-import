@@ -42,7 +42,7 @@ import {
 import { planOf } from "./planOf.ts"
 
 const collector = {
-  to: "collector",
+  to: "Collector",
   address: "TELEMETRY_COLLECTOR_URL",
   authorization: "TELEMETRY_COLLECTOR_AUTHORIZATION"
 }
@@ -61,12 +61,12 @@ describe("the plan of a stage", () => {
   it("production answers at the real address, holds no seed, and reads its model key and sign-up list at deploy", () => {
     expect(planOf("prod")).toEqual({
       stage: "prod",
-      kind: "production",
-      address: { at: "hostname", hostname: "inventory.beep-effect.com", zone: "beep-effect.com" },
+      kind: "Production",
+      address: { at: "Hostname", hostname: "inventory.beep-effect.com", zone: "beep-effect.com" },
       seeds: [],
-      modelKey: { from: "environment", variable: "OPENROUTER_API_KEY" },
-      signUp: { from: "environment", variable: "SIGN_UP" },
-      access: { from: "nowhere" },
+      modelKey: { from: "Environment", variable: "OPENROUTER_API_KEY" },
+      signUp: { from: "Environment", variable: "SIGN_UP" },
+      access: { from: "Nowhere" },
       telemetry: collector,
       deployed: true
     })
@@ -77,10 +77,10 @@ describe("the plan of a stage", () => {
       A.map(["prod", "pr-42", "staging", "test_ben", "dev_ben"], (stage) => [stage, planOf(stage).telemetry])
     ).toEqual([
       ["prod", collector],
-      ["pr-42", { to: "nowhere" }],
+      ["pr-42", { to: "Nowhere" }],
       ["staging", collector],
-      ["test_ben", { to: "nowhere" }],
-      ["dev_ben", { to: "nowhere" }]
+      ["test_ben", { to: "Nowhere" }],
+      ["dev_ben", { to: "Nowhere" }]
     ])
   })
 
@@ -202,6 +202,8 @@ describe("the plan of a stage", () => {
       for (const address of [
         "http://otel.example.test",
         "https://otel.example.test/v1?key=abc",
+        "https://synthetic:fixture@otel.example.test/otlp",
+        "https://@otel.example.test/otlp",
         "otel.example.test",
         "https://",
         "https://otel.example.test/otlp#frag",
@@ -225,11 +227,11 @@ describe("the plan of a stage", () => {
     expect(
       A.map(["prod", "pr-42", "staging", "test_ben", "dev_ben"], (stage) => [stage, planOf(stage).access])
     ).toEqual([
-      ["prod", { from: "nowhere" }],
-      ["pr-42", { from: "environment", variable: "PREVIEW_ACCESS" }],
-      ["staging", { from: "nowhere" }],
-      ["test_ben", { from: "nowhere" }],
-      ["dev_ben", { from: "nowhere" }]
+      ["prod", { from: "Nowhere" }],
+      ["pr-42", { from: "Environment", variable: "PREVIEW_ACCESS" }],
+      ["staging", { from: "Nowhere" }],
+      ["test_ben", { from: "Nowhere" }],
+      ["dev_ben", { from: "Nowhere" }]
     ])
   })
 
@@ -250,7 +252,7 @@ describe("the plan of a stage", () => {
 
     it("stops with none, and says how to set it without repeating anything", () => {
       const stopped = accessEmailsFor({ ...preview, given: O.none() })
-      assertFailure(stopped, MissingPreviewAccess.make({ stage: "pr-42", variable: "PREVIEW_ACCESS", reason: "unset" }))
+      assertFailure(stopped, MissingPreviewAccess.make({ stage: "pr-42", variable: "PREVIEW_ACCESS", reason: "Unset" }))
       expect(stopped.failure.message).toBe(
         'Stage "pr-42" has no list of who may open it: PREVIEW_ACCESS is not set, so the preview would answer anyone. ' +
           "Make a 1Password item whose field holds the emails, separated by commas, write " +
@@ -274,7 +276,7 @@ describe("the plan of a stage", () => {
         const stopped = accessEmailsFor({ ...preview, given: O.some(given) })
         assertFailure(
           stopped,
-          MissingPreviewAccess.make({ stage: "pr-42", variable: "PREVIEW_ACCESS", reason: "unreadable" })
+          MissingPreviewAccess.make({ stage: "pr-42", variable: "PREVIEW_ACCESS", reason: "Unreadable" })
         )
         expectPrivateDiagnostic(stopped.failure.message)
       }
@@ -303,13 +305,13 @@ describe("the plan of a stage", () => {
         const stopped = Redacted.make(invalid).pipe(O.some, givenPreviewAccess)
         assertFailure(
           stopped,
-          MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "unreadable" })
+          MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "Unreadable" })
         )
         expectPrivateDiagnostic(stopped.failure.message)
       }
       assertFailure(
         givenPreviewAccess(O.none()),
-        MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "unset" })
+        MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "Unset" })
       )
     })
 
@@ -324,44 +326,44 @@ describe("the plan of a stage", () => {
 
   it("a preview is on workers.dev with the test accounts, no model key, and sign-up closed to everyone", () => {
     expect(planOf("pr-42")).toMatchObject({
-      kind: "preview",
-      address: { at: "workersDev" },
+      kind: "Preview",
+      address: { at: "WorkersDev" },
       seeds: ["organizations", "accounts"],
-      modelKey: { from: "nowhere" },
-      signUp: { from: "nowhere" }
+      modelKey: { from: "Nowhere" },
+      signUp: { from: "Nowhere" }
     })
   })
 
   it("staging, what main holds, is on workers.dev with the test accounts, no model key, and reads a sign-up list", () => {
     expect(planOf("staging")).toMatchObject({
-      kind: "staging",
-      address: { at: "workersDev" },
+      kind: "Staging",
+      address: { at: "WorkersDev" },
       seeds: ["organizations", "accounts"],
-      modelKey: { from: "nowhere" },
-      signUp: { from: "environment", variable: "SIGN_UP" },
+      modelKey: { from: "Nowhere" },
+      signUp: { from: "Environment", variable: "SIGN_UP" },
       deployed: true
     })
   })
 
   it("a test stage has the test accounts, no model key, and sign-up closed", () => {
     expect(planOf("test_ben")).toMatchObject({
-      kind: "test",
-      address: { at: "workersDev" },
+      kind: "Test",
+      address: { at: "WorkersDev" },
       seeds: ["organizations", "accounts"],
-      modelKey: { from: "nowhere" },
-      signUp: { from: "nowhere" },
+      modelKey: { from: "Nowhere" },
+      signUp: { from: "Nowhere" },
       deployed: true
     })
   })
 
   it("a personal stage is not deployed", () => {
-    expect(planOf("dev_ben")).toMatchObject({ kind: "personal", deployed: false })
+    expect(planOf("dev_ben")).toMatchObject({ kind: "Personal", deployed: false })
   })
 
   it("only production is at a host name, holds a model key, and has no seed", () => {
     const others = A.map(["pr-1", "pr-999", "staging", "test_a", "dev_a"], planOf)
-    expect(A.every(others, (other) => other.address.at === "workersDev")).toBe(true)
-    expect(A.every(others, (other) => other.modelKey.from === "nowhere")).toBe(true)
+    expect(A.every(others, (other) => other.address.at === "WorkersDev")).toBe(true)
+    expect(A.every(others, (other) => other.modelKey.from === "Nowhere")).toBe(true)
     expect(A.every(others, (other) => A.isReadonlyArrayNonEmpty(other.seeds))).toBe(true)
   })
 
@@ -394,10 +396,10 @@ describe("the plan of a stage", () => {
   })
 
   it("accepts the preview number and owner suffix boundaries", () => {
-    assertSuccess(kindOf("pr-1"), "preview")
-    assertSuccess(kindOf("pr-999999999"), "preview")
-    assertSuccess(kindOf("test_a"), "test")
-    assertSuccess(kindOf(`dev_${Str.repeat(41)("a")}`), "personal")
+    assertSuccess(kindOf("pr-1"), "Preview")
+    assertSuccess(kindOf("pr-999999999"), "Preview")
+    assertSuccess(kindOf("test_a"), "Test")
+    assertSuccess(kindOf(`dev_${Str.repeat(41)("a")}`), "Personal")
   })
 
   it("requires encoded seeds and telemetry even when construction supplies defaults", () => {
@@ -425,7 +427,7 @@ describe("the plan of a stage", () => {
   // production is never seeded or given test accounts, and a personal stage is never deployed.
   it.prop("every plan the schema allows is the one its stage name gives", [Arbitrary.schema(StagePlan)], ([value]) => {
     expect(planFor(value.stage)).toEqual(Result.succeed(value))
-    expect(testPasswordOf(value) === "none").toBe(value.kind === "production" || value.kind === "personal")
+    expect(testPasswordOf(value) === "None").toBe(value.kind === "Production" || value.kind === "Personal")
   })
 
   describe("the password a stage's test accounts take", () => {
@@ -433,11 +435,11 @@ describe("the plan of a stage", () => {
       expect(
         A.map(["prod", "pr-42", "staging", "test_ben", "dev_ben"], (stage) => [stage, testPasswordOf(planOf(stage))])
       ).toEqual([
-        ["prod", "none"],
-        ["pr-42", "given"],
-        ["staging", "given"],
-        ["test_ben", "minted"],
-        ["dev_ben", "none"]
+        ["prod", "None"],
+        ["pr-42", "Given"],
+        ["staging", "Given"],
+        ["test_ben", "Minted"],
+        ["dev_ben", "None"]
       ])
     })
 

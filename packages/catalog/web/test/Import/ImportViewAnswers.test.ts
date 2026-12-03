@@ -18,11 +18,13 @@ import { vi } from "vitest"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { OpenImports, PastImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
+import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
@@ -48,15 +50,15 @@ vi.hoisted(() => {
   })
 })
 
-const suggestion = Suggestion.cases.name.make({
+const suggestion = Suggestion.cases.Name.make({
   id: SuggestionId.make("00000000-0000-4000-8000-000000000003"),
   rowId: RowId.make("row-3"),
   rowNumber: 3,
   from: "",
   to: "Bolt",
   by: suggestedByRule,
-  confidence: "low",
-  basis: "Description names a bolt"
+  confidence: "Low",
+  basis: ProposalEvidence.cases.Legacy.make({ text: "Description names a bolt" })
 })
 
 describe("an answer put into the import's view", () => {
@@ -83,8 +85,8 @@ describe("an answer put into the import's view", () => {
         SuggestOutcome.make({
           suggestions: [suggestion],
           made: [suggestion],
-          answeredBy: AnsweredBy.cases.Rules.make({ reason: "Rules supplied the name" }),
-          lines: []
+          answeredBy: SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.AllowanceUsed.make({}) }),
+          lines: [SuggestionLine.cases.NamesFromDescription.make({ count: 1 })]
         })
       )
       yield* settle
@@ -102,10 +104,10 @@ it.effect(
     // The press names the import's last change the Result step had received (`seen`, from the view's `press`).
     const pressed = viewAt({
       revision: 10,
-      status: "imported",
+      status: "Imported",
       press: O.some(PressPicture.make({ seen: 4, shown: "" }))
     })
-    const after = viewAt({ revision: 11, status: "takenBack" })
+    const after = viewAt({ revision: 11, status: "TakenBack" })
     const answer = yield* Deferred.make<ImportView>()
     const writes: Array<{ readonly id: typeof importId; readonly seen: number; readonly keptAlive: boolean }> = []
     let reads = 0
@@ -158,8 +160,8 @@ it.effect(
 it.effect(
   "keeps the confirmed view until reopening answers and then refreshes both import lists",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const confirmed = viewAt({ revision: 10, status: "imported" })
-    const reopened = viewAt({ revision: 11, status: "open", decisions: { "row-1": decisionFromFlags({ out: true }) } })
+    const confirmed = viewAt({ revision: 10, status: "Imported" })
+    const reopened = viewAt({ revision: 11, status: "Open", decisions: { "row-1": decisionFromFlags({ out: true }) } })
     const answer = yield* Deferred.make<ImportView>()
     const asked: Array<{ readonly id: typeof importId; readonly keptAlive: boolean }> = []
     let openReads = 0

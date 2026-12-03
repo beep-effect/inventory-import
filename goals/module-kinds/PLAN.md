@@ -2,7 +2,6 @@
 type: Plan
 title: "Module kinds, plan"
 description: "The steps of the module kinds goal in the order the brief's Map gives, each with what it is built on, what gates it and its status, and the choices made in each step built."
-from: explorations/module-taxonomy
 ---
 
 # Plan

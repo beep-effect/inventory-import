@@ -2,7 +2,6 @@
 type: Plan
 title: "agent-briefings, plan"
 description: The five steps of the agent-briefings goal, a pull request each, and their status.
-from: explorations/agent-metrics
 ---
 
 # Plan

@@ -49,6 +49,7 @@ import { CeilingsFinding, ceilingsSentence } from "../src/commands/Quality/Ceili
 import { StrictFinding, strictSentence } from "../src/commands/Quality/Strict.check.ts"
 import { VendorCheckFinding, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.check.ts"
 import { VendorSyncFinding, vendorSyncSentence } from "../src/commands/Vendor/VendorSync.task.ts"
+import { streamWord } from "./support/tree.ts"
 
 type Tagged = { readonly _tag: string }
 type FindingCodec<F> = S.Codec<F, unknown> & { readonly guards: Readonly<Record<string, (input: unknown) => boolean>> }
@@ -85,7 +86,7 @@ const members: {
           expect(O.exists(R.get(schema.guards, tag), (is) => is(finding))).toBe(true)
           expect(S.is(schema)(finding)).toBe(true)
           const said = sentence(finding)
-          expect(P.isString(said) ? said : `${said.to}: ${said.text}`).toBe(printed)
+          expect(P.isString(said) ? said : `${streamWord(said.to)}: ${said.text}`).toBe(printed)
         })
       }
     })
@@ -120,7 +121,7 @@ members<AtomBuildsFinding>("laws atom-builds", AtomBuildsFinding, atomBuildsSent
     AtomBuildsFinding.cases.At.make({
       place: "packages/catalog/web/src/Rows.screen.tsx:12",
       built: "Atom.make",
-      fault: "outside",
+      fault: "Outside",
       home: "packages/client/"
     }),
     "err: packages/catalog/web/src/Rows.screen.tsx:12  `Atom.make` builds an atom in a file that is not a .atoms.ts or a .runtime.ts, and a screen, a component or a hook reads atoms and builds none: move it to the module's .atoms.ts and import it here (a factory that makes a kit of atoms goes to the module's .runtime.ts); see docs/ui.md, \"State is atoms\""
@@ -145,14 +146,14 @@ members<AtomBuildsFinding>("laws atom-builds", AtomBuildsFinding, atomBuildsSent
 
 describe("laws atom-builds, each fault in words", () => {
   it("says to key an atom with perKey, and to move it as well when it sits outside an atoms file", () => {
-    const said = (fault: "family" | "family-outside") =>
+    const said = (fault: "Family" | "FamilyOutside") =>
       atomBuildsSentence(
         AtomBuildsFinding.cases.At.make({ place: "a.ts:3", built: "Atom.family", fault, home: "packages/client/" })
       ).text
-    expect(said("family")).toBe(
+    expect(said("Family")).toBe(
       'a.ts:3  `Atom.family` keys an atom outside packages/client/, the package that declares perKey: key it with perKey, which keeps every entry while the page is open; see docs/ui.md, "State is atoms"'
     )
-    expect(said("family-outside")).toBe(
+    expect(said("FamilyOutside")).toBe(
       'a.ts:3  `Atom.family` keys an atom outside packages/client/, the package that declares perKey, in a file that is not a .atoms.ts or a .runtime.ts: key it with perKey in the module\'s .atoms.ts and import it here; see docs/ui.md, "State is atoms"'
     )
   })
@@ -187,7 +188,7 @@ members<AtomNamesFinding>("laws atom-names", AtomNamesFinding, atomNamesSentence
     AtomNamesFinding.cases.At.make({
       place: "packages/review/src/ReviewRegion.atoms.ts:637",
       name: "regionAtom",
-      fault: "suffix",
+      fault: "Suffix",
       instead: "region"
     }),
     'err: packages/review/src/ReviewRegion.atoms.ts:637  `regionAtom` ends in Atom, which the file\'s ending already says: name it `region`, a noun for what it reads or a verb for what it writes; see docs/ui.md, "State is atoms"'
@@ -208,12 +209,12 @@ members<AtomNamesFinding>("laws atom-names", AtomNamesFinding, atomNamesSentence
 
 describe("laws atom-names, each fault in words", () => {
   it("says what is wrong with a keyed and a scoped name, and the name to write", () => {
-    const said = (at: { readonly fault: "keyed" | "scoped"; readonly name: string; readonly instead: string }) =>
+    const said = (at: { readonly fault: "Keyed" | "Scoped"; readonly name: string; readonly instead: string }) =>
       atomNamesSentence(AtomNamesFinding.cases.At.make({ place: "a.atoms.ts:3", ...at })).text
-    expect(said({ fault: "keyed", name: "importView", instead: "importViewOf" })).toBe(
+    expect(said({ fault: "Keyed", name: "importView", instead: "importViewOf" })).toBe(
       'a.atoms.ts:3  `importView` is a keyed atom (made by perKey or Atom.family) and does not end in Of: name it `importViewOf`, so a reader sees it takes a key; see docs/ui.md, "State is atoms"'
     )
-    expect(said({ fault: "scoped", name: "Region", instead: "RegionScope" })).toBe(
+    expect(said({ fault: "Scoped", name: "Region", instead: "RegionScope" })).toBe(
       'a.atoms.ts:3  `Region` is a scoped atom (made by ScopedAtom.make) and does not end in Scope: name it `RegionScope`; see docs/ui.md, "State is atoms"'
     )
   })
@@ -332,7 +333,7 @@ members<ComponentNamesFinding>("laws component-names", ComponentNamesFinding, co
       place: "packages/catalog/web/src/ItemsPage.screen.tsx:86",
       stem: "ItemsPage",
       component: "TableMenus",
-      fault: "second"
+      fault: "Second"
     }),
     "err: packages/catalog/web/src/ItemsPage.screen.tsx:86  TableMenus is a second component in the screen: a .screen.tsx declares one component, ItemsPage, so move TableMenus to a .component.tsx of its module and name it for that file's stem (a helper that is no component is named in lower case); see docs/standards/building-screens.md"
   ],
@@ -361,7 +362,7 @@ describe("laws component-names, each fault in words", () => {
           place: "packages/foundation/ui-system/ui/src/ProposedValue.component.tsx:26",
           stem: "ProposedValue",
           component: "SourceMark",
-          fault: "prefix"
+          fault: "Prefix"
         })
       ).text
     ).toBe(
@@ -485,7 +486,7 @@ members<EventPropsFinding>("laws event-props", EventPropsFinding, eventPropsSent
     EventPropsFinding.cases.At.make({
       place: "packages/review/src/internal/schema/props.ts:54",
       prop: "onState",
-      kind: "atom",
+      kind: "Atom",
       written: "Atom.Writable<unknown, ReviewState>"
     }),
     "err: packages/review/src/internal/schema/props.ts:54  the prop onState takes an atom (Atom.Writable<unknown, ReviewState>), and a prop named on<X> is a function the component calls when something happens: name the prop for the atom it takes, or give it a function type; see docs/standards/building-screens.md"
@@ -713,7 +714,7 @@ members<ModuleFoldersFinding>("laws module-folders", ModuleFoldersFinding, modul
   At: [
     ModuleFoldersFinding.cases.At.make({
       file: "packages/catalog/web/src/Notices/Notice.value.ts",
-      fault: "loose-value",
+      fault: "LooseValue",
       goes: "to packages/catalog/web/src/Notices/values/Notice.value.ts",
       manifest: "packages/catalog/web/package.json",
       listsNone: false
@@ -746,27 +747,27 @@ describe("laws module-folders, each fault in words", () => {
   const listed = `the modules listed in beep.modules of ${manifest}`
   it.each([
     [
-      "root",
+      "Root",
       "into the folder of the module that shows it",
       `sits at the root of its package's source, where only the context's own files sit (a stem that is the package's context, as Catalog.runtime.ts, and the app's entry): move it into the folder of the module that shows it, one of ${listed}; see ${moduleFoldersStandard}`
     ],
     [
-      "stray",
+      "Stray",
       "into the folder of the module that shows it",
       `sits in a folder that is not one of ${listed}: move it into the folder of the module that shows it, or list its module there; see ${moduleFoldersStandard}`
     ],
     [
-      "deep",
+      "Deep",
       "to src/Notices/Part.component.tsx",
       `sits below its module's folder, where only values/ sits: move it to src/Notices/Part.component.tsx; see ${moduleFoldersStandard}`
     ],
     [
-      "not-a-value",
+      "NotAValue",
       "to src/Notices/Notices.rules.ts",
       `sits in values/, which holds .value.ts files only: move it to src/Notices/Notices.rules.ts; see ${moduleFoldersStandard}`
     ],
     [
-      "test",
+      "Test",
       "into packages/catalog/web/test/<Module>/ of the module whose screen it drives",
       `is a test outside the test folder of a listed module: move it into packages/catalog/web/test/<Module>/ of the module whose screen it drives, one of ${listed}; see ${moduleFoldersStandard}`
     ]
@@ -782,19 +783,19 @@ describe("laws module-folders, each fault in words", () => {
     const review = "packages/review/package.json"
     const listing = `once you make that module's folder and list it in beep.modules of ${review}, which lists none yet`
     const said: {
-      (goes: string): (fault: "root" | "test") => string
-      (fault: "root" | "test", goes: string): string
+      (goes: string): (fault: "Root" | "Test") => string
+      (fault: "Root" | "Test", goes: string): string
     } = dual(
       2,
-      (fault: "root" | "test", goes: string) =>
+      (fault: "Root" | "Test", goes: string) =>
         moduleFoldersSentence(
           ModuleFoldersFinding.cases.At.make({ file: "a.ts", fault, goes, manifest: review, listsNone: true })
         ).text
     )
-    expect(said("root", "into the folder of the module that shows it")).toBe(
+    expect(said("Root", "into the folder of the module that shows it")).toBe(
       `a.ts  sits at the root of its package's source, where only the context's own files sit (a stem that is the package's context, as Catalog.runtime.ts, and the app's entry): move it into the folder of the module that shows it, ${listing}; see ${moduleFoldersStandard}`
     )
-    expect(said("test", "into packages/review/test/<Module>/ of the module whose screen it drives")).toBe(
+    expect(said("Test", "into packages/review/test/<Module>/ of the module whose screen it drives")).toBe(
       `a.ts  is a test outside the test folder of a listed module: move it into packages/review/test/<Module>/ of the module whose screen it drives, ${listing}; see ${moduleFoldersStandard}`
     )
   })
@@ -888,7 +889,7 @@ members<PropsTypesFinding>("laws props-types", PropsTypesFinding, propsTypesSent
     PropsTypesFinding.cases.At.make({
       place: "packages/review/src/internal/ReviewGrid.tsx:40",
       component: "ReviewGrid",
-      fault: "misnamed",
+      fault: "Misnamed",
       written: "GridProps"
     }),
     "err: packages/review/src/internal/ReviewGrid.tsx:40  ReviewGrid takes GridProps, a type of another name: its props type is named for it, ReviewGridProps, declared in this file (type ReviewGridProps = GridProps where a type is shared), and write ReviewGridProps on its first parameter; see docs/standards/building-screens.md"
@@ -1006,7 +1007,7 @@ members<OkfFinding>("docs check, OKF 0.3", OkfFinding, okfSentence, {
     "err: docs:check FAIL  docs/a.md:1 has no frontmatter. Every document opens with a --- line, `type: <its kind>` and the rest of its\n    frontmatter, and a --- line; only an index.md or a log.md may go without (OKF 0.3, §3.2, §4.1; docs/laws.md)."
   ],
   NoType: [
-    OkfFinding.cases.NoType.make({ file: "docs/a.md", line: 2, fault: "notText" }),
+    OkfFinding.cases.NoType.make({ file: "docs/a.md", line: 2, fault: "NotText" }),
     "err: docs:check FAIL  docs/a.md:2 has a `type` that is not text. Every document's frontmatter names its kind in words,\n    `type: Note` say, as its neighbours do (OKF 0.3, §4.1; docs/laws.md)."
   ],
   ReservedFrontmatter: [
@@ -1058,6 +1059,10 @@ members<OkfFinding>("docs check, OKF 0.3", OkfFinding, okfSentence, {
 })
 
 members<TypeFinding>("docs check, the schemas of the document types", TypeFinding, typeSentence, {
+  TermDefinition: [
+    TypeFinding.cases.TermDefinition.make({ file: "docs/terms/task.md", line: 2 }),
+    "err: docs:check FAIL  docs/terms/task.md:2 must carry exactly one of `description` and `vocabulary`."
+  ],
   MisplacedTerm: [
     TypeFinding.cases.MisplacedTerm.make({ file: "docs/task.md", line: 2 }),
     "err: docs:check FAIL  docs/task.md:2 declares a Term. Give it an address of the form docs/terms/<slug>.md."
@@ -1146,16 +1151,16 @@ members<ImportFault>("laws imports, one import", ImportFault, faultSentence, {
     'unknown-path: "effect/Strings" is not a path of the installed effect'
   ],
   BarrelBare: [
-    ImportFault.cases.BarrelBare.make({ kind: "root-barrel", source: "effect" }),
+    ImportFault.cases.BarrelBare.make({ kind: "RootBarrel", source: "effect" }),
     'root-barrel: "effect" is a barrel. Import each module from its own path'
   ],
   BarrelWhole: [
-    ImportFault.cases.BarrelWhole.make({ kind: "nested-barrel", source: "effect/http" }),
+    ImportFault.cases.BarrelWhole.make({ kind: "NestedBarrel", source: "effect/http" }),
     'nested-barrel: "effect/http" is a barrel and cannot be imported whole. Import each module from its own path'
   ],
   BarrelModule: [
     ImportFault.cases.BarrelModule.make({
-      kind: "root-barrel",
+      kind: "RootBarrel",
       imported: "Option",
       source: "effect",
       write: optionLine
@@ -1163,12 +1168,12 @@ members<ImportFault>("laws imports, one import", ImportFault, faultSentence, {
     `root-barrel: Option from "effect". Write: ${optionLine}`
   ],
   BarrelFunction: [
-    ImportFault.cases.BarrelFunction.make({ kind: "root-barrel", imported: "pipe" }),
+    ImportFault.cases.BarrelFunction.make({ kind: "RootBarrel", imported: "pipe" }),
     `root-barrel: pipe from "effect". Write: ${line("{ pipe }", "effect/Function")}`
   ],
   BarrelNoModule: [
     ImportFault.cases.BarrelNoModule.make({
-      kind: "nested-barrel",
+      kind: "NestedBarrel",
       imported: "Whatever",
       source: "effect/sql",
       leaf: "effect/sql/Whatever"
@@ -1283,7 +1288,7 @@ members<WordsFinding>("laws words", WordsFinding, wordsSentence, {
     WordsFinding.cases.At.make({
       place: "packages/catalog/web/src/Notices/Notices.rules.ts:100",
       name: "noticeWords",
-      kind: "function-words",
+      kind: "FunctionWords",
       tables: true
     }),
     "err: packages/catalog/web/src/Notices/Notices.rules.ts:100  noticeWords is a function, and a name ending Words is a table of constants: it builds a sentence, so call it noticeSentence and put it in a .rules.ts; see docs/ui.md"

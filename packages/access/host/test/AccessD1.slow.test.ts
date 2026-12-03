@@ -39,7 +39,7 @@ import { HeaderSessions } from "@inventory/access-host/AccessTest"
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -139,7 +139,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
           })
         })
       )
-      expect(removed).toEqual(RemoveWrite.cases.removed.make({}))
+      expect(removed).toEqual(RemoveWrite.cases.Removed.make({}))
 
       const selected = SignedInUser.make({
         userId: danaUser,
@@ -225,7 +225,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
           lines: [RoleLine.make({ from: "editor", audit: audit(firstId) })]
         })
       )
-      expect(RoleWrite.guards.changed(promoted)).toBe(true)
+      expect(RoleWrite.guards.Changed(promoted)).toBe(true)
       const countBefore = yield* activity.count(prairie)
       const [danaResult, marcusResult] = yield* Effect.all(
         [
@@ -247,11 +247,11 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
         { concurrency: 2 }
       )
       const demotions = [danaResult, marcusResult]
-      expect(A.length(A.filter(demotions, RoleWrite.guards.changed))).toBe(1)
-      expect(A.length(A.filter(demotions, RoleWrite.guards.lastAdmin))).toBe(1)
+      expect(A.length(A.filter(demotions, RoleWrite.guards.Changed))).toBe(1)
+      expect(A.length(A.filter(demotions, RoleWrite.guards.LastAdmin))).toBe(1)
       const members = yield* people.list(prairie)
       const admins = A.filter(members, (member) => member.role === "admin" && O.isSome(member.email))
-      const danaWon = RoleWrite.guards.changed(danaResult)
+      const danaWon = RoleWrite.guards.Changed(danaResult)
       expect(A.map(admins, (member) => member.memberId)).toEqual([danaWon ? marcus : dana])
       const winner = danaWon ? dana : marcus
       assertSome(
@@ -285,7 +285,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
         const answer = yield* people.setRole(
           SetRoleWrite.make({ member: memberId, role, lines: [RoleLine.make({ from: role, audit: audit(auditId) })] })
         )
-        expect(answer).toEqual(RoleWrite.cases.changed.make({ person }))
+        expect(answer).toEqual(RoleWrite.cases.Changed.make({ person }))
         const stored = yield* people.find(target)
         assertSome(stored, person)
         const countAfter = yield* activity.count(prairie)
@@ -307,11 +307,11 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
           lines: [RoleLine.make({ from: "editor", audit: audit(firstId) })]
         })
       )
-      expect(promoted).toEqual(RoleWrite.cases.changed.make({ person: marcusAdmin }))
+      expect(promoted).toEqual(RoleWrite.cases.Changed.make({ person: marcusAdmin }))
       const countBefore = yield* activity.count(prairie)
 
       const removed = yield* people.remove(RemovePersonWrite.make({ member: dana, audit: audit(secondId) }))
-      expect(removed).toEqual(RemoveWrite.cases.removed.make({}))
+      expect(removed).toEqual(RemoveWrite.cases.Removed.make({}))
       const members = yield* people.list(prairie)
       expect(A.map(members, (person) => person.memberId)).not.toContain(dana)
       assertSome(
@@ -351,9 +351,9 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
           lines: [RoleLine.make({ from: "admin", audit: audit(firstId) })]
         })
       )
-      expect(demoted).toEqual(RoleWrite.cases.lastAdmin.make({}))
+      expect(demoted).toEqual(RoleWrite.cases.LastAdmin.make({}))
       const removed = yield* people.remove(RemovePersonWrite.make({ member: dana, audit: audit(secondId) }))
-      expect(removed).toEqual(RemoveWrite.cases.lastAdmin.make({}))
+      expect(removed).toEqual(RemoveWrite.cases.LastAdmin.make({}))
       const stored = yield* people.find(target)
       assertSome(stored, original.value)
       const countAfter = yield* activity.count(prairie)
@@ -377,7 +377,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
           audit: audit(firstId)
         })
       )
-      expect(answer).toEqual(AddWrite.cases.alreadyMember.make({ existing }))
+      expect(answer).toEqual(AddWrite.cases.AlreadyMember.make({ existing }))
       const countAfter = yield* activity.count(prairie)
       expect(countAfter).toBe(countBefore)
       const lines = yield* activity.recent(prairie)
@@ -394,9 +394,9 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       const again = yield* people.remove(RemovePersonWrite.make({ member: marcus, audit: audit(secondId) }))
       const last = yield* people.remove(RemovePersonWrite.make({ member: dana, audit: audit(thirdId) }))
       expect([removed, again, last]).toEqual([
-        RemoveWrite.cases.removed.make({}),
-        RemoveWrite.cases.missing.make({}),
-        RemoveWrite.cases.lastAdmin.make({})
+        RemoveWrite.cases.Removed.make({}),
+        RemoveWrite.cases.Missing.make({}),
+        RemoveWrite.cases.LastAdmin.make({})
       ])
       const lines = yield* activity.recent(prairie)
       expect(A.map(lines, (line) => line.id)).toEqual([firstId])
@@ -441,12 +441,12 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       const removed = yield* people.remove(RemovePersonWrite.make({ member: marcus, audit: audit(firstId) }))
-      expect(removed).toEqual(RemoveWrite.cases.removed.make({}))
+      expect(removed).toEqual(RemoveWrite.cases.Removed.make({}))
       const countBefore = yield* activity.count(prairie)
       const changed = yield* people.setRole(
         everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(1), editor: lineId(2), admin: lineId(3) } })
       )
-      expect(changed).toEqual(RoleWrite.cases.missing.make({}))
+      expect(changed).toEqual(RoleWrite.cases.Missing.make({}))
       const countAfter = yield* activity.count(prairie)
       expect(countAfter).toBe(countBefore)
     })
@@ -464,7 +464,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       const second = yield* people.setRole(
         everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(4), editor: lineId(5), admin: lineId(6) } })
       )
-      const viewer = RoleWrite.cases.changed.make({ person: Person.make({ ...seededMarcus, role: "viewer" }) })
+      const viewer = RoleWrite.cases.Changed.make({ person: Person.make({ ...seededMarcus, role: "viewer" }) })
       expect([first, second]).toEqual([viewer, viewer])
       const countAfter = yield* activity.count(prairie)
       expect(countAfter).toBe(countBefore + 1)
@@ -510,7 +510,7 @@ layer(HeaderSessions.pipe(Layer.provide(MemberDirectoryD1), Layer.provide(databa
           const rejected = yield* sessions
             .verdictOf(Headers.set(Headers.empty, actingAsHeader, value))
             .pipe(Effect.asVoid, Effect.flip)
-          expect(rejected).toEqual(NotSignedIn.make({ reason: "The test identity names no member of this app." }))
+          expect(rejected).toEqual(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
         }
       })
     )

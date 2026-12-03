@@ -2,7 +2,6 @@
 type: History
 title: "Step 8: mutants of the usage and access contracts"
 description: The mutants of @inventory/usage-contract (11) and @inventory/access-contract (25), each held by a test only since no proof reads a contract; the 13 survivors of the first runs and the tests that killed each; the wall times; and the gap left in the inputs law.
-from: goals/reference-grade
 ---
 
 # Step 8: mutants of the usage and access contracts, 2026-12-03

@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, layer } from "@effect/vitest"
-import { assertSuccess, assertTrue } from "@effect/vitest/utils"
+import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import type * as Cause from "effect/Cause"
@@ -30,26 +30,32 @@ import type { ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemChanged, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
-import type { DraftBusy, ImportKept, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { ImportKept, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import {
   AcceptsTakenBack,
   AlreadyImported,
   ColumnNotFound,
+  DraftBusy,
   DraftMoved,
   ImportNotFound,
   RevisionAhead
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { englishSuggestionLine } from "@inventory/catalog-contract/Import/Suggestion.catalog"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+import { SuggestionAnswer } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { AnswerSchema, AnswererShape, ModelAnswered } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelAllowanceShape } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
@@ -61,7 +67,7 @@ import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/As
 import type { AssistantLog } from "@inventory/catalog-domain/Assistant/AssistantLog.port"
 import { CatalogMemoryRef, catalogMemory, catalogMemoryWith } from "@inventory/catalog-domain/Catalog.memory"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
@@ -71,6 +77,7 @@ import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import { activityActionWord } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -112,7 +119,7 @@ const refusedAs: {
 const lines = Effect.gen(function* () {
   const ref = yield* CatalogMemoryRef
   const state = yield* Ref.get(ref)
-  return A.map(state.activity, (line) => `${line.actorName}: ${line.action}: ${line.detail}`)
+  return A.map(state.activity, (line) => `${line.actorName}: ${activityActionWord(line.action)}: ${line.detail}`)
 })
 const said = (word: string) => Effect.map(lines, A.filter(Str.includes(word)))
 const none = { set: {}, clear: [] }
@@ -128,7 +135,7 @@ describe("an import, over the twins", () => {
       > {
         yield* refusedAs(stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(priya)), Forbidden)
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-        expect([view.status, view.rowCount, view.progress.ready, view.progress.needs]).toEqual(["open", 5, 3, 2])
+        expect([view.status, view.rowCount, view.progress.ready, view.progress.needs]).toEqual(["Open", 5, 3, 2])
         const got6 = yield* lines
         expect(got6).toEqual(["Marcus Oyelaran: Uploaded a file: five.csv: 5 rows staged, nothing imported yet"])
       })
@@ -167,7 +174,7 @@ describe("an import, over the twins", () => {
           .pipe(as(marcus))
         const result = O.getOrThrow(confirmed.result)
         expect([confirmed.status, result.created, result.updated, result.already, result.notImported]).toEqual([
-          "imported",
+          "Imported",
           3,
           0,
           0,
@@ -266,13 +273,13 @@ describe("an import, over the twins", () => {
         const items = yield* itemsEndpoints
         const past = yield* imports.past().pipe(as(marcus))
         const id = O.getOrThrow(A.head(past.imports)).id
-        const before = yield* imports.get({ params: { id } }).pipe(as(marcus))
+        const before = yield* imports.get({ query: { row: [] }, params: { id } }).pipe(as(marcus))
         expect([before.takeBack.removable, before.takeBack.changedCount]).toEqual([2, 1])
         expect(A.map(before.takeBack.changed, (item) => item.sku)).toEqual(["AAA-0001"])
         const payload = takeBackPress()
         const back = yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
         expect([back.status, O.map(back.result, (result) => result.takenBack), back.takeBack.keptCount]).toEqual([
-          "takenBack",
+          "TakenBack",
           O.some(2),
           1
         ])
@@ -340,7 +347,7 @@ describe("an import, over the twins", () => {
                 ...confirmPress(),
                 revision: second.revision,
                 madeOn: { "row-2": second.revision },
-                set: { "row-2": decisionFromFlags({ stored: "replace" }) },
+                set: { "row-2": decisionFromFlags({ stored: "Replace" }) },
                 clear: []
               },
               { disableChecks: true }
@@ -421,7 +428,7 @@ describe("an import, over the twins", () => {
         expect(second.revision).toBe(first.revision)
         // The answer says which save moved the draft: the first did, the same one again did not.
         expect([first.changed, second.changed]).toEqual([true, false])
-        const after = yield* imports.get({ params }).pipe(as(marcus))
+        const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect(after.progress.ready).toBe(2)
         const cleared = yield* imports
           .decide({
@@ -433,7 +440,7 @@ describe("an import, over the twins", () => {
         expect(cleared.changed).toBe(true)
         // Nothing of it is in the system, so it may be removed, once.
         yield* imports.remove({ params, payload: removePress() }).pipe(as(marcus))
-        yield* refusedAs(imports.get({ params }).pipe(as(marcus)), ImportNotFound)
+        yield* refusedAs(imports.get({ query: { row: [] }, params }).pipe(as(marcus)), ImportNotFound)
         const got4 = yield* said("Removed an import")
         expect(got4).toEqual(["Marcus Oyelaran: Removed an import: five.csv: 5 rows, nothing had been imported"])
       })
@@ -504,8 +511,8 @@ describe("an import, over the twins", () => {
         // Nothing was written: no item, her decision still there, his not, and no line in the audit trail.
         const got1 = yield* items.list().pipe(as(marcus))
         expect(got1.length).toBe(0)
-        const still = yield* imports.get({ params }).pipe(as(marcus))
-        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", theirs.revision, ["row-2"]])
+        const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
+        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", theirs.revision, ["row-2"]])
         const got2 = yield* said("Imported items")
         expect(got2).toEqual([])
         // On the picture he has now, the confirm writes: one ready row is left, hers and his are left out, and each
@@ -527,7 +534,7 @@ describe("an import, over the twins", () => {
           .pipe(as(marcus))
         const result = O.getOrThrow(confirmed.result)
         expect([confirmed.status, confirmed.revision, result.created, result.notImported]).toEqual([
-          "imported",
+          "Imported",
           still.revision + 1,
           1,
           4
@@ -536,7 +543,7 @@ describe("an import, over the twins", () => {
           O.flatMap(
             A.findFirst(result.rows, (row) => row.rowNumber === n),
             (row) =>
-              RowOutcome.guards.notImported(row) && DecidedBy.guards.person(row.decidedBy)
+              RowOutcome.guards.NotImported(row) && DecidedBy.guards.Person(row.decidedBy)
                 ? row.decidedBy.name
                 : O.none()
           )
@@ -567,11 +574,81 @@ layer(App, { buildPerTest: true })("matching a column", (it) => {
       const refused = yield* imports
         .match({ params, payload: { field: "unitCost", column: O.some(99) } })
         .pipe(as(marcus), Effect.flip)
-      expect(refused).toEqual(ColumnNotFound.make({ reason: "match.csv has no column at that position." }))
-      const after = yield* imports.get({ params }).pipe(as(marcus))
+      expect(refused).toEqual(
+        ColumnNotFound.make({ detail: ReviewFailure.cases.MissingColumn.make({ fileName: "match.csv" }) })
+      )
+      const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
       expect([after.revision, after.mapping, after.choices]).toEqual([before.revision, before.mapping, before.choices])
       const afterMatches = yield* said("Matched a column")
       expect(afterMatches).toEqual(matches)
+    })
+  )
+})
+
+layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it) => {
+  it.effect(
+    "restarts the sparse view when a save lands between reading the draft and its decisions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | DraftBusy
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | ImportNotFound
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
+    > {
+      const inner = yield* ImportStore
+      const fixture = yield* InstrumentedImports
+      const staged = yield* stage(tableOf({ fileName: "raced-read.csv", lines: fiveLines })).pipe(as(marcus))
+      const calls = yield* Ref.make(0)
+      const alwaysRacing = yield* Ref.make(false)
+      const decisions: ImportStoreShape["decisions"] = dual(
+        2,
+        Effect.fnUntraced(function* (
+          ...[id, organizationId]: Parameters<ImportStoreShape["decisions"]>
+        ): Effect.fn.Return<Effect.Success<ReturnType<ImportStoreShape["decisions"]>>, StorageUnavailable> {
+          const call = yield* Ref.updateAndGet(calls, (count) => count + 1)
+          if (call === 1 || (yield* Ref.get(alwaysRacing))) {
+            const draft = yield* inner.find(id, organizationId)
+            yield* inner.decide(
+              O.getOrThrow(draft),
+              dana,
+              DecisionDelta.make({
+                set: { "row-5": decisionFromFlags({ edits: { name: `Copper Plate ${call}` } }) },
+                clear: []
+              }),
+              noItemsRead,
+              O.none()
+            )
+          }
+          return yield* inner.decisions(id, organizationId)
+        })
+      )
+      const imports = fixture.withImportStore(ImportStore.of({ ...inner, decisions }))
+      const params = { id: staged.id }
+      const row = [RowId.make("row-5")]
+      const fresh = yield* imports.get({ params, query: { row } }).pipe(as(marcus))
+      expect(fresh.revision).toBe(staged.revision + 1)
+      expect(fresh.rowDetails).toEqual([{ id: "row-5", reasons: [], proposals: [] }])
+      const retried = yield* Ref.get(calls)
+      expect(retried).toBe(2)
+      const read = yield* imports.get({ params, query: { row: [] } }).pipe(as(marcus))
+      expect(read.revision).toBe(fresh.revision)
+      expect(read.rowDetails).toEqual([])
+      const plainReads = yield* Ref.get(calls)
+      expect(plainReads).toBe(3)
+      const stable = yield* imports.get({ params, query: { row } }).pipe(as(marcus))
+      expect(stable).toEqual(fresh)
+      const sparseReads = yield* Ref.get(calls)
+      expect(sparseReads).toBe(4)
+
+      yield* Ref.set(alwaysRacing, true)
+      const busy = yield* imports.get({ params, query: { row } }).pipe(as(marcus), Effect.result)
+      assertFailure(busy, DraftBusy.make({ detail: ReviewFailure.cases.BusyDraft.make({}) }))
+      const busyReads = yield* Ref.get(calls)
+      expect(busyReads).toBe(4 + draftTries)
     })
   )
 })
@@ -583,7 +660,7 @@ describe("suggestions, over the twins", () => {
         answerer: Answerer.scripted({
           model: "twin/model",
           answers: [
-            ScriptedAnswer.cases.answer.make({
+            ScriptedAnswer.cases.Answer.make({
               value: { names: [{ rowNumber: 5, name: "Copper Sheet" }], categories: [], columns: [] }
             })
           ]
@@ -600,6 +677,7 @@ describe("suggestions, over the twins", () => {
         | Forbidden
         | UploadNotFound
         | AlreadyImported
+        | DraftBusy
         | ImportNotFound
         | SuggestOutcome
         | Cause.NoSuchElementError
@@ -612,22 +690,27 @@ describe("suggestions, over the twins", () => {
         const ask = imports.suggest({ params }).pipe(as(marcus))
         const first = yield* ask
         expect(first.answeredBy).toEqual(
-          AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
+          AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
         )
-        expect(first.lines).toEqual(["Suggested 1 name"])
+        expect(A.map(first.lines, englishSuggestionLine)).toEqual(["Suggested 1 name"])
         expect(first.made).toMatchObject([
           {
             rowId: "row-5",
-            kind: "name",
+            kind: "Name",
             to: "Copper Sheet",
-            by: { kind: "model", model: "twin/model" }
+            by: { kind: "Model", model: "twin/model" }
           }
         ])
         const second = yield* ask
         expect(second.made).toEqual([])
         expect(second.suggestions).toEqual(first.made)
-        const after = yield* imports.get({ params }).pipe(as(marcus))
+        const after = yield* imports.get({ query: { row: [RowId.make("row-5")] }, params }).pipe(as(marcus))
         expect(after.suggestions).toEqual(first.made)
+        const forRow = O.getOrThrow(A.head(first.made))
+        expect(ProposalEvidence.guards.Legacy(forRow.basis)).toBe(true)
+        expect(after.rowDetails).toMatchObject([
+          { id: "row-5", proposals: [{ suggestionId: O.some(forRow.id), basis: forRow.basis }] }
+        ])
         expect(after.progress.ready).toBe(view.progress.ready)
         const activity = yield* said("Asked for suggestions")
         expect(activity).toEqual([
@@ -657,13 +740,13 @@ describe("suggestions, over the twins", () => {
         const params = { id: view.id }
         yield* refusedAs(imports.suggest({ params }).pipe(as(priya)), Forbidden)
         const first = yield* imports.suggest({ params }).pipe(as(marcus))
-        expect(AnsweredBy.guards.Rules(first.answeredBy)).toBe(true)
+        expect(SuggestionAnswer.guards.Rules(first.answeredBy)).toBe(true)
         expect(
-          A.map(first.made, (s) => (Suggestion.guards.column(s) ? [] : [s.rowId, s.kind, s.to, s.by.kind]))
-        ).toEqual([["row-5", "name", "Copper Plate", "rule"]])
+          A.map(first.made, (s) => (Suggestion.guards.Column(s) ? [] : [s.rowId, s.kind, s.to, s.by.kind]))
+        ).toEqual([["row-5", "Name", "Copper Plate", "Rule"]])
         const second = yield* imports.suggest({ params }).pipe(as(marcus))
         expect([second.made.length, second.suggestions.length]).toEqual([0, 1])
-        const after = yield* imports.get({ params }).pipe(as(marcus))
+        const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([after.progress.ready, after.suggestions.length]).toEqual([3, 1])
         const got5 = yield* said("Asked for suggestions")
         expect(got5.length).toBe(1)
@@ -676,7 +759,7 @@ const columns: ColumnCatalog = [
   CatalogColumn.make({
     id: "name",
     label: "Name",
-    type: "text",
+    type: "Text",
     sortable: true,
     hideable: false,
     operators: ["iLike"],
@@ -685,7 +768,7 @@ const columns: ColumnCatalog = [
   CatalogColumn.make({
     id: "unit",
     label: "Unit",
-    type: "select",
+    type: "Select",
     sortable: true,
     hideable: true,
     operators: ["inArray"],
@@ -703,7 +786,7 @@ const wideColumns: ColumnCatalog = [
     CatalogColumn.make({
       id: `extra${i}`,
       label: `Extra ${i}`,
-      type: "select",
+      type: "Select",
       sortable: false,
       hideable: true,
       operators: ["inArray"],
@@ -716,11 +799,11 @@ const wideRequest = (prompt: string) => ({
 })
 
 // A model that counts how often it is asked, and answers one sort.
-const sortChanges = [{ kind: "sort", column: "name", direction: "desc" }]
+const sortChanges = [{ kind: "Sort", column: "name", direction: "Desc" }]
 const sortByName: unknown = { changes: sortChanges, cannot: "" }
 const asked = Ref.makeUnsafe(0)
 const Counting = Layer.sync(Answerer, () => {
-  const status: AnswererShape["status"] = "on"
+  const status: AnswererShape["status"] = "On"
   const ask: AnswererShape["ask"] = dual(
     2,
     Effect.fnUntraced(function* <Sc extends AnswerSchema>(
@@ -729,13 +812,13 @@ const Counting = Layer.sync(Answerer, () => {
     ): Effect.fn.Return<ModelAnswered<Sc["Type"]>> {
       yield* Ref.update(asked, (n) => n + 1)
       expect(self.prompt).toBe(
-        'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
+        'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"Text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"Select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
       )
       yield* Effect.annotateCurrentSpan("ai.question", self.name)
       const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(sortByName).pipe(Effect.orDie)
       const answered: ModelAnswered<Sc["Type"]> = {
         value,
-        answeredBy: AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
+        answeredBy: AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
       }
       return answered
     })
@@ -918,8 +1001,8 @@ layer(Layer.fresh(App))("item facets", (it) => {
       const facets = yield* items.facets().pipe(as(marcus))
       expect(facets.total).toBe(3)
       expect(facets.category).toEqual([
-        { value: "components", count: 1 },
-        { value: "packaging", count: 2 }
+        { value: "Components", count: 1 },
+        { value: "Packaging", count: 2 }
       ])
       expect(facets.quantityOnHand).toEqual({ min: O.some(10), max: O.some(200) })
       expect(facets.unitCost).toEqual({ min: O.some(3), max: O.some(12.5) })
@@ -951,7 +1034,12 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
     > {
       const imports = yield* importsEndpoints
       const items = yield* itemsEndpoints
-      const view = yield* stage(tableOf({ fileName: "two.csv", lines: A.take(fiveLines, 2) })).pipe(as(marcus))
+      const view = yield* stage(
+        tableOf({
+          fileName: "two.csv",
+          lines: A.map(A.take(fiveLines, 2), (line, index) => (index === 0 ? { ...line, name: " Oak Crate " } : line))
+        })
+      ).pipe(as(marcus))
       const params = { id: view.id }
       yield* imports
         .commit({
@@ -962,7 +1050,7 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
               revision: view.revision,
               madeOn: { "row-2": view.revision, "row-3": view.revision },
               set: {
-                "row-2": decisionFromFlags({ edits: { name: "Oak Crate, large" } }),
+                "row-2": decisionFromFlags({ accepted: ["name"] }),
                 "row-3": decisionFromFlags({ edits: { name: "Steel Bolt, large" } })
               },
               clear: []
@@ -971,6 +1059,14 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
           )
         })
         .pipe(as(marcus))
+      const history = yield* imports.changes().pipe(as(marcus))
+      expect(O.getOrThrow(A.findFirst(history, ({ sku }) => sku === "AAA-0001"))).toMatchObject({
+        change: {
+          basis: ProposalEvidence.cases.Legacy.make({
+            text: '" Oak Crate " has spaces around it on 1 row; the text itself is kept.'
+          })
+        }
+      })
       const takenBackBySku = Effect.map(imports.changes().pipe(as(marcus)), (changes) =>
         R.fromEntries(A.map(changes, ({ sku, takenBack }) => [sku, takenBack]))
       )
@@ -997,7 +1093,7 @@ describe("the table assistant, over the twins", () => {
       catalogMemoryWith({
         answerer: Answerer.scripted({
           model: "twin/model",
-          answers: [ScriptedAnswer.cases.trouble.make({ trouble: "busy", retryable: true })]
+          answers: [ScriptedAnswer.cases.Trouble.make({ trouble: "Busy", retryable: true })]
         }),
         calls: 1
       })
@@ -1040,8 +1136,8 @@ describe("the table assistant, over the twins", () => {
         answerer: Answerer.scripted({
           model: "twin/model",
           answers: [
-            ScriptedAnswer.cases.answer.make({ value: { changes: [], cannot: "That view has no stock column." } }),
-            ScriptedAnswer.cases.answer.make({ value: { changes: [], cannot: "" } })
+            ScriptedAnswer.cases.Answer.make({ value: { changes: [], cannot: "That view has no stock column." } }),
+            ScriptedAnswer.cases.Answer.make({ value: { changes: [], cannot: "" } })
           ]
         }),
         calls: 2
@@ -1056,7 +1152,7 @@ describe("the table assistant, over the twins", () => {
         Effect.Services<typeof assistantEndpoints>
       > {
         const assistant = yield* assistantEndpoints
-        const answeredBy = AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
+        const answeredBy = AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
         for (const reason of [
           "That view has no stock column.",
           "The model found nothing in that request to change in the view."
@@ -1224,11 +1320,11 @@ describe("a confirm another save overtakes after the handler checked its revisio
         expect(S.is(DraftMoved)(refused) ? refused.revision : refused).toBe(view.revision + 1)
         // Nothing of the confirm: no item, the import still open with Dana's decision, no line for an import.
         const stored = yield* items.list().pipe(as(marcus))
-        const still = yield* imports.get({ params }).pipe(as(marcus))
+        const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         const imported = yield* said("Imported items")
         expect([stored.length, still.status, still.revision, R.keys(still.decisions), imported]).toEqual([
           0,
-          "open",
+          "Open",
           view.revision + 1,
           ["row-2"],
           []
@@ -1286,8 +1382,8 @@ describe("a revision the draft has not reached", () => {
             .pipe(as(marcus))
         )
         expect([S.is(RevisionAhead)(save), S.is(RevisionAhead)(confirm)]).toEqual([true, true])
-        const still = yield* imports.get({ params }).pipe(as(marcus))
-        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", view.revision, []])
+        const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
+        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", view.revision, []])
       })
     )
   })
@@ -1332,8 +1428,8 @@ describe("an accept made before its column was matched again, over the twins", (
             )
           })
           .pipe(as(marcus))
-        expect(saved.notApplied).toEqual([{ rowId: "row-2", field: "unitCost", kind: "accept" }])
-        const after = yield* imports.get({ params }).pipe(as(marcus))
+        expect(saved.notApplied).toEqual([{ rowId: "row-2", field: "unitCost", kind: "Accept" }])
+        const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
         const refused = yield* Effect.flip(
           imports
@@ -1354,7 +1450,7 @@ describe("an accept made before its column was matched again, over the twins", (
         )
         expect([S.is(AcceptsTakenBack)(refused), S.is(AcceptsTakenBack)(refused) ? refused.accepts : []]).toEqual([
           true,
-          [{ rowId: "row-2", field: "unitCost", kind: "accept" }]
+          [{ rowId: "row-2", field: "unitCost", kind: "Accept" }]
         ])
         expect((yield* items.list().pipe(as(marcus))).length).toBe(0)
       })

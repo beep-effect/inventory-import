@@ -34,6 +34,7 @@ type Services =
   | Digest.Digest
   | HttpClient.HttpClient
 type Failure = Config.ConfigError | PlatformError.PlatformError | S.SchemaError | RebuildStopped
+// literal-case: the bucket key starts with the existing evidence prefix.
 const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunName, EvidenceFile])
 const stopped = (reason: string) => () => RebuildStopped.make({ reason })
 

@@ -9,7 +9,7 @@
  *
  * A match is held the same way: a row's accepted unit cost, then a `MatchColumn` that gives unit cost another column,
  * its `ColumnMatched` batch's answer lost, so the next act hands it again. The columns the review reads, what the match
- * took back and its one "Matched a column" line are what one delivery writes.
+ * took back and its one "MatchedAColumn" line are what one delivery writes.
  *
  * What it does not hold: `ItemRows` and the confirm's and take-back's batches handed twice, which
  * `ItemRowStore.slow.test.ts` and `ImportBatchStore.slow.test.ts` hold on D1, and the handler's own reading of a
@@ -53,6 +53,7 @@ import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.val
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -137,6 +138,7 @@ type Errors =
   | DraftMoved
   | AcceptsTakenBack
   | BadRequestProblem
+  | RequestRejected
   | InternalServerErrorProblem
   | CrossSiteRequest
   | HttpClientError
@@ -191,7 +193,7 @@ const importedWith = Effect.fn("test.importedWith")(function* (input: {
   yield* delivering(
     member.ImportReview({ importId: staged.id }, { atLeast: decided.commits, headers }).pipe(Effect.orDie)
   )
-  const view = yield* delivering(client.imports.get({ params: { id: staged.id } }).pipe(marcus))
+  const view = yield* delivering(client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus))
   yield* delivering(
     client.imports
       .commit({
@@ -208,7 +210,7 @@ const importedWith = Effect.fn("test.importedWith")(function* (input: {
   )
 })
 
-/** A "Matched a column" line of the Activity trail, as D1 holds it. */
+/** A "MatchedAColumn" line of the Activity trail, as D1 holds it. */
 class MatchLine extends S.Opaque<MatchLine, { readonly brand: unique symbol }>()(
   S.Struct({ action: S.String, detail: S.String }).annotate({ description: "One Activity line of a match" })
 ) {}
@@ -282,7 +284,7 @@ const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
     fieldColumnsOf(
       matchColumns({
         table,
-        choices: [MappingChoice.make({ field: "unitCost", column: O.some(7), by: "person", at: 1 })]
+        choices: [MappingChoice.make({ field: "unitCost", column: O.some(7), by: "Person", at: 1 })]
       })
     )
   )
@@ -304,7 +306,7 @@ const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
     Request: LineAsked,
     Result: MatchLine,
     execute: ({ fileName, organizationId }) => sql`SELECT action, detail FROM activity
-      WHERE organizationId = ${organizationId} AND action = 'Matched a column'
+      WHERE organizationId = ${organizationId} AND action = 'MatchedAColumn'
         AND instr(detail, ' in ' || ${fileName} || ';') > 0`
   })(LineAsked.make({ fileName: input.name, organizationId: "org_prairie" }))
   return {
@@ -356,12 +358,12 @@ layer(testAppOn(host.models))("DraftRows handed an import's acts again by the ho
       const handedOnce = (yield* host.draftWrites) - handedBefore
       // The match took back row 2's accept of unit cost, and the review reads unit cost from column 7 by a person.
       expect(once.takenBack).toEqual([
-        TakenBack.make({ rowId: "row-2", field: "unitCost", kind: "accept", matching: 1, group: O.none() })
+        TakenBack.make({ rowId: "row-2", field: "unitCost", kind: "Accept", matching: 1, group: O.none() })
       ])
-      expect(once.choices).toEqual([MappingChoice.make({ field: "unitCost", column: O.some(7), by: "person", at: 1 })])
+      expect(once.choices).toEqual([MappingChoice.make({ field: "unitCost", column: O.some(7), by: "Person", at: 1 })])
       expect(once.lines).toEqual([
         MatchLine.make({
-          action: "Matched a column",
+          action: "MatchedAColumn",
           detail: 'Unit cost reads column H "reorder_point" in items_matched.csv; took back 1 accepted proposal'
         })
       ])
@@ -380,7 +382,7 @@ layer(testAppOn(host.models))("DraftRows handed an import's acts again by the ho
       expect(twice.choices).toEqual(once.choices)
       expect(twice.lines).toEqual([
         MatchLine.make({
-          action: "Matched a column",
+          action: "MatchedAColumn",
           detail: 'Unit cost reads column H "reorder_point" in items_matched_2.csv; took back 1 accepted proposal'
         })
       ])

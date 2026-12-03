@@ -82,6 +82,7 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
+import { RequestValidation } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
@@ -216,7 +217,7 @@ const seededLines = (at: DateTime.Utc): ReadonlyArray<Activity> =>
       organizationId: OrganizationId.make(org),
       actorId: MemberId.make(org === "org_prairie" ? "mem_dana" : "mem_elena"),
       actorName: "Seeded",
-      action: "Uploaded a file",
+      action: "UploadedAFile",
       detail: "items.csv: 13 rows staged, nothing imported yet",
       agent: O.none(),
       createdAt: at
@@ -331,6 +332,7 @@ export const inMemoryHandlers = <E, R>({
     Layer.provideMerge(HeaderIdentity),
     Layer.provideMerge(readerMiddleware({ development: false })),
     Layer.provideMerge(SameOriginLive),
+    Layer.provideMerge(RequestValidation.layer),
     Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
     Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provideMerge(models),
@@ -381,6 +383,7 @@ const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, 
     Layer.provideMerge(HeaderIdentity),
     Layer.provideMerge(readerMiddleware({ development: false })),
     Layer.provideMerge(SameOriginLive),
+    Layer.provideMerge(RequestValidation.layer),
     Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
     // The header identity looks up whoever `as` named last, in the real `member` table.
     Layer.provide(directoryFollowing(() => MutableRef.get(acting))),
@@ -398,7 +401,7 @@ const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, 
 }
 
 /** No AI key: the state the app must be complete in. */
-const noAi = OpenRouterTest.off("noKey", ModelId.make(testSettings.AI_MODEL))
+const noAi = OpenRouterTest.off("NoKey", ModelId.make(testSettings.AI_MODEL))
 
 /**
  * The handlers on a fresh test database with the real services and the given model (none, unless the test scripts
@@ -691,6 +694,7 @@ export const signInApp = (options: {
   )
 
 interface BrowserRequest {
+  // literal-case: HTTP method names.
   readonly method: "GET" | "POST" | "PUT" | "DELETE"
   readonly body: O.Option<unknown>
   readonly extra: Record<string, string>

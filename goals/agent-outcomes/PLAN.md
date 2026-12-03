@@ -2,7 +2,6 @@
 type: Plan
 title: "agent-outcomes, plan"
 description: The six steps of the agent-outcomes goal, a pull request each, and their status.
-from: explorations/agent-metrics
 ---
 
 # Plan

@@ -4,10 +4,17 @@
  * @packageDocumentation
  */
 
+import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
 import { keptRuntime } from "../Kept/Kept.runtime.ts"
 import { Density } from "./values/Density.value.ts"
+
+// literal-case: the words a browser stored before the density's words were PascalCase, still read as the words they are now
+const EarlierDensity = S.Literals(["compact", "comfortable"]).transform(["Compact", "Comfortable"])
+
+/** A kept row height in its word, or in the word stored before, read as the word it is now and written in it. */
+const KeptDensity = S.Union([Density, EarlierDensity])
 
 /**
  * Compact (36 px rows) or comfortable (44 px), remembered in this browser: a preference, not progress. The atom is
@@ -17,6 +24,6 @@ import { Density } from "./values/Density.value.ts"
 export const density = Atom.kvs({
   runtime: keptRuntime,
   key: "review-density",
-  schema: Density,
-  defaultValue: (): Density => "compact"
+  schema: KeptDensity,
+  defaultValue: (): Density => Density.Enum.Compact
 })

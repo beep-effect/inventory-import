@@ -27,7 +27,7 @@ const $I = $UsageContractId.create("Allowance/ModelAllowance")
  *
  * @category schemas
  */
-export const AllowanceAnswerKind = LiteralKit(["taken", "usedUp", "uncounted"]).pipe(
+export const AllowanceAnswerKind = LiteralKit(["Taken", "UsedUp", "Uncounted"]).pipe(
   $I.annoteSchema("AllowanceAnswerKind", {
     description: "A call was taken, the day's calls are used up, or they could not be counted"
   })
@@ -45,13 +45,13 @@ export type AllowanceAnswerKind = typeof AllowanceAnswerKind.Type
  * @category models
  */
 export declare namespace AllowanceAnswerKind {
-  export type Encoded = "taken" | "usedUp" | "uncounted"
+  export type Encoded = "Taken" | "UsedUp" | "Uncounted"
 }
 
 /** One call was taken. */
 export class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(AllowanceAnswerKind.Enum.taken).pipe(S.annotateKey({ description: "A call taken from the allowance" }))
+    kind: S.tag(AllowanceAnswerKind.Enum.Taken).pipe(S.annotateKey({ description: "A call taken from the allowance" }))
   }).pipe(
     S.annotateKey({ description: "One call was taken from the day's allowance: make the call" }),
     $I.annoteSchema("Taken", { description: "One call was taken from the day's allowance: make the call" })
@@ -61,14 +61,14 @@ export class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
 /** `Taken` on the wire. */
 export declare namespace Taken {
   export interface Encoded {
-    readonly kind: "taken"
+    readonly kind: "Taken"
   }
 }
 
 /** The day's calls are used. */
 export class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(AllowanceAnswerKind.Enum.usedUp).pipe(
+    kind: S.tag(AllowanceAnswerKind.Enum.UsedUp).pipe(
       S.annotateKey({ description: "A call refused because the allowance is exhausted" })
     ),
     reason: Sentence.pipe(
@@ -83,7 +83,7 @@ export class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>(
 /** `UsedUp` on the wire. */
 export declare namespace UsedUp {
   export interface Encoded {
-    readonly kind: "usedUp"
+    readonly kind: "UsedUp"
     readonly reason: Sentence.Encoded
   }
 }
@@ -91,7 +91,7 @@ export declare namespace UsedUp {
 /** The day's calls could not be counted. */
 export class Uncounted extends S.Opaque<Uncounted, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(AllowanceAnswerKind.Enum.uncounted).pipe(
+    kind: S.tag(AllowanceAnswerKind.Enum.Uncounted).pipe(
       S.annotateKey({ description: "A call not counted because the allowance could not be reached" })
     ),
     reason: Sentence.pipe(S.annotateKey({ description: "That the calls could not be counted, for the person" }))
@@ -104,7 +104,7 @@ export class Uncounted extends S.Opaque<Uncounted, { readonly brand: unique symb
 /** `Uncounted` on the wire. */
 export declare namespace Uncounted {
   export interface Encoded {
-    readonly kind: "uncounted"
+    readonly kind: "Uncounted"
     readonly reason: Sentence.Encoded
   }
 }

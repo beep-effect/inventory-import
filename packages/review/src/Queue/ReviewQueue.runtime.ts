@@ -36,10 +36,10 @@ export interface Queue {
 
 /** What names one decision's card: its group, or its row. */
 const cardKey = Entry.match({
-  group: ({ group }) => `g:${group.id}`,
-  row: ({ view }) => view.row.id,
-  kind: () => "",
-  rest: () => ""
+  Group: ({ group }) => `g:${group.id}`,
+  Row: ({ view }) => view.row.id,
+  Kind: () => "",
+  Rest: () => ""
 })
 
 /** One queue's atoms, worked out from the region it is in. */
@@ -47,7 +47,7 @@ export const makeQueue = (region: Region): Queue => {
   const place = Atom.make(Place.make({}))
   const split = Atom.map(region.ui, (now) => now.split)
   const decisions = Atom.readable((get) =>
-    queue({ views: get(region.views), split: get(split), blocked: FilterId.is.cannot(get(region.filter)) })
+    queue({ views: get(region.views), split: get(split), blocked: FilterId.is.Cannot(get(region.filter)) })
   )
   return {
     place,

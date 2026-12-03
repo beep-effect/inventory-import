@@ -2,7 +2,7 @@
 type: Reference
 title: "Reference-grade, step 6: the census of defects"
 description: Every place in code that is not a test where a failure is made a defect (Effect.orDie, Effect.die), on 2026-12-01, by package, kind of file, kind of failure and who would see it.
-from: goals/reference-grade
+about: goals/reference-grade
 ---
 
 # The census of defects

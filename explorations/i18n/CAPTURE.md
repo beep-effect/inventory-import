@@ -2,7 +2,6 @@
 type: Capture
 title: "Internationalization: Benjamin's words"
 description: "What Benjamin asked for when he opened the internationalization exploration, verbatim and append-only."
-from: explorations/i18n
 ---
 
 # Capture

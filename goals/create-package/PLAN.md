@@ -2,7 +2,6 @@
 type: Plan
 title: create-package, plan
 description: The order of the create-package work, each step's owner and where it stands.
-from: explorations/ideal-architecture
 ---
 
 # Plan

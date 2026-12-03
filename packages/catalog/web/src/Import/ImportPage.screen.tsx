@@ -58,8 +58,12 @@ import { ImportStep } from "./values/ImportStep.value.ts"
 const matchStep = loadChunk(() => import("../Match/MatchStep.screen.tsx")).pipe(
   Effect.map((module) => module.MatchStep)
 )
-const reviewStep = loadChunk(() => import("../ReviewStep.screen.tsx")).pipe(Effect.map((module) => module.ReviewStep))
-const resultStep = loadChunk(() => import("../ResultStep.screen.tsx")).pipe(Effect.map((module) => module.ResultStep))
+const reviewStep = loadChunk(() => import("../Review/ReviewStep.screen.tsx")).pipe(
+  Effect.map((module) => module.ReviewStep)
+)
+const resultStep = loadChunk(() => import("../Result/ResultStep.screen.tsx")).pipe(
+  Effect.map((module) => module.ResultStep)
+)
 
 const steps: ReadonlyArray<{ readonly value: ImportStep; readonly title: string }> = [
   { value: ImportStep.Enum.upload, title: "Upload" },
@@ -91,7 +95,7 @@ export function ImportPage() {
   const table = openedOf({ read: tableRead, isGone })
   const wanted = stepInAddress(params)
   // Confirmed, or confirmed and taken back: either way the result screen is where it stands.
-  const imported = O.exists(view.data, (value) => !ImportStatus.is.open(value.status))
+  const imported = O.exists(view.data, (value) => !ImportStatus.is.Open(value.status))
   const step: ImportStep =
     // An address that names something that is no import is said so on the step it asked for, not answered
     // with the upload screen as if it named none.

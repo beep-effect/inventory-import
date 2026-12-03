@@ -28,6 +28,10 @@ import { openRoot, settle } from "./support/root.ts"
 // Drawn on a server, where no effect runs: what a component mounts is told as it is drawn.
 const mounted: Array<unknown> = []
 vi.mock("@effect/atom-react", { spy: true })
+const loadedReview = vi.hoisted(() => vi.fn(() => ({ ReviewStep: () => "THE REVIEW" })))
+vi.mock("@inventory/catalog-web/Review/ReviewStep.screen", loadedReview)
+const loadedResult = vi.hoisted(() => vi.fn(() => ({ ResultStep: () => "THE RESULT" })))
+vi.mock("@inventory/catalog-web/Result/ResultStep.screen", loadedResult)
 // The pages, each by its name: this test is about what is above them.
 vi.mock("@inventory/catalog-web/Import/ImportPage.screen", () => ({ ImportPage: () => "THE IMPORT PAGE" }))
 vi.mock("@inventory/catalog-web/ItemsPage", () => ({ ItemsPage: () => "THE ITEMS PAGE" }))
@@ -84,7 +88,7 @@ const load: {
     )
     const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: Layer.empty })
     yield* settle
-    answerAt(page, 0, signedInAs({ who: "dana", organization: "prairie" }), 200)
+    answerAt(page, 0, signedInAs({ who: "Dana", organization: "Prairie" }), 200)
     yield* AtomRegistry.getResult(registry, session.session, { suspendOnWaiting: true }).pipe(Effect.orDie)
     const drawn = Effect.suspend(() => {
       mounted.length = 0
@@ -158,3 +162,27 @@ describe("the workspace", () => {
     })
   )
 })
+
+it.live(
+  "prefetches the screen named by an import address at Review or Result",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    openPage({ ...pageStart(), at: "/?import=00000000-0000-4000-8000-000000000198&step=review" })
+    vi.resetModules()
+    const { preload } = yield* Effect.promise(() => import("../../src/web/Preload.browser.ts"))
+    preload()
+    yield* Effect.promise(() => vi.dynamicImportSettled())
+    expect(loadedReview).toHaveBeenCalledOnce()
+    expect(loadedResult).not.toHaveBeenCalled()
+
+    openPage({ ...pageStart(), at: "/?import=00000000-0000-4000-8000-000000000198&step=result" })
+    vi.resetModules()
+    const reviewOnResult = vi.fn(() => ({ ReviewStep: () => "THE REVIEW" }))
+    vi.doMock("@inventory/catalog-web/Review/ReviewStep.screen", reviewOnResult)
+    const resultPage = yield* Effect.promise(() => import("../../src/web/Preload.browser.ts"))
+    resultPage.preload()
+    yield* Effect.promise(() => vi.dynamicImportSettled())
+    expect(loadedResult).toHaveBeenCalledOnce()
+    expect(reviewOnResult).not.toHaveBeenCalled()
+    vi.doUnmock("@inventory/catalog-web/Review/ReviewStep.screen")
+  })
+)

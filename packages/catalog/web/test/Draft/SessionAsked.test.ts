@@ -30,22 +30,23 @@ import { vi } from "vitest"
 import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { catalogRuntime, fork } from "@inventory/catalog-web/Catalog.runtime"
 import { openedOf } from "@inventory/catalog-web/Catalog/Drawn.rules"
+import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
 import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import {
-  draftEvents,
-  draftOf,
-  followDraft,
-  reviewLocal,
-  shownDecisions
-} from "@inventory/catalog-web/ReviewDraft.atoms"
+  draftEventsOf,
+  followDraftOf,
+  reviewLocalOf,
+  shownDecisionsOf
+} from "@inventory/catalog-web/Review/ReviewDraft.atoms"
 import { memberKey, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
 import { answersAfter, libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { MemberKey } from "@inventory/kernel/Member"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
@@ -188,7 +189,10 @@ const page: {
                   onNone: (): Effect.Effect<ImportView, ImportNotFound> => Effect.succeed(view),
                   onSome: (organization) =>
                     Effect.fail(
-                      ImportNotFound.make({ reason: "It is gone.", organizationId: OrganizationId.make(organization) })
+                      ImportNotFound.make({
+                        detail: ReviewFailure.cases.MissingImport.make({}),
+                        organizationId: OrganizationId.make(organization)
+                      })
                     )
                 })
               )
@@ -201,7 +205,8 @@ const page: {
               if (R.has(request.payload.set, "row-7")) Deferred.doneUnsafe(rowSevenSent, Effect.void)
               if (A.length(A.flatMap(saves, (save) => R.keys(save.payload.set))) >= 2)
                 Deferred.doneUnsafe(twoRowsSent, Effect.void)
-              if (server.current.signedOut) return Effect.fail(NotSignedIn.make({ reason: "Sign in to continue." }))
+              if (server.current.signedOut)
+                return Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
               return Deferred.await(answer)
             }),
           commit: (request: { readonly payload: unknown }) =>
@@ -231,7 +236,7 @@ const page: {
         if (now === "review") {
           step.current = {
             ...step.current,
-            leave: O.orElse(step.current.leave, () => O.some(registry.mount(followDraft(id))))
+            leave: O.orElse(step.current.leave, () => O.some(registry.mount(followDraftOf(id))))
           }
           Deferred.doneUnsafe(reviewDrawn, Effect.void)
         } else {
@@ -241,7 +246,7 @@ const page: {
         }
       }
       const stops = [
-        registry.mount(reviewLocal(id)),
+        registry.mount(reviewLocalOf(id)),
         registry.subscribe(importViewShownOf(id), () => draw()),
         () => O.map(step.current.leave, (leave) => leave())
       ]
@@ -279,7 +284,7 @@ const page: {
       confirmSent,
       onScreen: () => registry.get(draftOf(id)).onScreen,
       decide: (rowId: string) =>
-        registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
+        registry.set(draftEventsOf(id), DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
       /** The rows of every save sent, in order. */
       sent: () => A.map(saves, (save) => R.keys(save.payload.set))
     }
@@ -344,8 +349,8 @@ describe("the review while who is signed in is asked again", () => {
       const id = importNo(92)
       const t = yield* askedAgain(id)
       t.decide("row-7")
-      t.registry.set(draftEvents(id), DraftEvent.cases.SaveAgain.make({}))
-      t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.SaveAgain.make({}))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.ConfirmPressed.make({}))
       yield* idleSweep
       yield* t.session.answer(marcus)
       yield* idleSweep
@@ -360,7 +365,7 @@ describe("the review while who is signed in is asked again", () => {
       const his = yield* page(id, marcus)
       yield* openReview(his)
       yield* idleSweep
-      expect([his.registry.get(shownDecisions(id)), his.saves, A.length(keptOf(id, "mem_dana"))]).toEqual([
+      expect([his.registry.get(shownDecisionsOf(id)), his.saves, A.length(keptOf(id, "mem_dana"))]).toEqual([
         O.some({}),
         [],
         1
@@ -406,7 +411,7 @@ describe("the review while who is signed in is asked again", () => {
       yield* openReview(t)
       t.registry.refresh(t.session.signedIn)
       yield* sessionAsked({ page: t, times: 1 })
-      t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftEvent.cases.ConfirmPressed.make({}))
       yield* idleSweep
       expect([t.registry.get(t.session.asked), t.commits]).toEqual([true, []])
       yield* t.session.answer(dana)
@@ -537,7 +542,7 @@ it.effect(
           }
         })
         registry.mount(importViewOf(id))
-        fork((api) => api.imports.get({ params: { id: directId } }))
+        fork((api) => api.imports.get({ query: { row: [] }, params: { id: directId } }))
         catalogRuntime().runFork(
           Deferred.succeed(pageStarted, undefined).pipe(
             Effect.andThen(Effect.never),
@@ -584,9 +589,9 @@ it.live(
             }
           }
         })
-        registry.mount(followDraft(id))
+        registry.mount(followDraftOf(id))
         yield* settle
-        registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { "row-2": O.some(out) } }))
+        registry.set(draftEventsOf(id), DraftEvent.cases.Decided.make({ changes: { "row-2": O.some(out) } }))
         catalogRuntime().runFork(
           Deferred.succeed(started, undefined).pipe(
             Effect.andThen(Effect.never),
@@ -624,18 +629,18 @@ it.live(
         }
       }
     })
-    registry.mount(followDraft(saveId))
-    registry.mount(followDraft(confirmId))
+    registry.mount(followDraftOf(saveId))
+    registry.mount(followDraftOf(confirmId))
     yield* settle
     const session = registry.ensureNode(whoIsSignedInAsked)
     const listeners = session.listeners.size
-    registry.set(draftEvents(saveId), DraftEvent.cases.Decided.make({ changes: { "row-2": O.some(out) } }))
-    registry.set(draftEvents(confirmId), DraftEvent.cases.ConfirmPressed.make({}))
+    registry.set(draftEventsOf(saveId), DraftEvent.cases.Decided.make({ changes: { "row-2": O.some(out) } }))
+    registry.set(draftEventsOf(confirmId), DraftEvent.cases.ConfirmPressed.make({}))
     yield* settle
     expect(registry.get(whoIsSignedInAsked)).toBe(true)
     const { flight } = registry.get(draftOf(saveId))
     assertTrue(O.isSome(flight))
-    expect(registry.get(draftOf(confirmId)).confirm).toBe("out")
+    expect(registry.get(draftOf(confirmId)).confirm).toBe("Out")
     expect(requests).toEqual([])
     expect(session.listeners.size).toBe(listeners + 2)
     yield* catalogRuntime().disposeEffect

@@ -2,7 +2,6 @@
 type: Plan
 title: "ci-cache, plan"
 description: The steps of the ci-cache goal, which are Benjamin's by-hand steps and then reading the runs after them.
-from: goals/ci-cache
 ---
 
 # Plan

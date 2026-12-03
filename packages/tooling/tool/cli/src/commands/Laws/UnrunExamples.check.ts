@@ -22,19 +22,21 @@ import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
 import type { Node } from "./internal/tryCode.ts"
 
+const fenceMarker = { Check: "check", Broken: "broken" } as const
+
 /** The per-file allowance for one fence mark. */
-export const unrunExamplesSpec = (mode: Exclude<FenceMode, "run">): ListedSpec => ({
+export const unrunExamplesSpec = (mode: Exclude<FenceMode, "Run">): ListedSpec => ({
   check: "unrun-examples:check",
-  rule: `every ts ${mode} fence stays within its file's allowance`,
-  instead: `this file has no allowance for a ts ${mode} fence: fix the example and run it as ts`,
-  ledger: O.some(ledgerShard(`unrun-examples-${mode}`)),
+  rule: `every ts ${fenceMarker[mode]} fence stays within its file's allowance`,
+  instead: `this file has no allowance for a ts ${fenceMarker[mode]} fence: fix the example and run it as ts`,
+  ledger: O.some(ledgerShard(`unrun-examples-${fenceMarker[mode]}`)),
   leftOut: commentsLeftOut,
   leavesHashedKit: true,
   offsets: dual(2, (_program: Node, read: ListedSource) => fenceOffsets(read.comments, [mode])),
   exceptions: []
 })
 
-const specs = [unrunExamplesSpec("check"), unrunExamplesSpec("broken")]
+const specs = [unrunExamplesSpec("Check"), unrunExamplesSpec("Broken")]
 
 /** The lines for both marks, each rendered with its own ledger and remedy. */
 export const unrunExamples = Effect.map(

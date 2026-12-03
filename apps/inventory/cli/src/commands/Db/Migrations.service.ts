@@ -36,7 +36,9 @@ import { CommandFailed } from "../../Cli.errors.ts"
 
 const Snapshot = S.fromJsonString(
   S.Struct({
+    // literal-case: Drizzle snapshot dialect.
     dialect: S.Literal("sqlite"),
+    // literal-case: Drizzle snapshot version.
     version: S.Literal("7"),
     id: S.String.check(S.isUUID()),
     prevIds: S.NonEmptyArray(S.String.check(S.isUUID())),
@@ -57,6 +59,7 @@ interface MigrationsShape {
     readonly custom: boolean
   }) => Effect.Effect<string, CommandFailed>
   readonly check: Effect.Effect<string, CommandFailed>
+  // literal-case: Studio targets are command-line arguments.
   readonly studio: (target: "dev" | "vite") => Effect.Effect<void, CommandFailed>
 }
 
@@ -136,6 +139,7 @@ const make = Effect.gen(function* () {
       try: () => kit.generate({ config: app.file("drizzle.config.ts"), name, custom }),
       catch: failed("Generate the migration")
     })
+    // literal-case: Drizzle generator status.
     if (S.is(S.Struct({ status: S.Literal("no_changes") }))(result)) return "The tables match the migration snapshot."
     if ("migration_path" in result) {
       if (custom) {
@@ -223,11 +227,13 @@ const make = Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       const inventory = yield* SqlSchema.findAll({
         Request: S.Void,
+        // literal-case: SQLite catalog object types.
         Result: S.Struct({ name: S.String, type: S.Literals(["trigger", "table"]), sql: S.String }),
         execute: () =>
           sql`SELECT name, type, sql FROM sqlite_master WHERE type IN ('table', 'trigger') AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'`
       })(undefined)
       const triggerNames = A.map(
+        // literal-case: SQLite catalog object type.
         A.filter(inventory, (row) => S.is(S.Literal("trigger"))(row.type)),
         (row) => row.name
       )
@@ -235,6 +241,8 @@ const make = Effect.gen(function* () {
         return yield* fail(
           `Restore the migration triggers. Expected ${Formatter.format(triggers)}, found ${Formatter.format(triggerNames)}.`
         )
+      // literal-case: SQLite catalog object type.
+      // literal-case: SQLite catalog object type.
       const physical = A.filter(inventory, (row) => S.is(S.Literal("table"))(row.type))
       const names = MutableHashSet.fromIterable(A.map(physical, (row) => row.name))
       for (const name of searchTables)

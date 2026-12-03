@@ -17,6 +17,7 @@ import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -40,7 +41,7 @@ import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { memberKey } from "@inventory/client/Member.atoms"
 import { sayError } from "@inventory/client/SayError.rules"
 import { reloadAction } from "@inventory/client/Toast.browser"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
@@ -55,14 +56,14 @@ const Waiting = () => <Skeleton className="mx-auto h-80 w-full max-w-sm" aria-la
 
 /**
  * Signs in as the first test account once, in development, when nobody is signed in and nobody signed out here: an
- * atom that does it when read, then asks who is signed in again. "failed" draws the sign-in page instead, with the
+ * atom that does it when read, then asks who is signed in again. "Failed" draws the sign-in page instead, with the
  * test accounts on it; the reason is for whoever is debugging.
  */
 /** Signing out from the page that asks for a first organization. A refusal leaves the person where they are. */
 const signOutHere = Atom.fn((_: void) => Effect.ignore(signOut, { log: "Warn", message: "Signing out was refused" }))
 
 /** Where the development sign-in as the first test account stands. */
-const DevelopmentSignIn = LiteralKit(["idle", "failed", "signing-in"]).annotate({
+const DevelopmentSignIn = LiteralKit(["Idle", "Failed", "SigningIn"]).annotate({
   description: "The development sign-in: not wanted or ended, failed, or on its way"
 })
 
@@ -73,17 +74,17 @@ const developmentSignIn = Atom.make((get) => {
     O.flatMap(view.features, (features) => features.testAccounts),
     (offer) => O.map(A.head(offer.accounts), (account) => ({ email: account.email, password: offer.password }))
   )
-  if (!import.meta.env.DEV || !SessionView.guards["signed-out"](view) || O.isNone(first)) {
-    return Effect.succeed(DevelopmentSignIn.Enum.idle)
+  if (!import.meta.env.DEV || !SessionView.guards.SignedOut(view) || O.isNone(first)) {
+    return Effect.succeed(DevelopmentSignIn.Enum.Idle)
   }
-  if (signedOutHere()) return Effect.succeed(DevelopmentSignIn.Enum.idle)
+  if (signedOutHere()) return Effect.succeed(DevelopmentSignIn.Enum.Idle)
   const { email, password } = first.value
-  return signInWithPassword({ email, password }).pipe(
+  return signInWithPassword({ email, password: Redacted.make(password) }).pipe(
     Effect.andThen(Effect.sync(() => get.set(refreshSession, undefined))),
-    Effect.as(DevelopmentSignIn.Enum.idle),
+    Effect.as(DevelopmentSignIn.Enum.Idle),
     Effect.catch((cause) =>
       Effect.logError("Signing in as the first test account failed", cause).pipe(
-        Effect.as(DevelopmentSignIn.Enum.failed)
+        Effect.as(DevelopmentSignIn.Enum.Failed)
       )
     )
   )
@@ -106,7 +107,7 @@ const Ended = () => (
 const staleWords = Atom.map(
   stalePage,
   O.map(({ cause }) =>
-    sayError(NotSignedIn.make({ reason: "This page was opened for somebody else.", cause }), { fields: {} })
+    sayError(NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause }), { fields: {} })
   )
 )
 
@@ -149,11 +150,11 @@ export function SignedIn(props: { readonly title: string; readonly children: Rea
   const leave = useAtomSet(signOutHere)
   const signingIn = useAtomValue(developmentSignIn)
   const drawnFor = useAtomValue(memberKey)
-  // On its way while the sign-in runs; "idle" or "failed" once it has ended or was not wanted.
+  // On its way while the sign-in runs; "Idle" or "Failed" once it has ended or was not wanted.
   const development =
-    AsyncResult.isSuccess(signingIn) && !signingIn.waiting ? signingIn.value : DevelopmentSignIn.Enum["signing-in"]
+    AsyncResult.isSuccess(signingIn) && !signingIn.waiting ? signingIn.value : DevelopmentSignIn.Enum.SigningIn
   // Drawn anew for each member: keyed by the member's key, and by an empty key while the page has none yet.
-  if (SessionView.guards.ready(view))
+  if (SessionView.guards.Ready(view))
     return O.match(drawnFor, {
       onNone: () => <React.Fragment key="">{props.children}</React.Fragment>,
       onSome: (key) => <React.Fragment key={key}>{props.children}</React.Fragment>
@@ -193,15 +194,15 @@ export function SignedIn(props: { readonly title: string; readonly children: Rea
             </div>
           </AlertDescription>
         </Alert>
-      ) : DevelopmentSignIn.is["signing-in"](development) ? (
+      ) : DevelopmentSignIn.is.SigningIn(development) ? (
         <Waiting />
       ) : (
         SessionView.match(view, {
-          "signed-out": signInPage,
+          SignedOut: signInPage,
           // In development the first test account is about to sign in: the placeholder, not a form that vanishes.
-          loading: () => (probablySignedOut && !(import.meta.env.DEV && !signedOutHere()) ? signInPage() : <Waiting />),
-          "no-organization": () => <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />,
-          ready: () => <Waiting />
+          Loading: () => (probablySignedOut && !(import.meta.env.DEV && !signedOutHere()) ? signInPage() : <Waiting />),
+          NoOrganization: () => <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />,
+          Ready: () => <Waiting />
         })
       )}
     </AppShell>

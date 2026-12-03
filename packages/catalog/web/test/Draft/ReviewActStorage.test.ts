@@ -14,7 +14,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import {
   legacyReviewQueueKeys,
   otherReviewQueues,
@@ -33,29 +34,44 @@ import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules
 it.effect(
   "restores each tab's queue status and original command id from its saved entry",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const onDisk = `[{"state":"sent","act":{"commandId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61","command":{"_tag":"UndoGroup","importId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60","step":"one-group","undo":2,"opening":1,"seen":3}}}]`
+    const onDisk =
+      String.raw`[{"state":"sent","act":{"commandId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61","command":` +
+      String.raw`{"_tag":"DecideRow","importId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60","row":"row-2","step":"one-row",` +
+      String.raw`"sawGroup":0,"covered":false,"asItReads":false,"opening":1,"saw":3,"sawUndone":0,` +
+      String.raw`"flags":"{\"stored\":\"replace\",\"edits\":{\"name\":\"keep\"}}","madeOn":2,"label":"Replace"}}}]`
     const saved = StoredReviewQueue.pipe(S.fromJsonString)
-    const restored = yield* S.decodeEffect(saved)(onDisk)
-    assertSome(restored, [
-      ActSent.make({
-        act: QueuedReviewAct.make({
-          commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
-          command: UndoGroup.Command.make({
-            importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"),
-            step: "one-group",
-            undo: 2,
-            opening: 1,
-            seen: 3
-          })
-        })
-      })
-    ])
+
     const key = reviewQueueKey({
       organizationId: "prairie",
       memberId: "dana",
       importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"),
       tab: "tab-1"
     })
+    const restored = yield* restoreReviewQueue({
+      key,
+      storage: { keys: () => O.some([]), read: () => O.some(onDisk), remove: () => O.some(undefined) }
+    })
+    assertSome(restored, [
+      ActSent.make({
+        act: QueuedReviewAct.make({
+          commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+          command: DecideRow.Command.make({
+            importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"),
+            row: RowId.make("row-2"),
+            step: "one-row",
+            sawGroup: 0,
+            covered: false,
+            asItReads: false,
+            opening: 1,
+            saw: 3,
+            sawUndone: 0,
+            flags: '{"edits":{"name":"keep"},"stored":"Replace"}',
+            madeOn: 2,
+            label: "Replace"
+          })
+        })
+      })
+    ])
     const writes: Array<readonly [string, string]> = []
     const removals: Array<string> = []
     const storage = {

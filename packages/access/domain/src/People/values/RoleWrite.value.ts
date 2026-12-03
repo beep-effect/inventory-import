@@ -19,7 +19,7 @@ const $I = $AccessDomainId.create("People/PeopleStore")
  *
  * @category schemas
  */
-export const RoleWrite = S.TaggedUnion({ changed: { person: Person }, lastAdmin: {}, missing: {} }).pipe(
+export const RoleWrite = S.TaggedUnion({ Changed: { person: Person }, LastAdmin: {}, Missing: {} }).pipe(
   $I.annoteSchema("RoleWrite", { description: "What a change of role wrote" })
 )
 
@@ -32,25 +32,25 @@ export type RoleWrite = typeof RoleWrite.Type
 /** Each case of `RoleWrite`, and its encoded value written out. */
 export declare namespace RoleWrite {
   /** The role was changed. */
-  export type changed = Extract<RoleWrite, { readonly _tag: "changed" }>
+  export type changed = Extract<RoleWrite, { readonly _tag: "Changed" }>
   export namespace changed {
     export interface Encoded {
-      readonly _tag: "changed"
+      readonly _tag: "Changed"
       readonly person: Person.Encoded
     }
   }
-  /** Nothing was changed: it would leave no admin. */
-  export type lastAdmin = Extract<RoleWrite, { readonly _tag: "lastAdmin" }>
+  /** Nothing was Changed: it would leave no admin. */
+  export type lastAdmin = Extract<RoleWrite, { readonly _tag: "LastAdmin" }>
   export namespace lastAdmin {
     export interface Encoded {
-      readonly _tag: "lastAdmin"
+      readonly _tag: "LastAdmin"
     }
   }
-  /** Nothing was changed: the member is gone. */
-  export type missing = Extract<RoleWrite, { readonly _tag: "missing" }>
+  /** Nothing was Changed: the member is gone. */
+  export type missing = Extract<RoleWrite, { readonly _tag: "Missing" }>
   export namespace missing {
     export interface Encoded {
-      readonly _tag: "missing"
+      readonly _tag: "Missing"
     }
   }
   export type Encoded = changed.Encoded | lastAdmin.Encoded | missing.Encoded

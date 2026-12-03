@@ -62,8 +62,8 @@ describe("the always-run list", () => {
     }
   })
   it("reads the root manifest as what every install reads, before the rule for every manifest", () => {
-    expect(O.map(alwaysRunMatch("package.json"), (entry) => entry.kind)).toEqual(O.some("install"))
-    expect(O.map(alwaysRunMatch("apps/inventory/package.json"), (entry) => entry.kind)).toEqual(O.some("rules"))
+    expect(O.map(alwaysRunMatch("package.json"), (entry) => entry.kind)).toEqual(O.some("Install"))
+    expect(O.map(alwaysRunMatch("apps/inventory/package.json"), (entry) => entry.kind)).toEqual(O.some("Rules"))
   })
   it("every folder entry ends with a slash, so a folder never holds a neighbour that starts alike", () => {
     for (const entry of A.filter(alwaysRun, AlwaysRunPath.guards.Folder)) {
@@ -128,7 +128,7 @@ describe("a change's kind", () => {
   it("runs every job when it could not be read, touches the list or holds an unknown path, and only then", () => {
     const { Unreadable, Rules, Unknown, Documents, Code } = ChangeKind.cases
     expect(runsEverything(Unreadable.make({ why: "no merge base" }))).toBe(true)
-    expect(runsEverything(Rules.make({ file: "bun.lock", entry: "bun.lock", kind: "install" }))).toBe(true)
+    expect(runsEverything(Rules.make({ file: "bun.lock", entry: "bun.lock", kind: "Install" }))).toBe(true)
     expect(runsEverything(Unknown.make({ file: "vitest.shared.ts" }))).toBe(true)
     expect(runsEverything(Documents.make({ files: 2 }))).toBe(false)
     expect(runsEverything(Code.make({ files: 2 }))).toBe(false)
@@ -192,7 +192,7 @@ describe("the profile of a change", () => {
       const answer = profile(job, ["docs/ui.md", "bun.lock", "packages/review/src/A.ts"])
       expect(answer.run, job).toBe(true)
       expect(answer.change).toEqual(
-        ChangeKind.cases.Rules.make({ file: "bun.lock", entry: "bun.lock", kind: "install" })
+        ChangeKind.cases.Rules.make({ file: "bun.lock", entry: "bun.lock", kind: "Install" })
       )
     }
     expect(profile("fold", [".github/workflows/deploy.yml"]).sentence).toBe(

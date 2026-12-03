@@ -2,7 +2,6 @@
 type: History
 title: "Step 5, catalog-host's unchecked ledger: 40 places to 1"
 description: How 39 of catalog-host's 40 unchecked places took their checks back in step 5 of reference-grade, why none refuses anything new, and the one left for a change to catalog-domain's port.
-from: goals/reference-grade
 ---
 
 # Step 5: catalog/host, 2026-12-03

@@ -51,7 +51,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/moduleFoldersCode")
  *
  * @category schemas
  */
-export const ModuleFault = LiteralKit(["root", "stray", "deep", "loose-value", "not-a-value", "test"]).pipe(
+export const ModuleFault = LiteralKit(["Root", "Stray", "Deep", "LooseValue", "NotAValue", "Test"]).pipe(
   $I.annoteSchema("ModuleFault", { description: "What is wrong with where a file of a module package sits" })
 )
 
@@ -64,7 +64,7 @@ export type ModuleFault = typeof ModuleFault.Type
 
 /** The encoded value of `ModuleFault`, written out. */
 export declare namespace ModuleFault {
-  export type Encoded = "root" | "stray" | "deep" | "loose-value" | "not-a-value" | "test"
+  export type Encoded = "Root" | "Stray" | "Deep" | "LooseValue" | "NotAValue" | "Test"
 }
 
 /**
@@ -299,7 +299,7 @@ const misplaced =
  * Where a source file sits wrong in its package, if it does: none for a file in its place. The file is one
  * `readsSource` reads.
  *
- * @example placeSource("packages/catalog/web/src/LazyScreen.atoms.ts", catalogWeb) // O.some(root)
+ * @example placeSource("packages/catalog/web/src/LazyScreen.atoms.ts", catalogWeb) // O.some(Root)
  */
 export const placeSource: {
   (pkg: ModulePackage): (file: string) => O.Option<Misplaced>
@@ -312,24 +312,24 @@ export const placeSource: {
   if (A.length(segments) === 1) {
     return A.contains(pkg.entry, name) || A.contains(pkg.rootStems, stemOf(name))
       ? O.none()
-      : misplaced("root")(byStem(pkg)(name))
+      : misplaced(ModuleFault.Enum.Root)(byStem(pkg)(name))
   }
-  if (!listed) return misplaced("stray")(byStem(pkg)(name))
+  if (!listed) return misplaced(ModuleFault.Enum.Stray)(byStem(pkg)(name))
   const module = `${pkg.sourceRoot}${first}/`
   if (A.length(segments) === 2) {
-    return isValue(name) ? misplaced("loose-value")(`to ${module}${valuesFolder}/${name}`) : O.none()
+    return isValue(name) ? misplaced(ModuleFault.Enum.LooseValue)(`to ${module}${valuesFolder}/${name}`) : O.none()
   }
   if (second === valuesFolder && A.isReadonlyArrayEmpty(A.dropRight(rest, 1))) {
-    return isValue(name) ? O.none() : misplaced("not-a-value")(`to ${module}${name}`)
+    return isValue(name) ? O.none() : misplaced(ModuleFault.Enum.NotAValue)(`to ${module}${name}`)
   }
-  return misplaced("deep")(isValue(name) ? `to ${module}${valuesFolder}/${name}` : `to ${module}${name}`)
+  return misplaced(ModuleFault.Enum.Deep)(isValue(name) ? `to ${module}${valuesFolder}/${name}` : `to ${module}${name}`)
 })
 
 /**
  * Where a test sits wrong in its package, if it does: none for a test in `test/<Module>/` of a listed module. The
  * file is one `readsTest` reads.
  *
- * @example placeTest("packages/catalog/web/test/LazyScreen.test.ts", catalogWeb) // O.some(test)
+ * @example placeTest("packages/catalog/web/test/LazyScreen.test.ts", catalogWeb) // O.some(Test)
  */
 export const placeTest: {
   (pkg: ModulePackage): (file: string) => O.Option<Misplaced>
@@ -339,7 +339,7 @@ export const placeTest: {
   const name = nameOf(file)
   return A.length(segments) > 1 && O.exists(A.head(segments), (first) => A.contains(pkg.modules, first))
     ? O.none()
-    : misplaced("test")(
+    : misplaced(ModuleFault.Enum.Test)(
         O.match(moduleByStem(pkg.modules, stemOf(name)), {
           onNone: () => chooseTestModule(pkg),
           onSome: (module) => `to ${pkg.testRoot}${module}/${name}`

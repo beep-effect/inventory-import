@@ -2,7 +2,6 @@
 type: History
 title: "Step 2: @inventory/form"
 description: What step 2 of the forms plan did, the names it chose, where the experiment's files are now and what was left for step 6.
-from: goals/forms
 ---
 
 # Step 2, 2026-11-29

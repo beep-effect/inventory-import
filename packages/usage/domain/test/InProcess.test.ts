@@ -53,7 +53,7 @@ describe("the usage model's Apis in process, as one member", () => {
         Effect.provide(Layer.provide(client, Layer.succeedContext(host)))
       const takeAs = (actor: typeof ana) =>
         Effect.service(UsageServerApi.Client).pipe(
-          Effect.flatMap((usage) => usage.TakeCall({ organizationId: actor.organizationId, purpose: "view" })),
+          Effect.flatMap((usage) => usage.TakeCall({ organizationId: actor.organizationId, purpose: "View" })),
           asMember(inProcess(UsageServerApi, actor)),
           Effect.scoped
         )
@@ -127,7 +127,7 @@ layer(AsAna)("the usage model across midnight UTC", (it) => {
       yield* TestClock.setTime(midnight - 1)
       const server = yield* UsageServerApi.Client
       const member = yield* UsageMemberApi.Client
-      const take = server.TakeCall({ organizationId: ana.organizationId, purpose: "view" })
+      const take = server.TakeCall({ organizationId: ana.organizationId, purpose: "View" })
       yield* Effect.replicateEffect(take, 40, { discard: true })
       const refused = yield* take.pipe(Effect.result)
       expect(refused).toEqual(Result.fail(DayUsedUp.make({ day: 20_783 })))

@@ -2,7 +2,6 @@
 type: History
 title: "Step 5, the laws job takes the shared cache"
 description: What ci-cache's step 5 built and checked (PR #702), moved word for word out of PLAN.md.
-from: goals/ci-cache
 ---
 
 # Step 5, the `laws` job takes the shared cache

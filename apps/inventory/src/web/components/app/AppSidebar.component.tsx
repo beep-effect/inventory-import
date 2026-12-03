@@ -111,9 +111,9 @@ const Initials = S.String.pipe(
 const roleWords = { admin: "Admin", editor: "Editor", viewer: "Viewer" } as const
 
 const themes: ReadonlyArray<{ readonly value: Theme; readonly label: string; readonly icon: LucideIcon }> = [
-  { value: "light", label: "Light", icon: SunIcon },
-  { value: "dark", label: "Dark", icon: MoonIcon },
-  { value: "system", label: "System", icon: MonitorIcon }
+  { value: "Light", label: "Light", icon: SunIcon },
+  { value: "Dark", label: "Dark", icon: MoonIcon },
+  { value: "System", label: "System", icon: MonitorIcon }
 ]
 
 /**
@@ -151,7 +151,7 @@ const signInSaid = Atom.fn(
     readonly from: string
   }) => {
     const switching = toast.loading(`Signing in as ${target.name}`)
-    return signInAs({ email: target.email, password: target.password }).pipe(
+    return signInAs({ email: target.email, password: Redacted.make(target.password) }).pipe(
       Effect.catch((refused) =>
         Effect.sync(() => {
           toast.dismiss(switching)

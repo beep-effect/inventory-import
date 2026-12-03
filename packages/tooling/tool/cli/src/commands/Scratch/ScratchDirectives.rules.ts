@@ -36,6 +36,7 @@ export const diagnosticLines = (text: string): ReadonlyArray<number> =>
  *
  * @category rules
  */
+// literal-case: the Effect language service's directive words
 export const leakingComments = ["@effect-leakable-service", "@effect-expect-leaking"] as const
 
 /**
@@ -92,11 +93,11 @@ export const commentsOf =
 // line that names the directive is given: the file has to be mended before it type-checks anyway, and a line that
 // hides an error must not pass meanwhile.
 const directiveLines: {
-  (blocks: "last line" | "never"): (directive: string) => (path: string) => (text: string) => ReadonlyArray<number>
-  (directive: string, blocks: "last line" | "never"): (path: string) => (text: string) => ReadonlyArray<number>
+  (blocks: "LastLine" | "Never"): (directive: string) => (path: string) => (text: string) => ReadonlyArray<number>
+  (directive: string, blocks: "LastLine" | "Never"): (path: string) => (text: string) => ReadonlyArray<number>
 } = dual(
   2,
-  (directive: string, blocks: "last line" | "never"): ((path: string) => (text: string) => ReadonlyArray<number>) =>
+  (directive: string, blocks: "LastLine" | "Never"): ((path: string) => (text: string) => ReadonlyArray<number>) =>
     (path: string) =>
     (text: string): ReadonlyArray<number> => {
       const names = new RegExp(directive, "i")
@@ -109,7 +110,7 @@ const directiveLines: {
               A.flatMap(comments, (comment) => {
                 const rows = Str.split(lineEnd)(comment.text)
                 const last = rows.length - 1
-                const read = blocks === "last line" || Str.startsWith("//")(comment.text)
+                const read = blocks === "LastLine" || Str.startsWith("//")(comment.text)
                 return read && starts.test(Str.trimStart(rows[last] ?? "")) ? [comment.line + last] : []
               })
           })
@@ -139,7 +140,7 @@ export const noCheck = "@ts-nocheck"
  *
  * @category rules
  */
-export const uncheckedLines = directiveLines(noCheck, "never")
+export const uncheckedLines = directiveLines(noCheck, "Never")
 
 /**
  * The comment that hides whatever type error the next line has, and goes on hiding it once the code is right. The
@@ -172,4 +173,4 @@ export const expectError = "@ts-expect-error"
  *
  * @category rules
  */
-export const ignoredLines = directiveLines(ignore, "last line")
+export const ignoredLines = directiveLines(ignore, "LastLine")

@@ -2,7 +2,6 @@
 type: Plan
 title: Commands only, plan
 description: The order of the commands-only work, from the law and its ledger to the seven waves of ports, each step's owner and where it stands.
-from: explorations/ideal-architecture
 ---
 
 # Plan

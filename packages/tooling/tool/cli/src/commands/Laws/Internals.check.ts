@@ -24,8 +24,8 @@ import { $RepoCliId } from "@beep/identity/packages"
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Workspace } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Break, FileClass } from "./Internals.schema.ts"
-import { InternalsFinding, InternalsRule } from "./Internals.schema.ts"
+import type { Break } from "./Internals.schema.ts"
+import { FileClass, InternalsFinding, InternalsRule } from "./Internals.schema.ts"
 import { isVendored, layerOf } from "./Kinds.schema.ts"
 import type { FileRead, PackageRead } from "./internal/internalsCode.ts"
 import { isInternalPath, judgePackage, readLinks, readSignatures, targetsOf } from "./internal/internalsCode.ts"
@@ -75,14 +75,14 @@ const codeFolders = ["src", "test", "cli/src", "cli/test"]
 /** What a file is to its package: the first of test, generated, vendored, internal, public that fits. */
 const classOf = (input: { readonly within: string; readonly vendored: boolean }): FileClass =>
   isTest(input.within)
-    ? "test"
+    ? FileClass.Enum.Test
     : A.contains(Str.split("/")(input.within), "generated")
-      ? "generated"
+      ? FileClass.Enum.Generated
       : input.vendored
-        ? "vendored"
+        ? FileClass.Enum.Vendored
         : isInternalPath(input.within)
-          ? "internal"
-          : "public"
+          ? FileClass.Enum.Internal
+          : FileClass.Enum.Public
 
 const readPackage = Effect.fn("Internals.readPackage")(function* (
   workspace: Workspace
@@ -146,11 +146,11 @@ const countOf = (input: { readonly files: ReadonlyArray<FileRead>; readonly is: 
 
 const classCounts = (files: ReadonlyArray<FileRead>) => ({
   files: A.length(files),
-  open: countOf({ files, is: "public" }),
-  internal: countOf({ files, is: "internal" }),
-  test: countOf({ files, is: "test" }),
-  vendored: countOf({ files, is: "vendored" }),
-  generated: countOf({ files, is: "generated" })
+  open: countOf({ files, is: FileClass.Enum.Public }),
+  internal: countOf({ files, is: FileClass.Enum.Internal }),
+  test: countOf({ files, is: FileClass.Enum.Test }),
+  vendored: countOf({ files, is: FileClass.Enum.Vendored }),
+  generated: countOf({ files, is: FileClass.Enum.Generated })
 })
 
 const ruleAt = (rule: InternalsRule): number =>

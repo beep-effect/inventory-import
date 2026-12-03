@@ -43,9 +43,9 @@ export const storageRefused =
       SqlError: (failure) => unreachable({ during, failure }),
       D1Error: (failure) =>
         D1Stage.match(failure.stage, {
-          execute: () => unreachable({ during, failure }),
-          encode: () => Effect.die(Invariant.make({ message: `${step}: D1 could not encode a statement` })),
-          decode: () => Effect.die(Invariant.make({ message: `${step}: D1 could not decode the rows it answered` }))
+          Execute: () => unreachable({ during, failure }),
+          Encode: () => Effect.die(Invariant.make({ message: `${step}: D1 could not encode a statement` })),
+          Decode: () => Effect.die(Invariant.make({ message: `${step}: D1 could not decode the rows it answered` }))
         }),
       SchemaError: () =>
         Effect.die(Invariant.make({ message: `${step}: its request or the stored rows failed their own Schema` })),

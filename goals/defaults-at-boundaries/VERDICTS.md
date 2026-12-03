@@ -2,7 +2,7 @@
 type: Reference
 title: Defaults at boundaries, field verdicts
 description: Every schema and state union of the catalog's contract, model and host packages, each field with one verdict and its reason; the other packages get theirs at the start of their lane.
-from: explorations/ideal-architecture
+about: explorations/ideal-architecture
 ---
 
 # Field verdicts

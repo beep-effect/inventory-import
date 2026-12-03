@@ -149,11 +149,12 @@ const checkDual = (input: {
   return [
     ...(input.lead === null ? [place(input.offset)("The dual needs a shared block with a lead")] : []),
     ...(input.requireForms !== true ||
-    A.every(["data-first", "data-last"], (form) => A.some(input.signatures, (signature) => signature.form === form))
+    A.every(["DataFirst", "DataLast"], (form) => A.some(input.signatures, (signature) => signature.form === form))
       ? []
       : [place(input.offset)("Declare the data-first and data-last overloads with their blocks")]),
     ...A.flatMap(input.signatures, (signature) => {
-      const { form, lead, examples, offset } = signature
+      const { lead, examples, offset } = signature
+      const form = { DataFirst: "data-first", DataLast: "data-last" }[signature.form]
       if (lead === null) return [place(offset)(`The ${form} overload needs its own block`)]
       const example = examples[0]
       return [
@@ -173,7 +174,7 @@ const checkDual = (input: {
 /** The shared and overload blocks of exported duals as read by the extractor. */
 export const docOverloads = (model: DocModel.Encoded): ReadonlyArray<DocPlace.Encoded> => [
   ...A.flatMap(
-    A.filter(model.apis, (api) => api.form === "dual"),
+    A.filter(model.apis, (api) => api.form === "Dual"),
     (api: DocApi.Encoded) =>
       checkDual({
         file: api.source.file,

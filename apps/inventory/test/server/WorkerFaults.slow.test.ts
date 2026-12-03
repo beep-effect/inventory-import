@@ -2,7 +2,7 @@
  * The models' Workers failing under the person's work, through the real handlers and SQL (decisions of 2026-12-01,
  * "the model Worker's faults are the records not reached" and "when the AI calls cannot be counted, the rules
  * answer"): a Confirm or a Take back whose send to the catalog model's Worker fails is refused as nothing saved, and
- * leaves its "Import failed, nothing was written" or "Take-back failed, nothing was changed" line; the check that the
+ * leaves its "ImportFailed" or "TakeBackFailed" line; the check that the
  * key works, when the usage model's Worker cannot count the call, is refused with the sentence that says so. Each
  * Worker fails as an RPC client does when the Worker cannot be reached: the models are the in-memory ones, with the one
  * call the test arms failing before it is sent.
@@ -41,6 +41,7 @@ import type {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { ModelCallsUncounted, uncountedSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
@@ -56,7 +57,7 @@ import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 /** Which call to a model's Worker fails next: the catalog's Confirm or Take back, or the usage model's count. */
-const Armed = LiteralKit(["confirm", "takeBack", "take"]).annotate({
+const Armed = LiteralKit(["Confirm", "TakeBack", "Take"]).annotate({
   description: "Which call to a model's Worker fails next"
 })
 type Armed = typeof Armed.Type
@@ -86,14 +87,14 @@ const FailingModels = Layer.effect(
     const catalogServer: ModelsShape["catalogServer"] = Effect.map(real.catalogServer, (client) => ({
       ...client,
       ConfirmImport: (...args: Parameters<typeof client.ConfirmImport>) =>
-        fires("confirm") ? Effect.fail(unreached) : client.ConfirmImport(...args),
+        fires("Confirm") ? Effect.fail(unreached) : client.ConfirmImport(...args),
       TakeBackImport: (...args: Parameters<typeof client.TakeBackImport>) =>
-        fires("takeBack") ? Effect.fail(unreached) : client.TakeBackImport(...args)
+        fires("TakeBack") ? Effect.fail(unreached) : client.TakeBackImport(...args)
     }))
     const usageServer: ModelsShape["usageServer"] = Effect.map(real.usageServer, (client) => ({
       ...client,
       TakeCall: (...args: Parameters<typeof client.TakeCall>) =>
-        fires("take") ? Effect.fail(unreached) : client.TakeCall(...args)
+        fires("Take") ? Effect.fail(unreached) : client.TakeCall(...args)
     }))
     const catalogMember: ModelsShape["catalogMember"] = real.catalogMember
     const member: ModelsShape["member"] = real.member
@@ -112,7 +113,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
   "a model's Worker failing under the person's work",
   (it) => {
     it.effect(
-      "a Confirm whose send fails is refused as nothing saved and leaves 'Import failed, nothing was written'",
+      "a Confirm whose send fails is refused as nothing saved and leaves 'ImportFailed'",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | S.SchemaError
@@ -128,9 +129,11 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
+        // literal-case: HttpApi group names.
         TestApiNeeds<"activity" | "imports" | "items">
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -144,23 +147,23 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
           set: {},
           clear: []
         })
-        yield* arm("confirm")
+        yield* arm("Confirm")
         const refused = yield* client.imports.commit({ params, payload }).pipe(marcus, Effect.exit)
-        expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "write" })))
+        expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
         const trail = yield* client.activity.recent().pipe(marcus)
-        const failed = A.filter(trail, (line) => line.action === "Import failed, nothing was written")
+        const failed = A.filter(trail, (line) => line.action === "ImportFailed")
         expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["unreached.csv", "Marcus Oyelaran"]])
         const items = yield* client.items.list().pipe(marcus)
-        const still = yield* client.imports.get({ params }).pipe(marcus)
-        expect([items.length, still.status]).toEqual([0, "open"])
+        const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
+        expect([items.length, still.status]).toEqual([0, "Open"])
         // Pressed again with the Worker back, it imports: the failed press held nothing back.
         const confirmed = yield* client.imports.commit({ params, payload }).pipe(marcus)
-        expect(confirmed.status).toBe("imported")
+        expect(confirmed.status).toBe("Imported")
       })
     )
 
     it.effect(
-      "a Take back whose send fails is refused as nothing saved and leaves 'Take-back failed, nothing was changed'",
+      "a Take back whose send fails is refused as nothing saved and leaves 'TakeBackFailed'",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | S.SchemaError
@@ -176,9 +179,11 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
+        // literal-case: HttpApi group names.
         TestApiNeeds<"activity" | "imports" | "items">
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -194,18 +199,18 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         })
         const confirmed = yield* client.imports.commit({ params, payload }).pipe(marcus)
         const itemsBefore = yield* client.items.list().pipe(marcus)
-        yield* arm("takeBack")
+        yield* arm("TakeBack")
         const refused = yield* client.imports
           .takeBack({ params, payload: takeBackOf(confirmed) })
           .pipe(marcus, Effect.exit)
-        expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "write" })))
+        expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
         const trail = yield* client.activity.recent().pipe(marcus)
-        const failed = A.filter(trail, (line) => line.action === "Take-back failed, nothing was changed")
+        const failed = A.filter(trail, (line) => line.action === "TakeBackFailed")
         expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["kept.csv", "Marcus Oyelaran"]])
-        expect(A.filter(trail, (line) => line.action === "Took back an import").length).toBe(0)
+        expect(A.filter(trail, (line) => line.action === "TookBackAnImport").length).toBe(0)
         const itemsAfter = yield* client.items.list().pipe(marcus)
-        const still = yield* client.imports.get({ params }).pipe(marcus)
-        expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "imported"])
+        const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
+        expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "Imported"])
       })
     )
 
@@ -221,13 +226,14 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | NotSignedIn
         | StorageUnavailable
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
         TestApiNeeds<"system">
       > {
         const client = yield* HttpApiTest.groups(Api, ["system"])
-        yield* arm("take")
+        yield* arm("Take")
         const refused = yield* client.system.checkAi().pipe(as("mem_marcus"), Effect.exit)
         expect(Exit.findErrorOption(refused)).toEqual(O.some(ModelCallsUncounted.make({ reason: uncountedSentence })))
         expect(uncountedSentence).toBe(

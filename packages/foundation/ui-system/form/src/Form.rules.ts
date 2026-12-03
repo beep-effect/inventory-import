@@ -108,6 +108,8 @@ export const formSentence = (error: unknown): O.Option<FormSentence> =>
  * issues a failure carries when the server refused the request box by box.
  */
 export interface Words {
+  readonly formatIssue?: ReturnType<typeof SchemaIssue.makeFormatterStandardSchemaV1>
+
   readonly say: (cause: Cause.Cause<unknown>) => O.Option<FormSentence.Encoded>
   readonly issues: (error: unknown) => O.Option<ReadonlyArray<PathIssue>>
 }
@@ -294,6 +296,7 @@ export interface ErrorsHolder {
  * Where a problem is put. `onServer` holds a refusal, from a submit just refused or a form opened again on one: kept
  * when a box is left, cleared as the form is corrected. `onSubmit` is cleared by TanStack on any check, a blur's too.
  */
+// literal-case: TanStack Form's errorMap keys, which these must equal
 export type ProblemsKey = "onSubmit" | "onServer"
 
 /** Whether the form draws the box at `path` now: a registered box whose field is live, not one left after unmount. */

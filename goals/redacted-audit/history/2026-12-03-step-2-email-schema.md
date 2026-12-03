@@ -2,7 +2,6 @@
 type: History
 title: "Step 2, the email schema: vendored, and the emails that decode differently, counted"
 description: Benjamin's go-ahead for the remaining steps, the vendor sync that brings @beep/schema/Email, every seeded and fixture email decoded by today's rules and the kit's, what of the stored emails could and could not be counted, and his three answers.
-from: goals/redacted-audit
 ---
 
 # Step 2, 2026-12-03

@@ -11,6 +11,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -19,6 +20,8 @@ import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
+import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { NewSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
@@ -29,13 +32,17 @@ import {
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SuggestionBy, SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
-import { Category, categories } from "@inventory/catalog-contract/values/Category.value"
+import {
+  Category,
+  categories,
+  categoryFromWord,
+  categoryWords
+} from "@inventory/catalog-contract/values/Category.value"
 import { Field, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 
 import { isCategory } from "../Review/CellReading.rules.ts"
 import { cellValue, filledAt, isBlank, nameFromDescription, wordsIn } from "../Review/CellRules.rules.ts"
 import type { Review, ReviewedRow } from "../Review/Review.rules.ts"
-import { plural } from "../Words.rules.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 
 /**
@@ -62,14 +69,14 @@ const has: {
 } = dual(3, (source: SuggestSource, row: ReviewedRow, field: Field): boolean =>
   A.some(
     source.suggestions,
-    (s) => Suggestion.isAnyOf(["name", "category"])(s) && s.rowId === row.id && suggestionField(s) === field
+    (s) => Suggestion.isAnyOf(["Name", "Category"])(s) && s.rowId === row.id && suggestionField(s) === field
   )
 )
 
 const open: {
-  (kind: "missing" | "category", field: Field): (row: ReviewedRow) => boolean
-  (row: ReviewedRow, kind: "missing" | "category", field: Field): boolean
-} = dual(3, (row: ReviewedRow, kind: "missing" | "category", field: Field): boolean =>
+  (kind: "Missing" | "Category", field: Field): (row: ReviewedRow) => boolean
+  (row: ReviewedRow, kind: "Missing" | "Category", field: Field): boolean
+} = dual(3, (row: ReviewedRow, kind: "Missing" | "Category", field: Field): boolean =>
   A.some(
     row.problems,
     (problem) => problem.kind === kind && O.contains(problem.field, field) && O.isNone(problem.proposal)
@@ -129,15 +136,17 @@ export const digest = (source: SuggestSource): SuggestDigest => {
   const rows = source.review.rows
   const nameless = A.filter(
     rows,
-    (row) => open(row, "missing", "name") && !isBlank(row.file.description) && !has(source, row, "name")
+    (row) => open(row, "Missing", "name") && !isBlank(row.file.description) && !has(source, row, "name")
   )
-  const uncategorised = A.filter(rows, (row) => open(row, "category", "category") && !has(source, row, "category"))
+  const uncategorised = A.filter(rows, (row) => open(row, "Category", "category") && !has(source, row, "category"))
   const unmatched = A.filter(
     source.review.mapping,
     (match) =>
       O.isNone(matchedColumn(match))
-      && !A.some(source.suggestions, (s) => Suggestion.guards.column(s) && s.field === match.field)
+      && !A.some(source.suggestions, (s) => Suggestion.guards.Column(s) && s.field === match.field)
   )
+  const totals = HashSet.fromIterable(source.review.totalRows)
+  const dataRows = A.filter(source.table.rows, (row) => !HashSet.has(totals, row.rowNumber))
   return SuggestDigest.make({
     rowsWithoutName: A.map(A.take(nameless, suggestCap), (row) => ({
       rowNumber: row.rowNumber,
@@ -159,9 +168,7 @@ export const digest = (source: SuggestSource): SuggestDigest => {
           heading: Str.slice(0, 80)(column.label),
           filled: column.filled,
           examples: A.take(
-            A.dedupe(
-              A.map(A.getSomes(A.map(source.table.rows, (row) => filledAt(row, column.index))), Str.slice(0, 40))
-            ),
+            A.dedupe(A.map(A.getSomes(A.map(dataRows, (row) => filledAt(row, column.index))), Str.slice(0, 40))),
             3
           )
         }))
@@ -217,21 +224,21 @@ export declare namespace Refused {
 }
 
 class ProposedName extends S.Opaque<ProposedName, { readonly brand: unique symbol }>()(
-  S.Struct(Struct.omit(Suggestion.cases.name.fields, ["id"])).annotate({
+  S.Struct(Struct.omit(Suggestion.cases.Name.fields, ["id"])).annotate({
     identifier: "ProposedName",
     description: "A name suggestion before a storage identity is assigned."
   })
 ) {}
 
 class ProposedCategory extends S.Opaque<ProposedCategory, { readonly brand: unique symbol }>()(
-  S.Struct(Struct.omit(Suggestion.cases.category.fields, ["id"])).annotate({
+  S.Struct(Struct.omit(Suggestion.cases.Category.fields, ["id"])).annotate({
     identifier: "ProposedCategory",
     description: "A category suggestion before a storage identity is assigned."
   })
 ) {}
 
 class ProposedColumn extends S.Opaque<ProposedColumn, { readonly brand: unique symbol }>()(
-  S.Struct(Struct.omit(Suggestion.cases.column.fields, ["id"])).annotate({
+  S.Struct(Struct.omit(Suggestion.cases.Column.fields, ["id"])).annotate({
     identifier: "ProposedColumn",
     description: "A column suggestion before a storage identity is assigned."
   })
@@ -302,11 +309,11 @@ export const guard = (input: {
         )
       }
       const to = name.success
-      if (!suggestionFits({ kind: "name", to, file: row.value.file })) return no(what, "The row has a name.")
+      if (!suggestionFits({ kind: "Name", to, file: row.value.file })) return no(what, "The row has a name.")
       const description = cellValue(row.value.file.description)
       const told = wordsIn(description)
       // Medium only when every word of the name is a word of the description: then it says nothing the file does not.
-      const drawn = SuggestionBy.guards.model(by) && A.every(wordsIn(to), (word) => A.contains(told, word))
+      const drawn = SuggestionBy.guards.Model(by) && A.every(wordsIn(to), (word) => A.contains(told, word))
       return Result.succeed(
         ProposedName.make({
           rowId: row.value.id,
@@ -314,14 +321,13 @@ export const guard = (input: {
           from: row.value.file.name,
           to,
           by,
-          confidence: drawn ? "medium" : "low",
-          basis: `Name is empty on row ${row.value.rowNumber}; its description says "${Str.slice(0, 200)(description)}"${
-            SuggestionBy.guards.rule(by)
-              ? ", and the name is its first words."
-              : drawn
-                ? ", and every word of the name is in it."
-                : ", and the name uses words that are not in it."
-          }`
+          confidence: drawn ? "Medium" : "Low",
+          basis: (SuggestionBy.guards.Rule(by)
+            ? ProposalEvidence.cases.NameFirstWords
+            : drawn
+              ? ProposalEvidence.cases.NameFromDescription
+              : ProposalEvidence.cases.NameOtherWords
+          ).make({ row: row.value.rowNumber, description: Str.slice(0, 200)(description) })
         })
       )
     }
@@ -330,13 +336,14 @@ export const guard = (input: {
   const cats = A.map(
     A.dedupeWith(input.answer.categories, (a, b) => a.rowNumber === b.rowNumber),
     (entry): Judged => {
-      const what = `Category "${Str.slice(0, 60)(entry.category)}" for row ${entry.rowNumber}`
+      const picked = S.is(Category)(entry.category) ? O.some(entry.category) : categoryFromWord(entry.category)
+      const to = O.match(picked, { onNone: () => entry.category, onSome: (category) => categoryWords[category] })
+      const what = `Category "${Str.slice(0, 60)(to)}" for row ${entry.rowNumber}`
       const row = O.filter(rowOf(entry.rowNumber), (found) =>
         A.some(asked.rowsWithoutCategory, (shown) => shown.rowNumber === found.rowNumber)
       )
       if (O.isNone(row)) return no(what, "It is not a row whose category is off the list.")
-      const to = entry.category
-      if (!S.is(Category)(to) || !suggestionFits({ kind: "category", to, file: row.value.file })) {
+      if (O.isNone(picked) || !suggestionFits({ kind: "Category", to: picked.value, file: row.value.file })) {
         return no(what, `It is not one of the ${categories.length} categories.`)
       }
       // The evidence a person would look at: the other rows whose name starts with the same word, and what they say.
@@ -355,12 +362,25 @@ export const guard = (input: {
           rowId: row.value.id,
           rowNumber: row.value.rowNumber,
           from: row.value.file.category,
-          to: to,
+          to: picked.value,
           by,
-          confidence: kin.length >= 2 && agree * 2 > kin.length ? "medium" : "low",
-          basis: A.isReadonlyArrayEmpty(kin)
-            ? `"${written}" on row ${row.value.rowNumber} is not one of the ${categories.length} categories, and no other row's name starts with the same word.`
-            : `"${written}" on row ${row.value.rowNumber} is not one of the ${categories.length} categories; ${agree} of ${plural(kin.length, "other row", "other rows")} whose name starts with "${first}" ${agree === 1 ? "says" : "say"} ${to}.`
+          confidence: kin.length >= 2 && agree * 2 > kin.length ? "Medium" : "Low",
+          basis:
+            O.isNone(first) || A.isReadonlyArrayEmpty(kin)
+              ? ProposalEvidence.cases.CategoryNoPeers.make({
+                  written,
+                  row: row.value.rowNumber,
+                  count: categories.length
+                })
+              : ProposalEvidence.cases.CategoryPeers.make({
+                  written,
+                  row: row.value.rowNumber,
+                  count: categories.length,
+                  agree,
+                  peers: kin.length,
+                  first: first.value,
+                  to
+                })
         })
       )
     }
@@ -374,21 +394,27 @@ export const guard = (input: {
       if (!S.is(Field)(field) || !A.some(asked.fieldsWithoutColumn, (open) => open.field === field)) {
         return no(what, "That field already has a column, or is not a field.")
       }
-      const column = A.findFirst(source.review.unusedColumns, (candidate) => candidate.label === entry.heading)
-      if (O.isNone(column)) return no(what, "That heading is not in the file, or a field already reads it.")
-      const examples = O.match(
-        A.findFirst(asked.unusedHeadings, (heading) => heading.heading === Str.slice(0, 80)(entry.heading)),
-        { onNone: A.empty<string>, onSome: (heading) => heading.examples }
-      )
+      const unused = source.review.unusedColumns
+      const position = A.findFirstIndex(unused, (candidate) => candidate.label === entry.heading)
+      const matched = O.flatMap(position, (index) => O.map(A.get(unused, index), (column) => ({ index, column })))
+      if (O.isNone(matched)) return no(what, "That heading is not in the file, or a field already reads it.")
+      const { index, column } = matched.value
+      const examples = O.match(A.get(asked.unusedHeadings, index), {
+        onNone: A.empty<string>,
+        onSome: (heading) => heading.examples
+      })
       const total = source.review.counts.fileRows
+      const evidence = { fieldLabel: field, heading: column.label, filled: column.filled, rows: total }
       return Result.succeed(
         ProposedColumn.make({
           field: field,
-          column: column.value.index,
-          heading: column.value.label,
+          column: column.index,
+          heading: column.label,
           by,
-          confidence: column.value.filled * 2 > total ? "medium" : "low",
-          basis: `No heading matched ${fieldLabels[field]}; "${column.value.label}" has a value on ${column.value.filled} of ${plural(total, "row", "rows")}${A.isReadonlyArrayEmpty(examples) ? "" : `, such as ${A.join(examples, ", ")}`}.`
+          confidence: column.filled * 2 > total ? "Medium" : "Low",
+          basis: A.isReadonlyArrayNonEmpty(examples)
+            ? ProposalEvidence.cases.ColumnExamples.make({ ...evidence, examples })
+            : ProposalEvidence.cases.ColumnEvidence.make(evidence)
         })
       )
     }
@@ -402,38 +428,34 @@ export const guard = (input: {
 }
 
 /**
- * What a request for suggestions did, in past-tense lines with real counts, for the person: what was suggested,
- * what the guard turned down, and what the rules left for them.
+ * What the request made, what the guard refused, and which categories the fixed rules left for the person.
  *
- * @category formatting
- * @example suggestLines({ made, refused: 0, asked, by: "model" }) // ["Suggested 2 names", "Suggested 2 categories"]
+ * @category combinators
  */
 export const suggestLines = (input: {
   readonly made: ReadonlyArray<NewSuggestion>
   readonly refused: number
   readonly asked: SuggestDigest
   readonly by: SuggestionByKind
-}): ReadonlyArray<string> => {
+}): A.NonEmptyReadonlyArray<SuggestionLine> => {
   const count = (kind: SuggestionKind): number => A.countBy(input.made, NewSuggestion.isAnyOf([kind]))
-  const made = [
-    { n: count("name"), words: ["name", "names"] as const, from: " from the description" },
-    { n: count("category"), words: ["category", "categories"] as const, from: "" },
-    { n: count("column"), words: ["column", "columns"] as const, from: "" }
+  const names = count("Name")
+  const categories = count("Category")
+  const columns = count("Column")
+  const byRules = SuggestionByKind.is.Rule(input.by)
+  const c = SuggestionLine.cases
+  const nameLine = byRules ? c.NamesFromDescription : c.Names
+  const made: ReadonlyArray<SuggestionLine> = [
+    ...(names > 0 ? [nameLine.make({ count: names })] : []),
+    ...(categories > 0 ? [c.Categories.make({ count: categories })] : []),
+    ...(columns > 0 ? [c.Columns.make({ count: columns })] : [])
   ]
-  const lines = A.map(
-    A.filter(made, (entry) => entry.n > 0),
-    (entry) =>
-      `Suggested ${plural(entry.n, entry.words[0], entry.words[1])}${SuggestionByKind.is.rule(input.by) ? entry.from : ""}`
-  )
-  const left = input.asked.rowsWithoutCategory.length - count("category")
+  const result = A.isReadonlyArrayNonEmpty(made) ? made : A.of(c.NoSuggestions.make({}))
+  const left = input.asked.rowsWithoutCategory.length - categories
   return [
-    ...(A.isReadonlyArrayEmpty(lines) ? ["Suggested nothing: there was nothing left to suggest from"] : lines),
-    ...(input.refused > 0
-      ? [`Turned down ${plural(input.refused, "suggestion", "suggestions")} that did not pass the checks`]
-      : []),
-    ...(SuggestionByKind.is.rule(input.by) && left > 0
-      ? [`Left ${plural(left, "category", "categories")} for you: a rule does not guess a category`]
-      : [])
+    ...result,
+    ...(input.refused > 0 ? [c.Refused.make({ count: input.refused })] : []),
+    ...(byRules && left > 0 ? [c.CategoriesLeft.make({ count: left })] : [])
   ]
 }
 

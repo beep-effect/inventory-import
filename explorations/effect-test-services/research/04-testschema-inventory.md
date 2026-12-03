@@ -2,7 +2,6 @@
 type: Research
 title: "TestSchema: an inventory of places to use it"
 description: "Swept apps/ and packages/ (395 test files, 34 of them vendored and left out) against effect/testing/TestSchema: 29 tests that do by hand what it does (A), 6 codecs with a missing decode, encode, rejection or round-trip test (B), 4 schemas it cannot generate for, or round-trip, as written (C), and 20 look-alikes where it is the wrong tool (D); only its Effect forms are usable here, and the words a person reads are this repository's own, so an exact fail() mostly pins Effect's wording."
-from: explorations/effect-test-services
 ---
 
 # TestSchema: an inventory of places to use it

@@ -57,6 +57,7 @@ import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCount
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -81,7 +82,7 @@ const columns = A.map(
 const longCategory = Str.repeat(4000)("x")
 const table = StagedTable.make({
   fileName: "long.csv",
-  kind: "csv",
+  kind: "Csv",
   sheet: O.none(),
   headerRowNumber: 1,
   columns,
@@ -170,6 +171,7 @@ const confirmedThroughModel = Effect.fn("test.confirmedThroughModel")(function* 
   | DraftMoved
   | AcceptsTakenBack
   | BadRequestProblem
+  | RequestRejected
   | InternalServerErrorProblem
   | CrossSiteRequest
   | HttpClientError,
@@ -214,7 +216,7 @@ const confirmedThroughModel = Effect.fn("test.confirmedThroughModel")(function* 
 
 /** The four counts and the rows, once written: a test fails on anything else. */
 const writtenCounts = (counts: ResultCounts): ReadonlyArray<number> =>
-  ResultCounts.guards.written(counts)
+  ResultCounts.guards.Written(counts)
     ? [counts.created, counts.updated, counts.already, counts.notImported, counts.rows]
     : []
 
@@ -237,6 +239,7 @@ layer(TypedApp)("a row whose cell is thousands of characters long, confirmed thr
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -279,6 +282,7 @@ layer(TypedApp)("a row whose cell is thousands of characters long, confirmed thr
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,

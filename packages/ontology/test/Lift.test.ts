@@ -260,6 +260,7 @@ describe("the lift", () => {
       const context = yield* threadContext
       const value = yield* ravi
       const encoded = yield* S.encodeEffect(Member)(value)
+      // literal-case: the notation used in the planted AccessLevelScheme concept
       const role = S.Literals(["synthetic"]).pipe(
         S.annotate(aboutScheme("inv:MemberRoleScheme")),
         S.annotateKey(
@@ -281,7 +282,7 @@ describe("the lift", () => {
         ...kernelTerms,
         objectProperties: {
           ...kernelTerms.objectProperties,
-          grantsRole: { ...kernelTerms.objectProperties.grantsRole, range: { kind: "class", key: "Person" } }
+          grantsRole: { ...kernelTerms.objectProperties.grantsRole, range: { kind: "Class", key: "Person" } }
         }
       })
       const wrong = yield* Effect.flip(lift(LiftContext.make({ ...context, vocabulary }), Member, value)).pipe(
@@ -338,6 +339,48 @@ describe("the lift", () => {
   )
 
   it.effect(
+    "lifts PascalCase call purposes to their existing concept IRIs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
+      const context = yield* threadContext
+      const { inv, data } = yield* names
+      const organization = "test_ExampleWorks"
+      const id = "test-call"
+      const subject = data(organization, "ModelCall", id)
+      const purposes = ["View", "Check", "Suggest"] as const
+      const notations = { View: "view", Check: "check", Suggest: "suggest" } satisfies Readonly<
+        Record<(typeof purposes)[number], string>
+      >
+      const purposeSchema = S.Literals(purposes).annotate({
+        ...aboutScheme("inv:ModelCallPurposeScheme"),
+        conceptNotations: notations
+      })
+      class PurposeCall extends S.Opaque<PurposeCall, { readonly brand: unique symbol }>()(
+        S.Struct({
+          id: S.NonEmptyString.annotateKey(aboutClass("inv:ModelCall")),
+          purpose: purposeSchema.annotateKey(aboutProperty("inv:callPurpose"))
+        }).annotate({
+          description: "A model call with a purpose that maps to an ontology notation",
+          ...aboutClass("inv:ModelCall")
+        })
+      ) {}
+      const withinTenant = LiftContext.make({ ...context, organization: O.some(organization) })
+      yield* Effect.forEach(
+        purposes,
+        Effect.fnUntraced(function* (
+          purpose: (typeof purposes)[number]
+        ): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
+          const record = PurposeCall.make({ id, purpose })
+          const triples = yield* lift(withinTenant, PurposeCall, record)
+          expect(triples).toContainEqual(
+            link(subject, inv("callPurpose"), inv(`ModelCallPurposeScheme-${notations[purpose]}`))
+          )
+        }),
+        { concurrency: 1 }
+      )
+    })
+  )
+
+  it.effect(
     "refuses a path whose field's name cannot end a node's IRI, naming the field",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* threadContext
@@ -369,7 +412,7 @@ describe("the lift", () => {
       const context = yield* threadContext
       const member = yield* ravi
       const { lifted } = yield* names
-      const unmarked = memberWith({ role: Role.pipe(S.annotateKey(noTerm("screen"))) })
+      const unmarked = memberWith({ role: Role.pipe(S.annotateKey(noTerm("Screen"))) })
       const triples = yield* lift(context, unmarked, member)
       const all = lifted("test_ExampleWorks", "test_RaviWorks", "admin")
       expect(linesOf(triples)).toStrictEqual(linesOf([...A.take(all, 2), ...A.takeRight(all, 1)]))
@@ -462,7 +505,7 @@ describe("the lift", () => {
       const context = yield* threadContext
       const member = yield* ravi
       const noTenant = memberWith({
-        organizationId: OrganizationId.pipe(S.annotateKey(noTerm("screen")))
+        organizationId: OrganizationId.pipe(S.annotateKey(noTerm("Screen")))
       })
       const refusal = yield* Effect.flip(lift(context, noTenant, member))
       expect(refusal.reason).toContain("0 fields name a property ranging over the tenant")
@@ -581,7 +624,7 @@ describe("the lift's literals", () => {
         O.some("Symbol(action)"),
         "the field's key is a symbol, which names no property of the graph: give it a string key"
       ])
-      const screen = { [action]: S.String.pipe(S.annotateKey(noTerm("screen"))) }
+      const screen = { [action]: S.String.pipe(S.annotateKey(noTerm("Screen"))) }
       const lifted = yield* liftEntry(screen, { [action]: "Imported items" })
       expect(linesOf(lifted)).toStrictEqual(linesOf(head))
     })
@@ -637,7 +680,7 @@ describe("the lift's literals", () => {
         S.Struct({
           id: ActivityId.pipe(S.annotateKey(aboutClass("inv:AuditEntry"))),
           organizationId: OrganizationId.pipe(S.annotateKey(aboutProperty("inv:inTenant"))),
-          elapsed: S.DurationFromNanos.pipe(S.annotateKey(noTerm("screen")))
+          elapsed: S.DurationFromNanos.pipe(S.annotateKey(noTerm("Screen")))
         }).pipe(S.annotate(aboutClass("inv:AuditEntry")))
       ) {}
       const timed = yield* S.decodeEffect(record)({
@@ -735,7 +778,7 @@ describe("the tenant given beside the rows", () => {
       const tenant = A.findFirst(once, (triple) => triple.predicate === `${context.vocabulary.namespace}membershipIn`)
       assertSome(
         O.map(tenant, (triple) => triple.object),
-        IriNode.make({ kind: "iri", iri: `${context.vocabulary.base}/data/test_ExampleWorks/Tenant/test_ExampleWorks` })
+        IriNode.make({ kind: "Iri", iri: `${context.vocabulary.base}/data/test_ExampleWorks/Tenant/test_ExampleWorks` })
       )
     })
   )
@@ -764,7 +807,7 @@ describe("the tenant given beside the rows", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
       const context = yield* threadContext
       const { lifted } = yield* names
-      const record = twoTenants(noTerm("screen"))
+      const record = twoTenants(noTerm("Screen"))
       const row = yield* S.decodeUnknownEffect(record)({ ...raviRow, workspaceId: "test_SecondOrg" })
       const triples = yield* lift(context, record, row)
       expect(linesOf(triples)).toStrictEqual(linesOf(lifted("test_ExampleWorks", "test_RaviWorks", "admin")))
