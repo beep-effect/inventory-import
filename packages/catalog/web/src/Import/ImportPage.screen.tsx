@@ -5,30 +5,24 @@
  * @packageDocumentation
  */
 
-import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
-import * as Atom from "effect/reactivity/Atom"
 
 import * as React from "react"
 import * as ReactDOM from "react-dom"
 
 import { portalTarget } from "@beep/browser/Dom.browser"
-import { perKey } from "@beep/browser/PerKey.runtime"
 
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { loadChunk } from "@inventory/client/Chunk.browser"
-import { askedAgainWhenBack } from "@inventory/client/Connection.atoms"
 import { member } from "@inventory/client/Member.atoms"
-import { isTransient, sayError } from "@inventory/client/SayError.rules"
+import { sayError } from "@inventory/client/SayError.rules"
 import { hasRole } from "@inventory/kernel/Role"
 import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
-import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 import { location } from "@inventory/ui/Route.atoms"
 import { navigate } from "@inventory/ui/Route.browser"
 import { barSlot as barSlotAtom } from "@inventory/ui/ShellSlots.atoms"
@@ -47,20 +41,25 @@ import {
   StepperTrigger
 } from "@inventory/ui/components/stepper"
 
-import { openedOf } from "./Catalog/Drawn.rules.ts"
-import { LazyScreen } from "./Catalog/LazyScreen.component.tsx"
-import { followRemoval, importTable, importView, importViewShown } from "./Imports.atoms.ts"
-import { ReviewStepSkeleton } from "./Review/ReviewStepSkeleton.component.tsx"
-import { UploadStep } from "./UploadStep.screen.tsx"
-import { SheetButton } from "./internal/SheetButton.tsx"
-import { ImportStep, importAddress, importInAddress, stepInAddress } from "./internal/route.ts"
+import { openedOf } from "../Catalog/Drawn.rules.ts"
+import { LazyScreen } from "../Catalog/LazyScreen.component.tsx"
+import { ReviewStepSkeleton } from "../Review/ReviewStepSkeleton.component.tsx"
+import { UploadStep } from "../UploadStep.screen.tsx"
+import { SheetButton } from "../internal/SheetButton.tsx"
+import { importAddress, importInAddress, stepInAddress } from "./ImportAddress.rules.ts"
+import { noImport, nothingToFollow, readAgainWhenBackOf } from "./ImportPage.atoms.ts"
+import { followRemovalOf, importTableOf, importViewShownOf } from "./ImportView.atoms.ts"
+import { NotReadAgain } from "./NotReadAgain.component.tsx"
+import { ImportStep } from "./values/ImportStep.value.ts"
 
 // The steps after Upload are separate chunks: the first screen does not wait for the review table's code. While one
 // is on its way the person sees a skeleton of that step, in its own boxes.
 // A step whose code did not load (a deploy replaced it) reads "A newer version is out" in its place (LazyScreen).
-const matchStep = loadChunk(() => import("./MatchStep.screen.tsx")).pipe(Effect.map((module) => module.MatchStep))
-const reviewStep = loadChunk(() => import("./ReviewStep.screen.tsx")).pipe(Effect.map((module) => module.ReviewStep))
-const resultStep = loadChunk(() => import("./ResultStep.screen.tsx")).pipe(Effect.map((module) => module.ResultStep))
+const matchStep = loadChunk(() => import("../Match/MatchStep.screen.tsx")).pipe(
+  Effect.map((module) => module.MatchStep)
+)
+const reviewStep = loadChunk(() => import("../ReviewStep.screen.tsx")).pipe(Effect.map((module) => module.ReviewStep))
+const resultStep = loadChunk(() => import("../ResultStep.screen.tsx")).pipe(Effect.map((module) => module.ResultStep))
 
 const steps: ReadonlyArray<{ readonly value: ImportStep; readonly title: string }> = [
   { value: ImportStep.Enum.upload, title: "Upload" },
@@ -69,69 +68,8 @@ const steps: ReadonlyArray<{ readonly value: ImportStep; readonly title: string 
   { value: ImportStep.Enum.result, title: "Result" }
 ]
 
-/** What the page follows while the address names no import: nothing. */
-const nothingToFollow = Atom.readable((): void => undefined)
-
-/**
- * Mounted by the page while the address names an import: a read of it that could not be made (the network, the server's
- * own failure) is made again by itself every half minute, and at once when the connection is back.
- */
-export const readAgainWhenBack = perKey((id: ImportId) =>
-  Atom.readable((get): void => {
-    get.mount(
-      askedAgainWhenBack({
-        mayPass: isTransient,
-        read: importViewShown(id),
-        askAgain: (registry) => importView(id).askAgain(registry, O.none())
-      })
-    )
-    get.mount(
-      askedAgainWhenBack({
-        mayPass: isTransient,
-        read: importTable(id),
-        askAgain: (registry) => importTable(id).askAgain(registry, O.none())
-      })
-    )
-  })
-)
-
-/** The person asked for an import to be read again: its view and its rows, whichever could not be. */
-const readAgain = Atom.fnSync((id: ImportId, get) => {
-  if (AsyncResult.isFailure(get.registry.get(importView(id)))) importView(id).askAgain(get.registry, O.none())
-  if (AsyncResult.isFailure(get.registry.get(importTable(id)))) importTable(id).askAgain(get.registry, O.none())
-})
-
 /** The server says there is no such import where the person is: removed, or another organization's. */
 const isGone = S.is(ImportNotFound)
-
-/** Above a step that stays drawn: the import could not be read again, and when it will be. */
-function NotReadAgain(props: { readonly importId: ImportId; readonly error: unknown }) {
-  const again = useAtomSet(readAgain)
-  return (
-    <div className="max-h-1/3 flex-none overflow-y-auto">
-      <Alert className="mx-4 my-3 w-auto sm:mx-9">
-        <AlertTitle>This import could not be read again</AlertTitle>
-        <AlertDescription>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="min-w-0">
-              {sayError(props.error, { fields: {} }).sentence} What you see is how it was when it was last read.
-              {isTransient(props.error)
-                ? " It is read again by itself every half minute, and at once when the connection comes back."
-                : ""}
-              <ReferenceLine reference={sayError(props.error, { fields: {} }).reference} />
-            </p>
-            <Button variant="outline" size="xs" onClick={() => again(props.importId)}>
-              Read it now
-            </Button>
-          </div>
-        </AlertDescription>
-      </Alert>
-    </div>
-  )
-}
-
-/** What the steps read while the address names no import: nothing, and never asked for. */
-const noImport = Atom.make(AsyncResult.initial<never, never>())
 
 /**
  * Bringing a file in, as steps. The import and the step are in the address, and the file is staged on the server,
@@ -144,11 +82,11 @@ export function ImportPage() {
   // The server enforces this. The screen mirrors it so nobody is offered a button that will be refused.
   const canImport = O.exists(actor, (who) => hasRole(who.role, "editor"))
   // Found removed: what the person's tabs kept for it is let go and named, above the page.
-  useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: followRemoval }))
+  useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: followRemovalOf }))
   // Could not be read: read again by itself once the connection is back.
-  useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: readAgainWhenBack }))
-  const viewRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importViewShown }))
-  const tableRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importTable }))
+  useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: readAgainWhenBackOf }))
+  const viewRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importViewShownOf }))
+  const tableRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importTableOf }))
   const view = openedOf({ read: viewRead, isGone })
   const table = openedOf({ read: tableRead, isGone })
   const wanted = stepInAddress(params)

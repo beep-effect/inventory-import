@@ -12,7 +12,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { decisions, decisionsSentence, frozenPath } from "../src/commands/Decisions/Decisions.check.ts"
-import { entriesOf, field, rowEntry, slugOf } from "../src/commands/Decisions/Decisions.rules.ts"
+import { entriesOf, field, isDecisionFile, rowEntry, slugOf } from "../src/commands/Decisions/Decisions.rules.ts"
 import { PacketFolder } from "../src/commands/Decisions/Decisions.schema.ts"
 import { listDecisions, moveDecisions, moveSentence } from "../src/commands/Decisions/Decisions.task.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -193,6 +193,14 @@ describe("the decisions' rules", () => {
     expect(field("title")('---\ntitle: "A \\"quoted\\" one"\n---\n')).toEqual(O.some('A "quoted" one'))
     expect(field("state")("---\nstate: open\n---\nstate: later\n")).toEqual(O.some("open"))
     expect(field("state")("state: open\n")).toEqual(O.none())
+  })
+
+  it("takes every Markdown file of a decisions folder as a decision but the folder's reserved index", () => {
+    expect(isDecisionFile("decisions/2026-12-03-a.md")).toBe(true)
+    expect(isDecisionFile("explorations/e/decisions/2026-12-03-a.md")).toBe(true)
+    expect(isDecisionFile("decisions/index.md")).toBe(false)
+    expect(isDecisionFile("explorations/e/decisions/index.md")).toBe(false)
+    expect(isDecisionFile("decisions/an-index.md")).toBe(true)
   })
 
   it("makes a slug of sixty characters at most, cut at a word", () => {

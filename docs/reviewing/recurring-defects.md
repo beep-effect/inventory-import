@@ -1,5 +1,5 @@
 ---
-type: Lesson
+type: Guide
 title: Recurring defects on a review screen
 description: Defects a review screen tends to have, each with the check that catches it.
 tags: [ui, review, qa]

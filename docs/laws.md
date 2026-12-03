@@ -82,11 +82,24 @@ copied tests included, with no override.
   reserves, needs no `type`: an `index.md` has a section under a heading and frontmatter only at its folder's root,
   where it may hold `okf_version: "0.3"`, `title`, `description`, `license` and keys of our own, never a key the
   format gives a concept; a `log.md` has no frontmatter, and its level-two headings are days written `YYYY-MM-DD`,
-  newest first. A goal's or an exploration's `status`, in any document of `goals/` or `explorations/` that has the key (empty too),
-  is one its folder's README names in backticks after `status`, and a README that names none is refused once a
-  document there gives one. Each refusal names the file and the line. Otherwise an unknown type, key or status is not
-  refused (the format leaves them to readers; the types are step 4's), and a folder whose root declares no
-  `okf_version` is printed as a note. The check is TypeScript and runs no Bash.
+  newest first. Each of the four folders has a root `index.md` that declares `okf_version: "0.3"`
+  (explorations/knowledge-format/decisions/2026-12-03-each-folder-has-a-short-fixed-root-index.md); a folder without
+  one is refused. Each refusal names the file and the line. The format leaves an unknown type, key or status to its
+  readers; the law below holds them. The check is TypeScript and runs no Bash.
+- **A document's frontmatter decodes with the schema of its type, one of fifteen** (Benjamin, 2026-12-03,
+  explorations/knowledge-format/decisions/2026-12-03-fifteen-document-types.md and
+  2026-12-03-a-type-carries-what-its-files-carry-today.md; goals/documents-graph, step 4; `docs:check`): every document
+  of the four folders but a reserved `index.md` or `log.md` names in `type` one of `Decision`, `History`, `Reference`,
+  `Research`, `Plan`, `Goal`, `Standard`, `Brief`, `Exploration`, `Capture`, `Decisions`, `Index`, `Guide`, `Note` and
+  `Glossary`, and its frontmatter decodes with that type's Effect Schema (`DocumentFrontmatter`, in
+  `Docs/DocumentType.schema.ts`): a key the type does not declare, a key it requires missing, and a value of the wrong
+  shape (a goal's `status` not `active`, `done` or `dropped`; an exploration's `status` not `active`, `parked`,
+  `graduated` or `dropped`, or its `stage` not `capture`, `research`, `shape` or `graduated`; a standard's or a
+  guide's `status` not `draft`, `stable` or `deprecated`; `tags` not a list; `generated` not a writer and a time) are
+  each refused with the file, the line of the key and what the type allows. The schemas are the one source of those
+  words: `goals/README.md` and `explorations/README.md` name them in backticks after the key, and a README whose words
+  differ is refused. A new type is a schema and Benjamin's word; `bun run beep docs retype` rewrites the `type:` line of
+  the documents of some types to another.
 - **A document's frontmatter is a YAML mapping, and its links lead somewhere** (Benjamin, 2026-12-03,
   explorations/knowledge-format/decisions/2026-12-03-the-bundles-move-to-okf-0-3-with-plain-key-names.md;
   goals/documents-graph, step 2; `docs:check`): every Markdown file git would commit under `docs/`, `goals/`,

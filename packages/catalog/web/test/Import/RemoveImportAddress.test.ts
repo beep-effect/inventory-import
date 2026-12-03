@@ -17,11 +17,11 @@ import { vi } from "vitest"
 
 import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { openImports, removeImport } from "@inventory/catalog-web/Imports"
-import { importAddress, importInAddress, stepInAddress } from "@inventory/catalog-web/Route"
+import { importAddress, importInAddress, stepInAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
+import { openImports, removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { settle, testTime } from "@inventory/client/TestWorld"
 
-import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
+import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
 
 // The browser's address and history, as the app's navigation uses them.
 const browser = vi.hoisted(() => {
@@ -63,9 +63,9 @@ const worldOn = (time: Layer.Layer<never>) => {
     Effect.map((registry) => {
       registry.mount(openImports)
       const press = (view: typeof first) => {
-        registry.mount(removeImport(view.id))
-        registry.set(removeImport(view.id), view)
-        return Effect.exit(AtomRegistry.getResult(registry, removeImport(view.id)))
+        registry.mount(removeImportOf(view.id))
+        registry.set(removeImportOf(view.id), view)
+        return Effect.exit(AtomRegistry.getResult(registry, removeImportOf(view.id)))
       }
       return { registry, first, second, press }
     })

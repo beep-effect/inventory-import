@@ -1,5 +1,5 @@
 ---
-type: Tooling Guide
+type: Guide
 title: Versions and configuration kept in step
 description: The three commands that move dependencies, hold every repeated version to its one source and write the configuration that follows from the workspaces; what each covers, what it leaves alone, and the dependencies held back with their reasons.
 tags: [tooling, dependencies, configuration]
