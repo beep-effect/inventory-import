@@ -20,7 +20,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 - **Commit at each working step with `bun run check` green**; never leave the app broken between commits. Check:
   CI passes on every commit pushed.
 - **Check every Effect API against the Effect 4 source** (`node_modules/effect/src`) before using it; never write
-  Effect 3 from memory. Check: `bun run typecheck` passes, and no import names `@effect/platform`.
+  Effect 3 from memory. Check: `bun run beep check types` passes, and no import names `@effect/platform`.
 - **Effect's collections, never `Map` or `Set`**, in every code file, as a value or as a type: `HashMap` and `HashSet`
   for a value handed on (React state included), `MutableHashMap` and `MutableHashSet` for one a function fills and
   reads. `WeakMap` and `WeakSet` stay where an entry must go with its key; Effect has no weak collection. `HashMap` and
@@ -67,7 +67,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 - **Anything timed is tested on `TestClock`**, never with a real wait: `TestClock` wherever our code reads `Clock`.
   vi's fake timers are used only where a library reads the real clock (the atom registry's idle sweep, `Atom.swr`,
   `Atom.debounce`, the vendored one-timer, Better Auth), scoped to that test, and the test says which in a comment.
-  Check: `bun run waits:check` (`bun run beep laws waits`), part of `bun run check`: no `Effect.sleep` or `setTimeout`
+  Check: `bun run beep laws waits`, part of `bun run check`: no `Effect.sleep` or `setTimeout`
   in a test, no `DateTime.nowUnsafe` in source (what it does not see is in [laws](../laws.md)). Its ledger
   (`ledgers/waits.json`, in each package) recorded the files that waited or read the wall clock. A line goes in
   the commit that fixes its file, and none is added

@@ -21,4 +21,4 @@ status: stable
   did not answer is "not decided", and one the agent made without asking is "agent, not asked". Check: no empty "Who
   decided" cell in the write-up, none that says only "mine", and no minute stamp.
 - **Trust fields in `docs/` are honest**: `generated.by` names the writer, an unreviewed file is `status: draft`,
-  and only the person who reviewed a file adds `verified`. Check: `bun run docs:check`.
+  and only the person who reviewed a file adds `verified`. Check: `bun run beep docs check`.

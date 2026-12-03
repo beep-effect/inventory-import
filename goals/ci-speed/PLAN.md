@@ -314,7 +314,7 @@ What the acceptance needs once the cache exists, each read from a run:
 2. A pull request that touches only documents: "N cached" in the log of each of the check's jobs.
 3. A pull request whose commit passed `bun run check` with the workstation's token: its tasks and the proofs replay.
    Not the search (`verify`): its hash holds `CI`, which a runner sets and the workstation does not, so it replays
-   only what a push to main wrote, or a workstation's `CI=true bun run proofs`.
+   only what a push to main wrote, or a workstation's `CI=true bun run beep check proofs`.
 4. The push to main that merges it: "0 cached" in the check's three jobs, and the next pull request replays what it
    wrote.
 

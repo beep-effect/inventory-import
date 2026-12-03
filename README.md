@@ -84,12 +84,12 @@ delete `.alchemy/state` and `.alchemy/local` at the root, and start it again.
 | `bun run db:reset` | Start plain Vite's database (`bun run --cwd apps/inventory dev`) again empty; `bun run dev`'s is under `.alchemy/`: stop it and delete `.alchemy/state` and `.alchemy/local` |
 | `bun run preview` | The production build on http://localhost:4173, with every security header, compressed as Cloudflare compresses it (`PREVIEW_COMPRESSION=off` sends it as it is) |
 | `bun run --cwd apps/inventory build:report` | The production build, and what each of its chunks is made of (`.scratch/bundle/client.html`, a treemap) |
-| `bun run auth:schema` | After a change to Better Auth's options, prints the migration it still needs (Node 22.18 or newer) |
-| `bun run deps:update` | Moves every dependency of every package to its newest version, except the ones held back with a reason in `.syncpackrc.json`, then installs. `-- --dry-run` only says what would move |
+| `bun run beep app auth schema` | After a change to Better Auth's options, prints the migration it still needs (Node 22.18 or newer) |
+| `bun run beep deps update` | Moves every dependency of every package to its newest version, except the ones held back with a reason in `.syncpackrc.json`, then installs. `-- --dry-run` only says what would move |
 | `bun run version-sync` | Checks that every version written in more than one place equals its one source; `-- --write` rewrites the places that differ |
 | `bun run config-sync` | Writes the configuration that follows from the workspaces (syncpack's sources, tsconfig references, each package's scripts); `config-sync:check` only compares ([docs/sync-commands.md](docs/sync-commands.md)) |
-| `bun run scratch:new <name> --template probe` | Starts an experiment in `scratchpad/experiments/<name>`, from a template whose test already passes (`probe`, `service`, `screen`, `verify`, `served`). `scratch:test`, `scratch:check` and `scratch:list` run, type-check and list the experiments; `scratch:graduate` and `scratch:drop` end one ([docs/scratchpad.md](docs/scratchpad.md)). No check, build or deploy reads the scratchpad |
-| `bun run release minor` | Cuts `release/<major>.<minor>` from `main`, sets the app's version, writes the notes, runs `check:full`, commits and tags; pushes nothing and prints the one push that sends branch and tag together; production deploys once CI passes on the branch and the deploy is approved. `patch` on a release branch tags a cherry-picked fix ([releasing](docs/releasing.md)) |
+| `bun run beep scratch new <name> --template probe` | Starts an experiment in `scratchpad/experiments/<name>`, from a template whose test already passes (`probe`, `service`, `screen`, `verify`, `served`). `scratch:test`, `scratch:check` and `scratch:list` run, type-check and list the experiments; `scratch:graduate` and `scratch:drop` end one ([docs/scratchpad.md](docs/scratchpad.md)). No check, build or deploy reads the scratchpad |
+| `bun run beep release cut minor` | Cuts `release/<major>.<minor>` from `main`, sets the app's version, writes the notes, runs `check:full`, commits and tags; pushes nothing and prints the one push that sends branch and tag together; production deploys once CI passes on the branch and the deploy is approved. `patch` on a release branch tags a cherry-picked fix ([releasing](docs/releasing.md)) |
 | `bun run beep infra setup --test-stage` | For the repository's owner, at his own terminal: what a first deploy needs (Cloudflare account, Alchemy profile, state store), then a plan he reads and a test stage deployed on his yes. `--staging` sets up what GitHub must hold and `--production` deploys production; `--dry-run` prints the steps and starts nothing ([goals/infra/PLAN.md](goals/infra/PLAN.md)) |
 | `bunx alchemy deploy --stage <name>` | Host it on Cloudflare by hand: the stack in `packages/infra` makes the database and the Worker. A test stage (`test_<user>`) needs a Cloudflare login only. Any other stage reads a secret, which the stack asks 1Password for from the references in `packages/infra/env/op.env`, so its Alchemy profile must reach 1Password too, unless the variable is already set in the shell ([goals/infra/PLAN.md](goals/infra/PLAN.md) has the steps, in order) |
 
@@ -133,11 +133,11 @@ to its PEM files. Pass Vite options after `--`: `bun run dev:https -- --port 517
 
 ### Optional: telemetry
 
-`bun run telemetry` starts Grafana's LGTM stack in Docker (Grafana on http://localhost:3000, an OpenTelemetry collector
+`bun run beep app telemetry up` starts Grafana's LGTM stack in Docker (Grafana on http://localhost:3000, an OpenTelemetry collector
 on 4318) and prints the line to add to `apps/inventory/.dev.vars`: `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`. Restart
 `bun run dev` and use the app: Grafana's Explore shows the Worker's and the browser's traces (Tempo), logs (Loki) and
 metrics (Prometheus). `bun run dev` never starts it, and without that line nothing is built or sent.
-`bun run telemetry:down` stops it and throws the data away.
+`bun run beep app telemetry down` stops it and throws the data away.
 
 ## What is in the repository
 
@@ -161,7 +161,7 @@ What the starter held, now turned to the brief's inventory item:
   author and licence.
 - Better Auth's six skills and its docs server (read only), for sign-in work. Their repository has no licence file.
 - `docs/`: my standards for this work, each rule with its check, and guides to the kit and the review region.
-- `explorations/` and `goals/`: plain-markdown packets for planned work, checked by `bun run docs:check`.
+- `explorations/` and `goals/`: plain-markdown packets for planned work, checked by `bun run beep docs check`.
 - The skills, documentation and practices in this repository come from years of building software, including Rocket
   Inventory, a warehouse-management product I designed, built and led, where I designed its inventory import and
   review features.
@@ -194,7 +194,7 @@ end to end. Storage is Cloudflare D1.
 Effect runs the server because it gives a lot for little code. Every request and every function written with
 `Effect.fn` is a span, and log lines carry who acted: the identity middleware stamps them, and one short file sets
 the log format (`src/server/Observability.layer.ts`). In development Effect DevTools can show the spans, the browser's and the
-Worker's (`.dev.vars.example`), and `bun run telemetry` sends them to a local Grafana. Errors a caller can act on
+Worker's (`.dev.vars.example`), and `bun run beep app telemetry up` sends them to a local Grafana. Errors a caller can act on
 are part of each function's type, so a missing case fails the type-check, not a request. One contract serves the
 server and the browser. Start with `src/api/v1/Api.contract.ts`, then `packages/catalog/host/src/ItemStore.adapter.ts`, then
 `src/server/App.handlers.ts` (all under `apps/inventory/`).

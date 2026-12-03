@@ -130,7 +130,7 @@ the ledger empty and the law refusing any new break in `bun run check`. Nothing 
 - [ ] The law's ledgers are empty and deleted, and `bun run check` refuses a new break of each rule.
 - [ ] The messy sample imported through Confirm on a fresh database stores 155 items, seen on screen after each step
       that moves a file of a slice, the client or an app.
-- [ ] `bun run check`, `bun run docs:check` and CI pass after each step.
+- [ ] `bun run check`, `bun run beep docs check` and CI pass after each step.
 
 ## Open, Benjamin's
 
