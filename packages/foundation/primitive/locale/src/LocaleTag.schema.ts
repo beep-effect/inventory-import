@@ -74,3 +74,11 @@ export declare namespace Translated {
  */
 export const intlLocaleOf = (tag: LocaleTag): string =>
   LocaleTag.match(tag, { en: () => "en", es: () => "es", "es-MX": () => "es-MX", "en-XA": () => "en" })
+
+/** Language tags used in requests, settings, and the development preview. */
+export const readerTags = {
+  english: LocaleTag.Enum.en,
+  spanish: LocaleTag.Enum.es,
+  mexicanSpanish: LocaleTag.Enum["es-MX"],
+  preview: LocaleTag.Enum["en-XA"]
+} as const
