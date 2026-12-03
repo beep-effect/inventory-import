@@ -95,7 +95,7 @@ layer(fixture, { buildPerTest: true })("D1 column match retries", (it) => {
         )
       )
       const saved = yield* imports.matchColumn(readOnce.value, editor, move, "Matched once", noComparison)
-      expect([saved, MutableRef.get(attempts)]).toEqual(["saved", 2])
+      expect([saved, MutableRef.get(attempts)]).toEqual(["Saved", 2])
       const after = yield* imports.find(editOnce, editor.organizationId)
       assertTrue(O.isSome(after), "the saved draft must still exist")
       expect(after.value.revision).toBe(readOnce.value.revision + 2)
@@ -103,7 +103,7 @@ layer(fixture, { buildPerTest: true })("D1 column match retries", (it) => {
       MutableRef.set(attempts, 0)
       MutableRef.set(beforeBatch, O.some(racingEdit(alwaysEdit)))
       const busy = yield* imports.matchColumn(readAlways.value, editor, move, "Must never land", noComparison)
-      expect([busy, MutableRef.get(attempts)]).toEqual(["busy", 6])
+      expect([busy, MutableRef.get(attempts)]).toEqual(["Busy", 6])
 
       MutableRef.set(attempts, 0)
       const failure = D1Error.atExecution("controlled D1 failure")
