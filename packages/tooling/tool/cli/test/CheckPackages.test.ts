@@ -35,7 +35,7 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 
 layer(here)("on this repository", (it) => {
   it.effect(
-    "check runs the loop tier, and the laws are every root task and the tooling package's own, each with its script",
+    "check runs the loop tier with one workspace documentation gate and package extraction scripts",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const root = yield* repo.json(Manifest)(repo.join(repo.root, "package.json"))
@@ -45,7 +45,21 @@ layer(here)("on this repository", (it) => {
       expect(A.isReadonlyArrayNonEmpty(laws)).toBe(true)
       const atRoot = A.filter(laws, Str.startsWith("//#"))
       const inPackage = A.filter(laws, Str.startsWith(`${lawPackage}#`))
+      const findings = [
+        "doc-blocks:check",
+        "doc-layout:check",
+        "doc-links:check",
+        "doc-overloads:check",
+        "doc-tags:check"
+      ]
+      expect(A.filter(inPackage, Str.startsWith(`${lawPackage}#doc-`))).toEqual([`${lawPackage}#doc-ledgers:check`])
+      expect(R.get(own.scripts, "doc-ledgers:check")).toEqual(O.some("beep-cli laws doc-ledgers"))
       expect(atRoot.length + inPackage.length).toBe(laws.length)
+      for (const workspace of yield* repo.workspaces) {
+        if (yield* repo.exists(repo.join(workspace.dir, "tsconfig.json"))) {
+          expect(A.filter([...findings, "docs:model"], (task) => !R.has(workspace.manifest.scripts, task))).toEqual([])
+        }
+      }
       expect(inPackage).toContain(`${lawPackage}#words:check`)
       expect(inPackage).not.toContain(`${lawPackage}#test`)
       expect(A.filter(atRoot, (law) => !R.has(root.scripts, taskNameOf(law)))).toEqual([])

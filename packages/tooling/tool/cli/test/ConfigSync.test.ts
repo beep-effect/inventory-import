@@ -42,6 +42,35 @@ const agrees = (places: number) => [`out: config-sync OK  ${places} places agree
 
 describe("config-sync", () => {
   it.effect(
+    "derives documentation scripts and task dependencies for every new model package",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const manifest = "packages/next/package.json"
+      const result = yield* run(
+        {
+          "turbo.json": json({
+            tasks: {
+              "@beep/repo-cli#doc-ledgers:check": { dependsOn: ["gone#doc-findings"] },
+              "doc-links:check": { dependsOn: ["docs:model", "gone#docs:model"] },
+              "docs:model": {}
+            }
+          }),
+          [manifest]: json({ name: "@fixture/next", scripts: { ...scripts, "doc-blocks:check": "true" } }),
+          "packages/next/tsconfig.json": "{}",
+          "packages/asset/package.json": json({ name: "@fixture/asset", scripts })
+        },
+        { files: [manifest, "turbo.json"] }
+      )
+      expect(result.files[manifest]).toContain("beep-cli docs model --package . --force")
+      expect(result.files[manifest]).toContain("beep-cli laws doc-blocks --local")
+      expect(result.files["turbo.json"]).toMatch(/"docs:model",\s*"@fixture\/next#docs:model"/)
+      expect(result.files["turbo.json"]).toMatch(/"@beep\/repo-cli#patches:installed",\s*"@fixture\/next#doc-findings"/)
+      expect(result.files["turbo.json"]).not.toContain("gone#doc-findings")
+      expect(result.files["turbo.json"]).not.toContain("gone#docs:model")
+      expect(result.files["turbo.json"]).not.toContain("@fixture/asset#docs:model")
+      expect(result.again).toHaveLength(1)
+    })
+  )
+  it.effect(
     "writes syncpack's sources from the workspace patterns, and a second run changes nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
