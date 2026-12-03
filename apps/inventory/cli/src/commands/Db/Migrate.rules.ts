@@ -9,6 +9,7 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -215,16 +216,19 @@ const blankSecret = /^\s*BETTER_AUTH_SECRET\s*=\s*$/m
  * the line is added at the end with a comment, after a line break when the file does not end with one.
  *
  * @example
- * withSecret({ current: "", secret: "abc" })
+ * withSecret({ current: "", secret: Redacted.make("abc") })
  * // some("# Written by `bun run dev` for local sign-in.\nBETTER_AUTH_SECRET=abc\n")
- * withSecret({ current: "BETTER_AUTH_SECRET=kept\n", secret: "abc" }) // none
+ * withSecret({ current: "BETTER_AUTH_SECRET=kept\n", secret: Redacted.make("abc") }) // none
  *
  * @category rules
  */
-export const withSecret = (file: { readonly current: string; readonly secret: string }): O.Option<string> => {
+export const withSecret = (file: {
+  readonly current: string
+  readonly secret: Redacted.Redacted<string>
+}): O.Option<string> => {
   const { current, secret } = file
   if (hasSecret.test(current)) return O.none()
-  const line = `BETTER_AUTH_SECRET=${secret}`
+  const line = "BETTER_AUTH_SECRET=" + Redacted.value(secret)
   if (blankSecret.test(current)) return O.some(Str.replace(blankSecret, line)(current))
   const gap = Str.isEmpty(current) || Str.endsWith("\n")(current) ? "" : "\n"
   return O.some(`${current}${gap}# Written by \`bun run dev\` for local sign-in.\n${line}\n`)

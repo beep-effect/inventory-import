@@ -13,8 +13,10 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -211,7 +213,10 @@ export const sharedCacheStep = Effect.fn("Ci.sharedCache")(function* (): Effect.
     {
       api: given("API"),
       team: given("TEAM"),
-      token: given("TOKEN"),
+      token: Config.Redacted("TOKEN").pipe(
+        Config.option,
+        Config.map(O.filter((token) => !Eq.equals(token, Redacted.make(""))))
+      ),
       mode: Config.String("MODE").pipe(Config.withDefault(""))
     },
     { concurrency: 1 }

@@ -24,7 +24,7 @@ import * as S from "effect/Schema"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
-import { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
@@ -84,7 +84,8 @@ const CountingSessions = Layer.sync(SessionLookup, () => {
   const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
     function* (): Effect.fn.Return<SessionVerdict, NotSignedIn> {
       MutableRef.update(lookups, (n) => n + 1)
-      if (!MutableRef.get(someoneSignedIn)) return yield* NotSignedIn.make({ reason: "Sign in to continue." })
+      if (!MutableRef.get(someoneSignedIn))
+        return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
       const at = yield* DateTime.now
       return SessionVerdict.judged({ member: signedIn, at, sessionEnds: O.none() })
     }
@@ -162,11 +163,7 @@ layer(App)("the route a page reaches the models by", (it) => {
       for (const refused of [call, read, oldBrowser]) {
         expect([refused.status, refused.forwarded, refused.lookups]).toEqual([403, [], 0])
         const refusal = yield* S.decodeUnknownEffect(CrossSiteRequest)(refused.body)
-        expect(refusal).toEqual(
-          CrossSiteRequest.make({
-            reason: "This request came from another site, so it was refused. Open the app itself and try again there."
-          })
-        )
+        expect(refusal).toEqual(CrossSiteRequest.make({}))
       }
     })
   )

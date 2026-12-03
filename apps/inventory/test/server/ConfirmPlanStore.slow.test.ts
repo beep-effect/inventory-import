@@ -6,6 +6,7 @@
 
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -13,6 +14,10 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
+import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -23,7 +28,7 @@ import { ConfirmPlanExpiryPage } from "@inventory/catalog-domain/Confirm/values/
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -123,6 +128,71 @@ for (const [name, store] of stores) {
         expect(before).toEqual(O.none())
         expect(staged).toEqual(empty)
         expect(after).toEqual(O.some(empty))
+      })
+    )
+    it.effect(
+      "stages and rereads typed evidence through the existing English storage codec",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ConfirmPlanStore> {
+        const plans = yield* ConfirmPlanStore
+        const commandId = ConfirmId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c69")
+        const key = { organizationId: prairie, commandId }
+        const item = ItemFields.make({
+          sku: "AAA-0001",
+          name: "Oak Crate",
+          description: O.none(),
+          category: "Packaging",
+          uom: "EA",
+          unitCost: BigDecimal.make(125n, 1),
+          quantityOnHand: 10,
+          reorderPoint: O.none(),
+          stocking: active,
+          lotTracked: false,
+          tags: [],
+          firstReceivedOn: O.none(),
+          dimensions: O.none(),
+          vendors: []
+        })
+        const row = PlannedRow.cases.Ready.make({
+          rowNumber: 2,
+          part: 0,
+          sku: item.sku,
+          name: item.name,
+          item,
+          changes: [
+            PlannedChange.make({
+              change: Change.cases.AcceptedProposal.make({
+                field: "name",
+                from: " Oak Crate ",
+                to: "Oak Crate",
+                source: "Rule",
+                confidence: O.some("High"),
+                basis: ProposalEvidence.cases.TrimSpaces.make({ cell: " Oak Crate ", rows: 1 })
+              }),
+              decidedByName: O.some("Stock editor")
+            })
+          ]
+        })
+        const plan = StagedConfirmPlan.make({
+          ...planWith({ commandId, digest: "with-basis" }),
+          plan: ConfirmPlan.make({ draft, rows: [row] })
+        })
+        const staged = yield* plans.stage({ ...key, plan })
+        const saved = yield* plans.get(key)
+        expect(saved).toEqual(O.some(staged))
+        expect(staged.plan.rows).toMatchObject([
+          {
+            changes: [
+              {
+                change: {
+                  basis: ProposalEvidence.cases.Legacy.make({
+                    text: '" Oak Crate " has spaces around it on 1 row; the text itself is kept.'
+                  })
+                },
+                decidedByName: O.some("Stock editor")
+              }
+            ]
+          }
+        ])
       })
     )
     it.effect(

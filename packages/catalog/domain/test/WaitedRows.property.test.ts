@@ -11,13 +11,12 @@
  * @packageDocumentation
  */
 
-import { describe, expect, layer } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
@@ -67,9 +66,6 @@ const tableOf: {
   (lines: ReadonlyArray<Line>, fileName: string): StagedTable
 } = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable => stagedTableOf({ fileName, headings, lines }))
 const item = { category: "packaging", uom: "EA", quantity_on_hand: "10" }
-
-// Each run has SKUs of its own, so an item one run stocks is never another's.
-const runs = MutableRef.make(0)
 
 const picks = {
   ReplaceSack: { stored: "Replace", edits: { name: "Sack" } },
@@ -184,22 +180,21 @@ const played = Effect.fnUntraced(function* (
 > {
   const imports = yield* importsEndpoints
   const ref = yield* CatalogMemoryRef
-  const run = MutableRef.incrementAndGet(runs)
-  const sack = `P${run}-SACK`
-  const canvas = `P${run}-CANVAS`
+  const sack = "P-SACK"
+  const canvas = "P-CANVAS"
   const sacks = tableOf(
     [
       { ...item, sku: sack, name: "Jute Sack", unit_cost: "5", "Net cost": "7", "Alt code": sack },
       { ...item, sku: canvas, name: "Canvas Sack", unit_cost: "3", "Net cost": "3", "Alt code": canvas }
     ],
-    `sacks-${run}.csv`
+    "sacks.csv"
   )
   const stockTable = tableOf(
     [
       { ...item, sku: sack, name: "Jute Sack", unit_cost: "5" },
       { ...item, sku: canvas, name: "Canvas Sack", unit_cost: "3" }
     ],
-    `stock-${run}.csv`
+    "stock.csv"
   )
   const view = yield* stage(sacks).pipe(as(marcus))
   const params = { id: view.id }
@@ -215,7 +210,7 @@ const played = Effect.fnUntraced(function* (
   const readScreen = Effect.fnUntraced(function* (
     who: Member
   ): Effect.fn.Return<Screen, ImportNotFound | StorageUnavailable> {
-    const now = yield* imports.get({ params }).pipe(as(who))
+    const now = yield* imports.get({ query: { row: [] }, params }).pipe(as(who))
     const readAt = yield* Ref.get(clock)
     const screen: Screen = {
       revision: now.revision,
@@ -283,7 +278,7 @@ const played = Effect.fnUntraced(function* (
     })
   })
   const confirm = Effect.gen(function* () {
-    const now = yield* imports.get({ params }).pipe(as(marcus))
+    const now = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
     yield* imports
       .commit({
         params,
@@ -300,7 +295,7 @@ const played = Effect.fnUntraced(function* (
     step: Live
   ): Effect.fn.Return<void, ImportNotFound | DraftBusy | Forbidden | RevisionAhead | StorageUnavailable> {
     const who = members[step.who]
-    const now = yield* imports.get({ params }).pipe(as(who))
+    const now = yield* imports.get({ query: { row: [] }, params }).pipe(as(who))
     const done = yield* Effect.result(
       imports
         .decide({
@@ -423,11 +418,16 @@ const played = Effect.fnUntraced(function* (
 })
 
 describe("a row that waited, over any order of saves, lost answers, matches, items and confirms", () => {
-  layer(App)("is never written over what somebody else decided", (it) => {
+  describe("is never written over what somebody else decided", () => {
     it.effect.prop(
       "a row not named was last pressed by its sender or before her screen read it, and stored as a decision she named",
       [S.Array(Step).check(S.isMinLength(12), S.isMaxLength(30))],
-      ([steps]) => played(steps),
+      // Each generated history starts with its own empty store, including when a failing case is shrunk.
+      ([steps]) =>
+        Layer.build(App).pipe(
+          Effect.flatMap((context) => played(steps).pipe(Effect.provideContext(context))),
+          Effect.scoped
+        ),
       // 2,000 runs took 24 s alone on two pinned cores, the stand-in for CI's runner: 180 s leaves room for the rest of
       // the check running beside it, and a hang still fails within the job's 15 minutes. A pull request's CI runs 500
       // (`runsOf`); the push to main and the nightly run 2,000.

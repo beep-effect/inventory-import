@@ -7,8 +7,10 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -212,7 +214,7 @@ export const withReference = (input: {
   readonly reference: string
 }): string => {
   const lines = envLinesOf(input.text)
-  const given = EnvLine.cases.Assignment.make({ name: input.name, value: input.reference })
+  const given = EnvLine.cases.Assignment.make({ name: input.name, value: Redacted.make(input.reference) })
   const at = A.findFirstIndex(lines, (one) => EnvLine.guards.Commented(one) && one.name === input.name)
   return envTextOf(
     O.match(at, {
@@ -223,8 +225,8 @@ export const withReference = (input: {
   )
 }
 
-const emptyLine = EnvLine.cases.Other.make({ text: "" })
-const isEmptyLine = (line: EnvLine): boolean => EnvLine.guards.Other(line) && Str.isEmpty(line.text)
+const emptyLine = EnvLine.cases.Other.make({ text: Redacted.make("") })
+const isEmptyLine = (line: EnvLine): boolean => EnvLine.guards.Other(line) && Eq.equals(line.text, emptyLine.text)
 
 /**
  * Whether a failed call's error lines are 1Password's own: `op` writes `[ERROR] <date> <time> <what>`, and a client

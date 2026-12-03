@@ -9,6 +9,7 @@ import { assertFailure, assertNone, assertSome, assertTrue } from "@effect/vites
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -99,8 +100,9 @@ const developmentOptions = () => {
   }
 }
 const development = BetterAuth.layer(BetterAuthSettings.make({ production: false }), ({ secret }) => {
-  generatedKeys.push(Redacted.make(secret))
-  return { ...developmentOptions(), secret }
+  expect(Formatter.format({ secret })).toContain("<redacted>")
+  generatedKeys.push(secret)
+  return { ...developmentOptions(), secret: Redacted.value(secret) }
 })
 
 const namedSpans: {
@@ -270,12 +272,13 @@ const trailingSlashes = { skipTrailingSlashes: true }
 const production = BetterAuth.layer(settings, ({ baseURL, secureCookies, secret }) => {
   assertSome(baseURL, origin)
   expect(secureCookies).toBe(false)
-  expect(secret).toBe(Redacted.value(configured))
+  expect(Eq.equals(secret, configured)).toBe(true)
+  expect(Formatter.format({ secret })).toContain("<redacted>")
   return {
     ...authServerOptions(),
     baseURL: baseURL.value,
     basePath: relativeBasePath,
-    secret,
+    secret: Redacted.value(secret),
     advanced: { ...trailingSlashes, useSecureCookies: secureCookies }
   }
 })
@@ -324,7 +327,10 @@ layer(production.pipe(Layer.provideMerge(recording(productionSpans))))(
 
 const customPrefixSpans: Array<Tracer.NativeSpan> = []
 const customPrefixOptions = () => ({ ...authServerOptions(), baseURL: `${origin}/custom`, basePath: "/api/auth" })
-const customPrefix = BetterAuth.layer(settings, ({ secret }) => ({ ...customPrefixOptions(), secret }))
+const customPrefix = BetterAuth.layer(settings, ({ secret }) => ({
+  ...customPrefixOptions(),
+  secret: Redacted.value(secret)
+}))
 
 layer(customPrefix.pipe(Layer.provideMerge(recording(customPrefixSpans))))("auth with a static URL path", (it) => {
   it.effect(
@@ -375,7 +381,7 @@ it.effect(
     const brokenAdapter = new Error("synthetic-adapter-failure")
     const broken = BetterAuth.layer(settings, ({ secret }) => ({
       ...authServerOptions(),
-      secret,
+      secret: Redacted.value(secret),
       database: () => throwInTest(brokenAdapter)
     }))
     // A setup Better Auth cannot start stops the layer: it is not reported built.
@@ -389,7 +395,7 @@ const failingAuth = BetterAuth.layer(settings, ({ secret }) => {
   const options = authServerOptions()
   return {
     ...options,
-    secret,
+    secret: Redacted.value(secret),
     plugins: [
       ...options.plugins,
       {
@@ -427,7 +433,7 @@ const sessionLookup = BetterAuth.layer(settings, ({ secret }) => {
   assertTrue(Result.isSuccess(validSession), "The controlled session should encode")
   return {
     ...options,
-    secret,
+    secret: Redacted.value(secret),
     plugins: [
       ...options.plugins,
       {

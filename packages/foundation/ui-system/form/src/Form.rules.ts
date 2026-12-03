@@ -108,6 +108,8 @@ export const formSentence = (error: unknown): O.Option<FormSentence> =>
  * issues a failure carries when the server refused the request box by box.
  */
 export interface Words {
+  readonly formatIssue?: ReturnType<typeof SchemaIssue.makeFormatterStandardSchemaV1>
+
   readonly say: (cause: Cause.Cause<unknown>) => O.Option<FormSentence.Encoded>
   readonly issues: (error: unknown) => O.Option<ReadonlyArray<PathIssue>>
 }

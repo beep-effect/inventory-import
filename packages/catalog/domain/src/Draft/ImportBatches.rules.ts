@@ -15,8 +15,11 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
+import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 
 import type { ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
 import { ItemWriteSkipReason } from "../Import/values/ItemWriteTotals.value.ts"
@@ -36,7 +39,7 @@ import { BatchCounts } from "./values/ImportBatch.value.ts"
  * @category constants
  * @since 0.0.0
  */
-export const alreadyThere = "This SKU is already there. It is skipped, not changed."
+export const alreadyThere = englishFailure(ReviewFailure.cases.AlreadyStoredAtWrite.make({}))
 
 /**
  * The name a confirm's or take-back's line carries when the member record holds no member for who acted: they are no
@@ -56,7 +59,8 @@ export const formerMember = "A former member"
  *
  * @since 0.0.0
  */
-export const changedAfterConfirm = (sku: string): string => `${sku} changed after you confirmed`
+export const changedAfterConfirm = (sku: string): string =>
+  englishFailure(ReviewFailure.cases.ChangedAfterConfirm.make({ sku }))
 
 /**
  * What one row of a plan came to, its reason and who left it out.
@@ -66,7 +70,7 @@ export const changedAfterConfirm = (sku: string): string => `${sku} changed afte
  */
 export type RowCame = {
   readonly outcome: OutcomeKind
-  readonly reason: string
+  readonly reason: OutcomeReason
   readonly decidedBy: DecidedBy
 }
 
@@ -130,17 +134,21 @@ export const rowCame: {
     (sku: string, outcome: "Created" | "Updated"): RowCame
   } = dual(2, (sku: string, outcome: "Created" | "Updated"): RowCame =>
     O.match(skipped, {
-      onNone: (): RowCame => ({ outcome, reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) }),
+      onNone: (): RowCame => ({
+        outcome,
+        reason: OutcomeReason.cases.AsWritten.make({ text: "" }),
+        decidedBy: DecidedBy.cases.Nobody.make({})
+      }),
       onSome: (why): RowCame =>
         ItemWriteSkipReason.match(why, {
           ChangedSince: (): RowCame => ({
             outcome: "NotImported",
-            reason: changedAfterConfirm(sku),
+            reason: OutcomeReason.cases.ChangedAfterConfirm.make({ sku }),
             decidedBy: DecidedBy.cases.Nobody.make({})
           }),
           AlreadyThere: (): RowCame => ({
             outcome: "Already",
-            reason: alreadyThere,
+            reason: OutcomeReason.cases.AlreadyStoredAtWrite.make({}),
             decidedBy: DecidedBy.cases.Nobody.make({})
           })
         })
@@ -149,8 +157,16 @@ export const rowCame: {
   return PlannedRow.match(row, {
     Update: (one): RowCame => written(one.sku, "Updated"),
     Ready: (one): RowCame => written(one.sku, "Created"),
-    Already: (one): RowCame => ({ outcome: "Already", reason: one.reason, decidedBy: DecidedBy.cases.Nobody.make({}) }),
-    NotImported: (one): RowCame => ({ outcome: "NotImported", reason: one.reason, decidedBy: one.decidedBy })
+    Already: (one): RowCame => ({
+      outcome: "Already",
+      reason: OutcomeReason.cases.AsWritten.make({ text: one.reason }),
+      decidedBy: DecidedBy.cases.Nobody.make({})
+    }),
+    NotImported: (one): RowCame => ({
+      outcome: "NotImported",
+      reason: OutcomeReason.cases.AsWritten.make({ text: one.reason }),
+      decidedBy: one.decidedBy
+    })
   })
 })
 
@@ -200,7 +216,8 @@ export const importedLine = (input: {
  *
  * @since 0.0.0
  */
-export const keptChangedSince = (sku: string): string => `${sku} had changed since, so it was kept`
+export const keptChangedSince = (sku: string): string =>
+  englishFailure(ReviewFailure.cases.KeptChangedSince.make({ sku }))
 
 /**
  * The words of a take-back's line, from what its walk did: today's words. `kept` counts every item kept, created or
@@ -273,16 +290,18 @@ export const confirmWrote = (input: {
   readonly counts: BatchCounts
 } => {
   const { importId, batch, plan, done, at } = input
-  const outcomes = A.map(plan.rows, (row) =>
-    BatchOutcome.make({
+  const outcomes = A.map(plan.rows, (row) => {
+    const came = rowCame(row, skippedOf(done, row))
+    return BatchOutcome.make({
       importId,
       rowNumber: row.rowNumber,
       part: row.part,
       sku: row.sku,
       name: row.name,
-      ...rowCame(row, skippedOf(done, row))
+      ...came,
+      reason: englishFailure(came.reason)
     })
-  )
+  })
   // The rows that write an item (`plannedItems` in the confirm's rules) and were not skipped.
   const wrote = A.filter(A.filter(plan.rows, PlannedRow.isAnyOf(["Ready", "Update"])), (row: PlannedItem): boolean =>
     O.isNone(skippedOf(done, row))

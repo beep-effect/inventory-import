@@ -12,9 +12,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { changeDecidedBy } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import type { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { DisplayName } from "@inventory/kernel/Text"
 
@@ -61,7 +63,7 @@ export const maxSentence = 600
  */
 export const fitted = (reasons: ReadonlyArray<string>): string =>
   A.match(A.filter(reasons, isSentence), {
-    onEmpty: () => unreadReason,
+    onEmpty: () => englishReason(unreadReason),
     onNonEmpty: (sentences) => {
       const whole = A.join(sentences, " ")
       if (whole.length <= maxReason) return whole
@@ -80,6 +82,9 @@ export const fitted = (reasons: ReadonlyArray<string>): string =>
       return `${kept.text} ${notListed(short.length - kept.taken)}`
     }
   })
+
+/** The English sentence the outcome stores until it can store review cases. */
+const storedReason = (reasons: ReadonlyArray<RowReason>): string => fitted(A.map(reasons, englishReason))
 
 /** The row whose decision left this one out: its own, or the kept row it is left out for. */
 const leftOutBy = (row: { readonly id: string; readonly leftOutFor: O.Option<string> }): string =>
@@ -119,7 +124,7 @@ export const confirmPlan = (input: {
       name: row.values.name
     }
     // Every problem of the row, so the not-imported rows and their download name each one.
-    const why = fitted(row.reasons)
+    const why = storedReason(row.reasons)
     if (ReviewedRow.guards.Ready(row)) {
       const made = {
         ...at,

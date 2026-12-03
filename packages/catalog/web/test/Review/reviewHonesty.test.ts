@@ -9,6 +9,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { englishReason, englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -63,7 +64,14 @@ const sampleRows: {
 } = dual(2, (name: string, storedItems: ReadonlyArray<ItemFields>): Effect.Effect<SampleRows> =>
   Effect.map(stage(sample(name)), (table) => {
     const decisions = firstDecisions({ table, choices: [], mode: "Propose", itemsOf: itemsOfRow })
-    const current = review({ ...noHistory, table, choices: [], decisions, storedItems })
+    const current = review({
+      formatters: englishReviewFormatters,
+      ...noHistory,
+      table,
+      choices: [],
+      decisions,
+      storedItems
+    })
     return { current, decisions, rows: toRegionRows(current, decisions) }
   })
 )
@@ -110,11 +118,25 @@ describe("a second load after a confirm that took accepted proposals", () => {
         },
         decisionFromFlags
       )
-      const first = review({ ...noHistory, table, choices: [], decisions: accepted, storedItems: [] })
+      const first = review({
+        formatters: englishReviewFormatters,
+        ...noHistory,
+        table,
+        choices: [],
+        decisions: accepted,
+        storedItems: []
+      })
       const stored = A.flatMap(first.rows, (each) => A.fromOption(each.item))
       expect([first.counts.ready, stored.length]).toEqual([161, 161])
       // The same file again, nothing decided: each of the six is offered its proposal no more, its item is stored.
-      const current = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: stored })
+      const current = review({
+        formatters: englishReviewFormatters,
+        ...noHistory,
+        table,
+        choices: [],
+        decisions: {},
+        storedItems: stored
+      })
       expect([current.counts.already, current.counts.decision, current.counts.cannot, current.counts.ready]).toEqual([
         161, 18, 21, 0
       ])
@@ -188,7 +210,7 @@ describe("every row says why", () => {
         const expectedSome2 = domain.reason
         assertTrue(O.isSome(expectedSome2), "expected domain.reason")
         expect(reasonOf({ words: defaultReviewWords, view, kinds })).toBe(
-          reasonShown(expectedSome2.value, domain.reasons.length)
+          reasonShown(englishReason(expectedSome2.value), domain.reasons.length)
         )
       }
     })
@@ -400,7 +422,14 @@ describe("a cost, the dimensions and the vendors in the review", () => {
     Effect.map(
       Effect.map(stage(sample("items_messy.csv")), (table) => ({
         table,
-        current: review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })
+        current: review({
+          formatters: englishReviewFormatters,
+          ...noHistory,
+          table,
+          choices: [],
+          decisions: {},
+          storedItems: []
+        })
       })),
       ({ table, current }) => {
         const found = A.findFirst(
@@ -417,7 +446,14 @@ describe("a cost, the dimensions and the vendors in the review", () => {
 
   it.effect("stand the name first, the description last, and every other field between in the screens' order", () =>
     Effect.map(stage(sample("items_messy.csv")), (table) => {
-      const current = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })
+      const current = review({
+        formatters: englishReviewFormatters,
+        ...noHistory,
+        table,
+        choices: [],
+        decisions: {},
+        storedItems: []
+      })
       expect(A.map(regionColumns(current.mapping, current.unusedColumns, table), (column) => column.id)).toEqual([
         "name",
         "sku",

@@ -23,6 +23,7 @@ import { vi } from "vitest"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { readAgain, readAgainWhenBackOf } from "@inventory/catalog-web/Import/ImportPage.atoms"
 import { ImportPage } from "@inventory/catalog-web/Import/ImportPage.screen"
 import {
@@ -114,7 +115,7 @@ const drawn = (registry: AtomRegistry.AtomRegistry) =>
 const down = Effect.fail(HttpApiError.InternalServerErrorProblem.make({}))
 const notFound = Effect.fail(
   ImportNotFound.make({
-    reason: "No import with that id in your organization.",
+    detail: ReviewFailure.cases.MissingImport.make({}),
     organizationId: OrganizationId.make("org_prairie")
   })
 )

@@ -199,9 +199,10 @@ export const decide: {
     const opened = yield* openRowReview({ read, row, cmd }, sentAgain)
     if (O.isNone(opened)) return []
     const { actor, life } = opened.value
-    if (!RowState.guards.Decided(row.state) || row.state.by !== actor.memberId || row.state.change !== cmd.undo) {
+    const holdsStep = RowState.guards.Decided(row.state) && row.state.change === cmd.undo
+    if (!holdsStep || row.state.by !== actor.memberId) {
       if (sentAgain(actor.memberId)) return []
-      return yield* NotYourStep.make({})
+      return yield* NotYourStep.make({ otherAuthor: holdsStep })
     }
     // An undo landed on the row that the sender's screen has not received: another person decided over the sender's
     // decision and took that back, so the row holds the sender's decision again, as the screen that is behind shows

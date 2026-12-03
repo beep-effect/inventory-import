@@ -15,6 +15,7 @@ import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
@@ -495,13 +496,15 @@ describe("signing in, through a stand-in for Better Auth", () => {
           password: "local-test-password"
         }
       })
-      expect(asked).toEqual([
-        Asked.cases.SignIn.make({
-          sent: Result.getOrThrow(
-            S.decodeResult(Credentials)({ email: "dana@example-works.test", password: "local-test-password" })
-          )
-        })
-      ])
+      expect(
+        Eq.equals(asked, [
+          Asked.cases.SignIn.make({
+            sent: Result.getOrThrow(
+              S.decodeResult(Credentials)({ email: "dana@example-works.test", password: "local-test-password" })
+            )
+          })
+        ])
+      ).toBe(true)
       expect(signedIn.times).toBe(1)
       expect(signIn.state.errors).toEqual([])
     })
@@ -567,13 +570,15 @@ describe("signing in, through a stand-in for Better Auth", () => {
           suspendOnWaiting: true
         })
       )
-      expect(opened.asked).toEqual([
-        Asked.cases.SignIn.make({
-          sent: Result.getOrThrow(
-            S.decodeResult(Credentials)({ email: "marcus@example-works.test", password: "local-test-password" })
-          )
-        })
-      ])
+      expect(
+        Eq.equals(opened.asked, [
+          Asked.cases.SignIn.make({
+            sent: Result.getOrThrow(
+              S.decodeResult(Credentials)({ email: "marcus@example-works.test", password: "local-test-password" })
+            )
+          })
+        ])
+      ).toBe(true)
       expect(opened.signUp.state.errors).toContainEqual(
         plainSentence("The email or password is wrong. Check both, then sign in again.")
       )
@@ -607,16 +612,20 @@ describe("signing up, through a stand-in for Better Auth", () => {
         typed: signUpTyped({ name: " Rosa Lindqvist ", email: " rosa@lindqvist-\r\ntools.test " })
       })
       expect(A.map(asked, (entry) => entry.call)).toEqual(["SignUp", "CreateOrganization"])
-      assertSome(
-        A.get(asked, 0),
-        Asked.cases.SignUp.make({
-          sent: NewAccount.make({
-            name: "Rosa Lindqvist",
-            email: Result.getOrThrow(S.decodeResult(AccountEmail)("rosa@lindqvist-tools.test")),
-            password: "a long new password"
-          })
-        })
-      )
+      expect(
+        Eq.equals(
+          A.get(asked, 0),
+          O.some(
+            Asked.cases.SignUp.make({
+              sent: NewAccount.make({
+                name: "Rosa Lindqvist",
+                email: Result.getOrThrow(S.decodeResult(AccountEmail)("rosa@lindqvist-tools.test")),
+                password: Redacted.make("a long new password")
+              })
+            })
+          )
+        )
+      ).toBe(true)
       const organization = O.map(O.filter(A.get(asked, 1), Asked.guards.CreateOrganization), ({ sent }) => sent)
       assertSome(
         O.map(organization, (sent) => sent.name),

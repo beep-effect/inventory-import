@@ -79,13 +79,15 @@ class UploadStartWire extends S.Opaque<UploadStartWire, { readonly brand: unique
     })
   }).check(
     // Named on `chunkCount`, so the 400 says which field: the pieces are what cannot carry the rows.
-    S.makeFilter((start) =>
-      piecesCarry(start)
-        ? true
-        : {
-            path: ["chunkCount"],
-            issue: `${start.chunkCount} pieces cannot carry ${start.rowCount} rows: each carries one row at least and ${chunkRows} at most`
-          }
+    S.makeFilter(
+      (start) =>
+        piecesCarry(start)
+          ? true
+          : {
+              path: ["chunkCount"],
+              issue: `${start.chunkCount} pieces cannot carry ${start.rowCount} rows: each carries one row at least and ${chunkRows} at most`
+            },
+      { representation: { id: "inventory/upload/piecesCarry", payload: { rowsPerPiece: chunkRows } } }
     )
   )
 ) {}

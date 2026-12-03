@@ -41,6 +41,7 @@ import type {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { ModelCallsUncounted, uncountedSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
@@ -128,6 +129,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
@@ -152,7 +154,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         const failed = A.filter(trail, (line) => line.action === "ImportFailed")
         expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["unreached.csv", "Marcus Oyelaran"]])
         const items = yield* client.items.list().pipe(marcus)
-        const still = yield* client.imports.get({ params }).pipe(marcus)
+        const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
         expect([items.length, still.status]).toEqual([0, "Open"])
         // Pressed again with the Worker back, it imports: the failed press held nothing back.
         const confirmed = yield* client.imports.commit({ params, payload }).pipe(marcus)
@@ -177,6 +179,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
@@ -206,7 +209,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["kept.csv", "Marcus Oyelaran"]])
         expect(A.filter(trail, (line) => line.action === "TookBackAnImport").length).toBe(0)
         const itemsAfter = yield* client.items.list().pipe(marcus)
-        const still = yield* client.imports.get({ params }).pipe(marcus)
+        const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
         expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "Imported"])
       })
     )
@@ -223,6 +226,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | NotSignedIn
         | StorageUnavailable
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,

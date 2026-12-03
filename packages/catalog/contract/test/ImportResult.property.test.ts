@@ -20,7 +20,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportResult, resultCounts } from "@inventory/catalog-contract/Import/values/ImportResult.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { Instant } from "@inventory/kernel/Text"
 
 const runs = { arbitrary: { runs: 200 } }
@@ -35,11 +35,17 @@ describe("an import's result", () => {
       const rows = [
         RowOutcome.cases.Created.make(row),
         ...A.replicate(RowOutcome.cases.Updated.make(row), 2),
-        ...A.replicate(RowOutcome.cases.Already.make({ ...row, reason: "Already in stock" }), 3),
+        ...A.replicate(
+          RowOutcome.cases.Already.make({
+            ...row,
+            reason: OutcomeReason.cases.AsWritten.make({ text: "Already in stock" })
+          }),
+          3
+        ),
         ...A.replicate(
           RowOutcome.cases.NotImported.make({
             ...row,
-            reason: "Left out",
+            reason: OutcomeReason.cases.AsWritten.make({ text: "Left out" }),
             decidedBy: DecidedBy.cases.Person.make({ name: O.none() })
           }),
           4

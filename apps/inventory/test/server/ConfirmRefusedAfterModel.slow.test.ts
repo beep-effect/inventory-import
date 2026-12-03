@@ -185,7 +185,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       assertTrue(S.is(DraftMoved)(refused), "expected the confirm refused as DraftMoved")
       assertNone(beforeCommit.pipe(MutableRef.get))
       // Nothing was written: the import is open, one revision on, with Dana's row left out.
-      const after = yield* client.imports.get({ params: { id: view.id } }).pipe(marcus)
+      const after = yield* client.imports.get({ query: { row: [] }, params: { id: view.id } }).pipe(marcus)
       expect([after.status, after.revision > view.revision]).toEqual(["Open", true])
       // The person has seen the newer picture and presses again: it is written.
       const confirmed = yield* client.imports
@@ -232,7 +232,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       const refused = yield* client.imports.commit({ params: { id: view.id }, payload }).pipe(marcus, Effect.flip)
       assertTrue(S.is(DraftBusy)(refused), "expected the confirm refused as DraftBusy")
       MutableRef.set(itemsKeepChanging, false)
-      const after = yield* client.imports.get({ params: { id: view.id } }).pipe(marcus)
+      const after = yield* client.imports.get({ query: { row: [] }, params: { id: view.id } }).pipe(marcus)
       expect([after.status, after.revision]).toEqual(["Open", view.revision])
       // Pressed again once the items are still: it is written, and the outcomes add up to the file's
       // rows (the test before stored most of them already).

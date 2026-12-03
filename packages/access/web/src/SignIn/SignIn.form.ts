@@ -9,7 +9,6 @@
 import * as Effect from "effect/Effect"
 import { dual, flow, identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -111,7 +110,7 @@ export class SignInForm extends S.Opaque<SignInForm, { readonly brand: unique sy
 ) {
   /** The Better Auth credentials for this validated form. */
   static toCredentials(fields: SignInForm): Credentials {
-    return Credentials.make({ email: fields.email, password: Redacted.value(fields.password) })
+    return Credentials.make({ email: fields.email, password: fields.password })
   }
 }
 
@@ -136,7 +135,7 @@ export class SignUpForm extends S.Opaque<SignUpForm, { readonly brand: unique sy
 ) {
   /** The Better Auth account for this validated form. */
   static toNewAccount(fields: SignUpForm): NewAccount {
-    return NewAccount.make({ name: fields.name, email: fields.email, password: Redacted.value(fields.password) })
+    return NewAccount.make({ name: fields.name, email: fields.email, password: fields.password })
   }
 }
 

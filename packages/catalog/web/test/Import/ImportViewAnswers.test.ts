@@ -18,11 +18,13 @@ import { vi } from "vitest"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { OpenImports, PastImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
+import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
@@ -56,7 +58,7 @@ const suggestion = Suggestion.cases.Name.make({
   to: "Bolt",
   by: suggestedByRule,
   confidence: "Low",
-  basis: "Description names a bolt"
+  basis: ProposalEvidence.cases.Legacy.make({ text: "Description names a bolt" })
 })
 
 describe("an answer put into the import's view", () => {
@@ -83,8 +85,8 @@ describe("an answer put into the import's view", () => {
         SuggestOutcome.make({
           suggestions: [suggestion],
           made: [suggestion],
-          answeredBy: AnsweredBy.cases.Rules.make({ reason: "Rules supplied the name" }),
-          lines: []
+          answeredBy: SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.AllowanceUsed.make({}) }),
+          lines: [SuggestionLine.cases.NamesFromDescription.make({ count: 1 })]
         })
       )
       yield* settle

@@ -30,6 +30,7 @@ import {
   fnReturnSpec,
   opaqueStructsSpec,
   schemaTypesSpec,
+  secretFieldsSpec,
   serviceShapeSpec
 } from "./ShapeRules.check.ts"
 import { dualSpec } from "./Shapes.check.ts"
@@ -53,6 +54,7 @@ export const sweptSpecs: ReadonlyArray<ListedSpec> = [
   dualGeneratorsSpec,
   dualPlainSpec,
   schemaTypesSpec,
+  secretFieldsSpec,
   opaqueStructsSpec
 ]
 

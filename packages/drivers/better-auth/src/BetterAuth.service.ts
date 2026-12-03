@@ -56,14 +56,14 @@ const $I = $BetterAuthId.create("BetterAuth")
  * @category models
  */
 export interface ResolvedAuth {
-  readonly secret: string
+  readonly secret: Redacted.Redacted<string>
   readonly baseURL: O.Option<string>
   readonly secureCookies: boolean
 }
 
 /** A random secret for a development process: 32 bytes from the platform's crypto, with a warning. */
 const ephemeralSecret = Effect.fn("BetterAuth.ephemeralSecret")(function* (): Effect.fn.Return<
-  string,
+  Redacted.Redacted<string>,
   never,
   SecureRandom.SecureRandom
 > {
@@ -72,7 +72,7 @@ const ephemeralSecret = Effect.fn("BetterAuth.ephemeralSecret")(function* (): Ef
   yield* Effect.logWarning(
     "BETTER_AUTH_SECRET is not set: using a random one, so sessions end when the server restarts."
   )
-  return Base64.encode(bytes)
+  return Redacted.make(Base64.encode(bytes))
 })
 
 const failedAt = (operation: BetterAuthOperation) => (cause: unknown) => BetterAuthError.make({ operation, cause })
@@ -173,7 +173,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
         Effect.gen(function* () {
           const choice = yield* Effect.fromResult(resolveAuthSecret(settings))
           const secret = yield* AuthSecret.match(choice, {
-            Configured: ({ secret }) => Effect.sync(() => Redacted.value(secret)),
+            Configured: ({ secret }) => Effect.succeed(secret),
             Ephemeral: ephemeralSecret
           })
           const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)

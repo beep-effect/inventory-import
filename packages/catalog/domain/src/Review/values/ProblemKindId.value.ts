@@ -4,68 +4,13 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
+import { ProblemKindId as ContractProblemKindId } from "@inventory/catalog-contract/Import/values/ProblemKindId.value"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
+export { problemKinds } from "@inventory/catalog-contract/Import/values/ProblemKindId.value"
 
-/**
- * The kinds of problem a row can have. The label is the tag on screen: one or two words, because every kind with
- * rows is a filter above the table and the screen has a budget of words. The full sentence is `Problem.message`.
- * `tone` is the kind's usual one; each problem carries its own (`Problem.tone`), since a SKU in lower case is a
- * decision and a SKU "ab-12" is a blocker.
- *
- * @category constants
- */
-export const problemKinds = [
-  { id: "Missing", label: "Missing", tone: "Blocker" },
-  { id: "Column", label: "No column", tone: "Blocker" },
-  { id: "Stored", label: "SKU in use", tone: "Blocker" },
-  { id: "Sku", label: "SKU", tone: "Blocker" },
-  { id: "Name", label: "Name", tone: "Blocker" },
-  { id: "Category", label: "Category", tone: "Blocker" },
-  { id: "Uom", label: "Unit", tone: "Blocker" },
-  { id: "Cost", label: "Cost", tone: "Blocker" },
-  { id: "Number", label: "Number", tone: "Blocker" },
-  { id: "Dimensions", label: "Dimensions", tone: "Blocker" },
-  { id: "Vendors", label: "Vendors", tone: "Blocker" },
-  { id: "Boolean", label: "True or false", tone: "Decision" },
-  { id: "Date", label: "Date", tone: "Decision" },
-  { id: "Discontinued", label: "Discontinued", tone: "Decision" },
-  { id: "Tags", label: "Tags", tone: "Decision" },
-  { id: "Spaces", label: "Spaces", tone: "Decision" },
-  { id: "Changed", label: "Stored differs", tone: "Decision" },
-  { id: "Clash", label: "SKU clash", tone: "Decision" },
-  { id: "Duplicate", label: "Copy", tone: "Decision" }
-] as const
-/**
- * The id of one kind of problem (`problemKinds`): what a row's problem is filed under on the screen and in the API.
- *
- * @category models
- */
-export const ProblemKindId = LiteralKit(A.map(problemKinds, (kind) => kind.id)).annotate({
-  identifier: "ProblemKindId",
-  description: "The kind under which a row problem or proposal is filed."
-})
+/** The review and HTTP share one schema. */
+export const ProblemKindId = ContractProblemKindId
 export type ProblemKindId = typeof ProblemKindId.Type
 export declare namespace ProblemKindId {
-  export type Encoded =
-    | "Missing"
-    | "Column"
-    | "Stored"
-    | "Sku"
-    | "Name"
-    | "Category"
-    | "Uom"
-    | "Cost"
-    | "Number"
-    | "Dimensions"
-    | "Vendors"
-    | "Boolean"
-    | "Date"
-    | "Discontinued"
-    | "Tags"
-    | "Spaces"
-    | "Changed"
-    | "Clash"
-    | "Duplicate"
+  export type Encoded = ContractProblemKindId.Encoded
 }

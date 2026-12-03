@@ -17,6 +17,7 @@ import * as Str from "effect/String"
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
@@ -171,7 +172,13 @@ const change: ChangeRecord.Encoded = {
   rowNumber: 12,
   part: 2,
   sku: "SHH-9574",
-  change: { how: "AppliedByRule", field: "uom", from: "bx", to: "BX", basis: "A unit spelled in lower case." },
+  change: {
+    how: "AppliedByRule",
+    field: "uom",
+    from: "bx",
+    to: "BX",
+    basis: ProposalEvidence.cases.Legacy.make({ text: "A unit spelled in lower case." })
+  },
   decidedByName: null,
   createdAt: "2026-01-05T00:00:00.000Z",
   takenBack: false

@@ -21,7 +21,7 @@ import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memo
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -41,7 +41,7 @@ export const sessionAs = (who: Actor): Layer.Layer<Session> =>
 
 /** Nobody is signed in: every call is refused `NotSignedIn`, as a request with no session is. */
 export const noSession: Layer.Layer<Session> = Layer.succeed(Session, () =>
-  Effect.fail(NotSignedIn.make({ reason: "Sign in to continue." }))
+  Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
 )
 
 /**
@@ -51,7 +51,7 @@ export const noSession: Layer.Layer<Session> = Layer.succeed(Session, () =>
 export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
   const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
     function* (): Effect.fn.Return<never, NotSignedIn> {
-      return yield* NotSignedIn.make({ reason: "The test reads no session." })
+      return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
     }
   )
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (

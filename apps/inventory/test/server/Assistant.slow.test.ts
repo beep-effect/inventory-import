@@ -28,6 +28,7 @@ import type { ViewAnswer, ViewRefusal } from "@inventory/catalog-contract/Assist
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ModelCallsUsedUp, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
@@ -62,6 +63,7 @@ layer(TestApp)("the table assistant with no AI key", (it) => {
       | NotSignedIn
       | StorageUnavailable
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -120,6 +122,7 @@ layer(testAppWith(OpenRouterTest.off("Disabled", ModelId.make("test/model"))))(
         | NotSignedIn
         | StorageUnavailable
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
@@ -166,6 +169,7 @@ layer(
       | NotSignedIn
       | StorageUnavailable
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -212,6 +216,7 @@ layer(
       | NotSignedIn
       | StorageUnavailable
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -246,6 +251,7 @@ layer(TestApp)("the table assistant filling a table's search box, with no AI key
       | NotSignedIn
       | StorageUnavailable
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -275,6 +281,7 @@ layer(testAppWith(answering({ changes: [{ kind: "Search", text: "  steel bracket
         | NotSignedIn
         | StorageUnavailable
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
@@ -317,6 +324,7 @@ layer(testAppWith(answering({ changes: [{ kind: "Sort", column: "name", directio
         | NotSignedIn
         | StorageUnavailable
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,

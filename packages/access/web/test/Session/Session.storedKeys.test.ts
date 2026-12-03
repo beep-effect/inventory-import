@@ -13,11 +13,13 @@ import * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as References from "effect/References"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -393,9 +395,9 @@ describe("who is signed in changed, said under inventory:signed-in-changed in th
       const shared: Record<string, string> = {}
       const tab: Record<string, string> = { "signed-out-here": "yes" }
       openPage({ shared, tab })
-      yield* signInAs({ email, password: "a password" })
+      yield* signInAs({ email, password: Redacted.make("a password") })
       const first = shared["inventory:signed-in-changed"]
-      yield* signInAs({ email, password: "a password" })
+      yield* signInAs({ email, password: Redacted.make("a password") })
       expect(tab).toEqual({})
       expect(first).toMatch(uuidV4)
       expect(shared["inventory:signed-in-changed"]).toMatch(uuidV4)
@@ -465,7 +467,7 @@ describe("a browser that refuses every write to its storage", () => {
       const shared = Object.freeze({})
       const tab = Object.freeze({ "signed-out-here": "yes" })
       openPage({ shared, tab })
-      yield* signInAs({ email, password: "a password" })
+      yield* signInAs({ email, password: Redacted.make("a password") })
       expect(auth.calls).toEqual(["SignOut", "SignIn"])
       expect(route.exits).toEqual(["/"])
       expect(shared).toEqual({})
@@ -530,14 +532,14 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthRefused | SessionRefused | ChunkNotLoaded> {
     openPage({ shared: {}, tab: { "signed-out-here": "yes" } })
     auth.refuseSignOut = true
-    const account = { email, password: "a password" }
+    const account = { email, password: Redacted.make("a password") }
     yield* signInAs(account)
     expect(auth.calls).toEqual(["SignOut", "SignIn"])
-    assertSome(A.head(auth.credentials), Credentials.make(account))
+    expect(Eq.equals(A.head(auth.credentials), O.some(Credentials.make(account)))).toBe(true)
     expect(route.exits).toEqual(["/"])
     yield* signInWithPassword(account)
     expect(auth.calls).toEqual(["SignOut", "SignIn", "SignIn"])
-    assertSome(A.get(auth.credentials, 1), Credentials.make(account))
+    expect(Eq.equals(A.get(auth.credentials, 1), O.some(Credentials.make(account)))).toBe(true)
   })
 )
 
@@ -549,7 +551,9 @@ it.effect.each(["replacement sign-in", "SignOut"])(
     openPage({ shared, tab })
     auth.refuseSignIn = true
     auth.refuseSignOut = true
-    const result = yield* Effect.result(action === "SignOut" ? signOut : signInAs({ email, password: "a password" }))
+    const result = yield* Effect.result(
+      action === "SignOut" ? signOut : signInAs({ email, password: Redacted.make("a password") })
+    )
     assertFailure(result, SessionRefused.make({ reason: unreached }))
     expect(auth.calls).toEqual(action === "SignOut" ? ["SignOut"] : ["SignOut", "SignIn"])
     expect(shared).toEqual({ "signed-in": "yes" })
@@ -568,7 +572,7 @@ it.effect(
     const result = yield* Effect.result(
       signInAs({
         email: Result.getOrThrow(S.decodeResult(AccountEmail)("marcus@example-works.test")),
-        password: "a password"
+        password: Redacted.make("a password")
       })
     )
     assertFailure(
@@ -588,7 +592,7 @@ it.effect(
     const tab: Record<string, string> = {}
     openPage({ shared, tab })
     auth.refuseSignIn = true
-    yield* signInAs({ email, password: "a password" })
+    yield* signInAs({ email, password: Redacted.make("a password") })
     expect(auth.calls).toEqual(["SignOut", "SignIn"])
     expect(R.keys(shared)).toEqual(["inventory:signed-in-changed"])
     expect(shared["inventory:signed-in-changed"]).toMatch(uuidV4)

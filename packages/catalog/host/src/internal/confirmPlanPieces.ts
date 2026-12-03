@@ -9,8 +9,9 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 
 import { piece } from "./pieces.ts"
 
@@ -23,7 +24,13 @@ export declare namespace PieceKind {
 }
 
 // The plan pieces store each row's optional author in its JSON representation.
-const rowCodec = S.toCodecJson(PlannedRow)
+const changes = S.Array(S.Struct({ ...PlannedChange.fields, change: StoredJsonChange }))
+const rowCodec = S.Union([
+  S.Struct({ ...PlannedRow.cases.Ready.fields, changes }),
+  S.Struct({ ...PlannedRow.cases.Update.fields, changes }),
+  PlannedRow.cases.Already,
+  PlannedRow.cases.NotImported
+]).pipe(S.toTaggedUnion("status"), S.decodeTo(S.toType(PlannedRow)), S.toCodecJson)
 const replacementCodec = S.revealCodec(StagedReplacement)
 export type PieceSchemas = {
   readonly [PieceKind.Enum.Rows]: typeof rowCodec

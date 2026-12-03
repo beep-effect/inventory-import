@@ -20,6 +20,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 
+import { changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -28,7 +29,7 @@ import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import type { ImportBatchStoreShape } from "./ImportBatchStore.port.ts"
 import { ImportBatchStore } from "./ImportBatchStore.port.ts"
 import { afterWalk, batchLineId, confirmWrote, importedLine, takenBackLine } from "./ImportBatches.rules.ts"
-import type { BatchChange } from "./values/BatchChange.value.ts"
+import { BatchChange } from "./values/BatchChange.value.ts"
 import type { BatchConfirmed } from "./values/BatchConfirmed.value.ts"
 import { BatchLine } from "./values/BatchLine.value.ts"
 import type { BatchOutcome } from "./values/BatchOutcome.value.ts"
@@ -186,7 +187,9 @@ export const writtenOnce: {
             onSome: (was) => [...A.filter(was, (old) => !A.some(wrote.outcomes, sameRow(old))), ...wrote.outcomes]
           })
           const changes = A.reduce(wrote.changes, now.changes, (list, one) =>
-            A.some(list, sameChange(one)) ? list : A.append(list, one)
+            A.some(list, sameChange(one))
+              ? list
+              : A.append(list, BatchChange.make({ ...one, change: changeFromStored(changeToStored(one.change)) }))
           )
           const { counts } = wrote
           // The installed Effect always gives the digest the id is worked out by; with none, no line is written.

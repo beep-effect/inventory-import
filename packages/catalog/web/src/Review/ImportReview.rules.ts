@@ -11,6 +11,8 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
+import { englishEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
+import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -91,10 +93,10 @@ const toFix: {
     group: O.some(ProblemKindId.is.Spaces(proposal.kind) ? `${proposal.field}:trim` : proposal.group),
     label: ProblemKindId.is.Spaces(proposal.kind) ? O.some(trimLabel) : O.none(),
     why: {
-      basis: proposal.basis,
+      basis: englishEvidence(proposal.basis),
       // What each value means, when the values do not speak for themselves ("2024-04-06 (month first)"): the words on
       // the buttons that take them.
-      ...(A.isReadonlyArrayEmpty(proposal.labels) ? {} : { labels: proposal.labels }),
+      ...(A.isReadonlyArrayEmpty(proposal.labels) ? {} : { labels: A.map(proposal.labels, englishEvidence) }),
       ...(A.isReadonlyArrayEmpty(proposal.alternatives) ? {} : { alternatives: proposal.alternatives }),
       // An answer that writes another column ("No discontinued date" on a question asked on Active): the region
       // writes it there as a typed value, which the domain's `recheckRow` and the commit read alike.
@@ -212,7 +214,7 @@ export const toRegionProblem: {
     return RegionProblem.make({
       kind: problem.kind,
       tone: O.some(regionTone[problem.tone]),
-      reason: O.some(problem.message),
+      reason: O.some(englishReason(problem.reason)),
       answer,
       ask: O.orElse(
         O.map(pick, (pick) => pick.ask),
@@ -274,7 +276,7 @@ const toRegionRow: {
       const message = A.findFirst(row.problems, (problem) => O.contains(problem.field, proposal.field))
       return toFix(
         proposal,
-        O.map(message, (problem) => reasonShown(problem.message, row.reasons.length))
+        O.map(message, (problem) => reasonShown(englishReason(problem.reason), row.reasons.length))
       )
     }
   )
@@ -291,7 +293,7 @@ const toRegionRow: {
     O.map(open, (open) =>
       RegionProblem.make({
         ...toRegionProblem(open, { withoutRivals: stricter, stored: shownDifferences(row.stored, row.values.uom) }),
-        reason: O.some(reasonShown(open.message, row.reasons.length))
+        reason: O.some(reasonShown(englishReason(open.reason), row.reasons.length))
       })
     ),
     // What such a row still offers (Benjamin, 2026-11-29: "Type another SKU, see row N"): the kept row side by
@@ -302,7 +304,7 @@ const toRegionRow: {
     // Left out because another row with its SKU was kept: the review's own sentence, which names the kept row.
     O.flatMap(row.leftOutFor, () => row.reason),
     {
-      onSome: (reason): RowStanding => ({ kind: "LeftOut", reason, problem }),
+      onSome: (reason): RowStanding => ({ kind: "LeftOut", reason: englishReason(reason), problem }),
       onNone: () =>
         O.match(problem, {
           onNone: (): RowStanding => ({ kind: "Open" }),

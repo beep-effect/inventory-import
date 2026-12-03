@@ -14,8 +14,10 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
@@ -36,7 +38,7 @@ import {
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 
 import type { Line } from "./support.ts"
-import { fiveLines, tableOf } from "./support.ts"
+import { fiveLines, stagedTableOf, tableOf } from "./support.ts"
 
 const ready: ReadonlyArray<Line> = A.take(fiveLines, 3)
 
@@ -54,7 +56,14 @@ const renamed: {
 )
 
 const offered = (table: StagedTable) => {
-  const current = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })
+  const current = review({
+    formatters: englishReviewFormatters,
+    ...noHistory,
+    table,
+    choices: [],
+    decisions: {},
+    storedItems: []
+  })
   return {
     cannot: current.counts.cannot,
     offered: offersSuggestions({
@@ -96,7 +105,14 @@ describe("Suggest fixes is offered", () => {
         cells: [...row.cells, StagedCell.make({ text: "ask purchasing", shown: O.none() })]
       }))
     })
-    const current = review({ ...noHistory, table: noted, choices: [], decisions: {}, storedItems: [] })
+    const current = review({
+      formatters: englishReviewFormatters,
+      ...noHistory,
+      table: noted,
+      choices: [],
+      decisions: {},
+      storedItems: []
+    })
     expect(A.map(current.unusedColumns, (column) => column.label)).toEqual(["Internal Notes"])
     // This small file has no column for tags, vendors and the rest: a heading could be one of them.
     expect(offersSuggestions({ cannot: 0, mapping: current.mapping, unusedColumns: current.unusedColumns })).toBe(true)
@@ -113,7 +129,14 @@ it("keeps a valid name beside an empty trimmed name and an overlong name", () =>
     fileName: "names.csv",
     lines: A.map(ready, (row) => ({ ...row, name: "", description: "Oak crate" }))
   })
-  const current = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })
+  const current = review({
+    formatters: englishReviewFormatters,
+    ...noHistory,
+    table,
+    choices: [],
+    decisions: {},
+    storedItems: []
+  })
   const answer = S.decodeOption(SuggestAnswer)({
     names: [
       { rowNumber: 2, name: "Oak crate" },
@@ -148,9 +171,16 @@ it.effect(
       to: "components",
       by: suggestedByRule,
       confidence: "Low",
-      basis: "Earlier suggestion"
+      basis: ProposalEvidence.cases.Legacy.make({ text: "Earlier suggestion" })
     })
-    const current = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })
+    const current = review({
+      formatters: englishReviewFormatters,
+      ...noHistory,
+      table,
+      choices: [],
+      decisions: {},
+      storedItems: []
+    })
     const pendingColumn = Suggestion.cases.Column.make({
       id: SuggestionId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56"),
       field: "reorderPoint",
@@ -158,7 +188,7 @@ it.effect(
       heading: "Stock now",
       by: suggestedByRule,
       confidence: "Low",
-      basis: "Earlier column suggestion"
+      basis: ProposalEvidence.cases.Legacy.make({ text: "Earlier column suggestion" })
     })
     const source = { table, review: current, suggestions: [earlier, pendingColumn] }
     const answer = yield* S.decodeEffect(SuggestAnswer)({
@@ -205,3 +235,50 @@ it.effect(
     yield* new TestSchema.Asserts(S.fromJsonString(SuggestDigest)).encoding().succeedEffect(asked, expected)
   })
 )
+
+it("takes column examples only from the data rows of their exact heading", () => {
+  const prefix = Str.repeat(80)("X")
+  const first = `${prefix} A`
+  const second = `${prefix} B`
+  const table = stagedTableOf({
+    fileName: "columns.csv",
+    headings: ["sku", "name", first, second],
+    lines: [
+      { sku: "AAA-0001", name: "Steel Bolt", [first]: "Parts", [second]: "10" },
+      { sku: "AAA-0002", name: "Brass Nut", [first]: "Spare", [second]: " " },
+      { name: "Total", [first]: "All stock", [second]: "10 pieces" }
+    ]
+  })
+  const current = review({
+    formatters: englishReviewFormatters,
+    ...noHistory,
+    table,
+    choices: [],
+    decisions: {},
+    storedItems: []
+  })
+  const source = { table, review: current, suggestions: [] }
+  expect(digest(source).unusedHeadings).toEqual([
+    { heading: prefix, filled: 2, examples: ["Parts", "Spare"] },
+    { heading: prefix, filled: 1, examples: ["10"] }
+  ])
+  const answer = SuggestAnswer.make({
+    names: [],
+    categories: [],
+    columns: [{ field: "quantityOnHand", heading: second }]
+  })
+  const checked = guard({ source, answer, by: suggestedByRule })
+  expect(checked.suggestions).toMatchObject([
+    {
+      kind: "column",
+      heading: second,
+      basis: ProposalEvidence.cases.ColumnExamples.make({
+        fieldLabel: "quantityOnHand",
+        heading: second,
+        filled: 1,
+        rows: 2,
+        examples: ["10"]
+      })
+    }
+  ])
+})

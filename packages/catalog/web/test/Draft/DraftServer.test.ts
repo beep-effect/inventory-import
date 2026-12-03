@@ -173,7 +173,7 @@ const opened = Effect.fnUntraced(function* (): Effect.fn.Return<
   const finished = yield* imports.finishUpload({ params: { id } }).pipe(as(marcus))
   yield* Effect.fromResult(finished)
   const params = { id }
-  const read = imports.get({ params }).pipe(as(dana))
+  const read = imports.get({ query: { row: [] }, params }).pipe(as(dana))
   let draft: Draft = emptyDraft
   // What the draft asked to send and has not been answered, by id.
   const sends: Array<Extract<DraftEffect, { readonly _tag: "Send" }>> = []

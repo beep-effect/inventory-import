@@ -58,6 +58,10 @@ export const kindGuides: { readonly [Ending in KindEnding]: KindGuide } = {
     copy: O.some("packages/catalog/contract/src/Item/ItemQuery.payload.ts"),
     laws: [...placed, ...schemaLaws]
   }),
+  catalog: KindGuide.make({
+    copy: O.some("packages/catalog/contract/src/Import/RowReason.catalog.ts"),
+    laws: [...placed]
+  }),
   contract: KindGuide.make({
     copy: O.some("packages/catalog/contract/src/Catalog.contract.ts"),
     laws: [...placed]

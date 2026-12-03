@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -28,7 +29,7 @@ export const confirmTable = stagedTableOf({
 
 const noHistory = { table: confirmTable, itemsOf: itemsOfRow, choices: [], createdIds: [], suggestions: [] }
 
-export const unstocked = review({ ...noHistory, decisions: {}, storedItems: [] })
+export const unstocked = review({ formatters: englishReviewFormatters, ...noHistory, decisions: {}, storedItems: [] })
 
 export const confirmStock = A.map(
   A.filter(unstocked.rows, (row) => row.rowNumber === 3 || row.rowNumber === 4),
@@ -45,6 +46,7 @@ export const confirmStock = A.map(
 
 export const reviewForConfirm = (input: { readonly storedItems: ReadonlyArray<StoredItem>; readonly out: boolean }) =>
   review({
+    formatters: englishReviewFormatters,
     ...noHistory,
     storedItems: A.map(input.storedItems, fieldsOf),
     decisions: {

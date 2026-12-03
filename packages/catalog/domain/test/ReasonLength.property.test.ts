@@ -12,7 +12,10 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { englishEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
+import { englishReason, englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -62,11 +65,18 @@ const tableOf = (lines: ReadonlyArray<ReadonlyArray<string>>): StagedTable =>
 const draft = ImportId.make("00000000-0000-4000-8000-000000000001")
 
 const longest = (lines: ReadonlyArray<ReadonlyArray<string>>): number => {
-  const current = review({ ...noHistory, table: tableOf(lines), choices: [], decisions: {}, storedItems: [] })
+  const current = review({
+    formatters: englishReviewFormatters,
+    ...noHistory,
+    table: tableOf(lines),
+    choices: [],
+    decisions: {},
+    storedItems: []
+  })
   // The plan is made, and is one a store can be handed: no reason in it is past the bound.
   const plan = confirmPlan({ draft, review: current, authors: {} })
   expect(S.is(ConfirmPlan)(plan)).toBe(true)
-  return Math.max(0, ...A.map(current.rows, (row) => A.join(row.reasons, " ").length))
+  return Math.max(0, ...A.map(current.rows, (row) => A.join(A.map(row.reasons, englishReason), " ").length))
 }
 
 // A cell as the file may hold it, in every band of length up to the staged cell's own bound: the schema's text as it
@@ -136,6 +146,7 @@ describe("the reasons of a row, whatever its cells hold", () => {
     )
     const count = `1${Str.repeat(5000)(",000")}`
     const current = review({
+      formatters: englishReviewFormatters,
       ...noHistory,
       table: tableOf([
         ["AAA-0001", "Oak Crate", "", "packaging", "EA", "12.50", count, "", "", "", tags, "", "", "", ""]
@@ -144,7 +155,7 @@ describe("the reasons of a row, whatever its cells hold", () => {
       decisions: {},
       storedItems: []
     })
-    const bases = A.flatMap(current.rows, (row) => A.map(row.proposals, (proposed) => proposed.basis))
+    const bases = A.flatMap(current.rows, (row) => A.map(row.proposals, (proposed) => englishEvidence(proposed.basis)))
     expect(bases.length).toBe(2)
     expect(Math.max(...A.map(bases, (basis) => basis.length))).toBeLessThan(600)
   })
@@ -153,6 +164,7 @@ describe("the reasons of a row, whatever its cells hold", () => {
     expect(said("12 boxes")).toBe('"12 boxes"')
     expect(said(Str.repeat(5000)("x"))).toBe(`"${Str.repeat(maxSaid)("x")}…" (5,000 characters)`)
     const current = review({
+      formatters: englishReviewFormatters,
       ...noHistory,
       table: tableOf([
         [
@@ -178,7 +190,7 @@ describe("the reasons of a row, whatever its cells hold", () => {
       storedItems: []
     })
     expect(A.flatMap(current.rows, (row) => row.reasons)).toEqual([
-      `Quantity on hand "${Str.takeLeft(maxSaid)(Str.repeat(5000)("7 "))}…" (9,999 characters) is not a whole number written as digits.`
+      RowReason.cases.InvalidCount.make({ field: "quantityOnHand", cell: `${Str.repeat(4999)("7 ")}7` })
     ])
   })
 })

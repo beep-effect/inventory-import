@@ -202,6 +202,8 @@ describe("the plan of a stage", () => {
       for (const address of [
         "http://otel.example.test",
         "https://otel.example.test/v1?key=abc",
+        "https://synthetic:fixture@otel.example.test/otlp",
+        "https://@otel.example.test/otlp",
         "otel.example.test",
         "https://",
         "https://otel.example.test/otlp#frag",

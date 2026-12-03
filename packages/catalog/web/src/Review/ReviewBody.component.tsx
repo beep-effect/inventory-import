@@ -19,10 +19,10 @@ import { refCallback } from "@beep/browser/Dom.browser"
 import { focusReturned } from "@beep/browser/Focus.browser"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { englishSuggestionAnswer, englishSuggestionLine } from "@inventory/catalog-contract/Import/Suggestion.catalog"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Field, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import { shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
 import { countText, totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
@@ -284,13 +284,7 @@ export function ReviewBody(props: ReviewBodyProps) {
             onSome: (suggested) => (
               <span role="status" className="min-w-0 text-foreground">
                 {A.join(
-                  [
-                    ...(A.isReadonlyArrayEmpty(suggested.lines) ? ["Suggested nothing new"] : suggested.lines),
-                    AnsweredBy.match(suggested.answeredBy, {
-                      Model: (by) => `Answered by the model ${by.model}.`,
-                      Rules: (by) => `Answered by the fixed rules, not a model: ${by.reason}`
-                    })
-                  ],
+                  [...A.map(suggested.lines, englishSuggestionLine), englishSuggestionAnswer(suggested.answeredBy)],
                   ". "
                 )}
               </span>

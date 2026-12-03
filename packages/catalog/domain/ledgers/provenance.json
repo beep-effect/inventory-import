@@ -51,7 +51,6 @@
   "packages/catalog/domain/src/Review/UndoingGroup.decision.ts": 2,
   "packages/catalog/domain/src/Review/commands/DecideRow.command.ts": 3,
   "packages/catalog/domain/src/Review/commands/UndoRowStep.command.ts": 3,
-  "packages/catalog/domain/src/Review/values/Proposal.value.ts": 1,
   "packages/catalog/domain/src/Row/Row.aggregate.ts": 2,
   "packages/catalog/domain/src/Row/Row.state.ts": 2,
   "packages/catalog/domain/src/Staging/Staging.rules.ts": 1,

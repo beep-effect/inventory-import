@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -35,6 +36,9 @@ class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
 class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("UsedUp"),
+    dailyCalls: S.OptionFromOptionalKey(S.Natural.check(S.isGreaterThan(0))).annotateKey({
+      description: "The daily call limit, when the allowance reports it"
+    }),
     reason: S.String.pipe(
       S.annotateKey({ description: "That the day's calls are used, in the words an answer begins with" })
     )
@@ -64,7 +68,7 @@ export type AllowanceAnswer = typeof AllowanceAnswer.Type
 export declare namespace AllowanceAnswer {
   export type Encoded =
     | { readonly kind: "Taken" }
-    | { readonly kind: "UsedUp"; readonly reason: string }
+    | { readonly kind: "UsedUp"; readonly reason: string; readonly dailyCalls?: number }
     | { readonly kind: "Uncounted"; readonly reason: string }
 }
 
@@ -79,7 +83,8 @@ export const taken: AllowanceAnswer = Taken.make({})
  *
  * @category constructors
  */
-export const usedUp = (reason: string): AllowanceAnswer => UsedUp.make({ reason })
+export const usedUp = (input: { readonly reason: string; readonly dailyCalls: number }): AllowanceAnswer =>
+  UsedUp.make({ reason: input.reason, dailyCalls: O.some(input.dailyCalls) })
 /**
  * The day's calls could not be counted; `reason` says so, a whole sentence.
  *

@@ -22,6 +22,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -134,6 +135,7 @@ const run = (picks: ReadonlyArray<Pick>): Effect.Effect<Run, S.SchemaError | Sto
 /** What `review` reads under some choices, with the column each field reads but not how it was settled. */
 const readingUnder = (choices: ReadonlyArray<MappingChoice>) => {
   const { mapping, ...rest } = review({
+    formatters: englishReviewFormatters,
     table,
     choices,
     decisions: {},

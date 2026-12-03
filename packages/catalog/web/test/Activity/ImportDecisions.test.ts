@@ -20,6 +20,7 @@ import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { importDecisions } from "@inventory/catalog-web/Activity/ImportDecisions.atoms"
 import { ImportDecisions } from "@inventory/catalog-web/Activity/ImportDecisions.component"
 import { importDecisionsCaption } from "@inventory/catalog-web/Activity/ImportDecisions.data"
@@ -42,7 +43,14 @@ const byRule: ChangeRecord.Encoded = {
   fileName: "items_messy.csv",
   rowNumber: 12,
   sku: "SHH-9574",
-  change: { how: "AppliedByRule", field: "uom", from: "", to: "EA", basis: "The file says each", confidence: "High" },
+  change: {
+    how: "AppliedByRule",
+    field: "uom",
+    from: "",
+    to: "EA",
+    basis: ProposalEvidence.cases.Legacy.make({ text: "The file says each" }),
+    confidence: "High"
+  },
   decidedByName: null,
   createdAt,
   takenBack: false
@@ -61,7 +69,7 @@ const accepted: ChangeRecord.Encoded = {
     from: "hardwear",
     to: "Hardware",
     source: "Model",
-    basis: "Spelling",
+    basis: ProposalEvidence.cases.Legacy.make({ text: "Spelling" }),
     confidence: "Medium"
   },
   decidedByName: "Dana Whitfield",

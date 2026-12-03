@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
@@ -280,13 +281,13 @@ export declare namespace TestMode {
 export const EnvLine = S.TaggedUnion({
   Assignment: {
     name: S.String.pipe(S.annotateKey({ description: "The variable's name" })),
-    value: S.String.pipe(S.annotateKey({ description: "What it is given, as written" }))
+    value: S.RedactedFromValue(S.String).pipe(S.annotateKey({ description: "What it is given, as written" }))
   },
   Commented: {
     name: S.String.pipe(S.annotateKey({ description: "The variable's name" })),
-    text: S.String.pipe(S.annotateKey({ description: "The line as written" }))
+    text: S.RedactedFromValue(S.String).pipe(S.annotateKey({ description: "The line as written" }))
   },
-  Other: { text: S.String.pipe(S.annotateKey({ description: "The line as written" })) }
+  Other: { text: S.RedactedFromValue(S.String).pipe(S.annotateKey({ description: "The line as written" })) }
 }).pipe($I.annoteSchema("EnvLine", { description: "One line of an env file" }))
 
 /**
@@ -327,17 +328,18 @@ export declare namespace EnvLine {
 /** One line read: a variable given, one commented out (`#`, spaces allowed around), or another line. */
 const envLineOf = (text: string): EnvLine => {
   const given = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s.exec(text)
-  if (given !== null) return EnvLine.cases.Assignment.make({ name: given[1] ?? "", value: given[2] ?? "" })
+  if (given !== null)
+    return EnvLine.cases.Assignment.make({ name: given[1] ?? "", value: Redacted.make(given[2] ?? "") })
   const commented = /^#\s*([A-Za-z_][A-Za-z0-9_]*)=/.exec(Str.trim(text))
-  if (commented !== null) return EnvLine.cases.Commented.make({ name: commented[1] ?? "", text })
-  return EnvLine.cases.Other.make({ text })
+  if (commented !== null) return EnvLine.cases.Commented.make({ name: commented[1] ?? "", text: Redacted.make(text) })
+  return EnvLine.cases.Other.make({ text: Redacted.make(text) })
 }
 
 /**
  * An env file's text as its lines, each read; the inverse of `envTextOf`, so a file read and written back is the same
  * text. `EnvFile` decodes through it.
  *
- * @example envLinesOf("A=1\n") // [Assignment { name: "A", value: "1" }, Other { text: "" }]
+ * @example envLinesOf("A=1\n") // [Assignment { name: "A", value: <redacted> }, Other { text: <redacted> }]
  * @category readers
  */
 export const envLinesOf = (text: string): ReadonlyArray<EnvLine> => A.map(Str.split("\n")(text), envLineOf)
@@ -345,7 +347,7 @@ export const envLinesOf = (text: string): ReadonlyArray<EnvLine> => A.map(Str.sp
 /**
  * Env file lines as the file's text: each as written, one a line. `EnvFile` encodes through it.
  *
- * @example envTextOf([EnvLine.cases.Assignment.make({ name: "A", value: "1" })]) // "A=1"
+ * @example envTextOf([EnvLine.cases.Assignment.make({ name: "A", value: Redacted.make("1") })]) // "A=1"
  * @category readers
  */
 export const envTextOf = (lines: ReadonlyArray<EnvLine>): string =>
@@ -353,9 +355,9 @@ export const envTextOf = (lines: ReadonlyArray<EnvLine>): string =>
     A.map(
       lines,
       EnvLine.match({
-        Assignment: ({ name, value }) => `${name}=${value}`,
-        Commented: ({ text }) => text,
-        Other: ({ text }) => text
+        Assignment: ({ name, value }) => name + "=" + Redacted.value(value),
+        Commented: ({ text }) => Redacted.value(text),
+        Other: ({ text }) => Redacted.value(text)
       })
     ),
     "\n"

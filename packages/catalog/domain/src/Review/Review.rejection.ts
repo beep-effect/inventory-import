@@ -102,16 +102,22 @@ export class UndoneSince extends Domain.Rejection("UndoneSince", whose, {
 /**
  * **Details**
  *
- * `UndoGroup` returns it too: the group is not decided, is not the sender's, was not recorded by the change named, or
- * was taken back already.
+ * When the named row or group change is still current and has a different author, `otherAuthor` records that
+ * fact. When the step is absent, stale or already undone, the refusal makes no claim about its author.
  *
  * @category errors
  * @since 0.0.0
  */
 export class NotYourStep extends Domain.Rejection(
   "NotYourStep",
-  {},
-  { description: "The row does not hold that change as the sender's own decision" }
+  {
+    otherAuthor: S.Boolean.pipe(
+      S.withDecodingDefaultKey(Effect.succeed(false)),
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.annotateKey({ description: "True when someone else made the named decision and it still stands" })
+    )
+  },
+  { description: "The named row or group step is unavailable to the sender for undo" }
 ) {}
 
 /**

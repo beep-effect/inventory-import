@@ -1539,7 +1539,7 @@ it.effect(
       Story.rejected(NotYourStep.make({})),
       // Nor is the same step naming another change: the admin's decision is not hers to take back.
       Story.when(undo({ row: "row-12", undo: 4, step: "u1" })),
-      Story.rejected(NotYourStep.make({})),
+      Story.rejected(NotYourStep.make({ otherAuthor: true })),
       // And nobody else is answered for her undo: the same step and change from Ana is refused.
       Story.provide(CurrentActor, ana),
       Story.when(undo({ row: "row-12", undo: 2, step: "u1" })),
@@ -1710,7 +1710,7 @@ it.effect("an undo that puts back another person's decision stops there", () =>
     Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "ana" })),
     Story.then(life, undone({ change: 3, row: "row-12", step: "u1", holds: 1, by: "dana", flags: kept })),
     Story.when(undo({ row: "row-12", undo: 1, step: "u2" })),
-    Story.rejected(NotYourStep.make({}))
+    Story.rejected(NotYourStep.make({ otherAuthor: true }))
   )
 )
 it.effect(

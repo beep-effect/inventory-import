@@ -123,7 +123,9 @@ copied tests included, with no override.
   decision-pointers law.
 - **A generated glossary matches its term files.** Run
   `bun run beep docs glossary --write` after changing a term. The migration command accepts the reviewed
-  hand-written glossary and preserves each entry’s label, definition, section and mistake.
+  hand-written glossary and preserves each entry’s label, definition, section and mistake. A term defines itself
+  with `description` or cites an exact ERP entry name with `vocabulary`. The glossary reads the cited definition from
+  `bun run beep ontology definitions`.
 - **A literal member and a tag are PascalCase** (Benjamin, 2026-12-03, "Law + trait";
   `docs/standards/schema-first.md`, SF-12; goals/pascal-case-literals, step 4): in any code file under `apps/` and
   `packages/`, tests included, every string member of a `LiteralKit`, `S.Literals` or `S.Literal`, every tag of

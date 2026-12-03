@@ -57,6 +57,7 @@ import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -246,6 +247,7 @@ layer(App)("a save of every row of a file of 50,000", (it) => {
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
@@ -421,6 +423,7 @@ layer(App)("a save of 50,000 rows that waited", (it) => {
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
@@ -476,6 +479,7 @@ layer(App)("a save of 50,000 Replaces that waited across a match of their cost",
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
@@ -524,6 +528,7 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
@@ -547,7 +552,7 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
           (n) => [`row-${n + 2}`, n < replaced ? replacing : n >= maxStagedRows - leftOut ? out : typed] as const
         )
       )
-      const shown = yield* client.imports.get({ params: { id } }).pipe(as("mem_marcus"))
+      const shown = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(as("mem_marcus"))
       const confirmed = yield* client.imports
         .commit({
           params: { id },

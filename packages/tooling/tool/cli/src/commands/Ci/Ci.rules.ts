@@ -123,11 +123,11 @@ export const ghWarning =
 export const sharedCache = (settings: {
   readonly api: O.Option<string>
   readonly team: O.Option<string>
-  readonly token: O.Option<string>
+  readonly token: O.Option<Redacted.Redacted<string>>
   readonly mode: string
 }): O.Option<CacheSettings> =>
   O.map(O.all({ api: settings.api, team: settings.team, token: settings.token }), ({ api, team, token }) =>
-    CacheSettings.make({ api, team, token: Redacted.make(token), mode: settings.mode })
+    CacheSettings.make({ api, team, token, mode: settings.mode })
   )
 
 /**

@@ -230,7 +230,7 @@ describe("a confirm or take-back that dies on our side", () => {
         ).toEqual([1])
         // Nothing was written: no item, the import open at the revision it had, no line for an import.
         const stored = yield* items.list().pipe(as(marcus))
-        const still = yield* imports.get({ params }).pipe(as(marcus))
+        const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         const imported = yield* Effect.map(
           trail,
           A.filter((line) => line.action === "ImportedItems")
@@ -333,7 +333,7 @@ describe("a confirm or take-back that dies on our side", () => {
         expect(A.map(added, (line) => O.isSome(line.reference))).toEqual([true])
         const allAfter = yield* items.list().pipe(as(marcus))
         const storedAfter = A.filter(allAfter, (item) => A.contains(itemIds, item.id))
-        const still = yield* imports.get({ params }).pipe(as(marcus))
+        const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([storedAfter, still.status]).toEqual([storedBefore, "Imported"])
       })
     )

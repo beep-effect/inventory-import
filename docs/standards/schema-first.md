@@ -63,7 +63,7 @@ schema `effect/Schema` ships, never kept as the string or number it arrived as.
 | a size in bytes | `S.ByteSizeFromNumber`, `S.ByteSizeFromBigInt`, `S.ByteSizeFromString` |
 | a decimal amount | `S.BigDecimalFromString` |
 | bytes in text | `S.Uint8ArrayFromBase64`, `S.Uint8ArrayFromBase64Url`, `S.Uint8ArrayFromHex`; text in text: `S.StringFromBase64`, `S.StringFromBase64Url`, `S.StringFromHex`, `S.StringFromUriComponent` |
-| a secret | `S.Redacted`, `S.RedactedFromValue` (settings: `Config.redacted`) |
+| a secret | `S.Redacted`, `S.RedactedFromValue` (settings: `Config.Redacted`) |
 | a URL, query parameters | `S.URLFromString`, `S.URL`, `S.UrlParams`, `S.URLSearchParams` |
 | JSON | `S.fromJsonString(schema)`, `S.Json`, `S.JsonObject`, `S.JsonArray` |
 | a version | `S.SemVerFromString`, `S.SemVerRangeFromString` |
@@ -82,8 +82,13 @@ export const Received = S.Struct({
 }).pipe($I.annotate("Received", { description: "When a file arrived, its wait and its size" }))
 ```
 
-No field holding a time, duration, byte size, amount or secret is `S.String`, `S.Int` or `S.Finite`
-(`rg -n '(At|[dD]ate|Bytes|Ms|Secret)\??:\s*S\.(String|Int|Finite)' <package>/src` finds none).
+The sensitive-field check in `bun run beep laws schema-types` reads password, token, signing secret, API key,
+private key and email fields, including tagged-error fields. It follows local schema aliases, checks and decoding
+pipelines. A review checks the decoded type of an imported codec. The public local test-account password
+is the recorded exception.
+
+No field holding a time, duration, byte size or amount is `S.String`, `S.Int` or `S.Finite`
+(`rg -n '(At|[dD]ate|Bytes|Ms)\??:\s*S\.(String|Int|Finite)' <package>/src` finds none).
 
 Judged: the reviewer (`.claude/agents/reviewer.md`)
 

@@ -5,9 +5,14 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { NewSuggestion, suggestionField } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 
-const said = { by: { kind: "Rule" }, confidence: "Medium", basis: "6 of 7 rows say coil" } as const
+const said = {
+  by: { kind: "Rule" },
+  confidence: "Medium",
+  basis: ProposalEvidence.cases.Legacy.make({ text: "6 of 7 rows say coil" })
+} as const
 
 describe("a suggestion before it is stored", () => {
   it.effect(

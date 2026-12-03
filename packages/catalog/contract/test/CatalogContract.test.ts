@@ -38,6 +38,7 @@ import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMat
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import {
   RowDecision,
   RowDecisionFlags,
@@ -181,7 +182,7 @@ describe("the wire", () => {
           to: "Nylon Coil",
           by: suggestedByModel("test/model"),
           confidence: "Medium",
-          basis: "Name is empty on row 7."
+          basis: ProposalEvidence.cases.Legacy.make({ text: "Name is empty on row 7." })
         }
       })
       const stored = suggestionToStored(suggestion)
@@ -220,7 +221,11 @@ describe("a stored suggestion", () => {
   const rowId = RowId.make("row-7")
 
   it("round-trips rule attribution and a column at index zero, and drops incomplete rows", () => {
-    const provenance = { by: suggestedByRule, confidence: "Low", basis: "The file suggests a category." } as const
+    const provenance = {
+      by: suggestedByRule,
+      confidence: "Low",
+      basis: ProposalEvidence.cases.Legacy.make({ text: "The file suggests a category." })
+    } as const
     const category = storedSuggestion({
       id,
       made: { ...provenance, kind: "Category", rowId, rowNumber: 7, from: "coils", to: "components" }
@@ -327,7 +332,7 @@ describe("stored change provenance", () => {
         field: "uom",
         from: "bx",
         to: "BX",
-        basis: "The unit is written as BX."
+        basis: ProposalEvidence.cases.Legacy.make({ text: "The unit is written as BX." })
       } as const
       const decoding = new TestSchema.Asserts(Change.cases.AcceptedProposal).decoding()
       for (const source of ["Rule", "Model"] as const) {
@@ -347,7 +352,7 @@ describe("stored change provenance", () => {
       field: "uom",
       from: "bx",
       to: "BX",
-      basis: "The unit is written as BX.",
+      basis: ProposalEvidence.cases.Legacy.make({ text: "The unit is written as BX." }),
       confidence: O.some("High" as const)
     } as const
     const applied = Change.cases.AppliedByRule.make(fields)
@@ -374,7 +379,12 @@ describe("stored change provenance", () => {
     expect(changeFromStored(ruleRow)).toEqual(rule)
     expect(changeFromStored(modelRow)).toEqual(model)
     expect(changeFromStored({ ...modelRow, basis: O.none(), confidence: O.none() })).toEqual(
-      Change.cases.AcceptedProposal.make({ ...fields, source: "Model", basis: "", confidence: O.none() })
+      Change.cases.AcceptedProposal.make({
+        ...fields,
+        source: "Model",
+        basis: ProposalEvidence.cases.Legacy.make({ text: "" }),
+        confidence: O.none()
+      })
     )
   })
 })

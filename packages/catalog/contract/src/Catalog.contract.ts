@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
@@ -15,10 +16,11 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import * as OpenApi from "effect/http-api/OpenApi"
 
-import { nullAsNone } from "@beep/schema/Wire"
+import { emptyWhenLeftOut, nullAsNone } from "@beep/schema/Wire"
 
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
+import { RequestValidation } from "@inventory/kernel/RequestValidation"
 
 import { ViewRequest } from "./Assistant/View.payload.ts"
 import { ViewOutcome } from "./Assistant/View.read.ts"
@@ -27,6 +29,7 @@ import { ImportView, OpenImports, PastImports, SuggestOutcome } from "./Import/I
 import {
   CommitRejection,
   DecideRejection,
+  DraftBusy,
   ImportNotFound,
   MatchRejection,
   RemoveRejection,
@@ -50,6 +53,7 @@ import { Field } from "./values/Field.value.ts"
 import { ImportId } from "./values/ImportId.id.ts"
 import { ItemId } from "./values/ItemId.id.ts"
 import { ReasonForPerson } from "./values/ReasonForPerson.value.ts"
+import { RowId } from "./values/RowId.id.ts"
 
 const importId = {
   id: ImportId.annotateKey({
@@ -142,11 +146,22 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         "Cancel: deletes the upload and every piece that arrived. An upload that already finished is left as it is. Needs the editor role."
       ),
     // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("get", "/:id", { params: importId, success: ImportView, error: ImportNotFound })
+    HttpApiEndpoint.get("get", "/:id", {
+      params: importId,
+      query: {
+        row: S.ArrayEnsure(RowId)
+          .annotateKey({
+            description: "Repeat row to include the review reasons and proposals for each requested item."
+          })
+          .pipe(emptyWhenLeftOut({ empty: [], isEmpty: A.isReadonlyArrayEmpty }))
+      },
+      success: ImportView,
+      error: [ImportNotFound, DraftBusy]
+    })
       .annotate(OpenApi.Summary, "One import as the server has it now")
       .annotate(
         OpenApi.Description,
-        "The import without its rows: which column fills each field, the saved decisions, the progress, and, once confirmed, its result, its history and what a take-back would do. Any member may read it."
+        "The import without its rows: which column fills each field, the saved decisions, the progress, and, once confirmed, its result, its history and what a take-back would do. Repeat the row query parameter for reasons and proposals from this review revision. Requested items appear once in file order. Missing rows are omitted. If the draft keeps changing while those details are read, try the request again. Any member may read it."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("table", "/:id/table", {
@@ -273,6 +288,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         "Removes an import nobody has confirmed and answers 204 with no body: the staged file and its saved decisions, in one batch with the audit line. The press names the import's last change its screen had received (`seen`, from `ImportView.press`) and an id made once for it (`commandId`). One that has created items is kept (409 `ImportKept`); one changed since the screen read it is refused with 409 `DraftMoved` (nothing removed); removing again answers 404 `ImportNotFound`, since it is gone. Needs the editor role."
       )
   )
+  .middleware(RequestValidation)
   .middleware(Identity)
   .prefix("/imports")
   .annotate(OpenApi.Title, "Imports")

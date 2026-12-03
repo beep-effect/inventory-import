@@ -17,6 +17,7 @@ import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -40,7 +41,7 @@ import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { memberKey } from "@inventory/client/Member.atoms"
 import { sayError } from "@inventory/client/SayError.rules"
 import { reloadAction } from "@inventory/client/Toast.browser"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
@@ -78,7 +79,7 @@ const developmentSignIn = Atom.make((get) => {
   }
   if (signedOutHere()) return Effect.succeed(DevelopmentSignIn.Enum.Idle)
   const { email, password } = first.value
-  return signInWithPassword({ email, password }).pipe(
+  return signInWithPassword({ email, password: Redacted.make(password) }).pipe(
     Effect.andThen(Effect.sync(() => get.set(refreshSession, undefined))),
     Effect.as(DevelopmentSignIn.Enum.Idle),
     Effect.catch((cause) =>
@@ -106,7 +107,7 @@ const Ended = () => (
 const staleWords = Atom.map(
   stalePage,
   O.map(({ cause }) =>
-    sayError(NotSignedIn.make({ reason: "This page was opened for somebody else.", cause }), { fields: {} })
+    sayError(NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause }), { fields: {} })
   )
 )
 

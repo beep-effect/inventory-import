@@ -12,7 +12,9 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
+import { storedEvidence } from "../../Import/ProposalEvidence.catalog.ts"
 import { Confidence } from "../../Import/values/Confidence.value.ts"
+import { ProposalEvidence } from "../../Import/values/ProposalEvidence.value.ts"
 import { maxNameLength } from "../../Item/values/ItemFields.value.ts"
 import { Category, categoryFromWord } from "../../values/Category.value.ts"
 import { Field } from "../../values/Field.value.ts"
@@ -29,7 +31,7 @@ const SuggestionConfidence = Confidence.pick(["Medium", "Low"]).pipe(
   })
 )
 type SuggestionConfidence = typeof SuggestionConfidence.Type
-const suggestionBasis = S.String.pipe(
+const suggestionBasis = ProposalEvidence.pipe(
   S.annotateKey({ description: "One sentence of evidence, written by code from the file's rows" })
 )
 // What a suggestion for one row's cell says: the row, the cell as the file has it, and the value suggested.
@@ -106,7 +108,7 @@ export declare namespace Suggestion {
       readonly to: string
       readonly by: SuggestionBy.Encoded
       readonly confidence: "Medium" | "Low"
-      readonly basis: string
+      readonly basis: ProposalEvidence.Encoded
     }
   }
   export namespace Category {
@@ -119,7 +121,7 @@ export declare namespace Suggestion {
       readonly to: string
       readonly by: SuggestionBy.Encoded
       readonly confidence: "Medium" | "Low"
-      readonly basis: string
+      readonly basis: ProposalEvidence.Encoded
     }
   }
   export namespace Column {
@@ -131,7 +133,7 @@ export declare namespace Suggestion {
       readonly heading: string
       readonly by: SuggestionBy.Encoded
       readonly confidence: "Medium" | "Low"
-      readonly basis: string
+      readonly basis: ProposalEvidence.Encoded
     }
   }
 }
@@ -210,7 +212,7 @@ export const suggestionToStored = (suggestion: Suggestion): StoredSuggestionRow 
     by: suggestion.by.kind,
     model: SuggestionBy.guards.Model(suggestion.by) ? O.some(suggestion.by.model) : O.none<string>(),
     confidence: suggestion.confidence,
-    basis: suggestion.basis
+    basis: storedEvidence(suggestion.basis)
   }
   return Suggestion.guards.Column(suggestion)
     ? {
@@ -245,7 +247,12 @@ export const suggestionFromStored = (row: StoredSuggestionRow): O.Option<Suggest
     O.filter(row.model, (model) => row.by === "Model" && Str.isNonEmpty(model)),
     { onNone: () => ({ kind: "Rule" }), onSome: (model) => ({ kind: "Model", model }) }
   )
-  const said = { id: row.id, by, confidence: row.confidence, basis: row.basis }
+  const said = {
+    id: row.id,
+    by,
+    confidence: row.confidence,
+    basis: ProposalEvidence.cases.Legacy.make({ text: row.basis })
+  }
   if (SuggestionKind.is.Column(row.kind)) {
     return O.flatMap(row.column, (column) =>
       decodeStored({ kind: "Column", field: row.field, column, heading: row.to, ...said })

@@ -40,7 +40,7 @@ import { request } from "@inventory/client/Http.browser"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { makeModelAtoms } from "@inventory/client/Model.runtime"
 import { isTransient } from "@inventory/client/SayError.rules"
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -283,7 +283,16 @@ describe("a read that could not be made", () => {
       yield* settle
       t.server.current = {
         ...t.server.current,
-        answer: Effect.fail(Forbidden.make({ reason: "Your role is viewer.", required: "editor" }))
+        answer: Effect.fail(
+          Forbidden.make({
+            detail: AccessReason.cases.MemberRole.make({
+              role: "viewer",
+              organization: "Example Works",
+              required: "editor"
+            }),
+            required: "editor"
+          })
+        )
       }
       t.rows.askAgain(t.registry, O.none())
       yield* settle
@@ -470,7 +479,16 @@ describe("a watched read whose connection was lost", () => {
     "refused by the model, is never opened again by itself",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       // A role taken away: refused, as it would be on every try.
-      const refused = Stream.fail(Forbidden.make({ reason: "Your role is viewer.", required: "editor" }))
+      const refused = Stream.fail(
+        Forbidden.make({
+          detail: AccessReason.cases.MemberRole.make({
+            role: "viewer",
+            organization: "Example Works",
+            required: "editor"
+          }),
+          required: "editor"
+        })
+      )
       const t = yield* watchedWorld(refused)
       const tick = (by: Duration.Input) => TestClock.adjust(by)
       yield* tick("1 second")

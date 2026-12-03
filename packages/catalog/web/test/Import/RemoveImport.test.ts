@@ -17,6 +17,7 @@ import { vi } from "vitest"
 
 import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { AlreadyImported, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
@@ -123,7 +124,12 @@ describe("removing an open import", () => {
     "that is already gone counts as removed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world(() =>
-        Effect.fail(ImportNotFound.make({ reason: "It is gone.", organizationId: OrganizationId.make("org_prairie") }))
+        Effect.fail(
+          ImportNotFound.make({
+            detail: ReviewFailure.cases.MissingImport.make({}),
+            organizationId: OrganizationId.make("org_prairie")
+          })
+        )
       )
       yield* settle
       const exit = yield* t.press(t.first)
@@ -138,12 +144,18 @@ describe("removing an open import", () => {
   it.effect(
     "that the server refuses puts the card back and asks for the list again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const t = yield* world(() => Effect.fail(AlreadyImported.make({ reason: "It has created items." })))
+      const t = yield* world(() =>
+        Effect.fail(
+          AlreadyImported.make({ detail: ReviewFailure.cases.AlreadyImported.make({ fileName: "items.csv" }) })
+        )
+      )
       yield* settle
       expect(t.asked.open).toBe(1)
       const exit = yield* t.press(t.first)
       yield* settle
-      expect(exit).toEqual(Exit.fail(AlreadyImported.make({ reason: "It has created items." })))
+      expect(exit).toEqual(
+        Exit.fail(AlreadyImported.make({ detail: ReviewFailure.cases.AlreadyImported.make({ fileName: "items.csv" }) }))
+      )
       assertSome(t.listed(), ["a.csv", "b.csv"])
       expect(t.asked.open).toBe(2)
     })

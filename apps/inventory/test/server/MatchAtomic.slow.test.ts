@@ -39,6 +39,7 @@ import type {
 import { AlreadyImported, DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
@@ -65,6 +66,7 @@ import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -430,7 +432,9 @@ const suggestionStored: {
               to: "Brass Hinge M6",
               by: suggestedByRule,
               confidence: "Low",
-              basis: "A suggestion stored while the request was worked out"
+              basis: ProposalEvidence.cases.Legacy.make({
+                text: "A suggestion stored while the request was worked out"
+              })
             }
           })
         ],
@@ -515,6 +519,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -556,7 +561,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         })
         .pipe(as("mem_marcus"))
       expect(saved.notApplied).toEqual([{ rowId: "row-55", field: "unitCost", kind: "Accept" }])
-      const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
+      const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus"))
       expect([R.get(after.decisions, "row-55"), R.get(after.decisions, "row-3")]).toEqual([
         O.some(decisionFromFlags({})),
         O.some(decisionFromFlags({ out: true }))
@@ -579,6 +584,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -613,7 +619,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         })
         .pipe(as("mem_marcus"))
       expect(saved.notApplied).toEqual([{ rowId: "row-55", field: "unitCost", kind: "Accept" }])
-      const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
+      const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus"))
       expect(R.get(after.decisions, "row-55")).toEqual(O.some(decisionFromFlags({})))
       expect(after.revision).toBe(saved.revision)
     })
@@ -635,6 +641,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -657,7 +664,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       // What row 55 holds right after each of the match's batches.
       const seen = MutableRef.make<ReadonlyArray<unknown>>([])
       const look = Effect.orDie(
-        Effect.map(client.imports.get({ params }).pipe(as("mem_marcus")), (now) =>
+        Effect.map(client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus")), (now) =>
           MutableRef.update(seen, (all) => [...all, R.get(now.decisions, "row-55")])
         )
       )
@@ -680,7 +687,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         O.some(decisionFromFlags({ out: true, accepted: ["unitCost"] })),
         O.some(decisionFromFlags({ out: true }))
       ])
-      const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
+      const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus"))
       expect(R.get(after.decisions, "row-55")).toEqual(O.some(decisionFromFlags({ out: true })))
     })
   )
@@ -701,6 +708,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -776,6 +784,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -867,6 +876,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -950,6 +960,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1036,7 +1047,9 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | ImportView
       | UploadNotFound
       | ImportNotFound
+      | DraftBusy
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1060,7 +1073,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           .pipe(as("mem_dana"))
       )
       expect([S.is(DraftBusy)(refused), MutableRef.get(sent)]).toEqual([true, draftTries])
-      const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
+      const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus"))
       expect([after.revision, A.some(after.choices, (choice) => choice.field === "unitCost")]).toEqual([
         view.revision + draftTries,
         false
@@ -1084,6 +1097,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1106,7 +1120,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       // Two batches: the first found an item it was not judged against, the second is the save worked out again.
       // Only an item changed, not a column: what the first try found stands, and the Replace with it.
       expect([MutableRef.get(sent), saved.notApplied]).toEqual([2, []])
-      const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
+      const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus"))
       expect(R.get(after.decisions, "row-2")).toEqual(R.get(replace, "row-2"))
     })
   )
@@ -1129,6 +1143,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1138,7 +1153,9 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       const { client, view, params, matched, stock } = yield* judgedAgainst("EEE-0002")
       const seen = MutableRef.make("")
       const look = Effect.orDie(
-        Effect.map(client.imports.get({ params }).pipe(as("mem_marcus")), (now) => MutableRef.set(seen, now.status))
+        Effect.map(client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus")), (now) =>
+          MutableRef.set(seen, now.status)
+        )
       )
       yield* around([{ before: O.some(stock), after: O.some(look) }])
       const confirmed = yield* client.imports
@@ -1176,6 +1193,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1239,7 +1257,9 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       )
       const seen = MutableRef.make("")
       const look = Effect.orDie(
-        Effect.map(client.imports.get({ params }).pipe(as("mem_marcus")), (now) => MutableRef.set(seen, now.status))
+        Effect.map(client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus")), (now) =>
+          MutableRef.set(seen, now.status)
+        )
       )
       yield* around([{ before: O.some(edit), after: O.some(look) }])
       const confirmed = yield* client.imports
@@ -1283,6 +1303,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1330,6 +1351,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1340,7 +1362,9 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       const suggestions = yield* SuggestionStore
       const seen = MutableRef.make("")
       const look = Effect.orDie(
-        Effect.map(client.imports.get({ params }).pipe(as("mem_marcus")), (now) => MutableRef.set(seen, now.status))
+        Effect.map(client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus")), (now) =>
+          MutableRef.set(seen, now.status)
+        )
       )
       const stored = suggestionStored(suggestions, {
         importId: view.id,
@@ -1385,6 +1409,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1441,7 +1466,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         .pipe(as("mem_marcus"))
       // Two batches: the first found the import's created rows otherwise than its judgement read them.
       expect(MutableRef.get(sent)).toBe(2)
-      const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
+      const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus"))
       expect(after.createdIds).toEqual([])
     })
   )
@@ -1464,6 +1489,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1527,7 +1553,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         2,
         [{ rowId: "row-2", field: "unitCost", kind: "Stored" }]
       ])
-      const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
+      const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus"))
       expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
     })
   )
@@ -1547,6 +1573,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | ColumnNotFound
       | DraftBusy
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1640,6 +1667,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1661,7 +1689,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         [{ rowId: "row-3", theirs: O.some(decisionFromFlags({ out: true })) }],
         view.revision + 2
       ])
-      const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
+      const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus"))
       expect([R.get(after.decisions, "row-3"), R.get(after.decisions, "row-4")]).toEqual([
         O.some(decisionFromFlags({ out: true })),
         O.some(decisionFromFlags({ out: true }))
@@ -1684,6 +1712,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1714,6 +1743,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
+      | DraftBusy
       | {
           readonly revision: number
           readonly changed: boolean
@@ -1721,6 +1751,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           readonly decidedSince: readonly DecidedSince[]
         }
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1740,7 +1771,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       ])
       const refused = yield* Effect.flip(client.imports.decide({ params, payload: waited(view) }).pipe(as("mem_dana")))
       expect(S.is(AlreadyImported)(refused)).toBe(true)
-      const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
+      const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus"))
       expect([R.get(after.decisions, "row-3"), R.get(after.decisions, "row-4")]).toEqual([O.none(), O.none()])
     })
   )
@@ -1766,6 +1797,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         }
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1783,7 +1815,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       yield* around(overtaking)
       const refused = yield* Effect.flip(client.imports.decide({ params, payload: waited(view) }).pipe(as("mem_dana")))
       expect([S.is(DraftBusy)(refused), MutableRef.get(sent)]).toEqual([true, draftTries])
-      const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
+      const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus"))
       expect([R.get(after.decisions, "row-3"), R.get(after.decisions, "row-4")]).toEqual([O.none(), O.none()])
       yield* around([
         {
@@ -1814,6 +1846,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1874,6 +1907,7 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1932,7 +1966,7 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
         })
         .pipe(as("mem_dana"))
       const sentBySave = MutableRef.get(sent)
-      const after = yield* client.imports.get({ params }).pipe(as("mem_marcus"))
+      const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(as("mem_marcus"))
       // Two batches: the first found the draft moved on by the take-back and wrote nothing.
       expect([sentBySave, saved.decidedSince, after.createdRows, after.status]).toEqual([2, [], [], "Open"])
       expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({ out: true })))

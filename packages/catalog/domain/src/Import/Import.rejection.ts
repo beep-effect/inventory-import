@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { Role } from "@inventory/kernel/Role"
 
 import type { Actor } from "../Actor/Actor.context.ts"
@@ -48,7 +49,7 @@ export class NotPermitted extends Domain.Rejection(
  * @category constants
  * @since 0.0.0
  */
-export const NoImportThere = "No import with that id in your organization."
+export const NoImportThere = ReviewFailure.cases.MissingImport.make({})
 
 /**
  * **Details**
@@ -62,7 +63,11 @@ export const NoImportThere = "No import with that id in your organization."
  */
 export class ImportNotFound extends Domain.Rejection(
   "ImportNotFound",
-  { reason: S.Literal(NoImportThere).pipe(S.annotateKey({ description: "The sentence the person reads" })) },
+  {
+    reason: ReviewFailure.cases.MissingImport.pipe(
+      S.annotateKey({ description: "The missing-import case the reader words" })
+    )
+  },
   { description: "No import with this id is in the person's organization", httpApiStatus: 404 }
 ) {
   /**

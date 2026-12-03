@@ -31,6 +31,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack, AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
@@ -247,7 +248,7 @@ describe("a confirm", () => {
       assertTrue(O.isSome(requiredEntry2), "expected t.confirms[0]")
       yield* Deferred.fail(
         requiredEntry2.value.answer,
-        DraftMoved.make({ reason: "Someone else changed this import.", revision: 11 })
+        DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), revision: 11 })
       )
       yield* settle
       // Nothing was imported and the screen says so above the review, not in a toast that goes away; the button
@@ -320,7 +321,13 @@ describe("a confirm", () => {
       const first = yield* Effect.fromOption(A.get(t.confirms, 0))
       const reason =
         "SHH-9574 (Oak Foam Insert, edited) changed since this review, so nothing was changed. Look at it again before you confirm."
-      yield* Deferred.fail(first.answer, DraftMoved.make({ reason, revision: 10 }))
+      yield* Deferred.fail(
+        first.answer,
+        DraftMoved.make({
+          detail: ReviewFailure.cases.ChangedItem.make({ sku: "SHH-9574", name: "Oak Foam Insert, edited" }),
+          revision: 10
+        })
+      )
       yield* settle
       // The import is still at revision 10: no newer picture is waited for, the button is free, and the import is asked
       // again so the review shows the item as it is now.
@@ -365,7 +372,7 @@ describe("a confirm", () => {
       assertTrue(O.isSome(requiredEntry5), "expected t.confirms[0]")
       yield* Deferred.fail(
         requiredEntry5.value.answer,
-        AlreadyImported.make({ reason: "This import was confirmed already." })
+        AlreadyImported.make({ detail: ReviewFailure.cases.AlreadyImported.make({ fileName: "items.csv" }) })
       )
       yield* settle
       expect([t.confirming(), t.heldBack(), page.said.length, page.went]).toEqual([false, O.none(), 1, []])
@@ -422,7 +429,6 @@ describe("a confirm", () => {
       yield* Deferred.fail(
         requiredEntry8.value.answer,
         AcceptsTakenBack.make({
-          reason: "A column was matched again.",
           accepts: [{ rowId: "row-55", field: "unitCost", kind: "Accept" }]
         })
       )

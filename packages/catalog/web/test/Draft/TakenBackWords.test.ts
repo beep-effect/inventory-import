@@ -204,10 +204,7 @@ describe("a Replace and a Keep-stored taken back because another column than the
       yield* settle
       const requiredEntry3 = A.get(t.confirms, 0)
       assertTrue(O.isSome(requiredEntry3), "expected t.confirms[0]")
-      yield* Deferred.fail(
-        requiredEntry3.value,
-        AcceptsTakenBack.make({ reason: "A column was matched again.", accepts: taken })
-      )
+      yield* Deferred.fail(requiredEntry3.value, AcceptsTakenBack.make({ accepts: taken }))
       yield* settle
       expect(page.said).toEqual([
         "2 decisions were taken back: A column was matched again after you decided: the keep-or-replace on row 7 (Unit cost matched again); the keep-or-replace on row 9 (Unit cost matched again). Each row shows what it reads now, to decide again."

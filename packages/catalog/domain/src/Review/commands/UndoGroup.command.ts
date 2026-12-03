@@ -130,18 +130,15 @@ export const decide: {
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const { actor, life } = yield* openReview(read)
     if (cmd.opening !== life.state.confirms) return yield* ConfirmedSince.make({})
-    if (!GroupState.guards.Decided(group.state)) return yield* NotYourStep.make({})
+    if (!GroupState.guards.Decided(group.state)) return yield* NotYourStep.make({ otherAuthor: false })
     // A group instance belongs to one import of one organization, for good.
     if (group.state.importId !== cmd.importId || group.state.organizationId !== life.state.organizationId) {
       return yield* ImportNotFound.make({ reason: NoImportThere })
     }
-    if (
-      group.state.by !== actor.memberId ||
-      group.state.change !== cmd.undo ||
-      ActStanding.guards.Undone(group.state.standing)
-    ) {
-      return yield* NotYourStep.make({})
+    if (group.state.change !== cmd.undo || ActStanding.guards.Undone(group.state.standing)) {
+      return yield* NotYourStep.make({ otherAuthor: false })
     }
+    if (group.state.by !== actor.memberId) return yield* NotYourStep.make({ otherAuthor: true })
     // What a standing confirm wrote is taken back with the import, not here.
     if (group.state.change <= life.state.confirmedAt) return yield* DecidedBeforeTheConfirm.make({})
     // A later group is still in force: what that one did was drawn on a screen that had this one. Once it is taken

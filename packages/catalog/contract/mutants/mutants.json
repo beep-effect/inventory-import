@@ -533,8 +533,8 @@
       "kind": "Check",
       "file": "src/Import/values/DecisionDelta.value.ts",
       "anchors": ["export const clearsNoRowItSets = S.makeFilter("],
-      "old": "A.every(delta.clear, (row) => !R.has(delta.set, row))",
-      "new": "true",
+      "old": "return conflicts",
+      "new": "return []",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [

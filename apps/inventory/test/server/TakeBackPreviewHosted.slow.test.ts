@@ -36,6 +36,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -80,6 +81,7 @@ layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it)
       | RevisionAhead
       | DraftMoved
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -105,7 +107,7 @@ layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it)
       yield* Effect.fromOption(committed.result)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
 
-      const today = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
+      const today = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       const preview = yield* previewOf({ importId: staged.id, memberId: "mem_marcus" })
       expect([preview.removable, preview.restorable, preview.changedCount, preview.keptCount]).toEqual([155, 0, 0, 0])
       expect({

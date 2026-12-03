@@ -336,10 +336,10 @@ describe("the decisions of a draft", () => {
         expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(malformed).issues, (issue) => issue.path)).toEqual([
           ["clear", 0]
         ])
-        yield* decoding.failEffect(
-          { ...baseline, clear: [clearId, setId] },
-          "Expected no row both in `set` and in `clear`"
-        )
+        const overlap = yield* Effect.flip(decoding.decodeUnknownEffect({ ...baseline, clear: [clearId, setId] }))
+        expect(SchemaIssue.makeFormatterStandardSchemaV1()(overlap).issues).toEqual([
+          { message: "Expected no row both in `set` and in `clear`", path: ["clear", setId] }
+        ])
         const duplicates = yield* Effect.flip(decoding.decodeUnknownEffect({ ...baseline, clear: [clearId, clearId] }))
         const issues = SchemaIssue.makeFormatterStandardSchemaV1()(duplicates).issues
         expect(A.map(issues, (issue) => issue.path)).toEqual([["clear"]])

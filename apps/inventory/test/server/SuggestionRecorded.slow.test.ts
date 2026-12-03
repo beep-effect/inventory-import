@@ -35,6 +35,7 @@ import type {
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -102,6 +103,7 @@ type Failure =
   | DraftBusy
   | RevisionAhead
   | BadRequestProblem
+  | RequestRejected
   | InternalServerErrorProblem
   | CrossSiteRequest
   | HttpClientError
@@ -149,7 +151,7 @@ layer(testAppOn(ArmedModels))("a request for suggestions, recorded in the catalo
       const answered = yield* client.imports.suggest({ params: { id: staged.id } }).pipe(marcus)
       const logged = yield* loggedSince(mark)
       expect(answered.made).toHaveLength(2)
-      const view = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
+      const view = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       expect(view.suggestions).toEqual(answered.suggestions)
       const trail = yield* client.activity.recent().pipe(marcus)
       const asked = A.filter(trail, (line) => line.action === "AskedForSuggestions")
@@ -174,7 +176,7 @@ layer(testAppOn(ArmedModels))("a request for suggestions, recorded in the catalo
       const answered = yield* client.imports.suggest({ params: { id: staged.id } }).pipe(marcus)
       const logged = yield* loggedSince(mark)
       expect(answered.made).toHaveLength(2)
-      const view = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
+      const view = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       expect(view.suggestions).toEqual(answered.suggestions)
       expect(logged).toContain("The catalog model's Worker failed")
       expect(logged).toContain("ImportCommands.recordSuggestion")

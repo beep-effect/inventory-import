@@ -595,12 +595,13 @@ The app played in a real browser
 
 ## `bun run beep ontology`
 
-The ontology's own commands: write its generated files, and run the reasoner on them
+The ontology's own commands: write its generated files, run the reasoner and print vocabulary definitions
 
 | Command | What it does |
 | --- | --- |
 | `bun run beep ontology write` | Write the generated Turtle files into the package from the kernel's vocabulary |
 | `bun run beep ontology reason` | Gate 9: run the reasoner on the generated ontology and each fixture, with the pinned ROBOT |
+| `bun run beep ontology definitions` | Print the vocabulary's named entries and their definitions as JSON |
 
 ## `apps/inventory`'s scripts
 

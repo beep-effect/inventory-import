@@ -15,7 +15,7 @@ import type * as Scope from "effect/Scope"
 
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { chosenFilterOf, shownRowsOf } from "@inventory/catalog-web/Result/ResultStep.atoms"
 import { ResultFilter } from "@inventory/catalog-web/Result/values/ResultFilter.value"
@@ -38,7 +38,7 @@ describe("the Result step's rows", () => {
           part: O.none(),
           sku: "NUT",
           name: "Hex nut",
-          reason: "Cost is missing.",
+          reason: OutcomeReason.cases.AsWritten.make({ text: "Cost is missing." }),
           decidedBy: DecidedBy.cases.Nobody.make({})
         })
       ]
@@ -103,7 +103,7 @@ describe("the Result step's rows", () => {
         part: O.none(),
         sku: "NUT",
         name: "Hex nut",
-        reason: "Cost is missing.",
+        reason: OutcomeReason.cases.AsWritten.make({ text: "Cost is missing." }),
         decidedBy: DecidedBy.cases.Nobody.make({})
       })
       const created = RowOutcome.cases.Created.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" })
@@ -112,7 +112,7 @@ describe("the Result step's rows", () => {
         part: O.none(),
         sku: "NUT",
         name: "Hex nut",
-        reason: "Already stored."
+        reason: OutcomeReason.cases.AsWritten.make({ text: "Already stored." })
       })
       const result = ImportResult.make({
         importedBy: "Dana Whitfield",

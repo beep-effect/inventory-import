@@ -37,6 +37,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -48,6 +49,7 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -229,7 +231,7 @@ const scenario = Effect.fn("scenario")(function* (input: {
       payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] })
     })
     .pipe(marcus)
-  const afterSave = yield* client.imports.get({ params: { id: saving.id } }).pipe(marcus)
+  const afterSave = yield* client.imports.get({ query: { row: [] }, params: { id: saving.id } }).pipe(marcus)
   const refused = yield* Effect.flip(
     client.imports
       .commit({
@@ -238,7 +240,7 @@ const scenario = Effect.fn("scenario")(function* (input: {
       })
       .pipe(marcus)
   )
-  const stillOpen = yield* client.imports.get({ params: { id: saving.id } }).pipe(marcus)
+  const stillOpen = yield* client.imports.get({ query: { row: [] }, params: { id: saving.id } }).pipe(marcus)
   const items = yield* client.items.list().pipe(marcus)
 
   yield* client.imports
@@ -248,7 +250,7 @@ const scenario = Effect.fn("scenario")(function* (input: {
     })
     .pipe(marcus)
   yield* rematch(matching.id)
-  const afterMatch = yield* client.imports.get({ params: { id: matching.id } }).pipe(marcus)
+  const afterMatch = yield* client.imports.get({ query: { row: [] }, params: { id: matching.id } }).pipe(marcus)
   return {
     notApplied: saved.notApplied,
     saved: afterSave.decisions,
@@ -269,6 +271,7 @@ const decided: {
 /** What row 6's unit reads, and the fix it is offered, as the screen draws the import's review from this view. */
 const unitOfRow6 = (view: ImportView) => {
   const drawn = review({
+    formatters: englishReviewFormatters,
     table: reviewed,
     choices: view.choices,
     decisions: view.decisions,
@@ -311,6 +314,7 @@ layer(TypedApp)("a Replace or Keep-stored across a re-match of the SKU column", 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -365,6 +369,7 @@ layer(TypedApp)("a stored suggestion that never reads as one", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -404,6 +409,7 @@ layer(TypedApp)("a keep-one-of-two across a re-match of the SKU column", (it) =>
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -447,6 +453,7 @@ layer(TypedApp)("a Replace or Keep-stored across a re-match of another column", 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -486,6 +493,7 @@ layer(TypedApp)("a Replace judged after several re-matches of its column", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -541,6 +549,7 @@ layer(TypedApp)("an undone fix across a re-match of its field's column", (it) =>
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -587,6 +596,7 @@ layer(TypedApp)("a field moved off its column when a person gives that column to
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -630,6 +640,7 @@ layer(TypedApp)("what a match took back from the stored decisions", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -668,7 +679,7 @@ layer(TypedApp)("what a match took back from the stored decisions", (it) => {
         { ...by, kind: "Twin", count: 2, rows: ["row-4", "row-5"], saved: O.some({ "row-4": at, "row-5": at }) }
       ]
       expect(matched.takenBack).toEqual(named)
-      const read = yield* client.imports.get({ params }).pipe(marcus)
+      const read = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect(read.takenBack).toEqual(named)
       const trail = yield* client.activity.recent().pipe(marcus)
       const lineOption = A.findFirst(trail, (entry) => entry.action === "MatchedAColumn")
@@ -715,6 +726,7 @@ layer(TypedApp)("a Replace whose row stops reading under the column its field is
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -770,6 +782,7 @@ layer(TypedApp)("a Replace whose row one match stops reading under two fields at
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -824,6 +837,7 @@ layer(TypedApp)("a take-back stored before what was matched and whether it reads
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
@@ -875,6 +889,7 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -912,7 +927,7 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
         })
         .pipe(marcus)
       yield* picked(matching.id)
-      const matched = yield* client.imports.get({ params: { id: matching.id } }).pipe(marcus)
+      const matched = yield* client.imports.get({ query: { row: [] }, params: { id: matching.id } }).pipe(marcus)
       expect([decided(rows, matched.decisions), matched.takenBack]).toEqual([asMade, []])
       const trail = yield* client.activity.recent().pipe(marcus)
       expect(
@@ -936,7 +951,7 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
         .decide({ params, payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }) })
         .pipe(marcus)
       expect(saved.notApplied).toEqual([])
-      const after = yield* client.imports.get({ params }).pipe(marcus)
+      const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect(decided(rows, after.decisions)).toEqual(asMade)
       const confirmed = yield* client.imports
         .commit({
@@ -969,6 +984,7 @@ layer(TypedApp)("a field matched to another column and back to the one it read",
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1036,6 +1052,7 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1090,7 +1107,7 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
       // every cost column, and the entry names it.
       const third = yield* upload({ client, table: reviewed }).pipe(marcus)
       yield* matchedLongAgo(third.id)
-      const since = yield* client.imports.get({ params: { id: third.id } }).pipe(marcus)
+      const since = yield* client.imports.get({ query: { row: [] }, params: { id: third.id } }).pipe(marcus)
       const kept = yield* client.imports
         .decide({
           params: { id: third.id },
@@ -1141,6 +1158,7 @@ layer(TypedApp)("a Replace made after a match before moves were kept, and stored
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1150,7 +1168,7 @@ layer(TypedApp)("a Replace made after a match before moves were kept, and stored
       const { client, matching } = yield* seeded
       const params = { id: matching.id }
       yield* matchedLongAgo(matching.id)
-      const long = yield* client.imports.get({ params }).pipe(marcus)
+      const long = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       yield* client.imports
         .decide({
           params,

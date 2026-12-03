@@ -39,7 +39,7 @@ import { HeaderSessions } from "@inventory/access-host/AccessTest"
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -510,7 +510,7 @@ layer(HeaderSessions.pipe(Layer.provide(MemberDirectoryD1), Layer.provide(databa
           const rejected = yield* sessions
             .verdictOf(Headers.set(Headers.empty, actingAsHeader, value))
             .pipe(Effect.asVoid, Effect.flip)
-          expect(rejected).toEqual(NotSignedIn.make({ reason: "The test identity names no member of this app." }))
+          expect(rejected).toEqual(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
         }
       })
     )

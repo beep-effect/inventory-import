@@ -50,6 +50,7 @@ import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.
 import type { Query } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import { MemberKey } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -328,9 +329,12 @@ describe("who is signed in, asked again", () => {
         assertTrue(O.isSome(stale))
         // Not left, still Dana's, and nothing is certain: nothing is written as whoever is signed in now.
         expect([t.page.left, t.who(), t.asked()]).toEqual([[], keyOf("mem_dana/org_prairie"), true])
-        const said = sayError(NotSignedIn.make({ reason: "Not this page's member.", cause: stale.value.cause }), {
-          fields: {}
-        })
+        const said = sayError(
+          NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}), cause: stale.value.cause }),
+          {
+            fields: {}
+          }
+        )
         expect([said.title, said.sentence]).toEqual(["We could not tell who you are", sentence])
         t.registry.set(t.session.reloadStalePage, undefined)
         yield* settle
@@ -1154,11 +1158,11 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
       const named = Headers.get(headers, access.pageMemberHeader)
       server.named.push(O.match(named, { onNone: () => "nobody", onSome: (page) => page }))
       const signedIn = yield* Effect.fromOption(memberOfCookie(server.cookie)).pipe(
-        Effect.mapError(() => errors.NotSignedIn.make({ reason: "Sign in to continue." }))
+        Effect.mapError(() => errors.NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
       )
       if (O.exists(named, (page) => page !== server.cookie)) {
         return yield* errors.NotSignedIn.make({
-          reason: "This page was opened for somebody else than is signed in now. Load the page again."
+          detail: AccessReason.cases.AnotherMember.make({})
         })
       }
       server.readAs.push(server.cookie)

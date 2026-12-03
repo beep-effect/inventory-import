@@ -14,6 +14,7 @@ import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
@@ -60,7 +61,14 @@ describe("confirmPlan", () => {
           line.out ? [[`row-${index + 2}`, decisionFromFlags({ out: true })] as const] : []
         )
       )
-      const current = review({ ...noHistory, table, choices: [], decisions, storedItems: [] })
+      const current = review({
+        formatters: englishReviewFormatters,
+        ...noHistory,
+        table,
+        choices: [],
+        decisions,
+        storedItems: []
+      })
       const plan = confirmPlan({ draft, review: current, authors: {} })
       const count = (status: PlannedRow["status"]) => A.filter(plan.rows, PlannedRow.isAnyOf([status])).length
       const reviewed = (status: (typeof current.rows)[number]["status"]) =>

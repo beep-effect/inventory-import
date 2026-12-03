@@ -53,6 +53,7 @@ import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/Import
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -147,6 +148,7 @@ type ConfirmErrors =
   | DraftMoved
   | AcceptsTakenBack
   | BadRequestProblem
+  | RequestRejected
   | InternalServerErrorProblem
   | CrossSiteRequest
   | HttpClientError
@@ -259,7 +261,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       expect(before).toEqual([])
 
       // On the memory host the key's run is tried again when the import's next event comes: here, its take-back.
-      const view = yield* delivering(client.imports.get({ params: { id: staged.id } }).pipe(marcus))
+      const view = yield* delivering(client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus))
       yield* delivering(client.imports.takeBack({ params: { id: staged.id }, payload: takeBackOf(view) }).pipe(marcus))
       yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
       const after = yield* counted(staged.id)

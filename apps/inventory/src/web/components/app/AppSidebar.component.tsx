@@ -151,7 +151,7 @@ const signInSaid = Atom.fn(
     readonly from: string
   }) => {
     const switching = toast.loading(`Signing in as ${target.name}`)
-    return signInAs({ email: target.email, password: target.password }).pipe(
+    return signInAs({ email: target.email, password: Redacted.make(target.password) }).pipe(
       Effect.catch((refused) =>
         Effect.sync(() => {
           toast.dismiss(switching)
