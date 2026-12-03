@@ -143,7 +143,7 @@ describe("the command a model may answer", () => {
 })
 
 describe("the fixed rules", () => {
-  const read = (prompt: string) => readByRules({ prompt, columns: items })
+  const read = (prompt: string) => readByRules({ prompt, columns: items, searchable: true })
 
   it("read sort, hide, show, only and clear, joined by and", () => {
     expect(read("Sort by name descending and hide the note")).toEqual(
@@ -210,13 +210,26 @@ describe("the fixed rules", () => {
     )
   })
 
+  it("refuse a search of 201 characters asked of the rules as checkCommand would, in its place", () => {
+    const long = `find ${Str.repeat(201)("x")}`
+    expect(readByRules({ prompt: long, columns: items, searchable: false })).toEqual(
+      Result.fail("This table has no search box; ask for a filter on a column instead, so nothing was changed.")
+    )
+    expect(readByRules({ prompt: `${long} then nonsense xyz`, columns: items, searchable: true })).toEqual(
+      Result.fail("The rules could not read “nonsense xyz”.")
+    )
+    expect(readByRules({ prompt: `sort by price then ${long}`, columns: items, searchable: true })).toEqual(
+      Result.fail("A search can be at most 200 characters, so nothing was changed.")
+    )
+  })
+
   it("read 'only' and a yes-or-no column by its heading, its first words, or after 'not'", () => {
     const flagged: ColumnCatalog = [
       ...items,
       column({ id: "preferred", label: "Preferred vendor", type: "boolean", operators: ["eq"] }),
       column({ id: "active", label: "Active?", type: "select", operators: ["inArray"], values: ["Yes", "No"] })
     ]
-    const readFlag = (prompt: string) => readByRules({ prompt, columns: flagged })
+    const readFlag = (prompt: string) => readByRules({ prompt, columns: flagged, searchable: true })
     const yes = [{ kind: "filter", column: "preferred", operator: "eq", values: ["true"] }]
     for (const prompt of [
       "only preferred",
@@ -251,10 +264,10 @@ describe("the fixed rules", () => {
     const flag = column({ id: "flag", label: "Active", type: "boolean", operators: ["eq"] })
     const exactFlag = column({ id: "exact", label: "Active links", type: "boolean", operators: ["eq"] })
     const prompt = "only active links"
-    expect(readByRules({ prompt, columns: [flag, select] })).toEqual(
+    expect(readByRules({ prompt, columns: [flag, select], searchable: true })).toEqual(
       Result.succeed([{ kind: "filter", column: "select", operator: "inArray", values: ["Yes"] }])
     )
-    expect(readByRules({ prompt, columns: [select, exactFlag] })).toEqual(
+    expect(readByRules({ prompt, columns: [select, exactFlag], searchable: true })).toEqual(
       Result.succeed([{ kind: "filter", column: "exact", operator: "eq", values: ["true"] }])
     )
   })
@@ -280,7 +293,7 @@ describe("the fixed rules", () => {
       column({ id: "quantity", label: "Quantity", type: "number", operators: ["lt", "gt"] })
     ]
     for (const prompt of offered) {
-      const answer = readByRules({ prompt, columns: withQuantity })
+      const answer = readByRules({ prompt, columns: withQuantity, searchable: true })
       expect(Result.isSuccess(answer), prompt).toBe(true)
       assertTrue(Result.isSuccess(answer), "expected the tested value to be present")
       expect(

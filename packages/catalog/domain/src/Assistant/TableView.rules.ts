@@ -45,6 +45,12 @@ const isNumber = (text: string) => O.isSome(Str.match(/^-?\d+(\.\d+)?$/)(Str.tri
 
 const isSearchText = S.is(SearchChange.fields.text)
 
+/** What a search past its length bound is refused with, whether the rules or a model asked for it. */
+const searchTooLong = `A search can be at most ${maxSearchText} characters, ${nothing}`
+
+/** What a search on a table without a search box is refused with. */
+const noSearchBox = `This table has no search box; ask for a filter on a column instead, ${nothing}`
+
 // A search by its `kind` alone: `ViewChange.guards.search` checks the whole value, so a search past the length bound
 // failed it and was refused as a column named “undefined” instead of with the length sentence.
 const isSearch = ViewChange.isAnyOf(["search"])
@@ -68,11 +74,10 @@ export const checkCommand = (input: {
       return Result.succeed(change)
     }
     if (isSearch(change)) {
-      if (!input.searchable)
-        return Result.fail(`This table has no search box; ask for a filter on a column instead, ${nothing}`)
+      if (!input.searchable) return Result.fail(noSearchBox)
       const text = Str.trim(change.text)
       if (!isSearchText(text)) {
-        return Result.fail(`A search can be at most ${maxSearchText} characters, ${nothing}`)
+        return Result.fail(searchTooLong)
       }
       return Result.succeed(SearchChange.make({ text }))
     }
@@ -225,6 +230,11 @@ const groupOf =
   (clause: string): O.Option<string> =>
     O.flatMap(Str.match(pattern)(clause), (found) => O.fromUndefinedOr(found[1]))
 
+// "Find the steel brackets", "search for gaskets", "look for BRK-04": the words after go into the table's search box,
+// which matches each of them in any order. A table without a search box refuses it in `checkCommand`.
+const searchWords = (clause: string): O.Option<string> =>
+  groupOf(/^(?:find|search(?: for)?|look for|look up)\s+(?:(?:all|every)\s+)?(?:the\s+)?(.+)$/)(clause)
+
 const readClause: {
   (clause: string, columns: ColumnCatalog): O.Option<ViewChange>
   (columns: ColumnCatalog): (clause: string) => O.Option<ViewChange>
@@ -247,11 +257,6 @@ const readClause: {
       })
     )
   }
-  // "Find the steel brackets", "search for gaskets", "look for BRK-04": the words after go into the table's search box,
-  // which matches each of them in any order. A table without a search box refuses it in `checkCommand`.
-  const find = groupOf(/^(?:find|search(?: for)?|look for|look up)\s+(?:(?:all|every)\s+)?(?:the\s+)?(.+)$/)(clause)
-  // The person's words, as typed: `checkCommand` refuses one too long with a sentence, so they are not checked here.
-  if (O.isSome(find)) return O.some(SearchChange.make({ text: find.value }, { disableChecks: true }))
   const sort = groupOf(/^(?:sort|order)(?: it| them| the items| items| the rows| rows| the table)? by (.+)$/)(clause)
   if (O.isSome(sort)) {
     const rest = sort.value
@@ -309,15 +314,36 @@ const readClause: {
 export const readByRules = (input: {
   readonly prompt: string
   readonly columns: ColumnCatalog
+  readonly searchable: boolean
 }): Result.Result<ReadonlyArray<ViewChange>, string> => {
   const clauses = A.filter(
     A.map(Str.split(/\s*(?:,|;|\band then\b|\bthen\b|\band\b)\s*/)(clean(input.prompt)), clean),
     Str.isNonEmpty
   )
   if (A.isReadonlyArrayEmpty(clauses)) return Result.fail(`Type what you want to see. ${rulesRead}`)
-  return Result.all(
+  // Each clause read: a change, or the words of a search past its length bound (kept aside, so the change is only
+  // ever built with its checks on). A clause the rules cannot read refuses the whole request.
+  const read = Result.all(
     Iterable.map(clauses, (clause) =>
-      Result.fromOption(readClause(clause, input.columns), () => `The rules could not read ${quoted(clause)}.`)
+      O.match(searchWords(clause), {
+        onSome: (text): Result.Result<Result.Result<ViewChange, string>, string> =>
+          Result.succeed(isSearchText(text) ? Result.succeed(SearchChange.make({ text })) : Result.fail(text)),
+        onNone: () =>
+          Result.map(
+            Result.fromOption(readClause(clause, input.columns), () => `The rules could not read ${quoted(clause)}.`),
+            Result.succeed
+          )
+      })
     )
+  )
+  if (Result.isFailure(read)) return Result.fail(read.failure)
+  const tooLong = A.findFirstIndex(read.success, Result.isFailure)
+  const changes = A.getSuccesses(read.success)
+  if (O.isNone(tooLong)) return Result.succeed(changes)
+  // Refused as `checkCommand` refuses it in its place: a change before it that it refuses first, then no search box,
+  // then the length.
+  return Result.flatMap(
+    checkCommand({ changes: A.take(changes, tooLong.value), columns: input.columns, searchable: input.searchable }),
+    () => Result.fail(input.searchable ? searchTooLong : noSearchBox)
   )
 }

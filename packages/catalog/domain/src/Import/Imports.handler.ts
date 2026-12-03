@@ -349,18 +349,15 @@ const withUnsaved: {
       (id: string): (_: unknown) => boolean
       (_: unknown, id: string): boolean
     } = dual(2, (_: unknown, id: string): boolean => !A.contains(unsaved.delta.clear, id))
-    return StoredDecisions.make(
-      {
-        decisions: R.filter({ ...stored.decisions, ...unsaved.delta.set }, cleared),
-        authors: R.filter({ ...stored.authors, ...R.map(changed, () => unsaved.author) }, cleared),
-        deciders: R.filter({ ...stored.deciders, ...R.map(changed, () => unsaved.authorId) }, cleared),
-        savedAt: R.filter(stored.savedAt, cleared),
-        lastSavedBy: R.filter({ ...stored.lastSavedBy, ...R.map(unsaved.delta.set, () => unsaved.authorId) }, cleared),
-        lastSavedOn: R.filter(stored.lastSavedOn, cleared),
-        saves: stored.saves
-      },
-      { disableChecks: true }
-    )
+    return StoredDecisions.make({
+      decisions: R.filter({ ...stored.decisions, ...unsaved.delta.set }, cleared),
+      authors: R.filter({ ...stored.authors, ...R.map(changed, () => unsaved.author) }, cleared),
+      deciders: R.filter({ ...stored.deciders, ...R.map(changed, () => unsaved.authorId) }, cleared),
+      savedAt: R.filter(stored.savedAt, cleared),
+      lastSavedBy: R.filter({ ...stored.lastSavedBy, ...R.map(unsaved.delta.set, () => unsaved.authorId) }, cleared),
+      lastSavedOn: R.filter(stored.lastSavedOn, cleared),
+      saves: stored.saves
+    })
   }
 )
 
@@ -905,18 +902,12 @@ export const importsEndpoints = Effect.gen(function* () {
       const done = yield* imports.decide(
         draft,
         actor,
-        // Rows of the payload, decoded where it came in: not checked again.
-        DecisionDelta.make(
-          {
-            set: R.filter(applied, (_decision, row) => !HashSet.has(notWritten, row)),
-            clear: A.filter(payload.clear, (row) => !HashSet.has(notWritten, row))
-          },
-          { disableChecks: true }
-        ),
+        DecisionDelta.make({
+          set: R.filter(applied, (_decision, row) => !HashSet.has(notWritten, row)),
+          clear: A.filter(payload.clear, (row) => !HashSet.has(notWritten, row))
+        }),
         read,
-        waiting
-          ? O.some(ComparedAt.make({ revision: draft.revision, saves: stored.saves }, { disableChecks: true }))
-          : O.none()
+        waiting ? O.some(ComparedAt.make({ revision: draft.revision, saves: stored.saves })) : O.none()
       )
       const contended = (overtook: (was: Overtaken) => Overtaken) => {
         earlier = held
@@ -1014,11 +1005,7 @@ export const importsEndpoints = Effect.gen(function* () {
         }
         // Decisions made a moment before the confirm, not saved yet, are the person's own: the review counts them, and
         // the store saves them in the confirm's own write.
-        // Rows of the payload, decoded where it came in: not checked again.
-        const unsaved: DecisionDelta = DecisionDelta.make(
-          { set: payload.set, clear: payload.clear },
-          { disableChecks: true }
-        )
+        const unsaved: DecisionDelta = DecisionDelta.make({ set: payload.set, clear: payload.clear })
         const table = yield* imports.table(draft, actor.organizationId)
         const { current, authors, storedItems } = yield* reviewOf(actor, draft, table, O.some(unsaved))
         yield* Span.note(rowCounts(current.counts))
@@ -1214,11 +1201,7 @@ export const importsEndpoints = Effect.gen(function* () {
       ownValue("Imports.putChunk: the upload's staged head did not decode")
     )
     const chunks = yield* imports.uploadChunks(upload, actor)
-    // Put together before `chunkProblem` reads it, so its bounds are that check's to refuse, in words.
-    const table: StagedTable = StagedTable.make(
-      { ...head, rows: A.flatMap(chunks, (chunk) => chunk.rows) },
-      { disableChecks: true }
-    )
+    const rows = A.flatMap(chunks, (chunk) => chunk.rows)
     const problem = O.orElse(
       chunkProblem({
         fileName: upload.fileName,
@@ -1226,7 +1209,7 @@ export const importsEndpoints = Effect.gen(function* () {
         chunkCount: upload.chunkCount,
         chunks
       }),
-      () => stagingProblem({ fileName: head.fileName, rowCount: table.rows.length, columnCount: head.columns.length })
+      () => stagingProblem({ fileName: head.fileName, rowCount: rows.length, columnCount: head.columns.length })
     )
     if (O.isSome(problem)) {
       // A concurrent finish can move the chunks between our two reads.
@@ -1234,6 +1217,9 @@ export const importsEndpoints = Effect.gen(function* () {
       if (O.isSome(draft)) return yield* Effect.map(viewOf(actor, draft.value), Result.succeed)
       return Result.fail(problem.value)
     }
+    // The head was decoded with its bounds, and the rows past theirs were refused above in words, so the table is built
+    // with its checks on.
+    const table = StagedTable.make({ ...head, rows })
     if (O.isSome(stageUpload)) {
       yield* stageUpload.value.stage({ upload, table, actor })
     } else {

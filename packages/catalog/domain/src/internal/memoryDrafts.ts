@@ -97,10 +97,7 @@ export const memoryDrafts = ({
         if (found.value.draft.choicesJson !== draft.choicesJson) return [Decided.cases.rematched.make({}), state]
         // Its rows that waited were compared at another revision than the draft is at, or another save has named a row
         // since (one that changed nothing moves no revision): nothing is saved.
-        const now = ComparedAt.make(
-          { revision: found.value.draft.revision, saves: found.value.saves },
-          { disableChecks: true }
-        )
+        const now = ComparedAt.make({ revision: found.value.draft.revision, saves: found.value.saves })
         if (O.exists(expected, (at) => at.revision !== now.revision || at.saves !== now.saves)) {
           return [Decided.cases.moved.make({}), state]
         }
@@ -432,16 +429,13 @@ export const memoryDrafts = ({
       ): Effect.fn.Return<StagedTable, S.SchemaError> {
         const state = yield* Ref.get(ref)
         const head = yield* Draft.stagedHead(draft)
-        const table: StagedTable = StagedTable.make(
-          {
-            ...head,
-            rows: O.match(A.findFirst(state.drafts, sameDraft(organizationId, draft.id)), {
-              onNone: A.empty,
-              onSome: (entry) => entry.rows
-            })
-          },
-          { disableChecks: true }
-        )
+        const table: StagedTable = StagedTable.make({
+          ...head,
+          rows: O.match(A.findFirst(state.drafts, sameDraft(organizationId, draft.id)), {
+            onNone: A.empty,
+            onSome: (entry) => entry.rows
+          })
+        })
         return table
       }, ownValue("ImportStore.table: the draft's staged head did not decode"))
     )
