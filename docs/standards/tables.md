@@ -4,6 +4,7 @@ title: Tables
 description: How a stored table is declared with Drizzle, as Benjamin answered it on 2026-12-03 (TB-1 to TB-18) - the pins, the table kind and where it lives, stored names, the schema as the source, every invariant a check can hold and how it is named and counted, who writes and applies migrations, the batch bridge, a refused check, and Better Auth's tables; each rule with the check that holds it or the step of goals/drizzle that builds it.
 tags: [engineering, database]
 status: draft
+reach: own
 ---
 
 My rules, 2026-12-03. The work is [goals/drizzle](../../goals/drizzle/PLAN.md); the answers are the files of

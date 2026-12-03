@@ -4,6 +4,7 @@ title: Deprecated APIs
 description: No API marked deprecated is used, whether a library's or one of our own packages', and a check that reads every file's types holds it; with what that check cannot see.
 tags: [effect, engineering]
 status: draft
+reach: offered to beep-effect
 ---
 
 An API its author marked `@deprecated` is not used: an export, a type, a deprecated overload of a function, a property,

@@ -4,6 +4,7 @@ title: A new package is made by the command
 description: A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a foundation package of the kind `browser` gets a DOM project with no Node types and the browser lint; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules`, its data file `src/<Module>/<Module>.data.ts` holding the module's name and its first test in `test/<Module>/`, which reads that name. No shell needs an edit by hand, and the command's slow test holds every family to the 35 laws it lists.
 tags: [engineering]
 status: draft
+reach: offered to beep-effect
 ---
 
 A new package is made by `bun run beep create-package`, never by copying a sibling's folder and editing it. A copy

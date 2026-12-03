@@ -4,6 +4,7 @@ title: Say only what was checked
 description: Claims name their check, decisions name who made them, and trust fields are honest.
 tags: [evidence]
 status: stable
+reach: kit
 ---
 
 - **Say only what was checked.** Every "works" names its evidence (a test, a command and its result, a

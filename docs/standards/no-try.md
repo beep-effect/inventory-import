@@ -4,6 +4,7 @@ title: No try statement
 description: Code that can fail is an Effect, or a Result or an Option outside one, never a try statement, in every code file and in the examples of doc comments; a check that reads every file's syntax tree holds it, with the three paths it does not read and why.
 tags: [effect, engineering]
 status: draft
+reach: offered to beep-effect
 ---
 
 No `try` statement is written: not with a `catch`, not with a `finally`, not both. My rule, 2026-11-22: "In

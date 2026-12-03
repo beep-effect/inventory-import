@@ -4,6 +4,7 @@ title: Public surface and internals
 description: What a package offers and what it keeps under internal/, as Benjamin answered it on 2026-12-03; each rule beside Effect's form, with the command that checks it and whether that command refuses yet.
 tags: [engineering, packages]
 status: stable
+reach: offered to beep-effect
 ---
 
 My rules, 2026-12-03 (the work is [goals/public-surface](../../goals/public-surface/PLAN.md); the answers are the

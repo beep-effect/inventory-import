@@ -4,6 +4,7 @@ title: Imports
 description: How every file's imports are ordered, which path reaches which file, and how React and the app's alias are written; Benjamin's rules of 2026-11-29, each with the check that holds it.
 tags: [engineering, imports]
 status: stable
+reach: offered to beep-effect
 ---
 
 My rules, 2026-11-29 (decision log: `explorations/ideal-architecture/DECISIONS.md`, "import organization", rounds

@@ -4,6 +4,7 @@ title: Commands only
 description: Every runnable thing is a command on a CLI's one bin.main.ts, never a .mjs, .sh or .py script, a scripts folder, a .ts file run directly or inline code in a package.json or a workflow; a check refuses every one outside two named exceptions, and an edit hook refuses a new script as it is written.
 tags: [effect, engineering]
 status: draft
+reach: offered to beep-effect
 ---
 
 Nothing here is run as a loose script. My rule, 2026-11-29: "As we do in beep-effect I want no `.mjs` or `.sh`

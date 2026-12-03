@@ -193,7 +193,9 @@ list (the install's files, a workflow, the check commands' own rules) and the do
 (`packages/tooling/tool/cli/src/commands/Check/CheckTier.schema.ts`); its laws are every task of the tooling package's
 `turbo.json` that no package shares (`packages/tooling/tool/cli/turbo.json`, goals/root-scripts), read from there, so
 a new law is one task in that `turbo.json` and one script in that package's `package.json`, each where its name sorts
-(`bun run registry-order:check`), and no list names it a second time (goals/merge-conflicts, step 5). The words
+(`bun run registry-order:check`), and no list names it a second time (goals/merge-conflicts, step 5). Its command
+goes in `lawsCommand` where its name sorts, with its reach (`withReach("own")`, or one of the other three words of
+[the map](map.md#laws)); `bun run docs:check` refuses a law with none. The words
 after `--` go to turbo (`bun run check:ci -- --filter=…`). `check run -- <command>`, without `--tier`, runs the
 command as it is written. The runner
 passes the task list and flags to turbo, adds `--continue --summarize` and a structured `--log-file`, and

@@ -4,6 +4,7 @@ title: An error says what to do next
 description: An error says what went wrong and what to do instead, in the person's words, every problem at once, and never shows technical detail.
 tags: [ui, import]
 status: draft
+reach: kit
 ---
 
 An error is a step in the person's job, not the app's diary. It names what went wrong in their words and what they

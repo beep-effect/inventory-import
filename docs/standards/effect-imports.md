@@ -4,6 +4,7 @@ title: Effect imports
 description: Every Effect module is imported whole from its own path under one fixed name, never through the "effect" barrel or a folder of modules, and a check holds it.
 tags: [effect, imports, engineering]
 status: draft
+reach: offered to beep-effect
 ---
 
 One module, one path, one name. A reader who sees `O.map` or `HttpClient.execute` anywhere in the repository knows
