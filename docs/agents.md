@@ -16,6 +16,7 @@ beep-effect (`.agents/skills/README.md`, "From beep-effect"): `effect-first-deve
 `turborepo`, `quality-review-fix-loop`, `unslop`, `sparql-expert` and the eight `ontology-*` skills. They still name
 beep-effect's standards and paths in places; where they disagree with this file, this file wins. The rest are other
 people's, vendored with only their commands written for bun, and `create-beep-app` is Benjamin's starter tool.
+`documentation` is this repository's own.
 `/in-your-own-words`, `/grill-me` and `/teach` are Benjamin's to type (`disable-model-invocation`); `grilling` is the
 one you can run yourself, to put open decisions to him as questions.
 
@@ -25,6 +26,7 @@ one you can run yourself, to put open decisions to him as questions.
 | A bug survives one fix | `/diagnosing-bugs` | Reproduce first; no second guess without evidence |
 | Writing or changing Effect code | `effect-first-development`, `schema-first-development` | Schema first, then the `Context.Service` contract, then the implementation; check each API against Effect 4's source. Where they name beep-effect paths or packages that do not exist here, follow "Effect (version 4)" in [building](building.md) |
 | Refactoring code whose rules belong in a schema | `crispen` | Absorbs guard and decode helpers into existing schemas; not for new models |
+| Writing or changing a doc block, an example, a `@category` or a comment | `documentation` | Teaches [standards/documentation.md](standards/documentation.md), which wins where they differ: the block's layout, a dual's blocks, a schema's lead from its annotation, the thirteen categories, `ts` and `ts check` fences, and comments with no date, name, path or step |
 | Choosing a schema for a field, or checking what `effect/Schema` already ships | `schema-first-development`, `references/schema-index/` | `bun run beep schema-idioms lookup <string\|number\|bigint\|date\|other\|collections\|constructors\|getters>` prints one slice of the index, generated from the installed effect. In Claude Code a hook hints a field named like a richer value as it is written ([laws](laws.md)) |
 | Choosing an Effect module for a need | `effect-first-development`, `references/module-index/` | `bun run beep effect-idioms lookup <need>` prints the modules for one need from the installed Effect packages |
 | Starting a schema-heavy session in any harness | the prompt in [standards/schema-first-development-prompt.md](standards/schema-first-development-prompt.md) | Fill its fields and paste it; this repository's standards win where it drifts |
