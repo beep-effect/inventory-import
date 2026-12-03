@@ -31,7 +31,6 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { HookRefused } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
-import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { bashMayRefuse } from "./Hook.rules.ts"
 import type { LawHook } from "./Hook.schema.ts"
 import { hereRepo, hookPayload, refuse, within } from "./Hook.task.ts"
@@ -81,69 +80,63 @@ const schemaIdiomHook = Effect.fn("Hook.schemaIdiom")(function* (): Effect.fn.Re
 
 /** `hook bash`. */
 export const hookBashCommand = Command.make("bash", {}, () => bashHook()).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "Before Bash: read Claude Code's payload on standard input and refuse, with exit 2, a pull request body without the footer or a push kept for Benjamin. Says nothing otherwise"
+  ),
+  Command.withDescription(
+    'Before Bash: read a Claude Code PreToolUse payload for Bash on standard input and print the refusal for its command, if it has one: a pull request body without the footer (`gh pr create`, `gh pr edit` with a body) or a push kept for Benjamin (a force push, a push of every branch or tag, a push to `main`, a `release/*` branch or a tag, and a push that names no destination when the branch it would send is `main` or cannot be named). It prints the refusal on standard error and exits 2, and prints nothing otherwise. `.claude/settings.json` calls it before every Bash call; it loads the guard only for a payload that names `gh` and `pr` or `git` and `push` (DECISIONS, "the push guard")'
   ),
   example({
     words: "< payload.json",
     does: "Refuses with exit 2 a saved payload's pull request body without its footer, or a push kept for Benjamin"
-  }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "root",
-      command: "`bun run beep hook bash`",
-      does: 'Reads a Claude Code PreToolUse payload for Bash on standard input and prints the refusal for its command, if it has one: `gh pr create`, `gh pr edit` with a body, a force push, a push of every branch or tag, a push to `main`, a `release/*` branch or a tag, and a push that names no destination when the branch it would send is `main` or cannot be named. It prints the refusal on standard error and exits 2, and prints nothing otherwise. `.claude/settings.json` calls it before every Bash call; it loads the guard only for a payload that names `gh` and `pr` or `git` and `push` (DECISIONS, "the push guard")'
-    })
-  ])
+  })
 )
 
 /** `hook defaults`. */
 export const hookDefaultsCommand = Command.make("defaults", {}, () => lawHook("defaults")()).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "After an edit: run the defaults law on the .ts or .tsx file Claude Code's payload names, in its own checkout, and refuse with exit 2 when it refuses"
   ),
-  example({ words: "< payload.json", does: "Runs the defaults law on the file a saved payload names" }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "root",
-      command: "`bun run beep hook defaults`, `hook shapes`, `hook idioms`",
-      does: "Each reads a Claude Code PostToolUse payload for an edit on standard input and runs its laws on the one file edited (`defaults`: the defaults law; `shapes`: dual, the shape rules and a new break of `unions:check`; `idioms`: the seven idiom and failure laws). A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program"
-    })
-  ])
+  Command.withDescription(
+    "After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the defaults law on the one .ts or .tsx file edited, in its own checkout, and refuse with exit 2 when it refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program."
+  ),
+  example({ words: "< payload.json", does: "Runs the defaults law on the file a saved payload names" })
 )
 
 /** `hook shapes`. */
 export const hookShapesCommand = Command.make("shapes", {}, () => lawHook("shapes")()).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "After an edit: run the dual and shape-rules laws, and unions:check for a new break, on the .ts or .tsx file Claude Code's payload names, in its own checkout, and refuse with exit 2 when one refuses"
+  ),
+  Command.withDescription(
+    "After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the dual and shape-rules laws, and `unions:check` for a new break, on the one .ts or .tsx file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program."
   ),
   example({ words: "< payload.json", does: "Runs the dual and shape-rules laws on the file a saved payload names" })
 )
 
 /** `hook idioms`. */
 export const hookIdiomsCommand = Command.make("idioms", {}, () => lawHook("idioms")()).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "After an edit: run the seven idiom and failure laws on the code file Claude Code's payload names, in its own checkout, and refuse with exit 2 when one refuses"
+  ),
+  Command.withDescription(
+    "After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the seven idiom and failure laws on the one code file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program."
   ),
   example({ words: "< payload.json", does: "Runs the idiom and failure laws on the file a saved payload names" })
 )
 
 /** `hook schema-idiom`. */
 export const hookSchemaIdiomCommand = Command.make("schema-idiom", {}, () => schemaIdiomHook()).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "After an edit: hint, once a session, a schema field whose name reads as a richer value than its schema decodes to. Always exits 0"
+  ),
+  Command.withDescription(
+    "The advisory hook after an edit: name a schema field just written whose name reads as a richer value than its schema decodes to, once for a field in a session. It never refuses, and always exits 0"
   ),
   example({
     words: "< payload.json",
     does: "Hints at the schema fields of the file a saved payload names, and always exits 0"
-  }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "root",
-      command: "`bun run beep hook schema-idiom`",
-      does: "The advisory hook after an edit: names a schema field just written whose name reads as a richer value, once for a field in a session. It never refuses"
-    })
-  ])
+  })
 )
 
 /** The `hook` group. */

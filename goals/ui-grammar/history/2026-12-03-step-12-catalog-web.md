@@ -659,3 +659,275 @@ follow the second tab's undo until a refresh, on plain Vite, which has no Worker
 Not seen on screen: the question before leaving with work not saved, the "Show more of the N rows left" line (no
 import here had more than ten lines waiting), an accepted fix (the button was not found by the name tried, so
 nothing was pressed), phone width.
+
+## Pull request A: the notices' sentence and `Catalog/`
+
+On `ui-grammar/step-12-a-catalog`, cut at `2d0f341b` (pull request G's head, which was waiting on its checks). Built
+in two parts by two sessions. This first part holds A1 (`fe1c4eb8`) and the first half of A2 (`88f063d0`): the
+`Catalog/` module with the forms runtime, `Drawn.rules` and `NewerVersion`. `LazyScreen` (its component, its atoms
+with `screenOf`, its call sites keyed, its test) is the second part's, and so is the key `./LazyScreen`.
+
+### The build before anything moved
+
+`bun run build` in `apps/inventory` at `2d0f341b`, exit 0. Its browser chunks are pull request G's list with these
+sizes: `Csv.rules` 27.05, `Xlsx.rules` 108.11, `Reader.main` 245.99, `result` 0.34, `ImportPage.screen` 58.27,
+`ItemsPage.screen` 51.36, `Imports.atoms` 70.90, `ReviewDraft.atoms` 48.51, `ReviewStep.screen` 259.07,
+`ResultStep.screen` 9.66, `Workspace.component` 18.49, `index` 1,413.10 kB. (The chunk G's list calls
+`SavedProgress.rules`, 11.12 kB, is named `Catalog.data` in this build: the same size, Rollup named it for another of
+its modules.)
+
+### What was built
+
+A1, `noticeWords` becomes `noticeSentence` (the decision of 2026-11-30): it builds a notice's title and text, so it
+is a sentence builder in a rules file. Its readers, each rewritten once: `Notices/KeptNotices.component.tsx` and the
+tests `Draft/TabRows`, `Draft/KeptRows`, `Draft/DraftPicks`, `Notices/StoredNotices` (6 files with the rules file).
+In the tooling: `Words.test.ts`'s case on the Notices folder now expects no finding, `Words.check.ts`'s header says
+the new name, and `docs/laws.md` says it was renamed. `Findings.test.ts` keeps `noticeWords` in its printed example of
+a finding: it is a made-up finding the printer's test formats, not a reading of the file.
+
+A2, first half: catalog-web's package-wide files go to `Catalog/` (the decision of 2026-12-03). Every move is a
+`git mv`, and git sees each as a rename.
+
+| Was | Is now | Git | Importers rewritten |
+| --- | --- | --- | --- |
+| `src/Forms.runtime.ts` | `src/Catalog/CatalogForms.runtime.ts` | rename, 100% | 3: `Dimensions.form`, `Vendors.form`, `ItemEdit.form`; and `docs/standards/forms.md` |
+| `src/internal/result.ts` | `src/Catalog/Drawn.rules.ts` | rename, 100% | 4: `ImportPage.screen`, `ItemsPage.screen`, `UploadStep.screen`, `test/Draft/SessionAsked` |
+| `src/NewerVersion.screen.tsx` | `src/Catalog/NewerVersion.component.tsx` | rename, 100% | 2: `UploadStep.screen`, `LazyScreen.atoms` |
+| `test/CatalogUnbound.test.ts` | `test/Catalog/CatalogUnbound.test.ts` | rename, 92% | none |
+| `test/SessionStandIn.test.ts` | `test/Catalog/SessionStandIn.test.ts` | rename, 96% | none |
+
+The keys:
+
+- `./Catalog` goes; its readers read `@inventory/catalog-web/Catalog.runtime` through `./*.runtime`: the app's
+  `src/web/lib/Api.runtime.ts`, two dynamic imports in `apps/inventory/test/web/session.test.ts`, and the package's
+  tests `Catalog/CatalogUnbound`, `Draft/SessionAsked`, `Draft/DraftModel`, `ModelColumnMatch`, `UploadOwner` and
+  `support/catalog.ts` (9 files, 11 lines). The plan named five of them; pull requests B and G had added the rest.
+- `./Keys` and `./NewerVersion` go: nothing read them.
+- `beep.modules` gains `Catalog`. No `vi.mock` or `vi.doMock` named any moved path or removed key (`rg`).
+- `bun run beep laws encoded --write` was run after the keys went.
+
+New: `test/Catalog/Drawn.test.ts` pins what `resultOf` and `openedOf` answer, since no test read `openedOf`'s
+`behind` before.
+
+### The ledger lines
+
+| Ledger | Before | After A1 | After A2's first half |
+| --- | --- | --- | --- |
+| `words` | 11 lines, 18 places | 10, 17 | 10, 17 |
+| `module-folders` | 57 lines | 57 | 53 |
+| `pattern-keys` | 26 lines | 26 | 23 |
+| `block-files` | 58 lines, 108 places | 58, 108 | 57, 107 |
+
+- `words`: `Notices/Notices.rules.ts` 1 fell.
+- `module-folders`: `Forms.runtime.ts`, `NewerVersion.screen.tsx`, `test/CatalogUnbound.test.ts` and
+  `test/SessionStandIn.test.ts` fell.
+- `pattern-keys`: `Catalog.data.ts` (`./Keys`), `Catalog.runtime.ts` (`./Catalog`) and `NewerVersion.screen.tsx`
+  fell.
+- `block-files`: `internal/result.ts` 1 fell.
+- Nothing was carried with `from`, and no other ledger or the defaults baseline named a moved file.
+  `Catalog.runtime.ts`'s line of the defaults baseline stays where it is.
+
+### What was proven
+
+Each change below was made once, run, seen to fail, and undone:
+
+- `noticeSentence` named `noticeWords` again: `Words.test.ts`' case on the Notices folder failed, and `laws words`
+  refused `Notices.rules.ts:91`.
+- `NewerVersion`'s title given the sentence's words: `LazyScreen.test` failed on "draws the newer-version words and
+  the Reload button where its chunk did not load, and never reloads".
+- `catalogForms` given no reader of a refused request's issues: `ItemEditor.test` failed on "rolls back the pending
+  row, reopens on the typed values and a refused box, then keeps the corrected edit". (`Dimensions.form`,
+  `Vendors.form` and `CellFormsFocus` did not catch it.)
+- `Drawn.rules`: `behind` always none, `updating` always false, a gone read's `data` kept, and a failure shown while
+  it is asked again: each failed `Drawn.test`. The file is the old `internal/result.ts` byte for byte (a 100% rename),
+  so the pin holds of both.
+- A dynamic import in `session.test.ts` given the removed key `@inventory/catalog-web/Catalog` again (once at line
+  1198, once at 1337): the file failed to load with `"./Catalog" is not exported`. So the rewritten dynamic imports
+  are live, and the old key is gone.
+
+Before each commit `bun run check:changed` passed (catalog-web 614 tests in 70 files at A1, 616 in 71 at A2's half;
+the app 238 in 48; the tooling 2,099 in 144). At A1 `laws words` and `laws defaults` passed; at A2's half
+`bun run beep check laws` passed (74 tasks) and `bunx fallow architecture --cycles` found none.
+
+### The build after
+
+`bun run build` in `apps/inventory` at A2's half, exit 0: the same chunks by name but `result` 0.34, now
+`Drawn.rules` 0.34 kB. Sizes moved by 0.01 kB in four (`ImportPage.screen` 58.28, `ItemsPage.screen` 51.37,
+`Workspace.component` 18.50, `index` 1,413.11), the longer import paths. No chunk appeared or went; `NewerVersion`
+and the forms runtime are inside the chunks they were in before.
+
+### Not checked
+
+- Not seen on screen: no dev server was started by this session.
+- `bun run check` (the full check) was not run; `check:changed` was, before each commit.
+- The second part of A2 (`LazyScreen`) is not built here.
+
+### What differs from the plan
+
+- A2 is two commits, not one: this part leaves `LazyScreen` to the next session, so its call sites, its key and its
+  test move together in one commit of their own.
+- `./Catalog` had nine reading files, not the plan's five: pull requests B and G had made more tests read it.
+- `test/Catalog/Drawn.test.ts` is new: the plan had no test for `Drawn.rules`, and breaking `openedOf`'s `behind`
+  failed no test before it.
+
+### The second part: `LazyScreen` in `Catalog/`
+
+Built by a second session on the same branch, in two commits: `c1fb0b70` moves the file and its test whole, and
+`0d67b3e7` turns the factory into a component. Two commits so that git sees the move as a rename: the split file
+changes too much for git to match it with its old path.
+
+**The build before.** `bun run build` in `apps/inventory` at `17ccd3d2`, exit 0: the same 66 chunks as the list after
+A2's first half, with the same sizes (`ImportPage.screen` 58.28, `ItemsPage.screen` 51.37, `Workspace.component` 18.50,
+`index` 1,413.11 kB).
+
+**What was built.**
+
+| Was | Is now | Git | Importers rewritten |
+| --- | --- | --- | --- |
+| `src/LazyScreen.atoms.ts` (`lazyScreen`) | `src/Catalog/LazyScreen.atoms.ts` (`screenOf`) | rename, at `c1fb0b70` (2 lines changed) | 4: `ImportPage.screen`, `ItemsPage.screen`, the app's `Workspace.component` and `App.component`; and `docs/standards/errors.md` |
+| (new) | `src/Catalog/LazyScreen.component.tsx` (`LazyScreen`, `LazyScreenProps`) | added at `0d67b3e7` | the same 4 files |
+| `test/LazyScreen.test.ts` | `test/Catalog/LazyScreen.test.ts` | rename at both commits | none |
+
+- `screenOf` is a `perKey` keyed by the Effect each module declares once. Each key builds its own runtime, as each
+  `lazyScreen` call did, and its atom stays `keepAlive`. The atoms file imports nothing of catalog-web; the component
+  file imports only it and `NewerVersion.component`. So the first download gets no more catalog code than before.
+- `LazyScreen` takes `screen` and `props`, the screen's props in one object: `<LazyScreen screen={matchStep}
+  props={{ view, table, canImport }} />`. Spreading the props beside `screen` would have needed a type assertion to
+  hand them on without `screen`.
+- The call sites: 12 in 5 files, as the plan counted. ImportPage has 3 steps (`matchStep`, `reviewStep` and
+  `resultStep`, each drawn with a `key` of its step). ItemsPage has 2 menus (`sortMenu`, `filterMenu`). The app's
+  Workspace has 4 pages (`importPageScreen`, `itemsPageScreen`, `activityPageScreen`, `peoplePageScreen`) in its one
+  slot, each keyed by its path. App has 3: the workspace, and the review and grid galleries (development only, keyed
+  by their path). The test has 2.
+- The key `./LazyScreen` was removed at `c1fb0b70`, in the commit that rewrote 5 of its 6 readers; the sixth, the
+  skill reference `.agents/skills/effect-first-development/references/observability-here.md`, was missed (a plain `rg`
+  skips dot-folders) and is rewritten in the review's fix-up (below). `bun run beep laws
+  encoded --write` ran after it.
+- `docs/standards/errors.md` gives the new form and the test's new path. `docs/laws.md` (component-names) no longer
+  says the app holds `lazyScreen` constants (the law's own header in `componentNamesCode.ts` still did, until the
+  review's fix-up). The comment in `packages/client/src/Chunk.browser.ts` names `LazyScreen`.
+  The tooling's law tests keep `lazyScreen(…)` in the made-up sources they read: the law still refuses such a
+  constant. `ModuleFolders.test.ts` and `moduleFoldersCode.ts` keep `src/LazyScreen.atoms.ts` as an example path: it
+  is a string the law places, not the file.
+- Found on the way: the build's walk over the app's sources (`inventory:used-sources`, `ReachableSources`) reads
+  imports as text, comments too. The moved file's example said `import("./MatchStep.screen.tsx")`, which from
+  `Catalog/` names no file, so the build stopped. The examples in both files now load a named `matchStepCode`.
+
+**The ledger lines.**
+
+| Ledger | Before this part | After `c1fb0b70` | After `0d67b3e7` |
+| --- | --- | --- | --- |
+| `module-folders` | 53 lines | 51 | 51 |
+| `pattern-keys` | 23 lines | 22 | 22 |
+| `component-names` | 8 lines, 45 places | 8, 45 | 8, 40 |
+
+- `module-folders`: `src/LazyScreen.atoms.ts` and `test/LazyScreen.test.ts` fell. At its new path the test is in a
+  listed module, so the law said to take the line off, not to move it.
+- `pattern-keys`: `src/LazyScreen.atoms.ts` fell (the key `./LazyScreen`).
+- `component-names`: `ImportPage.screen.tsx` 4 became 1 (its three lazy steps went; `NotReadAgain` stays for pull
+  request D). `ItemsPage.screen.tsx` 21 became 19 (its two menus went).
+- Nothing was carried. The app's ledgers did not change: a component file's unexported constants were never
+  counted, and the app's `Workspace.component.tsx` line in `atom-builds` is about its own atoms.
+
+**What was proven.** Each change below was made once, run, seen to fail, and undone:
+
+- `LazyScreen` drawing nothing where the chunk did not load: "draws the newer-version words and the Reload button
+  where its chunk did not load, and never reloads" failed.
+- `screenOf` with no `perKey`, a new atom on every call: the new test "fetches each screen's code once, keyed by the
+  screen as its module declares it" failed. With the whole file run, the worker ran out of memory: each render built
+  a new atom and suspended again forever. That is what the key prevents.
+- The warning logged at Debug instead of Warn: the newer-version test failed on its warnings.
+- The test's dynamic import of `support/lazyTestScreen.ts` named the old relative path at first. The type-check
+  caught it (`Cannot find module './support/lazyTestScreen.ts'`); the test itself passed, since it interrupts the
+  render before the import ends. It now names `../support/lazyTestScreen.ts`.
+- No `vi.mock` or `vi.doMock` named a moved path or the removed key (`rg`). The `ReviewStep.screen.tsx` mocks in
+  `UploadOwner` and `UploadRetries` still name a file ImportPage loads.
+- `bun run check:changed` passed before each commit: catalog-web 617 tests in 71 files, the app 238 in 48, the client
+  202, the tooling 2,099. Three tooling tests that start the binary (`HookCommand`, `PrHook`, `PushHook`) timed out
+  at 30 s in the first run, while the machine was loaded; run alone, all 118 tests of those files passed.
+  `bunx fallow architecture --cycles` found no cycle. `tsrs` passed for catalog-web and for the app.
+
+**The build after.** `bun run build` in `apps/inventory` at `0d67b3e7`, exit 0. The same 66 chunks, by name. Every
+lazy chunk is still its own: `MatchStep.screen` 3.36, `ReviewStep.screen` 259.07, `ResultStep.screen` 9.66,
+`data-table-sort-menu` 5.98, `data-table-filter-menu` 13.67, `ActivityPage.screen` 6.50, `PeoplePage.screen` 8.62,
+`ItemsPage.screen` 51.40, `ImportPage.screen` 58.34, `Workspace.component` 18.59, `Csv.rules` 27.05, `Xlsx.rules`
+108.11, `Reader.main` 245.99, `ReviewDraft.atoms` 48.51. Four sizes moved by less than 0.1 kB, from the props objects
+and keys: `ImportPage.screen` 58.28 to 58.34, `ItemsPage.screen` 51.37 to 51.40, `Workspace.component` 18.50 to 18.59,
+`index` (the first download) 1,413.11 to 1,413.20. At `c1fb0b70` the list was the before list exactly.
+
+**Not checked.**
+
+- Not seen on screen: this session started no dev server. The keyed swaps (pages, steps) and the newer-version alert
+  in a browser are the orchestrator's screen check.
+- No test draws a swap from one screen to another: the static renderer draws one tree. The keys are read in the code,
+  not proven by a test.
+- `bun run check` (the full check) was not run.
+
+**What differs from the plan.**
+
+- Two commits, not one, so the move is a rename git detects.
+- `LazyScreen` takes the screen's props as one `props` object, not spread beside `screen`; the plan left the typing
+  open ("typing the passed props is the cost").
+- ImportPage's steps are keyed too, though each sits in a `StepperContent` of its own and so never shares a slot. A
+  key there changes nothing, and it matches the plan. App's workspace is not keyed: it never shares its place.
+- The examples in the JSDoc no longer write `import(…)`, because of the build's walk (above).
+
+### Pull request A, the review's fix-up
+
+Two reviewers read the branch at `152152ba`. What each finding was, and what was done:
+
+- **The skill reference still taught the removed key** (both reviewers). Real: `rg --hidden 'catalog-web/LazyScreen'`
+  found `.agents/skills/effect-first-development/references/observability-here.md` alone (it is also what
+  `.claude/skills/effect-first-development` links to). Its block now declares `matchStep` once at the top of the
+  module, draws `<LazyScreen key="match" screen={matchStep} props={{ … }} />` from
+  `@inventory/catalog-web/Catalog/LazyScreen.component`, says why a `key` is given where one slot swaps screens, and
+  names `screenOf` as the kept atom that logs at Warn. It adds that a capitalised constant drawn as JSX is refused.
+  The example keeps a literal `import("./MatchStep.screen.tsx")` inside `loadChunk`, as `docs/standards/errors.md`
+  does: the build's walk over sources reads the app's and packages' code, not `.agents/`, so the reason the JSDoc
+  examples avoid it does not apply here. After the change `rg --hidden 'catalog-web/LazyScreen|lazyScreen\('` outside
+  the explorations, the history and the law tests' made-up sources finds only comments of the laws' code (below).
+- **The component-names law's header still named the app's `lazyScreen` constants** (both reviewers). Real:
+  `componentNamesCode.ts` dropped the clause, as `docs/laws.md` had, and its member-access example is now a made-up
+  `<Gallery.value />` of an `O.some(Component)`. Its opening list of counted constants says `React.lazy(…)`, a
+  factory's result or an alias, as the two documents below now do.
+- **`docs/laws.md` and `docs/standards/building-screens.md` gave `lazyScreen(…)` as an example of a counted
+  constant.** Real: both now list `React.lazy(…)`, a factory's result, or an alias. The ruling's title "a lazyScreen
+  constant is a second component" stays as it is quoted. `moduleFoldersCode.ts` and `ModuleFolders.test.ts` keep
+  `src/LazyScreen.atoms.ts` as a path the law places: it is a string, not the file, and the test asserts on it.
+  The comments of `uiComponentsCode.ts` and `propsTypesCode.ts` that say `lazyScreen(…)` describe what the law reads
+  in any source, and were left.
+- **The moved test's header ran to 151 characters.** Real: re-wrapped at 120.
+- **No test draws a swap from one keyed screen to another.** Held as a note, not built: the static renderer the
+  tests use draws one tree, so a swap is seen on screen or not at all. It is the first item of the screen check.
+
+Nothing here changes code that runs: comments, one test's header, two documents and the skill reference. No ledger
+line moved. The build's chunk list was not rebuilt for this fix-up, since no source a chunk holds changed except
+comments.
+
+
+### The screen check of pull request A
+
+Done by the orchestrating session after the review, with `main` merged in (pull request G, #810, is on it). Seen in
+the headless browser at 1440 px on a dev server of this branch (port 5177, plain Vite, a fresh local database).
+
+- The workspace's slot: Import, Items, Activity, People, Items, Import from the sidebar. Each drew its own page
+  ("Items · 0 items", "Activity · Decisions 0", "People · 3 people", the upload screen). The first view of each
+  asked for its own screen file (`ItemsPage.screen`, `ActivityPage.screen`, `PeoplePage.screen`); the second view of
+  Items asked for none.
+- The import's steps: "Use items_clean.csv" reached Review ("25 rows read", Ready 25, "Import 25 items") and asked
+  for `ReviewStep.screen`. "Import 25 items" reached Result ("Imported items_clean.csv", Imported 25, All 25) and
+  asked for `ResultStep.screen`.
+- State under another page: on Items, with 25 items, "Oak" typed in the search read "1 of 25 items, best matches
+  first". Activity then showed its own table ("Imports 1", "Imported items · Dana Whitfield"). Back on Items the
+  search was empty and it read "25 items".
+- `/gallery/review` drew the review gallery ("Accept 17 safe fixes", "Leave out 29") and `/gallery/grid` the grid
+  gallery, one after the other.
+- The newer-version words: with the request for `ItemsPage.screen` refused, Items read "A newer version is out |
+  Reload to carry on." with a Reload button, and the page stayed there for the four seconds watched.
+- "Use items_messy.csv" reached Review: Needs a decision 24, Cannot import 21, Ready 155, All 200.
+- No page error. The console's errors were the failed WebSocket of the live read (plain Vite has no Worker for it)
+  and the one screen file refused on purpose.
+
+Not seen on screen: the Match step (both sample files go straight to Review), the Items sort and filter menus as
+chunks of their own, the Reload button pressed, phone width, a build. Whether Items kept a typed search across pages
+on `main` was not compared; the search is an atom's, and the page was a different component before this change too.

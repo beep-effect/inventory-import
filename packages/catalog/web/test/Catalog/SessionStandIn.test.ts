@@ -16,8 +16,8 @@ import { memberKey } from "@inventory/client/Member.atoms"
 import { settle } from "@inventory/client/TestWorld"
 import { MemberKey } from "@inventory/kernel/Member"
 
-import { registryOnTestClock, registryStart } from "./support/catalog.ts"
-import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
+import { registryOnTestClock, registryStart } from "../support/catalog.ts"
+import { memberOf, memberStart, sessionStandIn } from "../support/session.ts"
 
 interface SignedInPage {
   readonly session: ReturnType<typeof sessionStandIn>

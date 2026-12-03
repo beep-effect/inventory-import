@@ -18,7 +18,7 @@ import { Read, readDimensions } from "@inventory/catalog-domain/Review/CellReadi
 import { fieldCodec } from "@inventory/form/Form.rules"
 import { stringify } from "@inventory/ui/Json.rules"
 
-import { catalogForms } from "./Forms.runtime.ts"
+import { catalogForms } from "./Catalog/CatalogForms.runtime.ts"
 import type { DimensionsDraft } from "./internal/cellDrafts.ts"
 import { dimensionsCell } from "./internal/cellDrafts.ts"
 

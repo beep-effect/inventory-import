@@ -66,28 +66,24 @@ import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
 import { catalogKeys } from "./Catalog.data.ts"
 import { catalogApi } from "./Catalog.runtime.ts"
+import { resultOf } from "./Catalog/Drawn.rules.ts"
+import { LazyScreen } from "./Catalog/LazyScreen.component.tsx"
 import { ItemEditor } from "./ItemEditor.screen.tsx"
 import { itemsPage, itemsQuestion, itemsTable } from "./Items.atoms.ts"
 import { filterTooLongSentence, searchTooLongSentence } from "./Items/ItemsAsked.rules.ts"
-import { lazyScreen } from "./LazyScreen.atoms.ts"
 import { TableAssistant, keptVisibility } from "./TableAssistant.screen.tsx"
 import { VendoredTable } from "./internal/dataTable.adapter.ts"
 import { day, when } from "./internal/format.tsx"
 import { costOf, dimensionsText, vendorsText } from "./internal/itemText.ts"
-import { resultOf } from "./internal/result.ts"
 import { ViewState } from "./internal/view.ts"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
 // rest of the page. They are fetched after the table is drawn; until then each is its own button, the same size and
 // words, switched off, so nothing moves when it arrives.
-const DataTableSortMenu = lazyScreen(
-  loadChunk(() => import("@inventory/ui/components/data-table/data-table-sort-menu")).pipe(
-    Effect.map((module) => module.DataTableSortMenu<StoredItem>)
-  )
+const sortMenu = loadChunk(() => import("@inventory/ui/components/data-table/data-table-sort-menu")).pipe(
+  Effect.map((module) => module.DataTableSortMenu<StoredItem>)
 )
-const DataTableFilterMenu = lazyScreen(
-  loadChunk(() => import("@inventory/ui/components/data-table/data-table-filter-menu")).pipe(
-    Effect.map((module) => module.DataTableFilterMenu<StoredItem>)
-  )
+const filterMenu = loadChunk(() => import("@inventory/ui/components/data-table/data-table-filter-menu")).pipe(
+  Effect.map((module) => module.DataTableFilterMenu<StoredItem>)
 )
 
 /** The menus of the toolbar, with a stand-in for each while its code arrives. */
@@ -102,7 +98,7 @@ function TableMenus(props: { readonly table: ReactTable<DataTableFeatures, Store
           </Button>
         }
       >
-        <DataTableSortMenu table={props.table} align="end" />
+        <LazyScreen screen={sortMenu} props={{ table: props.table, align: "end" }} />
       </React.Suspense>
       <React.Suspense
         fallback={
@@ -112,7 +108,7 @@ function TableMenus(props: { readonly table: ReactTable<DataTableFeatures, Store
           </Button>
         }
       >
-        <DataTableFilterMenu table={props.table} align="end" />
+        <LazyScreen screen={filterMenu} props={{ table: props.table, align: "end" }} />
       </React.Suspense>
     </>
   )

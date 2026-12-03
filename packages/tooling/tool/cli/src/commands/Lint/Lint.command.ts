@@ -8,7 +8,6 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example, examples } from "../../Door.data.ts"
-import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { lintFix } from "./LintFix.task.ts"
 
 const full = Flag.Boolean("full").pipe(
@@ -18,19 +17,15 @@ const full = Flag.Boolean("full").pipe(
 
 /** Applies oxlint's fixes, the lint's and the two import laws', then oxfmt, to the changed files. */
 export const lintFixCommand = Command.make("fix", { full }, ({ full }) => lintFix(full)).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "oxlint --fix (each package's lint, type-imports, sort-imports), then oxfmt, over the files changed since HEAD and the untracked ones; --full for every file"
+  ),
+  Command.withDescription(
+    "Repair what the lint and the import laws can repair, then format, over the files changed since `HEAD` (staged or not) and the untracked ones: oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `--full` (`bun run lint:fix -- --full`) takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt"
   ),
   examples([
     { does: "Fixes and formats the files changed since HEAD and the untracked ones" },
     { words: "--full", does: "Fixes and formats every file git knows" }
-  ]),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "root",
-      command: "`bun run lint:fix`",
-      does: "Repairs what the lint and the import laws can repair, then formats, over the files changed since `HEAD` (staged or not) and the untracked ones: oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `-- --full` takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt"
-    })
   ])
 )
 
