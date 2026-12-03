@@ -18,7 +18,7 @@ of them, the better. Every other rule here serves that, or stays out of its way.
 on anything that is costly to undo.
 
 **Where the work is going** is in `explorations/` (questions being shaped: research, decisions, a brief) and `goals/`
-(work with a definition of done: `SPEC.md` and `PLAN.md`). Their READMEs state the scheme and the graduation rule.
+(work with a definition of done: `SPEC.md` and `PLAN.md`). Their READMEs state the scheme and the graduation rule. Run `bun run beep docs links explorations/<slug>` to list a packet’s goals and their current status.
 The direction is `explorations/ideal-architecture/`, graduated into its goals: a bun + Turborepo workspace in
 beep-effect's model-first package shape. Its decisions stay the binding architecture log: binding where a
 decision is answered; an open one is Benjamin's, not yours. Each other packet's decisions bind its own goals. A
