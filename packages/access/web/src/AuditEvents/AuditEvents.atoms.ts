@@ -1,0 +1,35 @@
+/**
+ * The audit trail of the signed-in member's organization as atoms: the query, read once and shared, and the rows and
+ * columns its list follows.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import { identity } from "effect/Function"
+import * as O from "effect/Option"
+import * as Atom from "effect/reactivity/Atom"
+
+import type { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
+import { answerOf } from "@inventory/client/Api.atoms"
+
+import { accessKeys } from "../Access.data.ts"
+import { accessApi } from "../Access.runtime.ts"
+import { auditEventColumns } from "./AuditEvents.data.ts"
+
+/**
+ * The audit trail of the signed-in member's organization, newest first, fetched once and shared. Anything that writes
+ * an audit line says `accessKeys.activity` changed, and it is asked again.
+ */
+export const auditEvents = accessApi.query((api) => api.activity.recent(), {
+  keep: "unwatched",
+  reactivityKeys: O.some(accessKeys.activity)
+})
+
+const auditEventAnswer = answerOf(auditEvents)
+/** The audit trail's rows as the list follows them: empty until the trail has been read. */
+export const auditEventRows = Atom.map(auditEventAnswer, (answer) =>
+  O.match(answer, { onNone: A.empty<AuditTrail[number]>, onSome: identity })
+)
+/** The audit trail's columns as the list follows them. */
+export const auditEventColumnList = Atom.make(auditEventColumns)

@@ -19,8 +19,7 @@
     "./SignIn": "./src/SignIn.screen.tsx",
     "./SignInForm": "./src/SignIn.form.ts",
     "./People": "./src/People.screen.tsx",
-    "./AddPerson": "./src/AddPerson.form.ts",
-    "./AuditEvents": "./src/AuditEvents.screen.tsx"
+    "./AddPerson": "./src/AddPerson.form.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json",
@@ -60,7 +59,8 @@
     "context": "access",
     "layer": "web",
     "modules": [
-      "Access"
+      "Access",
+      "AuditEvents"
     ]
   }
 }

@@ -33,7 +33,10 @@
     "apps/inventory/test/web/session.test.ts": [1, 0, 0, 0],
     "apps/inventory/test/web/support/page.ts": [1, 0, 0, 0],
     "packages/access/host/src/Auth.config.ts": [2, 0, 0, 0],
-    "packages/access/web/src/AuditEvents.screen.tsx": [1, 0, 0, 0],
+    "packages/access/web/src/AuditEvents/AuditEvents.atoms.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/access/web/src/AuditEvents.screen.tsx"]
+    },
     "packages/access/web/src/People.screen.tsx": [3, 0, 0, 0],
     "packages/access/web/src/Session.atoms.ts": [3, 0, 0, 0],
     "packages/access/web/src/internal/People.atoms.ts": [1, 0, 0, 0],

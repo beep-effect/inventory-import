@@ -91,3 +91,33 @@ true of main today; what the last builder compares is that each of these stays w
    can import" and "Admin: can manage people"; with `editor` spelled `may import`, that test failed (1 of 7). (A first
    break, `can imports`, passed: the expected text is a part of it.) Run after the part: the 15 laws of the plan, the
    access-web (196), catalog-web (619) and app (48 files) tests, `check:changed`.
+3. **AuditEvents/.** `AuditEvents.screen.tsx` (a panel of the app's Activity page, so a component) split into four;
+   git sees no rename, so where each piece went:
+   - `AuditEvents/AuditEvents.component.tsx`: `AuditEvents`, its props now `AuditEventsProps`
+     (`{ readonly updating?: boolean }`, the default `false` kept in the `.tsx`).
+   - `AuditEvents/AuditEventsTable.component.tsx`: the two cells, `AuditEventsTableDetailCell` (the detail with its
+     `ReferenceLine`, which was an inline arrow) and `AuditEventsTableWhenCell`, each taking its row
+     (`<Cell>Props = AuditTrail[number]`); the private `EventDate` is the private `AuditEventsTableDate` with
+     `AuditEventsTableDateProps`, and the when cell returns `<AuditEventsTableDate at={event.createdAt} />`, the element
+     drawn before.
+   - `AuditEvents/AuditEvents.data.ts`: `auditEventColumns`, its cells `O.some(AuditEventsTableDetailCell)` and
+     `O.some(AuditEventsTableWhenCell)`, and `auditEventsCaption`.
+   - `AuditEvents/AuditEvents.atoms.ts`: `auditEvents` (the query, under `accessKeys.activity` as before),
+     `auditEventRows` (now exported, the component reads it) and `auditEventColumnList` (the private
+     `auditEventColumnsAtom`, renamed for the atom-names law); `auditEventAnswer` stays private. Imports run
+     component, atoms, data, cells, never back; `fallow architecture --cycles` finds no cycle.
+
+   The `./AuditEvents` key went. Readers rewritten: the app's `ActivityPage.screen.tsx` (one line became three: the
+   atoms, the component, the data; its doc comment too), `People.test.ts` and `AddPerson.form.test.ts` (`auditEvents`
+   from the atoms), and `AuditEvents.test.ts`, moved to `test/AuditEvents/` (git rename) with its fixture path
+   `../Fixtures.ts`. `beep.modules` is `["Access", "AuditEvents"]`.
+
+   Lines fallen: atom-builds `AuditEvents.screen.tsx` 2 (9 to 7); block-files 3 (12 to 9); component-names 1
+   (`EventDate`; 5 to 4); fast-refresh 3 (3 to 0, the file deleted); module-folders 2 (the screen and the test; 12 to
+   10); pattern-keys 1 (6 to 5); props-types 1 (3 to 2). Carried in `defaults-baseline.json`, by hand:
+   `AuditEvents.screen.tsx` `[1, 0, 0, 0]` is `AuditEvents/AuditEvents.atoms.ts`
+   `{ "held": [1, 0, 0, 0], "from": ["packages/access/web/src/AuditEvents.screen.tsx"] }` (the `O.match` of
+   `auditEventRows`, unchanged). No test drew the cells, so `AuditEvents.test.ts` now draws the detail cell of a line
+   with a reference and of one without, and the when cell (its day only, the hour being the machine's zone). Proven by
+   breaking once: the `ReferenceLine` left out of the detail cell, the test failed; the when cell drawing the line's id,
+   the test failed.

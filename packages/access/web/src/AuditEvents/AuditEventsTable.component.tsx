@@ -1,0 +1,45 @@
+/**
+ * The cells of the audit trail's list that draw more than a word: the detail with the reference under it, and when.
+ *
+ * @packageDocumentation
+ */
+
+import { useAtomValue } from "@effect/atom-react"
+import type * as DateTime from "effect/DateTime"
+
+import type { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
+import { registryOf } from "@inventory/client/Api.atoms"
+import { apiNow } from "@inventory/client/Api.runtime"
+import { whenShort } from "@inventory/ui/Dates.rules"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
+
+/** What the detail cell takes: its row, one line of the audit trail. */
+export type AuditEventsTableDetailCellProps = AuditTrail[number]
+
+/**
+ * A line's detail. A confirm or take-back that failed on our side carries its reference, under its detail, for the
+ * person to quote.
+ */
+export function AuditEventsTableDetailCell(event: AuditEventsTableDetailCellProps) {
+  return (
+    <>
+      {event.detail}
+      <ReferenceLine reference={event.reference} />
+    </>
+  )
+}
+
+type AuditEventsTableDateProps = { readonly at: DateTime.Utc }
+
+function AuditEventsTableDate({ at }: AuditEventsTableDateProps) {
+  const registry = useAtomValue(registryOf)
+  return whenShort(at, apiNow(registry))
+}
+
+/** What the when cell takes: its row, one line of the audit trail. */
+export type AuditEventsTableWhenCellProps = AuditTrail[number]
+
+/** When a line was written, in the same short form as the decisions' column, so the lists on the Activity page read alike. */
+export function AuditEventsTableWhenCell(event: AuditEventsTableWhenCellProps) {
+  return <AuditEventsTableDate at={event.createdAt} />
+}

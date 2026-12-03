@@ -40,7 +40,7 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import type { AddPersonForm } from "@inventory/access-web/AddPerson"
 import { addOpen, addPersonForm, emailMissing, emailRefused, roleRefused } from "@inventory/access-web/AddPerson"
-import { auditEvents } from "@inventory/access-web/AuditEvents"
+import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
 import { people } from "@inventory/access-web/internal/People.atoms"
 import { notSentElsewhere } from "@inventory/client/Member.runtime"
 import { sayError } from "@inventory/client/SayError.rules"

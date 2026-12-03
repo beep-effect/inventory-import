@@ -22,19 +22,20 @@ import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
-import { AuditEvents, auditEvents } from "@inventory/access-web/AuditEvents"
+import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
+import { AuditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.component"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
 import type { ListTable } from "@inventory/ui/ListTable.component"
 
-import { accessRegistry } from "./Fixtures.ts"
+import { accessRegistry } from "../Fixtures.ts"
 
 const table = vi.hoisted(() => vi.fn<(props: Parameters<typeof ListTable<AuditTrail[number]>>[0]) => null>(() => null))
 vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: table }))
 
 it.effect(
-  "finds only the audit row that carries the searched reference",
+  "finds only the audit row that carries the searched reference, and draws it under the detail",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
     const reference = TraceId.make("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
     const event = Activity.json.make({
@@ -80,5 +81,18 @@ it.effect(
     expect(match).toContain(reference)
     assert(P.isString(control), "The control row has a string search value")
     expect(control).not.toContain(reference)
+    // The detail cell draws the reference under the detail; the when cell draws the short date.
+    const detailCell = detail.value.cell
+    assert(O.isSome(detailCell), "Detail has a cell")
+    expect(ReactDOMServer.renderToStaticMarkup(detailCell.value(matchingRow))).toBe(
+      `Nothing was written.<span class="block">Reference <span class="font-mono">${reference}</span></span>`
+    )
+    expect(ReactDOMServer.renderToStaticMarkup(detailCell.value(controlRow))).toBe("Nothing was written.")
+    const whenColumn = A.findFirst(columns, (column) => column.id === "when")
+    assert(O.isSome(whenColumn), "When column is present")
+    const whenCell = whenColumn.value.cell
+    assert(O.isSome(whenCell), "When has a cell")
+    // The hour is the machine's own, so only the day is compared.
+    expect(ReactDOMServer.renderToStaticMarkup(whenCell.value(matchingRow))).toContain("Nov 30")
   })
 )
