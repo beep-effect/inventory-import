@@ -631,7 +631,8 @@ describe("the corpus reader, the graph", () => {
       ["superseded_by", "superseded_by", ["Decision"], "supersedes", O.none()],
       ["confirms", "confirms", ["Decision"], "confirmed_by", O.none()],
       ["broader", "broader", ["Term"], "narrower", O.some("skos:broader")],
-      ["decides", "decides", ["Goal", "Step", "Exploration"], "decided_by", O.none()]
+      ["decides", "decides", ["Goal", "Step", "Exploration"], "decided_by", O.none()],
+      ["terms", "uses-term", ["Term"], "used-by", O.none()]
     ])
   })
 

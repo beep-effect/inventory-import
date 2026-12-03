@@ -27,6 +27,7 @@ import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -81,6 +82,7 @@ layer(Layer.merge(TypedApp, Lookup))("a member, as the session lookup finds them
       | PersonNotFound
       | LastAdmin
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,

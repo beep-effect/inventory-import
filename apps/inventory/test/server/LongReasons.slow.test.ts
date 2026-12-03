@@ -57,6 +57,7 @@ import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCount
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -170,6 +171,7 @@ const confirmedThroughModel = Effect.fn("test.confirmedThroughModel")(function* 
   | DraftMoved
   | AcceptsTakenBack
   | BadRequestProblem
+  | RequestRejected
   | InternalServerErrorProblem
   | CrossSiteRequest
   | HttpClientError,
@@ -237,6 +239,7 @@ layer(TypedApp)("a row whose cell is thousands of characters long, confirmed thr
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -279,6 +282,7 @@ layer(TypedApp)("a row whose cell is thousands of characters long, confirmed thr
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,

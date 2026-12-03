@@ -14,8 +14,10 @@ import { absentAsNone } from "@beep/schema/Wire"
 
 import { maxPart } from "../../Staging/Staged.read.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
+import { englishFailure } from "../ReviewFailure.catalog.ts"
 import { DecidedBy } from "./DecidedBy.value.ts"
 import { OutcomeKind } from "./OutcomeKind.value.ts"
+import { ReviewFailure } from "./ReviewFailure.value.ts"
 
 // What every outcome says of its row: where it is in the file and what it is called.
 const outcomeRow = {
@@ -39,12 +41,19 @@ const outcomeRow = {
 export const maxReason = 4000
 
 // Text as stored: a reason written before a rule on its form existed must still read, so only its length is held.
-const outcomeReason = S.String.check(S.isMaxLength(maxReason)).pipe(
-  S.annotateKey({
-    description: "Why the row was not imported or was already there, one sentence per problem",
-    examples: ["Name is empty."]
-  })
-)
+export const OutcomeReason = S.Union([
+  S.Struct({ ...ReviewFailure.cases.AsWritten.fields, text: S.String.check(S.isMaxLength(maxReason)) }),
+  ReviewFailure.cases.AlreadyStoredAtWrite,
+  ReviewFailure.cases.ChangedAfterConfirm,
+  ReviewFailure.cases.KeptChangedSince
+]).pipe(S.toTaggedUnion("_tag"))
+export type OutcomeReason = typeof OutcomeReason.Type
+export declare namespace OutcomeReason {
+  export type Encoded = Extract<
+    ReviewFailure.Encoded,
+    { readonly _tag: "AsWritten" | "AlreadyStoredAtWrite" | "ChangedAfterConfirm" | "KeptChangedSince" }
+  >
+}
 
 class RowCreated extends S.Opaque<RowCreated, { readonly brand: unique symbol }>()(
   S.Struct({ outcome: S.tag("created"), ...outcomeRow }).annotate({
@@ -61,14 +70,14 @@ class RowUpdated extends S.Opaque<RowUpdated, { readonly brand: unique symbol }>
 ) {}
 
 class RowAlready extends S.Opaque<RowAlready, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("already"), ...outcomeRow, reason: outcomeReason }).annotate({
+  S.Struct({ outcome: S.tag("already"), ...outcomeRow, reason: OutcomeReason }).annotate({
     identifier: "RowAlready",
     description: "The row's SKU was already there: nothing was written for it"
   })
 ) {}
 
 class RowNotImported extends S.Opaque<RowNotImported, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("notImported"), ...outcomeRow, reason: outcomeReason, decidedBy: DecidedBy }).annotate({
+  S.Struct({ outcome: S.tag("notImported"), ...outcomeRow, reason: OutcomeReason, decidedBy: DecidedBy }).annotate({
     identifier: "RowNotImported",
     description: "The row was not imported: a person left it out, or nobody had settled it"
   })
@@ -95,7 +104,7 @@ export const RowOutcome = OutcomeKind.mapMembers(() =>
       type Cases = typeof Cases.Type
       return {
         outcomeReasonOf: (row: Cases): O.Option<string> =>
-          Cases.guards.already(row) || Cases.guards.notImported(row) ? O.some(row.reason) : O.none()
+          Cases.guards.already(row) || Cases.guards.notImported(row) ? O.some(englishFailure(row.reason)) : O.none()
       }
     })
   )
@@ -124,13 +133,13 @@ export declare namespace RowOutcome {
   export namespace Already {
     export interface Encoded extends Row {
       readonly outcome: "already"
-      readonly reason: string
+      readonly reason: OutcomeReason.Encoded
     }
   }
   export namespace NotImported {
     export interface Encoded extends Row {
       readonly outcome: "notImported"
-      readonly reason: string
+      readonly reason: OutcomeReason.Encoded
       readonly decidedBy: DecidedBy.Encoded
     }
   }
@@ -162,7 +171,13 @@ export const outcomeOf = (stored: {
     created: (): RowOutcome => RowCreated.make(row),
     updated: (): RowOutcome => RowUpdated.make(row),
     takenBack: (): RowOutcome => RowTakenBack.make(row),
-    already: (): RowOutcome => RowAlready.make({ ...row, reason: stored.reason }),
-    notImported: (): RowOutcome => RowNotImported.make({ ...row, reason: stored.reason, decidedBy: stored.decidedBy })
+    already: (): RowOutcome =>
+      RowAlready.make({ ...row, reason: OutcomeReason.cases.AsWritten.make({ text: stored.reason }) }),
+    notImported: (): RowOutcome =>
+      RowNotImported.make({
+        ...row,
+        reason: OutcomeReason.cases.AsWritten.make({ text: stored.reason }),
+        decidedBy: stored.decidedBy
+      })
   })
 }

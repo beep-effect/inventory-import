@@ -2,7 +2,6 @@
 type: Research
 title: "The ADHD run: 34 ideas from five providers, scored, clustered and the top three attacked"
 description: "Five lanes on five providers each wrote ideas under one cognitive frame; three judges scored all 34 on novelty, viability and fit, twelve were flagged as traps, and the three best (a link written once with its inverse printed, a decision frozen once answered, a packet as a saved question) were deepened and attacked against the real repository."
-from: explorations/knowledge-format
 ---
 
 # The ADHD run

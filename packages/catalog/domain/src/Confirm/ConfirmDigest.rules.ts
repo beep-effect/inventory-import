@@ -12,6 +12,7 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
+import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -136,7 +137,8 @@ export const confirmPicture = (input: {
                 )
             )
           : O.none(),
-      reasons: row.reasons,
+      // The digest includes the original English bytes of an outstanding Confirm press.
+      reasons: A.map(row.reasons, englishReason),
       leftOutFor: row.leftOutFor
     }
     return ReviewedRow.match(row, {

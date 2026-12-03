@@ -2,7 +2,6 @@
 type: Research
 title: "A trial page on effect/ui"
 description: "A prerendered reference page for one real dual of this repository, built on effect/ui 4.2.0 from a small JSDocApi-shaped model in a scratchpad experiment: it builds, prerenders, hydrates, carries JSON-LD and a Markdown twin; what the repository's checks and laws say of it, what effect/ui lacks for a reference site, and the risk of its churn."
-from: explorations/documentation
 ---
 
 # A trial page on effect/ui

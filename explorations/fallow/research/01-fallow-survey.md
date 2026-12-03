@@ -2,7 +2,6 @@
 type: Research
 title: "fallow for inventory-import: research and a read-only trial run"
 description: "What each of fallow 3.51.0's sixteen areas does, how it maps onto this repository's existing gates, a read-only run of its analyses against main at e3ab24c9 with 21 findings checked by hand, and drafts of a config and a workflow."
-from: explorations/fallow
 ---
 
 > **Note added by the orchestrator (2026-11-29).** A first reading of the per-package counts suggested the draft

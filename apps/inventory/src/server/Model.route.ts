@@ -35,7 +35,7 @@ import { HostedModel } from "@inventory/model-app/HostedModel"
 
 import { modelRoutePrefix } from "../api/Model.contract.ts"
 import { Models } from "./Models.service.ts"
-import { crossSiteReason, logRefused, requestSourceOf } from "./SameOrigin.layer.ts"
+import { logRefused, requestSourceOf } from "./SameOrigin.layer.ts"
 
 /**
  * Where a page's calls go, and the start of every live read's address, for whichever hosted model `:model` names:
@@ -47,10 +47,9 @@ export const memberRoute = `${modelRoutePrefix}/:model/member`
 const isUpgrade = (request: HttpServerRequest.HttpServerRequest): boolean =>
   O.exists(Headers.get(request.headers, "upgrade"), (value) => /^websocket$/i.test(value))
 
-const refusedAsCrossSite = HttpServerResponse.schemaJson(CrossSiteRequest)(
-  CrossSiteRequest.make({ reason: crossSiteReason }),
-  { status: 403 }
-).pipe(
+const refusedAsCrossSite = HttpServerResponse.schemaJson(CrossSiteRequest)(CrossSiteRequest.make({}), {
+  status: 403
+}).pipe(
   Effect.catchTag("HttpBodyError", () =>
     Effect.die(Invariant.make({ message: "The 403 for a call from another site did not encode" }))
   )

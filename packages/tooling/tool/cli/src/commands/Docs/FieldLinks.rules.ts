@@ -97,6 +97,14 @@ const edgesOf = (input: {
   const values = !single && A.isArray(raw) ? raw : [raw]
   return A.map(values, (entry: unknown, index) => {
     const line = single ? keyLine : (mapping.itemLines[field.name]?.[index] ?? keyLine)
+    if (field.name === "terms" && !A.isArray(raw))
+      return Edge.cases.Field.make({
+        from: document.path,
+        line,
+        field: field.name,
+        written: Inspectable.toStringUnknown(entry, 0),
+        target: missing("expected a list of term identifiers")
+      })
     if (typeof entry !== "string")
       return Edge.cases.Field.make({
         from: document.path,

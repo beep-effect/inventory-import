@@ -21,7 +21,8 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
+import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { active, discontinued } from "@inventory/catalog-contract/Item/values/Stocking.value"
@@ -95,7 +96,7 @@ layer(stores)("D1 confirm", (it) => {
         field: "uom",
         from: "ea",
         to: "EA",
-        basis: "Standard spelling",
+        basis: ProposalEvidence.cases.EquivalentSpelling.make({ cell: "ea", rows: 1, to: "EA" }),
         confidence: O.none()
       })
       const proposal = Change.cases.acceptedProposal.make({
@@ -103,7 +104,7 @@ layer(stores)("D1 confirm", (it) => {
         from: "parts",
         to: "components",
         source: "model",
-        basis: "Matches the description",
+        basis: ProposalEvidence.cases.CategoryNoPeers.make({ written: "parts", row: 2, count: 5 }),
         confidence: O.some("high")
       })
       const changes = [
@@ -183,7 +184,7 @@ layer(stores)("D1 confirm", (it) => {
           decidedBy: "person",
           decidedByName: editor.name,
           how: "accepted a proposal",
-          basis: "Matches the description",
+          basis: '"parts" on row 2 is not one of the 5 categories, and no other row\'s name starts with the same word.',
           confidence: "high"
         },
         {
@@ -205,10 +206,26 @@ layer(stores)("D1 confirm", (it) => {
           decidedBy: "rule",
           decidedByName: null,
           how: "applied by a rule",
-          basis: "Standard spelling",
+          basis: '"ea" on 1 row is EA written another way; it has no other reading.',
           confidence: null
         }
       ])
+
+      const recorded = yield* imports.changes(organizationId)
+      expect(O.getOrThrow(A.findFirst(recorded, ({ change }) => change.field === "category")).change).toEqual(
+        Change.cases.acceptedProposal.make({
+          ...proposal,
+          basis: ProposalEvidence.cases.Legacy.make({
+            text: '"parts" on row 2 is not one of the 5 categories, and no other row\'s name starts with the same word.'
+          })
+        })
+      )
+      const recordedApplied = Change.cases.appliedByRule.make({
+        ...applied,
+        basis: ProposalEvidence.cases.Legacy.make({
+          text: '"ea" on 1 row is EA written another way; it has no other reading.'
+        })
+      })
 
       yield* sql`UPDATE importChange SET source = 'person', basis = NULL, confidence = NULL
         WHERE organizationId = ${organizationId} AND batchId = ${batch} AND field = 'category'`
@@ -217,14 +234,14 @@ layer(stores)("D1 confirm", (it) => {
         from: "parts",
         to: "components",
         source: "rule",
-        basis: "",
+        basis: ProposalEvidence.cases.Legacy.make({ text: "" }),
         confidence: O.none()
       })
       const before = yield* imports.changes(organizationId)
       expect(A.map(before, ({ change, decidedByName, takenBack }) => [change, decidedByName, takenBack])).toEqual([
         [legacy, O.some(editor.name), false],
         [typed, O.some(editor.name), false],
-        [applied, O.none(), false]
+        [recordedApplied, O.none(), false]
       ])
       const line = yield* audit("Took back an import")
       const outcome = yield* imports.takeBack(
@@ -302,7 +319,7 @@ layer(stores)("D1 confirm", (it) => {
           part: O.none(),
           sku: item.sku,
           name: incoming.name,
-          reason: "This SKU is already there. It is skipped, not changed."
+          reason: OutcomeReason.cases.AsWritten.make({ text: "This SKU is already there. It is skipped, not changed." })
         })
       ])
       const history = yield* imports.history(draft, org)

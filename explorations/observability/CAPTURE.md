@@ -2,7 +2,6 @@
 type: Capture
 title: "Observability: Benjamin's words"
 description: Append-only, verbatim.
-from: explorations/observability
 ---
 
 # Capture

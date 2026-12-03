@@ -2,7 +2,6 @@
 type: Plan
 title: "Quality, plan"
 description: The seven steps of the quality goal in the order to take them, what was found for each on 2026-11-25 and how, the check that closes each, and the questions that are Benjamin's.
-from: explorations/alchemy-domain
 ---
 
 # Plan

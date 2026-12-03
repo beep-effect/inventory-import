@@ -25,6 +25,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 
+import { stringify } from "yaml"
+
 import { HelpTree } from "@beep/cli-help/HelpTree"
 import { helpTreeOf } from "@beep/cli-help/Walk"
 
@@ -240,8 +242,8 @@ describe("docs check, whole", () => {
       expect(
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
-      expect(A.takeRight(out, 13)).toEqual([
-        "docs:check OK  the frontmatter of 17 documents is a YAML mapping or absent, and their 63 links into the repository each name a path that is there",
+      const report = [
+        "docs:check OK  the frontmatter of 17 documents is a YAML mapping or absent, and their 64 links into the repository each name a path that is there",
         "docs:check OK  17 documents held to OKF 0.3: 9 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
         "field links  about: 0 values, 0 resolved",
@@ -251,10 +253,12 @@ describe("docs check, whole", () => {
         "field links  confirms: 0 values, 0 resolved",
         "field links  broader: 0 values, 0 resolved",
         "field links  decides: 0 values, 0 resolved",
+        "field links  terms: 0 values, 0 resolved",
         "question  decides-targets: Every decides target exists and has an allowed kind (0 rows)",
         "question  active-goal-superseded: No active goal rests on a superseded decision (0 rows)",
         "docs:check OK  12 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 1 Glossary, 0 Term"
-      ])
+      ]
+      expect(A.takeRight(out, report.length)).toEqual(report)
     })
   )
 
@@ -605,6 +609,79 @@ describe("docs check, whole", () => {
         expect(A.join(err, "\n")).toContain("is a Term with no `title`")
         expect(A.join(err, "\n")).toContain("must carry exactly one of `description` and `vocabulary`")
       }
+    )
+  })
+
+  describe("document term links", () => {
+    const word = (title: string) => ({ type: "Term", title, description: "Meaning.", section: "Words" }) as const
+    const entries = [
+      { slug: "goal", term: word("Goal") },
+      { slug: "carried-goal", term: { ...word("Carried goal"), broader: "terms/goal" } },
+      { slug: "lane", term: word("Lane") }
+    ]
+    const termFile = (data: ReturnType<typeof word> & { readonly broader?: string }) =>
+      "---\n" + stringify(data) + "---\n"
+    const files = {
+      ...R.fromEntries(A.map(entries, ({ slug, term }) => ["docs/terms/" + slug + ".md", termFile(term)] as const)),
+      "docs/glossary.md": glossaryPage(A.map(entries, (entry) => ({ ...entry, description: entry.term.description }))),
+      "docs/example.md":
+        "---\ntype: Note\ntitle: Example\ndescription: Words.\nterms: [terms/goal, terms/goal]\n---\n[Lane](terms/lane.md)\n"
+    }
+    it.effect(
+      "prints each incoming source once and skips a misplaced Term",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+        const incoming = yield* runCommand(["links", "terms/goal"])(files)
+        expect(incoming.passed).toBe(true)
+        expect(incoming.out).toEqual(["docs/example.md", "docs/terms/carried-goal.md"])
+        const misplaced = { ...files, "docs/stray.md": termFile({ ...word("Stray"), broader: "terms/lane" }) }
+        const stray = yield* runCommand(["links", "terms/lane"])(misplaced)
+        expect(stray.out).toEqual(["No document points at terms/lane."])
+      })
+    )
+    it.effect(
+      "refuses an incomplete inventory and an unknown term",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+        const incomplete = yield* runCommand(["links", "terms/goal"])({
+          ...files,
+          "docs/malformed.md": "---\ntype: Note\nterms: [terms/goal]\nbroken: [\n---\n"
+        })
+        expect(incomplete.passed).toBe(false)
+        expect(A.join(incomplete.err, "\n")).toContain("docs links incomplete: docs/malformed.md")
+        expect(incomplete.out).toEqual([])
+        const missing = yield* runCommand(["links", "terms/gone"])(files)
+        expect(missing.passed).toBe(false)
+      })
+    )
+    it.effect(
+      "lists unused terms and lets the document check pass",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+        const graph = yield* runCommand("graph")(files)
+        expect(graph.out).toContain("question  unused-terms: Which terms have no incoming typed relation? (2 rows)")
+        expect(graph.out).toContain("    docs/terms/carried-goal.md")
+        expect(graph.out).toContain("    docs/terms/lane.md")
+        expect(graph.out).not.toContain("    docs/terms/goal.md")
+        const checked = yield* run(files)
+        expect(checked.err).toEqual([])
+        expect(checked.passed).toBe(true)
+      })
+    )
+    it.effect(
+      "refuses each malformed or missing reference at its source",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+        const broken = yield* run({
+          ...files,
+          "docs/bad.md":
+            "---\ntype: Note\ntitle: N\ndescription: D.\nterms:\n  - terms/gone\n  - goals/g\n  - 12\n---\n",
+          "docs/scalar.md": "---\ntype: Note\ntitle: N\ndescription: D.\nterms: terms/goal\n---\n"
+        })
+        expect(broken.passed).toBe(false)
+        expect(broken.err).toContain(
+          "docs/bad.md:6  terms: terms/gone — no such term at docs/terms/gone.md; takes Term"
+        )
+        expect(broken.err).toContain("docs/bad.md:7  terms: goals/g — names a Goal; takes Term")
+        expect(broken.err).toContain("docs/bad.md:8  terms: 12 — expected a text identifier; takes Term")
+        expect(A.join(broken.err, "\n")).toContain("expected a list of term identifiers")
+      })
     )
   })
 

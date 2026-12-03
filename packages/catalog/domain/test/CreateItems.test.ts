@@ -24,6 +24,7 @@ import * as TestClock from "effect/testing/TestClock"
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -377,6 +378,7 @@ it.effect(
     const plan = confirmPlan({
       draft: importId,
       review: review({
+        formatters: englishReviewFormatters,
         table: manyTable,
         itemsOf: itemsOfRow,
         choices: [],

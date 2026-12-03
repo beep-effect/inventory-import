@@ -539,7 +539,7 @@ export const rememberReviewWaiting = (input: {
  */
 export const forgetIfRemoved = ({ id, of, registry }: DraftIn & { readonly of: MemberRef }): void => {
   catalogRuntime().runFork(
-    call((api) => api.imports.get({ params: { id } })).pipe(
+    call((api) => api.imports.get({ query: { row: [] }, params: { id } })).pipe(
       Effect.asVoid,
       Effect.catchCause((cause) =>
         O.match(

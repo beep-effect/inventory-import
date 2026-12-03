@@ -2,7 +2,6 @@
 type: History
 title: "Promise ledger, step 2: packages/client"
 description: What step 2 took off the ledger, what it left and why, and what was seen on screen.
-from: goals/promise-ledger
 ---
 
 # Step 2: `packages/client`

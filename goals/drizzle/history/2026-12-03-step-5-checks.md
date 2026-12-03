@@ -2,7 +2,6 @@
 type: History
 title: "Step 5: the check helper"
 description: What step 5 of goals/drizzle built on 2026-12-03 - the check helper @beep/d1/DrizzleCheck and its rule as data @beep/d1/CheckRule, why it sits in the driver, what it derives from a schema and what it leaves out, the tests fast and on local D1, the upstream note for beep-effect, and what was not checked.
-from: goals/drizzle
 ---
 
 # Step 5, 2026-12-03: the check helper

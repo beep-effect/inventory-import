@@ -2,7 +2,7 @@
 type: Reference
 title: "The person's session, one-page guide"
 description: The one page Benjamin keeps beside him while he runs person-session step 1 with one operations person - what to set up, the task to hand them, what to watch for at each step from upload to take-back, the timed record he pastes back, and how step 2 turns each problem into a fix or a question.
-from: explorations/ideal-architecture
+about: explorations/ideal-architecture
 ---
 
 # The person's session, one page

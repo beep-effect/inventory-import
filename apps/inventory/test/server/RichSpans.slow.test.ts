@@ -191,7 +191,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
         })
 
         yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-        const view = yield* client.imports.get({ params }).pipe(marcus)
+        const view = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
         yield* client.imports.takeBack({ params, payload: takeBackOf(view) }).pipe(marcus)
         expect(lastOf("Imports.takeBack")).toMatchObject({
           "import.id": staged.id,

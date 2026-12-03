@@ -27,7 +27,7 @@ import type { OpenWorkbook } from "./values/OpenWorkbook.value.ts"
  * again whenever the person comes back to the tab, however fresh, so decisions made on another screen show up.
  */
 export const importViewOf = perKey((id: ImportId) =>
-  catalogApi.query((api) => api.imports.get({ params: { id } }), {
+  catalogApi.query((api) => api.imports.get({ query: { row: [] }, params: { id } }), {
     keep: "unwatched",
     reactivityKeys: O.some(catalogKeys.import(id))
   })

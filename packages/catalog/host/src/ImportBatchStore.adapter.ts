@@ -27,6 +27,7 @@ import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
 
+import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import type { ImportBatchStoreShape } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
@@ -136,7 +137,8 @@ export declare namespace StoredOutcome {
 /** One changed value as a piece carries it to importChangeRow: who decided it, if anyone, as JSON's null. */
 class ChangeWire extends S.Opaque<ChangeWire, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...Struct.pick(BatchChange.fields, ["rowNumber", "part", "sku", "change"]),
+    ...Struct.pick(BatchChange.fields, ["rowNumber", "part", "sku"]),
+    change: StoredJsonChange,
     decidedByName: S.OptionFromNullOr(S.String)
   }).annotate({ description: "One value a confirm wrote that differs from the file, on its way to importChangeRow" })
 ) {}

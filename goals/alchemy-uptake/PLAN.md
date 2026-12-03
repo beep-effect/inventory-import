@@ -2,7 +2,6 @@
 type: Plan
 title: "Alchemy uptake, plan"
 description: The steps of the Alchemy uptake goal, their status, the current blocker, what each step must prove first, and what Benjamin does by hand.
-from: explorations/ideal-architecture
 ---
 
 # Plan

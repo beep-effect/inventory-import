@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
@@ -200,21 +202,21 @@ it.effect(
       suggestionId: O.none(),
       lossless: false,
       confidence: "low",
-      basis: "Description",
+      basis: ProposalEvidence.cases.Legacy.make({ text: "Description" }),
       group: ""
     } as const
     const problem = {
       kind: "missing",
       tone: "blocker",
       field: O.some("name" as const),
-      message: "Name is empty.",
+      reason: RowReason.cases.Missing.make({ field: "name" }),
       ask: O.none()
     } as const
     const options = { choices: [], note: O.none(), proposal: O.none(), rivals: [] }
     const arrays = { alternatives: [], labels: [], targets: [] }
     expect(Proposal.make(proposal)).toEqual({ ...proposal, ...arrays })
     expect(Problem.make(problem)).toEqual({ ...problem, ...options })
-    const proposalWire = { ...proposal, ...arrays }
+    const proposalWire = { ...Struct.omit(proposal, ["suggestionId"]), ...arrays }
     const problemWire = { ...problem, ...options }
     const proposals = new TestSchema.Asserts(Proposal).decoding()
     const problems = new TestSchema.Asserts(Problem).decoding()

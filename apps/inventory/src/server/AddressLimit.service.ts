@@ -98,10 +98,10 @@ export const counted = (request: { readonly method: string; readonly path: strin
   request.method === "POST" && A.some(countedPaths, (pattern) => pattern.test(request.path))
 
 /** The 429 the limit answers with, encoded by the error's own schema as the app's other refusals are. */
-const refused = HttpServerResponse.schemaJson(TooManyRequests)(
-  TooManyRequests.make({ reason: "Too many attempts from this address. Wait a minute, then try again." }),
-  { status: 429, headers: { "retry-after": `${Duration.toSeconds(addressWindow)}` } }
-).pipe(
+const refused = HttpServerResponse.schemaJson(TooManyRequests)(TooManyRequests.make({}), {
+  status: 429,
+  headers: { "retry-after": `${Duration.toSeconds(addressWindow)}` }
+}).pipe(
   Effect.catchTag("HttpBodyError", () =>
     Effect.die(Invariant.make({ message: "The 429 for too many attempts from an address did not encode" }))
   )

@@ -2,7 +2,6 @@
 type: History
 title: "The old save splits a modeled import"
 description: "A decision saved through PUT /decisions on a modeled import never reaches the model, so the site and the model confirm different rows."
-from: goals/alchemy-domain-uptake
 ---
 
 Found 2026-12-03 while building tests-21, on the messy sample (200 rows).

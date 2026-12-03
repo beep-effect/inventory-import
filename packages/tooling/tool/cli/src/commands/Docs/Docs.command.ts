@@ -19,6 +19,7 @@ import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -27,7 +28,7 @@ import { helpTreeOf } from "@beep/cli-help/Walk"
 
 import { door, example, examples } from "../../Door.data.ts"
 import type { Line } from "../../Report.schema.ts"
-import { emit, out } from "../../Report.schema.ts"
+import { emit, err, out } from "../../Report.schema.ts"
 import { choiceSentence, choices } from "../Decisions/Choice.check.ts"
 import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
 import { ChoiceFinding, DecisionsFinding } from "../Decisions/Decisions.schema.ts"
@@ -37,7 +38,7 @@ import { corpusCheck, corpusSentence } from "./Corpus.check.ts"
 import { Corpus, CorpusLive } from "./Corpus.service.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
 import { docsModel, modelSentence } from "./DocModel.task.ts"
-import { DocumentTypeName } from "./DocumentType.schema.ts"
+import { DocumentIdentifier, DocumentTypeName } from "./DocumentType.schema.ts"
 import { TypeFinding, typeSentence, typesCheck } from "./DocumentTypes.check.ts"
 import { ExamplesRun } from "./Examples.schema.ts"
 import { docsExamples, examplesSentence } from "./Examples.task.ts"
@@ -54,7 +55,7 @@ import { docsMigrateOrigins, inheritedOrigins } from "./Origins.task.ts"
 import { docsMigratePacketGoals, docsPacketLinks, packetInverseCheck } from "./PacketGoals.task.ts"
 import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
 import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
-import { docsPacket, graphQuestions } from "./Questions.task.ts"
+import { docsPacket, docsTermLinks, graphQuestions } from "./Questions.task.ts"
 import { docsRetype, retypeSentence } from "./Retype.task.ts"
 import { ruleChecks } from "./RuleChecks.check.ts"
 import { ruleChecksSentence } from "./RuleChecks.rules.ts"
@@ -308,22 +309,28 @@ const docsGraphCommand = Command.make("graph", {}, () =>
   example({ does: "Counts the documents, their types and their links, and lists what does not parse or resolve" })
 )
 
-/** Print goals derived from the exploration identifier. */
-const linksCommand = Command.make(
+/** List the incoming links defined for an exploration or glossary term. */
+const docsLinksCommand = Command.make(
   "links",
   {
-    identifier: Argument.String("identifier").pipe(Argument.withDescription("An exploration identifier"))
+    identifier: Argument.String("identifier").pipe(Argument.withDescription("An exploration or term identifier"))
   },
-  ({ identifier }) => withCorpus(Effect.flatMap(docsPacketLinks(identifier), emit(identity)))
+  ({ identifier }) => {
+    const key = S.decodeOption(DocumentIdentifier)(identifier)
+    if (O.exists(key, DocumentIdentifier.guards.Term)) return withCorpus(docsTermLinks(identifier))
+    if (O.exists(key, DocumentIdentifier.guards.Exploration))
+      return withCorpus(Effect.flatMap(docsPacketLinks(identifier), emit(identity)))
+    return emit(identity<Line>)([err("docs links: expected explorations/<slug> or terms/<slug>")])
+  }
 ).pipe(
-  Command.withShortDescription("List an exploration’s goals and their current status"),
+  Command.withShortDescription("List an exploration’s goals or the documents that point at a glossary term"),
   Command.withDescription(
-    "Read the goals that name the exploration and print their paths and current status in path order."
+    "Print goal paths and their current status for an exploration, or unique incoming document uses and narrower terms for a glossary term, in path order."
   ),
-  example({
-    words: "explorations/ideal-architecture",
-    does: "Lists the goals opened from the architecture exploration"
-  })
+  examples([
+    { words: "explorations/ideal-architecture", does: "Lists the goals opened from the architecture exploration" },
+    { words: "terms/goal", does: "Lists documents using Goal and terms that name it as broader" }
+  ])
 )
 
 const migratePacketGoalsCommand = Command.make(
@@ -514,11 +521,11 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       glossaryCommand,
       migrateGlossaryCommand,
       docsMapCommand(root),
-      linksCommand,
       migrateOriginsCommand,
       migratePacketGoalsCommand,
       docsModelCommand,
       docsPacketCommand,
+      docsLinksCommand,
       docsRetypeCommand
     ])
   )

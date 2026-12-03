@@ -2,7 +2,6 @@
 type: Research
 title: "packages/catalog/web placed under the UI grammar"
 description: "Every source file of packages/catalog/web/src given a place under the UI grammar decided on 2026-11-29: its module folder, stem and kind, the names it exports after, and the work (move, split, rewrite). Eleven module folders, the draft machine as a rename, the upload and the item editor as rewrites, the risks to a person's stored data, and thirteen ordered steps."
-from: explorations/module-taxonomy
 ---
 
 # packages/catalog/web placed under the UI grammar

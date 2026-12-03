@@ -118,7 +118,10 @@ copied tests included, with no override.
   fields take decisions. A decision’s optional `decides` field takes one goal, numbered step or exploration.
   An active goal’s SPEC or PLAN citing a superseded decision fails the documents check with the citation line.
   A term lives at `docs/terms/<slug>.md`; its `broader` field names another term by
-  `terms/<slug>`. The graph prints counts and gives each unresolved value with its file, line and allowed
+  `terms/<slug>`.
+  All non-Term types may list glossary identifiers in `terms`. Together with `broader`, these are
+  the incoming references counted by `docs links terms/<slug>` and the unused-term inventory.
+  The graph prints counts and gives each unresolved value with its file, line and allowed
   kinds. The frozen prose value of `supersedes` stays a finding. Code declarations under `governs` belong to the
   decision-pointers law.
 - **A generated glossary matches its term files.** Run

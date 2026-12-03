@@ -2,7 +2,6 @@
 type: History
 title: "Step 5, catalog-domain's unchecked ledger: 42 places to 12"
 description: How 30 of catalog-domain's unchecked places took their checks back in step 5 of reference-grade, how two that leaned on a later refusal were reordered so a person reads the same sentence, and the twelve left to other lanes.
-from: goals/reference-grade
 ---
 
 # Step 5: catalog/domain, 2026-12-03

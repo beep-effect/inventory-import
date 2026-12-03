@@ -2,7 +2,6 @@
 type: Plan
 title: "Package quality loop, the shortlist for Benjamin"
 description: Every held finding of the loop, re-checked against main and grouped into AskUserQuestion rounds, four questions a round, the recommendation first, with the law candidates and the beep-effect list.
-from: goals/package-quality-loop
 ---
 
 # The shortlist

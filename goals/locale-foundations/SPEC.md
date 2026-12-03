@@ -50,10 +50,10 @@ the file's locale are the later goals of the brief's Map.
       (a type test shows both).
 - [x] The size `messageformat` adds to the browser bundle is written in PLAN.md, from the app's build report
       (`bun run --cwd apps/inventory build:report`).
-- [ ] `bun run check` refuses a new `new Intl.*`, `toLocaleString` or locale literal outside `@beep/locale`, a new
+- [x] `bun run check` refuses a new `new Intl.*`, `toLocaleString` or locale literal outside `@beep/locale`, a new
       hand-written plural helper, a new `message` annotation and a new left-to-right-only class; each law's ledger is
       committed and a test shows the refusal.
-- [ ] A row's reason, a proposal and each failure the Review step can show cross the wire as a case with typed
+- [x] A row's reason, a proposal and each failure the Review step can show cross the wire as a case with typed
       parameters; sending the server a bad row returns a case, not a sentence (a test at the API).
 - [ ] After an import on a fresh database, the new rows of `importOutcome.reason`, `importChange.how`, `basis` and
       Activity hold a case and its parameters; a row stored before this goal still reads as written, in English

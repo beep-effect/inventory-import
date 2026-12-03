@@ -2,7 +2,6 @@
 type: Plan
 title: "doc-migration, plan"
 description: The sweeps of the doc-migration goal and their status.
-from: explorations/documentation
 ---
 
 # Plan

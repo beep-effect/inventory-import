@@ -23,7 +23,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { makeApiAtoms } from "@inventory/client/Api.runtime"
 import { makeApi } from "@inventory/client/Call.runtime"
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 
 import { onTestClock, registryOnTestClock, settle } from "./TestWorld.fixture"
 
@@ -49,7 +49,10 @@ it.effect(
     const registry = yield* registryOnTestClock({ api: Layer.empty, initialValues: [], idleTTL: O.none() })
     const api = makeApiAtoms(WriteServer)
     const transient = HttpApiError.InternalServerErrorProblem.make({})
-    const refusal = Forbidden.make({ reason: "Only editors can save.", required: "editor" })
+    const refusal = Forbidden.make({
+      detail: AccessReason.cases.MemberRole.make({ role: "viewer", organization: "Example Works", required: "editor" }),
+      required: "editor"
+    })
     const input = WriteItem.make({ item: "Bolt" })
     const rejected = WriteItem.make({ item: "Washer" })
     const attempts: Array<WriteItem> = []
@@ -139,7 +142,10 @@ it.effect(
 it.effect(
   "a write called outside an atom is refused once and sent at most three times for a failure that may pass",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, WriteItem, Scope.Scope> {
-    const refusal = Forbidden.make({ reason: "Only editors can save.", required: "editor" })
+    const refusal = Forbidden.make({
+      detail: AccessReason.cases.MemberRole.make({ role: "viewer", organization: "Example Works", required: "editor" }),
+      required: "editor"
+    })
     const transient = HttpApiError.InternalServerErrorProblem.make({})
     const rejected = WriteItem.make({ item: "Washer" })
     const input = WriteItem.make({ item: "Bolt" })

@@ -2,7 +2,6 @@
 type: History
 title: "Part 32, the agent refusal and the Wire descriptions, on 2026-12-01"
 description: The move that part 32 waited for and its two pull requests, one an answer, and what each showed failing on main.
-from: goals/quality-shortlist-build
 ---
 
 # Part 32 on 2026-12-01

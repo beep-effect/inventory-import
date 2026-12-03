@@ -2,7 +2,6 @@
 type: Plan
 title: "Alchemy domain uptake, plan"
 description: "The steps of the Alchemy domain uptake goal, one per move of the brief, the inventory items each holds, their status, the current blocker and what Benjamin does by hand."
-from: explorations/alchemy-domain
 ---
 
 

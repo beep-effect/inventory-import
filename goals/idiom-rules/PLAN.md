@@ -2,7 +2,6 @@
 type: Plan
 title: Idiom rules, plan
 description: The order of the idiom-rules work, from the standards and the two laws to a sweep by package, each step's owner and where it stands.
-from: explorations/ideal-architecture
 ---
 
 # Plan

@@ -2,7 +2,6 @@
 type: Plan
 title: "merge-conflicts, plan"
 description: The seven steps of the merge-conflicts goal, a pull request each, and their status.
-from: explorations/merge-conflicts
 ---
 
 # Plan

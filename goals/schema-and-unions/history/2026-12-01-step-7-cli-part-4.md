@@ -2,7 +2,6 @@
 type: History
 title: "Step 7, part 4a: git's records read through schemas"
 description: The second part of the CLI's C01 places, the records read out of git's answers, moved onto GitAnswer.schema.ts; the pure rules files kept; what part 4b takes.
-from: goals/schema-and-unions
 ---
 
 # Step 7, part 4a, 2026-12-01

@@ -2,7 +2,6 @@
 type: Research
 title: "Audit: logging, tracing, metrics, export and teardown in this repository"
 description: "What the telemetry layers do today, where they stop, the resources with no teardown, and where the guidance could live."
-from: explorations/observability
 ---
 
 # Logging, telemetry and teardown audit: inventory-import

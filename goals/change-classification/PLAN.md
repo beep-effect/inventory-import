@@ -2,7 +2,6 @@
 type: Plan
 title: "change-classification, plan"
 description: The steps of the change-classification goal in order, what each waits on and what it returns.
-from: explorations/ideal-architecture
 ---
 
 # Plan

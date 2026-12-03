@@ -17,9 +17,10 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
+import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { Suggestion, storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByModel, suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { Activity } from "@inventory/kernel/Activity"
@@ -62,20 +63,6 @@ export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor"
  */
 export const asSuggester = (actor: Actor): Actor => Actor.make({ ...actor, agent: O.some(suggester) })
 
-/**
- * Why the rules answered when the organization has used the day's model calls, from the allowance's own words.
- *
- * @category formatting
- */
-export const usedUpSentence = (words: string): string => `${words}, so the rules answered.`
-
-/**
- * Why nobody was asked when every open row already has a suggestion, or none can have one.
- *
- * @category constants
- */
-export const nothingToAsk = "Nothing was left to suggest, so no model was asked."
-
 const toJson = S.encodeEffect(S.fromJsonString(SuggestDigest))
 
 // What the model is told. It picks and names; it is never asked to count or to rate itself.
@@ -98,15 +85,15 @@ const system = A.join(
 export class Proposed extends S.Opaque<Proposed, { readonly brand: unique symbol }>()(
   S.Struct({
     suggestions: S.Array(ProposedSuggestion),
-    answeredBy: AnsweredBy,
-    lines: S.Array(S.String)
+    answeredBy: SuggestionAnswer,
+    lines: S.NonEmptyArray(SuggestionLine)
   }).annotate({ identifier: "Proposed", description: "Suggestions worked out before storage." })
 ) {}
 export declare namespace Proposed {
   export interface Encoded {
     readonly suggestions: ReadonlyArray<ProposedSuggestion.Encoded>
-    readonly answeredBy: AnsweredBy.Encoded
-    readonly lines: ReadonlyArray<string>
+    readonly answeredBy: SuggestionAnswer.Encoded
+    readonly lines: readonly [SuggestionLine.Encoded, ...ReadonlyArray<SuggestionLine.Encoded>]
   }
 }
 
@@ -125,25 +112,33 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
 }): Effect.fn.Return<Proposed, never, R | Answerer> {
   const answerer = yield* Answerer
   const asked = digest(input.source)
+  const fallback = SuggestionFallback.cases
   if (questions(asked) === 0) {
     return Proposed.make({
       suggestions: [],
-      answeredBy: AnsweredBy.cases.Rules.make({ reason: nothingToAsk }),
-      lines: ["Suggested nothing: every row the rules cannot fix has a suggestion already, or has nothing to go on"]
+      answeredBy: SuggestionAnswer.cases.Rules.make({ cause: fallback.NoQuestions.make({}) }),
+      lines: [SuggestionLine.cases.NoQuestions.make({})]
     })
   }
   // One call from the day's allowance, taken before the call is made, and only when there is a model to ask.
   const call = ModelAvailability.is.on(answerer.status) ? yield* input.take : taken
-  const byRules = (reason: string): Proposed => {
+  const byRules = (cause: SuggestionFallback): Proposed => {
     const checked = guard({ source: input.source, answer: answerByRules(asked), by: suggestedByRule })
     return Proposed.make({
       suggestions: checked.suggestions,
-      answeredBy: AnsweredBy.cases.Rules.make({ reason }),
+      answeredBy: SuggestionAnswer.cases.Rules.make({ cause }),
       lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "rule" })
     })
   }
-  if (AllowanceAnswer.guards.usedUp(call)) return byRules(usedUpSentence(call.reason))
-  if (AllowanceAnswer.guards.uncounted(call)) return byRules(call.reason)
+  if (AllowanceAnswer.guards.usedUp(call)) {
+    return byRules(
+      O.match(call.dailyCalls, {
+        onNone: () => fallback.AllowanceUsed.make({}),
+        onSome: (count) => fallback.CountedAllowanceUsed.make({ count })
+      })
+    )
+  }
+  if (AllowanceAnswer.guards.uncounted(call)) return byRules(fallback.AllowanceUnavailable.make({}))
   const sent = yield* toJson(asked).pipe(ownValue("Suggestions.propose: the question to the model did not encode"))
   const answer = yield* answerer
     .ask(
@@ -156,7 +151,7 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
       SuggestAnswer
     )
     .pipe(asAgent(suggester), Effect.result)
-  if (Result.isFailure(answer)) return byRules(`${answer.failure.reason} The rules answered instead.`)
+  if (Result.isFailure(answer)) return byRules(fallback.ModelFailed.make({ kind: answer.failure.kind }))
   const { value, answeredBy } = answer.success
   const checked = guard({ source: input.source, answer: value, by: suggestedByModel(answeredBy.model) })
   return Proposed.make({
@@ -170,8 +165,8 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
 class Suggested extends S.Opaque<Suggested, { readonly brand: unique symbol }>()(
   S.Struct({
     made: S.Array(Suggestion),
-    answeredBy: AnsweredBy,
-    lines: S.Array(S.String),
+    answeredBy: SuggestionAnswer,
+    lines: S.NonEmptyArray(SuggestionLine),
     audited: S.Option(ActivityId).pipe(
       S.annotateKey({
         description:
@@ -183,8 +178,8 @@ class Suggested extends S.Opaque<Suggested, { readonly brand: unique symbol }>()
 declare namespace Suggested {
   export interface Encoded {
     readonly made: ReadonlyArray<Suggestion.Encoded>
-    readonly answeredBy: AnsweredBy.Encoded
-    readonly lines: ReadonlyArray<string>
+    readonly answeredBy: SuggestionAnswer.Encoded
+    readonly lines: readonly [SuggestionLine.Encoded, ...ReadonlyArray<SuggestionLine.Encoded>]
     readonly audited: O.Option<string>
   }
 }
@@ -223,7 +218,7 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
   const id = yield* random.uuidV4()
   const createdAt = yield* DateTime.now
   const n = suggestions.length
-  const who = AnsweredBy.match(proposed.answeredBy, {
+  const who = SuggestionAnswer.match(proposed.answeredBy, {
     Model: (by) => by.model,
     Rules: () => "the rules, with no model"
   })

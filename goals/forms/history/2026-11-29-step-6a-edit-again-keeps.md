@@ -2,7 +2,6 @@
 type: History
 title: "Step 6a: Edit again keeps only my changes"
 description: How the item editor keeps typed changes and takes the latest saved values for untouched boxes after a conflict.
-from: goals/forms
 ---
 
 # Step 6a, 2026-11-29

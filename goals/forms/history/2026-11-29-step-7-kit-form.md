@@ -2,7 +2,6 @@
 type: History
 title: "Step 7: the kit's old form is gone"
 description: Removal of the kit's old form, the standard for forms, and the acceptance evidence left for the last pull request.
-from: goals/forms
 ---
 
 # Step 7, 2026-11-29

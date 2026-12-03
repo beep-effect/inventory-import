@@ -21,10 +21,6 @@ import type * as HttpServerResponse from "effect/http/HttpServerResponse"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { RequestSource, SameOrigin } from "@inventory/kernel/SameOrigin"
 
-/** What a refused cross-site write is told: the one sentence, here and on the forwarding route (Model.route.ts). */
-export const crossSiteReason =
-  "This request came from another site, so it was refused. Open the app itself and try again there."
-
 /**
  * What the cross-site rule reads from `request`. `asWrite` judges it as a write whatever its method: a WebSocket
  * upgrade is a GET, and it opens a live read that follows a person's data (Model.route.ts).
@@ -66,7 +62,7 @@ export const SameOriginLive = Layer.succeed(
       const source = requestSourceOf({ request, asWrite: false })
       if (!RequestSource.allows(source)) {
         yield* logRefused(source)
-        return yield* CrossSiteRequest.make({ reason: crossSiteReason })
+        return yield* CrossSiteRequest.make({})
       }
       return yield* httpEffect
     })

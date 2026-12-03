@@ -2,7 +2,6 @@
 type: History
 title: Three catalog mutants mended after every mutant applies
 description: gundo-own, row-actcounted-holds and undo-actcounted-holds no longer applied once #767 made a sample apply every mutant
-from: goals/reference-grade
 ---
 
 # Three catalog mutants mended

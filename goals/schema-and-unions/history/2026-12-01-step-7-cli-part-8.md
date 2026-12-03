@@ -2,7 +2,6 @@
 type: History
 title: "Step 7, part 8: the unclustered lines"
 description: Forty-four of the CLI's 57 places with no cluster moved to a schema, a kit or a union, twelve kept with the orchestrator's reasons, and tagsCode's Held left for a part of its own.
-from: goals/schema-and-unions
 ---
 
 # Step 7, part 8, 2026-12-01

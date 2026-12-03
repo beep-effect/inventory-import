@@ -2,7 +2,6 @@
 type: Plan
 title: Defaults close-out, plan
 description: The steps that bring the rest of the defaults sweep to main, one pull request each, with where each stands.
-from: explorations/ideal-architecture
 ---
 
 # Plan

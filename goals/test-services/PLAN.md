@@ -2,7 +2,6 @@
 type: Plan
 title: "Test services, plan"
 description: The six pull requests of the test-services goal, the inventory rows each takes, and their status.
-from: explorations/effect-test-services
 ---
 
 # Plan

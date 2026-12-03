@@ -13,7 +13,7 @@ import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
 import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ResultTableOutcome, ResultTableText } from "@inventory/catalog-web/Result/ResultTable.component"
 import { columns } from "@inventory/catalog-web/Result/ResultTable.data"
 import { Code } from "@inventory/ui/Code.component"
@@ -61,7 +61,7 @@ it("shows the name, outcome, reason, SKU and row through the table's columns", (
     part: O.some(2),
     sku: "BOLT",
     name: "Hex bolt",
-    reason: "Already stored."
+    reason: OutcomeReason.cases.AsWritten.make({ text: "Already stored." })
   })
   expect(A.map(columns, (column) => [column.label, ReactDOMServer.renderToStaticMarkup(column.cell(row))])).toEqual([
     ["Name", "Hex bolt"],
