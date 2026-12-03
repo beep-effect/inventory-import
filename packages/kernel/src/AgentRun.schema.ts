@@ -10,9 +10,7 @@ import * as S from "effect/Schema"
 import { Role, hasRole } from "./Role.schema.ts"
 import { aboutClass, aboutProperty } from "./Terms.rules.ts"
 import { DisplayName } from "./Text.schema.ts"
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("AgentRun")
+import { $I } from "./internal/identity.ts"
 
 /**
  * An agent run: which agent is acting, and the most it may do. It always acts for the signed-in person (the
@@ -39,7 +37,7 @@ export class AgentRun extends S.Opaque<AgentRun, { readonly brand: unique symbol
       })
     )
   }).pipe(
-    $I.annoteSchema("AgentRun", {
+    $I.annotate("AgentRun", {
       description: "Which agent acts for the signed-in person, and the most it may do",
       ...aboutClass("inv:AgentRun")
     })

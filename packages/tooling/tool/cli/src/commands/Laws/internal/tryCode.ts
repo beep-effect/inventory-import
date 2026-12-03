@@ -77,8 +77,13 @@ export const specifierName = (node: O.Option<Node>): string =>
     onSome: (named) =>
       named.type === syntaxNodeTypes.Literal ? O.getOrElse(stringValueOf(named), () => "") : nameOf(named)
   })
-/** ESTree node types shared by the parser readers. */
-export const syntaxNodeTypes = { Identifier: "Identifier", Literal: "Literal", Property: "Property" } as const
+/** ESTree node and comment types shared by parser readers. */
+export const syntaxNodeTypes = {
+  Block: "Block",
+  Identifier: "Identifier",
+  Literal: "Literal",
+  Property: "Property"
+} as const
 
 /** Whether a node is of one of these types. */
 export const typeIs: {

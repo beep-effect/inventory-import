@@ -46,6 +46,7 @@
     "@beep/cli-help": "workspace:*",
     "@beep/csv": "workspace:*",
     "@beep/d1": "workspace:*",
+    "@beep/identity-next": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/openrouter": "workspace:*",

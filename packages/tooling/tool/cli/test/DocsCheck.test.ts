@@ -102,52 +102,54 @@ const passing: Tree = {
  * `docs commands --write` and `docs map --write`, then `docs check` after `then` wrote its files: whether the check
  * passed and what it printed.
  */
-const runCommand = (command: string) => (then: Readonly<Record<string, string | ((page: string) => string)>>) =>
-  inTree(
-    passing,
-    Effect.gen(function* () {
-      yield* onMain()
-      const repo = yield* Repo
-      const app = yield* forwardedHelp("app")
-      const ontology = yield* forwardedHelp("ontology")
-      // The two forwarded CLIs answer with their help; every other process runs.
-      const runner = yield* Layer.build(
-        repoRunLayer((command, args, options) =>
-          A.contains(args, "help-tree")
-            ? Effect.succeed(
-                toolAnswer({
-                  bytes: new Uint8Array(),
-                  stdout: Str.includes("ontology")(options?.cwd ?? "") ? ontology : app,
-                  stderr: "",
-                  code: 0
-                })
-              )
-            : repo.run(command, args, options)
+const runCommandOn =
+  (initial: Tree) => (command: string) => (then: Readonly<Record<string, string | ((page: string) => string)>>) =>
+    inTree(
+      { ...passing, ...initial },
+      Effect.gen(function* () {
+        yield* onMain()
+        const repo = yield* Repo
+        const app = yield* forwardedHelp("app")
+        const ontology = yield* forwardedHelp("ontology")
+        // The two forwarded CLIs answer with their help; every other process runs.
+        const runner = yield* Layer.build(
+          repoRunLayer((command, args, options) =>
+            A.contains(args, "help-tree")
+              ? Effect.succeed(
+                  toolAnswer({
+                    bytes: new Uint8Array(),
+                    stdout: Str.includes("ontology")(options?.cwd ?? "") ? ontology : app,
+                    stderr: "",
+                    code: 0
+                  })
+                )
+              : repo.run(command, args, options)
+          )
         )
-      )
-      const cli = (words: ReadonlyArray<string>) => beep(words).pipe(Effect.provideContext(runner))
-      yield* cli(["docs", "commands", "--write"])
-      yield* cli(["docs", "map", "--write"])
-      yield* Effect.forEach(
-        R.toEntries(then),
-        ([file, change]) => {
-          const path = repo.join(repo.root, file)
-          return typeof change === "string"
-            ? repo.write(path, change)
-            : repo.text(path).pipe(
-                Effect.map(change),
-                Effect.flatMap((text) => repo.write(path, text))
-              )
-        },
-        { concurrency: 1, discard: true }
-      )
-      const mark = yield* consoleMark
-      const passed = yield* Effect.isSuccess(cli(["docs", command]))
-      const [outs, errs] = yield* linesSince(mark)
-      return { passed, out: A.map(outs, String), err: A.map(errs, String) }
-    })
-  )
+        const cli = (words: ReadonlyArray<string>) => beep(words).pipe(Effect.provideContext(runner))
+        yield* cli(["docs", "commands", "--write"])
+        yield* cli(["docs", "map", "--write"])
+        yield* Effect.forEach(
+          R.toEntries(then),
+          ([file, change]) => {
+            const path = repo.join(repo.root, file)
+            return typeof change === "string"
+              ? repo.write(path, change)
+              : repo.text(path).pipe(
+                  Effect.map(change),
+                  Effect.flatMap((text) => repo.write(path, text))
+                )
+          },
+          { concurrency: 1, discard: true }
+        )
+        const mark = yield* consoleMark
+        const passed = yield* Effect.isSuccess(cli(["docs", command]))
+        const [outs, errs] = yield* linesSince(mark)
+        return { passed, out: A.map(outs, String), err: A.map(errs, String) }
+      })
+    )
 
+const runCommand = runCommandOn({})
 const run = runCommand("check")
 
 /** What a run can fail with: a schema's, the repository's or the command line's. */
@@ -179,15 +181,18 @@ describe("docs check, whole", () => {
       expect(
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
-      expect(A.takeRight(out, 8)).toEqual([
+      expect(A.takeRight(out, 11)).toEqual([
         "docs:check OK  the frontmatter of 16 documents is a YAML mapping or absent, and their 63 links into the repository each name a path that is there",
         "docs:check OK  16 documents held to OKF 0.3: 8 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
+        "field links  about: 0 values, 0 resolved",
+        "field links  carriedFrom: 0 values, 0 resolved",
         "field links  goals: 0 values, 0 resolved",
         "field links  supersedes: 0 values, 0 resolved",
         "field links  superseded_by: 0 values, 0 resolved",
         "field links  confirms: 0 values, 0 resolved",
-        "docs:check OK  11 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 0 Glossary"
+        "field links  broader: 0 values, 0 resolved",
+        "docs:check OK  11 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 0 Glossary, 0 Term"
       ])
     })
   )
@@ -236,11 +241,104 @@ describe("docs check, whole", () => {
     })
   )
 
+  it.effect(
+    "admits only the inherited origin while another change to its document is checked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const path = "docs/old-note.md"
+      const old = "---\ntype: Note\ntitle: Old\ndescription: A note.\nfrom: explorations/e\n---\n"
+      const history = "---\ntype: History\ntitle: Origin migration\ndescription: Origin migration.\n---\n"
+      const pending = "goals/documents-graph/history/2026-12-03-step-6-origin-command.md"
+      const closed = "goals/documents-graph/history/2026-12-03-step-6-origin-sweep.md"
+      const initial = { [path]: old, [pending]: history }
+      for (const committed of [{ [path]: old }, { ...initial, [closed]: history }]) {
+        const strict = yield* runCommandOn(committed)("check")({})
+        expect(strict.passed).toBe(false)
+        expect(A.some(strict.err, Str.includes(path + ":5 gives a Note the key `from`"))).toBe(true)
+      }
+      const same = yield* runCommandOn(initial)("check")({ [path]: Str.replace("A note.", "An amended note.") })
+      expect(same.passed).toBe(true)
+      expect(same.out).toContain("docs check  1 inherited origin fields await docs migrate-origins --write")
+      const changed = yield* runCommandOn(initial)("check")({
+        [path]: Str.replace("explorations/e", "goals/g"),
+        "docs/new.md": old
+      })
+      expect(changed.passed).toBe(false)
+      for (const file of [path, "docs/new.md"])
+        expect(A.some(changed.err, (line) => Str.includes(file + ":5 gives a Note the key `from`")(line))).toBe(true)
+      const extra = yield* runCommandOn(initial)("check")({
+        [path]: Str.replace("title: Old", "unexpected: true\ntitle: Old")
+      })
+      expect(extra.passed).toBe(false)
+      expect(A.some(extra.err, Str.includes("gives a Note the key `unexpected`"))).toBe(true)
+    })
+  )
+  it.effect(
+    "refuses a subject or predecessor of the wrong kind",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const report = yield* run({
+        "goals/g/SPEC.md": Str.replace("from: explorations/e", "from: explorations/e\ncarriedFrom: explorations/e"),
+        "docs/n.md": "---\ntype: Note\ntitle: N\ndescription: A note.\nabout: decisions/2026-12-03-a\n---\n"
+      })
+      expect(report.passed).toBe(false)
+      expect(report.err).toContain("goals/g/SPEC.md:7  carriedFrom: explorations/e — names an Exploration; takes Goal")
+      expect(report.err).toContain(
+        "docs/n.md:5  about: decisions/2026-12-03-a — names a Decision; takes Goal or Exploration"
+      )
+    })
+  )
+
+  it.effect("refuses a project origin in the otherwise extensible bundle index", () =>
+    Effect.map(
+      run({ "goals/index.md": Str.replace('okf_version: "0.3"', 'okf_version: "0.3"\nfrom: explorations/e') }),
+      ({ passed, err }) => {
+        expect(passed).toBe(false)
+        expect(A.some(err, Str.includes("goals/index.md:3  from:"))).toBe(true)
+      }
+    )
+  )
+
+  it.effect("checks term definitions and resolves each broader term through the public command", () => {
+    const term = (fields: string) =>
+      `---\ntype: Term\ntitle: Word\ndescription: A word.\nsection: Words\n${fields}---\n`
+    return Effect.map(
+      run({
+        "docs/terms/goal.md": term(""),
+        "docs/orphan.md": term(""),
+        "docs/terms/Bad Name.md": term(""),
+        "docs/terms/empty.md": Str.replace("A word.", '"   "')(term("")),
+        "docs/terms/carried-goal.md": term("broader: terms/goal\n"),
+        "docs/terms/many.md": term("broader:\n  - terms/goal\n  - terms/goal\n"),
+        "docs/terms/absent.md": term("broader: terms/gone\n"),
+        "docs/terms/wrong.md": term("broader: goals/g\n"),
+        "docs/terms/unlabelled.md": "---\ntype: Term\nsection: Words\n---\n"
+      }),
+      ({ passed, out, err }) => {
+        expect(passed).toBe(false)
+        expect(out).toContain("field links  broader: 4 values, 1 resolved")
+        expect(
+          A.some(
+            err,
+            (line) =>
+              Str.includes("docs/terms/many.md:6  broader:")(line) && Str.includes("expected one text identifier")(line)
+          )
+        ).toBe(true)
+        for (const path of ["docs/orphan.md", "docs/terms/Bad Name.md"])
+          expect(A.join(err, "\n")).toContain(path + ":2 declares a Term")
+        expect(A.join(err, "\n")).toContain("docs/terms/empty.md:4 gives")
+        expect(err).toContain(
+          "docs/terms/absent.md:6  broader: terms/gone — no such term at docs/terms/gone.md; takes Term"
+        )
+        expect(err).toContain("docs/terms/wrong.md:6  broader: goals/g — names a Goal; takes Term")
+        for (const key of ["title", "description"]) expect(A.join(err, "\n")).toContain(`is a Term with no \`${key}\``)
+      }
+    )
+  })
+
   it.effect("refuses a goal pointing at a missing exploration", () =>
     Effect.map(run({ "goals/g/SPEC.md": Str.replace("explorations/e", "explorations/gone") }), ({ passed, err }) => {
       expect(passed).toBe(false)
       expect(err).toEqual([
-        "goals/g/SPEC.md:6  from: explorations/gone — no such exploration at explorations/gone/README.md; takes Goal or Exploration"
+        "goals/g/SPEC.md:6  from: explorations/gone — no such exploration at explorations/gone/README.md; takes Exploration"
       ])
     })
   )
@@ -250,9 +348,7 @@ describe("docs check, whole", () => {
       run({ "goals/g/SPEC.md": Str.replace("explorations/e", "decisions/2026-12-03-a") }),
       ({ passed, err }) => {
         expect(passed).toBe(false)
-        expect(err).toEqual([
-          "goals/g/SPEC.md:6  from: decisions/2026-12-03-a — names a Decision; takes Goal or Exploration"
-        ])
+        expect(err).toEqual(["goals/g/SPEC.md:6  from: decisions/2026-12-03-a — names a Decision; takes Exploration"])
       }
     )
   )
@@ -263,7 +359,7 @@ describe("docs check, whole", () => {
       expect(A.join(err, "\n")).toContain("is not what the CLIs' help makes of it")
       expect(A.join(err, "\n")).toContain('docs/commands.md:2 gives `type` "Ledger"')
       expect(A.join(err, "\n")).toContain(
-        "Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note or Glossary"
+        "Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note, Glossary or Term"
       )
     })
   )
@@ -334,7 +430,7 @@ describe("docs check, whole", () => {
       const output = A.join(err, "\n")
       expect(output).toContain('decisions/2026-12-03-b.md:2 gives `type` "Ledger"')
       expect(output).toContain(
-        "Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note or Glossary"
+        "Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note, Glossary or Term"
       )
       expect(output).toContain('decisions/2026-12-03-c.md:4 gives `date` "yesterday"')
       expect(output).toContain("has no usable")

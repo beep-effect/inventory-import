@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -40,9 +41,11 @@ const nonGoalDestinations = (input: {
 /** Render the same edge findings in the graph and in the documents check. */
 export const fieldReport = Effect.fn("Docs.fieldReport")(function* ({
   check,
+  inherited = HashSet.empty<string>(),
   confirmationsReported = []
 }: {
   readonly check: boolean
+  readonly inherited?: HashSet.HashSet<string>
   readonly confirmationsReported?: ReadonlyArray<string>
 }): Effect.fn.Return<number, CheckFailed | RepoError, Corpus> {
   const corpus = yield* Corpus
@@ -62,7 +65,8 @@ export const fieldReport = Effect.fn("Docs.fieldReport")(function* ({
           (field.name === "confirms" && A.contains(confirmationsReported, from))
         )
           return []
-        const say = check && !FieldTarget.guards.Legacy(target) ? err : out
+        const awaiting = field.name === "from" && HashSet.has(inherited, from) && FieldTarget.guards.WrongKind(target)
+        const say = check && !awaiting && !FieldTarget.guards.Legacy(target) ? err : out
         return [
           say(`${from}:${line}  ${field.name}: ${written} — ${target.reason}; takes ${A.join(field.targets, " or ")}`)
         ]

@@ -1,5 +1,7 @@
 # Observability in this repository
 
+A package not yet swept still uses the old composer.
+
 How failures, logs and telemetry are written here, on top of the copied skill. The rules, each with its check, are in
 `docs/standards/errors.md` and `docs/standards/config-and-logs.md`; this file is the how-to. Its failure half is
 whole, as `goals/failures-said` built it and read against the code on 2026-11-29; `goals/rich-telemetry` adds the
@@ -159,10 +161,10 @@ Info for the rest. `ErrorReporter.severity` is a key Effect reads off the error
 (`node_modules/effect/src/ErrorReporter.ts`); on an `S.TaggedError` it is a getter.
 
 ```ts
-export class LastAdmin extends S.TaggedError<LastAdmin, { readonly brand: unique symbol }>($I`LastAdmin`)(
+export class LastAdmin extends S.TaggedError<LastAdmin, { readonly brand: unique symbol }>($I.id("LastAdmin"))(
   "LastAdmin",
   { reason: Sentence },
-  $I.annoteError<LastAdmin>("LastAdmin", { description: "…", httpApiStatus: 409 })
+  { description: "…", httpApiStatus: 409 }
 ) {
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"

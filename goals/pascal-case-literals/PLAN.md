@@ -2,7 +2,6 @@
 type: Plan
 title: PascalCase literals, plan
 description: The order of the PascalCase-literals work, from the decisions and the census to the law, a sweep in waves by package, the stored words' migration, and the close.
-from: explorations/ideal-architecture
 ---
 
 # Plan

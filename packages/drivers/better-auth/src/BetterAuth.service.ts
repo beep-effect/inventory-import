@@ -6,9 +6,7 @@
  * Every call into Better Auth is a span (`BetterAuth.handle`, `BetterAuth.session`) carrying the endpoint and the
  * answer's status, never an email, a password or a cookie.
  *
- * The full `better-auth`, not `better-auth/minimal`: minimal cannot take a direct database connection ("Direct database
- * connection requires Kysely") and has no migration planner, and a host hands Better Auth its D1 binding itself (Better
- * Auth builds its own Kysely D1 dialect from it). Minimal would mean an ORM adapter and a second schema.
+ * The site supplies a database adapter to the minimal Better Auth runtime.
  *
  * @packageDocumentation
  */
@@ -31,7 +29,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import type { BetterAuthOptions } from "better-auth"
-import { betterAuth } from "better-auth"
+import { betterAuth } from "better-auth/minimal"
 
 import * as Span from "@beep/observability/Span"
 

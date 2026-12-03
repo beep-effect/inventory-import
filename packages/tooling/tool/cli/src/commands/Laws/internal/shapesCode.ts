@@ -636,7 +636,8 @@ const annotatedAsSchema = (node: unknown): boolean =>
       A.some(
         nodesIn(call["arguments"]),
         (argument) =>
-          argument.type === "CallExpression" && O.exists(calleeName(argument), (name) => name === "annoteSchema")
+          argument.type === "CallExpression" &&
+          (O.contains(calleeName(argument), "annoteSchema") || moduleMember(argument, "$I", "annotate"))
       )
   )
 

@@ -125,7 +125,7 @@ Then `goals/<slug>/SPEC.md` is seeded from the brief, the exploration is set to 
 and the goal links to the research and decisions rather than copying them.
 
 A goal Benjamin asks for by name, or that a logged decision opens, is valid without a brief when its SPEC cites that
-request or decision; it names the exploration whose decisions it logs in `from:`. A goal’s `from:` holds the packet identifier, such as `explorations/ideal-architecture`. The graph resolves a bare slug in the packet’s `goals:` list as `goals/<slug>`. A packet's `goals:` lists every
+request or decision; it names the exploration whose decisions it logs in `from:`. A goal’s `from:` holds the packet identifier, such as `explorations/ideal-architecture`. A goal that continues another also gives its predecessor in `carriedFrom:`. References and notes name their subject in `about:`; plans, histories, research reports and captures take their packet from the folder. The graph resolves a bare slug in the packet’s `goals:` list as `goals/<slug>`. A packet's `goals:` lists every
 goal whose `from:` names it, and its README says which came from a brief (ideal-architecture DECISIONS.md, "goals
 without a brief", 2026-11-29). A brief Benjamin signed stands as signed: a later correction is a dated status line
 at its top ("the briefs signed as written").
@@ -133,8 +133,8 @@ at its top ("the briefs signed as written").
 `bun run beep docs check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
 that is a YAML mapping and names its `type`, links that lead somewhere, and an `index.md` or `log.md` held to the
 format's rule for one (goals/documents-graph, step 3). It holds each file's frontmatter to the schema of its type too:
-the `type` is one of fifteen (`Decision`, `History`, `Reference`, `Research`, `Plan`, `Goal`, `Standard`, `Brief`,
-`Exploration`, `Capture`, `Decisions`, `Index`, `Guide`, `Note`, `Glossary`), and a key the type does not declare, a
+the `type` is one of sixteen (`Decision`, `History`, `Reference`, `Research`, `Plan`, `Goal`, `Standard`, `Brief`,
+`Exploration`, `Capture`, `Decisions`, `Index`, `Guide`, `Note`, `Glossary`, `Term`), and a key the type does not declare, a
 key it requires missing or a value of the wrong shape is refused with the file, the line and what is allowed. The
 schemas are the one source of the `status` and `stage` words above, and the check refuses this page when they differ
 (goals/documents-graph, step 4). The folder's own `index.md` declares `okf_version: "0.3"` and links here.

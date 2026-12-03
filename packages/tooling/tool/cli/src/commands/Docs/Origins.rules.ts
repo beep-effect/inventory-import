@@ -1,0 +1,47 @@
+/**
+ * Classify origins that predate the separation of a goal's origin, its predecessor and a document's subject.
+ *
+ * @packageDocumentation
+ */
+
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+
+export const commandHistory = "goals/documents-graph/history/2026-12-03-step-6-origin-command.md"
+export const sweepHistory = "goals/documents-graph/history/2026-12-03-step-6-origin-sweep.md"
+
+/** The only frozen file whose origin migration was ruled. */
+export const verdictsOrigin = {
+  path: "goals/defaults-at-boundaries/VERDICTS.md",
+  before: "1fd163f79a7f6c9f72bc6abd083f0736af87b4727f04bb5225b1495b5da1d133",
+  after: "9f7686b16a8a0ead754a93a34f2730bd1b328b38d0d20ba341cdf64d9387c567"
+} as const
+
+const carriedGoals: Readonly<Record<string, string>> = {
+  "goals/alchemy-off-the-pin/SPEC.md": "goals/reference-grade",
+  "goals/ci-cache/SPEC.md": "goals/ci-speed",
+  "goals/package-quality-loop/SPEC.md": "goals/quality",
+  "goals/quality-shortlist-build/SPEC.md": "goals/package-quality-loop"
+}
+
+/** The exploration named in the rulings for these predecessor links. */
+export const carriedExploration = "explorations/ideal-architecture"
+
+/** What to do with this type's old origin. */
+export const originAction = ({
+  type,
+  value
+}: {
+  readonly type: unknown
+  readonly value: unknown
+}): "drop" | "about" | "carry" | undefined => {
+  if (type === "Goal") return typeof value === "string" && Str.startsWith("goals/")(value) ? "carry" : undefined
+  if (type === "Reference" || type === "Note") return "about"
+  if (type === "History" || type === "Plan" || type === "Research" || type === "Capture") return "drop"
+  return undefined
+}
+
+/** The original value of a ruled carried goal. */
+export const ruledCarry = ({ path, from }: { readonly path: string; readonly from: string }): boolean =>
+  O.contains(R.get(carriedGoals, path), from)

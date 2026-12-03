@@ -101,7 +101,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         )
       ).toBe(readerTags.english)
       const raw = yield* person.send("/api/auth/get-session", read)
-      expect(raw.json).toMatchObject({ user: { email: "reader@example.test" } })
+      expect(raw.json).toMatchObject({ user: { email: "reader@example.test", emailVerified: 0 } })
       expect(raw.json).not.toHaveProperty("user.language")
       expect(raw.json).not.toHaveProperty("user.timeZone")
     })
@@ -121,6 +121,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         extra: {}
       })
       expect(signUp.status).toBe(200)
+      expect(signUp.json).toMatchObject({ user: { emailVerified: 0 } })
       const signUpCookieOption = signUp.setCookie
       assertTrue(O.isSome(signUpCookieOption), "expected signUpCookie to be present")
       const signUpCookie = signUpCookieOption.value
@@ -663,6 +664,7 @@ layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" }
       const marcus = browser("10.1.0.1")
       const signIn = yield* marcus.signIn("marcus@example-works.test")
       expect(signIn.status).toBe(200)
+      expect(signIn.json).toMatchObject({ user: { emailVerified: 1 } })
       const signInCookieOption = signIn.setCookie
       assertTrue(O.isSome(signInCookieOption), "expected signInCookie to be present")
       const signInCookie = signInCookieOption.value
@@ -718,6 +720,7 @@ layer(signInApp({ ...signInStart, settings: { BETTER_AUTH_URL: "https://app.exam
         extra: there
       })
       expect(signIn.status).toBe(200)
+      expect(signIn.json).toMatchObject({ user: { emailVerified: 1 } })
       const signInCookieOption = signIn.setCookie
       assertTrue(O.isSome(signInCookieOption), "expected signInCookie to be present")
       const signInCookie = signInCookieOption.value

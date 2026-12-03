@@ -51,6 +51,43 @@ describe("docs check, the decisions", () => {
     })
   )
 
+  it.effect("accepts the two ruled verdicts hashes before the sweep and only the migrated bytes afterwards", () =>
+    inGitTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const file = "goals/defaults-at-boundaries/VERDICTS.md"
+        const actual = yield* repo.text(repo.resolve(import.meta.dirname, "../../../../..", file))
+        const old = Str.replace(/^about: /m, "from: ")(actual)
+        const migrated = Str.replace(/^from: /m, "about: ")(old)
+        const help = "---\ntype: History\ntitle: Origins\ndescription: Origins.\n---\n"
+        yield* repo.write(
+          repo.join(repo.root, "goals/documents-graph/history/2026-12-03-step-6-origin-command.md"),
+          help
+        )
+        yield* repo.write(
+          repo.join(repo.root, frozenPath),
+          json({ [file]: "9f7686b16a8a0ead754a93a34f2730bd1b328b38d0d20ba341cdf64d9387c567" })
+        )
+        for (const closed of [false, true]) {
+          if (closed)
+            yield* repo.write(
+              repo.join(repo.root, "goals/documents-graph/history/2026-12-03-step-6-origin-sweep.md"),
+              help
+            )
+          for (const [text, failed] of [
+            [old, closed],
+            [migrated, false],
+            [migrated + "!", true]
+          ] as const) {
+            yield* repo.write(repo.join(repo.root, file), text)
+            const report = yield* checked
+            expect(report.failed).toBe(failed)
+          }
+        }
+      })
+    )
+  )
   it.effect(
     "refuses an entry added to a frozen log, and names the command that moves it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

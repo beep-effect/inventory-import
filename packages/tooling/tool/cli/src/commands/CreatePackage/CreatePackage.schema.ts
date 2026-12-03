@@ -81,13 +81,12 @@ export declare namespace PackageRuns {
 }
 
 /**
- * A package's own name, or a context's: small letters and digits in at most four words joined by single hyphens,
- * starting with a letter, at most 40 characters. Each word becomes one word of the identity composer's name
- * (`stock-count` is `$StockCountId`), which `@beep/identity` spells for up to four.
+ * A package's own name, or a context's: small letters and digits in words joined by single hyphens,
+ * starting with a letter, at most 40 characters.
  *
  * @category schemas
  */
-export const PackageName = S.String.check(S.isPattern(/^[a-z][a-z0-9]*(?:-[a-z0-9]+){0,3}$/), S.isMaxLength(40)).pipe(
+export const PackageName = S.String.check(S.isPattern(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/), S.isMaxLength(40)).pipe(
   $I.annoteSchema("PackageName", { description: "A package's or a context's name: pricing, stock-count" })
 )
 /** The decoded value of `PackageName`. */

@@ -26,14 +26,14 @@ A goal is work with a definition of done. Each lives in `goals/<slug>/`:
   whose changed files are all Markdown, which is not compared
   ([decision](../explorations/merge-conflicts/decisions/2026-12-03-plan-law-against-main.md)).
 - `history/<date>-<lane>.md`: what a lane has to say of a step beyond its word (what it measured, what it left, what
-  waits on whom), frontmatter `type: History`, `title`, `description` and `from: goals/<slug>`. A lane adds its own
+  waits on whom), frontmatter `type: History`, `title` and `description`. A lane adds its own
   file and edits no other lane's, so two lanes never meet in one. A status cell may link to it.
 
 A goal is created when its exploration graduates (see [explorations](../explorations/README.md)), or when Benjamin
 asks for it by name or a logged decision opens it; such a goal needs no brief, and its SPEC cites the request or the
 decision (ideal-architecture DECISIONS.md, "goals without a brief", 2026-11-29). `from:` holds a document identifier. `goals/<slug>` resolves to the goal’s SPEC and `explorations/<slug>` to the exploration’s README. `from:` names the exploration whose
-decisions the goal logs; a goal carried on from another goal may name that goal instead (`package-quality-loop`,
-`from: goals/quality`). A goal links to the exploration's research and decisions and never copies them. `rg '^status:' goals` lists where every goal stands;
+decisions the goal logs. A goal that continues another names it in `carriedFrom:` (for example,
+`carriedFrom: goals/quality`). Plans, histories, research reports and captures omit `from:`. References and notes may name the goal or exploration they describe in `about:`. A goal links to the exploration's research and decisions and never copies them. `rg '^status:' goals` lists where every goal stands;
 git history is the archive.
 
 ## Running a goal with `/goal`
@@ -53,8 +53,8 @@ Benjamin's as his, and when only those are left the agent says which step, what 
 `bun run beep docs check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
 that is a YAML mapping and names its `type`, links that lead somewhere, and an `index.md` or `log.md` held to the
 format's rule for one (goals/documents-graph, step 3). It holds each file's frontmatter to the schema of its type too:
-the `type` is one of fifteen (`Decision`, `History`, `Reference`, `Research`, `Plan`, `Goal`, `Standard`, `Brief`,
-`Exploration`, `Capture`, `Decisions`, `Index`, `Guide`, `Note`, `Glossary`), and a key the type does not declare, a
+the `type` is one of sixteen (`Decision`, `History`, `Reference`, `Research`, `Plan`, `Goal`, `Standard`, `Brief`,
+`Exploration`, `Capture`, `Decisions`, `Index`, `Guide`, `Note`, `Glossary`, `Term`), and a key the type does not declare, a
 key it requires missing or a value of the wrong shape is refused with the file, the line and what is allowed. The
 schemas are the one source of the `status` words above, and the check refuses this page when they differ
 (goals/documents-graph, step 4). The folder's own `index.md` declares `okf_version: "0.3"` and links here.

@@ -17,25 +17,27 @@ under the repository's full type-check profile. The sources these rules come fro
 `standards/schema-first-development-prompt.md` and its `schema-first-development`, `effect-first-development`,
 `crispen` and `jsdoc-annotation-specialist` skills, and Effect's `SCHEMA.md` and `ARBITRARY.md`.
 
-In the examples, `S` is `effect/Schema` and `$I` is the module's identity composer
-(`$CsvId.create("CsvTable")` and the like, from `@beep/identity`).
+In the examples, `S` is `effect/Schema` and `$I` comes from the package's `src/internal/identity.ts`
+([Identity](identity.md)).
+
+A package not yet swept still uses the old composer.
 
 ## SF-1. A key, an element or a member is annotated as a key
 
 A struct field, a tuple element, the element of an array or record and a union member are described with
-`S.annotateKey` (or `$I.annoteKey`, which calls it), never `.annotate`. `.annotate` is for the schema as a whole: a
-non-class schema ends with `.pipe($I.annoteSchema("Name", { description }))`, a class takes `$I.annote(...)` (or an
-annotations object) as its last argument. Put the key annotation first in a field's pipe: after
+`S.annotateKey`. A plain schema ends with `.pipe($I.annotate("Name", { description }))`. A schema class with an identifier argument takes
+`$I.id("Name")` and a plain record with a literal description. A block or a wire-side annotation takes
+`$I.named("Name", { description })`. Put the key annotation first in a field's pipe: after
 `S.OptionFromOptionalKey` or a decoding default it is dropped from the generated JSON Schema.
 
 ```ts
 export class Supplier extends S.Opaque<Supplier, { readonly brand: unique symbol }>()(
   S.Struct({
-    name: S.NonEmptyString.pipe($I.annoteKey("Supplier.name", { description: "Name on the supplier's invoices" })),
+    name: S.NonEmptyString.pipe(S.annotateKey({ description: "Name on the supplier's invoices" })),
     codes: S.Array(S.NonEmptyString.annotateKey({ description: "One supplier code" })).pipe(
       S.annotateKey({ description: "Codes the supplier uses" })
     )
-  }).pipe($I.annoteSchema("Supplier", { description: "A company items are bought from" }))
+  }).pipe($I.annotate("Supplier", { description: "A company items are bought from" }))
 ) {}
 // S.resolveAnnotationsKey(Supplier.fields.name)?.description === "Name on the supplier's invoices"
 ```
@@ -77,7 +79,7 @@ export const Received = S.Struct({
   at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the delivery arrived" })),
   wait: S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it waited" })),
   size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "File size" }))
-})
+}).pipe($I.annotate("Received", { description: "When a file arrived, its wait and its size" }))
 ```
 
 No field holding a time, duration, byte size, amount or secret is `S.String`, `S.Int` or `S.Finite`
@@ -95,7 +97,8 @@ with `S.decodeTo`. `S.Trim` is the ready-made trimming string. Business code nev
 ```ts
 export const Sku = S.String.pipe(
   S.decodeTo(S.Trimmed, SchemaTransformation.trim()),
-  S.decodeTo(S.String, { decode: SchemaGetter.toUpperCase(), encode: SchemaGetter.passthrough() })
+  S.decodeTo(S.String, { decode: SchemaGetter.toUpperCase(), encode: SchemaGetter.passthrough() }),
+  $I.annotate("Sku", { description: "A stock code in uppercase" })
 )
 // "  bolt-m8 " decodes to "BOLT-M8"
 ```
@@ -149,7 +152,7 @@ export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
       S.withConstructorDefault(Effect.succeed(true)),
       S.withDecodingDefaultTypeKey(Effect.succeed(true))
     )
-  }).pipe($I.annoteSchema("Line", { description: "One line" }))
+  }).pipe($I.annotate("Line", { description: "One line" }))
 ) {}
 // Line.make({}) has note None, tags [], active true; decoding {} gives active true
 ```
@@ -168,12 +171,12 @@ type and tests nothing again, as SF-3 to SF-5 ask for clean-ups, absence and def
 
 ```ts
 // a list that must hold one at least: decodes to readonly [string, ...Array<string>]
-export const Recipients = S.NonEmptyArray(S.String)
+export const Recipients = S.NonEmptyArray(S.String).pipe($I.annotate("Recipients", { description: "One or more recipients" }))
 // or, when the type stays ReadonlyArray<string>
-export const Tags = S.Array(S.String).check(S.isNonEmpty())
+export const Tags = S.Array(S.String).check(S.isNonEmpty()).pipe($I.annotate("Tags", { description: "One or more tags" }))
 // a text that must hold something
-export const Label = S.NonEmptyString
-export const Name = S.String.check(S.isNonEmpty())
+export const Label = S.NonEmptyString.pipe($I.annotate("Label", { description: "A non-empty label" }))
+export const Name = S.String.check(S.isNonEmpty()).pipe($I.annotate("Name", { description: "A non-empty name" }))
 ```
 
 A test that branches on a result the code just computed (the rows an insert returned, the problems a review found)
@@ -208,17 +211,17 @@ an inline `S.Literals` in one field that nothing branches on may stay.
 ```ts
 const DelimiterChoiceKind = LiteralKit(["Detect", "Fixed"])
 class Detect extends S.Opaque<Detect, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Detect") }).pipe($I.annoteSchema("Detect", { description: "Find the delimiter" }))
+  S.Struct({ kind: S.tag("Detect") }).pipe($I.annotate("Detect", { description: "Find the delimiter" }))
 ) {}
 class Fixed extends S.Opaque<Fixed, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Fixed"),
     delimiter: S.Literals([",", ";"]).pipe(S.annotateKey({ description: "The delimiter" }))
-  }).pipe($I.annoteSchema("Fixed", { description: "Use this delimiter" }))
+  }).pipe($I.annotate("Fixed", { description: "Use this delimiter" }))
 ) {}
 export const DelimiterChoice = DelimiterChoiceKind.mapMembers(() => Tuple.make(Detect, Fixed)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("DelimiterChoice", { description: "How the delimiter is chosen" })
+  $I.annotate("DelimiterChoice", { description: "How the delimiter is chosen" })
 )
 export const describeChoice = DelimiterChoice.match({
   Detect: () => "detected",
@@ -244,7 +247,9 @@ sometimes called a "toArbitrary" annotation), or the test passes `Arbitrary.sche
 schema has the property "generates only valid values".
 
 ```ts
-export const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 1_000_000 }))
+export const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 1_000_000 })).pipe(
+  $I.annotate("Count", { description: "A whole number from 0 to 1,000,000" })
+)
 
 it.prop("Count generates only valid values", [Arbitrary.schema(Count)], ([n]) => {
   expect(S.is(Count)(n)).toBe(true)
@@ -265,7 +270,7 @@ existing "generates only valid values" tests stay as they are until each is touc
 ```ts
 export const Count = S.Int.check(
   S.isBetween({ minimum: 0, maximum: 1_000_000 }, { expected: "a count from 0 to 1,000,000" })
-)
+).pipe($I.annotate("Count", { description: "A whole number from 0 to 1,000,000" }))
 
 const asserts = new TestSchema.Asserts(Count)
 
@@ -307,7 +312,7 @@ Judged: the reviewer (`.claude/agents/reviewer.md`) and the trait `behaviour-sit
 
 ## SF-9. Which schema form, and its types under its own name
 
-Plain data is `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({...}).pipe($I.annoteSchema(...))) {}`,
+Plain data is `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({...}).pipe($I.annotate("X", { description }))) {}`,
 built with `X.make(...)`. A schema with instance members, an `.extend` chain or a stored entity is `S.Class` or
 `S.TaggedClass`; an error is `S.TaggedError`. Every class and Opaque carries the brand.
 
@@ -321,7 +326,7 @@ Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
   written out.
 
   ```ts
-  export const Sku = S.String.pipe(S.brand("Sku"), $I.annoteSchema("Sku", { description: "A stock code" }))
+  export const Sku = S.String.pipe(S.brand("Sku"), $I.annotate("Sku", { description: "A stock code" }))
   export type Sku = typeof Sku.Type
   export declare namespace Sku {
     export type Encoded = string
@@ -364,7 +369,7 @@ Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
 
   ```ts
   export class Supplier extends S.Opaque<Supplier, { readonly brand: unique symbol }>()(
-    S.Struct({ name: S.NonEmptyString }).pipe($I.annoteSchema("Supplier", { description: "A company items are bought from" }))
+    S.Struct({ name: S.NonEmptyString }).pipe($I.annotate("Supplier", { description: "A company items are bought from" }))
   ) {}
   export declare namespace Supplier {
     export interface Encoded {
@@ -381,7 +386,9 @@ Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
   Git ignores it: the package's turbo task `encoded:write` (`beep-cli laws encoded --write --package .`) writes it
   before the package's type-check, tests and build, so it is never edited by hand and never committed
   (goals/merge-conflicts, step 3). The task is each package's own, so a change elsewhere leaves the package's tasks
-  replayable (goals/ci-cache, step 7); `bun run beep laws encoded --write` writes every package's by hand.
+  replayable (goals/ci-cache, step 7). A package configured by `config-sync` or `create-package` with no comparisons
+  gets a skipped test at the same path (an empty module in a package with no test runner), so a cache hit also
+  replaces obsolete comparisons; `bun run beep laws encoded --write` writes every package's by hand.
 
 `rg -n 'S\.Opaque<\w+>\(\)|S\.Class<\w+>\(' <package>/src` finds none without the brand.
 `opaque-structs:check` refuses a named struct schema.
@@ -420,7 +427,8 @@ export const ItemFromRow = S.Struct(Item.fields).pipe(
   S.decodeTo(S.toType(Item), {
     decode: SchemaGetter.transform((row) => Item.make(row, { disableChecks: true })),
     encode: SchemaGetter.forbiddenEncoding
-  })
+  }),
+  $I.annotate("ItemFromRow", { description: "An inventory item decoded from its stored fields" })
 )
 ```
 

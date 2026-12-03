@@ -203,11 +203,11 @@ describe("Span.before, Span.after and Span.outcome", () => {
   )
 
   it("names a failure by the last part of its identifier, and a nameless one unknown", () => {
-    expect(Span.errorType({ name: "@beep/inventory/kernel/AccessError/Forbidden" })).toBe("Forbidden")
+    expect(Span.errorType({ name: "@inventory/kernel/Forbidden" })).toBe("Forbidden")
     expect(Span.errorType({ name: "LastAdmin" })).toBe("LastAdmin")
     expect(Span.errorType("SHH-9574")).toBe("unknown")
     expect(Span.errorType({ name: "" })).toBe("unknown")
     // A name read from the prototype, where an error class keeps it.
-    expect(Span.errorType(Object.create({ name: "@beep/inventory/kernel/AccessError/Forbidden" }))).toBe("Forbidden")
+    expect(Span.errorType(Object.create({ name: "@inventory/kernel/Forbidden" }))).toBe("Forbidden")
   })
 })

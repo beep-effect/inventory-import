@@ -118,6 +118,41 @@ const written = (drawn: Drawn): O.Option<string> =>
   })
 
 describe("the document's components", () => {
+  it.each([
+    ["_beep_inventory_kernel_AccessError_ForbiddenEncoded", "_inventory_kernel_ForbiddenEncoded", "Forbidden"],
+    ["_beep_inventory_kernel_AccessError_NotSignedInEncoded", "_inventory_kernel_NotSignedInEncoded", "NotSignedIn"],
+    ["_beep_inventory_kernel_AccessError_NotSignedInCause", "_inventory_kernel_NotSignedInCause", "NotSignedInCause"],
+    ["_beep_inventory_catalog_domain_ImportKey", "_inventory_catalog-domain_ImportKey", "ImportKey"],
+    ["_beep_csv_Row", "csv_Row", "Row"]
+  ])("publishes %s and %s under the same name", (legacy, current, plain) => {
+    for (const key of [legacy, current]) {
+      const schema = { type: "string" }
+      const spec = describeDocument({
+        components: { schemas: { [key]: schema } },
+        paths: {},
+        $ref: `#/components/schemas/${key}`
+      })
+      expect(spec).toEqual({
+        paths: {},
+        components: { schemas: { [plain]: schema }, securitySchemes: expect.anything() },
+        $ref: `#/components/schemas/${plain}`
+      })
+    }
+  })
+
+  it("keeps distinct shapes and their references when both would take the same name", () => {
+    const key = "_inventory_kernel_Item"
+    const spec = describeDocument({
+      paths: {},
+      components: { schemas: { _beep_inventory_review_Item: { type: "string" }, [key]: { type: "number" } } },
+      $ref: `#/components/schemas/${key}`
+    })
+    expect(spec).toMatchObject({
+      components: { schemas: { Item: { type: "string" }, [key]: { type: "number" } } },
+      $ref: `#/components/schemas/${key}`
+    })
+  })
+
   it.effect.prop(
     "a numbered copy is folded into its original exactly when both are JSON and say the same thing, and a part that " +
       "is not JSON only into the very same value",

@@ -397,7 +397,9 @@ export class WitnessUnread extends S.Opaque<WitnessUnread, { readonly brand: uni
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The file, relative to its source's root" })),
     reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why the parser could not read it" })),
     parsedBy,
-    evidence
+    evidence: S.Array(Sha256).pipe(
+      S.annotateKey({ description: "Available evidence digests, empty when the file itself could not be read" })
+    )
   }).pipe($I.annoteSchema("WitnessUnread", { description: "A captured file no parser could read" }))
 ) {}
 
@@ -409,7 +411,7 @@ export declare namespace WitnessUnread {
     readonly file: string
     readonly reason: string
     readonly parsedBy: string
-    readonly evidence: A.NonEmptyReadonlyArray<string>
+    readonly evidence: ReadonlyArray<string>
   }
 }
 

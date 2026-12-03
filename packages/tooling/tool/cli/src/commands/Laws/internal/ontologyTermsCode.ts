@@ -362,7 +362,14 @@ const takesAnnotations = (callee: Node): AnnotationMode => {
       : callee.type === "MemberExpression" && callee["computed"] !== true
         ? O.flatMap(nodeAt(callee, "property"), (property) => textAt(property, "name"))
         : O.none()
-  return O.exists(name, Str.startsWith("annot")) ? AnnotationMode.Enum.AnnotateCall : AnnotationMode.Enum.None
+  const named =
+    O.contains(name, "named") &&
+    callee.type === "MemberExpression" &&
+    O.exists(
+      nodeAt(callee, "object"),
+      (object) => object.type === syntaxNodeTypes.Identifier && O.contains(textAt(object, "name"), "$I")
+    )
+  return named || O.exists(name, Str.startsWith("annot")) ? AnnotationMode.Enum.AnnotateCall : AnnotationMode.Enum.None
 }
 
 /** The names one statement at the top of the module declares, each with the node that is its text. */
