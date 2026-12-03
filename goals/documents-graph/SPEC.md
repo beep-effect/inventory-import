@@ -43,7 +43,7 @@ The 582 citations in code and an address for a ruling inside a frozen log are la
 
 ## Acceptance
 
-- [ ] `bun run beep docs graph` prints, for the four folders read as one corpus, the count of documents, of types
+- [x] `bun run beep docs graph` prints, for the four folders read as one corpus, the count of documents, of types
       and of links, and lists frontmatter that does not parse as YAML and links whose target is missing; a link
       inside a code span or a fence is not counted.
 - [ ] A document whose frontmatter is not a YAML mapping, and a body link to a file that is not there, each fail
