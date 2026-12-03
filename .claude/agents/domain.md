@@ -478,6 +478,10 @@ and `docs/verify.md`, "Before changing the model". Run `bun run --cwd packages/c
 to such a file and `verify` before you hand back; state the path counts the proof tests print. `bun run check` before
 you say done.
 
+Before you commit TypeScript, call `check_traits` (the `traits` MCP server, `docs/standards/traits.md`) on the files
+you changed. A finding is advice: read it against the code, fix what you confirm in your own files, and name in your
+hand-back what was found and what you left. If the tool is not there, write "traits not checked".
+
 Emptiness and headers (`docs/standards/idioms.md`, `schema-first.md` SF-10): a command's input, a state or an
 event field that must not be empty says so in its schema (`S.NonEmptyArray`, `S.NonEmptyString`,
 `.check(S.isNonEmpty())`); every other emptiness test is `A.isReadonlyArrayEmpty`, `A.isReadonlyArrayNonEmpty`,

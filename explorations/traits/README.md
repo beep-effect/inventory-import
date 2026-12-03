@@ -4,7 +4,7 @@ title: Traits
 description: Whether Traits (reusable agent preferences stored as Markdown and checked by a decision model through MCP) is set up here, and how it sits beside the laws, the standards and the effect-first, schema-first and crispen skills.
 status: graduated
 stage: graduated
-next: the goal `traits` is built in one session and one pull request; nothing of it is started
+next: nothing; the goal `traits` is closed, and a follow-up is chosen once the five traits have been used
 goals: [traits]
 ---
 
@@ -21,7 +21,7 @@ file each in `decisions/`.
 
 None. The brief is signed (`decisions/2026-12-03-the-brief-matches.md`) and the packet graduated to the goal
 [`traits`](../../goals/traits/SPEC.md), which came from the brief. Deferred, each with its reason in the brief's last
-section: the launcher's install at session start, a larger corpus with Benjamin reading a sample, and `derive_trait`
+section: a larger corpus with Benjamin reading a sample, and `derive_trait`
 as an overlap test.
 
 ## Trail
@@ -39,3 +39,8 @@ as an overlap test.
   and 5 reworded (30 of 32 findings true), the trait file as the rule with one standard, traits saved by dialog,
   checks advisory before a commit, both agents, the existing key, setup only. The brief written.
 - 2026-12-03: Benjamin: "The brief matches." Graduated to the goal `traits`; the trial worktree removed.
+- 2026-12-03: three decisions while the goal was built: `traits.ts` a fallow support entry, the server started
+  without its launcher (the deferred install question, answered), and `excludes`, which Traits 0.5.17 does not
+  apply, said in the standard and shipped.
+- 2026-12-03: the setup merged (#802). Three more decisions: the goal closed in a Markdown pull request, Benjamin
+  sends the `excludes` report upstream, and the five traits are used before any follow-up is shaped.
