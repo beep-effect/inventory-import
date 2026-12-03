@@ -29,7 +29,7 @@ import { emptyConversation } from "@inventory/catalog-web/Assistant/values/Conve
 import { Sort } from "@inventory/catalog-web/Assistant/values/Sort.value"
 import { ViewFilter } from "@inventory/catalog-web/Assistant/values/ViewFilter.value"
 import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
-import { keptColumns } from "@inventory/catalog-web/ItemsPage"
+import { keptColumns } from "@inventory/catalog-web/Items/ItemColumns.atoms"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"

@@ -13,7 +13,10 @@
   "packages/catalog/web/src/Draft/StoredWaiting.rules.ts": 3,
   "packages/catalog/web/src/ItemEditor.atoms.ts": 1,
   "packages/catalog/web/src/Items/Items.atoms.ts": 3,
-  "packages/catalog/web/src/ItemsPage.screen.tsx": 1,
+  "packages/catalog/web/src/Items/ItemColumnLayout.data.ts": {
+    "places": 1,
+    "from": ["packages/catalog/web/src/ItemsPage.screen.tsx"]
+  },
   "packages/catalog/web/src/Reading/Csv.rules.ts": 5,
   "packages/catalog/web/src/Reading/Reader.main.ts": 2,
   "packages/catalog/web/src/Reading/SpreadsheetReader.rules.ts": 1,

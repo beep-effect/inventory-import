@@ -8,7 +8,6 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./ItemsPage": "./src/ItemsPage.screen.tsx",
     "./ItemEditor": "./src/ItemEditor.screen.tsx",
     "./ItemEdit": "./src/ItemEdit.form.ts",
     "./CsvCorpus": "./test/csvCorpus.ts",

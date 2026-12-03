@@ -299,7 +299,7 @@ sign-in secret into `.dev.vars` the first time).
   The server stages the file and runs the same pure `review` (`packages/catalog/domain/src/Review/Review.rules.ts`) at the confirm
   (`packages/catalog/host/src/ImportStore.adapter.ts`, and `packages/catalog/domain/src/Import/Imports.handler.ts`). Loading the same file again creates nothing: its rows are "Already
   there", counted from the stored SKU keys.
-- **The Items page** (`packages/catalog/web/src/ItemsPage.screen.tsx`): the data table paged, sorted and filtered by the server
+- **The Items page** (`packages/catalog/web/src/Items/ItemsPage.screen.tsx`): the data table paged, sorted and filtered by the server
   (`packages/catalog/host/src/ItemStore.adapter.ts`), one search box that finds every word in any order and forgives one wrong letter (a
   full-text index in the migration, `packages/catalog/domain/src/Item/ItemSearch.rules.ts`), the table assistant (a request in words becomes a
   checked change to the view: `packages/catalog/web/src/Assistant/TableAssistant.component.tsx`, `packages/catalog/domain/src/Assistant/Assistant.handler.ts`), and an
