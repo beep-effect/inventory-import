@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
@@ -262,7 +263,7 @@ export const WhatLiesUnderIsWhatWasRecorded: Rule = ({ before, after }) =>
       : seal({ level: after.row.under, below: after.row.below }) === before.row.below)
 
 /**
- * The import's event says what the row now holds (0 for none), and whose it is.
+ * The import's event says what the row now holds (or that it holds none), and whose it is.
  *
  * @category rules
  * @since 0.0.0
@@ -270,7 +271,9 @@ export const WhatLiesUnderIsWhatWasRecorded: Rule = ({ before, after }) =>
 export const TheImportsEventSaysWhichDecisionTheRowHolds: Rule = ({ after, events }) =>
   A.every(
     events,
-    (e) => !ImportEvent.guards.ActCounted(e) || e.holds === (RowState.guards.Decided(after.row) ? after.row.change : 0)
+    (e) =>
+      !ImportEvent.guards.ActCounted(e)
+      || (RowState.guards.Decided(after.row) ? O.contains(e.holds, after.row.change) : O.isNone(e.holds))
   )
 
 /**

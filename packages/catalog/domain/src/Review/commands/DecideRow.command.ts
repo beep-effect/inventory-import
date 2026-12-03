@@ -338,7 +338,7 @@ export const decide: {
           step: cmd.step,
           row: cmd.row,
           label: cmd.label,
-          holds: change,
+          holds: O.some(change),
           by: actor.memberId,
           actor: actor.memberId,
           actorName: O.some(actor.name),

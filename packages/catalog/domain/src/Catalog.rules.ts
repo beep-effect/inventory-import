@@ -21,6 +21,7 @@ import { ImportEvent } from "./Import/events/ImportEvent.union.ts"
 import { ItemEvent } from "./Item/events/ItemEvent.union.ts"
 import * as RowState from "./Row/Row.state.ts"
 import { RowEvent } from "./Row/events/RowEvent.union.ts"
+import { ActStanding } from "./values/ActStanding.value.ts"
 
 /** One instance as a rule sees it: its name and what it holds. */
 type Held<State> = { readonly id: string; readonly state: State }
@@ -215,7 +216,10 @@ export const NoRowAndGroupHoldTheSameChange: Invariant<Rows & Groups> = (all) =>
     everyHeld(
       all.Group,
       GroupState.guards.Decided,
-      (group) => row.importId !== group.importId || (row.change !== group.change && row.change !== group.undoneAt)
+      (group) =>
+        row.importId !== group.importId
+        || (row.change !== group.change
+          && (ActStanding.guards.inForce(group.standing) || row.change !== group.standing.at))
     )
   )
 
@@ -237,7 +241,10 @@ export const NoTwoGroupsHoldTheSameChange: Invariant<Groups> = (all) =>
 export const AGroupsChangeIsOneItsImportGave: Invariant<GroupsAndImports> = (all) =>
   everyGroupOfItsImport(
     all,
-    (group, life) => group.change >= 1 && group.change <= life.changes && group.undoneAt <= life.changes
+    (group, life) =>
+      group.change >= 1
+      && group.change <= life.changes
+      && (ActStanding.guards.inForce(group.standing) || group.standing.at <= life.changes)
   )
 
 /**
@@ -264,7 +271,11 @@ export const ARowsChangeIsOneItsImportGave: Invariant<RowsAndImports> = (all) =>
  * @since 0.0.0
  */
 export const AGroupsUndoComesAfterIt: Invariant<Groups> = (all) =>
-  everyHeld(all.Group, GroupState.guards.Decided, (group) => GroupState.inForce(group) || group.undoneAt > group.change)
+  everyHeld(
+    all.Group,
+    GroupState.guards.Decided,
+    (group) => ActStanding.guards.inForce(group.standing) || group.standing.at > group.change
+  )
 
 /**
  * The group an import holds as its last in force is in force.
@@ -291,7 +302,12 @@ export const NoGroupInForceIsLaterThanTheLastInForce: Invariant<GroupsAndImports
  * @since 0.0.0
  */
 export const NoGroupActIsLaterThanTheImportsLast: Invariant<GroupsAndImports> = (all) =>
-  everyGroupOfItsImport(all, (group, life) => group.change <= life.lastGroup && group.undoneAt <= life.lastGroup)
+  everyGroupOfItsImport(
+    all,
+    (group, life) =>
+      group.change <= life.lastGroup
+      && (ActStanding.guards.inForce(group.standing) || group.standing.at <= life.lastGroup)
+  )
 
 // Each command can be taken: some sequence of commands, from a model with nothing in it, records its event. A change
 // that made the model refuse a command shows here as "never reached". It is a search, and it says nothing of any

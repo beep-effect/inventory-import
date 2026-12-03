@@ -117,7 +117,7 @@ layer(fixture)("D1 draft comparison", (it) => {
         step: "own",
         row,
         label: "Accept UOM",
-        holds: 1,
+        holds: O.some(1),
         by: editor.id,
         actor: editor.id,
         flags: '{"accepted":["uom"]}',
