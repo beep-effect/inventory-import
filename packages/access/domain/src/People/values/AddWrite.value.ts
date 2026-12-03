@@ -9,10 +9,7 @@ import * as S from "effect/Schema"
 
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 
-import { $AccessDomainId } from "../../internal/identity.ts"
-
-// The identifier keeps the subject it had in PeopleStore.port.ts: the annotation reads "People/PeopleStore".
-const $I = $AccessDomainId.create("People/PeopleStore")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * What an add wrote: the person added, or nothing because the account is already a member (`existing` is them, none
@@ -23,7 +20,7 @@ const $I = $AccessDomainId.create("People/PeopleStore")
 export const AddWrite = S.TaggedUnion({
   Added: { person: Person },
   AlreadyMember: { existing: S.Option(Person) }
-}).pipe($I.annoteSchema("AddWrite", { description: "What an add wrote: the person, or that they were already there" }))
+}).pipe($I.annotate("AddWrite", { description: "What an add wrote: the person, or that they were already there" }))
 
 /**
  * The decoded value of `AddWrite`.

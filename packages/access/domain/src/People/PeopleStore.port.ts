@@ -32,20 +32,17 @@ import {
   MemoryAccount,
   MemoryMembership
 } from "../AccessState.memory.ts"
-import { $AccessDomainId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { AdminCandidate, keepsAnAdmin } from "./LastAdmin.rules.ts"
 import { Account } from "./values/Account.value.ts"
 import { AddWrite } from "./values/AddWrite.value.ts"
 import { RemoveWrite } from "./values/RemoveWrite.value.ts"
 import { RoleWrite } from "./values/RoleWrite.value.ts"
 
-// Spans of this port are named `People.<method>`, in memory as on D1: the names the traces have always carried.
-const $I = $AccessDomainId.create("People/PeopleStore")
-
 /** The account, its new membership and the audit line written with it. */
 export class AddPersonWrite extends S.Opaque<AddPersonWrite, { readonly brand: unique symbol }>()(
   S.Struct({ member: MemberId, account: Account, role: Role, audit: Activity.pipe(S.toType) }).pipe(
-    $I.annoteSchema("AddPersonWrite", { description: "The account and role to add with an audit line" })
+    $I.annotate("AddPersonWrite", { description: "The account and role to add with an audit line" })
   )
 ) {}
 
@@ -64,7 +61,7 @@ export class RoleLine extends S.Opaque<RoleLine, { readonly brand: unique symbol
   S.Struct({
     from: Role.pipe(S.annotateKey({ description: "The role the member must hold, as stored, for this line" })),
     audit: Activity.pipe(S.toType, S.annotateKey({ description: "The line that names the change from that role" }))
-  }).pipe($I.annoteSchema("RoleLine", { description: "The audit line of a role change from one stored role" }))
+  }).pipe($I.annotate("RoleLine", { description: "The audit line of a role change from one stored role" }))
 ) {}
 
 /** A role line at the schema boundary. */
@@ -82,7 +79,7 @@ export declare namespace RoleLine {
  */
 export class SetRoleWrite extends S.Opaque<SetRoleWrite, { readonly brand: unique symbol }>()(
   S.Struct({ member: MemberId, role: Role, lines: S.NonEmptyArray(RoleLine) }).pipe(
-    $I.annoteSchema("SetRoleWrite", {
+    $I.annotate("SetRoleWrite", {
       description: "The member's requested role, and the audit line for each role they may hold as it lands"
     })
   )
@@ -117,7 +114,7 @@ export const lineFor: {
 /** The member to remove and the audit line to write with the removal. */
 export class RemovePersonWrite extends S.Opaque<RemovePersonWrite, { readonly brand: unique symbol }>()(
   S.Struct({ member: MemberId, audit: Activity.pipe(S.toType) }).pipe(
-    $I.annoteSchema("RemovePersonWrite", { description: "The member to remove with an audit line" })
+    $I.annotate("RemovePersonWrite", { description: "The member to remove with an audit line" })
   )
 ) {}
 
@@ -169,7 +166,7 @@ export interface PeopleStoreShape {
  *
  * @category ports
  */
-export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>()($I`PeopleStore`) {
+export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>()($I.id("PeopleStore")) {
   /** The people over the shared in-memory state, deciding the last-admin rule by `keepsAnAdmin`. */
   static readonly memory: Layer.Layer<PeopleStore, never, AccessMemoryRef> = Layer.effect(
     PeopleStore,
