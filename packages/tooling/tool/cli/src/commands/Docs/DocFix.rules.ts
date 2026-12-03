@@ -11,20 +11,19 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
-import { ts } from "ts-morph"
+import { Node, createWrappedNode, ts } from "ts-morph"
 
 import { annotationLead, leadFindings } from "../Laws/DocAnnotationLeads.check.ts"
 import { twinHasAdditionalWords } from "../Laws/DocCategories.check.ts"
-import { blockLines, readBlock } from "./DocBlock.rules.ts"
+import { blockLines, docWords, readBlock } from "./DocBlock.rules.ts"
 import type { DocApi, DocRange } from "./DocModel.schema.ts"
+import { declarationDoc } from "./DocSource.rules.ts"
 
 interface Edit {
   readonly start: number
   readonly end: number
   readonly text: string
 }
-
-const compact = (words: string) => words.replace(/\s+/g, " ").trim()
 
 // Locate declaration hosts once; an identifier can have exactly the range of its enclosing export specifier.
 const hostsIn = (file: ts.SourceFile) => {
@@ -38,15 +37,6 @@ const hostsIn = (file: ts.SourceFile) => {
   return ([start, end]: DocRange) => MutableHashMap.get(nodes, `${start}:${end}`)
 }
 
-const docOf = (node: ts.Node) =>
-  A.last(
-    A.filter(
-      ts.getJSDocCommentsAndTags(node),
-      (doc): doc is ts.JSDoc =>
-        ts.isJSDoc(doc) && !A.some(doc.tags ?? [], (tag) => tag.tagName.text === "packageDocumentation")
-    )
-  )
-
 const siteOf = (file: ts.SourceFile) => (node: ts.Node) => {
   const variables =
     ts.isVariableDeclaration(node) && ts.isVariableDeclarationList(node.parent) ? node.parent : undefined
@@ -55,8 +45,8 @@ const siteOf = (file: ts.SourceFile) => (node: ts.Node) => {
   const shared = (variables?.declarations.length ?? exports?.elements.length ?? 0) > 1
   const host = shared ? node : parent
   const at = host.getStart(file)
-  const direct = docOf(node)
-  const doc = O.getOrUndefined(O.orElse(direct, () => docOf(parent)))
+  const direct = declarationDoc(node)
+  const doc = O.getOrUndefined(O.orElse(direct, () => declarationDoc(parent)))
   const own = doc !== undefined && (!shared || doc.end > parent.getStart(file))
   const start = own ? doc.pos : at
   const indent =
@@ -96,21 +86,31 @@ const withCategory =
     let continuation = false
     const kept: Array<string> = []
     for (const line of lines) {
+      const closes = Str.endsWith("*/")(line)
       const content = line
-        .replace(/^\s*(?:\/\*\*|\*)\s?/, "")
         .replace(/\s*\*\/$/, "")
+        .replace(/^\s*(?:\/\*\*|\*)\s?/, "")
         .trim()
       if (content.startsWith("```")) fenced = !fenced
       if (!fenced && /^@category(?:\s|$)/.test(content)) {
         if (lines.length === 1) return role === null ? "" : `/** @category ${role} */`
         if (role !== null && !seen) kept.push(line.replace(/@category.*?(?=\s*\*\/|\s*$)/, `@category ${role}`))
         else if (Str.includes("/**")(line)) kept.push("/**")
-        else if (Str.includes("*/")(line)) kept.push(`${indent} */`)
+        else if (closes) kept.push(`${indent} */`)
         seen = true
         continuation = true
         continue
       }
-      if (continuation && content && !content.startsWith("@") && !fenced && !Str.includes("*/")(line)) continue
+      if (
+        continuation &&
+        content &&
+        !/^@[A-Za-z][\w-]*(?:\s|$)/.test(content) &&
+        !content.startsWith("```") &&
+        !fenced
+      ) {
+        if (closes) kept.push(`${indent} */`)
+        continue
+      }
       continuation = false
       kept.push(line)
     }
@@ -128,9 +128,8 @@ const withCategory =
 
 const withLead =
   ({ indent, nl }: Layout) =>
-  (description: string) =>
+  (lead: string) =>
   (raw: string) => {
-    const lead = description.replace(/\r?\n/g, nl + indent + " * ")
     if (!raw) return `/** ${lead} */`
     const old = readBlock(raw).description.lead
     const body = Str.slice(3, -2)(raw)
@@ -148,6 +147,30 @@ const withLead =
       if (offset >= 0) last = offset + line.trim().length
     }
     return Str.slice(0, start)(raw) + lead + Str.slice(last)(raw)
+  }
+
+// TypeScript's JSDoc lookup returns only the last block on a declaration.
+const twinDocs = (node: ts.Node): ReadonlyArray<ts.JSDoc> => {
+  const wrapped = createWrappedNode(node)
+  if (!Node.isJSDocable(wrapped)) return []
+  const docs = A.map(wrapped.getJsDocs(), ({ compilerNode }) => compilerNode)
+  return A.reverse(
+    A.filter(docs, (doc) => !A.some(doc.tags ?? [], (tag) => tag.tagName.text === "packageDocumentation"))
+  )
+}
+
+const removeBlock =
+  (parsed: ts.SourceFile) =>
+  (doc: ts.JSDoc): Edit => {
+    const { pos: start, end } = doc
+    const lineStart = parsed.getLineStarts()[parsed.getLineAndCharacterOfPosition(start).line] ?? 0
+    const after = /^[ \t]*\r?\n/.exec(Str.slice(end)(parsed.text))
+    const wholeLine = after !== null && /^[ \t]*$/.test(Str.slice(lineStart, start)(parsed.text))
+    return {
+      start: wholeLine ? lineStart : start,
+      end: wholeLine ? end + after[0].length : end,
+      text: ""
+    }
   }
 
 /**
@@ -186,26 +209,22 @@ export const fixSource = (input: {
         if (!twin.hasBlock) continue
         const twinNode = O.getOrUndefined(host(twin.source.range))
         if (twinNode === undefined) return refused(`Cannot locate the ${twin.form} twin of ${api.apiFqn}`)
-        const other = siteOf(parsed)(twinNode)
-        if (other.insert || !other.raw)
+        const blocks = twinDocs(twinNode)
+        if (A.isReadonlyArrayEmpty(blocks))
           return refused(`Cannot locate the block of the ${twin.form} twin of ${api.apiFqn}`)
-        if (!next) {
-          next = O.exists(api.category, (facet) => facet.from === "generated")
-            ? other.raw
-            : withCategory({ indent: site.indent, nl })(null)(other.raw) || "/** */"
-        } else if (twinHasAdditionalWords({ twin: other.raw, value: next })) {
-          leftTwins.push(`${api.apiFqn}: the ${twin.form} twin has words absent from the value's block`)
-          continue
+        for (const block of blocks) {
+          const raw = Str.slice(block.pos, block.end)(source)
+          if (!next) {
+            next = O.exists(api.category, (facet) => facet.from === "generated")
+              ? raw
+              : withCategory({ indent: site.indent, nl })(null)(raw) || "/** */"
+          } else if (twinHasAdditionalWords({ twin: raw, value: next })) {
+            leftTwins.push(`${api.apiFqn}: the ${twin.form} twin has words absent from the value's block`)
+            continue
+          }
+          removedTwins++
+          edits.push(removeBlock(parsed)(block))
         }
-        removedTwins++
-        const lineStart = parsed.getLineStarts()[parsed.getLineAndCharacterOfPosition(other.start).line] ?? 0
-        const after = /^[ \t]*\r?\n/.exec(Str.slice(other.end)(source))
-        const wholeLine = after !== null && /^[ \t]*$/.test(Str.slice(lineStart, other.start)(source))
-        edits.push({
-          start: wholeLine ? lineStart : other.start,
-          end: wholeLine ? other.end + after[0].length : other.end,
-          text: ""
-        })
       }
       if (O.isSome(api.category) && api.category.value.from === "generated") {
         next = withCategory({ indent: site.indent, nl })(api.category.value.role)(next)
@@ -213,9 +232,10 @@ export const fixSource = (input: {
     } else if (A.isReadonlyArrayNonEmpty(leadFindings(api))) {
       const description = O.getOrUndefined(annotationLead(api))
       if (description !== undefined) {
-        next = withLead({ indent: site.indent, nl })(description)(next)
+        const lead = docWords(description)
+        next = withLead({ indent: site.indent, nl })(lead)(next)
         const written = readBlock(next).description.lead
-        if (Str.includes("*/")(description) || written === null || compact(written) !== compact(description))
+        if (Str.includes("*/")(lead) || written === null || docWords(written) !== lead)
           return refused(`The description of ${api.apiFqn} cannot be written verbatim as a JSDoc paragraph`)
       }
     }

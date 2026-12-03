@@ -82,6 +82,185 @@ describe("documentation record maintenance", () => {
       ),
     60_000
   )
+  it.effect.each([
+    {
+      name: "a twin whose word only appears inside a longer word",
+      kind: "categories",
+      rule: "twin-words",
+      before: 1,
+      after: 1,
+      original: [
+        'import * as Layer from "effect/Layer"',
+        "/**",
+        " * The layers merged.",
+        " *",
+        " * @category layers",
+        " */",
+        "export const Merge = Layer.empty",
+        "/** merge */",
+        "export interface Merge {}"
+      ],
+      expected: [
+        'import * as Layer from "effect/Layer"',
+        "/**",
+        " * The layers merged.",
+        " *",
+        " * @category layers",
+        " */",
+        "export const Merge = Layer.empty",
+        "/** merge */",
+        "export interface Merge {}"
+      ]
+    },
+    {
+      name: "a grouped export with a shared block",
+      kind: "categories",
+      rule: "missing",
+      before: 2,
+      after: 0,
+      original: [
+        'import * as Layer from "effect/Layer"',
+        "/** A shared layer. */",
+        "export const A = Layer.empty, B = Layer.empty"
+      ],
+      expected: [
+        'import * as Layer from "effect/Layer"',
+        "/** A shared layer. */",
+        "export const /**",
+        " * A shared layer.",
+        " *",
+        " * @category layers",
+        " */",
+        "A = Layer.empty, /**",
+        " * A shared layer.",
+        " *",
+        " * @category layers",
+        " */",
+        "B = Layer.empty"
+      ]
+    },
+    {
+      name: "an annotation with a blank line",
+      kind: "leads",
+      rule: "lead",
+      before: 1,
+      after: 0,
+      original: [
+        'import * as Domain from "@alchemy.run/domain"',
+        "/** Old. */",
+        String.raw`export class First extends Domain.Event("First", {}, { description: "Read this.\n\nAlso read this." }) {}`,
+        "/** Read this.",
+        " *   Also read this. */",
+        String.raw`export class Second extends Domain.Event("Second", {}, { description: "Read this.\n\nAlso read this." }) {}`
+      ],
+      expected: [
+        'import * as Domain from "@alchemy.run/domain"',
+        "/** Read this. Also read this. */",
+        String.raw`export class First extends Domain.Event("First", {}, { description: "Read this.\n\nAlso read this." }) {}`,
+        "/** Read this.",
+        " *   Also read this. */",
+        String.raw`export class Second extends Domain.Event("Second", {}, { description: "Read this.\n\nAlso read this." }) {}`
+      ]
+    },
+    {
+      name: "stacked twin blocks with redundant and distinct prose",
+      kind: "categories",
+      rule: "twin-words",
+      before: 1,
+      after: 1,
+      original: [
+        'import * as Layer from "effect/Layer"',
+        "/**",
+        " * Use merge here.",
+        " *",
+        " * @category layers",
+        " */",
+        "export const Merge = Layer.empty",
+        "/** merge */",
+        "/** Only the interface says this. */",
+        "/** Use merge here. */",
+        "export interface Merge {}",
+        "/**",
+        " * Use merge here.",
+        " *",
+        " * @category layers",
+        " */",
+        "export const Again = Layer.empty",
+        "/** merge */",
+        "/** Use merge here. */",
+        "export interface Again {}"
+      ],
+      expected: [
+        'import * as Layer from "effect/Layer"',
+        "/**",
+        " * Use merge here.",
+        " *",
+        " * @category layers",
+        " */",
+        "export const Merge = Layer.empty",
+        "/** Only the interface says this. */",
+        "export interface Merge {}",
+        "/**",
+        " * Use merge here.",
+        " *",
+        " * @category layers",
+        " */",
+        "export const Again = Layer.empty",
+        "export interface Again {}"
+      ]
+    },
+    {
+      name: "a category continuation on the closing line",
+      kind: "categories",
+      rule: "outside",
+      before: 1,
+      after: 0,
+      original: [
+        'import * as Layer from "effect/Layer"',
+        "/**",
+        " * A layer.",
+        " *",
+        " * @category layers",
+        " * obsolete */",
+        "export const A = Layer.empty"
+      ],
+      expected: [
+        'import * as Layer from "effect/Layer"',
+        "/**",
+        " * A layer.",
+        " *",
+        " * @category layers",
+        " */",
+        "export const A = Layer.empty"
+      ]
+    }
+  ] as const)(
+    "repairs $name in one pass and leaves the second pass byte-identical",
+    ({ kind, rule, before, after, original, expected }) =>
+      inTree(
+        {
+          "packages/sample/package.json": json({ name: "@fixture/sample" }),
+          "packages/sample/tsconfig.json": json({ include: ["src"] }),
+          [file]: A.join(original, "\n")
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* repo.run("git", ["init", "-q"])
+          const path = repo.join(repo.root, file)
+          const asked = O.some("@fixture/sample")
+          const law = kind === "categories" ? "doc-categories" : "doc-annotation-leads"
+          const check = checkDocRecords({ kind, asked, initialize: false, ledgerOnly: false })
+          const fix = fixDocRecords({ kind, asked, write: true })
+          expect(A.map(yield* check, (line) => line.text)).toContain(`${law}  ${rule}: ${before}`)
+          yield* fix
+          expect(yield* repo.text(path)).toBe(A.join(expected, "\n"))
+          expect(A.map(yield* check, (line) => line.text)).toContain(`${law}  ${rule}: ${after}`)
+          expect((yield* fix)[0]?.text).toContain("0 places changed")
+          expect(yield* repo.text(path)).toBe(A.join(expected, "\n"))
+        }).pipe(Effect.provide(DocExtractorLive))
+      ),
+    60_000
+  )
   it.effect(
     "holds missing, repeated, invalid and differing tags and repairs only generated roles and leads",
     () =>

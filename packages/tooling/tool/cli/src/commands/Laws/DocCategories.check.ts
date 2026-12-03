@@ -10,7 +10,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { blockLines } from "../Docs/DocBlock.rules.ts"
+import { blockLines, docWords } from "../Docs/DocBlock.rules.ts"
 import type { DocApi } from "../Docs/DocModel.schema.ts"
 import { DocCategory } from "../Docs/DocModel.schema.ts"
 
@@ -24,21 +24,34 @@ export const categoryRules = ["missing", "outside", "different", "duplicate", "t
 // A category inside a fenced example is part of the example.
 const twinWords = (raw: string) => {
   let fenced = false
+  let category = false
   const lines = A.filter(blockLines(raw), (line) => {
-    const content = line.trim()
-    if (content.startsWith("```")) fenced = !fenced
-    return fenced || !/^@category(?:\s|$)/.test(content)
+    const content = Str.trim(line)
+    if (Str.startsWith("```")(content)) {
+      fenced = !fenced
+      category = false
+      return true
+    }
+    if (fenced) return true
+    if (Str.isEmpty(content) || /^@[A-Za-z][\w-]*(?:\s|$)/.test(content)) category = /^@category(?:\s|$)/.test(content)
+    return !category
   })
-  return A.join(lines, " ").replace(/\s+/g, " ").trim()
+  return docWords(A.join(lines, " "))
 }
+
+const wordCharacter = "[\\p{L}\\p{M}\\p{N}\\p{Pc}]"
 
 /**
  * A documented twin stays for review when the retained block lacks its passage.
  *
  * @category predicates
  */
-export const twinHasAdditionalWords = (blocks: { readonly twin: string; readonly value: string }) =>
-  !Str.includes(twinWords(blocks.twin))(twinWords(blocks.value))
+export const twinHasAdditionalWords = (blocks: { readonly twin: string; readonly value: string }) => {
+  const twin = twinWords(blocks.twin)
+  if (Str.isEmpty(twin)) return false
+  const passage = Str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")(twin)
+  return !new RegExp(`(?<!${wordCharacter})${passage}(?!${wordCharacter})`, "u").test(twinWords(blocks.value))
+}
 
 /**
  * Each category finding on an export, including repeated and empty tags.

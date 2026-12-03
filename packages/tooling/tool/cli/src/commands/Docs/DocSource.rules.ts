@@ -160,9 +160,18 @@ const fromRoot =
 const isModuleBlock = (doc: ts.JSDoc): boolean =>
   A.some(doc.tags ?? [], (tag) => tag.tagName.text === "packageDocumentation")
 
-// The block a declaration carries: the last doc block before it, the module's own block left out.
-const jsDocOf = (node: ts.Node): O.Option<ts.JSDoc> =>
-  A.last(A.filter(A.filter(ts.getJSDocCommentsAndTags(node), ts.isJSDoc), (doc) => !isModuleBlock(doc)))
+/**
+ * The declaration's API block, with its own block taking precedence over a shared one.
+ *
+ * @category getters
+ */
+export const declarationDoc = (node: ts.Node): O.Option<ts.JSDoc> => {
+  const docs = A.filter(A.filter(ts.getJSDocCommentsAndTags(node), ts.isJSDoc), (doc) => !isModuleBlock(doc))
+  return O.orElse(
+    A.findLast(docs, (doc) => doc.parent === node),
+    () => A.last(docs)
+  )
+}
 
 type LinkNode = ts.JSDocLink | ts.JSDocLinkCode | ts.JSDocLinkPlain
 
@@ -477,7 +486,7 @@ const membersOf = (members: ReadonlyArray<ts.TypeElement | ts.ClassElement>): Re
       ) {
         return O.none()
       }
-      return O.flatMap(jsDocOf(member), (doc) =>
+      return O.flatMap(declarationDoc(member), (doc) =>
         O.map(memberName(member), (name) => ({
           name,
           range: rangeOf(member),
@@ -662,7 +671,7 @@ const mergeTwins = (input: {
             path: [...candidate.sourcePath, candidate.name],
             range: record.source.range
           },
-          hasBlock: O.isSome(jsDocOf(candidate.node))
+          hasBlock: O.isSome(declarationDoc(candidate.node))
         }
         MutableHashMap.set(
           twinsOf,
@@ -818,7 +827,7 @@ export const readSource = (input: {
         memberPath: [],
         sourcePath: namespace.sourcePath,
         range: rangeOf(namespace.node),
-        block: read(jsDocOf(namespace.node)),
+        block: read(declarationDoc(namespace.node)),
         facets: { ...noFacets, form: O.some("namespace") }
       })
     )
@@ -863,7 +872,7 @@ export const readSource = (input: {
           memberPath: [],
           sourcePath,
           range: rangeOf(statement),
-          block: read(jsDocOf(statement)),
+          block: read(declarationDoc(statement)),
           facets: facets({ nameNode: statement.name, declaration: statement, dual: O.none() })
         })
       )
@@ -895,7 +904,7 @@ export const readSource = (input: {
         memberPath: [],
         sourcePath,
         range: rangeOf(root.rangeNode),
-        block: O.orElse(read(jsDocOf(root.docHost)), () => root.statementBlock),
+        block: O.orElse(read(declarationDoc(root.docHost)), () => root.statementBlock),
         facets: O.match(root.declaration, {
           onNone: () => noFacets,
           onSome: (declaration) =>
@@ -947,7 +956,7 @@ export const readSource = (input: {
             memberPath: [],
             sourcePath: ["namespaces", namespaceIndex],
             range: rangeOf(statement),
-            block: read(jsDocOf(statement)),
+            block: read(declarationDoc(statement)),
             facets: { ...noFacets, form: O.some("namespace") }
           })
         )
@@ -955,7 +964,7 @@ export const readSource = (input: {
         return
       }
       // A name's block is written in the braces, or above the statement for every name it lists: read once.
-      const statementBlock = read(jsDocOf(statement))
+      const statementBlock = read(declarationDoc(statement))
       A.forEach(clause.elements, (specifier) => {
         const target = O.map(O.fromNullishOr(context.checker.getSymbolAtLocation(specifier.name)), (symbol) =>
           (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : context.checker.getAliasedSymbol(symbol)

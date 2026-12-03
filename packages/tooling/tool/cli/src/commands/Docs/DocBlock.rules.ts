@@ -137,6 +137,13 @@ export const blockLines = (raw: string): ReadonlyArray<string> => {
   return O.exists(A.last(fromStart), isBlank) ? A.dropRight(fromStart, 1) : fromStart
 }
 
+/**
+ * The words and punctuation of doc prose with each run of whitespace read as one space.
+ *
+ * @category converting
+ */
+export const docWords = (prose: string): string => Str.trim(Str.replace(/\s+/g, " ")(prose))
+
 interface TagState {
   readonly tags: ReadonlyArray<BlockTag>
   readonly open: boolean

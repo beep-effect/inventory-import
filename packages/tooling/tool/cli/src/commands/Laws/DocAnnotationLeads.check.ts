@@ -6,6 +6,7 @@
 
 import * as O from "effect/Option"
 
+import { docWords } from "../Docs/DocBlock.rules.ts"
 import type { DocApi } from "../Docs/DocModel.schema.ts"
 
 /**
@@ -32,7 +33,6 @@ export const annotationLead = (api: DocApi) => {
 export const leadFindings = (api: DocApi) => {
   const description = annotationLead(api)
   if (O.isNone(description)) return []
-  const words = (line: string) => line.trim().replace(/\s+/g, " ")
-  if (O.exists(api.description.lead, (lead) => words(lead) === words(description.value))) return []
+  if (O.exists(api.description.lead, (lead) => docWords(lead) === docWords(description.value))) return []
   return [{ rule: "lead", message: `Write the annotation description as the lead: ${description.value}` }]
 }
