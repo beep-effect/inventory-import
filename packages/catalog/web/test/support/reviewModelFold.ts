@@ -73,13 +73,13 @@ import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.eve
 import { ActStandingFromUndoneAt } from "@inventory/catalog-domain/values/ActStanding.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Level, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
+import { storedChoice } from "@inventory/catalog-web/Review/ImportReview.data"
 import {
-  storedChoice,
   toRegionDecisions,
   toRegionProblem,
   toRegionRows,
   toServerDecisions
-} from "@inventory/catalog-web/ImportReview"
+} from "@inventory/catalog-web/Review/ImportReview.rules"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"

@@ -1,0 +1,769 @@
+/**
+ * The live Review step reads the catalog and sends the tab's durably queued acts.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
+import type * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Semaphore from "effect/Semaphore"
+import * as Tuple from "effect/Tuple"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { toast } from "sonner"
+
+import { perKey } from "@beep/browser/PerKey.runtime"
+import { sharedStorage } from "@beep/browser/Storage.browser"
+import { browserLocks } from "@beep/browser/Window.browser"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import * as Fold from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
+import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
+import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
+import { registryOf } from "@inventory/client/Api.atoms"
+import { apiRuntime, press as submit } from "@inventory/client/Api.runtime"
+import { heldLocks, holdLock } from "@inventory/client/Locks.browser"
+import { member } from "@inventory/client/Member.atoms"
+import { sayError } from "@inventory/client/SayError.rules"
+import { thisTab } from "@inventory/client/Tab.atoms"
+import { lockOf, takingOf } from "@inventory/client/Tab.rules"
+import { toastCause } from "@inventory/client/Toast.browser"
+import { RequestId } from "@inventory/kernel/Ids"
+import { restored } from "@inventory/review/Draft/DraftStart.rules"
+import type { Act as ReviewAct } from "@inventory/review/Draft/values/Act.value"
+import { Act } from "@inventory/review/Draft/values/Act.value"
+import type { HistoryPress } from "@inventory/review/Draft/values/HistoryStep.value"
+import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
+import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
+import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+
+import { catalogKeys } from "../Catalog.data.ts"
+import { catalogModel } from "../Catalog.runtime.ts"
+import { rememberReviewWaiting } from "../Draft/Draft.runtime.ts"
+import type { LineShown } from "../Draft/DraftHolds.rules.ts"
+import { retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
+import { acknowledgeAct, resumeActs } from "../Draft/ReviewActQueue.rules.ts"
+import {
+  ReviewQueueNotKept,
+  claimReviewAct,
+  otherReviewQueues,
+  restoreReviewQueue,
+  reviewQueueKey,
+  saveReviewQueue
+} from "../Draft/ReviewActStorage.rules.ts"
+import { queueHistoryPress, readReviewHistory } from "../Draft/ReviewHistoryAct.rules.ts"
+import { queuePressOnReview } from "../Draft/ReviewPressAct.rules.ts"
+import { QueuedActRefused, attemptQueuedReviewAct } from "../Draft/SendQueuedReviewAct.rules.ts"
+import { staysAfterUndo } from "../Draft/UndoStays.rules.ts"
+import { Keep } from "../Draft/values/Keep.value.ts"
+import { LinePick } from "../Draft/values/LinePick.value.ts"
+import { Outcome } from "../Draft/values/Outcome.value.ts"
+import { QueuedCommand } from "../Draft/values/QueuedCommand.value.ts"
+import type { QueuedReviewAct } from "../Draft/values/QueuedReviewAct.value.ts"
+import { Retry } from "../Draft/values/Retry.value.ts"
+import {
+  ActHeld,
+  ActNotSaved,
+  ActWaiting,
+  ReviewActEntry,
+  ReviewActState
+} from "../Draft/values/ReviewActEntry.value.ts"
+import { Side } from "../Draft/values/Side.value.ts"
+import { importViewOf } from "../Import/ImportView.atoms.ts"
+import { importReviewOf } from "../Import/Imports.atoms.ts"
+import { toRegionDecisions } from "./ImportReview.rules.ts"
+
+type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
+type ReviewRead = Effect.Success<ReturnType<Client["ImportReview"]>>
+type Registry = AtomRegistry.AtomRegistry
+type ModelClient = Context.Service.Identifier<typeof CatalogMemberApi.Client>
+type QueueFailure =
+  | ReviewQueueNotKept
+  | S.SchemaError
+  | Effect.Error<ReturnType<typeof queueHistoryPress>>
+  | Effect.Error<ReturnType<typeof retryQueuedReviewAct>>
+
+const reads = (id: ImportId) => ({ keep: "page" as const, reactivityKeys: [catalogKeys.import(id)] })
+
+const history = perKey((id: ImportId) =>
+  catalogModel.queried((client) => readReviewHistory({ client, importId: id }), reads(id))
+)
+const changes = catalogModel.watched((client, id: ImportId) => client.ImportActs.watch(id))
+
+type Queue = ReadonlyArray<ReviewActEntry>
+/** An entry the model refused: held for a choice, or not saved. */
+const isRefused = ReviewActEntry.isAnyOf([ReviewActState.Enum.held, ReviewActState.Enum.notSaved])
+const empty: Queue = []
+const tabQueue = perKey((_key: string) => Atom.make<O.Option<Queue>>(O.none()).pipe(Atom.keepAlive))
+const queueLock = perKey((_key: string) => Atom.make(Semaphore.makeUnsafe(1)).pipe(Atom.keepAlive))
+
+const queueKey = perKey((id: ImportId) =>
+  Atom.readable((get) =>
+    O.map(O.all({ actor: get(member), tab: get(thisTab) }), ({ actor, tab }) =>
+      reviewQueueKey({ organizationId: actor.organizationId, memberId: actor.id, importId: id, tab })
+    )
+  )
+)
+
+const keptQueue = perKey((id: ImportId) =>
+  Atom.readable((get) =>
+    O.match(
+      O.flatMap(get(queueKey(id)), (key) => get(tabQueue(key))),
+      { onNone: () => empty, onSome: (queue) => queue }
+    )
+  )
+)
+
+/** The queue must be loaded under this member's tab before it can accept a press. */
+export const liveReviewReadyOf = perKey((id: ImportId) =>
+  Atom.readable((get) => O.exists(get(queueKey(id)), (key) => O.isSome(get(tabQueue(key)))))
+)
+
+/** A pending or refused act must be settled before the displayed review can be confirmed. */
+export const liveReviewWaitingOf = perKey((id: ImportId) => Atom.map(keptQueue(id), (queue) => queue.length))
+
+const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue: Queue }): SavedDecisions =>
+  A.reduce(
+    queue,
+    R.fromEntries(A.map(read.decisions, (row): readonly [string, RowDecision] => [row.row, row.decision])),
+    (decisions, entry) => {
+      if (isRefused(entry)) return decisions
+      return QueuedCommand.match(entry.act.command, {
+        DecideRow: ({ row, flags }) =>
+          O.match(S.decodeOption(FlagsText)(flags), {
+            onNone: () => decisions,
+            onSome: (decision) => ({ ...decisions, [row]: decision })
+          }),
+        DecideGroup: ({ patch, rows }) =>
+          O.match(
+            O.all({
+              patches: S.decodeOption(GroupPatches)(patch),
+              rows: S.decodeOption(GroupRows)(rows)
+            }),
+            {
+              onNone: () => decisions,
+              onSome: ({ patches, rows }) =>
+                A.reduce(patches, decisions, (next, patch, index) =>
+                  A.reduce(
+                    O.match(A.get(rows, index), { onNone: () => [], onSome: (part) => part }),
+                    next,
+                    (all, row) => ({ ...all, [row]: Fold.applyPatch(R.get(all, row), patch) })
+                  )
+                )
+            }
+          ),
+        UndoRowStep: () => decisions,
+        UndoGroup: () => decisions
+      })
+    }
+  )
+
+/** The decisions drawn in the active Review, including the presses still on this tab. */
+export const liveReviewDecisionsOf = perKey((id: ImportId) =>
+  Atom.readable((get) =>
+    O.map(AsyncResult.value(get(importReviewOf(id))), (read) => shownWith({ read, queue: get(keptQueue(id)) }))
+  )
+)
+
+const isRow = QueuedCommand.guards.DecideRow
+
+/** A refused row stays visible with the saved decision and the tab's own side. */
+export const liveReviewLinesOf = perKey((id: ImportId) =>
+  Atom.readable((get): Readonly<Record<string, LineShown>> => {
+    const read = AsyncResult.value(get(importReviewOf(id)))
+    if (O.isNone(read)) return {}
+    return A.reduce(get(keptQueue(id)), R.empty<string, LineShown>(), (lines, entry) => {
+      const { command } = entry.act
+      if (!isRefused(entry) || !isRow(command)) return lines
+      const decision = S.decodeOption(FlagsText)(command.flags)
+      const saved = O.map(
+        A.findFirst(read.value.decisions, (row) => row.row === command.row),
+        (row) => row.decision
+      )
+      const refused = ReviewActEntry.guards.notSaved(entry)
+        ? O.map(entry.refusal, ({ rejection }) => sayError(rejection, { fields: {} }).sentence)
+        : O.none()
+      const held = ReviewActEntry.guards.held(entry)
+      const side = Side.make({
+        decision,
+        madeOn: command.madeOn,
+        here: true,
+        overtaken: held,
+        refused
+      })
+      const earlier = O.match(R.get(lines, command.row), { onNone: () => [], onSome: (line) => line.sides })
+      return {
+        ...lines,
+        [command.row]: {
+          sides: A.append(earlier, side),
+          theirs: O.some(saved),
+          going: O.none(),
+          since: held
+        }
+      }
+    })
+  })
+)
+
+/** Refusals that do not have a row to settle stay visible above the review. */
+export const liveReviewRefusalsOf = perKey((id: ImportId) =>
+  Atom.map(keptQueue(id), (queue) =>
+    A.getSomes(
+      A.map(queue, (entry) => {
+        if (!isRefused(entry) || isRow(entry.act.command)) return O.none()
+        return O.map(entry.refusal, ({ rejection }) => ({
+          commandId: entry.act.commandId,
+          sentence: sayError(rejection, { fields: {} }).sentence,
+          dismiss: ReviewActEntry.guards.notSaved(entry)
+        }))
+      })
+    )
+  )
+)
+
+/** The model's review state is read-only. The region sends acts through its separate press atoms. */
+export const liveReviewStateOf = perKey((id: ImportId) =>
+  Atom.writable(
+    (get): ReviewState =>
+      O.match(get(liveReviewDecisionsOf(id)), {
+        onNone: () => restored({}),
+        onSome: (decisions) => restored(toRegionDecisions(decisions))
+      }),
+    (_ctx, _next: ReviewState) => undefined
+  )
+)
+
+/** What a run of the tab's queue was asked to do. */
+const RunKind = LiteralKit(["open", "press", "history", "retry", "settle", "dismiss"]).annotate({
+  description: "Open the queue, queue a press or a history press, retry, settle held rows, or dismiss a refusal"
+})
+declare namespace RunKind {
+  export type Encoded = "open" | "press" | "history" | "retry" | "settle" | "dismiss"
+}
+
+class RunOpen extends S.Opaque<RunOpen, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag(RunKind.Enum.open) }).annotate({ description: "Open the tab's queue and send what waits" })
+) {}
+declare namespace RunOpen {
+  export interface Encoded {
+    readonly kind: "open"
+  }
+}
+
+class RunPress extends S.Opaque<RunPress, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(RunKind.Enum.press),
+    press: Act.annotateKey({ description: "The row or group press the region made" })
+  }).annotate({ description: "Queue a press of the region" })
+) {}
+declare namespace RunPress {
+  export interface Encoded {
+    readonly kind: "press"
+    readonly press: ReviewAct.Encoded
+  }
+}
+
+class RunHistory extends S.Opaque<RunHistory, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(RunKind.Enum.history),
+    direction: LiteralKit(["undo", "redo"]).annotateKey({ description: "Whether the step is undone or redone" }),
+    step: HistoryStep
+  }).annotate({ description: "Queue an Undo or a Redo of the history" })
+) {}
+declare namespace RunHistory {
+  export interface Encoded {
+    readonly kind: "history"
+    readonly direction: "undo" | "redo"
+    readonly step: HistoryStep.Encoded
+  }
+}
+
+class RunRetry extends S.Opaque<RunRetry, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag(RunKind.Enum.retry) }).annotate({ description: "Try the tab's held acts again" })
+) {}
+declare namespace RunRetry {
+  export interface Encoded {
+    readonly kind: "retry"
+  }
+}
+
+class RunSettle extends S.Opaque<RunSettle, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(RunKind.Enum.settle),
+    picks: S.Array(LinePick).annotateKey({ description: "The side the person kept for each held row" })
+  }).annotate({ description: "Settle held rows by the person's picks" })
+) {}
+declare namespace RunSettle {
+  export interface Encoded {
+    readonly kind: "settle"
+    readonly picks: ReadonlyArray<LinePick.Encoded>
+  }
+}
+
+class RunDismiss extends S.Opaque<RunDismiss, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(RunKind.Enum.dismiss),
+    dismissed: RequestId.annotateKey({ description: "The refused act whose message the person dismissed" })
+  }).annotate({ description: "Forget a refused act the person dismissed" })
+) {}
+declare namespace RunDismiss {
+  export interface Encoded {
+    readonly kind: "dismiss"
+    readonly dismissed: RequestId.Encoded
+  }
+}
+
+/** One request to the tab's queue, each carrying only what it needs. */
+const RunRequest = RunKind.mapMembers(() =>
+  Tuple.make(RunOpen, RunPress, RunHistory, RunRetry, RunSettle, RunDismiss)
+).pipe(S.annotate({ description: "One request to the tab's review queue" }), S.toTaggedUnion("kind"))
+type RunRequest = typeof RunRequest.Type
+declare namespace RunRequest {
+  export type Encoded =
+    | RunOpen.Encoded
+    | RunPress.Encoded
+    | RunHistory.Encoded
+    | RunRetry.Encoded
+    | RunSettle.Encoded
+    | RunDismiss.Encoded
+}
+
+type Input = {
+  readonly request: RunRequest
+  readonly id: ImportId
+  readonly key: string
+  readonly tab: string
+  readonly read: O.Option<ReviewRead>
+}
+
+const remember = ({
+  registry,
+  key,
+  queue
+}: {
+  readonly registry: Registry
+  readonly key: string
+  readonly queue: Queue
+}): void => {
+  registry.set(tabQueue(key), O.some(queue))
+  rememberReviewWaiting({ registry, key, waiting: A.isReadonlyArrayNonEmpty(queue) })
+}
+
+const keep = Effect.fnUntraced(function* ({
+  key,
+  queue,
+  registry
+}: {
+  readonly key: string
+  readonly queue: Queue
+  readonly registry: Registry
+}): Effect.fn.Return<void, ReviewQueueNotKept | S.SchemaError> {
+  if (!(yield* saveReviewQueue({ key, queue: O.some(queue), storage: sharedStorage }))) {
+    return yield* ReviewQueueNotKept.make({})
+  }
+  remember({ registry, key, queue })
+})
+
+const setEntry = ({ queue, entry }: { readonly queue: Queue; readonly entry: ReviewActEntry }): Queue =>
+  A.map(queue, (current) => (current.act.commandId === entry.act.commandId ? entry : current))
+
+const queueIn = ({ registry, key }: { readonly registry: Registry; readonly key: string }): Queue =>
+  O.match(registry.get(tabQueue(key)), { onNone: () => empty, onSome: (queue) => queue })
+
+const takeUp = Effect.fnUntraced(function* ({
+  key,
+  tab,
+  registry,
+  stillHere
+}: {
+  readonly key: string
+  readonly tab: string
+  readonly registry: Registry
+  readonly stillHere: () => boolean
+}): Effect.fn.Return<void, ReviewQueueNotKept | S.SchemaError> {
+  const available = browserLocks()
+  if (O.isNone(available)) return
+  const locks = available.value
+  for (const other of otherReviewQueues({ key, tab, storage: sharedStorage })) {
+    yield* Effect.gen(function* () {
+      // A tab reloading under the old id waits for this lock before it opens its own queue.
+      if (!(yield* holdLock({ locks, name: takingOf(other.tab), options: { ifAvailable: true } }))) return
+      const held = yield* heldLocks(locks)
+      if (A.contains(held, lockOf(other.tab)) || !stillHere()) return
+      const found = yield* restoreReviewQueue({ key: other.key, storage: sharedStorage })
+      if (O.isNone(found)) return
+      const own = queueIn({ registry, key })
+      const adopted = A.filter(
+        resumeActs(found.value),
+        ({ act }) => !A.some(own, (entry) => entry.act.commandId === act.commandId)
+      )
+      // Save the command ids here first. If erasing the old entry fails, replaying either copy uses the same ids.
+      yield* keep({ key, registry, queue: A.appendAll(own, adopted) })
+      sharedStorage.remove(other.key)
+    }).pipe(
+      Effect.scoped,
+      Effect.catchTag("LockRefused", () => Effect.void)
+    )
+  }
+})
+
+const askAgain = ({ registry, id }: { readonly registry: Registry; readonly id: ImportId }): void => {
+  registry.refresh(importReviewOf(id))
+  registry.refresh(history(id))
+  importViewOf(id).askAgain(registry, O.none())
+}
+
+const isGroupUndo = QueuedCommand.guards.UndoGroup
+
+/**
+ * Once a group's undo has landed, the rows of it another person changed since, which stay as they are, said once:
+ * "Row 14 was changed by Dana Whitfield and stays" (Benjamin: said after the undo only, never warned before).
+ */
+const sayWhatStays = ({
+  registry,
+  act,
+  before,
+  after
+}: {
+  readonly registry: Registry
+  readonly act: QueuedReviewAct
+  readonly before: O.Option<ReviewRead>
+  readonly after: ReviewRead
+}): void => {
+  const { command } = act
+  if (!isGroupUndo(command)) return
+  const said = O.match(O.all({ before, me: registry.get(member) }), {
+    onNone: () => [],
+    onSome: ({ before, me }) => staysAfterUndo({ before, after, undone: command.undo, me: me.id })
+  })
+  if (A.isReadonlyArrayNonEmpty(said)) toast(A.join(said, ". "))
+}
+
+const runQueue = apiRuntime.fn<Input>()(
+  Effect.fn("LiveReview.runQueue")(function* (input): Effect.fn.Return<
+    void,
+    never,
+    ModelClient | AtomRegistry.AtomRegistry
+  > {
+    const { id, key } = input
+    const registry = yield* AtomRegistry.AtomRegistry
+    const client = yield* CatalogMemberApi.Client
+    const lock = registry.get(queueLock(key))
+    const stillHere = () => O.contains(registry.get(queueKey(id)), key)
+    const run = Effect.fnUntraced(function* (): Effect.fn.Return<void, QueueFailure, ModelClient> {
+      if (!stillHere()) return
+      yield* lock.withPermit(
+        Effect.gen(function* () {
+          if (O.isSome(registry.get(tabQueue(key)))) return
+          const stored = yield* restoreReviewQueue({ key, storage: sharedStorage })
+          remember({ registry, key, queue: O.match(stored, { onNone: () => empty, onSome: resumeActs }) })
+          yield* takeUp({ key, tab: input.tab, registry, stillHere })
+        })
+      )
+      const { request } = input
+      if (O.isSome(input.read)) {
+        const commandId = RequestId.make(SecureRandom.uuidV4Unsafe())
+        const read = input.read.value
+        const act = yield* RunRequest.match(request, {
+          press: ({ press }) => queuePressOnReview({ importId: id, read, commandId, press }).pipe(Effect.asSome),
+          history: ({ step: selected, direction }) =>
+            queueHistoryPress({ client, importId: id, read, commandId, selected, direction }),
+          open: () => Effect.succeedNone,
+          retry: () => Effect.succeedNone,
+          settle: () => Effect.succeedNone,
+          dismiss: () => Effect.succeedNone
+        })
+        if (O.isSome(act)) {
+          yield* lock.withPermit(
+            Effect.suspend(() => {
+              const queue = A.append(queueIn({ registry, key }), ActWaiting.make({ act: act.value }))
+              return keep({ key, registry, queue }).pipe(
+                Effect.tapError(() => Effect.sync(() => remember({ registry, key, queue })))
+              )
+            })
+          )
+        }
+      }
+      if (RunRequest.guards.dismiss(request)) {
+        yield* lock.withPermit(
+          Effect.suspend(() =>
+            keep({
+              registry,
+              key,
+              queue: A.filter(
+                queueIn({ registry, key }),
+                (entry) => entry.act.commandId !== request.dismissed || !ReviewActEntry.guards.notSaved(entry)
+              )
+            })
+          )
+        )
+      }
+      if (RunRequest.guards.settle(request) && O.isSome(input.read)) {
+        const read = input.read.value
+        for (const pick of request.picks) {
+          yield* lock.withPermit(
+            Effect.gen(function* () {
+              const queue = queueIn({ registry, key })
+              const picked = A.filter(
+                queue,
+                (entry) => isRefused(entry) && isRow(entry.act.command) && entry.act.command.row === pick.rowId
+              )
+              const remaining = A.filter(queue, (entry) => !A.contains(picked, entry))
+              if (Keep.guards.Theirs(pick.keep)) {
+                yield* keep({ key, registry, queue: remaining })
+                return
+              }
+              const chosen = pick.keep.decision
+              const ours = A.findFirst(
+                picked,
+                ({ act }) => isRow(act.command) && Eq.equals(S.decodeOption(FlagsText)(act.command.flags), chosen)
+              )
+              if (O.isNone(ours) || !isRow(ours.value.act.command) || O.isNone(chosen)) return
+              const command = ours.value.act.command
+              const commandId = RequestId.make(SecureRandom.uuidV4Unsafe())
+              const shown = R.get(toRegionDecisions({ [command.row]: chosen.value }), command.row)
+              if (O.isNone(shown)) return
+              const resent = yield* queuePressOnReview({
+                importId: id,
+                commandId,
+                read,
+                press: Act.cases.row.make({
+                  type: "row",
+                  row: command.row,
+                  step: commandId,
+                  label: command.label,
+                  decision: shown.value
+                })
+              })
+              yield* keep({
+                key,
+                registry,
+                queue: A.append(remaining, ActWaiting.make({ act: resent }))
+              })
+            })
+          )
+        }
+      }
+      if (O.isSome(input.read) && RunRequest.isAnyOf([RunKind.Enum.open, RunKind.Enum.retry])(request)) {
+        const read = input.read.value
+        for (const entry of queueIn({ registry, key })) {
+          if (!ReviewActEntry.guards.held(entry)) continue
+          const { refusal } = entry
+          if (O.isNone(refusal)) continue
+          const retried = yield* retryQueuedReviewAct({ client, act: entry.act, refusal: refusal.value, read })
+          if (Retry.guards.hold(retried)) continue
+          yield* lock.withPermit(
+            Effect.gen(function* () {
+              const queue = queueIn({ registry, key })
+              if (!A.contains(queue, entry)) return
+              yield* keep({
+                key,
+                registry,
+                queue: A.flatMap(queue, (current) =>
+                  current !== entry
+                    ? [current]
+                    : Retry.match(retried, {
+                        hold: () => [current],
+                        drop: () => [],
+                        send: ({ act }) => [ActWaiting.make({ act })]
+                      })
+                )
+              })
+            })
+          )
+        }
+      }
+      while (stillHere()) {
+        const next = yield* lock.withPermit(
+          Effect.gen(function* () {
+            const next = yield* claimReviewAct({ key, queue: queueIn({ registry, key }), storage: sharedStorage })
+            O.map(next, ({ queue }) => registry.set(tabQueue(key), O.some(queue)))
+            return next
+          })
+        )
+        if (O.isNone(next)) return
+        const { act } = next.value
+        if (!stillHere()) {
+          yield* lock.withPermit(
+            Effect.suspend(() =>
+              keep({
+                key,
+                registry,
+                queue: setEntry({ queue: queueIn({ registry, key }), entry: ActWaiting.make({ act }) })
+              })
+            )
+          )
+          return
+        }
+        // The groups as this screen held them when the act was sent: an undone group is gone from the read after it.
+        const before = AsyncResult.value(registry.get(importReviewOf(id)))
+        const sent = yield* catalogModel
+          .ask((client) =>
+            attemptQueuedReviewAct({ client, act }).pipe(
+              Effect.flatMap((receipt) => client.ImportReview({ importId: id }, { atLeast: receipt.commits }))
+            )
+          )
+          .pipe(Effect.result)
+        if (stillHere() && Result.isSuccess(sent)) {
+          registry.set(importReviewOf(id), sent.success)
+          sayWhatStays({ registry, act, before, after: sent.success })
+        }
+        yield* lock.withPermit(
+          Effect.suspend(() => {
+            const queue = queueIn({ registry, key })
+            if (Result.isSuccess(sent)) return keep({ key, registry, queue: acknowledgeAct(queue, act.commandId) })
+            if (!S.is(QueuedActRefused)(sent.failure))
+              return keep({ key, registry, queue: setEntry({ queue, entry: ActWaiting.make({ act }) }) })
+            const refused = sent.failure
+            const said = sayError(refused.rejection, { fields: {} })
+            if (stillHere()) void toast.error(said.title, { description: said.sentence })
+            const refusal = O.some(refused)
+            const kept = (entry: ReviewActEntry) => keep({ key, registry, queue: setEntry({ queue, entry }) })
+            const dropped = () => keep({ key, registry, queue: acknowledgeAct(queue, act.commandId) })
+            return Outcome.matchOrElse(
+              refused.outcome,
+              {
+                NamedAndDropped: dropped,
+                PressAgain: dropped,
+                NotSaved: () => kept(ActNotSaved.make({ act, refusal }))
+              },
+              () => kept(ActHeld.make({ act, refusal }))
+            )
+          }).pipe(
+            Effect.tapError(() =>
+              Effect.sync(() => {
+                const queue = setEntry({ queue: queueIn({ registry, key }), entry: ActWaiting.make({ act }) })
+                remember({ registry, key, queue })
+              })
+            )
+          )
+        )
+        if (stillHere()) askAgain({ registry, id })
+        if (Result.isFailure(sent) && !S.is(QueuedActRefused)(sent.failure)) {
+          if (stillHere()) toastCause(Cause.fail(sent.failure), { lead: O.none() })
+          return
+        }
+      }
+    })
+    yield* run().pipe(
+      Effect.catchCause((cause) =>
+        Effect.sync(() => {
+          if (stillHere()) toastCause(cause, { lead: O.none() })
+        })
+      )
+    )
+  }),
+  { concurrent: true }
+)
+
+const dispatch = ({
+  id,
+  request,
+  registry
+}: {
+  readonly id: ImportId
+  readonly request: RunRequest
+  readonly registry: Registry
+}): void => {
+  O.map(O.all({ key: registry.get(queueKey(id)), tab: registry.get(thisTab) }), ({ key, tab }) =>
+    submit({
+      registry,
+      write: runQueue,
+      value: {
+        request,
+        id,
+        key,
+        tab,
+        read: AsyncResult.value(registry.get(importReviewOf(id)))
+      },
+      ended: () => undefined
+    })
+  )
+}
+
+/** Follow the import's model changes and resume the current tab's persisted queue. */
+export const followLiveReviewOf = perKey((id: ImportId) =>
+  Atom.setIdleTTL(
+    Atom.readable((get) => {
+      const open = () => dispatch({ id, request: RunOpen.make({}), registry: get.registry })
+      get.subscribe(queueKey(id), open, { immediate: true })
+      get.subscribe(changes(id), (change) => {
+        if (AsyncResult.isSuccess(change)) askAgain({ registry: get.registry, id })
+      })
+      get.subscribe(importReviewOf(id), (read) => {
+        if (
+          AsyncResult.isSuccess(read) &&
+          !read.waiting &&
+          A.some(get.registry.get(keptQueue(id)), ReviewActEntry.guards.held)
+        )
+          open()
+      })
+      get.mount(importReviewOf(id).back)
+      get.mount(history(id).back)
+    }),
+    0
+  )
+)
+
+/** Send the region's row and group presses through the model queue. */
+export const liveReviewPressOf = perKey((id: ImportId) =>
+  Atom.writable(
+    () => undefined,
+    (ctx, press: ReviewAct) => dispatch({ id, request: RunPress.make({ press }), registry: ctx.get(registryOf) })
+  )
+)
+
+/** The Review region reads and invokes history against the model. */
+export const liveReviewHistoryOf = perKey((id: ImportId) => ({
+  stacks: Atom.map(history(id), (answer) =>
+    O.match(AsyncResult.value(answer), {
+      onNone: () => ReviewHistory.make({ undo: [], redo: [] }),
+      onSome: (read) => read
+    })
+  ),
+  onPress: Atom.writable(
+    () => undefined,
+    (ctx, history: HistoryPress) => dispatch({ id, request: RunHistory.make(history), registry: ctx.get(registryOf) })
+  )
+}))
+
+/** Try the tab's waiting acts again under their saved ids. */
+export const retryLiveReviewOf = perKey((id: ImportId) =>
+  Atom.writable(
+    () => undefined,
+    (ctx, _request: void) => dispatch({ id, request: RunRetry.make({}), registry: ctx.get(registryOf) })
+  )
+)
+
+/** Apply one of the explicit choices a person makes for a held row. */
+export const settleLiveReviewOf = perKey((id: ImportId) =>
+  Atom.writable(
+    () => undefined,
+    (ctx, picks: ReadonlyArray<LinePick>) =>
+      dispatch({ id, request: RunSettle.make({ picks }), registry: ctx.get(registryOf) })
+  )
+)
+
+/** Forget a refused non-row act when the person dismisses its message. */
+export const dismissLiveReviewRefusalOf = perKey((id: ImportId) =>
+  Atom.writable(
+    () => undefined,
+    (ctx, dismissed: RequestId) =>
+      dispatch({ id, request: RunDismiss.make({ dismissed }), registry: ctx.get(registryOf) })
+  )
+)
