@@ -39,7 +39,7 @@ const head = "title: T\ndescription: D.\n"
 /** One document of each of the fifteen types, each with every key its type allows, and the two READMEs. */
 const every: Tree = {
   "decisions/2026-12-03-a.md":
-    "---\ntype: Decision\ntitle: A\ndate: 2026-12-03\nstate: answered\nchose: benjamin\nasked: dialog\noptions: [A, B]\nrecommended: A\nanswer: B\nreversal: Undo it.\nsupersedes: 2026-12-01-b.md\ngoverns:\n  - src/a.ts\n  - src/b.ts#make\n---\n",
+    '---\ntype: Decision\ntitle: A\ndate: 2026-12-03\nstate: answered\nchose: benjamin\nasked: dialog\noptions: [A, B]\nrecommended: A\nanswer: B\nconfirms: ["decisions/2026-12-03-b"]\nreversal: Undo it.\nsupersedes: 2026-12-01-b.md\ngoverns:\n  - src/a.ts\n  - src/b.ts#make\n---\n',
   "decisions/2026-12-03-b.md":
     '---\ntype: Decision\ntitle: B\ndate: 2026-12-03\nstate: superseded\nsupersedes:\n  - "decisions/2026-12-01-c#its second part"\nsuperseded_by: The registry clause of 2026-12-03-a.md\n---\n',
   "goals/g/history/2026-12-03-a.md": `---\ntype: History\n${head}from: goals/g\ndate: 2026-12-03\n---\n`,
@@ -85,6 +85,7 @@ describe("docs check, the schemas of the document types", () => {
     Decision: [
       ["type", "title", "date", "state"],
       [
+        "confirms",
         "decides",
         "reversal",
         "supersedes",
@@ -128,6 +129,7 @@ describe("docs check, the schemas of the document types", () => {
         options: ["A", "B"],
         recommended: "A",
         answer: "B",
+        confirms: ["decisions/2026-12-03-b"],
         reversal: "undo",
         supersedes: ["a"],
         superseded_by: ["b"],

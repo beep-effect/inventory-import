@@ -409,3 +409,15 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
       })
     )
 }
+
+/** Read repository-relative text files in the order supplied. */
+export const readRepoTexts = Effect.fn("Repo.readTexts")(function* (
+  files: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<{ readonly file: string; readonly text: string }>, RepoError, Repo> {
+  const repo = yield* Repo
+  return yield* Effect.forEach(
+    files,
+    (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => ({ file, text })),
+    { concurrency: 1 }
+  )
+})

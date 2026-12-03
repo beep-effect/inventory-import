@@ -35,7 +35,7 @@ const bigintColumn = customType<{ readonly data: number; readonly driverData: nu
  *
  * **Example** (Better Auth's session expiry)
  *
- * ```ts
+ * ```ts broken
  * import { date } from "@beep/d1/DrizzleColumn"
  *
  * export const session = sqliteTable("session", { expiresAt: date("expiresAt").notNull() })

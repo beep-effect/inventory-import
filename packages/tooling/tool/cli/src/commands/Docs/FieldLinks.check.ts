@@ -39,9 +39,13 @@ const nonGoalDestinations = (input: {
 }
 
 /** Render the same edge findings in the graph and in the documents check. */
-export const fieldReport = Effect.fn("Docs.fieldReport")(function* (
-  check: boolean
-): Effect.fn.Return<number, CheckFailed | RepoError, Corpus> {
+export const fieldReport = Effect.fn("Docs.fieldReport")(function* ({
+  check,
+  confirmationsReported = []
+}: {
+  readonly check: boolean
+  readonly confirmationsReported?: ReadonlyArray<string>
+}): Effect.fn.Return<number, CheckFailed | RepoError, Corpus> {
   const corpus = yield* Corpus
   const graph = yield* corpus.graph
   const edges = A.filter(graph.edges, Edge.guards.Field)
@@ -53,11 +57,11 @@ export const fieldReport = Effect.fn("Docs.fieldReport")(function* (
         `field links  ${field.name}: ${A.length(values)} ${values.length === 1 ? "value" : "values"}, ${A.length(values) - A.length(findings)} resolved`
       ),
       ...(!check && field.name === "from" ? nonGoalDestinations({ graph, values }) : []),
-      ...(field.name === "decides"
-        ? []
-        : A.flatMap(findings, (edge) =>
-            A.map(A.fromOption(fieldIssue(edge)), check && !FieldTarget.guards.Legacy(edge.target) ? err : out)
-          ))
+      ...A.flatMap(findings, (edge) => {
+        if (field.name === "decides" || (field.name === "confirms" && A.contains(confirmationsReported, edge.from)))
+          return []
+        return A.map(A.fromOption(fieldIssue(edge)), check && !FieldTarget.guards.Legacy(edge.target) ? err : out)
+      })
     ]
   })
   return yield* emit(identity<Line>)(lines)

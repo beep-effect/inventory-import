@@ -64,6 +64,7 @@ describe("the schemas of the document types", () => {
     new TestSchema.Asserts(PageStatus).arbitrary().verifyGeneration()
     new TestSchema.Asserts(Generated).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DocumentTypeName).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(DecisionFrontmatter.fields.confirms).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DecisionFrontmatter).arbitrary().verifyGeneration()
     new TestSchema.Asserts(HistoryFrontmatter).arbitrary().verifyGeneration()
     new TestSchema.Asserts(ReferenceFrontmatter).arbitrary().verifyGeneration()

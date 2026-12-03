@@ -126,6 +126,25 @@ export declare namespace DecisionId {
   export type Encoded = string
 }
 
+/** The distinct whole decisions named by a confirmation. */
+export const ConfirmedDecisions = S.NonEmptyArray(
+  DecisionId.pipe(S.annotateKey({ description: "A whole decision confirmed by this answer" }))
+)
+  .check(S.isUnique())
+  .pipe(
+    $I.annoteSchema("ConfirmedDecisions", {
+      description: "One or more distinct whole decisions confirmed by this answer"
+    })
+  )
+
+/** The decoded value of `ConfirmedDecisions`. */
+export type ConfirmedDecisions = typeof ConfirmedDecisions.Type
+
+/** The encoded value of `ConfirmedDecisions`. */
+export declare namespace ConfirmedDecisions {
+  export type Encoded = readonly [string, ...ReadonlyArray<string>]
+}
+
 /**
  * The name of one part of a decision, in the writer's words: a decision has no anchors, so any words do, but not none
  * and not only white space.
@@ -516,6 +535,12 @@ export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonl
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
+    confirms: ConfirmedDecisions.pipe(
+      S.annotate({ expected: "a non-empty list of distinct whole decision paths without .md or #part" }),
+      S.annotateKey({ description: "The delegated decisions this answer confirms" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     reversal: DocumentText.pipe(
       S.annotateKey({ description: "How it is undone, when the file says so in its frontmatter" }),
       S.OptionFromOptionalKey,
@@ -561,6 +586,7 @@ export declare namespace DecisionFrontmatter {
     readonly options?: OfferedOptions.Encoded
     readonly recommended?: ChoiceText.Encoded
     readonly answer?: ChoiceText.Encoded
+    readonly confirms?: ConfirmedDecisions.Encoded
     readonly reversal?: string
     readonly supersedes?: TextOrList.Encoded
     readonly superseded_by?: TextOrList.Encoded
@@ -638,6 +664,9 @@ export class Linked extends S.Opaque<Linked, { readonly brand: unique symbol }>(
       S.annotateKey({ description: "Each top-level key with its value as the YAML parser gave it" })
     ),
     keys: S.Record(S.String, S.Int).pipe(S.annotateKey({ description: "The line of each top-level key in the file" })),
+    confirmsQuoted: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the confirmation list uses quoted YAML scalars" })
+    ),
     type: S.Option(S.String).pipe(S.annotateKey({ description: "What its type: says, when it says one" }))
   }).pipe($I.annoteSchema("Linked", { description: "A decision file read for its links" }))
 ) {}
@@ -648,6 +677,7 @@ export declare namespace Linked {
     readonly file: string
     readonly fields: { readonly [key: string]: unknown }
     readonly keys: { readonly [key: string]: number }
+    readonly confirmsQuoted: boolean
     readonly type: O.Option<string>
   }
 }
@@ -779,6 +809,7 @@ export const DecisionsFinding = S.TaggedUnion({
   FrozenMissing: { file: fileKey },
   NewLog: { file: fileKey },
   IrregularPath: { file: fileKey },
+  Misplaced: { file: fileKey, line: lineKey },
   Misnamed: { file: fileKey },
   Unreadable: {
     file: fileKey,
@@ -812,6 +843,11 @@ export const DecisionsFinding = S.TaggedUnion({
     entry: S.String.pipe(S.annotateKey({ description: "The entry of superseded_by: no supersedes: answers" }))
   },
   SelfNamed: { file: fileKey, line: lineKey },
+  ConfirmationRefused: {
+    file: fileKey,
+    line: lineKey,
+    said: S.String.pipe(S.annotateKey({ description: "Why this confirmation is refused and how to record it" }))
+  },
   OpenSupersedes: { file: fileKey, line: lineKey },
   Circular: {
     file: fileKey,
@@ -844,6 +880,14 @@ export type DecisionsFinding = typeof DecisionsFinding.Type
  * @category models
  */
 export declare namespace DecisionsFinding {
+  export type Misplaced = Extract<DecisionsFinding, { readonly _tag: "Misplaced" }>
+  export namespace Misplaced {
+    export interface Encoded {
+      readonly _tag: "Misplaced"
+      readonly file: string
+      readonly line: number
+    }
+  }
   export type IrregularPath = Extract<DecisionsFinding, { readonly _tag: "IrregularPath" }>
   export namespace IrregularPath {
     export interface Encoded {
@@ -851,10 +895,20 @@ export declare namespace DecisionsFinding {
       readonly file: string
     }
   }
+  export type ConfirmationRefused = Extract<DecisionsFinding, { readonly _tag: "ConfirmationRefused" }>
+  export namespace ConfirmationRefused {
+    export interface Encoded {
+      readonly _tag: "ConfirmationRefused"
+      readonly file: string
+      readonly line: number
+      readonly said: string
+    }
+  }
   export type Encoded =
     | { readonly _tag: "FrozenChanged"; readonly file: string }
     | { readonly _tag: "FrozenMissing"; readonly file: string }
     | { readonly _tag: "NewLog"; readonly file: string }
+    | Misplaced.Encoded
     | IrregularPath.Encoded
     | { readonly _tag: "Misnamed"; readonly file: string }
     | { readonly _tag: "Unreadable"; readonly file: string; readonly field: string }
@@ -870,6 +924,7 @@ export declare namespace DecisionsFinding {
     | { readonly _tag: "Unmarked"; readonly file: string; readonly by: string; readonly entry: string }
     | { readonly _tag: "Unclaimed"; readonly file: string; readonly line: number; readonly entry: string }
     | { readonly _tag: "SelfNamed"; readonly file: string; readonly line: number }
+    | ConfirmationRefused.Encoded
     | { readonly _tag: "OpenSupersedes"; readonly file: string; readonly line: number }
     | { readonly _tag: "Circular"; readonly file: string; readonly line: number; readonly named: string }
     | { readonly _tag: "StateStale"; readonly file: string; readonly line: number }
@@ -926,6 +981,7 @@ export const FreezeFinding = S.TaggedUnion({
     line: lineKey,
     text: S.String.pipe(S.annotateKey({ description: "The line as the branch writes it, or main's when it is gone" }))
   },
+  ConfirmationAdded: { file: fileKey, line: lineKey },
   ChoiceAdded: {
     file: fileKey,
     line: lineKey,
@@ -989,6 +1045,14 @@ export declare namespace FreezeFinding {
       readonly key: ChoiceKey.Encoded
     }
   }
+  export type ConfirmationAdded = Extract<FreezeFinding, { readonly _tag: "ConfirmationAdded" }>
+  export namespace ConfirmationAdded {
+    export interface Encoded {
+      readonly _tag: "ConfirmationAdded"
+      readonly file: string
+      readonly line: number
+    }
+  }
   export type Encoded =
     | {
         readonly _tag: "BodyChanged"
@@ -997,6 +1061,7 @@ export declare namespace FreezeFinding {
         readonly line: number
         readonly text: string
       }
+    | ConfirmationAdded.Encoded
     | ChoiceAdded.Encoded
     | {
         readonly _tag: "ValueChanged"
@@ -1325,7 +1390,7 @@ export declare namespace Frozen {
  * @category schemas
  */
 export const DecisionFile = S.String.check(
-  S.isPattern(/(^|\/)decisions\/(?!index\.md$)[^/]+\.md$/, {
+  S.isPattern(/^(?:(?:explorations|goals)\/[^/]+\/)?decisions\/(?!index\.md$)[^/]+\.md$/, {
     expected: "a file of a decisions/ folder, not its index.md"
   })
 ).pipe($I.annoteSchema("DecisionFile", { description: "A decision's file of a `decisions/` folder, from the root" }))

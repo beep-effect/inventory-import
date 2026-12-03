@@ -120,6 +120,37 @@ For retirements, follow `11-evolution-and-deprecation.md`: write the new
 retirement decision with `supersedes:` naming the original, and let the command
 mark the original.
 
+## Recording a confirmation
+
+Give the confirmation its own date and record Benjamin's answer in his words. List each whole delegated
+decision once under `confirms:`, by quoted path without `.md` or a part. Leave the earlier files intact.
+Run `bun run beep decisions list --unconfirmed` to see outstanding choices and the files confirming the rest.
+
+```md
+---
+type: Decision
+title: "Keep the delegated choices for counting and reporting"
+date: 2026-12-04
+state: answered
+chose: benjamin
+asked: dialog
+options: ["Keep both choices", "Revisit the reporting choice"]
+recommended: "Keep both choices"
+answer: "Keep both choices"
+confirms:
+  - "decisions/2026-12-01-count-bytes"
+  - "decisions/2026-12-01-report-overflow"
+---
+
+Question: keep the delegated choices for counting input bytes and reporting overflow?
+
+Answer: I chose to keep both choices. The agent recommended the same.
+
+Rationale: counting bytes and reporting the first overflow give the operator the limit and where it was reached.
+
+Reverse: record a new decision replacing the choice that changes.
+```
+
 ## When to add a DECISIONS entry
 
 All of these should be true:
