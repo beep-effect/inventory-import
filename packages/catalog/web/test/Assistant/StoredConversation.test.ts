@@ -11,6 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { onTestFinished, vi } from "vitest"
@@ -21,6 +22,7 @@ import { conversationKey } from "@inventory/catalog-web/Assistant/Conversation.r
 import { Applied } from "@inventory/catalog-web/Assistant/values/Applied.value"
 import { Conversation, emptyConversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
 import { Entry } from "@inventory/catalog-web/Assistant/values/Entry.value"
+import { NewEntry, savedEntry } from "@inventory/catalog-web/Assistant/values/NewEntry.value"
 import { Patch } from "@inventory/catalog-web/Assistant/values/Patch.value"
 import { Sort } from "@inventory/catalog-web/Assistant/values/Sort.value"
 import { ViewFilter } from "@inventory/catalog-web/Assistant/values/ViewFilter.value"
@@ -132,6 +134,33 @@ describe("the assistant's conversation as this browser keeps it", () => {
     writeConversation(key, conversation())
     expect(kept).toEqual({ [key]: conversationText })
     expect(readConversation(key)).toEqual(conversation())
+  })
+
+  it("requires a reason for a new failure and keeps it through storage", () => {
+    const failure = NewEntry.cases.Failed.make({
+      id: "ask-4",
+      prompt: "sort by cost",
+      reason: "The request timed out."
+    })
+    expect(S.decodeUnknownOption(NewEntry)({ ...failure, reason: null })).toEqual(O.none())
+    expect(S.decodeOption(NewEntry)({ ...failure, reason: "" })).toEqual(O.none())
+    const kept: Record<string, string> = {}
+    keptIn(kept)
+    writeConversation(key, Conversation.make({ entries: [savedEntry(failure)] }))
+    expect(A.map(readConversation(key).entries, (entry) => entry.reason)).toEqual([O.some("The request timed out.")])
+  })
+
+  it.each([1, 2])("preserves the display fields of older refused and failed entries in version %i", (version) => {
+    keptIn({
+      [key]:
+        `{"version":${version},"visibility":{},"entries":[` +
+        '{"id":"1","prompt":"x","outcome":"refused","answeredBy":null,"note":null,"reason":"Unavailable","applied":[],"undone":true},' +
+        '{"id":"2","prompt":"y","outcome":"failed","answeredBy":null,"note":null,"reason":null,"applied":[],"undone":false}]}'
+    })
+    expect(A.map(readConversation(key).entries, (entry) => [entry.outcome, entry.applied, entry.reason])).toEqual([
+      ["Refused", [], O.some("Unavailable")],
+      ["Failed", [], O.none()]
+    ])
   })
 
   it("before anything is asked, is this text", () => {
