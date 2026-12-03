@@ -168,7 +168,8 @@ export const capture = Effect.fn("capture")(function* (input: {
   const suffix = Str.padStart(6, "0")(draw.toString(16))
   const stamp = now.pipe(DateTime.formatIso, Str.replace(/[:.]/g, "-"))
   const run = path.join(input.data, "outbox", `${stamp}-${suffix}`)
-  const segmentsFolder = path.join(run, "segments")
+  const staging = path.join(input.data, "capturing", path.basename(run))
+  const segmentsFolder = path.join(staging, "segments")
   yield* fs.makeDirectory(segmentsFolder, { recursive: true }).pipe(Effect.mapError(unwritable(segmentsFolder)))
 
   const writer = Writer.make({
@@ -293,7 +294,7 @@ export const capture = Effect.fn("capture")(function* (input: {
     (acc, count) => HashMap.set(acc, count.kind, O.getOrElse(HashMap.get(acc, count.kind), () => 0) + count.count)
   )
 
-  const receiptsFile = path.join(run, "receipts.json")
+  const receiptsFile = path.join(staging, "receipts.json")
   const receiptsText = yield* S.encodeEffect(ReceiptsJson)(receipts).pipe(
     Effect.catchTag("SchemaError", () =>
       Effect.die(CaptureInvariant.make({ message: "a record of the capture did not encode as ReceiptsJson" }))
@@ -307,7 +308,7 @@ export const capture = Effect.fn("capture")(function* (input: {
       segments,
       redactions: A.map(A.fromIterable(totals), ([kind, count]) => RedactionCount.make({ kind, count }))
     })
-    const manifestFile = path.join(run, "manifest.json")
+    const manifestFile = path.join(staging, "manifest.json")
     const manifestText = yield* S.encodeEffect(ManifestJson)(manifest).pipe(
       Effect.catchTag("SchemaError", () =>
         Effect.die(CaptureInvariant.make({ message: "a record of the capture did not encode as ManifestJson" }))
@@ -315,6 +316,9 @@ export const capture = Effect.fn("capture")(function* (input: {
     )
     yield* fs.writeFileString(manifestFile, manifestText).pipe(Effect.mapError(unwritable(manifestFile)))
   }
+
+  yield* fs.makeDirectory(path.dirname(run), { recursive: true }).pipe(Effect.mapError(unwritable(run)))
+  yield* fs.rename(staging, run).pipe(Effect.mapError(unwritable(run)))
 
   // The ledger moves on last, written whole beside itself and then renamed over the old one.
   const nextLedger = record(index)(A.flatMap(bySource, (one) => one.entries))
