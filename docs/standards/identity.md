@@ -80,8 +80,8 @@ Each refusal prints its reason as the compiler's message:
 The keys of the ontology pointer (`term`, `path`, `noTerm`) are declared to Effect's annotations in
 `@beep/vocabulary`'s `Pointer.ts`, so a mark spread into a record is accepted.
 
-Check: the package's type tests, `test/Composer.test-d.ts`, read by its type-check (`bun run check`); the ones that
-need `LiteralKit` or the pointer helpers are in `packages/usage/domain/test/IdentityComposer.test-d.ts`.
+Check: the package's type tests, `test/Composer.types.ts`, read by its type-check (`bun run check`); the ones that
+need `LiteralKit` or the pointer helpers are in `packages/usage/domain/test/IdentityComposer.types.ts`.
 
 ## The rules the law holds
 
