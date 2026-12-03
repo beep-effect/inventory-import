@@ -13,8 +13,12 @@ import * as Stdio from "effect/Stdio"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 
+import { makeEnding } from "@beep/cli-help/Ending"
+
 import { agentsCommand } from "./Agents.command.ts"
-import { sayEnding } from "./Ending.rules.ts"
+
+// Each of this CLI's failures carries its own sentence for the person, which the ending prints.
+const { sayEnding } = makeEnding({ alsoSaid: () => false })
 
 // The entry point: Bun's services and SHA-256 are given once, for the run.
 Stdio.Stdio.use((stdio) => stdio.args).pipe(

@@ -791,6 +791,9 @@
     "packages/tooling/tool/agent-record": {
       "name": "@beep/agent-record",
       "version": "0.0.0",
+      "bin": {
+        "agent-record": "./src/bin.main.ts",
+      },
       "dependencies": {
         "@beep/agent-record-model": "workspace:*",
         "@beep/cli-help": "workspace:*",

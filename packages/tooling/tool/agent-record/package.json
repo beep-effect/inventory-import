@@ -4,6 +4,9 @@
   "private": true,
   "description": "The agent record on the machine: capture of each harness's own session files for the enrolled repositories into a local outbox, with a receipt for each source on each run, behind bun run beep agents",
   "license": "MIT",
+  "bin": {
+    "agent-record": "./src/bin.main.ts"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {
