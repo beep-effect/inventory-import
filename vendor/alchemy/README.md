@@ -132,3 +132,39 @@ bun run alchemy:check
 ```bash
 bun run alchemy:check -- --install
 ```
+
+## The way out
+
+The pin is here because the blocks the code imports from `@alchemy.run/domain` were on the library's `main` and in no
+release. The day npm's newest release of each package holds every block the code imports, the pin can give way to
+npm's releases. One command says whether that day has come (`beep vendor alchemy ceiling`):
+
+```bash
+bun run beep vendor alchemy ceiling
+```
+
+It reads every block of Alchemy the code imports: each name imported from a module of `alchemy` or `@alchemy.run/*`,
+each name read off a namespace import (`Domain.Decision`, and `Domain.Decision.make` where `Decision` is a module),
+and each module imported for nothing more. It reads them from every TypeScript file git lists but `vendor/`,
+`scratchpad/` and the patches' tests, which read what their patch adds (whether a patch still applies to a release is
+step 2 below). It then reads the release npm tags `latest` of each package, checks its tarball against the hash npm
+states, and reads its declarations with TypeScript's checker. Each block the release does not hold is printed as
+`  not held: …` with the first file that imports it, and the command fails; otherwise one sentence says every block is
+held and the way out is open. `--installed` reads the packages installed in `node_modules` instead, with no network:
+the code type-checks against them, so they hold every block, and a gap there is the command's own mistake.
+
+A name held is not a behaviour kept: the command opens the way, and the work below walks it. On the day it passes, a
+goal of its own does this, in order:
+
+1. Each workspace asks for the release by its npm version, and the root's `overrides` lines for the packages kept here
+   go. A package of `@distilled.cloud/*` goes with them: the releases name their siblings by version, not by address.
+2. Each patch in `packages/patches` is registered for the release (`<name>@<version>` in the root's
+   `patchedDependencies`), re-made where it no longer applies, or dropped where its test passes without it on the
+   release (`bun run beep patches check`, `bun run beep patches prove`).
+3. `bun install` writes `bun.lock` from npm, and nothing in it names `vendor/alchemy`.
+4. `bun run check:full -- --force`: every type-check, test and proof again, nothing replayed. A failure is the
+   library's change between `main` and the release, read and answered in the code.
+5. This folder, `sources.json`, `alchemy:check`, `alchemy:repin` and their commands (`beep vendor alchemy`) go, and
+   [docs/patches.md](../../docs/patches.md) says the patches apply to npm's releases.
+
+From then on a new release is taken as any dependency is, and `alchemy:repin` has nothing left to move.
