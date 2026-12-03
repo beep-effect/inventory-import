@@ -1,0 +1,219 @@
+/**
+ * Catalog's table declarations against migrated D1, followed by a write and a read
+ * of one complete row per table in foreign-key order.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import type * as SecureRandom from "effect/crypto/SecureRandom"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
+import * as SqlSchema from "effect/sql/SqlSchema"
+
+import type { SQLiteTable } from "drizzle-orm/sqlite-core"
+import { getTableConfig } from "drizzle-orm/sqlite-core"
+
+import { D1, NoRows } from "@beep/d1/D1"
+import type { D1Error } from "@beep/d1/D1Error"
+import { D1Test } from "@beep/d1/D1Test"
+import { Drizzle } from "@beep/d1/Drizzle"
+import { declaredShape } from "@beep/d1/DrizzleShape"
+
+import { ExpiringConfirmPlan } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
+import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import { SavedDecisionRow } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
+import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
+import { StoredOutcome } from "@inventory/catalog-host/ImportBatchStoreD1"
+
+import { catalogRows } from "../src/internal/catalogRows.ts"
+import { JournalEntry } from "../src/internal/draftJournal.ts"
+import { heldItemRows } from "../src/internal/heldItemRows.ts"
+import { importStoreKit } from "../src/internal/importKit.ts"
+import { OutcomeRow } from "../src/internal/importRows.ts"
+import { ItemRow } from "../src/internal/itemRow.ts"
+import { suggestionRows } from "../src/internal/storedSuggestion.ts"
+import { catalogFixtures as rows, catalogTables as tables } from "./support/catalogTables.ts"
+import { databaseServices } from "./support/database.ts"
+
+const roundTripWith = (project: (row: Record<string, unknown>) => unknown) =>
+  Effect.fnUntraced(function* <Row extends S.Top>(trip: {
+    readonly table: SQLiteTable
+    readonly row: Record<string, string | number | null>
+    readonly schema: Row
+  }): Effect.fn.Return<void, D1Error | S.SchemaError, D1 | Drizzle | Row["DecodingServices"]> {
+    const d1 = yield* D1
+    const insert = yield* Drizzle.statement({
+      Request: S.Record(S.String, S.Union([S.String, S.Int, S.Null])),
+      Result: NoRows,
+      build: ({ db, request }) => db.insert(trip.table).values(request)
+    })
+    yield* d1.run(insert(trip.row))
+    const back = yield* Drizzle.query((db) => db.select().from(trip.table))
+    const name = getTableConfig(trip.table).name
+    expect(back, name).toEqual([trip.row])
+    const decode = S.decodeUnknownEffect(S.Array(trip.schema))
+    const actual = yield* decode(A.map(back, project))
+    const expected = yield* decode([project(trip.row)])
+    expect(actual, name).toEqual(expected)
+  })
+
+const roundTrip = roundTripWith(identity)
+
+/** The open draft has no confirmation stamp. Its store aliases three JSON columns on read. */
+const roundTripOpenDraft = roundTripWith((row) => {
+  expect(row.importedAt).toBeNull()
+  return { ...row, head: row.headJson, moves: row.movesJson, takenBack: row.takenBackJson, confirmed: null }
+})
+
+layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D1", (it) => {
+  it.effect(
+    "accounts for every migrated application table and the deferred plan-piece reference",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
+      const sql = yield* SqlClient.SqlClient
+      const all = yield* SqlSchema.findAll({
+        Request: S.Void,
+        Result: S.Struct({ name: S.String }),
+        execute: () =>
+          sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*' ORDER BY name`
+      })(undefined)
+      const other = [
+        "user",
+        "session",
+        "account",
+        "verification",
+        "invitation",
+        "rateLimit",
+        "organization",
+        "member",
+        "activity",
+        "modelCall",
+        "itemSearch",
+        "itemSearch_config",
+        "itemSearch_content",
+        "itemSearch_data",
+        "itemSearch_docsize",
+        "itemSearch_idx"
+      ]
+      expect(A.map(all, (row) => row.name)).toEqual(A.sort([...R.keys(tables), ...other], Str.Order))
+      const ddl = yield* SqlSchema.findAll({
+        Request: S.Void,
+        Result: S.Struct({ sql: S.String }),
+        execute: () => sql`SELECT sql FROM sqlite_master WHERE name = 'confirmPlanPiece'`
+      })(undefined)
+      expect(A.map(ddl, (row) => row.sql)).toEqual([
+        expect.stringMatching(
+          /REFERENCES confirmPlan \(organizationId, commandId\)\s+ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED/u
+        )
+      ])
+    })
+  )
+  it.effect(
+    "matches every stored table and its unnamed check conditions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error | S.SchemaError, SqlClient.SqlClient> {
+      for (const table of R.values(tables)) {
+        const declared = yield* declaredShape(table)
+        const stored = yield* D1Test.storedShape(declared.table)
+        expect({ ...declared, checks: A.map(declared.checks, (c) => c.sql) }, declared.table).toEqual({
+          ...stored,
+          checks: A.map(stored.checks, (c) => c.sql)
+        })
+        expect(
+          A.filter(stored.checks, (c) => O.isSome(c.name)),
+          declared.table
+        ).toEqual([])
+      }
+    })
+  )
+  it.effect(
+    "writes and reads one complete related row of every table",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      D1Error | S.SchemaError,
+      D1 | Drizzle | SqlClient.SqlClient | SecureRandom.SecureRandom
+    > {
+      const kit = yield* importStoreKit
+      yield* roundTrip({ table: tables.importUpload, row: rows.importUpload, schema: Upload })
+      yield* roundTrip({
+        table: tables.importUploadChunk,
+        row: rows.importUploadChunk,
+        schema: catalogRows.importUploadChunk
+      })
+      yield* roundTripOpenDraft({ table: tables.importDraft, row: rows.importDraft, schema: Draft })
+      yield* roundTrip({ table: tables.importChunk, row: rows.importChunk, schema: catalogRows.importChunk })
+      yield* roundTrip({
+        table: tables.importDecision,
+        row: rows.importDecision,
+        schema: S.Struct({
+          ...SavedDecisionRow.fields,
+          decision: kit.DecisionJson,
+          lastSavedBy: S.OptionFromNullOr(S.String)
+        }).pipe(
+          S.encodeKeys({
+            decision: "decisionJson",
+            author: "decidedByName",
+            authorId: "decidedById",
+            savedAt: "savedRevision",
+            lastSavedBy: "lastSavedById",
+            lastSavedOn: "lastSavedRevision"
+          })
+        )
+      })
+      yield* roundTrip({
+        table: tables.importSuggestion,
+        row: rows.importSuggestion,
+        schema: suggestionRows.stored
+      })
+      yield* roundTrip({ table: tables.importBatch, row: rows.importBatch, schema: kit.BatchRow })
+      yield* roundTrip({ table: tables.importOutcome, row: rows.importOutcome, schema: OutcomeRow })
+      yield* roundTrip({ table: tables.importChange, row: rows.importChange, schema: catalogRows.importChange })
+      yield* roundTrip({
+        table: tables.importWriteList,
+        row: rows.importWriteList,
+        schema: catalogRows.importWriteList
+      })
+      yield* roundTrip({ table: tables.item, row: rows.item, schema: ItemRow })
+      yield* roundTrip({ table: tables.importReplaced, row: rows.importReplaced, schema: catalogRows.importReplaced })
+      yield* roundTrip({
+        table: tables.projectionMarker,
+        row: rows.projectionMarker,
+        schema: catalogRows.projectionMarker
+      })
+      yield* roundTrip({ table: tables.importDraftFact, row: rows.importDraftFact, schema: JournalEntry })
+      yield* roundTrip({
+        table: tables.importDecisionHistory,
+        row: rows.importDecisionHistory,
+        schema: catalogRows.importDecisionHistory
+      })
+      yield* roundTrip({
+        table: tables.importDraftTakenBack,
+        row: rows.importDraftTakenBack,
+        schema: catalogRows.importDraftTakenBack
+      })
+      yield* roundTrip({ table: tables.itemRow, row: rows.itemRow, schema: heldItemRows.created })
+      yield* roundTrip({ table: tables.itemRowCopy, row: rows.itemRowCopy, schema: heldItemRows.copy })
+      yield* roundTrip({ table: tables.confirmPlan, row: rows.confirmPlan, schema: ExpiringConfirmPlan })
+      yield* roundTrip({
+        table: tables.confirmPlanPiece,
+        row: rows.confirmPlanPiece,
+        schema: catalogRows.confirmPlanPiece
+      })
+      yield* roundTrip({ table: tables.importFileRow, row: rows.importFileRow, schema: catalogRows.importFileRow })
+      yield* roundTrip({ table: tables.importBatchRow, row: rows.importBatchRow, schema: catalogRows.importBatchRow })
+      yield* roundTrip({ table: tables.importOutcomeRow, row: rows.importOutcomeRow, schema: StoredOutcome })
+      yield* roundTrip({
+        table: tables.importChangeRow,
+        row: rows.importChangeRow,
+        schema: catalogRows.importChangeRow
+      })
+      yield* roundTrip({ table: tables.importLineRow, row: rows.importLineRow, schema: catalogRows.importLineRow })
+    })
+  )
+})

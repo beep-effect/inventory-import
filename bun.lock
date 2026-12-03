@@ -275,10 +275,12 @@
         "@beep/observability": "workspace:*",
         "@beep/openrouter": "workspace:*",
         "@beep/schema": "workspace:*",
+        "@inventory/access-host": "workspace:*",
         "@inventory/catalog-contract": "workspace:*",
         "@inventory/catalog-domain": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "@inventory/usage-contract": "workspace:*",
+        "drizzle-orm": "catalog:",
         "effect": "catalog:",
       },
       "devDependencies": {

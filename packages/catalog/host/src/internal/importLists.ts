@@ -41,13 +41,16 @@ import { piece } from "./pieces.ts"
 import { storageRefused } from "./storage.ts"
 import { wholeSuggestion } from "./suggestionRows.ts"
 
-const ListName = LiteralKit(["sets", "clears", "keys", "items", "created", "suggestions"]).pipe(
+export const ListName = LiteralKit(["sets", "clears", "keys", "items", "created", "suggestions"]).pipe(
   S.annotate({
     identifier: "@beep/inventory/catalog/host/internal/importLists/ListName",
     description: "Which list of values a save, match or confirm stages for its batch"
   })
 )
-type ListName = typeof ListName.Type
+export type ListName = typeof ListName.Type
+export declare namespace ListName {
+  export type Encoded = "sets" | "clears" | "keys" | "items" | "created" | "suggestions"
+}
 
 /** The write lists and their guard, and the members that save, reopen and list. */
 export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "countOpen">) => {
