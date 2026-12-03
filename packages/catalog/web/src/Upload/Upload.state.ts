@@ -6,102 +6,20 @@
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import * as Tuple from "effect/Tuple"
-
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
-import type { ReaderProgress } from "../Reading/values/ReaderProgress.value.ts"
-
-/** What is known of how many rows a file has while it is read. */
-export const RowEstimateKind = LiteralKit(["Unknown", "About", "Counted"]).annotate({
-  description: "Nothing yet, an estimate, or a count"
-})
-export type RowEstimateKind = typeof RowEstimateKind.Type
-export declare namespace RowEstimateKind {
-  export type Encoded = "Unknown" | "About" | "Counted"
-}
-
-export class RowsUnknown extends S.Opaque<RowsUnknown, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Unknown") }).annotate({
-    description: "Nobody can say yet: a workbook that is still being opened"
-  })
-) {}
-export declare namespace RowsUnknown {
-  export interface Encoded {
-    readonly kind: "Unknown"
-  }
-}
-
-export class RowsAbout extends S.Opaque<RowsAbout, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: S.tag("About"),
-    n: S.Int.annotateKey({ description: "The estimate, worked out from how much of a CSV has been read" })
-  }).annotate({ description: 'An estimate: the screen says "about"' })
-) {}
-export declare namespace RowsAbout {
-  export interface Encoded {
-    readonly kind: "About"
-    readonly n: number
-  }
-}
-
-export class RowsCounted extends S.Opaque<RowsCounted, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: S.tag("Counted"),
-    n: S.Int.annotateKey({ description: "The count: a workbook once it is open, a CSV once all of it is read" })
-  }).annotate({ description: "A count" })
-) {}
-export declare namespace RowsCounted {
-  export interface Encoded {
-    readonly kind: "Counted"
-    readonly n: number
-  }
-}
-
-/** How many rows a file has, as far as it is known: not yet, about so many, or exactly so many. */
-export const RowEstimate = RowEstimateKind.mapMembers(() => Tuple.make(RowsUnknown, RowsAbout, RowsCounted)).pipe(
-  S.annotate({ description: "How many rows a file has, as far as it is known" }),
-  S.toTaggedUnion("kind")
-)
-/** The decoded value of `RowEstimate`. */
-export type RowEstimate = typeof RowEstimate.Type
-export declare namespace RowEstimate {
-  export type Encoded = RowsUnknown.Encoded | RowsAbout.Encoded | RowsCounted.Encoded
-}
-
-/**
- * The estimate a reader's progress says. The reader reports null on the wire while the total is unknown; receipt decodes it to an Option before this fold.
- *
- * @example rowsOf({ rowsAbout: O.some(49600), exact: false }) // { kind: "About", n: 49600 }
- */
-export const rowsOf = (progress: Pick<ReaderProgress, "rowsAbout" | "exact">): RowEstimate =>
-  O.match(progress.rowsAbout, {
-    onNone: () => RowEstimate.cases.Unknown.make({}),
-    onSome: (n) => (progress.exact ? RowEstimate.cases.Counted.make({ n }) : RowEstimate.cases.About.make({ n }))
-  })
-
-/** The step where an upload failed. */
-export const UploadFailureStep = LiteralKit(["Read", "Save"]).annotate({
-  identifier: "UploadFailureStep",
-  description: "Reading the file or saving its rows"
-})
-/** The decoded upload failure step. */
-export type UploadFailureStep = typeof UploadFailureStep.Type
-export declare namespace UploadFailureStep {
-  export type Encoded = "Read" | "Save"
-}
+import { RowEstimate } from "./values/RowEstimate.value.ts"
+import { UploadFailureStep } from "./values/UploadFailureStep.value.ts"
 
 /**
  * Where one upload stands, as the screen shows it. Each state carries only what is needed to say so in words and
  * numbers; `progressOf` turns it into a bar.
  */
-export const UploadState = S.TaggedUnion({
+export const State = S.TaggedUnion({
   /** Nothing chosen, or the last upload finished, failed or was cancelled. */
   Idle: {},
   Reading: {
@@ -133,16 +51,16 @@ export const UploadState = S.TaggedUnion({
     message: S.String.annotateKey({ description: "What happened and what to do, for the person" })
   }
 }).annotate({ description: "Where one upload stands, as the screen shows it" })
-/** The decoded value of `UploadState`: where one upload stands, as the screen shows it. */
-export type UploadState = typeof UploadState.Type
-export declare namespace UploadState {
-  export type Idle = Extract<UploadState, { readonly _tag: "Idle" }>
+/** The decoded value of `State`: where one upload stands, as the screen shows it. */
+export type State = typeof State.Type
+export declare namespace State {
+  export type Idle = Extract<State, { readonly _tag: "Idle" }>
   export namespace Idle {
     export interface Encoded {
       readonly _tag: "Idle"
     }
   }
-  export type Reading = Extract<UploadState, { readonly _tag: "Reading" }>
+  export type Reading = Extract<State, { readonly _tag: "Reading" }>
   export namespace Reading {
     export interface Encoded {
       readonly _tag: "Reading"
@@ -151,7 +69,7 @@ export declare namespace UploadState {
       readonly rows: RowEstimate.Encoded
     }
   }
-  export type Saving = Extract<UploadState, { readonly _tag: "Saving" }>
+  export type Saving = Extract<State, { readonly _tag: "Saving" }>
   export namespace Saving {
     export interface Encoded {
       readonly _tag: "Saving"
@@ -161,7 +79,7 @@ export declare namespace UploadState {
       readonly rows: number
     }
   }
-  export type Preparing = Extract<UploadState, { readonly _tag: "Preparing" }>
+  export type Preparing = Extract<State, { readonly _tag: "Preparing" }>
   export namespace Preparing {
     export interface Encoded {
       readonly _tag: "Preparing"
@@ -170,7 +88,7 @@ export declare namespace UploadState {
       readonly rows: number
     }
   }
-  export type Cancelling = Extract<UploadState, { readonly _tag: "Cancelling" }>
+  export type Cancelling = Extract<State, { readonly _tag: "Cancelling" }>
   export namespace Cancelling {
     export interface Encoded {
       readonly _tag: "Cancelling"
@@ -178,21 +96,21 @@ export declare namespace UploadState {
       readonly uploadId: string | null
     }
   }
-  export type Refused = Extract<UploadState, { readonly _tag: "Refused" }>
+  export type Refused = Extract<State, { readonly _tag: "Refused" }>
   export namespace Refused {
     export interface Encoded {
       readonly _tag: "Refused"
       readonly problem: FileProblem.Encoded
     }
   }
-  export type Outdated = Extract<UploadState, { readonly _tag: "Outdated" }>
+  export type Outdated = Extract<State, { readonly _tag: "Outdated" }>
   export namespace Outdated {
     export interface Encoded {
       readonly _tag: "Outdated"
       readonly fileName: string
     }
   }
-  export type Failed = Extract<UploadState, { readonly _tag: "Failed" }>
+  export type Failed = Extract<State, { readonly _tag: "Failed" }>
   export namespace Failed {
     export interface Encoded {
       readonly _tag: "Failed"
@@ -212,65 +130,200 @@ export declare namespace UploadState {
     | Failed.Encoded
 }
 
-/**
- * How far an upload is, for a bar: `done` of `total`, where `total` is None while nobody can know it. `done` never
- * passes `total`: a CSV's estimate is raised to the rows already read, and saved rows are capped at the file's rows.
- *
- * @example progressOf({ state: { _tag: "Reading", fileName: "items.csv", rowsRead: 52000, rows: rowsOf({ rowsAbout: O.some(50000), exact: false }) } })
- * // { done: 52000, total: O.some(52000) }
- */
-class UploadProgress extends S.Opaque<UploadProgress, { readonly brand: unique symbol }>()(
-  S.Struct({
-    done: S.Int.pipe(
-      S.annotateKey({ description: "Rows completed in the current step" }),
-      S.withConstructorDefault(Effect.succeed(0))
-    ),
-    total: S.Option(S.Int).pipe(
-      S.annotateKey({ description: "The total, while the reader knows it" }),
-      S.withConstructorDefault(Effect.succeedNone)
-    )
-  }).annotate({ description: "Canonical progress for the upload's bar, including its indeterminate starting state" })
-) {}
-
-export const progressOf = (input: { readonly state: UploadState }): UploadProgress =>
-  UploadState.matchOrElse(
-    input.state,
-    {
-      Reading: (state) =>
-        UploadProgress.make({
-          done: Math.max(0, state.rowsRead),
-          total: RowEstimate.match(state.rows, {
-            Unknown: () => O.none(),
-            About: ({ n }) => O.some(Math.max(n, state.rowsRead, 0)),
-            Counted: ({ n }) => O.some(Math.max(n, state.rowsRead, 0))
-          })
-        }),
-      Saving: (state) =>
-        UploadProgress.make({ done: Math.min(Math.max(0, state.rowsSaved), state.rows), total: O.some(state.rows) }),
-      Preparing: (state) => UploadProgress.make({ done: state.rows, total: O.some(state.rows) })
-    },
-    () => UploadProgress.make({})
-  )
-
-/**
- * The file an upload is of, as its state names it; none while nothing is chosen.
- *
- * @example fileNameOf({ _tag: "Preparing", fileName: "items_messy.csv", uploadId, rows: 200 }) // "items_messy.csv"
- */
-export const fileNameOf: (state: UploadState) => string = UploadState.match({
-  Idle: () => "",
-  Refused: (state) => state.problem.fileName,
-  Reading: (state) => state.fileName,
-  Saving: (state) => state.fileName,
-  Preparing: (state) => state.fileName,
-  Cancelling: (state) => state.fileName,
-  Outdated: (state) => state.fileName,
-  Failed: (state) => state.fileName
+/** Events that advance the local upload or clear its screen. */
+export const Message = S.TaggedUnion({
+  Started: { fileName: S.String },
+  ReadProgress: { fileName: S.String, rowsRead: State.cases.Reading.fields.rowsRead, rows: RowEstimate },
+  SavingStarted: { fileName: S.String, uploadId: ImportId, rows: State.cases.Saving.fields.rows },
+  PieceSaved: {
+    fileName: S.String,
+    uploadId: ImportId,
+    rowsSaved: State.cases.Saving.fields.rowsSaved,
+    rows: State.cases.Saving.fields.rows
+  },
+  LastSent: { fileName: S.String, uploadId: ImportId, rows: State.cases.Preparing.fields.rows },
+  CancelPressed: { fileName: S.String, uploadId: State.cases.Cancelling.fields.uploadId },
+  Refused: { problem: FileProblem },
+  Outdated: { fileName: S.String },
+  Failed: { fileName: S.String, step: UploadFailureStep, message: S.String },
+  Ended: {},
+  Dismissed: {}
+}).annotate({
+  description: "An event reported by the upload reader, its requests or the person using the upload screen"
 })
+export type Message = typeof Message.Type
+export declare namespace Message {
+  export type Started = Extract<Message, { readonly _tag: "Started" }>
+  export namespace Started {
+    export interface Encoded {
+      readonly _tag: "Started"
+      readonly fileName: string
+    }
+  }
+  export type ReadProgress = Extract<Message, { readonly _tag: "ReadProgress" }>
+  export namespace ReadProgress {
+    export interface Encoded {
+      readonly _tag: "ReadProgress"
+      readonly fileName: string
+      readonly rowsRead: number
+      readonly rows: RowEstimate.Encoded
+    }
+  }
+  export type SavingStarted = Extract<Message, { readonly _tag: "SavingStarted" }>
+  export namespace SavingStarted {
+    export interface Encoded {
+      readonly _tag: "SavingStarted"
+      readonly fileName: string
+      readonly uploadId: string
+      readonly rows: number
+    }
+  }
+  export type PieceSaved = Extract<Message, { readonly _tag: "PieceSaved" }>
+  export namespace PieceSaved {
+    export interface Encoded {
+      readonly _tag: "PieceSaved"
+      readonly fileName: string
+      readonly uploadId: string
+      readonly rowsSaved: number
+      readonly rows: number
+    }
+  }
+  export type LastSent = Extract<Message, { readonly _tag: "LastSent" }>
+  export namespace LastSent {
+    export interface Encoded {
+      readonly _tag: "LastSent"
+      readonly fileName: string
+      readonly uploadId: string
+      readonly rows: number
+    }
+  }
+  export type CancelPressed = Extract<Message, { readonly _tag: "CancelPressed" }>
+  export namespace CancelPressed {
+    export interface Encoded {
+      readonly _tag: "CancelPressed"
+      readonly fileName: string
+      readonly uploadId: string | null
+    }
+  }
+  export type Refused = Extract<Message, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly problem: FileProblem.Encoded
+    }
+  }
+  export type Outdated = Extract<Message, { readonly _tag: "Outdated" }>
+  export namespace Outdated {
+    export interface Encoded {
+      readonly _tag: "Outdated"
+      readonly fileName: string
+    }
+  }
+  export type Failed = Extract<Message, { readonly _tag: "Failed" }>
+  export namespace Failed {
+    export interface Encoded {
+      readonly _tag: "Failed"
+      readonly fileName: string
+      readonly step: UploadFailureStep.Encoded
+      readonly message: string
+    }
+  }
+  export type Ended = Extract<Message, { readonly _tag: "Ended" }>
+  export namespace Ended {
+    export interface Encoded {
+      readonly _tag: "Ended"
+    }
+  }
+  export type Dismissed = Extract<Message, { readonly _tag: "Dismissed" }>
+  export namespace Dismissed {
+    export interface Encoded {
+      readonly _tag: "Dismissed"
+    }
+  }
+  export type Encoded =
+    | Started.Encoded
+    | ReadProgress.Encoded
+    | SavingStarted.Encoded
+    | PieceSaved.Encoded
+    | LastSent.Encoded
+    | CancelPressed.Encoded
+    | Refused.Encoded
+    | Outdated.Encoded
+    | Failed.Encoded
+    | Ended.Encoded
+    | Dismissed.Encoded
+}
+
+/** Effects the upload runner performs after setting the new state. */
+export const Intent = S.TaggedUnion({
+  MarkLast: {},
+  PrefetchReview: {}
+}).annotate({ description: "Work that follows publication of an upload state" })
+export type Intent = typeof Intent.Type
+export declare namespace Intent {
+  export type MarkLast = Extract<Intent, { readonly _tag: "MarkLast" }>
+  export namespace MarkLast {
+    export interface Encoded {
+      readonly _tag: "MarkLast"
+    }
+  }
+  export type PrefetchReview = Extract<Intent, { readonly _tag: "PrefetchReview" }>
+  export namespace PrefetchReview {
+    export interface Encoded {
+      readonly _tag: "PrefetchReview"
+    }
+  }
+  export type Encoded = MarkLast.Encoded | PrefetchReview.Encoded
+}
+
+/** Before anyone chooses a file, nothing is uploading. */
+export const initial = State.cases.Idle.make({})
+
+type Stepped = { readonly state: State; readonly intents: ReadonlyArray<Intent> }
+
+/** The upload facts in a message determine the next screen and the work to run once it is published. */
+export const update: {
+  (message: Message): (state: State) => Stepped
+  (state: State, message: Message): Stepped
+} = dual(2, (_state: State, message: Message): Stepped =>
+  Message.match(message, {
+    Started: ({ fileName }) => ({
+      state: State.cases.Reading.make({ fileName, rowsRead: 0, rows: RowEstimate.cases.Unknown.make({}) }),
+      intents: []
+    }),
+    ReadProgress: ({ fileName, rowsRead, rows }) => ({
+      state: State.cases.Reading.make({ fileName, rowsRead, rows }),
+      intents: []
+    }),
+    SavingStarted: ({ fileName, uploadId, rows }) => ({
+      state: State.cases.Saving.make({ fileName, uploadId, rowsSaved: 0, rows }),
+      intents: [Intent.cases.PrefetchReview.make({})]
+    }),
+    PieceSaved: ({ fileName, uploadId, rowsSaved, rows }) => ({
+      state: State.cases.Saving.make({ fileName, uploadId, rowsSaved, rows }),
+      intents: [Intent.cases.PrefetchReview.make({})]
+    }),
+    LastSent: ({ fileName, uploadId, rows }) => ({
+      state: State.cases.Preparing.make({ fileName, uploadId, rows }),
+      intents: [Intent.cases.MarkLast.make({})]
+    }),
+    CancelPressed: ({ fileName, uploadId }) => ({
+      state: State.cases.Cancelling.make({ fileName, uploadId }),
+      intents: [Intent.cases.MarkLast.make({})]
+    }),
+    Refused: ({ problem }) => ({ state: State.cases.Refused.make({ problem }), intents: [] }),
+    Outdated: ({ fileName }) => ({ state: State.cases.Outdated.make({ fileName }), intents: [] }),
+    Failed: ({ fileName, step, message }) => ({
+      state: State.cases.Failed.make({ fileName, step, message }),
+      intents: []
+    }),
+    Ended: () => ({ state: initial, intents: [] }),
+    Dismissed: () => ({ state: initial, intents: [] })
+  })
+)
 
 /** True while Cancel still stops something: the file is being read or its rows saved. */
-export const isStoppable = UploadState.isAnyOf(["Reading", "Saving"])
+export const isStoppable = State.isAnyOf(["Reading", "Saving"])
 
 /** True from the moment a file is chosen until its upload has ended: arrived, cancelled, failed, refused or outdated. */
-export const isBusy = (state: UploadState): boolean =>
-  !UploadState.isAnyOf(["Idle", "Failed", "Refused", "Outdated"])(state)
+export const isBusy = (state: State): boolean => !State.isAnyOf(["Idle", "Failed", "Refused", "Outdated"])(state)

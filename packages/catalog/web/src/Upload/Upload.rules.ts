@@ -1,0 +1,68 @@
+/**
+ * The upload screen reads its filename and progress bar from the state of the upload.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import * as UploadState from "./Upload.state.ts"
+import { RowEstimate } from "./values/RowEstimate.value.ts"
+
+class UploadProgress extends S.Opaque<UploadProgress, { readonly brand: unique symbol }>()(
+  S.Struct({
+    done: S.Int.pipe(
+      S.annotateKey({ description: "Rows completed in the current step" }),
+      S.withConstructorDefault(Effect.succeed(0))
+    ),
+    total: S.Option(S.Int).pipe(
+      S.annotateKey({ description: "The total, while the reader knows it" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
+  }).annotate({ description: "Canonical progress for the upload's bar, including its indeterminate starting state" })
+) {}
+
+/**
+ * How far an upload is, for a bar: `done` of `total`, where `total` is None while nobody can know it. `done` never
+ * passes `total`: a CSV's estimate is raised to the rows already read, and saved rows are capped at the file's rows.
+ *
+ * @example progressOf({ state: { _tag: "Reading", fileName: "items.csv", rowsRead: 52000, rows: RowEstimate.cases.About.make({ n: 50000 }) } })
+ * // { done: 52000, total: O.some(52000) }
+ */
+export const progressOf = (input: { readonly state: UploadState.State }): UploadProgress =>
+  UploadState.State.matchOrElse(
+    input.state,
+    {
+      Reading: (state) =>
+        UploadProgress.make({
+          done: Math.max(0, state.rowsRead),
+          total: RowEstimate.match(state.rows, {
+            Unknown: () => O.none(),
+            About: ({ n }) => O.some(Math.max(n, state.rowsRead, 0)),
+            Counted: ({ n }) => O.some(Math.max(n, state.rowsRead, 0))
+          })
+        }),
+      Saving: (state) =>
+        UploadProgress.make({ done: Math.min(Math.max(0, state.rowsSaved), state.rows), total: O.some(state.rows) }),
+      Preparing: (state) => UploadProgress.make({ done: state.rows, total: O.some(state.rows) })
+    },
+    () => UploadProgress.make({})
+  )
+
+/**
+ * The file an upload is of, as its state names it; none while nothing is chosen.
+ *
+ * @example fileNameOf({ _tag: "Preparing", fileName: "items_messy.csv", uploadId, rows: 200 }) // "items_messy.csv"
+ */
+export const fileNameOf: (state: UploadState.State) => string = UploadState.State.match({
+  Idle: () => "",
+  Refused: (state) => state.problem.fileName,
+  Reading: (state) => state.fileName,
+  Saving: (state) => state.fileName,
+  Preparing: (state) => state.fileName,
+  Cancelling: (state) => state.fileName,
+  Outdated: (state) => state.fileName,
+  Failed: (state) => state.fileName
+})

@@ -69,9 +69,10 @@ import { ReaderCause } from "../Reading/values/ReaderCause.value.ts"
 import { ReaderProgress } from "../Reading/values/ReaderProgress.value.ts"
 import { StagedRows } from "../Reading/values/StagedRows.value.ts"
 import { ReaderWorkbook } from "../Reading/values/WorkbookDetails.value.ts"
-import { UploadFailureStep, UploadState, rowsOf } from "./Upload.state.ts"
-
-export type { UploadState } from "./Upload.state.ts"
+import * as UploadState from "./Upload.state.ts"
+import { rowsOf } from "./values/RowEstimate.value.ts"
+import { UploadEnd } from "./values/UploadEnd.value.ts"
+import { UploadFailureStep } from "./values/UploadFailureStep.value.ts"
 
 /** The reader itself failed (not the file): `message` says so, for the person. */
 class ReadFailed extends S.TaggedError<ReadFailed, { readonly brand: unique symbol }>()("ReadFailed", {
@@ -136,45 +137,27 @@ const retrying = <A, E>(effect: Effect.Effect<A, E>) =>
  * Where the upload of this tab stands: kept for the page, as the upload carries on across pages. What the last one said
  * (a file that could not be read, a save that failed) is that member's: in another organization nothing is said of it.
  */
-export const uploadState = keptOfMember((): UploadState => UploadState.cases.Idle.make({}))
+export const uploadState = keptOfMember((): UploadState.State => UploadState.initial)
 
-/** Says where the upload stands, in the registry it was started from (the tab's one). */
-const set: {
-  (next: UploadState): (registry: AtomRegistry.AtomRegistry) => void
-  (registry: AtomRegistry.AtomRegistry, next: UploadState): void
-} = dual(2, (registry: AtomRegistry.AtomRegistry, next: UploadState): void => {
-  registry.set(uploadState, next)
-  if (UploadState.isAnyOf(["Preparing", "Cancelling"])(next)) {
-    registry.update(
-      uploadRunning,
-      O.map((now) => ({ ...now, last: true }))
-    )
+/** Publish the new state before carrying out its intents in order. */
+const send: {
+  (message: UploadState.Message): (registry: AtomRegistry.AtomRegistry) => void
+  (registry: AtomRegistry.AtomRegistry, message: UploadState.Message): void
+} = dual(2, (registry: AtomRegistry.AtomRegistry, message: UploadState.Message): void => {
+  const { state, intents } = UploadState.update(registry.get(uploadState), message)
+  registry.set(uploadState, state)
+  for (const intent of intents) {
+    UploadState.Intent.match(intent, {
+      MarkLast: () =>
+        registry.update(
+          uploadRunning,
+          O.map((now) => ({ ...now, last: true }))
+        ),
+      // Fetch the review's code while the rows are saving.
+      PrefetchReview: () => prefetchChunk(() => import("../Review/ReviewStep.screen.tsx"))
+    })
   }
-  // While the rows are saving, fetch the review's code, so it is ready when the import is.
-  if (UploadState.guards.Saving(next)) prefetchChunk(() => import("../Review/ReviewStep.screen.tsx"))
 })
-
-/** How an upload ended, for a caller that keeps something until it does (the chosen file, for Continue). */
-export const UploadEnd = S.TaggedUnion({
-  Arrived: {},
-  Cancelled: {},
-  Refused: {},
-  Failed: { step: UploadFailureStep },
-  Outdated: {}
-}).annotate({
-  identifier: "UploadEnd",
-  description: "The outcome reported to the caller when an upload ends"
-})
-/** The decoded upload outcome. */
-export type UploadEnd = typeof UploadEnd.Type
-export declare namespace UploadEnd {
-  export type Encoded =
-    | { readonly _tag: "Arrived" }
-    | { readonly _tag: "Cancelled" }
-    | { readonly _tag: "Refused" }
-    | { readonly _tag: "Failed"; readonly step: UploadFailureStep.Encoded }
-    | { readonly _tag: "Outdated" }
-}
 
 /**
  * The upload under way: its fiber, the server's id for it once the server has one, who started it and who to tell
@@ -241,7 +224,10 @@ const program: {
               Effect.die(Invariant.make({ message: "The file reader's progress did not decode" }))
             )
           )
-          set(registry, UploadState.cases.Reading.make({ fileName, rowsRead: read.rowsRead, rows: rowsOf(read) }))
+          send(
+            registry,
+            UploadState.Message.cases.ReadProgress.make({ fileName, rowsRead: read.rowsRead, rows: rowsOf(read) })
+          )
         }),
         Head: Effect.fn("Upload.head")(function* (message): Effect.fn.Return<
           void,
@@ -279,7 +265,7 @@ const program: {
             uploadRunning,
             O.map((now) => ({ ...now, uploadId: O.some(id) }))
           )
-          set(registry, UploadState.cases.Saving.make({ fileName, uploadId: id, rowsSaved: 0, rows }))
+          send(registry, UploadState.Message.cases.SavingStarted.make({ fileName, uploadId: id, rows }))
           yield* Deferred.succeed(begun, { id, sizes: message.chunkSizes, head: read, workbook })
         }),
         Chunk: Effect.fn("Upload.chunk")(function* (message): Effect.fn.Return<
@@ -306,9 +292,9 @@ const program: {
           )
           acknowledged.push(message.seq)
           const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
-          set(
+          send(
             registry,
-            UploadState.cases.Saving.make({
+            UploadState.Message.cases.PieceSaved.make({
               fileName,
               uploadId: id,
               rowsSaved: savedRows({ chunkSizes: sizes, acknowledged }),
@@ -347,7 +333,7 @@ const program: {
     yield* reader(request).pipe(Stream.mapEffect(handle, { concurrency: inFlight }), Stream.runDrain)
     const { id, sizes, head, workbook } = yield* Deferred.await(begun)
     const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
-    set(registry, UploadState.cases.Preparing.make({ fileName, uploadId: id, rows }))
+    send(registry, UploadState.Message.cases.LastSent.make({ fileName, uploadId: id, rows }))
     const view = yield* client.imports.finishUpload({ params: { id } }).pipe(mine, staged)
     // Each chunk was decoded as it came: the rows are not checked again.
     const table = StagedTable.make(
@@ -435,14 +421,7 @@ const start = (input: {
     }
     return
   }
-  set(
-    registry,
-    UploadState.cases.Reading.make({
-      fileName: file.name,
-      rowsRead: 0,
-      rows: rowsOf({ rowsAbout: O.none(), exact: false })
-    })
-  )
+  send(registry, UploadState.Message.cases.Started.make({ fileName: file.name }))
   const startedAs = registry.get(memberKey)
   const fiber = fork((client) =>
     program(ReadRequest.make({ file, sheet: input.sheet }, { disableChecks: true }), { registry, client, startedAs })
@@ -454,7 +433,7 @@ const start = (input: {
     O.map(mine(), ({ onEnd, stop, ended }) => {
       registry.set(uploadRunning, O.none())
       stop()
-      set(registry, UploadState.cases.Idle.make({}))
+      send(registry, UploadState.Message.cases.Ended.make({}))
       // As a save that failed: the chosen file stays kept for the organization it was chosen in, for Continue there.
       onEnd(UploadEnd.cases.Failed.make({ step: UploadFailureStep.Enum.Save }))
       void toast.error(`${file.name} was not uploaded`, {
@@ -560,7 +539,7 @@ const start = (input: {
     registry.set(uploadRunning, O.none())
     stop()
     if (Exit.isSuccess(exit)) {
-      set(registry, UploadState.cases.Idle.make({}))
+      send(registry, UploadState.Message.cases.Ended.make({}))
       onEnd(UploadEnd.cases.Arrived.make({}))
       arrive({ registry, file, done: exit.value, startedAs, leaving })
       Deferred.doneUnsafe(ended, Exit.void)
@@ -585,22 +564,22 @@ const start = (input: {
     // The file's own problem is said as data: what is wrong with it and what to do.
     if (S.is(FileProblem)(error)) {
       onEnd(UploadEnd.cases.Refused.make({}))
-      set(registry, UploadState.cases.Refused.make({ problem: error }))
+      send(registry, UploadState.Message.cases.Refused.make({ problem: error }))
       return
     }
     // The page is older than the server: said with a Reload button, and the chosen file kept, so saved progress offers
     // Continue once the person has reloaded. The page never reloads by itself.
     if (S.is(ChunkNotLoaded)(error)) {
       onEnd(UploadEnd.cases.Outdated.make({}))
-      set(registry, UploadState.cases.Outdated.make({ fileName: file.name }))
+      send(registry, UploadState.Message.cases.Outdated.make({ fileName: file.name }))
       return
     }
     // The file changed on disk: it is read from the disk again only when chosen again, so it is not kept to continue.
     const read = S.is(ReadFailed)(error) || S.is(FileMoved)(error)
     onEnd(UploadEnd.cases.Failed.make({ step: read ? UploadFailureStep.Enum.Read : UploadFailureStep.Enum.Save }))
-    set(
+    send(
       registry,
-      UploadState.cases.Failed.make({
+      UploadState.Message.cases.Failed.make({
         fileName: file.name,
         step: read ? UploadFailureStep.Enum.Read : UploadFailureStep.Enum.Save,
         message: S.is(ReadFailed)(error) ? error.message : sayError(error, { fields: {} }).sentence
@@ -615,9 +594,12 @@ const start = (input: {
  */
 const cancel = (registry: AtomRegistry.AtomRegistry): void => {
   const running = registry.get(uploadRunning)
-  if (O.isNone(running) || UploadState.isAnyOf(["Preparing", "Cancelling"])(registry.get(uploadState))) return
+  if (O.isNone(running) || UploadState.State.isAnyOf(["Preparing", "Cancelling"])(registry.get(uploadState))) return
   const current = running.value
-  set(registry, UploadState.cases.Cancelling.make({ fileName: current.fileName, uploadId: current.uploadId }))
+  send(
+    registry,
+    UploadState.Message.cases.CancelPressed.make({ fileName: current.fileName, uploadId: current.uploadId })
+  )
   catalogRuntime().runFork(
     Fiber.interrupt(current.fiber).pipe(
       // Each step after a wait runs on the next microtask, as a Promise's callback did: never inside the press.
@@ -640,7 +622,7 @@ const cancel = (registry: AtomRegistry.AtomRegistry): void => {
           Effect.andThen(
             Effect.sync(() => {
               Deferred.doneUnsafe(current.ended, Exit.void)
-              set(registry, UploadState.cases.Idle.make({}))
+              send(registry, UploadState.Message.cases.Ended.make({}))
               if (answered) toast(`Cancelled. Nothing from ${current.fileName} was saved.`)
               else
                 toast.error(
@@ -676,7 +658,7 @@ export const cancelUpload = Atom.fnSync((_: void, get) => {
 
 /** Puts away what the last upload said (a problem with the file, a failure), back to choosing a file. */
 export const dismissUpload = Atom.fnSync((_: void, get) => {
-  set(get.registry, UploadState.cases.Idle.make({}))
+  send(get.registry, UploadState.Message.cases.Dismissed.make({}))
 })
 
 const carriesFiles = (event: DragEvent): boolean =>

@@ -1,0 +1,81 @@
+/**
+ * The total row count reported by the spreadsheet reader, while reading and when complete.
+ *
+ * @packageDocumentation
+ */
+
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { ReaderProgress } from "../../Reading/values/ReaderProgress.value.ts"
+
+/** What is known of how many rows a file has while it is read. */
+export const RowEstimateKind = LiteralKit(["Unknown", "About", "Counted"]).annotate({
+  description: "Nothing yet, an estimate, or a count"
+})
+export type RowEstimateKind = typeof RowEstimateKind.Type
+export declare namespace RowEstimateKind {
+  export type Encoded = "Unknown" | "About" | "Counted"
+}
+
+export class RowsUnknown extends S.Opaque<RowsUnknown, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("Unknown") }).annotate({
+    description: "Nobody can say yet: a workbook that is still being opened"
+  })
+) {}
+export declare namespace RowsUnknown {
+  export interface Encoded {
+    readonly kind: "Unknown"
+  }
+}
+
+export class RowsAbout extends S.Opaque<RowsAbout, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("About"),
+    n: S.Int.annotateKey({ description: "The estimate, worked out from how much of a CSV has been read" })
+  }).annotate({ description: 'An estimate: the screen says "about"' })
+) {}
+export declare namespace RowsAbout {
+  export interface Encoded {
+    readonly kind: "About"
+    readonly n: number
+  }
+}
+
+export class RowsCounted extends S.Opaque<RowsCounted, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("Counted"),
+    n: S.Int.annotateKey({ description: "The count: a workbook once it is open, a CSV once all of it is read" })
+  }).annotate({ description: "A count" })
+) {}
+export declare namespace RowsCounted {
+  export interface Encoded {
+    readonly kind: "Counted"
+    readonly n: number
+  }
+}
+
+/** How many rows a file has, as far as it is known: not yet, about so many, or exactly so many. */
+export const RowEstimate = RowEstimateKind.mapMembers(() => Tuple.make(RowsUnknown, RowsAbout, RowsCounted)).pipe(
+  S.annotate({ description: "How many rows a file has, as far as it is known" }),
+  S.toTaggedUnion("kind")
+)
+/** The decoded value of `RowEstimate`. */
+export type RowEstimate = typeof RowEstimate.Type
+export declare namespace RowEstimate {
+  export type Encoded = RowsUnknown.Encoded | RowsAbout.Encoded | RowsCounted.Encoded
+}
+
+/**
+ * The estimate a reader's progress says. The reader reports null on the wire while the total is unknown; receipt decodes it to an Option before this fold.
+ *
+ * @example rowsOf({ rowsAbout: O.some(49600), exact: false }) // { kind: "About", n: 49600 }
+ */
+export const rowsOf = (progress: Pick<ReaderProgress, "rowsAbout" | "exact">): RowEstimate =>
+  O.match(progress.rowsAbout, {
+    onNone: () => RowEstimate.cases.Unknown.make({}),
+    onSome: (n) => (progress.exact ? RowEstimate.cases.Counted.make({ n }) : RowEstimate.cases.About.make({ n }))
+  })
