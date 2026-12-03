@@ -94,8 +94,9 @@ describe("whether a path exists", () => {
             Effect.flip,
             Effect.ensuring(fs.chmod(locked, 0o755).pipe(Effect.ignore({ log: "Debug", message: "unlock" })))
           )
-        expect(error.path).toBe(inner)
-        expect(error.message).toContain(`${inner} could not be checked for:`)
+        expect(error.path).toBe("./locked/inner.txt")
+        expect(error.message).toContain("./locked/inner.txt could not be checked for:")
+        expect(error.message).not.toContain(repo.root)
         expect(error.message).toContain("PermissionDenied")
       })
     )

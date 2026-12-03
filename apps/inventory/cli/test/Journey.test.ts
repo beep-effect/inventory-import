@@ -14,6 +14,8 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
+
 import type { AppShape, ToolRun } from "../src/App.service.ts"
 import { CommandFailed, ToolUnstarted } from "../src/Cli.errors.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
@@ -50,7 +52,7 @@ describe("journey, run through its command line", () => {
       expect(ran.result).toEqual(
         Result.fail(
           CommandFailed.make({
-            message: "no browser at /nope: set CHROME_PATH to Chromium or Chrome. Nothing was typed."
+            message: `no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH to Chromium or Chrome. Nothing was typed.`
           })
         )
       )
@@ -64,7 +66,9 @@ describe("journey, run through its command line", () => {
       const ran = yield* played({ args: ["two-reviewers"], chrome: "/nope" })
       expect(ran.result).toEqual(
         Result.fail(
-          CommandFailed.make({ message: "two-reviewers FAIL  no browser at /nope: set CHROME_PATH. Nothing was run." })
+          CommandFailed.make({
+            message: `two-reviewers FAIL  no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH. Nothing was run.`
+          })
         )
       )
       expect([ran.out, ran.err]).toEqual([[], []])

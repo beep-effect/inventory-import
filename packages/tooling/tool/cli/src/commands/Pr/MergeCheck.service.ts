@@ -19,6 +19,7 @@ import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { $RepoCliId } from "@beep/identity/packages"
 
 import { RepoError } from "../../Cli.errors.ts"
@@ -189,7 +190,7 @@ export const MergeCheckLive: Layer.Layer<MergeCheck, never, Repo | ChildProcessS
             repo.run("git", ["worktree", "remove", "--force", dir], { cwd: repo.root }).pipe(
               Effect.ignore({
                 log: "Warn",
-                message: `The scratch worktree ${dir} was not removed: remove it by hand`
+                message: `The scratch worktree ${diagnosticPath({ text: dir, file: dir })} was not removed: remove it by hand`
               })
             )
           )

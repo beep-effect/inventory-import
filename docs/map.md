@@ -145,7 +145,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `pattern-keys` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception | offered to beep-effect |
 | `places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not | own |
 | `plural-helpers` | Plural words come from the catalog | own |
-| `private-paths` | No home path or private folder is named in any file of the scratchpad | offered to the kit |
+| `private-paths` | Check every repository file for private home paths and the scratchpad for private folders | offered to the kit |
 | `promises` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain | offered to beep-effect |
 | `props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file | own |
 | `provenance` | No comment carries a date, a person's name, a goal's path or name, a plan step or a pull request number | offered to beep-effect |

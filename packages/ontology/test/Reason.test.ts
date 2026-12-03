@@ -27,6 +27,8 @@ import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
+
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import entryIsPerson from "../fixtures/reason/entry-is-person.ttl?raw"
@@ -74,6 +76,8 @@ import {
   sameness,
   trading
 } from "./support/fixtures.ts"
+
+const displayed = (file: string) => diagnosticPath({ text: file, file })
 
 const java17 = JavaFound.make({
   where: "/opt/java-17/bin/java",
@@ -313,7 +317,7 @@ const unrun = (given: ReadonlyArray<Run>): ReadonlyArray<string> =>
   )
 
 const expectedLines = (pin: RobotLock): ReadonlyArray<string> => [
-  `ROBOT v1.9.11 (sha256 ${pin.sha256}) with HermiT under Java 17.0.2 at /opt/java-17/bin/java`,
+  `ROBOT v1.9.11 (sha256 ${pin.sha256}) with HermiT under Java 17.0.2 at ${displayed("/opt/java-17/bin/java")}`,
   "ban 1, the near miss: the same person is a member of two tenants: the thread's graph is in the DL profile and consistent",
   "ban 2, the near miss: an audit entry names a member of the person, in the tenant: fixtures/reason/entry-names-member.ttl is in the DL profile and consistent",
   "ban 1, refused: a person is a tenant: fixtures/reason/person-is-tenant.ttl is in the DL profile and reported inconsistent",
@@ -517,8 +521,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   it.effect(
     "reports a typed refusal once on stderr, in the gate's words, and fails with GateFailed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
-      const expected =
-        "reason FAIL  gate 9, the reasoner:\nJava 17 is not installed, and the pin names it (decision 113). Looked at /opt/none/bin/java: no Java answers there. Install Java 17 or set JAVA_HOME to it."
+      const expected = `reason FAIL  gate 9, the reasoner:\nJava 17 is not installed, and the pin names it (decision 113). Looked at ${displayed("/opt/none/bin/java")}: no Java answers there. Install Java 17 or set JAVA_HOME to it.`
       yield* prepare({ javas: [absent] })
       const stdout = (yield* TestConsole.logLines).length
       const stderr = (yield* TestConsole.errorLines).length
@@ -591,7 +594,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       const run = yield* refusalOf({ javas: [absent] })
       expect(O.exists(run.refusal, S.is(JavaNotPinned))).toBe(true)
       expect(run.sentence).toContain("Java 17 is not installed")
-      expect(run.sentence).toContain("/opt/none/bin/java: no Java answers there")
+      expect(run.sentence).toContain(`${displayed("/opt/none/bin/java")}: no Java answers there`)
       expect(run.calls).toStrictEqual([])
     })
   )
@@ -615,7 +618,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       })
       expect(O.exists(run.refusal, S.is(JavaNotPinned))).toBe(true)
       expect(run.sentence).toBe(
-        "Java 17 is not installed, and the pin names it (decision 113). Looked at java: 27.0.1.1; /opt/java-8/bin/java: 1.8.0_292; /opt/unknown/bin/java: unreadable; /opt/none/bin/java: no Java answers there. Install Java 17 or set JAVA_HOME to it."
+        `Java 17 is not installed, and the pin names it (decision 113). Looked at java: 27.0.1.1; ${displayed("/opt/java-8/bin/java")}: 1.8.0_292; ${displayed("/opt/unknown/bin/java")}: unreadable; ${displayed("/opt/none/bin/java")}: no Java answers there. Install Java 17 or set JAVA_HOME to it.`
       )
       expect(run.calls).toStrictEqual([])
       expect(run.fetches).toStrictEqual([])

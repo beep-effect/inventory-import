@@ -7,7 +7,7 @@ tags: [documentation, jsdoc, effect, research]
 
 # How Effect writes JSDoc, measured over effect/src
 
-Checkout: `/home/elpresidank/YeeBois/references/effect/effect` at `07c9262e73` (2026-12-03), `effect` version 4.2.0
+Checkout: `~/YeeBois/references/effect/effect` at `07c9262e73` (2026-12-03), `effect` version 4.2.0
 (`packages/effect/package.json:4`). Below, `E` is that checkout and `S` is `E/packages/effect/src`.
 
 Scope of the counts: `S` holds 897 `.ts` files. 587 of them sit outside an `internal/` directory
