@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./AgentRecord": "./src/AgentRecord.stack.ts",
     "./GitHub": "./src/GitHub.stack.ts",
     "./InfraStage": "./src/InfraStage.service.ts",
     "./OpReferences": "./src/OpReferences.rules.ts",
@@ -15,6 +16,7 @@
     "./Inventory": "./src/Inventory.stack.ts",
     "./InventoryDev": "./src/InventoryDev.stack.ts",
     "./InventoryLocal": "./src/InventoryLocal.stack.ts",
+    "./InventoryPreview": "./src/InventoryPreview.stack.ts",
     "./Stage": "./src/Stage.schema.ts",
     "./StagePlan": "./src/StagePlan.rules.ts",
     "./TurboCache": "./src/TurboCache.rules.ts"
