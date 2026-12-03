@@ -3,6 +3,8 @@ type: Decision
 title: "a decision that code points at lists what it governs, checked both ways"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Comments.check.ts
 ---
 
 Raised by research [03](../research/03-beep-effect-docgen.md) and
