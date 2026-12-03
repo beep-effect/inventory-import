@@ -31,6 +31,7 @@ import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import { Drizzle } from "@beep/d1/Drizzle"
 import { declaredShape } from "@beep/d1/DrizzleShape"
 import { IndexPart } from "@beep/d1/StoredTable"
+import { readerTags } from "@beep/locale/LocaleTag"
 
 import { account } from "@inventory/access-host/Account.table"
 import { activity } from "@inventory/access-host/Activity.table"
@@ -187,7 +188,7 @@ const organizationRow = OrganizationRow.make({
   logo: O.none(),
   createdAt: DateTime.makeUnsafe(at),
   metadata: O.some('{"plan":"test"}'),
-  defaultLanguage: O.some("es-MX")
+  defaultLanguage: O.some(readerTags.mexicanSpanish)
 })
 const userRow = UserRow.make({
   id: UserId.make("usr_round"),
@@ -197,7 +198,7 @@ const userRow = UserRow.make({
   image: O.none(),
   createdAt: DateTime.makeUnsafe(at),
   updatedAt: DateTime.makeUnsafe(later),
-  language: O.some("es"),
+  language: O.some(readerTags.spanish),
   timeZone: O.none()
 })
 const memberRow = MemberRow.make({
