@@ -1,5 +1,5 @@
 {
-  "packages/catalog/contract/src/Answer/AiUnavailable.rejection.ts#@example": 2,
+  "packages/catalog/contract/src/Answer/AiUnavailable.rejection.ts#@example": 1,
   "packages/catalog/contract/src/Import/Decision.payload.ts#@example": 1,
   "packages/catalog/contract/src/Import/values/ColumnMatch.value.ts#@example": 1,
   "packages/catalog/contract/src/Import/values/ColumnMove.value.ts#@example": 1,
