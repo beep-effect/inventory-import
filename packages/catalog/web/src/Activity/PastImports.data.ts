@@ -1,30 +1,25 @@
 /**
- * This list links to the result of every confirmed import, even one that changed nothing.
- * Read item counts from the server's stored items so each line reflects what was actually written.
+ * The confirmed imports' list as a table of constants: the status words, the columns (each cell that draws more than
+ * a word is a component of `PastImportsTable.component.tsx`) and the caption. The one thing a reader must not break:
+ * the items column counts the server's stored items, so each line says what was actually written.
  *
  * @packageDocumentation
  */
 
-import { useAtomValue } from "@effect/atom-react"
-import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
-import * as Atom from "effect/reactivity/Atom"
 
 import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
-import { answerOf, registryOf } from "@inventory/client/Api.atoms"
-import { apiNow } from "@inventory/client/Api.runtime"
-import { whenShort } from "@inventory/ui/Dates.rules"
+import { when } from "@inventory/ui/Dates.rules"
 import type { ListColumn } from "@inventory/ui/ListTable.component"
-import { ListTable } from "@inventory/ui/ListTable.component"
 import type { Tone } from "@inventory/ui/StatusPill.component"
-import { StatusPill } from "@inventory/ui/StatusPill.component"
 
-import { pastImports } from "./Imports.atoms.ts"
-import { when } from "./internal/format.tsx"
-import { importAddress } from "./internal/route.ts"
+import { PastImportsTableFile, PastImportsTableStatus, PastImportsTableWhen } from "./PastImportsTable.component.tsx"
 
-const statusWords: Readonly<Record<PastImport["status"], { readonly words: string; readonly tone: Tone }>> = {
+/** The words and the tone of each status a confirmed import can have. */
+export const pastImportStatusWords: Readonly<
+  Record<PastImport["status"], { readonly words: string; readonly tone: Tone }>
+> = {
   imported: { words: "Imported", tone: "success" },
   takenBack: { words: "Taken back", tone: "neutral" },
   // Confirmed once, then opened again to finish the rows it left out.
@@ -39,11 +34,7 @@ const fileColumn: ListColumn<PastImport> = {
   id: "file",
   label: "File",
   value: O.some((past) => past.fileName),
-  cell: O.some((past) => (
-    <a className="underline underline-offset-4" href={importAddress(past.id, "result")}>
-      {past.fileName}
-    </a>
-  )),
+  cell: O.some(PastImportsTableFile),
   title: O.some((past) => `Open the result of ${past.fileName}`)
 }
 
@@ -52,10 +43,8 @@ const statusColumn: ListColumn<PastImport> = {
   id: "status",
   label: "Status",
   width: O.some(128),
-  value: O.some((past) => statusWords[past.status].words),
-  cell: O.some((past) => (
-    <StatusPill tone={statusWords[past.status].tone}>{statusWords[past.status].words}</StatusPill>
-  )),
+  value: O.some((past) => pastImportStatusWords[past.status].words),
+  cell: O.some((past) => PastImportsTableStatus(pastImportStatusWords[past.status])),
   facet: true
 }
 
@@ -102,17 +91,12 @@ const byColumn: ListColumn<PastImport> = {
   facet: true
 }
 
-function ConfirmedDate({ at }: { readonly at: DateTime.Utc }) {
-  const registry = useAtomValue(registryOf)
-  return whenShort(at, apiNow(registry))
-}
-
 const whenColumn: ListColumn<PastImport> = {
   id: "when",
   label: "When",
   width: O.some(132),
   value: O.some((past) => DateTime.formatIso(past.confirmedAt)),
-  cell: O.some((past) => <ConfirmedDate at={past.confirmedAt} />),
+  cell: O.some(PastImportsTableWhen),
   title: O.some((past) => when(past.confirmedAt)),
   searchable: false
 }
@@ -138,38 +122,3 @@ export const pastImportColumnsShort: ReadonlyArray<ListColumn<PastImport>> = [
 
 /** What the imports list is, for its caption and its skeleton. */
 export const pastImportsCaption = "Imports that were confirmed"
-
-const pastImportsAnswer = answerOf(pastImports)
-/** The confirmed imports as a list follows them: empty until they have been read. */
-export const pastImportRows = Atom.map(pastImportsAnswer, (answer) =>
-  O.match(
-    O.map(answer, (answer) => answer.imports),
-    { onNone: A.empty, onSome: (imports) => imports }
-  )
-)
-const pastImportColumnsAtom = Atom.make(pastImportColumns)
-/** The few columns that fit the first screen, as its list follows them. */
-export const pastImportColumnsShortAtom = Atom.make(pastImportColumnsShort)
-
-/** The Activity page's "Imports" list: every confirmed import, each a link back to its result. */
-export function PastImportsList(props: { readonly older: number }) {
-  const { older } = props
-  return (
-    <>
-      <ListTable
-        key="imports"
-        caption={pastImportsCaption}
-        searchLabel="Search imports"
-        columns={pastImportColumnsAtom}
-        rows={pastImportRows}
-        rowKey={(entry) => entry.id}
-        empty="No import has been confirmed yet. Each one confirmed appears here, with a link to its result."
-      />
-      {older === 0 ? null : (
-        <p className="px-4 py-2 text-sm text-muted-foreground sm:px-9">
-          {older} older {older === 1 ? "import is" : "imports are"} not listed.
-        </p>
-      )}
-    </>
-  )
-}

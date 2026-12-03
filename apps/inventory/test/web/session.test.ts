@@ -554,7 +554,7 @@ describe("what is typed, chosen or open", () => {
           Effect.promise(() => import("../../src/web/pages/ActivityPage.screen.tsx")),
           Effect.promise(() => import("@inventory/catalog-web/UploadStep")),
           Effect.promise(() => import("@inventory/catalog-web/Upload")),
-          Effect.promise(() => import("@inventory/catalog-web/TableAssistant")),
+          Effect.promise(() => import("@inventory/catalog-web/Assistant/TableAssistant.atoms")),
           Effect.promise(() => import("@inventory/catalog-web/UploadMachine"))
         ],
         { concurrency: "unbounded" }

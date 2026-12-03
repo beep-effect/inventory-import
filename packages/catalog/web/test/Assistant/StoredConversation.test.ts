@@ -15,17 +15,17 @@ import { onTestFinished, vi } from "vitest"
 
 import { FilterChange, HideChange, SortChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import {
-  Applied,
-  Conversation,
-  Entry,
-  conversationKey,
-  emptyConversation,
-  readConversation,
-  writeConversation
-} from "@inventory/catalog-web/Conversation"
-import { Patch, Sort, ViewFilter, ViewState } from "@inventory/catalog-web/TableViewState"
+import { conversationKey } from "@inventory/catalog-web/Assistant/Conversation.rules"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
+
+import { readConversation, writeConversation } from "../../src/Assistant/Conversation.browser.ts"
+import { Applied } from "../../src/Assistant/values/Applied.value.ts"
+import { Conversation, emptyConversation } from "../../src/Assistant/values/Conversation.value.ts"
+import { Entry } from "../../src/Assistant/values/Entry.value.ts"
+import { Patch } from "../../src/Assistant/values/Patch.value.ts"
+import { Sort } from "../../src/Assistant/values/Sort.value.ts"
+import { ViewFilter } from "../../src/Assistant/values/ViewFilter.value.ts"
+import { ViewState } from "../../src/Assistant/values/ViewState.value.ts"
 
 /** The global `localStorage` the conversation reads, over `kept`. */
 const keptIn = (kept: Record<string, string>): void => {

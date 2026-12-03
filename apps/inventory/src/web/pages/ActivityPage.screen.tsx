@@ -17,14 +17,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
 import { AuditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.component"
 import { auditEventColumns, auditEventsCaption } from "@inventory/access-web/AuditEvents/AuditEvents.data"
-import {
-  ImportDecisions,
-  importDecisionColumns,
-  importDecisions,
-  importDecisionsCaption
-} from "@inventory/catalog-web/ImportDecisions"
+import { importDecisions } from "@inventory/catalog-web/Activity/ImportDecisions.atoms"
+import { ImportDecisions } from "@inventory/catalog-web/Activity/ImportDecisions.component"
+import { importDecisionsCaption } from "@inventory/catalog-web/Activity/ImportDecisions.data"
+import { importDecisionColumns } from "@inventory/catalog-web/Activity/ImportDecisionsTable.data"
+import { PastImports } from "@inventory/catalog-web/Activity/PastImports.component"
+import { pastImportColumns, pastImportsCaption } from "@inventory/catalog-web/Activity/PastImports.data"
 import { pastImports } from "@inventory/catalog-web/Imports"
-import { PastImportsList, pastImportColumns, pastImportsCaption } from "@inventory/catalog-web/PastImports"
 import { ofMember } from "@inventory/client/Member.atoms"
 import { failureOf, sayError } from "@inventory/client/SayError.rules"
 import { PageHeader, PageHeaderContent, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
@@ -58,7 +57,7 @@ type Shaped<A> = {
 
 /**
  * Who decided what: the shell over three lists. "Decisions" is the catalog screens' list of every value an import
- * wrote that differs from the file (`@inventory/catalog-web/ImportDecisions`). "Events" is the audit trail (the access screens' list, `@inventory/access-web/AuditEvents/AuditEvents.component`).
+ * wrote that differs from the file (`@inventory/catalog-web/Activity/ImportDecisions.component`). "Events" is the audit trail (the access screens' list, `@inventory/access-web/AuditEvents/AuditEvents.component`).
  * "Imports" lists every confirmed import, a clean file's too, each a link back to its result.
  */
 export function ActivityPage() {
@@ -144,7 +143,7 @@ export function ActivityPage() {
                 onNone: () => (
                   <TableSkeleton caption={pastImportsCaption} columns={skeletonColumns(pastImportColumns)} />
                 ),
-                onSome: (page) => <PastImportsList older={page.older} />
+                onSome: (page) => <PastImports older={page.older} />
               }),
             decisions: () =>
               loading ? (
