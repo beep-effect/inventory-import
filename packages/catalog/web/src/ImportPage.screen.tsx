@@ -48,8 +48,8 @@ import {
 } from "@inventory/ui/components/stepper"
 
 import { openedOf } from "./Catalog/Drawn.rules.ts"
+import { lazyScreen } from "./Catalog/LazyScreen.atoms.ts"
 import { followRemoval, importTable, importView, importViewShown } from "./Imports.atoms.ts"
-import { lazyScreen } from "./LazyScreen.atoms.ts"
 import { ReviewStepSkeleton } from "./Review/ReviewStepSkeleton.component.tsx"
 import { UploadStep } from "./UploadStep.screen.tsx"
 import { SheetButton } from "./internal/SheetButton.tsx"

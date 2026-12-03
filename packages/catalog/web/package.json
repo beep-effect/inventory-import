@@ -37,8 +37,7 @@
     "./*.atoms": "./src/*.atoms.ts",
     "./*.runtime": "./src/*.runtime.ts",
     "./*.rules": "./src/*.rules.ts",
-    "./*.state": "./src/*.state.ts",
-    "./LazyScreen": "./src/LazyScreen.atoms.ts"
+    "./*.state": "./src/*.state.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

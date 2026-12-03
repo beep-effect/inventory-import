@@ -7,7 +7,6 @@
   "packages/catalog/web/src/ItemEdit.form.ts": 1,
   "packages/catalog/web/src/ItemEditor.screen.tsx": 1,
   "packages/catalog/web/src/ItemsPage.screen.tsx": 1,
-  "packages/catalog/web/src/LazyScreen.atoms.ts": 1,
   "packages/catalog/web/src/MatchStep.screen.tsx": 1,
   "packages/catalog/web/src/PastImports.screen.tsx": 1,
   "packages/catalog/web/src/ResultStep.screen.tsx": 1,

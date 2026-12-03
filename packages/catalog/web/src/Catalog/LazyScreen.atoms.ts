@@ -25,13 +25,13 @@ import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 
-import { NewerVersion } from "./Catalog/NewerVersion.component.tsx"
+import { NewerVersion } from "./NewerVersion.component.tsx"
 
 /**
  * The screen `screen` loads, drawn with its props once its code is here, or `NewerVersion` where it did not load.
  *
  * @example
- * const MatchStep = lazyScreen(loadChunk(() => import("./MatchStep.screen.tsx")).pipe(Effect.map((m) => m.MatchStep)))
+ * const MatchStep = lazyScreen(loadChunk(matchStepCode).pipe(Effect.map((module) => module.MatchStep)))
  */
 export const lazyScreen = <P extends object>(
   screen: Effect.Effect<React.ComponentType<P>, ChunkNotLoaded>

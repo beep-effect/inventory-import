@@ -23,10 +23,10 @@ import { onTestFinished, vi } from "vitest"
 
 import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
-import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
+import { lazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.atoms"
 import { loadChunk } from "@inventory/client/Chunk.browser"
 
-import { RenderBodyFailed, RenderFailed, rendered } from "./support/render.ts"
+import { RenderBodyFailed, RenderFailed, rendered } from "../support/render.ts"
 
 // The page's window, as far as the Reload button reaches: every reload it is asked for is kept.
 const page = vi.hoisted(() => {
@@ -122,7 +122,7 @@ it.live(
     const started = yield* Deferred.make<void>()
     const Waiting = React.lazy(() => {
       Deferred.doneUnsafe(started, Effect.void)
-      return import("./support/lazyTestScreen.ts")
+      return import("../support/lazyTestScreen.ts")
     })
     const fiber = yield* Effect.forkChild(drawn(Waiting), { startImmediately: true })
     yield* Deferred.await(started)

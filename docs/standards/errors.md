@@ -101,13 +101,13 @@ can do about it.
   longer be read is `FileMoved` (`fileBytes` from `@inventory/client/File.browser`) and reads "The file was moved or changed,
   choose it again." Both words are in `sayError` (`newerVersion`; its button is `reloadAction` in `@inventory/client/Toast.browser`). A screen that is its own chunk is
   `lazyScreen(loadChunk(() => import("…")).pipe(Effect.map((module) => module.Screen)))` from
-  `@inventory/catalog-web/LazyScreen`, never `React.lazy`: one that did not load draws `NewerVersion` in its place, not
+  `@inventory/catalog-web/Catalog/LazyScreen.atoms`, never `React.lazy`: one that did not load draws `NewerVersion` in its place, not
   a blank page. A chunk fetched ahead is `prefetchChunk(load)` (`@inventory/client/Chunk.browser`), never `void import(…)`: one
   that does not load is logged at Debug, and no rejection goes unhandled. `React.lazy` stays only where a package
   cannot import both the client and the UI: the two data-table filters in `packages/foundation/ui-system/ui` and the
   review's phone drawer.
   Check: `packages/client/test/SayError.test.ts` ("a chunk of the page's code that did not load, and a file moved on
-  disk"), `packages/catalog/web/test/Reading/ReaderWorker.test.ts` and `packages/catalog/web/test/LazyScreen.test.ts`;
+  disk"), `packages/catalog/web/test/Reading/ReaderWorker.test.ts` and `packages/catalog/web/test/Catalog/LazyScreen.test.ts`;
   `rg 'React\.lazy\(' apps packages --glob '!**/test/**'` names only those three calls, and the same search for
   `void import\(` names no code.
 - **A routine refusal is one log line with no stack** (Benjamin, 2026-11-29): a 403, a 404 or a 409 is the app
