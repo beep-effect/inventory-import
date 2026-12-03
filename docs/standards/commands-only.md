@@ -22,9 +22,15 @@ on the one `bin.main.ts` of the CLI that owns its meaning.
 
 | The command is about | Its CLI | Run as |
 | --- | --- | --- |
-| The app: its database, its dev server, its build, its browser journeys | `apps/inventory/cli/src/bin.main.ts` | the app's `package.json` line, by its name (`bun run dev:https`) |
+| The app: its database, its dev server, its build, its browser journeys | `apps/inventory/cli/src/bin.main.ts` | `bun run beep app <group> <command>` from the root, or the app's `package.json` line by its name (`bun run dev:https` in `apps/inventory`) |
 | The repository: a rule, a vendored library, a pull request, a workflow's step, an agent hook | `packages/tooling/tool/cli/src/bin.main.ts` (`@beep/repo-cli`) | `bun run beep <group> <command>` |
-| One package and nothing else (the ontology's `write` and `reason`) | that package's own `src/bin.main.ts` | the package's `package.json` line |
+| One package and nothing else (the ontology's `write` and `reason`) | that package's own `src/bin.main.ts` | `bun run beep ontology <command>` from the root, or the package's `package.json` line |
+
+`beep` is the one door (Benjamin, 2026-12-03:
+[beep is the one door](../../explorations/ideal-architecture/decisions/2026-12-03-beep-is-the-one-door-to-every-cli.md)):
+`beep app` and `beep ontology` hand every word after the group to those CLIs, unread, so `bun run beep --help` is
+the one place to start and `bun run beep app db reset --help` prints the app's own help. Each CLI keeps its
+commands; `beep` implements none of them twice.
 
 `@beep/repo-cli` imports no product package for a command; the app's CLI and a package's own may import what a
 package exports, never its `internal/` or `test/` folder by a relative path.

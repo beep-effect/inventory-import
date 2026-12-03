@@ -2,7 +2,7 @@
  * What the CLI prints when a run ends in failure, once, at its root (`bin.main.ts`, before `runMain`, which is told not
  * to print). The one thing a reader must not break: every failure that reaches the root is said exactly once. What was
  * already said is not said again: a rule's findings (`CheckFailed`), a rule that stopped (`CheckStopped`), an edit hook's refusal (`HookRefused`), a Turbo
- * run that printed its own failures (`CheckRunFailed`), the help
+ * run that printed its own failures (`CheckRunFailed`), a forwarded CLI that did (`ForwardFailed`), the help
  * shown for a command typed wrong and a message the command line printed itself. A command that could not do its work
  * (`RepoError`) prints its one sentence. Anything else, a defect or a failure no command names, prints its whole cause,
  * `Cause.pretty`, with every reason and its stack.
@@ -21,12 +21,15 @@ import * as CliError from "effect/cli/CliError"
 
 import { CheckFailed, CheckStopped, HookRefused, RepoError } from "./Cli.errors.ts"
 import { CheckRunFailed } from "./commands/Check/CheckSummary.schema.ts"
+import { ForwardFailed } from "./commands/Forward/Forward.schema.ts"
 
 /**
  * The repository's failures whose words are already on the screen: the exit code is all that is left of them. Turbo
- * printed what failed for a `CheckRunFailed`, which only carries its exit code.
+ * printed what failed for a `CheckRunFailed`, and a forwarded CLI for a `ForwardFailed`: each only carries its exit code.
  */
-const AlreadySaid = S.Union([CheckFailed, CheckStopped, HookRefused, CheckRunFailed]).pipe(S.toTaggedUnion("_tag"))
+const AlreadySaid = S.Union([CheckFailed, CheckStopped, HookRefused, CheckRunFailed, ForwardFailed]).pipe(
+  S.toTaggedUnion("_tag")
+)
 
 /** A failure whose words are already on the screen: one of `AlreadySaid`, help, or a message the CLI printed. */
 const alreadySaid = (error: unknown): boolean =>

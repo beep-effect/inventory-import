@@ -1,0 +1,80 @@
+/**
+ * `beep` is the one door to every CLI of the repository (Benjamin, 2026-12-03,
+ * explorations/ideal-architecture/decisions/2026-12-03-beep-is-the-one-door-to-every-cli.md): `bun run beep app ...`
+ * and `bun run beep ontology ...` hand every word after the group to the app's and the ontology's own CLIs, which keep
+ * their commands. What is here: which CLIs are forwarded to, and the failure that carries a forwarded CLI's exit code.
+ *
+ * @packageDocumentation
+ */
+
+import * as Runtime from "effect/Runtime"
+import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+const $I = $RepoCliId.create("commands/Forward/Forward.schema")
+
+/**
+ * A CLI `beep` forwards to, named by the group a call starts with: the app's (`apps/inventory/cli`) or the ontology's
+ * (`packages/ontology`).
+ *
+ * @category schemas
+ */
+export const Forwarded = LiteralKit(["app", "ontology"]).pipe(
+  $I.annoteSchema("Forwarded", { description: "A CLI beep forwards a call to, by the group that names it" })
+)
+/** The decoded value of `Forwarded`. */
+export type Forwarded = typeof Forwarded.Type
+/** The encoded value of `Forwarded`, written out. */
+export declare namespace Forwarded {
+  export type Encoded = "app" | "ontology"
+}
+
+/**
+ * Where a forwarded CLI lives: its package's folder from the root, where it runs as its `package.json` lines run it,
+ * and its entry from that folder.
+ *
+ * @category schemas
+ */
+export class ForwardTarget extends S.Class<ForwardTarget, { readonly brand: unique symbol }>($I`ForwardTarget`)(
+  {
+    folder: S.String.pipe(S.annotateKey({ description: "The CLI's package folder, from the root; the run's folder" })),
+    entry: S.String.pipe(S.annotateKey({ description: "The CLI's bin.main.ts, from its package folder" })),
+    description: S.String.pipe(S.annotateKey({ description: "What `beep --help` says of the group" }))
+  },
+  $I.annote("ForwardTarget", { description: "Where a CLI beep forwards to lives, and how its group is described" })
+) {}
+/** The encoded value of `ForwardTarget`, written out. */
+export declare namespace ForwardTarget {
+  export interface Encoded {
+    readonly folder: string
+    readonly entry: string
+    readonly description: string
+  }
+}
+
+/**
+ * A forwarded CLI ended with an exit code other than 0. It has said why itself, so nothing more is printed; the code
+ * becomes `beep`'s own.
+ *
+ * @category errors
+ */
+export class ForwardFailed extends S.TaggedError<ForwardFailed, { readonly brand: unique symbol }>($I`ForwardFailed`)(
+  "ForwardFailed",
+  {
+    cli: Forwarded.pipe(S.annotateKey({ description: "The CLI the call was forwarded to" })),
+    code: S.Int.pipe(S.annotateKey({ description: "Its exit code" }))
+  },
+  $I.annote("ForwardFailed", { description: "A forwarded CLI failed and said why: exit with its code" })
+) {
+  override readonly [Runtime.errorExitCode] = this.code
+}
+/** The encoded value of `ForwardFailed`, written out. */
+export declare namespace ForwardFailed {
+  export interface Encoded {
+    readonly _tag: "ForwardFailed"
+    readonly cli: Forwarded.Encoded
+    readonly code: number
+  }
+}

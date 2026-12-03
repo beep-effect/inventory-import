@@ -3,7 +3,7 @@
  * `lint fix` (`bun run lint:fix`), `patches`, `decisions` (the list of them, and a frozen log's added entries moved
  * to files), `conflicts census` (where merges conflicted, by kind of file), `pr` (pull request provenance), `hook`
  * (the checks Claude Code runs around a tool call), `ci` (the workflows' steps), `release`, `mutants`, and
- * `infra` (the owner's setup before a first deploy).
+ * `infra` (the owner's setup before a first deploy); and `app` and `ontology`, which hand their words to those CLIs.
  *
  * @packageDocumentation
  */
@@ -20,6 +20,7 @@ import { depsCommand } from "./commands/Deps/Deps.command.ts"
 import { CommandsRow, CommandsRows } from "./commands/Docs/CommandsPage.schema.ts"
 import { docsCommand } from "./commands/Docs/Docs.command.ts"
 import { effectIdiomsCommand } from "./commands/EffectIdioms/EffectIdioms.command.ts"
+import { appCommand, ontologyCommand } from "./commands/Forward/Forward.command.ts"
 import { hookCommand } from "./commands/Hook/Hook.command.ts"
 import { infraCommand } from "./commands/Infra/Infra.command.ts"
 import { lawsCommand } from "./commands/Laws/Laws.command.ts"
@@ -42,6 +43,7 @@ import { versionSyncCommand } from "./commands/VersionSync/VersionSync.command.t
 export const rootCommand = Command.make("beep").pipe(
   Command.withDescription("The repository's own rules, as commands"),
   Command.withSubcommands([
+    appCommand,
     checkCommand,
     ciCommand,
     configSyncCommand,
@@ -55,6 +57,7 @@ export const rootCommand = Command.make("beep").pipe(
     lawsCommand,
     lintCommand,
     mutantsCommand,
+    ontologyCommand,
     patchesCommand,
     prCommand,
     qualityCommand,
