@@ -13,7 +13,7 @@ diagram is a name in that code. Where the code and this page disagree, the code 
 
 ## 1. What is stored
 
-From `migrations/0001_init.sql` and `packages/catalog/contract/src/Item/Item.read.ts`.
+From `migrations/20261118191225_0001_init/migration.sql` and `packages/catalog/contract/src/Item/Item.read.ts`.
 
 ```mermaid
 erDiagram
@@ -319,7 +319,7 @@ apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own
                         service's setup, telemetry, security headers, worker.main.ts entry.
   src/web/              React app: the shell, the Activity page, the composition of the contexts' screens. Calls the
                         API through a client derived from src/api. Never imports src/server.
-  migrations/           D1 (SQLite) migrations, applied in filename order.
+  migrations/           D1 (SQLite) migrations, one folder each (<time>_<name>/migration.sql), applied in name order.
   test/                 Unit tests (`*.slow.test.ts` need workerd, D1 or sign-in).
   public/samples/       The sample files the Upload step offers.
   cli/                  The app's own commands (`bun cli/src/bin.main.ts <group> <command>`, run by the package.json

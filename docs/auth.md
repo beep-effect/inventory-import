@@ -107,7 +107,7 @@ are in `.dev.vars.example`.
 
 Better Auth's performance guide, item by item:
 
-- **Indexes**: every lookup it names is indexed (part 1 of `migrations/0001_init.sql`), and
+- **Indexes**: every lookup it names is indexed (part 1 of `migrations/20261118191225_0001_init/migration.sql`), and
   `test/server/AuthIndexes.slow.test.ts`
   asks D1's planner that each one uses its index.
 - **Background tasks**: `advanced.backgroundTasks` hands work after the answer (rate-limit updates, cleanup) to the
@@ -149,7 +149,7 @@ An agent (a model's tool loop, or rules) runs on the server inside `asAgent(Agen
   `Forbidden` (403) naming whichever is short, never the person. An agent meant only to propose runs with
   `maxRole: "viewer"`.
 - It is named: every activity line written inside a run carries `agent` beside the person (`activity.agent` in
-  `migrations/0001_init.sql`); the Activity page shows the agent beside the person's name.
+  `migrations/20261118191225_0001_init/migration.sql`); the Activity page shows the agent beside the person's name.
 
 The table assistant is the example (`packages/catalog/domain/src/Assistant/Assistant.handler.ts`): it runs as "Table assistant", at most a viewer,
 because it changes only the person's view; a model's answer writes one audit line, "Asked for a view", naming the
@@ -164,16 +164,16 @@ Better Auth's command line cannot reach D1, so its tables are migrations like an
 1. Change `packages/access/host/src/internal/authOptions.ts` (add the plugin, or a field under `additionalFields`).
 2. `bun run auth:schema` applies `migrations/` to an in-memory SQLite database and prints what Better Auth still
    needs, as SQL. It needs Node 22.18 or newer.
-3. Before any data has to be kept, put the output into `migrations/0001_init.sql` (part 1 holds Better Auth's
+3. Before any data has to be kept, put the output into `migrations/20261118191225_0001_init/migration.sql` (part 1 holds Better Auth's
    tables, part 2 the shared `organization` and `member`), then `bun run db:reset`. Once a database holds rows that
-   must stay, save it as the next `migrations/NNNN_*.sql` instead: a line marked UNSAFE is a required column on a
+   must stay, save it as the next migration, `migrations/<UTC time, 14 digits>_<name>/migration.sql`, instead: a line marked UNSAFE is a required column on a
    table that already has rows, so add it nullable and fill existing rows in the same file.
 4. `bun run check:full`: `test/server/AuthSchema.slow.test.ts` (on D1, with the migrations applied) fails while
    anything is missing. It also fails when a new Better Auth wants a table or a column the migrations do not make,
    which is why `better-auth` is held and moved by hand (`bun run deps:update` says how).
    `bun run auth:schema -- --check` says the same in a second, without D1.
 
-Better Auth's tables come first in `0001_init.sql`, because `member.userId` references `user`.
+Better Auth's tables come first in `20261118191225_0001_init/migration.sql`, because `member.userId` references `user`.
 
 ## Test accounts and a deployed database
 

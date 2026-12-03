@@ -169,13 +169,17 @@ fourteenth folder
 anything, so local data is kept
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-renames-the-local-ledgers-rows.md)).
 
-Check: not built yet: step 2 adds the slow test that applies the flat folder, then the folders, and finds that no
-migration runs twice.
+Check: built in step 2. `apps/inventory/test/stack/MigrationsRehoused.slow.test.ts` reads each folder's hash with
+the installed `@alchemy.run/sql` and finds the flat file's, then migrates a database from the flat folder as
+`v0.7.0` held it (0001 to 0008) and as the commit before the re-housing did (0001 to 0014), then from the folders:
+each applied row keeps its id, hash and time under its folder's name, nothing runs twice, and a second run changes
+nothing. `apps/inventory/cli/test/MigrateLedger.slow.test.ts` runs `db migrate` with the real wrangler on a fresh
+database, on one wrangler made from the flat files and on each a second time.
 
 ### TB-14. A rebuild is written by hand, on migration 0008's pattern
 
 drizzle-kit writes the additive migrations. Every rebuild is a `--custom` migration written by hand as
-`0008_item_checks.sql` is: `rowid` copied, children first, `PRAGMA defer_foreign_keys`, triggers made again and the
+migration 0008 (`20261123060612_0008_item_checks/migration.sql`) is: `rowid` copied, children first, `PRAGMA defer_foreign_keys`, triggers made again and the
 search index refilled. No migration contains `PRAGMA foreign_keys`: it does nothing inside a transaction, D1 runs
 a migration as one batch, and a generated rebuild that relies on it deletes cascade children (reproduced on SQLite
 inside a transaction, not yet on D1)

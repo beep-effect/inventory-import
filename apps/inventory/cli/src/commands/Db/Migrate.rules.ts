@@ -1,14 +1,130 @@
 /**
- * What `db migrate` decides from what wrangler said and from what `.dev.vars` holds: how many migrations were
- * applied, whether the database was made by an earlier set of migrations, and the text `.dev.vars` gets when it has no
- * development secret yet.
+ * What `db migrate` decides from what wrangler said and from what `.dev.vars` holds: the rename of the local ledger's
+ * rows for the re-housed migrations, how many migrations were applied, whether the database was made by an earlier set
+ * of migrations, and the text `.dev.vars` gets when it has no development secret yet.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+/**
+ * The fourteen migrations re-housed on 2026-12-03 into drizzle-kit's folders, each by its folder's name: the time
+ * its file was first committed (UTC, fourteen digits), then the file's old name. Fixed: a later migration is never
+ * added here (explorations/ideal-architecture/decisions/2026-12-03-db-migrate-renames-the-local-ledgers-rows.md).
+ *
+ * @category constants
+ */
+export const rehousedFolders: ReadonlyArray<string> = [
+  "20261118191225_0001_init",
+  "20261120112313_0002_column_moves",
+  "20261120131349_0003_match_take_backs",
+  "20261122053306_0004_write_lists",
+  "20261122072713_0005_decision_revision",
+  "20261122081730_0006_take_backs_kept_from",
+  "20261122103203_0007_decision_last_saved",
+  "20261123060612_0008_item_checks",
+  "20261129210828_0009_activity_reference",
+  "20261130030346_0010_draft_rows",
+  "20261130033003_0011_item_rows",
+  "20261130044507_0012_confirm_plans",
+  "20261130070638_0013_confirm_plan_expiry",
+  "20261201022556_0014_import_batch_rows"
+]
+
+/**
+ * The name wrangler's ledger gave a re-housed migration when it was a flat file: the folder's name after its time.
+ *
+ * @example
+ * flatName("20261118191225_0001_init") // "0001_init.sql"
+ *
+ * @category rules
+ */
+export const flatName = (folder: string): string => `${Str.slice(15)(folder)}.sql`
+
+/**
+ * The name wrangler's ledger gives a migration in a folder: its path under `migrations/`.
+ *
+ * @example
+ * folderName("20261118191225_0001_init") // "20261118191225_0001_init/migration.sql"
+ *
+ * @category rules
+ */
+export const folderName = (folder: string): string => `${folder}/migration.sql`
+
+const quoted = (text: string) => `'${Str.replaceAll("'", "''")(text)}'`
+
+/**
+ * The statement that renames the local ledger's rows of the re-housed migrations from their flat names to their
+ * folders' paths, and gives back each row it renamed. Run before wrangler applies anything, it keeps a database made
+ * before the re-housing from running 0001 again. It touches only those fourteen names, so a second run renames
+ * nothing.
+ *
+ * @category constants
+ */
+export const ledgerRename = A.join(
+  [
+    "UPDATE d1_migrations SET name = CASE name",
+    ...A.map(rehousedFolders, (folder) => `WHEN ${quoted(flatName(folder))} THEN ${quoted(folderName(folder))}`),
+    `END WHERE name IN (${A.join(
+      A.map(rehousedFolders, (folder) => quoted(flatName(folder))),
+      ", "
+    )}) RETURNING name`
+  ],
+  " "
+)
+
+/** What `wrangler d1 execute --json` prints: the rows each statement gave back, or the error that stopped it. */
+const ExecuteAnswer = S.fromJsonString(
+  S.Union([
+    S.Array(
+      S.Struct({
+        results: S.Array(S.Unknown.annotateKey({ description: "One row the statement gave back" })).pipe(
+          S.annotateKey({ description: "The rows the statement gave back" })
+        )
+      }).annotateKey({ description: "One statement's answer" })
+    ).annotateKey({ description: "Each statement's answer, in order" }),
+    S.Struct({
+      error: S.Struct({
+        text: S.String.pipe(S.annotateKey({ description: "What D1 said, ending with SQLite's code" }))
+      }).pipe(S.annotateKey({ description: "The error that stopped the statements" }))
+    }).annotateKey({ description: "The error wrangler printed in place of an answer" })
+  ])
+)
+
+/** What D1 says of the statement on a database with no ledger yet: one wrangler has never migrated. */
+const noLedger = /no such table: d1_migrations/
+
+/**
+ * How many ledger rows the rename moved, from what wrangler printed: none on a database with no ledger yet, and
+ * nothing when wrangler refused for another reason or printed what is not its answer.
+ *
+ * @example
+ * renamedRows('[{"results":[{"name":"20261118191225_0001_init/migration.sql"}]}]') // some(1)
+ * renamedRows('{"error":{"text":"no such table: d1_migrations: SQLITE_ERROR"}}') // some(0)
+ * renamedRows('{"error":{"text":"database is locked"}}') // none()
+ *
+ * @category rules
+ */
+export const renamedRows = (stdout: string): O.Option<number> =>
+  O.flatMap(S.decodeOption(ExecuteAnswer)(stdout), (answer) =>
+    "error" in answer
+      ? noLedger.test(answer.error.text)
+        ? O.some(0)
+        : O.none()
+      : O.some(A.length(A.flatMap(answer, (statement) => statement.results)))
+  )
+
+/**
+ * The line `db migrate` prints when it renamed ledger rows; it prints none when it renamed nothing.
+ *
+ * @category rules
+ */
+export const renamedSentence = (renamed: number): string =>
+  `Local database: ${renamed} migration(s) recorded under their new folders; none runs again.`
 
 /**
  * The seeds, applied after the migrations: the two test organizations and their people, then sign-in accounts for
@@ -19,17 +135,27 @@ import * as Str from "effect/String"
 export const seedFiles: ReadonlyArray<string> = ["seeds/organizations.sql", "seeds/accounts.sql"]
 
 /**
- * How many migrations wrangler applied. It marks each applied file with ✅, and also says "✅ No migrations to
- * apply!" when there is nothing to do.
+ * How many migrations wrangler applied: the names it marked with ✅, each once. It prints its table again after each
+ * migration, every one applied so far marked again, and says "✅ No migrations to apply!" when there is nothing to do.
  *
  * @example
  * appliedCount("✅ No migrations to apply!") // 0
- * appliedCount("│ 0001_init.sql │ ✅ │\n│ 0002_more.sql │ ✅ │") // 2
+ * appliedCount("│ 0001_init.sql │ ✅ │\n│ 0002_more.sql │ 🕒️ │\n│ 0001_init.sql │ ✅ │\n│ 0002_more.sql │ ✅ │") // 2
  *
  * @category rules
  */
 export const appliedCount = (stdout: string): number =>
-  /No migrations to apply/.test(stdout) ? 0 : A.length(Str.split("✅")(stdout)) - 1
+  /No migrations to apply/.test(stdout)
+    ? 0
+    : A.length(
+        A.dedupe(
+          A.getSomes(
+            A.map(Str.split("\n")(stdout), (line) =>
+              Str.includes("✅")(line) ? O.map(A.get(Str.split("│")(line), 1), Str.trim) : O.none()
+            )
+          )
+        )
+      )
 
 /**
  * The line `db migrate` prints after the migrations.

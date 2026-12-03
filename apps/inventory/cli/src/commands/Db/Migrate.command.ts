@@ -1,6 +1,7 @@
 /**
- * `db migrate`: applies the D1 migrations to the local database (a SQLite file under `.wrangler/`), then the seeds,
- * then writes a development secret into `.dev.vars` if it has none. Runs before `bun run dev` and `bun run test`, so
+ * `db migrate`: renames the local ledger's rows of the fourteen re-housed migrations to their folders, applies the D1
+ * migrations to the local database (a SQLite file under `.wrangler/`), then the seeds, then writes a development
+ * secret into `.dev.vars` if it has none. Runs before `bun run dev` and `bun run test`, so
  * a fresh checkout needs no manual step. It runs the project's own wrangler with bun.
  *
  * `INVENTORY_LOCAL_STATE` names another folder for the local database than `.wrangler/state` (vite.config.ts reads
@@ -26,7 +27,10 @@ import {
   appliedCount,
   appliedSentence,
   earlierMigrationsHint,
+  ledgerRename,
   madeByEarlierMigrations,
+  renamedRows,
+  renamedSentence,
   secretSentence,
   seedFiles,
   seededSentence,
@@ -48,7 +52,7 @@ const refused = Effect.fnUntraced(function* (
 })
 
 /**
- * The migrations, the seeds and the development secret, in that order.
+ * The ledger's rename, the migrations, the seeds and the development secret, in that order.
  *
  * @category commands
  */
@@ -64,6 +68,13 @@ export const migrate = Effect.fn("db.migrate")(function* (): Effect.fn.Return<
   const persist = O.match(state, { onNone: A.empty<string>, onSome: (folder) => ["--persist-to", folder] })
   const wranglerRun = (args: ReadonlyArray<string>) =>
     app.capture({ command: "bun", args: [wrangler, "d1", ...args, "DB", "--local", ...persist], env: wranglerEnv })
+
+  // A database made before the re-housing has its applied migrations under their flat names: renamed first, so wrangler
+  // finds each applied under its folder and runs none again. Its rows and data are kept.
+  const rename = yield* wranglerRun(["execute", "--json", "--command", ledgerRename])
+  const renamed = renamedRows(rename.stdout)
+  if (O.isNone(renamed)) return yield* refused(rename)
+  if (renamed.value > 0) yield* Console.log(renamedSentence(renamed.value))
 
   const migrations = yield* wranglerRun(["migrations", "apply"])
   if (migrations.code !== 0) return yield* refused(migrations)
