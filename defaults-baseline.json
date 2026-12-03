@@ -103,6 +103,10 @@
       "held": [1, 0, 0, 0],
       "from": ["packages/catalog/web/src/PastImports.screen.tsx"]
     },
+    "packages/catalog/web/src/Assistant/Conversation.browser.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/catalog/web/src/Conversation.state.ts"]
+    },
     "packages/catalog/web/src/Assistant/ViewPatch.rules.ts": {
       "held": [3, 0, 0, 0],
       "from": ["packages/catalog/web/src/internal/view.ts"]
@@ -112,7 +116,6 @@
       "from": ["packages/catalog/web/src/internal/view.ts"]
     },
     "packages/catalog/web/src/Catalog.runtime.ts": [1, 0, 0, 0],
-    "packages/catalog/web/src/Conversation.state.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Draft/Draft.runtime.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Draft/Draft.state.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Draft/DraftConfirm.rules.ts": [1, 0, 0, 0],

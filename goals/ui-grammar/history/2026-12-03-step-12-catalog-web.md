@@ -1076,7 +1076,7 @@ One commit: the table view's shapes and rules, and the line that says who answer
 | | `src/Assistant/values/FilterRestore.value.ts` (`FilterRestore`, private before, with its type and `Encoded`) | added |
 | | `src/Assistant/values/Patch.value.ts` (`Patch`; `StoredPatch` and `PatchModel` stay private) | added |
 | | `src/Assistant/ViewPatch.data.ts` (`operatorWords`, private before) | added |
-| `src/internal/answeredBy.ts` | `src/Assistant/AnsweredBy.rules.ts` (`answeredByLine`); the hand-on of the contract's `modelSentences` and `ModelTrouble` is dropped | rename |
+| `src/internal/answeredBy.ts` | `src/Assistant/AnsweredBy.rules.ts` (`answeredByLine`); the hand-on of the contract's `modelSentences` and `ModelTrouble` is dropped | `git mv`; the commit shows a delete and an add, since the hand-on was most of the file |
 | `test/tableView.test.ts` | `test/Assistant/tableView.test.ts` | rename |
 
 Every schema was moved as it was written: no identifier, annotation or encoded field changed. The stored `Patch` text
@@ -1161,3 +1161,106 @@ and the Worker's bundle), the same names. Two sizes moved by 0.01 kB: `ItemsPage
   read it from the data file.
 - The defaults line of `view.ts` was carried with `from` to both files rather than followed by the rename, as C1 did
   for its screen.
+
+### What was built (C3)
+
+One commit: the assistant's kept conversation into `Assistant/`. `Conversation.state.ts` was no machine (it read and
+wrote the browser's storage), so by the decision of 2026-11-29 ("a web state file has one shape", its finding on this
+file) it becomes values, rules and a browser file, and no `.state.ts` is left of it. Nothing of it needed the five
+names (`State`, `Message`, `Intent`, `initial`, `update`) or the decisions of 2026-12-03 on `update` and guards:
+there is no transition, and its one predicate, `lastAnsweredByRules`, reads a list of entries, not a state, so it
+went to the rules with the other two functions.
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/Conversation.state.ts` | `src/Assistant/Conversation.browser.ts` (`readConversation`, `writeConversation`; the private decoders and the storage holder) | `git mv`, then the shapes and the rules taken out; the commit shows a delete and an add, since most of the file left |
+| `src/TableAssistant.screen.tsx` (`keptVisibility` only) | `src/Assistant/Conversation.browser.ts` (`keptVisibility`: the columns a kept conversation left, read from storage for the Items table's first state) | moved |
+| | `src/Assistant/values/Applied.value.ts` (`Applied`) | added |
+| | `src/Assistant/values/Entry.value.ts` (`Entry`, with its static `undo`) | added |
+| | `src/Assistant/values/Conversation.value.ts` (`Conversation`, `emptyConversation`) | added |
+| | `src/Assistant/values/ConversationFromV1.value.ts` (`ConversationFromV1`; `EntryV1`, `ConversationV1`, `LegacyRules`, `answeredByV1` and `fromV1` private) | added |
+| | `src/Assistant/Conversation.rules.ts` (`answererName`, `lastAnsweredByRules`, `conversationKey`) | added |
+| `test/Conversation.test.ts` | `test/Assistant/Conversation.test.ts` | rename |
+| `test/StoredConversation.test.ts` | `test/Assistant/StoredConversation.test.ts` | rename |
+
+The stored key (`progressKey({ ...scope, screen: \`assistant:${table}\` })`), the version tag 2, every field and
+annotation, and the version 1 reading are moved as they were written. `StoredConversation.test.ts` pins the key and
+the whole record as text, and `Conversation.test.ts` the version 1 reading; both passed before and after.
+
+Importers rewritten, each once, to its final path:
+
+- `src/TableAssistant.screen.tsx`: its two named picks from the state file became six imports from
+  `./Assistant/Conversation.browser.ts`, `Conversation.rules.ts` and three values; it no longer exports
+  `keptVisibility`, nor imports `ProgressScope`.
+- `src/ItemsPage.screen.tsx`: `keptVisibility` from `./Assistant/Conversation.browser.ts`.
+- Tests: `test/Assistant/Conversation.test.ts` and `StoredConversation.test.ts` (the rules through `./*.rules`; the
+  browser file and the values by relative path, since `./*.browser` and `./*.value` stay closed: nothing outside the
+  package reads them), `test/TableAssistant.test.ts` (left in place for C4; `conversationKey` through `./*.rules`,
+  `writeConversation` and `emptyConversation` by relative path), `test/Draft/RefusedStorage.test.ts` (it read the
+  state file whole as `ConversationState`; now three names by relative path).
+- `docs/kit.md` line 267 and `.claude/agents/domain.md` line 318 name the browser file. No `vi.mock`, `vi.doMock`,
+  dynamic import, vite config or skill reference under `.agents/` named the file or the key.
+
+The key `./Conversation` (4 test readers) goes in the same commit. `./*.state` stays open for `Upload.state.ts` and
+`Draft/Draft.state.ts`. `bun run beep laws encoded --write` was run.
+
+### The ledger lines (C3)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `block-files` | 53 lines, 97 places | 49, 86 |
+| `fast-refresh` | 6 lines, 23 places | 6, 22 |
+| `module-folders` | 48 lines | 45 |
+| `pattern-keys` | 18 lines | 17 |
+
+- Fell: `Conversation.state.ts` (block-files 5, module-folders 1, pattern-keys 1), `test/Conversation.test.ts` and
+  `test/StoredConversation.test.ts` (block-files 1 and module-folders 1 each), `test/TableAssistant.test.ts`
+  (block-files 1: it named picks from the state file). `TableAssistant.screen.tsx` was lowered from 9 to 6 in
+  block-files (the two picks, and `keptVisibility`, a function a screen file may not export) and from 7 to 6 in
+  fast-refresh (`keptVisibility` again); its other lines wait for C4. The new files break none of these laws.
+- The defaults baseline: `Conversation.state.ts` `[1, 0, 0, 0]` (the `O.match` that gives back an empty conversation
+  when none can be read) went to `Assistant/Conversation.browser.ts`, carried `[1, 0, 0, 0]` with `from`. No place was
+  respelled.
+
+### What was proven (C3)
+
+A new test, "undoing a request" in `Conversation.test.ts`: a change the person removed is not taken back again when
+its request is undone, even after the person changed the same part of the table by hand. Breaking `Entry.undo` so that
+it took back removed changes showed no test held this; the test was written after the move, on code moved line for
+line, and it failed on the break.
+
+Each change below was made once on the moved code, run, seen to fail, and undone:
+
+- The key's screen `assistants:` for `assistant:`: "is kept under the person's scope and the table's name" failed.
+- `answererName` saying "rules", and `lastAnsweredByRules` reading the model's case: the two "who answered the
+  assistant" tests failed.
+- A conversation that cannot be read not erased: "starts empty and is erased" failed.
+- Version 1 not read, and a version 1 "Rules" not told from a model: "a conversation kept as version 1" failed.
+- The version tag 3: the version 1 test and two stored-text tests failed.
+- `Applied`'s `removed` defaulting to true: "undoes a request in reverse and keeps ... the saved removal flags"
+  failed.
+- `keptVisibility` reading another table's key: `TableAssistant.test.ts` "hides and shows columns for the person in
+  the organization it was asked in, and for nobody else" failed.
+
+`bun run check:changed` passed before the commit: catalog-web 629 tests in 73 files, the app 246 in 48, every root
+law. `bunx fallow architecture --cycles` found no cycle;
+`Entry.value.ts` reads `ViewPatch.rules.ts`, which reads only the view's values, so the imports run one way. `tsrs`
+passed for catalog-web's source and tests.
+
+### The build after (C3)
+
+`bun run build` in `apps/inventory`, exit 0: the same 66 lines as after C1 and C2, the same names. Against C1,
+`ItemsPage.screen` is 51.39 kB (was 51.40) and `ReviewDraft.atoms` 48.50 kB (was 48.51); every other chunk kept its
+size. The conversation's code sits in the Items page's chunk, as before.
+
+### Not checked (C3)
+
+- Not seen on screen: this session started no dev server.
+- `bun run check` (the full check) was not run.
+
+### What differs from the plan (C3)
+
+- The version 1 reading is its own value file, `ConversationFromV1.value.ts`, not private to `Conversation.value.ts`:
+  the browser file decodes with it, so it is a shape another file imports.
+- `keptVisibility` moved here, in C3, with the browser file it reads through, not in C4 with the screen. The plan
+  gives it the browser file too; only the part differs.

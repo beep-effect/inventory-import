@@ -25,7 +25,6 @@
     "./Upload": "./src/Upload.atoms.ts",
     "./CsvCorpus": "./test/csvCorpus.ts",
     "./XlsxParityCases": "./test/xlsxParityCases.ts",
-    "./Conversation": "./src/Conversation.state.ts",
     "./Route": "./src/internal/route.ts",
     "./UploadMachine": "./src/Upload.state.ts",
     "./*.screen": "./src/*.screen.tsx",

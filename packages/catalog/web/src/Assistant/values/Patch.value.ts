@@ -1,6 +1,6 @@
 /**
  * What takes one assistant change back, as the conversation keeps it in this browser. Its stored text is pinned
- * (`test/Assistant/tableView.test.ts`, `test/StoredConversation.test.ts`): a change to it drops the person's Undo
+ * (`test/Assistant/tableView.test.ts`, `test/Assistant/StoredConversation.test.ts`): a change to it drops the person's Undo
  * buttons after a release.
  *
  * @packageDocumentation

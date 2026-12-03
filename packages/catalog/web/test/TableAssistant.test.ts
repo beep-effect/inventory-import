@@ -15,7 +15,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
-import { conversationKey, emptyConversation, writeConversation } from "@inventory/catalog-web/Conversation"
+import { conversationKey } from "@inventory/catalog-web/Assistant/Conversation.rules"
 import { keptColumns } from "@inventory/catalog-web/ItemsPage"
 import {
   askingFrom,
@@ -30,6 +30,8 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
+import { writeConversation } from "../src/Assistant/Conversation.browser.ts"
+import { emptyConversation } from "../src/Assistant/values/Conversation.value.ts"
 import { ViewFilter } from "../src/Assistant/values/ViewFilter.value.ts"
 
 // The page's module asks how wide the window is when it is first read: a desk-wide page with no sidebar cookie.

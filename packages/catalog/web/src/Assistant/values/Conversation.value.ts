@@ -1,0 +1,32 @@
+/**
+ * The assistant's conversation for one table, as this browser keeps it: each request, who answered, and the changes it
+ * made with what takes each back, and the columns as the assistant left them. Written as version 2; a version 1 one is
+ * read through `ConversationFromV1.value.ts`.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+import { Entry } from "./Entry.value.ts"
+
+// Version 2 keeps who answered as its case.
+/** Everything kept for one table, including the columns as the assistant left them. */
+export class Conversation extends S.Opaque<Conversation, { readonly brand: unique symbol }>()(
+  S.Struct({
+    version: S.tag(2),
+    entries: S.Array(Entry).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    visibility: S.Record(S.String, S.Boolean).pipe(S.withConstructorDefault(Effect.succeed({})))
+  }).annotate({ description: "The saved conversation and current column visibility" })
+) {}
+export declare namespace Conversation {
+  export interface Encoded {
+    readonly version: 2
+    readonly entries: ReadonlyArray<Entry.Encoded>
+    readonly visibility: Readonly<Record<string, boolean>>
+  }
+}
+
+/** A conversation before anything was asked. */
+export const emptyConversation: Conversation = Conversation.make({})

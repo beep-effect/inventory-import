@@ -36,26 +36,21 @@ import { apiNow, press } from "@inventory/client/Api.runtime"
 import { member, memberKey, ofMember } from "@inventory/client/Member.atoms"
 import { sayCause } from "@inventory/client/SayError.rules"
 import { MemberKeyOrEmpty, sameMemberKey } from "@inventory/kernel/Member"
-import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { Button } from "@inventory/ui/components/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
 import { Input } from "@inventory/ui/components/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Spinner } from "@inventory/ui/components/spinner"
 
+import { readConversation, writeConversation } from "./Assistant/Conversation.browser.ts"
+import { answererName, conversationKey, lastAnsweredByRules } from "./Assistant/Conversation.rules.ts"
 import { applyAll, describe, overtaken, takeBack } from "./Assistant/ViewPatch.rules.ts"
+import { Applied } from "./Assistant/values/Applied.value.ts"
+import { Conversation, emptyConversation } from "./Assistant/values/Conversation.value.ts"
+import { Entry } from "./Assistant/values/Entry.value.ts"
 import { Sort } from "./Assistant/values/Sort.value.ts"
 import { ViewFilter } from "./Assistant/values/ViewFilter.value.ts"
 import { ViewState } from "./Assistant/values/ViewState.value.ts"
-import {
-  answererName,
-  conversationKey,
-  emptyConversation,
-  lastAnsweredByRules,
-  readConversation,
-  writeConversation
-} from "./Conversation.state.ts"
-import { Applied, Conversation, Entry } from "./Conversation.state.ts"
 import { askAssistant } from "./Items.atoms.ts"
 
 /** Two column visibilities that show and hide the same columns, whatever order they were written in. */
@@ -136,16 +131,6 @@ export const useTableView: {
     if (searchable && before.search !== next.search) table.setGlobalFilter(next.search)
   })
 }))
-
-/** The columns the assistant has hidden or shown, kept from before a refresh, for the table's first state. */
-export const keptVisibility: {
-  (scope: O.Option<Omit<ProgressScope, "screen">>): (table: string) => O.Option<Readonly<Record<string, boolean>>>
-  (table: string, scope: O.Option<Omit<ProgressScope, "screen">>): O.Option<Readonly<Record<string, boolean>>>
-} = dual(
-  2,
-  (table: string, scope: O.Option<Omit<ProgressScope, "screen">>): O.Option<Readonly<Record<string, boolean>>> =>
-    O.map(scope, (scope) => readConversation(conversationKey(scope, table)).visibility)
-)
 
 const suggestionsFor = (columns: ColumnCatalog): ReadonlyArray<string> => [
   ...O.match(

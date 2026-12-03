@@ -264,7 +264,7 @@ return (
   same table instance) between the toolbar and `DataTablePagination`: a table wider than the screen fails the phone
   standard. `DataTable` takes `empty` (what an empty body says) and `withPagination` as local changes.
 
-- **The table assistant** (`packages/catalog/web/src/TableAssistant.screen.tsx`, `Conversation.state.ts`, `Assistant/ViewPatch.rules.ts`): a sparkle button in the
+- **The table assistant** (`packages/catalog/web/src/TableAssistant.screen.tsx`, `Assistant/Conversation.browser.ts`, `Assistant/ViewPatch.rules.ts`): a sparkle button in the
   toolbar opens a panel where a person types what they want to see ("sort by quantity descending and only
   Kilogram"); the answer is a change to the table's own sort, filters, search and columns, listed one by one, each
   removable, each request undoable. The page hands it a catalog of its columns (`itemsCatalog` in
