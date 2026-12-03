@@ -49,7 +49,14 @@ export declare namespace StorageStep {
 /**
  * What the person reads for each step, after the title "The records could not be reached" (`sayError`).
  *
- * @example storageSentence("Write") // "Nothing was saved. Try again in a moment."
+ * **Example** (A failed write)
+ *
+ * ```ts
+ * import { storageSentence } from "@inventory/kernel/Storage"
+ *
+ * storageSentence("Write")
+ * // => "Nothing was saved. Try again in a moment."
+ * ```
  */
 export const storageSteps = {
   cases: StorageStep,

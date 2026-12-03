@@ -450,6 +450,26 @@ const ErasedKind = LiteralKit(["Session", "Secret"]).pipe(
   $I.annoteSchema("ErasedKind", { description: "What an erase removed" })
 )
 
+/** The authenticated person and machine stamped on an evidence object key. */
+export class EvidenceSender extends S.Opaque<EvidenceSender, { readonly brand: unique symbol }>()(
+  S.Struct({
+    person: GitHubLogin.pipe(S.annotateKey({ description: "The person stamped by the Worker" })),
+    machine: MachineName.pipe(S.annotateKey({ description: "The machine stamped by the Worker" }))
+  }).pipe($I.annoteSchema("EvidenceSender", { description: "The stamped owner of an evidence object" }))
+) {}
+
+export declare namespace EvidenceSender {
+  /**
+   * The person and machine names recorded for an evidence sender in stored data.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly person: string
+    readonly machine: string
+  }
+}
+
 /**
  * A whole session, named by its harness and the harness's own id.
  *
@@ -459,6 +479,9 @@ export class ErasedSession extends S.Opaque<ErasedSession, { readonly brand: uni
   S.Struct({
     kind: storedTag(ErasedKind.Enum.Session)("session"),
     harness: StoredHarness.pipe(S.annotateKey({ description: "The harness of the session" })),
+    sender: S.optionalKey(EvidenceSender).pipe(
+      S.annotateKey({ description: "The selected sender, absent on older tombstones" })
+    ),
     sessionId: S.NonEmptyString.pipe(S.annotateKey({ description: "The harness's own id of the session" }))
   }).pipe($I.annoteSchema("ErasedSession", { description: "A whole session erased" }))
 ) {}
@@ -468,6 +491,7 @@ export declare namespace ErasedSession {
   export interface Encoded {
     readonly kind: "Session" | "session"
     readonly harness: StoredHarness.Encoded
+    readonly sender?: EvidenceSender.Encoded
     readonly sessionId: string
   }
 }

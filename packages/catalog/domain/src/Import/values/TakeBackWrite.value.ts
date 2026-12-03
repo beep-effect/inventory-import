@@ -35,17 +35,6 @@ export declare namespace TakeBackWrite {
     readonly fileName: string
     readonly takeBack: string
     readonly confirms: ReadonlyArray<string>
-    readonly audit: {
-      readonly id: string
-      readonly organizationId: string
-      readonly actorId: string
-      readonly actorName: string
-      readonly action: string
-      readonly actionLabel?: string
-      readonly detail: string
-      readonly agent: string | null
-      readonly reference: string | null
-      readonly createdAt: string
-    }
+    readonly audit: Activity.Encoded
   }
 }

@@ -1,7 +1,7 @@
 {
   // A type-only import stands on its own line (Benjamin, 2026-11-29): `import type { A, B } from "x"` beside
-  // `import { c } from "x"`, never `import { type A, type B, c } from "x"`. Run from the root over every package
-  // (`type-imports:check`); `oxlint --fix -c .oxlintrc.type-imports.jsonc .` then `bun run format` repairs code.
+  // `import { c } from "x"`, never `import { type A, type B, c } from "x"`. From the root, run `bun run beep laws type-imports` to check
+  // every package or `bun run beep laws type-imports --fix` to repair code.
   // The vendored packages are copied byte for byte and keep their upstream's imports.
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["import"],

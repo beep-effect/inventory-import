@@ -84,6 +84,7 @@ export class DownloadRequest extends S.Opaque<DownloadRequest, { readonly brand:
   })
 ) {}
 export declare namespace DownloadRequest {
+  /** The command ID and import revision sent when a reader requests the CSV. */
   export interface Encoded {
     readonly commandId: string
     readonly revision: number

@@ -20,6 +20,7 @@ import { rowReasonBooks } from "../RowReason.catalog.ts"
 import { suggestionAnswer, suggestionFallback, suggestionLine } from "../Suggestion.catalog.ts"
 import { changeHowBook } from "./Change.value.ts"
 
+/** The reader language and catalog hash recorded when an import or download is issued. */
 export class CatalogStamp extends S.Opaque<CatalogStamp, { readonly brand: unique symbol }>()(
   S.Struct({
     locale: LocaleTag.pipe(S.annotateKey({ description: "The full language tag the reader used" })),
@@ -29,6 +30,7 @@ export class CatalogStamp extends S.Opaque<CatalogStamp, { readonly brand: uniqu
   }).annotate({ identifier: "CatalogStamp", description: "The language and messages of a Confirm or a download" })
 ) {}
 export declare namespace CatalogStamp {
+  /** The language tag and catalog hash written to an import receipt. */
   export interface Encoded {
     readonly locale: LocaleTag.Encoded
     readonly catalogHash: SourceHash.Encoded
@@ -43,4 +45,5 @@ const catalogHash = catalogEditionOf({
   review: { reviewNotices, modelTroubles, suggestionFallback, suggestionAnswer, suggestionLine, changeHowBook }
 })
 
+/** Pair the requested language with the hash of the current import catalogs. */
 export const stampFor = (locale: LocaleTag): CatalogStamp => CatalogStamp.make({ locale, catalogHash })

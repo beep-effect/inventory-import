@@ -42,6 +42,7 @@ import {
 import { ReviewActSend } from "@inventory/catalog-web/Draft/values/ReviewActSend.value"
 import { Said } from "@inventory/catalog-web/Draft/values/Said.value"
 import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+import { Stepped } from "@inventory/catalog-web/Draft/values/Stepped.value"
 import { StoredLine } from "@inventory/catalog-web/Draft/values/StoredLine.value"
 import { StoredReviewQueue } from "@inventory/catalog-web/Draft/values/StoredReviewQueue.value"
 import { StoredSide } from "@inventory/catalog-web/Draft/values/StoredSide.value"
@@ -118,18 +119,33 @@ describe("the draft's shapes", () => {
       description: "No confirm, waiting for a save, or a confirm sent to the server"
     })
     expect(said(Said).description).toBe("What a draft transition tells the person")
-    expect(said(DraftState.Draft).description).toBe("The catalog review draft on one screen")
-    expect(said(DraftState.DraftEvent).description).toBe("An event received by the review draft")
-    expect(said(DraftState.DraftEffect).description).toBe("Work a draft transition asks its caller to perform")
-    expect(said(DraftState.Stepped).description).toBe(
-      "A draft after one step of the machine, and what is to be done about it"
-    )
+    expect([
+      said(DraftState.State).identifier,
+      said(DraftState.Message).identifier,
+      said(DraftState.Intent).identifier,
+      said(Stepped).identifier
+    ]).toEqual([undefined, undefined, undefined, undefined])
+    expect(said(DraftState.State).description).toBe("The catalog review draft on one screen")
+    expect(said(DraftState.Message).description).toBe("An event received by the review draft")
+    expect(said(DraftState.Intent).description).toBe("Work a draft transition asks its caller to perform")
+    expect(said(Stepped).description).toBe("A draft after one step of the machine, and what is to be done about it")
   })
+
+  it.effect(
+    "an unrelated save failure encodes the initial state and an empty intent list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const reply = DraftState.update(DraftState.initial, DraftState.Message.cases.SaveFailed.make({ id: 7 }))
+      const initial = yield* S.encodeEffect(DraftState.State)(DraftState.initial)
+      const encoded = yield* S.encodeEffect(Stepped)(reply)
+      expect(encoded).toEqual({ state: initial, intents: [] })
+      expect(Stepped.make({ state: DraftState.initial }).intents).toEqual([])
+    })
+  )
 
   it.effect(
     "a draft keeps its encoded fields, in order",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const draft = yield* S.encodeEffect(DraftState.Draft)(DraftState.emptyDraft)
+      const draft = yield* S.encodeEffect(DraftState.State)(DraftState.initial)
       expect(R.keys(draft)).toEqual([
         "held",
         "landed",

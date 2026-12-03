@@ -244,7 +244,7 @@ const tab: {
       Effect.zip(testTime),
       Effect.flatMap(
         Effect.fnUntraced(function* ([
-          [leaving, review, imports, importView, machine, tabs, support, noticed],
+          [leaving, review, imports, importView, DraftState, tabs, support, noticed],
           time
         ]): Effect.fn.Return<Tab, never, Scope.Scope> {
           const saves: Array<SaveRequest> = []
@@ -306,7 +306,7 @@ const tab: {
             decide: dual(3, (id: ImportId, rowId: string, to: typeof out): void =>
               registry.set(
                 review.draftEventsOf(id),
-                machine.DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(to) } })
+                DraftState.Message.cases.Decided.make({ changes: { [rowId]: O.some(to) } })
               )
             ),
             /** The lines above the review, each row's: its sides, as decision and whether this tab's, and theirs. */
@@ -807,7 +807,9 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
       taker.open(id)
       yield* settle
       const stored = noticesFromText(R.get(browser.kept, record(gone.id)))
-      expect(O.map(stored, (notices) => A.map(notices, (notice) => notice.at))).toEqual(O.some([now]))
+      expect(O.map(stored, (notices) => A.map(notices, (notice) => DateTime.toEpochMillis(notice.at)))).toEqual(
+        O.some([now])
+      )
       const ofDana = A.filter(R.keys(browser.kept), Str.startsWith(record("")))
       // The newest twenty: the one just left, and the nineteen before it. Nothing of another member's is touched.
       expect([
@@ -961,7 +963,9 @@ describe("an import removed", () => {
         []
       ])
       const stored = noticesFromText(R.get(browser.kept, `progress:v1:org_prairie:mem_dana:notices%3A${open.id}`))
-      expect(O.map(stored, (notices) => A.map(notices, (notice) => notice.at))).toEqual(O.some([now]))
+      expect(O.map(stored, (notices) => A.map(notices, (notice) => DateTime.toEpochMillis(notice.at)))).toEqual(
+        O.some([now])
+      )
     })
   )
 })

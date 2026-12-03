@@ -15,6 +15,7 @@ import { wordsFor } from "@beep/locale/Words"
 import { readerLanguage } from "@inventory/access-web/Session/Session.atoms"
 import { decisionColumnsFor } from "@inventory/catalog-web/Activity/ImportDecisionsTable.rules"
 
+/** Activity decision columns with reason text in the current reader’s language. */
 export const readerDecisionColumns = Atom.map(readerLanguage, (tag) =>
   decisionColumnsFor(
     wordsFor(Formatters.make(Reader.make({ tag, zone: DateTime.zoneMakeNamedUnsafe(browserTimeZone()) })))

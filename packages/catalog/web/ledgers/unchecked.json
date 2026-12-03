@@ -1,7 +1,7 @@
 {
-  "packages/catalog/web/src/Assistant/TableAssistant.component.tsx": 5,
+  "packages/catalog/web/src/Assistant/TableAssistant.component.tsx": 1,
   "packages/catalog/web/src/Draft/Draft.rules.ts": 3,
-  "packages/catalog/web/src/Draft/Draft.state.ts": 5,
+  "packages/catalog/web/src/Draft/Draft.state.ts": 3,
   "packages/catalog/web/src/Draft/DraftConfirm.rules.ts": 9,
   "packages/catalog/web/src/Draft/DraftHolds.rules.ts": 2,
   "packages/catalog/web/src/Draft/DraftNaming.rules.ts": 1,
@@ -11,10 +11,6 @@
   "packages/catalog/web/src/Draft/DraftSends.rules.ts": 7,
   "packages/catalog/web/src/Draft/DraftTransition.rules.ts": 15,
   "packages/catalog/web/src/Draft/StoredWaiting.rules.ts": 3,
-  "packages/catalog/web/src/Items/ItemEditor.rules.ts": {
-    "places": 1,
-    "from": ["packages/catalog/web/src/ItemEditor.atoms.ts"]
-  },
   "packages/catalog/web/src/Items/Items.atoms.ts": 3,
   "packages/catalog/web/src/Items/ItemColumnLayout.data.ts": {
     "places": 1,

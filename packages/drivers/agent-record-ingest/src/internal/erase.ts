@@ -1,0 +1,302 @@
+/**
+ * A conditional R2 journal serializes erases. Each checked edit is repeatable after an interrupted request.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Hex from "effect/encoding/Hex"
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
+import * as HttpApiError from "effect/http-api/HttpApiError"
+
+import type { R2ObjectBody } from "@cloudflare/workers-types"
+
+import { Sha256, Writer } from "@beep/agent-record-model/Common"
+import { EraseBatch, EraseStatus } from "@beep/agent-record-model/EraseApi"
+import { Erased, Manifest, Segment, Tombstone } from "@beep/agent-record-model/Evidence"
+import { IngestApi } from "@beep/agent-record-model/IngestApi"
+
+import type { IngestBindings } from "../Bucket.service.ts"
+import { authorizeCredential } from "../Bucket.service.ts"
+
+const journal = "erase/current"
+const failed = () => HttpApiError.InternalServerError.make({})
+const conflict = () => HttpApiError.Conflict.make({})
+const json = S.fromJsonString(EraseBatch)
+const manifestJson = S.fromJsonString(Manifest)
+const textOf = (object: R2ObjectBody) => Effect.tryPromise({ try: () => object.text(), catch: failed })
+const hashOf = (object: R2ObjectBody) =>
+  Effect.tryPromise({
+    try: () => object.arrayBuffer(),
+    catch: failed
+  }).pipe(
+    Effect.flatMap((bytes) => Effect.tryPromise({ try: () => crypto.subtle.digest("SHA-256", bytes), catch: failed })),
+    Effect.map((digest) => Hex.encode(new Uint8Array(digest)))
+  )
+
+/** Only an enrolled erase operator can start, replay or finish this journal. */
+export const eraseHandlers = (env: IngestBindings) => {
+  const bucket = env.EVIDENCE
+  const read = (key: string) =>
+    Effect.tryPromise({ try: () => bucket.get(key), catch: failed }).pipe(Effect.map(O.fromNullOr))
+  const head = (key: string) =>
+    Effect.tryPromise({ try: () => bucket.head(key), catch: failed }).pipe(Effect.map(O.fromNullOr))
+  const put = (input: { readonly key: string; readonly text: string }) =>
+    Effect.tryPromise({ try: () => bucket.put(input.key, input.text), catch: failed })
+  const drop = (key: string) => Effect.tryPromise({ try: () => bucket.delete(key), catch: failed })
+  const operator = Effect.fn("erase.operator")(function* (
+    header: string | undefined
+  ): Effect.fn.Return<Writer, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
+    const secret = O.fromUndefinedOr(env.AGENT_RECORD_ERASE).pipe(O.filter(Str.isNonEmpty))
+    const supplied = O.fromUndefinedOr(header)
+    if (O.isNone(secret) || O.isNone(supplied)) return yield* HttpApiError.Unauthorized.make({})
+    yield* authorizeCredential({
+      expected: Redacted.make(`Bearer ${secret.value}`),
+      supplied: Redacted.make(supplied.value)
+    })
+    return yield* S.decodeUnknownEffect(Writer)({
+      person: env.ERASE_PERSON,
+      machine: env.ERASE_MACHINE,
+      account: { kind: "Unknown" }
+    }).pipe(Effect.mapError(failed))
+  })
+  const revision = Effect.fn("erase.revision")(function* (): Effect.fn.Return<
+    Sha256,
+    HttpApiError.InternalServerError
+  > {
+    let cursor = O.none<string>()
+    let stamp = ""
+    do {
+      const page = yield* Effect.tryPromise({
+        try: () => bucket.list({ prefix: "evidence/", ...(O.isNone(cursor) ? {} : { cursor: cursor.value }) }),
+        catch: failed
+      })
+      const entries = A.join(
+        A.map(page.objects, (entry) => `${entry.key.length}:${entry.key}:${entry.etag}`),
+        "\n"
+      )
+      const bytes = new TextEncoder().encode(stamp + entries)
+      const hashed = yield* Effect.tryPromise({ try: () => crypto.subtle.digest("SHA-256", bytes), catch: failed })
+      stamp = Hex.encode(new Uint8Array(hashed))
+      cursor = page.truncated ? O.some(page.cursor) : O.none()
+    } while (O.isSome(cursor))
+    return Sha256.make(stamp)
+  })
+  const active = Effect.fn("erase.active")(function* (): Effect.fn.Return<
+    O.Option<{ readonly batch: EraseBatch; readonly object: R2ObjectBody }>,
+    HttpApiError.InternalServerError
+  > {
+    const object = yield* read(journal)
+    if (O.isNone(object) || object.value.customMetadata?.state === "Complete") return O.none()
+    const batch = yield* textOf(object.value).pipe(Effect.flatMap(S.decodeEffect(json)), Effect.mapError(failed))
+    if (yield* head(`erase/complete/${batch.operation}`).pipe(Effect.map(O.isSome))) return O.none()
+    return O.some({ batch, object: object.value })
+  })
+  const load = (operation: string) =>
+    active().pipe(
+      Effect.flatMap(
+        O.match({
+          onNone: () => Effect.fail(conflict()),
+          onSome: (entry) => (entry.batch.operation === operation ? Effect.succeed(entry) : Effect.fail(conflict()))
+        })
+      )
+    )
+  return HttpApiBuilder.group(IngestApi, "erase", (handlers) =>
+    handlers
+      .handle(
+        "status",
+        Effect.fnUntraced(function* ({
+          request
+        }): Effect.fn.Return<EraseStatus, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
+          yield* operator(request.headers.authorization)
+          const entry = yield* active()
+          const stamp = O.isNone(entry) ? { revision: yield* revision() } : {}
+          return EraseStatus.make(
+            O.isSome(entry) ? { request: entry.value.batch.request, operation: entry.value.batch.operation } : stamp
+          )
+        })
+      )
+      .handle(
+        "start",
+        Effect.fnUntraced(function* ({
+          payload,
+          request
+        }): Effect.fn.Return<
+          void,
+          HttpApiError.Unauthorized | HttpApiError.InternalServerError | HttpApiError.Conflict
+        > {
+          yield* operator(request.headers.authorization)
+          const previous = yield* head(journal)
+          if (
+            (yield* active().pipe(Effect.map(O.isSome))) ||
+            (yield* head(`erase/complete/${payload.operation}`).pipe(Effect.map(O.isSome)))
+          )
+            return yield* conflict()
+          if ((yield* revision()) !== payload.revision) return yield* conflict()
+          const sender = Erased.guards.Session(payload.erased) ? O.fromUndefinedOr(payload.erased.sender) : O.none()
+          if (Erased.guards.Session(payload.erased) && O.isNone(sender)) return yield* conflict()
+          for (const edit of payload.edits) {
+            const retained = O.fromUndefinedOr(edit.retained)
+            if (
+              O.isSome(sender) &&
+              !Str.startsWith(edit.key, `evidence/${sender.value.person}/${sender.value.machine}/`)
+            )
+              return yield* conflict()
+            if (O.isSome(retained) && !Str.endsWith(edit.key, "/manifest.json")) return yield* conflict()
+            const old = yield* read(edit.key)
+            if (O.isNone(old) || (yield* hashOf(old.value)) !== edit.before) return yield* conflict()
+            if (O.isSome(retained)) {
+              const original = yield* read(edit.key)
+              if (O.isNone(original)) return yield* conflict()
+              const manifest = yield* textOf(original.value).pipe(
+                Effect.flatMap(S.decodeEffect(manifestJson)),
+                Effect.mapError(conflict)
+              )
+              const kept = retained.value.segments
+              const sameSegment = S.toEquivalence(Segment)
+              let index = 0
+              for (const entry of manifest.segments) {
+                const next = O.fromUndefinedOr(kept[index])
+                if (O.isSome(next) && sameSegment(entry, next.value)) index++
+              }
+              if (
+                index !== kept.length ||
+                kept.length >= manifest.segments.length ||
+                !S.toEquivalence(Manifest)(Manifest.make({ ...manifest, segments: kept }), retained.value)
+              )
+                return yield* conflict()
+            }
+          }
+          const encoded = yield* S.encodeEffect(json)(payload).pipe(Effect.mapError(failed))
+          const onlyIf = O.isNone(previous) ? { etagDoesNotMatch: "*" } : { etagMatches: previous.value.etag }
+          const stored = yield* Effect.tryPromise({
+            try: () =>
+              bucket.put(journal, encoded, {
+                onlyIf,
+                customMetadata: { state: "Active", operation: payload.operation }
+              }),
+            catch: failed
+          })
+          if (O.isNone(O.fromNullOr(stored))) return yield* conflict()
+        })
+      )
+      .handle(
+        "apply",
+        Effect.fnUntraced(function* ({
+          params,
+          request
+        }): Effect.fn.Return<
+          boolean,
+          HttpApiError.Unauthorized | HttpApiError.InternalServerError | HttpApiError.Conflict
+        > {
+          const by = yield* operator(request.headers.authorization)
+          const { batch, object } = yield* load(params.operation)
+          if (yield* head(`erase/tombstones/${batch.operation}`).pipe(Effect.map(O.isSome))) return true
+          const progressKey = `erase/progress/${batch.operation}`
+          const progress = yield* read(progressKey)
+          const first = O.isSome(progress) ? yield* textOf(progress.value).pipe(Effect.map(Number)) : 0
+          const edits = A.take(A.drop(batch.edits, first), 12)
+          for (const edit of edits) {
+            const retained = O.fromUndefinedOr(edit.retained)
+            const old = yield* read(edit.key)
+            if (O.isSome(retained)) {
+              if (O.isNone(old)) return yield* conflict()
+              const encoded = yield* S.encodeEffect(manifestJson)(Manifest.make(retained.value)).pipe(
+                Effect.mapError(failed)
+              )
+              const current = yield* textOf(old.value)
+              if (current === encoded) continue
+              const digest = yield* Effect.tryPromise({
+                try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(current)),
+                catch: failed
+              })
+              if (Hex.encode(new Uint8Array(digest)) !== edit.before) return yield* conflict()
+              const replaced = yield* Effect.tryPromise({
+                try: () =>
+                  bucket.put(edit.key, encoded, {
+                    onlyIf: { etagMatches: old.value.etag },
+                    customMetadata: { ...old.value.customMetadata }
+                  }),
+                catch: failed
+              })
+              if (O.isNone(O.fromNullOr(replaced))) return yield* conflict()
+            } else {
+              if (O.isSome(old) && (yield* hashOf(old.value)) !== edit.before) return yield* conflict()
+              yield* put({ key: `erase/sealed/${edit.key}`, text: batch.operation })
+              yield* drop(edit.key)
+            }
+          }
+          const next = first + edits.length
+          if (next < batch.edits.length) {
+            const onlyIf = O.isSome(progress) ? { etagMatches: progress.value.etag } : { etagDoesNotMatch: "*" }
+            yield* Effect.tryPromise({ try: () => bucket.put(progressKey, String(next), { onlyIf }), catch: failed })
+            return false
+          }
+          const tombstone = Tombstone.make({
+            erased: batch.erased,
+            reason: batch.reason,
+            by,
+            erasedAt: DateTime.fromDateUnsafe(object.uploaded),
+            objects: A.filter(batch.edits, (edit) => O.isNone(O.fromUndefinedOr(edit.retained))).length
+          })
+          const encoded = yield* S.encodeEffect(S.fromJsonString(Tombstone))(tombstone).pipe(Effect.mapError(failed))
+          yield* put({ key: `erase/tombstones/${batch.operation}`, text: encoded })
+          return true
+        })
+      )
+      .handle(
+        "finish",
+        Effect.fnUntraced(function* ({
+          params,
+          query,
+          request
+        }): Effect.fn.Return<
+          void,
+          HttpApiError.Unauthorized | HttpApiError.InternalServerError | HttpApiError.Conflict
+        > {
+          yield* operator(request.headers.authorization)
+          const { batch, object } = yield* load(params.operation)
+          if (yield* head(`erase/tombstones/${batch.operation}`).pipe(Effect.map(O.isNone))) return yield* conflict()
+          const current = yield* read("witness/current")
+          if (
+            O.isNone(current) ||
+            (yield* textOf(current.value)) !== query.generation ||
+            current.value.uploaded < object.uploaded
+          )
+            return yield* conflict()
+          let cursor = O.none<string>()
+          do {
+            const page = yield* Effect.tryPromise({
+              try: () => bucket.list({ prefix: "witness/", ...(O.isSome(cursor) ? { cursor: cursor.value } : {}) }),
+              catch: failed
+            })
+            const old = A.filter(
+              page.objects,
+              (part) =>
+                /^witness\/[0-9a-f-]{36}\//.test(part.key) &&
+                !Str.startsWith(part.key, `witness/${query.generation}/`) &&
+                part.uploaded < current.value.uploaded
+            )
+            if (A.isReadonlyArrayNonEmpty(old))
+              yield* Effect.tryPromise({ try: () => bucket.delete(A.map(old, (part) => part.key)), catch: failed })
+            cursor = page.truncated ? O.some(page.cursor) : O.none()
+          } while (O.isSome(cursor))
+          yield* put({ key: `erase/complete/${batch.operation}`, text: query.generation })
+          yield* Effect.tryPromise({
+            try: () =>
+              bucket.put(journal, batch.operation, {
+                onlyIf: { etagMatches: object.etag },
+                customMetadata: { state: "Complete" }
+              }),
+            catch: failed
+          })
+        })
+      )
+  )
+}

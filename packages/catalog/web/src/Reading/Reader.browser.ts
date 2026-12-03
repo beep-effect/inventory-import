@@ -23,7 +23,10 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { ReadMessage, isLast, stoppedSentence } from "./Reader.rules.ts"
 import { ReadRequest } from "./values/ReadRequest.value.ts"
 import { ReaderCause } from "./values/ReaderCause.value.ts"
+import { ReaderReply } from "./values/ReaderReply.value.ts"
 
+const decodeReply = S.decodeUnknownOption(ReaderReply)
+const isProgress = S.is(S.TaggedStruct("Progress", {}))
 const encodeStopped = S.encodeOption(ReaderCause)
 const encodeUnloaded = S.encodeOption(ChunkNotLoaded)
 
@@ -71,9 +74,20 @@ export const reader = (request: ReadRequest) =>
         (worker) => Effect.sync(() => worker.terminate())
       )
       yield* Effect.sync(() => {
-        worker.onmessage = (event: MessageEvent<ReadMessage>) => {
-          Queue.offerUnsafe(queue, event.data)
-          if (isLast(event.data)) Queue.endUnsafe(queue)
+        let lastRead = 0
+        worker.onmessage = (event: MessageEvent<unknown>) => {
+          const reply = decodeReply(event.data)
+          const message = O.isSome(reply)
+            ? reply.value
+            : isProgress(event.data)
+              ? ReadMessage.Progress({ rowsRead: lastRead, rowsAbout: null, exact: false })
+              : ReadMessage.Crashed({
+                  message: "The file reader returned an invalid response. Choose the file again.",
+                  cause: []
+                })
+          if (ReadMessage.$is("Progress")(message)) lastRead = message.rowsRead
+          Queue.offerUnsafe(queue, message)
+          if (isLast(message)) Queue.endUnsafe(queue)
         }
         // The worker stopped: a sentence and one record of why.
         worker.onerror = (event) => {

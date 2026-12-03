@@ -27,7 +27,7 @@ import { StoredWaiting } from "./values/StoredWaiting.value.ts"
  * is the person's work whether or not the Review step is drawn; the machine empties it when the step has left and the
  * server has everything, and when the import is confirmed or removed.
  */
-export const draftOf = perKey((_id: ImportId) => Atom.keepAlive(Atom.make<DraftState.Draft>(DraftState.emptyDraft)))
+export const draftOf = perKey((_id: ImportId) => Atom.keepAlive(Atom.make<DraftState.State>(DraftState.initial)))
 
 /**
  * The member one import's draft belongs to: whoever was signed in when the step opened, a row was decided or a held

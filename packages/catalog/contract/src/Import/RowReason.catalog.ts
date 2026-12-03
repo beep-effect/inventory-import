@@ -69,6 +69,7 @@ export const english = {
   UnreadableValue: "A value could not be read."
 } satisfies Catalog<typeof RowReason>
 
+/** Names of inventory fields used in row explanations. */
 export const fieldBook = {
   cases: Field,
   en: fieldLabels satisfies Catalog<typeof Field>,
@@ -182,6 +183,7 @@ export const fieldBook = {
   "es-MX": {}
 } satisfies Book<typeof Field>
 
+/** Values displayed when comparing a file cell with an existing item. */
 export const comparisonBook = {
   cases: ComparedValue,
   en: {
@@ -255,6 +257,7 @@ const Detail = S.TaggedUnion({
   Difference: { field: Field, stored: S.String, file: S.String }
 }).annotate({ description: "One part of a row reason" })
 
+/** Phrases for omitted problems and cell excerpts in row reasons. */
 export const details = {
   cases: Detail,
   en: {
@@ -774,9 +777,17 @@ export const maxSentence = 600
  * "…" (the start of the sentence, not of a value, so no length is given), and a sentence that would then still pass the
  * bound is left off, with every one after it, and the reason ends by saying how many.
  *
+ * **Example** (Joining two row reasons)
+ *
+ * ```ts
+ * import { englishWords, fitReasonText } from "@inventory/catalog-contract/Import/RowReason.catalog"
+ *
+ * const fit = fitReasonText(englishWords)
+ * fit(["Name is empty.", 'Category "Misc" is not one of the 5 categories.'])
+ * // => 'Name is empty. Category "Misc" is not one of the 5 categories.'
+ * ```
+ *
  * @category formatting
- * @example fitted(["Name is empty.", 'Category "Misc" is not one of the 5 categories.'])
- * // 'Name is empty. Category "Misc" is not one of the 5 categories.'
  */
 export const fitReasonText =
   (words: WordsShape) =>

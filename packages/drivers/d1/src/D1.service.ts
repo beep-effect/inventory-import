@@ -25,9 +25,7 @@ import type { D1Database } from "@cloudflare/workers-types"
 import * as Span from "@beep/observability/Span"
 
 import { D1BatchMismatch, D1CheckRefused, D1Error } from "./D1.errors.ts"
-import { $D1Id } from "./internal/identity.ts"
-
-const $I = $D1Id.create("D1")
+import { $I } from "./internal/identity.ts"
 
 /**
  * What a write without RETURNING answers: no rows. Decoding a write's answer through it turns "this statement was
@@ -36,7 +34,7 @@ const $I = $D1Id.create("D1")
  * @category schemas
  */
 export const NoRows = S.Tuple([]).pipe(
-  $I.annoteSchema("NoRows", { description: "No rows: what a write without RETURNING answers" })
+  $I.annotate("NoRows", { description: "No rows: what a write without RETURNING answers" })
 )
 
 /**
@@ -97,7 +95,7 @@ export interface D1BindingShape extends D1Database {}
  *
  * @category services
  */
-export class D1Binding extends Context.Service<D1Binding, D1BindingShape>()($I`D1Binding`) {}
+export class D1Binding extends Context.Service<D1Binding, D1BindingShape>()($I.id("D1Binding")) {}
 
 const runBatch = Effect.fn("D1.batch")(function* <E, R>({
   client,
@@ -181,7 +179,7 @@ export interface D1Shape {
  *
  * @category services
  */
-export class D1 extends Context.Service<D1, D1Shape>()($I`D1`) {
+export class D1 extends Context.Service<D1, D1Shape>()($I.id("D1")) {
   /**
    * A statement with a request Schema and a result Schema. `Request` encodes what the caller passes before `execute`
    * builds the SQL from the encoded value, so a branded id is bound as text and a list of rows as the JSON of its

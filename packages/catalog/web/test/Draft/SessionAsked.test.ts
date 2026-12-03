@@ -36,7 +36,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { catalogRuntime, fork } from "@inventory/catalog-web/Catalog.runtime"
 import { openedOf } from "@inventory/catalog-web/Catalog/Drawn.rules"
 import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
-import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import {
   draftEventsOf,
@@ -284,7 +284,7 @@ const page: {
       confirmSent,
       onScreen: () => registry.get(draftOf(id)).onScreen,
       decide: (rowId: string) =>
-        registry.set(draftEventsOf(id), DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
+        registry.set(draftEventsOf(id), DraftState.Message.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
       /** The rows of every save sent, in order. */
       sent: () => A.map(saves, (save) => R.keys(save.payload.set))
     }
@@ -349,8 +349,8 @@ describe("the review while who is signed in is asked again", () => {
       const id = importNo(92)
       const t = yield* askedAgain(id)
       t.decide("row-7")
-      t.registry.set(draftEventsOf(id), DraftEvent.cases.SaveAgain.make({}))
-      t.registry.set(draftEventsOf(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.Message.cases.SaveAgain.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.Message.cases.ConfirmPressed.make({}))
       yield* idleSweep
       yield* t.session.answer(marcus)
       yield* idleSweep
@@ -411,7 +411,7 @@ describe("the review while who is signed in is asked again", () => {
       yield* openReview(t)
       t.registry.refresh(t.session.signedIn)
       yield* sessionAsked({ page: t, times: 1 })
-      t.registry.set(draftEventsOf(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.Message.cases.ConfirmPressed.make({}))
       yield* idleSweep
       expect([t.registry.get(t.session.asked), t.commits]).toEqual([true, []])
       yield* t.session.answer(dana)
@@ -591,7 +591,7 @@ it.live(
         })
         registry.mount(followDraftOf(id))
         yield* settle
-        registry.set(draftEventsOf(id), DraftEvent.cases.Decided.make({ changes: { "row-2": O.some(out) } }))
+        registry.set(draftEventsOf(id), DraftState.Message.cases.Decided.make({ changes: { "row-2": O.some(out) } }))
         catalogRuntime().runFork(
           Deferred.succeed(started, undefined).pipe(
             Effect.andThen(Effect.never),
@@ -634,8 +634,8 @@ it.live(
     yield* settle
     const session = registry.ensureNode(whoIsSignedInAsked)
     const listeners = session.listeners.size
-    registry.set(draftEventsOf(saveId), DraftEvent.cases.Decided.make({ changes: { "row-2": O.some(out) } }))
-    registry.set(draftEventsOf(confirmId), DraftEvent.cases.ConfirmPressed.make({}))
+    registry.set(draftEventsOf(saveId), DraftState.Message.cases.Decided.make({ changes: { "row-2": O.some(out) } }))
+    registry.set(draftEventsOf(confirmId), DraftState.Message.cases.ConfirmPressed.make({}))
     yield* settle
     expect(registry.get(whoIsSignedInAsked)).toBe(true)
     const { flight } = registry.get(draftOf(saveId))

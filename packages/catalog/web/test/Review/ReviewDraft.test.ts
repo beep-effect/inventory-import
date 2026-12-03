@@ -44,6 +44,7 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
+import type { RowChanges } from "@inventory/catalog-web/Draft/values/State.value"
 import { importTableOf, importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { giveView } from "@inventory/catalog-web/Import/Imports.atoms"
 import {
@@ -197,10 +198,10 @@ const secondTry = "480 millis"
 
 /** The person changes rows on the screen. */
 const decide: {
-  (id: ImportId, changes: DraftState.RowChanges): (registry: AtomRegistry.AtomRegistry) => void
-  (registry: AtomRegistry.AtomRegistry, id: ImportId, changes: DraftState.RowChanges): void
-} = dual(3, (registry: AtomRegistry.AtomRegistry, id: ImportId, changes: DraftState.RowChanges): void =>
-  registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.Decided.make({ changes }))
+  (id: ImportId, changes: RowChanges): (registry: AtomRegistry.AtomRegistry) => void
+  (registry: AtomRegistry.AtomRegistry, id: ImportId, changes: RowChanges): void
+} = dual(3, (registry: AtomRegistry.AtomRegistry, id: ImportId, changes: RowChanges): void =>
+  registry.set(draftEventsOf(id), DraftState.Message.cases.Decided.make({ changes }))
 )
 
 describe("a saved decision", () => {
@@ -375,7 +376,7 @@ describe("a saved decision", () => {
       t.registry.refresh(importViewOf(id))
       yield* settle
       expect(t.gets()).toBe(2)
-      t.registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.Message.cases.ConfirmPressed.make({}))
       yield* settle
       expect(t.draft().heldBack).toMatchObject(O.some({ read: false }))
       const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
@@ -618,8 +619,8 @@ describe("the decisions the review is worked out from", () => {
       const first = t.registry.get(shownDecisionsOf(id))
       // The view is read again and answers the same; a match starts and ends.
       t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))
-      t.registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.MatchStarted.make({}))
-      t.registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.MatchEnded.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.Message.cases.MatchStarted.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.Message.cases.MatchEnded.make({}))
       yield* settle
       expect(t.registry.get(shownDecisionsOf(id))).toBe(first)
     })
@@ -642,7 +643,7 @@ describe("the region's decisions for one import", () => {
 
       // What the screen changes while it is drawn again and again: none of it is the decisions.
       t.registry.update(reviewLocalOf(id), (now) => ({ ...now, suggested: O.none() }))
-      t.registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.MatchStarted.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.Message.cases.MatchStarted.make({}))
       yield* settle
       expect(t.registry.get(reviewStateOf(id))).toBe(first)
       expect(started).toBe(0)

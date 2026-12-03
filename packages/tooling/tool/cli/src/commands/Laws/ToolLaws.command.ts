@@ -30,6 +30,16 @@ export const configsCommand = Command.make("configs", {}, () => runTool(tools.co
 )
 
 /**
+ * Reject a runtime import path that leads back to its starting module.
+ *
+ * @category commands
+ */
+export const cyclesCommand = Command.make("cycles", {}, () => runTool(tools.cyclesCheck)).pipe(
+  Command.withDescription("Check for circular imports with Oxlint"),
+  example({ does: "Reports circular imports across the workspace" })
+)
+
+/**
  * `laws format`: every file as oxfmt writes it; nothing is written.
  *
  * @category commands

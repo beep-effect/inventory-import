@@ -46,12 +46,14 @@ export const storedChange = {
 }
 
 // Older builds stored plain basis text under both English and PascalCase actions.
+/** Columns for a change whose basis records a case. */
 export const currentChange = {
   ...storedChange,
   basisFormat: storedFormat.current,
   how: ChangeHow,
   basis: ProposalEvidence.pipe(S.fromJsonString, S.OptionFromNullOr)
 }
+/** Columns for a historical change whose basis preserves the original wording. */
 export const previousChange = { ...storedChange, basisFormat: storedFormat.earlier }
 
 // Whether the row creates its item or replaces the stored one: a replace's change is recorded without looking for a
@@ -105,37 +107,27 @@ export const plannedChanges = (
   )
 
 export declare namespace ChangeInsert {
-  export type Encoded =
-    | {
-        readonly rowNumber: number
-        readonly part: number
-        readonly sku: string
-        readonly status: "Ready" | "Update"
-        readonly decidedByName: string | null
-        readonly field: Field.Encoded
-        readonly from: string
-        readonly to: string
-        readonly source: ChangeSource.Encoded
-        readonly decidedBy: "Person" | "Rule"
-        readonly basis: string | null
-        readonly confidence: Confidence.Encoded | null
-        readonly how: ChangeHow
-        readonly basisFormat: "Case"
-      }
-    | {
-        readonly rowNumber: number
-        readonly part: number
-        readonly sku: string
-        readonly status: "Ready" | "Update"
-        readonly decidedByName: string | null
-        readonly field: Field.Encoded
-        readonly from: string
-        readonly to: string
-        readonly source: ChangeSource.Encoded
-        readonly decidedBy: "Person" | "Rule"
-        readonly basis: string | null
-        readonly confidence: Confidence.Encoded | null
-        readonly how: ChangeHow | ChangeHowWords
-        readonly basisFormat?: null
-      }
+  interface Columns {
+    readonly rowNumber: number
+    readonly part: number
+    readonly sku: string
+    readonly status: "Ready" | "Update"
+    readonly decidedByName: string | null
+    readonly field: Field.Encoded
+    readonly from: string
+    readonly to: string
+    readonly source: ChangeSource.Encoded
+    readonly decidedBy: "Person" | "Rule"
+    readonly basis: string | null
+    readonly confidence: Confidence.Encoded | null
+  }
+  interface Recorded extends Columns {
+    readonly how: ChangeHow
+    readonly basisFormat: "Case"
+  }
+  interface Historical extends Columns {
+    readonly how: ChangeHow | ChangeHowWords
+    readonly basisFormat?: null
+  }
+  export type Encoded = Recorded | Historical
 }

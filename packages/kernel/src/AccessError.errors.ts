@@ -57,6 +57,7 @@ export declare namespace AccessReason {
     | { readonly _tag: "NeedsEditor"; readonly organization: string }
     | { readonly _tag: "FinishUpload"; readonly organization: string }
 }
+/** Messages explaining why a request needs a different sign-in or organization. */
 export const accessReasons = {
   cases: AccessReason,
   en: {

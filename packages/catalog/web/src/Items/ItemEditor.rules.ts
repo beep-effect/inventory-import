@@ -20,7 +20,7 @@ export const withEdit: {
   (item: StoredItem, edit: ItemEdit): StoredItem
 } = dual(2, (item: StoredItem, edit: ItemEdit): StoredItem => {
   const { revision: _revision, ...values } = edit
-  return StoredItem.make({ ...item, ...values }, { disableChecks: true })
+  return StoredItem.make({ ...item, ...values })
 })
 
 /** Every fetched page of items, with `item` in place of the row that has its id. */

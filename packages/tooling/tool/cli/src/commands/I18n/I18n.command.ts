@@ -37,6 +37,7 @@ const fill = Command.make(
   example({ words: "--locale es", does: "Fills Spanish entries through the configured model" })
 )
 
+/** Forward catalog commands to the inventory application. */
 export const i18nCommand = Command.make("i18n").pipe(
   Command.withDescription("Translations of the inventory application's messages"),
   example({ words: "fill --locale es", does: "Fills missing and stale Spanish messages" }),

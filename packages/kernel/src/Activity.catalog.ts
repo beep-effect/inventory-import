@@ -15,16 +15,19 @@ import type { WordsShape } from "@beep/locale/Words"
 import { Role } from "./Role.schema.ts"
 import { $I } from "./internal/identity.ts"
 
+/** The assignment or removal of a file column in a recorded match. */
 export const MatchPart = S.TaggedUnion({
   Assigned: { key: S.String, field: S.String, letter: S.String, heading: S.String, fileName: S.String },
   Cleared: { key: S.String, field: S.String, fileName: S.String }
 }).pipe($I.annotate("MatchPart", { description: "A column assigned or cleared by a match in an import" }))
+/** The number of earlier decisions a column match reversed, grouped by decision kind. */
 export const MatchCount = S.TaggedUnion({
   Accept: { count: S.Natural },
   Stored: { count: S.Natural },
   Twin: { count: S.Natural },
   Undo: { count: S.Natural }
 }).pipe($I.annotate("MatchCount", { description: "Decisions taken back by a match, counted by kind" }))
+/** Messages identifying the field and file column that a match changed. */
 export const matchParts = {
   cases: MatchPart,
   en: {
@@ -49,6 +52,7 @@ export const matchParts = {
   },
   "es-MX": {}
 } satisfies Book<typeof MatchPart>
+/** Plural messages for decisions reversed by a column match. */
 export const matchCounts = {
   cases: MatchCount,
   en: {
@@ -92,6 +96,7 @@ export const matchCounts = {
   "es-MX": {}
 } satisfies Book<typeof MatchCount>
 
+/** Facts stored with an audit event so each reader can see its details in their own language. */
 export const ActivityFact = S.TaggedUnion({
   Matched: { parts: S.Array(MatchPart), takeBacks: S.Array(MatchCount) },
   MatchedWithTakeBacks: { parts: S.Array(MatchPart), takeBacks: S.Array(MatchCount) },
@@ -123,6 +128,7 @@ export const ActivityFact = S.TaggedUnion({
 }).pipe($I.annotate("ActivityFact", { description: "The recorded details of an action shown in Activity" }))
 export type MatchPart = typeof MatchPart.Type
 export declare namespace MatchPart {
+  /** The file and field information carried by a recorded column assignment or removal. */
   export type Encoded =
     | {
         readonly _tag: "Assigned"
@@ -136,6 +142,7 @@ export declare namespace MatchPart {
 }
 export type MatchCount = typeof MatchCount.Type
 export declare namespace MatchCount {
+  /** The decision kind and count written when a match reverses earlier decisions. */
   export type Encoded =
     | { readonly _tag: "Accept"; readonly count: number }
     | { readonly _tag: "Stored"; readonly count: number }
@@ -144,6 +151,7 @@ export declare namespace MatchCount {
 }
 export type ActivityFact = typeof ActivityFact.Type
 export declare namespace ActivityFact {
+  /** The tagged audit event and its recorded parameters before decoding. */
   export type Encoded =
     | {
         readonly _tag: "Matched"
@@ -195,6 +203,7 @@ const Count = S.TaggedUnion({
   Restored: { count: S.Natural },
   Kept: { count: S.Natural }
 }).pipe($I.annotate("Count", { description: "The number of items affected by one part of an import or take-back" }))
+/** Plural phrases for items replaced, removed, restored or kept. */
 export const counts = {
   cases: Count,
   en: {
@@ -260,6 +269,7 @@ export const activityActionCode = ActivityFact.match({
   TookBack: () => "TookBackAnImport"
 })
 
+/** Short labels for the action column of the audit trail. */
 export const actions = {
   cases: ActivityFact,
   en: {
@@ -421,6 +431,7 @@ export const actions = {
   "es-MX": {}
 } satisfies Book<typeof ActivityFact>
 
+/** Messages describing the recorded facts behind an audit action. */
 export const details = {
   cases: ActivityFact,
   en: {
@@ -604,7 +615,9 @@ export const details = {
   }
 } satisfies Book<typeof ActivityFact>
 
+/** The audit catalogs included in the edition recorded with an import. */
 export const activityBooks = { actions, details, counts, matchParts, matchCounts }
+/** Render the action label and detail of one audit event for the reader. */
 export const sayActivity = (words: WordsShape) => (fact: ActivityFact) => ({
   action: words.say(fact, actions),
   detail: words.say(fact, details)

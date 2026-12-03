@@ -123,17 +123,6 @@ export declare namespace ConfirmWrite {
     readonly read: ItemsAsRead.Encoded
     readonly plan: ConfirmPlan.Encoded
     readonly itemIds: ReadonlyArray<string>
-    readonly audit: {
-      readonly id: string
-      readonly organizationId: string
-      readonly actorId: string
-      readonly actorName: string
-      readonly action: string
-      readonly actionLabel?: string
-      readonly detail: string
-      readonly agent: string | null
-      readonly reference: string | null
-      readonly createdAt: string
-    }
+    readonly audit: Activity.Encoded
   }
 }

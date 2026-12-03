@@ -53,6 +53,7 @@ import { applyAll, describe, overtaken, takeBack } from "./ViewPatch.rules.ts"
 import { Applied } from "./values/Applied.value.ts"
 import { Conversation } from "./values/Conversation.value.ts"
 import { Entry } from "./values/Entry.value.ts"
+import { NewEntry, savedEntry } from "./values/NewEntry.value.ts"
 import type { ViewState } from "./values/ViewState.value.ts"
 
 /** What a submitted table request says after its surrounding spaces are removed. */
@@ -108,15 +109,15 @@ export function TableAssistant(props: TableAssistantProps) {
 
   // Added to the conversation as it stands when the answer lands, not as it stood when the question was asked.
   const record: {
-    (visibility: O.Option<Readonly<Record<string, boolean>>>): (entry: Entry) => void
-    (entry: Entry, visibility: O.Option<Readonly<Record<string, boolean>>>): void
-  } = dual(2, (entry: Entry, visibility: O.Option<Readonly<Record<string, boolean>>>): void => {
+    (visibility: O.Option<Readonly<Record<string, boolean>>>): (entry: NewEntry) => void
+    (entry: NewEntry, visibility: O.Option<Readonly<Record<string, boolean>>>): void
+  } = dual(2, (entry: NewEntry, visibility: O.Option<Readonly<Record<string, boolean>>>): void => {
     const now = registry.get(conversationAtom)
     registry.set(
       conversationAtom,
       Conversation.make({
         ...now,
-        entries: [...now.entries, entry],
+        entries: [...now.entries, savedEntry(entry)],
         visibility: { ...O.match(visibility, { onNone: () => now.visibility, onSome: (visibility) => visibility }) }
       })
     )
@@ -147,17 +148,11 @@ export function TableAssistant(props: TableAssistantProps) {
             // left into the address of whatever they are on, and the conversation would list changes the table never
             // showed.
             record(
-              Entry.make(
-                {
-                  id,
-                  prompt: typed,
-                  outcome: "Failed",
-                  answeredBy: O.none(),
-                  note: O.none(),
-                  reason: O.some(`The answer came after you left ${props.name}, so nothing was changed. Ask again.`)
-                },
-                { disableChecks: true }
-              ),
+              NewEntry.cases.Failed.make({
+                id,
+                prompt: typed,
+                reason: `The answer came after you left ${props.name}, so nothing was changed. Ask again.`
+              }),
               O.none()
             )
             return
@@ -167,17 +162,11 @@ export function TableAssistant(props: TableAssistantProps) {
             // An ask that was interrupted is not a failure: nothing is said of it.
             if (O.isNone(words)) return
             record(
-              Entry.make(
-                {
-                  id,
-                  prompt: typed,
-                  outcome: "Failed",
-                  answeredBy: O.none(),
-                  note: O.none(),
-                  reason: O.some(words.value.sentence)
-                },
-                { disableChecks: true }
-              ),
+              NewEntry.cases.Failed.make({
+                id,
+                prompt: typed,
+                reason: words.value.sentence
+              }),
               O.some(view.read().visibility)
             )
             return
@@ -187,16 +176,12 @@ export function TableAssistant(props: TableAssistantProps) {
             if (Result.isFailure(outcome)) {
               const failure = outcome.failure
               record(
-                Entry.make(
-                  {
-                    id,
-                    prompt: typed,
-                    outcome: "Refused",
-                    ...whoAnswered(failure),
-                    reason: O.some(failure.reason)
-                  },
-                  { disableChecks: true }
-                ),
+                NewEntry.cases.Refused.make({
+                  id,
+                  prompt: typed,
+                  ...whoAnswered(failure),
+                  reason: failure.reason
+                }),
                 O.some(view.read().visibility)
               )
               return
@@ -211,23 +196,18 @@ export function TableAssistant(props: TableAssistantProps) {
             })
             view.write(before, after.state)
             record(
-              Entry.make(
-                {
-                  id,
-                  prompt: typed,
-                  outcome: "Applied",
-                  ...whoAnswered(answer),
-                  reason: O.none(),
-                  applied: A.map(after.applied, ({ change, patch }) =>
-                    Applied.make({
-                      change,
-                      label: describe(props.columns, change),
-                      patch
-                    })
-                  )
-                },
-                { disableChecks: true }
-              ),
+              NewEntry.cases.Applied.make({
+                id,
+                prompt: typed,
+                ...whoAnswered(answer),
+                applied: A.map(after.applied, ({ change, patch }) =>
+                  Applied.make({
+                    change,
+                    label: describe(props.columns, change),
+                    patch
+                  })
+                )
+              }),
               O.some(after.state.visibility)
             )
           }

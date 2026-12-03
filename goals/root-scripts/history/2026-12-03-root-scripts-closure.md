@@ -35,3 +35,16 @@ at 641 places. The documentation check verified 371 generated command rows and h
 CLIs. Root help listed both forwarding groups. The database reset and ontology write help displayed their own CLI
 usage. Six focused suites passed 93 tests, including the 18th-name refusal, missing help, generated rows, Bash
 redirects and the CLI start-up budget.
+
+PR review exposed a gap in the initial count: a root instruction can give only a task name, and Markdown can split
+a command across lines. The follow-up inspected bare names in their surrounding instructions and searched for
+commands across line breaks. It corrected the check and repair instructions for sort-imports and type-imports,
+two line-wrapped commands in the architecture and UI guides, and operator guidance for configuration, scratch
+experiments and the CI tier. The scratch command's full help supplies the generated commands page. Task keys in
+Turbo, diagnostic labels, package-local commands and records of old runs keep their names.
+
+After #972 merged, the follow-up repeated the scan on main at `6b54124bb`. It used the same 102 names and read
+through line breaks. Among 64 literal matches in 44 files, 50 were historical, 10 showed a redirect or rewrite,
+and four named inventory package scripts. The active packet set had changed since the earlier scan. Searching for
+instructions such as “run” or “invoke” followed by a bare task name yielded no further candidates. The generated
+commands page matched all 372 rows, and the help check covered 237 commands across four CLIs.

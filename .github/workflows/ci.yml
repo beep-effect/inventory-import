@@ -145,14 +145,27 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
 
-  # Every root law of `bun run check` (`check laws`), on a runner of its own, for every change, documents included:
+  # Every root law of `bun run check` (`check laws`), on every change, documents included:
   # nothing a document can fail is left out (the format check, the documents' own check, the key scan, the private
   # paths and the rest read them). Most laws read every code file on one core, and in `rest` they took a third of its
-  # task time two at a time (goals/ci-speed, step 12); here turbo starts ten at once and the four cores stay busy.
+  # task time two at a time (goals/ci-speed, step 12). They run ten at once. The documentation shard runs two
+  # package tasks at a time on a separate runner so its compilers do not compete with the root laws.
   # The shared cache as `rest` has it (goals/ci-cache, step 5): `rest` ran these laws before, so without it a
   # documents-only pull request would replay nothing here. The laws with a ledger are never replayed; the rest are.
   laws:
-    name: The root laws
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: root
+            name: The root laws
+            width: 10
+            artifact: turbo-runs-laws
+          - shard: documentation
+            name: The documentation laws
+            width: 2
+            artifact: turbo-runs-documentation
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # A job's permissions replace the workflow's: the bans' ledgers are compared, on a push, with the last commit of the
@@ -209,16 +222,22 @@ jobs:
       # A push to main runs every law again with `--force`, as `rest` does its tasks. Ten at once is turbo's own default,
       # named so the check's host budget, which bounds a run that names no width, leaves it as it was. The one law that
       # starts vitest (`patches:prove`) runs one test file at a time, so one worker is what it always used.
-      - name: The root laws
-        run: bun run beep check laws -- --concurrency=10 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
+      - name: Run the selected laws
+        run: bun run beep check laws --shard ${{ matrix.shard }} -- --concurrency=${{ matrix.width }} ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       # The laws with a ledger that this step names, again, against the base the step above named: in the check above they compared
       # with their own default (where this commit left main; on main, the commit before), which misses a number raised
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
       - name: The bans' ledgers against the last passing push
-        if: ${{ !cancelled() && steps.base.outputs.ledger_base != '' }}
+        if: ${{ !cancelled() && matrix.shard == 'root' && steps.base.outputs.ledger_base != '' }}
         run: bunx turbo run @beep/repo-cli#promises:check @beep/repo-cli#diagnostics:check @beep/repo-cli#assertions:check @beep/repo-cli#atom-builds:check @beep/repo-cli#atom-names:check @beep/repo-cli#block-files:check @beep/repo-cli#component-names:check @beep/repo-cli#dual:check @beep/repo-cli#event-props:check @beep/repo-cli#readonly:check @beep/repo-cli#fast-refresh:check @beep/repo-cli#module-folders:check @beep/repo-cli#pattern-keys:check @beep/repo-cli#props-types:check @beep/repo-cli#defaults:check @beep/repo-cli#unchecked:check @beep/repo-cli#or-die:check @beep/repo-cli#silenced:check @beep/repo-cli#unions:check @beep/repo-cli#waits:check @beep/repo-cli#words:check @beep/repo-cli#provenance:check @beep/repo-cli#comment-paths:check @beep/repo-cli#decision-pointers:check @beep/repo-cli#hazards:check @beep/repo-cli#unrun-examples:check --continue --concurrency=2
+        env:
+          LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
+      # Package findings already exist on this runner. Compare them against the push base without repeating extraction.
+      - name: The documentation ledgers against the last passing push
+        if: ${{ success() && matrix.shard == 'documentation' && steps.base.outputs.ledger_base != '' }}
+        run: bun run beep laws doc-ledgers
         env:
           LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       # Turbo's own time for each law (the runner's `--summarize`), kept with the run (goals/ci-speed).
@@ -226,7 +245,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: turbo-runs-laws
+          name: ${{ matrix.artifact }}
           path: .turbo/runs/*.json
           include-hidden-files: true
           if-no-files-found: warn
