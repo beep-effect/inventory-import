@@ -24,7 +24,7 @@ const $I = $XlsxId.create("XlsxSerial")
  *
  * @category schemas
  */
-export const XlsxDateSystem = LiteralKit(["1900", "1904"]).pipe(
+export const XlsxDateSystem = LiteralKit(["Date1900", "Date1904"]).pipe(
   $I.annoteSchema("XlsxDateSystem", { description: "The day a workbook's date serials count from" })
 )
 
@@ -37,7 +37,7 @@ export type XlsxDateSystem = typeof XlsxDateSystem.Type
 
 /** `XlsxDateSystem` on the wire. */
 export declare namespace XlsxDateSystem {
-  export type Encoded = "1900" | "1904"
+  export type Encoded = "Date1900" | "Date1904"
 }
 
 /**
@@ -56,13 +56,14 @@ export const MAX_SERIAL = 2_958_465.999
  * ```ts
  * import { maxSerialOf } from "@beep/xlsx/XlsxSerial"
  *
- * maxSerialOf("1900") // => 2958465.999
- * maxSerialOf("1904") // => 2957003.999
+ * maxSerialOf("Date1900") // => 2958465.999
+ * maxSerialOf("Date1904") // => 2957003.999
  * ```
  *
  * @category constants
  */
-export const maxSerialOf = (system: XlsxDateSystem): number => (system === "1904" ? MAX_SERIAL - DAYS_1904 : MAX_SERIAL)
+export const maxSerialOf = (system: XlsxDateSystem): number =>
+  system === "Date1904" ? MAX_SERIAL - DAYS_1904 : MAX_SERIAL
 
 /**
  * A date or time as a count of days, the time of day its fraction.
@@ -101,8 +102,8 @@ const field: {
  * ```ts
  * import { XlsxCalendar } from "@beep/xlsx/XlsxSerial"
  *
- * XlsxCalendar.fromSerial(60, "1900") // => { year: 1900, month: 2, day: 29, hour: 0, minute: 0, second: 0 }
- * XlsxCalendar.fromSerial(61, "1900").day // => 1
+ * XlsxCalendar.fromSerial(60, "Date1900") // => { year: 1900, month: 2, day: 29, hour: 0, minute: 0, second: 0 }
+ * XlsxCalendar.fromSerial(61, "Date1900").day // => 1
  * ```
  *
  * @category models
@@ -122,7 +123,7 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
     (serial: XlsxSerial, system: XlsxDateSystem): XlsxCalendar
     (system: XlsxDateSystem): (serial: XlsxSerial) => XlsxCalendar
   } = dual(2, (serial: XlsxSerial, system: XlsxDateSystem): XlsxCalendar => {
-    const parts = partsOf({ serial, date1904: system === "1904" })
+    const parts = partsOf({ serial, date1904: system === "Date1904" })
     return XlsxCalendar.make({
       year: parts.year,
       month: parts.month,
@@ -159,7 +160,7 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
       calendar: Pick<XlsxCalendar, "year" | "month" | "day" | "hour" | "minute" | "second">,
       system: XlsxDateSystem
     ): O.Option<XlsxSerial> =>
-      O.filter(serialOf({ parts: calendar, date1904: system === "1904" }), (serial) => serial <= MAX_SERIAL)
+      O.filter(serialOf({ parts: calendar, date1904: system === "Date1904" }), (serial) => serial <= MAX_SERIAL)
   )
 
   /**
@@ -170,7 +171,7 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
     (serial: XlsxSerial, system: XlsxDateSystem): O.Option<DateTime.Utc>
     (system: XlsxDateSystem): (serial: XlsxSerial) => O.Option<DateTime.Utc>
   } = dual(2, (serial: XlsxSerial, system: XlsxDateSystem): O.Option<DateTime.Utc> => {
-    const parts = partsOf({ serial, date1904: system === "1904" })
+    const parts = partsOf({ serial, date1904: system === "Date1904" })
     if (parts.day === 0 || (parts.year === 1900 && parts.month === 2 && parts.day === 29)) return O.none()
     return DateTime.make({
       year: parts.year,

@@ -40,6 +40,7 @@ const $I = $ObservabilityId.create("Logging")
  *
  * @category schemas
  */
+// literal-case: a word a person types in the LOG_FORMAT environment variable
 export const LogFormat = LiteralKit(["pretty", "json", "logfmt", "structured"]).pipe(
   $I.annoteSchema("LogFormat", { description: "How log lines are written: pretty, json, logfmt or structured." })
 )
@@ -57,6 +58,7 @@ export type LogFormat = typeof LogFormat.Type
  * @category models
  */
 export declare namespace LogFormat {
+  // literal-case: a word a person types in the LOG_FORMAT environment variable
   export type Encoded = "pretty" | "json" | "logfmt" | "structured"
 }
 

@@ -29,6 +29,7 @@ const $I = $CsvId.create("CsvOptions")
  *
  * @category schemas
  */
+// literal-case: the delimiter characters themselves, written into and read from the file
 export const CsvDelimiter = LiteralKit([",", ";", "\t", "|"]).pipe(
   $I.annoteSchema("CsvDelimiter", { description: "A field separator the reader knows" })
 )
@@ -42,6 +43,7 @@ export type CsvDelimiter = typeof CsvDelimiter.Type
 
 /** `CsvDelimiter` on the wire. */
 export declare namespace CsvDelimiter {
+  // literal-case: the delimiter characters themselves, written into and read from the file
   export type Encoded = "," | ";" | "\t" | "|"
 }
 
@@ -66,7 +68,7 @@ const defaultCandidates: readonly [CsvDelimiter, ...Array<CsvDelimiter>] = [",",
  */
 export class CsvDetectDelimiter extends S.Opaque<CsvDetectDelimiter, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("detect"),
+    kind: S.tag("Detect"),
     candidates: S.NonEmptyArray(CsvDelimiter.annotateKey({ description: "A delimiter to try" })).pipe(
       S.annotateKey({ description: "The delimiters tried, in tie-breaking order" }),
       S.withConstructorDefault(Effect.succeed(defaultCandidates)),
@@ -78,7 +80,7 @@ export class CsvDetectDelimiter extends S.Opaque<CsvDetectDelimiter, { readonly 
 /** `CsvDetectDelimiter` on the wire. */
 export declare namespace CsvDetectDelimiter {
   export interface Encoded {
-    readonly kind: "detect"
+    readonly kind: "Detect"
     readonly candidates?: A.NonEmptyReadonlyArray<CsvDelimiter.Encoded>
   }
 }
@@ -90,7 +92,7 @@ export declare namespace CsvDetectDelimiter {
  */
 export class CsvFixedDelimiter extends S.Opaque<CsvFixedDelimiter, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("fixed"),
+    kind: S.tag("Fixed"),
     delimiter: CsvDelimiter.pipe(S.annotateKey({ description: "The delimiter to use" }))
   }).pipe($I.annoteSchema("CsvFixedDelimiter", { description: "Use one delimiter" }))
 ) {}
@@ -98,7 +100,7 @@ export class CsvFixedDelimiter extends S.Opaque<CsvFixedDelimiter, { readonly br
 /** `CsvFixedDelimiter` on the wire. */
 export declare namespace CsvFixedDelimiter {
   export interface Encoded {
-    readonly kind: "fixed"
+    readonly kind: "Fixed"
     readonly delimiter: CsvDelimiter.Encoded
   }
 }
@@ -108,7 +110,7 @@ export declare namespace CsvFixedDelimiter {
  *
  * @category schemas
  */
-export const CsvDelimiterChoice = LiteralKit(["detect", "fixed"])
+export const CsvDelimiterChoice = LiteralKit(["Detect", "Fixed"])
   .mapMembers(() => Tuple.make(CsvDetectDelimiter, CsvFixedDelimiter))
   .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("CsvDelimiterChoice", { description: "How the delimiter is chosen" }))
 
@@ -129,6 +131,7 @@ export declare namespace CsvDelimiterChoice {
  *
  * @category schemas
  */
+// literal-case: WHATWG Encoding labels, passed as written to TextDecoder
 export const CsvEncodingName = LiteralKit(["utf-8", "utf-16le", "utf-16be", "windows-1252"]).pipe(
   $I.annoteSchema("CsvEncodingName", { description: "A text encoding the reader knows" })
 )
@@ -142,6 +145,7 @@ export type CsvEncodingName = typeof CsvEncodingName.Type
 
 /** `CsvEncodingName` on the wire. */
 export declare namespace CsvEncodingName {
+  // literal-case: WHATWG Encoding labels, passed as written to TextDecoder
   export type Encoded = "utf-8" | "utf-16le" | "utf-16be" | "windows-1252"
 }
 
@@ -152,14 +156,14 @@ export declare namespace CsvEncodingName {
  */
 export class CsvDetectEncoding extends S.Opaque<CsvDetectEncoding, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("detect")
+    kind: S.tag("Detect")
   }).pipe($I.annoteSchema("CsvDetectEncoding", { description: "Decide the encoding from the bytes" }))
 ) {}
 
 /** `CsvDetectEncoding` on the wire. */
 export declare namespace CsvDetectEncoding {
   export interface Encoded {
-    readonly kind: "detect"
+    readonly kind: "Detect"
   }
 }
 
@@ -170,7 +174,7 @@ export declare namespace CsvDetectEncoding {
  */
 export class CsvFixedEncoding extends S.Opaque<CsvFixedEncoding, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("fixed"),
+    kind: S.tag("Fixed"),
     encoding: CsvEncodingName.pipe(S.annotateKey({ description: "The encoding to use" }))
   }).pipe($I.annoteSchema("CsvFixedEncoding", { description: "Read the bytes in one encoding" }))
 ) {}
@@ -178,7 +182,7 @@ export class CsvFixedEncoding extends S.Opaque<CsvFixedEncoding, { readonly bran
 /** `CsvFixedEncoding` on the wire. */
 export declare namespace CsvFixedEncoding {
   export interface Encoded {
-    readonly kind: "fixed"
+    readonly kind: "Fixed"
     readonly encoding: CsvEncodingName.Encoded
   }
 }
@@ -188,7 +192,7 @@ export declare namespace CsvFixedEncoding {
  *
  * @category schemas
  */
-export const CsvEncodingChoice = LiteralKit(["detect", "fixed"])
+export const CsvEncodingChoice = LiteralKit(["Detect", "Fixed"])
   .mapMembers(() => Tuple.make(CsvDetectEncoding, CsvFixedEncoding))
   .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("CsvEncodingChoice", { description: "How the encoding is chosen" }))
 
@@ -205,12 +209,12 @@ export declare namespace CsvEncodingChoice {
 }
 
 /**
- * Whether a misplaced quote is read past (`lenient`, the default) or stops the read (`strict`, RFC 4180 as Effect's
+ * Whether a misplaced quote is read past (`Lenient`, the default) or stops the read (`Strict`, RFC 4180 as Effect's
  * `Csv` reads it).
  *
  * @category schemas
  */
-export const CsvQuoteRule = LiteralKit(["lenient", "strict"]).pipe(
+export const CsvQuoteRule = LiteralKit(["Lenient", "Strict"]).pipe(
   $I.annoteSchema("CsvQuoteRule", { description: "Whether a misplaced quote is read past or stops the read" })
 )
 
@@ -223,7 +227,7 @@ export type CsvQuoteRule = typeof CsvQuoteRule.Type
 
 /** `CsvQuoteRule` on the wire. */
 export declare namespace CsvQuoteRule {
-  export type Encoded = "lenient" | "strict"
+  export type Encoded = "Lenient" | "Strict"
 }
 
 /**
@@ -236,8 +240,8 @@ export const judgeQuote: {
   (rule: CsvQuoteRule, finding: StrayQuote | TextAfterClosingQuote): CsvDiagnostic
 } = dual(2, (rule: CsvQuoteRule, finding: StrayQuote | TextAfterClosingQuote): CsvDiagnostic =>
   CsvQuoteRule.match(rule, {
-    lenient: () => CsvDiagnostic.cases.warning.make({ finding }),
-    strict: () => CsvDiagnostic.cases.fatal.make({ finding })
+    Lenient: () => CsvDiagnostic.cases.Warning.make({ finding }),
+    Strict: () => CsvDiagnostic.cases.Fatal.make({ finding })
   })
 )
 
@@ -247,7 +251,7 @@ export const judgeQuote: {
  *
  * @category schemas
  */
-export const CsvRaggedRule = LiteralKit(["keep", "pad", "reject"]).pipe(
+export const CsvRaggedRule = LiteralKit(["Keep", "Pad", "Reject"]).pipe(
   $I.annoteSchema("CsvRaggedRule", { description: "What happens to a record wider or narrower than the first" })
 )
 
@@ -260,7 +264,7 @@ export type CsvRaggedRule = typeof CsvRaggedRule.Type
 
 /** `CsvRaggedRule` on the wire. */
 export declare namespace CsvRaggedRule {
-  export type Encoded = "keep" | "pad" | "reject"
+  export type Encoded = "Keep" | "Pad" | "Reject"
 }
 
 /**
@@ -273,9 +277,9 @@ export const judgeRagged: {
   (rule: CsvRaggedRule, finding: RaggedRecord): CsvDiagnostic
 } = dual(2, (rule: CsvRaggedRule, finding: RaggedRecord): CsvDiagnostic =>
   CsvRaggedRule.match(rule, {
-    keep: () => CsvDiagnostic.cases.warning.make({ finding }),
-    pad: () => CsvDiagnostic.cases.warning.make({ finding }),
-    reject: () => CsvDiagnostic.cases.fatal.make({ finding })
+    Keep: () => CsvDiagnostic.cases.Warning.make({ finding }),
+    Pad: () => CsvDiagnostic.cases.Warning.make({ finding }),
+    Reject: () => CsvDiagnostic.cases.Fatal.make({ finding })
   })
 )
 
@@ -284,7 +288,7 @@ export const judgeRagged: {
  *
  * @category schemas
  */
-export const CsvBlankLineRule = LiteralKit(["keep", "skip"]).pipe(
+export const CsvBlankLineRule = LiteralKit(["Keep", "Skip"]).pipe(
   $I.annoteSchema("CsvBlankLineRule", { description: "Whether a blank line is kept or skipped" })
 )
 
@@ -297,7 +301,7 @@ export type CsvBlankLineRule = typeof CsvBlankLineRule.Type
 
 /** `CsvBlankLineRule` on the wire. */
 export declare namespace CsvBlankLineRule {
-  export type Encoded = "keep" | "skip"
+  export type Encoded = "Keep" | "Skip"
 }
 
 /**
@@ -305,7 +309,7 @@ export declare namespace CsvBlankLineRule {
  *
  * @category schemas
  */
-export const CsvTrimRule = LiteralKit(["none", "unquoted", "all"]).pipe(
+export const CsvTrimRule = LiteralKit(["None", "Unquoted", "All"]).pipe(
   $I.annoteSchema("CsvTrimRule", { description: "Which cells lose surrounding spaces" })
 )
 
@@ -318,7 +322,7 @@ export type CsvTrimRule = typeof CsvTrimRule.Type
 
 /** `CsvTrimRule` on the wire. */
 export declare namespace CsvTrimRule {
-  export type Encoded = "none" | "unquoted" | "all"
+  export type Encoded = "None" | "Unquoted" | "All"
 }
 
 /**
@@ -331,9 +335,9 @@ export const applyTrim: {
   (rule: CsvTrimRule, cell: string, quoted: boolean): string
 } = dual(3, (rule: CsvTrimRule, cell: string, quoted: boolean): string =>
   CsvTrimRule.match(rule, {
-    none: () => cell,
-    unquoted: () => (quoted ? cell : CsvText.apply(cell)),
-    all: () => CsvText.apply(cell)
+    None: () => cell,
+    Unquoted: () => (quoted ? cell : CsvText.apply(cell)),
+    All: () => CsvText.apply(cell)
   })
 )
 
@@ -400,8 +404,8 @@ export declare namespace CsvLimits {
  * ```ts
  * import { CsvFixedDelimiter, CsvReadOptions } from "@beep/csv/CsvOptions"
  *
- * const options = CsvReadOptions.make({ delimiter: CsvFixedDelimiter.make({ delimiter: ";" }), quotes: "strict" })
- * options.ragged // => "keep"
+ * const options = CsvReadOptions.make({ delimiter: CsvFixedDelimiter.make({ delimiter: ";" }), quotes: "Strict" })
+ * options.ragged // => "Keep"
  * ```
  *
  * @category models
@@ -420,23 +424,23 @@ export class CsvReadOptions extends S.Opaque<CsvReadOptions, { readonly brand: u
     ),
     quotes: CsvQuoteRule.pipe(
       S.annotateKey({ description: "Whether a misplaced quote is read past or stops the read" }),
-      S.withConstructorDefault(Effect.succeed("lenient" as const)),
-      S.withDecodingDefaultTypeKey(Effect.succeed("lenient" as const))
+      S.withConstructorDefault(Effect.succeed("Lenient" as const)),
+      S.withDecodingDefaultTypeKey(Effect.succeed("Lenient" as const))
     ),
     ragged: CsvRaggedRule.pipe(
       S.annotateKey({ description: "What happens to a record wider or narrower than the first" }),
-      S.withConstructorDefault(Effect.succeed("keep" as const)),
-      S.withDecodingDefaultTypeKey(Effect.succeed("keep" as const))
+      S.withConstructorDefault(Effect.succeed("Keep" as const)),
+      S.withDecodingDefaultTypeKey(Effect.succeed("Keep" as const))
     ),
     blankLines: CsvBlankLineRule.pipe(
       S.annotateKey({ description: "Whether a blank line is kept or skipped" }),
-      S.withConstructorDefault(Effect.succeed("keep" as const)),
-      S.withDecodingDefaultTypeKey(Effect.succeed("keep" as const))
+      S.withConstructorDefault(Effect.succeed("Keep" as const)),
+      S.withDecodingDefaultTypeKey(Effect.succeed("Keep" as const))
     ),
     trim: CsvTrimRule.pipe(
       S.annotateKey({ description: "Which cells lose surrounding spaces" }),
-      S.withConstructorDefault(Effect.succeed("none" as const)),
-      S.withDecodingDefaultTypeKey(Effect.succeed("none" as const))
+      S.withConstructorDefault(Effect.succeed("None" as const)),
+      S.withDecodingDefaultTypeKey(Effect.succeed("None" as const))
     ),
     excelSepHint: S.Boolean.pipe(
       S.annotateKey({ description: "Whether a first line `sep=;` sets the delimiter" }),
@@ -473,7 +477,7 @@ export declare namespace CsvReadOptions {
  *
  * @category schemas
  */
-export const CsvTerminator = CsvRecordEnd.pick(["CRLF", "LF"]).pipe(
+export const CsvTerminator = CsvRecordEnd.pick(["Crlf", "Lf"]).pipe(
   $I.annoteSchema("CsvTerminator", { description: "The line break written after each record" })
 )
 
@@ -486,7 +490,7 @@ export type CsvTerminator = typeof CsvTerminator.Type
 
 /** `CsvTerminator` on the wire. */
 export declare namespace CsvTerminator {
-  export type Encoded = "CRLF" | "LF"
+  export type Encoded = "Crlf" | "Lf"
 }
 
 /**
@@ -494,7 +498,7 @@ export declare namespace CsvTerminator {
  *
  * @category schemas
  */
-export const CsvQuoteStyle = LiteralKit(["minimal", "always"]).pipe(
+export const CsvQuoteStyle = LiteralKit(["Minimal", "Always"]).pipe(
   $I.annoteSchema("CsvQuoteStyle", { description: "Which cells are quoted when written" })
 )
 
@@ -507,7 +511,7 @@ export type CsvQuoteStyle = typeof CsvQuoteStyle.Type
 
 /** `CsvQuoteStyle` on the wire. */
 export declare namespace CsvQuoteStyle {
-  export type Encoded = "minimal" | "always"
+  export type Encoded = "Minimal" | "Always"
 }
 
 /**
@@ -515,7 +519,7 @@ export declare namespace CsvQuoteStyle {
  *
  * @category schemas
  */
-export const CsvFormulaGuard = LiteralKit(["none", "apostrophe"]).pipe(
+export const CsvFormulaGuard = LiteralKit(["None", "Apostrophe"]).pipe(
   $I.annoteSchema("CsvFormulaGuard", { description: "Whether a cell a spreadsheet would run as a formula is defused" })
 )
 
@@ -528,13 +532,13 @@ export type CsvFormulaGuard = typeof CsvFormulaGuard.Type
 
 /** `CsvFormulaGuard` on the wire. */
 export declare namespace CsvFormulaGuard {
-  export type Encoded = "none" | "apostrophe"
+  export type Encoded = "None" | "Apostrophe"
 }
 
 const isFormulaCell = S.is(formulaSchemas.CsvFormulaCell)
 
 /**
- * A cell after the formula guard: `apostrophe` prefixes `'` to a cell starting with `=`, `+`, `-`, `@`, tab or
+ * A cell after the formula guard: `Apostrophe` prefixes `'` to a cell starting with `=`, `+`, `-`, `@`, tab or
  * carriage return.
  *
  * @category utilities
@@ -544,8 +548,8 @@ export const applyFormulaGuard: {
   (guard: CsvFormulaGuard, cell: string): string
 } = dual(2, (guard: CsvFormulaGuard, cell: string): string =>
   CsvFormulaGuard.match(guard, {
-    none: () => cell,
-    apostrophe: () => (isFormulaCell(cell) ? `'${cell}` : cell)
+    None: () => cell,
+    Apostrophe: () => (isFormulaCell(cell) ? `'${cell}` : cell)
   })
 )
 
@@ -564,8 +568,8 @@ export class CsvWriteOptions extends S.Opaque<CsvWriteOptions, { readonly brand:
     ),
     terminator: CsvTerminator.pipe(
       S.annotateKey({ description: "The line break after each record" }),
-      S.withConstructorDefault(Effect.succeed("CRLF" as const)),
-      S.withDecodingDefaultTypeKey(Effect.succeed("CRLF" as const))
+      S.withConstructorDefault(Effect.succeed("Crlf" as const)),
+      S.withDecodingDefaultTypeKey(Effect.succeed("Crlf" as const))
     ),
     finalTerminator: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the last record ends with a line break" }),
@@ -574,8 +578,8 @@ export class CsvWriteOptions extends S.Opaque<CsvWriteOptions, { readonly brand:
     ),
     quoteStyle: CsvQuoteStyle.pipe(
       S.annotateKey({ description: "Which cells are quoted" }),
-      S.withConstructorDefault(Effect.succeed("minimal" as const)),
-      S.withDecodingDefaultTypeKey(Effect.succeed("minimal" as const))
+      S.withConstructorDefault(Effect.succeed("Minimal" as const)),
+      S.withDecodingDefaultTypeKey(Effect.succeed("Minimal" as const))
     ),
     bom: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the text starts with a byte-order mark" }),
@@ -584,8 +588,8 @@ export class CsvWriteOptions extends S.Opaque<CsvWriteOptions, { readonly brand:
     ),
     formulaGuard: CsvFormulaGuard.pipe(
       S.annotateKey({ description: "Whether formula-like cells are defused" }),
-      S.withConstructorDefault(Effect.succeed("none" as const)),
-      S.withDecodingDefaultTypeKey(Effect.succeed("none" as const))
+      S.withConstructorDefault(Effect.succeed("None" as const)),
+      S.withDecodingDefaultTypeKey(Effect.succeed("None" as const))
     )
   }).pipe($I.annoteSchema("CsvWriteOptions", { description: "How a CSV is written" }))
 ) {

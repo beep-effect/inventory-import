@@ -250,7 +250,7 @@ describe("gate 1, byte-compare", () => {
           Grant: { ...classes.Grant, storesId: false },
           Member: { ...classes.Member, identity: { ...classes.Member.identity, restsOn: ["membershipIn"] } }
         },
-        datatypeProperties: { ...datatypeProperties, action: { ...datatypeProperties.action, designation: "name" } }
+        datatypeProperties: { ...datatypeProperties, action: { ...datatypeProperties.action, designation: "Name" } }
       })
       const varied = ProjectContext.make({ ...context, vocabulary: variant })
       const owl = yield* writeTurtle(owlProjection(context, source))
@@ -1047,7 +1047,7 @@ describe("the projector, for the party slice's constructs", () => {
       const criteria = A.getSomes(
         A.map(R.values(vocabulary.classes), (entry) =>
           O.flatMap(entry.identity, (identity) =>
-            IdentityCriterion.guards.stated(identity) ? O.some(identity.criterion) : O.none()
+            IdentityCriterion.guards.Stated(identity) ? O.some(identity.criterion) : O.none()
           )
         )
       )
@@ -1063,7 +1063,14 @@ describe("the projector, for the party slice's constructs", () => {
       expect(A.filter(values, (line) => A.some(criteria, (criterion) => Str.includes(criterion)(line)))).toStrictEqual(
         []
       )
-      expect(A.filter(values, (line) => A.some(tags, (tag) => Str.endsWith(`/${tag}>`)(line)))).toStrictEqual([])
+      // A tag is a PascalCase word, and Role is also a class with that label and Event a gist class: a tag written out
+      // would be a literal or an IRI in the vocabulary's namespace, for a tag that names no class here.
+      const written = (line: string) =>
+        A.some(
+          A.filter(tags, (tag) => !R.has(vocabulary.classes, tag)),
+          (tag) => Str.includes(`"${tag}"`)(line) || Str.endsWith(`<${vocabulary.namespace}${tag}>`)(line)
+        )
+      expect(A.filter(values, written)).toStrictEqual([])
       expect(A.filter(values, Str.includes("atification"))).toStrictEqual([])
     })
   )

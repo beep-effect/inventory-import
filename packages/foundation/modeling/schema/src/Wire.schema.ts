@@ -22,7 +22,7 @@ type DescribedKey = S.Annotations.Key<never> & { readonly description: string }
  * not the generated OpenAPI document, whose property is the wire side; this puts the same words on both.
  *
  * It takes a key's annotations, a description required: the whole object is put on the field, last, so a mark spread
- * into it (`...noTerm("deferred", "party")`) is where a reader of key annotations finds it; only the description is
+ * into it (`...noTerm("Deferred", "party")`) is where a reader of key annotations finds it; only the description is
  * copied to the wire side. `Key<never>` accepts any key annotation but `default` and `examples`, which would have to
  * be values of the field's decoded type.
  *

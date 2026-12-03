@@ -157,34 +157,34 @@ const archiveKind: {
   const workbook = (): Sniffed => Sniffed.cases.Xlsx.make({})
   const olderOffice = (): Sniffed => refuse(fileName, "an older Office document", O.none())
   return XlsxContainer.match(container, {
-    workbook,
-    macroWorkbook: workbook,
-    binaryWorkbook: () =>
+    Workbook: workbook,
+    MacroWorkbook: workbook,
+    BinaryWorkbook: () =>
       refuse(
         fileName,
         "an Excel binary workbook (.xlsb)",
         O.some("Open it in Excel and save it as .xlsx or CSV UTF-8.")
       ),
-    openDocument: () =>
+    OpenDocument: () =>
       refuse(
         fileName,
         "an OpenDocument spreadsheet (.ods)",
         O.some("Save it as .xlsx or CSV UTF-8 and choose it again.")
       ),
-    word: () => refuse(fileName, "a Word document", O.none()),
+    Word: () => refuse(fileName, "a Word document", O.none()),
     // A zip whose bytes name no workbook part may still be one: its main part can have another name, which only its
     // root relationships and content types say, and the workbook reader reads them. So an Office-looking zip goes to
     // the reader, which reads it, or refuses it, and an Office file cut short (a failed download, a full disk) is
     // still said to be damaged or incomplete there.
-    otherZip: (): Sniffed =>
+    OtherZip: (): Sniffed =>
       contains(bytes, "[Content_Types].xml") ||
       O.exists(extensionOf(fileName), (extension) => extension === "xlsx" || extension === "xlsm")
         ? workbook()
         : refuse(fileName, "a zip archive", O.none()),
-    encrypted: (): Sniffed => Sniffed.cases.Refuse.make({ error: fileProblem.protectedWorkbook({ fileName }) }),
-    legacyXls: (): Sniffed => Sniffed.cases.Refuse.make({ error: fileProblem.oldExcel({ fileName }) }),
-    otherOle: olderOffice,
-    notAnArchive: olderOffice
+    Encrypted: (): Sniffed => Sniffed.cases.Refuse.make({ error: fileProblem.protectedWorkbook({ fileName }) }),
+    LegacyXls: (): Sniffed => Sniffed.cases.Refuse.make({ error: fileProblem.oldExcel({ fileName }) }),
+    OtherOle: olderOffice,
+    NotAnArchive: olderOffice
   })
 })
 

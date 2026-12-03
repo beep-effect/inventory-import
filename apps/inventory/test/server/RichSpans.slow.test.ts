@@ -101,17 +101,17 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
         expect(lastOf("Imports.beginUpload")).toMatchObject({
           "upload.rows": table.rows.length,
           "import.id": staged.id,
-          "app.outcome": "ok"
+          "app.outcome": "Ok"
         })
         const piece = lastOf("Imports.putChunk")
-        expect(piece).toMatchObject({ "import.id": staged.id, "app.outcome": "ok" })
+        expect(piece).toMatchObject({ "import.id": staged.id, "app.outcome": "Ok" })
         expect(count(piece["upload.rows"])).toBeGreaterThan(0)
         expect(count(piece["upload.chars"])).toBeGreaterThan(0)
         // The finish is the host's since uploads are staged through the catalog's model: its span says the same.
         expect(lastOf("StageUpload.stage")).toMatchObject({
           "import.id": staged.id,
           "import.result": "finished",
-          "app.outcome": "ok"
+          "app.outcome": "Ok"
         })
 
         const params = { id: staged.id }
@@ -131,7 +131,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
           "actor.id": "mem_marcus",
           "import.id": staged.id,
           "import.revision": staged.revision,
-          "app.outcome": "ok"
+          "app.outcome": "Ok"
         })
         expect(count(confirm["import.rows"])).toBe(200)
         expect(A.reduce(outcomeWords, 0, (total, word) => total + count(confirm[word]))).toBe(200)
@@ -147,7 +147,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
           "import.rows.already_there": 0,
           "import.rows.not_imported": 45,
           "import.result": "confirmed",
-          "app.outcome": "ok"
+          "app.outcome": "Ok"
         })
         // The metric counts the same rows by the five words, once the store has written: they add up to 200.
         const rowsAfter = yield* rowsCounted
@@ -186,7 +186,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
         expect(rowsRefused).toEqual(rowsAfter)
         expect(lastOf("imports.confirmChecked")).toMatchObject({
           "import.id": staged.id,
-          "app.outcome": "refused",
+          "app.outcome": "Refused",
           "error.type": "AlreadyImported"
         })
 
@@ -197,7 +197,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
           "import.id": staged.id,
           "import.take_back.confirms": 1,
           "import.result": "tookBack",
-          "app.outcome": "ok"
+          "app.outcome": "Ok"
         })
         expect(linesOf("Imports.takeBack")).toMatchObject([
           [
@@ -235,7 +235,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
           "items.per_page": 20,
           "items.total": page.total,
           "db.response.returned_rows": page.data.length,
-          "app.outcome": "ok"
+          "app.outcome": "Ok"
         })
         expect(lastOf("Items.searchPlan")).toMatchObject({ "items.search.words": 2 })
         // Every attribute of every span the search made, as text: the request's own span, whose query string the

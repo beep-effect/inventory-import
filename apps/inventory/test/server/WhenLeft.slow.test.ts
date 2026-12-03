@@ -167,13 +167,13 @@ it.live("a Confirm whose client leaves still writes every row and records its re
         "import.rows": 200,
         "import.rows.created": 155,
         "import.result": "confirmed",
-        "app.outcome": "ok"
+        "app.outcome": "Ok"
       })
       const confirmChecked = lastOf({ spans, name: "imports.confirmChecked" })
       assertTrue(O.isSome(confirmChecked), "no span named imports.confirmChecked")
       expect(confirmChecked.value).toMatchObject({
         "import.id": staged.id,
-        "app.outcome": "ok"
+        "app.outcome": "Ok"
       })
       // And as the store holds it: the next visit finds the import confirmed, with a confirm to take back.
       const view = yield* api.imports.get({ params })

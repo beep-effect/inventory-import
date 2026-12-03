@@ -340,7 +340,7 @@ const lineage: {
     onNone: () => next,
     onSome: (term) =>
       A.reduce(
-        [...(ParentLink.guards.local(term.parent) ? [term.parent.key] : []), ...term.categoryParents],
+        [...(ParentLink.guards.Local(term.parent) ? [term.parent.key] : []), ...term.categoryParents],
         next,
         (walked, above) => lineage(vocabulary, above, walked)
       )
@@ -577,15 +577,15 @@ const pathFindings: {
         // parent's side may name an ancestor. With `reverse` the node is the subject: the domain is the node's class and
         // the range the parent's class or an ancestor. Forward, the node is the object, the same rule turned round.
         const linking = property.value
-        const rangeClass = RangeTarget.guards.class(linking.range) ? O.some(linking.range.key) : O.none<string>()
+        const rangeClass = RangeTarget.guards.Class(linking.range) ? O.some(linking.range.key) : O.none<string>()
         const { nodeSide, parentSide, nodeSideName, parentSideName } = Direction.match(step.direction, {
-          forward: () => ({
+          Forward: () => ({
             nodeSide: rangeClass,
             parentSide: linking.domain,
             nodeSideName: "range",
             parentSideName: "domain"
           }),
-          reverse: () => ({
+          Reverse: () => ({
             nodeSide: linking.domain,
             parentSide: rangeClass,
             nodeSideName: "domain",
@@ -612,7 +612,7 @@ const pathFindings: {
             ...(O.contains(fixing.domain, node.value)
               ? []
               : [bad(`${fix.property}'s domain is not ${node.value}, the class of the node it fixes`)]),
-            ...(RangeTarget.guards.scheme(fixing.range) && fixing.range.key === concept.value.scheme
+            ...(RangeTarget.guards.Scheme(fixing.range) && fixing.range.key === concept.value.scheme
               ? []
               : [bad(`${fix.property}'s range is not ${concept.value.scheme}`)])
           ]
@@ -641,9 +641,9 @@ const pathFindings: {
     }
     const caseHolds = RangeTarget.match(property.range, {
       // Case (b): the field points at the property's scheme.
-      scheme: (range) => O.isSome(pointed) && pointed.value === range.key,
+      Scheme: (range) => O.isSome(pointed) && pointed.value === range.key,
       // Case (c): the field points at a scheme whose concept for every literal it allows is also a C.
-      class: (range) =>
+      Class: (range) =>
         O.isSome(pointed) &&
         O.isSome(literals) &&
         A.every(literals.value, (literal) =>
@@ -711,26 +711,26 @@ const recordFindings: {
     const at = O.some(field.name)
     const notation = notationFindings(field.ast, context, entry, at)
     const marked = MarkReading.match(readKeyMark(field.ast), {
-      none: () => ({ findings: [finding(entry, "P3", at, "the field carries no mark")], subject: none, tenant: none }),
-      several: (several) => ({
+      None: () => ({ findings: [finding(entry, "P3", at, "the field carries no mark")], subject: none, tenant: none }),
+      Several: (several) => ({
         findings: [finding(entry, "P3", at, `the field carries ${several.keys.length} marks`)],
         subject: none,
         tenant: none
       }),
-      malformed: (malformed) => ({
+      Malformed: (malformed) => ({
         findings: [finding(entry, MarkKeyRule[malformed.key], at, `the ${malformed.key} mark is not well formed`)],
         subject: none,
         tenant: none
       }),
-      noTerm: ({ noTerm }) => ({
+      NoTerm: ({ noTerm }) => ({
         findings:
-          NoTermRead.guards.deferred(noTerm) && !A.contains(context.slices, noTerm.slice)
+          NoTermRead.guards.Deferred(noTerm) && !A.contains(context.slices, noTerm.slice)
             ? [finding(entry, "P9", at, `deferred to ${noTerm.slice}, which is no slice`)]
             : [],
         subject: none,
         tenant: none
       }),
-      path: ({ path }) => ({
+      Path: ({ path }) => ({
         findings: [
           ...pathFindings(path, context, entry, record, field),
           ...retiredInPath(path, context, entry, field.name)
@@ -738,7 +738,7 @@ const recordFindings: {
         subject: none,
         tenant: none
       }),
-      term: (term) => {
+      Term: (term) => {
         const local = context.local(term.term)
         if (O.contains(local, record)) {
           return { findings: [], subject: at, tenant: none }
@@ -805,16 +805,16 @@ const noTermFindings: {
   const none = O.none<string>()
   const refused = (detail: string) => [finding(entry, "P2", none, detail)]
   const own = MarkReading.match(readSchemaMark(schema.ast), {
-    none: () => refused("the schema's annotations carry no noTerm mark"),
-    several: (several) => refused(`the schema's annotations carry ${several.keys.length} marks`),
-    term: (term) => refused(`the schema points at ${term.term}: enrol it as a record or a scheme`),
-    path: () => refused("the schema's annotations carry a path, which only a field may"),
-    malformed: (malformed) =>
+    None: () => refused("the schema's annotations carry no noTerm mark"),
+    Several: (several) => refused(`the schema's annotations carry ${several.keys.length} marks`),
+    Term: (term) => refused(`the schema points at ${term.term}: enrol it as a record or a scheme`),
+    Path: () => refused("the schema's annotations carry a path, which only a field may"),
+    Malformed: (malformed) =>
       malformed.key === "noTerm"
         ? [finding(entry, "P9", none, "the noTerm mark is not well formed")]
         : refused(`the schema's ${malformed.key} mark is not well formed`),
-    noTerm: (noTerm) =>
-      NoTermRead.guards.deferred(noTerm.noTerm)
+    NoTerm: (noTerm) =>
+      NoTermRead.guards.Deferred(noTerm.noTerm)
         ? refused(`deferred to ${noTerm.noTerm.slice}: the slice that places a schema enrols it (decision 99)`)
         : []
   })
@@ -822,7 +822,7 @@ const noTermFindings: {
     const at = O.some(field.name)
     return [
       ...notationFindings(field.ast, context, entry, at),
-      ...(MarkReading.guards.none(readKeyMark(field.ast))
+      ...(MarkReading.guards.None(readKeyMark(field.ast))
         ? []
         : [finding(entry, "P15", at, "a field of a schema that stands for no term carries a mark")])
     ]
@@ -960,12 +960,12 @@ const placementFindings: {
 const marksNamed = (schema: S.Top): ReadonlyArray<string> =>
   A.flatMap(fieldMarks(schema.ast), (field) =>
     MarkReading.match(field.mark, {
-      none: () => [],
-      several: () => [],
-      malformed: () => [],
-      noTerm: () => [],
-      term: (term) => [term.term],
-      path: ({ path }) => [
+      None: () => [],
+      Several: () => [],
+      Malformed: () => [],
+      NoTerm: () => [],
+      Term: (term) => [term.term],
+      Path: ({ path }) => [
         ...A.flatMap(path.nodes, (step) => [...A.map(step.fixed, (fix) => fix.property), step.property]),
         path.value.property
       ]

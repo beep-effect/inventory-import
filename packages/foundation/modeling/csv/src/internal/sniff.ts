@@ -28,10 +28,10 @@ const widthsWith: {
 } = dual(3, (sample: string, delimiter: CsvDelimiter, limits: CsvReadOptions["limits"]): ReadonlyArray<number> => {
   const config = MachineConfig.make({
     delimiter,
-    quotes: "lenient",
-    ragged: "keep",
-    blankLines: "keep",
-    trim: "none",
+    quotes: "Lenient",
+    ragged: "Keep",
+    blankLines: "Keep",
+    trim: "None",
     limits
   })
   let state = MachineState.initial

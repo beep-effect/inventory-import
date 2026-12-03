@@ -59,6 +59,7 @@ export const MAX_FORMAT_CHARS = 255
  *
  * @category schemas
  */
+// literal-case: the error values Excel writes in a cell (ECMA-376 ST_CellType e), shown to the person as written
 export const XlsxErrorCode = LiteralKit([
   "#NULL!",
   "#DIV/0!",
@@ -79,6 +80,7 @@ export type XlsxErrorCode = typeof XlsxErrorCode.Type
 
 /** `XlsxErrorCode` on the wire. */
 export declare namespace XlsxErrorCode {
+  // literal-case: the error values Excel writes in a cell (ECMA-376 ST_CellType e)
   export type Encoded = "#NULL!" | "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#NUM!" | "#N/A" | "#GETTING_DATA"
 }
 
@@ -467,7 +469,7 @@ const FormulaText = S.String.check(S.isMaxLength(MAX_FORMULA_CHARS), xmlSafe).pi
  *   value: XlsxNumber.make({ value: 123 }),
  *   format: XlsxNumberFormat.make({ id: 164, code: "00000" })
  * })
- * XlsxCell.shown(sku, "1900") // => Option.some("00123")
+ * XlsxCell.shown(sku, "Date1900") // => Option.some("00123")
  * ```
  *
  * @category models
@@ -523,7 +525,7 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
     return XlsxValue.matchOrElse(
       cell.value,
       {
-        Date: ({ serial }) => renderDate({ code, serial, date1904: system === "1904" }),
+        Date: ({ serial }) => renderDate({ code, serial, date1904: system === "Date1904" }),
         Number: ({ value }) =>
           RawFormatKind.matchOrElse(
             classify(code),

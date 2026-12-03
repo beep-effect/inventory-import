@@ -66,9 +66,9 @@ describe("hostile files", () => {
       )
       expect(bytes.length).toBeLessThan(64 * 1024)
       const finding = yield* findingOf(bytes, { maxInflatedBytes: ByteSize.mebibytes(1) })
-      expect(finding).toMatchObject({ kind: "LimitExceeded", limit: "inflatedBytes", path: "xl/worksheets/sheet1.xml" })
+      expect(finding).toMatchObject({ kind: "LimitExceeded", limit: "InflatedBytes", path: "xl/worksheets/sheet1.xml" })
       const part = yield* findingOf(bytes, { maxPartBytes: ByteSize.mebibytes(1) })
-      expect(part).toMatchObject({ kind: "LimitExceeded", limit: "partBytes", path: "xl/worksheets/sheet1.xml" })
+      expect(part).toMatchObject({ kind: "LimitExceeded", limit: "PartBytes", path: "xl/worksheets/sheet1.xml" })
     })
   )
 
@@ -77,7 +77,7 @@ describe("hostile files", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const bytes = yield* workbook(one(sheet("")))
       const finding = yield* findingOf(bytes, { maxInputBytes: ByteSize.bytes(100) })
-      expect(finding).toMatchObject({ kind: "LimitExceeded", limit: "inputBytes" })
+      expect(finding).toMatchObject({ kind: "LimitExceeded", limit: "InputBytes" })
     })
   )
 
@@ -90,7 +90,7 @@ describe("hostile files", () => {
         big
       )
       expect(finding).toMatchObject({ kind: "LimitExceeded", path: "xl/worksheets/sheet1.xml" })
-      expect(["cellChars", "xml"]).toContain(finding.kind === "LimitExceeded" ? finding.limit : "")
+      expect(["CellChars", "Xml"]).toContain(finding.kind === "LimitExceeded" ? finding.limit : "")
     })
   )
 
@@ -110,7 +110,7 @@ describe("hostile files", () => {
         const read = yield* Effect.flatMap(workbook(recipe), (bytes) => Xlsx.parse(bytes, options))
         expect(read.workbook.sheets[0].rows[0]?.cells[0]?.value).toEqual({ kind: "Text", text: "abcdefgh" })
         const failure = yield* builtFindingOf(tooLong, { maxCellChars: 8 })
-        expect(failure).toMatchObject({ kind: "LimitExceeded", limit: "cellChars", path })
+        expect(failure).toMatchObject({ kind: "LimitExceeded", limit: "CellChars", path })
       }
     })
   )
@@ -126,14 +126,14 @@ describe("hostile files", () => {
       expect(read.workbook.sheets).toHaveLength(1)
       const extra = yield* archive([...parts, ["extra.xml", "<extra/>"]])
       const partFailure = yield* findingOf(extra, { maxParts: parts.length })
-      expect(partFailure).toMatchObject({ kind: "LimitExceeded", limit: "parts" })
+      expect(partFailure).toMatchObject({ kind: "LimitExceeded", limit: "Parts" })
       const sheetFailure = yield* builtFindingOf(
         {
           sheets: [...recipe.sheets, { name: "Second", xml: sheet("") }]
         },
         { maxSheets: 1 }
       )
-      expect(sheetFailure).toMatchObject({ kind: "LimitExceeded", limit: "sheets" })
+      expect(sheetFailure).toMatchObject({ kind: "LimitExceeded", limit: "Sheets" })
     })
   )
 
@@ -161,7 +161,7 @@ describe("hostile files", () => {
       const read = yield* Xlsx.parse(bytes, options)
       expect(read.workbook.sheets).toHaveLength(1)
       const failure = yield* findingOf(bytes, { maxPartBytes, maxInflatedBytes: ByteSize.bytes(total - 1) })
-      expect(failure).toMatchObject({ kind: "LimitExceeded", limit: "inflatedBytes", path: "second.txt" })
+      expect(failure).toMatchObject({ kind: "LimitExceeded", limit: "InflatedBytes", path: "second.txt" })
     })
   )
 
@@ -170,9 +170,9 @@ describe("hostile files", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const rows = Str.repeat(1001)("<row/>")
       const many = yield* builtFindingOf(one(sheet(rows)), { ...big, maxRows: 1000 })
-      expect(many).toMatchObject({ kind: "LimitExceeded", limit: "rows" })
+      expect(many).toMatchObject({ kind: "LimitExceeded", limit: "Rows" })
       const far = yield* builtFindingOf(one(sheet('<row r="1048577"><c><v>1</v></c></row>')), big)
-      expect(far).toMatchObject({ kind: "LimitExceeded", limit: "rows" })
+      expect(far).toMatchObject({ kind: "LimitExceeded", limit: "Rows" })
     })
   )
 
@@ -180,7 +180,7 @@ describe("hostile files", () => {
     "a row of 16,385 cells",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const finding = yield* builtFindingOf(one(sheet(`<row r="1">${Str.repeat(16_385)(cell)}</row>`)), big)
-      expect(finding).toMatchObject({ kind: "LimitExceeded", limit: "columns", path: "xl/worksheets/sheet1.xml" })
+      expect(finding).toMatchObject({ kind: "LimitExceeded", limit: "Columns", path: "xl/worksheets/sheet1.xml" })
     })
   )
 
@@ -194,7 +194,7 @@ describe("hostile files", () => {
         { cells: [{ column: 1, value: { kind: "Number", value: 1 } }] }
       ])
       const beyond = yield* builtFindingOf(one(sheet('<row r="1"><c r="C1"><v>1</v></c></row>')), limits)
-      expect(beyond).toMatchObject({ kind: "LimitExceeded", limit: "columns", path: "xl/worksheets/sheet1.xml" })
+      expect(beyond).toMatchObject({ kind: "LimitExceeded", limit: "Columns", path: "xl/worksheets/sheet1.xml" })
     })
   )
 
@@ -206,7 +206,7 @@ describe("hostile files", () => {
         { ...one(sheet("")), sharedStrings: table },
         { ...big, maxSharedStrings: 10 }
       )
-      expect(finding).toMatchObject({ kind: "LimitExceeded", limit: "sharedStrings", path: "xl/sharedStrings.xml" })
+      expect(finding).toMatchObject({ kind: "LimitExceeded", limit: "SharedStrings", path: "xl/sharedStrings.xml" })
     })
   )
 
@@ -215,7 +215,7 @@ describe("hostile files", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const deep = `${Str.repeat(5000)("<a>")}${Str.repeat(5000)("</a>")}`
       const finding = yield* builtFindingOf(one(`<worksheet>${deep}</worksheet>`), big)
-      expect(finding).toMatchObject({ kind: "LimitExceeded", limit: "xml", path: "xl/worksheets/sheet1.xml" })
+      expect(finding).toMatchObject({ kind: "LimitExceeded", limit: "Xml", path: "xl/worksheets/sheet1.xml" })
     })
   )
 
@@ -364,9 +364,9 @@ describe("hostile files", () => {
     "bytes that are no archive at all",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, XlsxRead> {
       const finding = yield* findingOf(new TextEncoder().encode("SKU,Name\nA-1,Bolt\n"), big)
-      expect(finding).toMatchObject({ kind: "NotAWorkbook", container: "notAnArchive" })
+      expect(finding).toMatchObject({ kind: "NotAWorkbook", container: "NotAnArchive" })
       const garbage = yield* findingOf(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4, 5, 6, 7, 8, 9]), big)
-      expect(garbage).toMatchObject({ kind: "NotAWorkbook", container: "otherZip" })
+      expect(garbage).toMatchObject({ kind: "NotAWorkbook", container: "OtherZip" })
     })
   )
 })

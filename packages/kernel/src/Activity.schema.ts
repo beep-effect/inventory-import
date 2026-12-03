@@ -33,7 +33,7 @@ const atMark = aboutProperty("inv:recordedAt")
 const referenceMark = {
   description:
     "The reference a person quotes for a confirm or take-back that failed on our side: the request's trace id. None on every other line",
-  ...noTerm("error")
+  ...noTerm("Error")
 }
 
 /**
@@ -62,7 +62,7 @@ export class Activity extends Model.Class<Activity>("Activity")(
     actorName: DisplayName.pipe(
       S.annotateKey({
         description: "Who did it: the member's name as it was then, for the screen. Not an id",
-        ...noTerm("screen")
+        ...noTerm("Screen")
       })
     ),
     action: S.String.check(S.isMinLength(1), S.isMaxLength(120)).pipe(
@@ -76,7 +76,7 @@ export class Activity extends Model.Class<Activity>("Activity")(
       S.annotateKey({
         description: "What it was done to and what came of it, in a sentence; may be empty",
         examples: ["Created 11 items from items.csv"],
-        ...noTerm("screen")
+        ...noTerm("Screen")
       })
     ),
     agent: Model.fieldEvolve(Model.FieldOption(DisplayName), {

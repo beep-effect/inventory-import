@@ -353,12 +353,12 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
       // A gist property is declared as the kind the list gives it, and states nothing else (decision 16).
       const asProperty = R.get(vocabulary.gist.properties, name)
       if (isType(statement, term("owl", "ObjectProperty"))) {
-        return O.exists(asProperty, GistProperty.guards.object)
+        return O.exists(asProperty, GistProperty.guards.Object)
           ? []
           : [found(subject, "namespace", "the gist subject typed a relation is no relation on the gist list")]
       }
       if (isType(statement, term("owl", "DatatypeProperty"))) {
-        return O.exists(asProperty, GistProperty.guards.datatype)
+        return O.exists(asProperty, GistProperty.guards.Datatype)
           ? []
           : [found(subject, "namespace", "the gist subject typed an attribute is no attribute on the gist list")]
       }

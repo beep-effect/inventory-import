@@ -206,13 +206,13 @@ in memory, read with its `.match` or `.matchOrElse` (Benjamin, 2026-11-30, "A na
 an inline `S.Literals` in one field that nothing branches on may stay.
 
 ```ts
-const DelimiterChoiceKind = LiteralKit(["detect", "fixed"])
+const DelimiterChoiceKind = LiteralKit(["Detect", "Fixed"])
 class Detect extends S.Opaque<Detect, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("detect") }).pipe($I.annoteSchema("Detect", { description: "Find the delimiter" }))
+  S.Struct({ kind: S.tag("Detect") }).pipe($I.annoteSchema("Detect", { description: "Find the delimiter" }))
 ) {}
 class Fixed extends S.Opaque<Fixed, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("fixed"),
+    kind: S.tag("Fixed"),
     delimiter: S.Literals([",", ";"]).pipe(S.annotateKey({ description: "The delimiter" }))
   }).pipe($I.annoteSchema("Fixed", { description: "Use this delimiter" }))
 ) {}
@@ -221,8 +221,8 @@ export const DelimiterChoice = DelimiterChoiceKind.mapMembers(() => Tuple.make(D
   $I.annoteSchema("DelimiterChoice", { description: "How the delimiter is chosen" })
 )
 export const describeChoice = DelimiterChoice.match({
-  detect: () => "detected",
-  fixed: ({ delimiter }) => `fixed ${delimiter}`
+  Detect: () => "detected",
+  Fixed: ({ delimiter }) => `fixed ${delimiter}`
 })
 ```
 

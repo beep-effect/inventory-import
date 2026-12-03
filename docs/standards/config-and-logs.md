@@ -83,7 +83,7 @@ reach: kit
   holds that every label is a span key and none ends `.id`.
 - **Attributes are written through the span helpers** (`@beep/observability/Span`), three of them in the
   trailing-transform position of `Effect.fn`: `Span.before` for what is known before the work, `Span.after` for
-  what only the answer knows, `Span.outcome` for `app.outcome` (`ok`, `refused`, `defect`, `interrupted`) and
+  what only the answer knows, `Span.outcome` for `app.outcome` (`Ok`, `Refused`, `Defect`, `Interrupted`) and
   `error.type` (a typed failure's name, never its message). `Span.outcome` goes after `Effect.orDie`, so it says
   what the caller gets. `Span.note` writes from inside a body what is only known part-way, `Span.under` writes on
   every span beneath (who acts), and `Span.onRequest` on the request's own span as well as the current one (the flow a

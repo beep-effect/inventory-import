@@ -97,12 +97,12 @@ const problemOf: {
   (error: XlsxParseError, fileName: string, bytes: number): FileProblem
 } = dual(3, (error: XlsxParseError, fileName: string, bytes: number): FileProblem => {
   const finding = error.fatal.finding
-  if (XlsxFatalFinding.guards.LimitExceeded(finding) && XlsxLimit.is.inputBytes(finding.limit)) {
+  if (XlsxFatalFinding.guards.LimitExceeded(finding) && XlsxLimit.is.InputBytes(finding.limit)) {
     return fileProblem.tooManyBytes({ fileName, bytes, limitBytes: maxFileBytes.xlsx, what: "workbooks" })
   }
   if (
     XlsxFatalFinding.guards.LimitExceeded(finding) &&
-    (XlsxLimit.is.inflatedBytes(finding.limit) || XlsxLimit.is.partBytes(finding.limit))
+    (XlsxLimit.is.InflatedBytes(finding.limit) || XlsxLimit.is.PartBytes(finding.limit))
   ) {
     return fileProblem.unreadable({
       fileName,

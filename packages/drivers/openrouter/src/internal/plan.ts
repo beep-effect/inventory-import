@@ -221,7 +221,7 @@ export const ask = Effect.fnUntraced(
         const model = { "gen_ai.request.model": options.model }
         return Effect.all(
           [
-            Meter.put(modelCalls, { ...model, "app.outcome": "ok", "app.ai.fallback": `${answered.fallback}` }, 1),
+            Meter.put(modelCalls, { ...model, "app.outcome": "Ok", "app.ai.fallback": `${answered.fallback}` }, 1),
             Meter.put(modelTokens, { ...model, "gen_ai.token.type": "input" }, answered.usage.inputTokens),
             Meter.put(modelTokens, { ...model, "gen_ai.token.type": "output" }, answered.usage.outputTokens),
             O.match(answered.usage.costMicroUsd, {
@@ -237,7 +237,7 @@ export const ask = Effect.fnUntraced(
           Span.line("Model did not answer", { "gen_ai.request.model": options.model, "error.type": error.trouble }),
           Meter.put(
             modelCalls,
-            { "gen_ai.request.model": options.model, "app.outcome": "refused", "error.type": error.trouble },
+            { "gen_ai.request.model": options.model, "app.outcome": "Refused", "error.type": error.trouble },
             1
           )
         )

@@ -21,7 +21,7 @@ import { CsvFixedDelimiter, CsvReadOptions, CsvWriteOptions } from "@beep/csv/Cs
 import { CsvRecord, CsvTable } from "@beep/csv/CsvTable"
 
 const runs = { arbitrary: { runs: 200 } }
-const strict = CsvReadOptions.make({ delimiter: CsvFixedDelimiter.make({ delimiter: "," }), quotes: "strict" })
+const strict = CsvReadOptions.make({ delimiter: CsvFixedDelimiter.make({ delimiter: "," }), quotes: "Strict" })
 
 const effectRead = Effect.fn("CsvOracle.effectRead")((text: string) =>
   Stream.make(text).pipe(
