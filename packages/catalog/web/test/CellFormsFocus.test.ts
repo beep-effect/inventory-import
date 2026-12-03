@@ -50,15 +50,15 @@ const dimensionsOpened = Effect.fn("dimensionsOpened")(function* (
   const focused: Array<string> = []
   const saved: Array<string> = []
   const registry = AtomRegistry.make()
-  registry.mount(dimensionsForm.submit)
-  registry.mount(dimensionsForm.press)
   const form = new FormApi({
     ...dimensionsForm.options(boxes),
     ...dimensionsForm.saving((submission) =>
-      registry.set(dimensionsForm.submit, { ...submission, onDone: (cell) => saved.push(cell) })
+      registry.set(dimensionsForm.submitOf(form), { ...submission, onDone: (cell) => saved.push(cell) })
     )
   })
   form.mount()
+  registry.mount(dimensionsForm.submitOf(form))
+  registry.mount(dimensionsForm.pressOf(form))
   A.forEach(dimensionsBoxes, (name) => new FieldApi({ form, name }).mount())
   drawnIn(form, () =>
     O.map(
@@ -68,8 +68,8 @@ const dimensionsOpened = Effect.fn("dimensionsOpened")(function* (
       (name) => ({ focus: () => focused.push(name) })
     )
   )
-  registry.set(dimensionsForm.press, form)
-  yield* AtomRegistry.getResult(registry, dimensionsForm.press)
+  registry.set(dimensionsForm.pressOf(form), form)
+  yield* AtomRegistry.getResult(registry, dimensionsForm.pressOf(form))
   return { focused, saved }
 })
 
@@ -80,15 +80,15 @@ const vendorsOpened = Effect.fn("vendorsOpened")(function* (
   const focused: Array<string> = []
   const saved: Array<string> = []
   const registry = AtomRegistry.make()
-  registry.mount(vendorsForm.submit)
-  registry.mount(vendorsForm.press)
   const form = new FormApi({
     ...vendorsForm.options(values),
     ...vendorsForm.saving((submission) =>
-      registry.set(vendorsForm.submit, { ...submission, onDone: (cell) => saved.push(cell) })
+      registry.set(vendorsForm.submitOf(form), { ...submission, onDone: (cell) => saved.push(cell) })
     )
   })
   form.mount()
+  registry.mount(vendorsForm.submitOf(form))
+  registry.mount(vendorsForm.pressOf(form))
   new FieldApi({ form, name: "vendors" }).mount()
   const boxes = vendorBoxes(values.vendors.length)
   A.forEach(boxes, (name) => new FieldApi({ form, name }).mount())
@@ -100,8 +100,8 @@ const vendorsOpened = Effect.fn("vendorsOpened")(function* (
       (name) => ({ focus: () => focused.push(name) })
     )
   )
-  registry.set(vendorsForm.press, form)
-  yield* AtomRegistry.getResult(registry, vendorsForm.press)
+  registry.set(vendorsForm.pressOf(form), form)
+  yield* AtomRegistry.getResult(registry, vendorsForm.pressOf(form))
   return { focused, saved }
 })
 

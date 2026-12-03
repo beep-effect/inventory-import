@@ -7,10 +7,20 @@
  */
 
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
-import { assertDefined, assertFailure, assertNone, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import {
+  assertDefined,
+  assertExitFailure,
+  assertExitSuccess,
+  assertFailure,
+  assertNone,
+  assertSome,
+  assertSuccess,
+  assertTrue
+} from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -21,6 +31,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -281,7 +292,7 @@ const mounted = <A, E>(definition: FormDefinition<typeof SupplierForm, A, E>) =>
     const form = new FormApi({
       ...definition.options(options.values),
       onSubmit: definition.onSubmit((submission) =>
-        options.registry.set(definition.submit, {
+        options.registry.set(definition.submitOf(form), {
           ...submission,
           ...O.match(O.fromUndefinedOr(options.onDone), {
             onNone: () => ({}),
@@ -299,8 +310,8 @@ const mounted = <A, E>(definition: FormDefinition<typeof SupplierForm, A, E>) =>
       Effect.sync(() => AtomRegistry.make()),
       (registry) => Effect.sync(() => registry.dispose())
     )
-    yield* AtomRegistry.mount(registry, definition.submit)
     const { form, name, leadDays } = draft({ ...options, registry })
+    yield* AtomRegistry.mount(registry, definition.submitOf(form))
     yield* mount(() => form.mount())
     yield* mount(() => name.mount())
     yield* mount(() => leadDays.mount())
@@ -362,7 +373,7 @@ describe("TanStack Form with the definition as its validator", () => {
         { values }
       )
       expect(submit.mock.calls[0]?.[1].values).toBe(form.state.values)
-      const result = registry.get(definition.submit)
+      const result = registry.get(definition.submitOf(form))
       assertTrue(AsyncResult.isSuccess(result))
       expect(result.value).toBe("Saved")
     })
@@ -392,11 +403,11 @@ describe("Save pressed through the definition's atom", () => {
     "checks what was typed, then runs the submit, with no promise left to the screen",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form, registry } = yield* opened({ values: good })
-      yield* AtomRegistry.mount(registry, supplierForm.press)
-      registry.set(supplierForm.press, form)
-      yield* AtomRegistry.getResult(registry, supplierForm.press)
+      yield* AtomRegistry.mount(registry, supplierForm.pressOf(form))
+      registry.set(supplierForm.pressOf(form), form)
+      yield* AtomRegistry.getResult(registry, supplierForm.pressOf(form))
       expect(form.state.isSubmitSuccessful).toBe(true)
-      const submitted = registry.get(supplierForm.submit)
+      const submitted = registry.get(supplierForm.submitOf(form))
       assertTrue(AsyncResult.isSuccess(submitted))
     })
   )
@@ -405,13 +416,13 @@ describe("Save pressed through the definition's atom", () => {
     "marks every problem and runs no submit when what was typed cannot be read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form, registry } = yield* opened({ values: bad })
-      yield* AtomRegistry.mount(registry, supplierForm.press)
-      registry.set(supplierForm.press, form)
-      yield* AtomRegistry.getResult(registry, supplierForm.press)
+      yield* AtomRegistry.mount(registry, supplierForm.pressOf(form))
+      registry.set(supplierForm.pressOf(form), form)
+      yield* AtomRegistry.getResult(registry, supplierForm.pressOf(form))
       const said = form.state.errorMap.onDynamic
       assertDefined(said)
       expect(R.keys(said).length).toBe(4)
-      const notSubmitted = registry.get(supplierForm.submit)
+      const notSubmitted = registry.get(supplierForm.submitOf(form))
       assertTrue(AsyncResult.isInitial(notSubmitted))
     })
   )
@@ -613,8 +624,8 @@ describe("the atoms' side", () => {
     "runs the submit as an atom that keeps its typed failure",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form, registry } = yield* opened({ values: good })
-      registry.set(supplierForm.submit, { values: supplierForm.blank({ ...base, name: "Taken" }), form })
-      const result = registry.get(supplierForm.submit)
+      registry.set(supplierForm.submitOf(form), { values: supplierForm.blank({ ...base, name: "Taken" }), form })
+      const result = registry.get(supplierForm.submitOf(form))
       assertTrue(AsyncResult.isFailure(result))
       assertSome(Cause.findErrorOption(result.cause), NameTaken.make({ taken: "Taken" }))
       expect(supplierForm.refusal(result.cause).fields).toEqual({ name: "Taken is another supplier's name." })
@@ -633,8 +644,8 @@ describe("the atoms' side", () => {
       const { form, registry } = yield* mounted(definition)({ values: good })
       const values = definition.blank({ ...base, name: "", leadDays: "1.5" })
       const put = vi.spyOn(form, "setErrorMap")
-      registry.set(definition.submit, { values, form, onDone })
-      const result = registry.get(definition.submit)
+      registry.set(definition.submitOf(form), { values, form, onDone })
+      const result = registry.get(definition.submitOf(form))
       assertTrue(AsyncResult.isFailure(result))
       assertSome(
         Cause.findErrorOption(result.cause),
@@ -681,6 +692,127 @@ describe("the atoms' side", () => {
   )
 })
 
+describe("two forms of one definition", () => {
+  /** A definition whose submit waits on `gate`, refuses the name "Taken", and writes down a run that was interrupted. */
+  const gated = ({
+    gate,
+    interrupted
+  }: {
+    readonly gate: Deferred.Deferred<void>
+    readonly interrupted: (name: string) => void
+  }) =>
+    forms.make({
+      schema: SupplierForm,
+      submit: dual(
+        2,
+        (supplier: SupplierForm, { values }: { readonly values: SupplierValues }): Effect.Effect<string, NameTaken> =>
+          Deferred.await(gate).pipe(
+            Effect.andThen(
+              values.name === "Taken"
+                ? Effect.fail(NameTaken.make({ taken: values.name }))
+                : Effect.succeed(supplier.name)
+            ),
+            Effect.onInterrupt(() => Effect.sync(() => interrupted(values.name)))
+          )
+      ),
+      refused: { NameTaken: (error) => [{ path: "name", message: `${error.taken} is another supplier's name.` }] }
+    })
+  type Gated = ReturnType<typeof gated>
+
+  /** One draft's own TanStack form. */
+  const formOf = ({ definition, values }: { readonly definition: Gated; readonly values: SupplierValues }) =>
+    new FormApi({ ...definition.options(values) })
+
+  /** A draft: its own TanStack form, and what was typed in it. */
+  interface Draft {
+    readonly form: ReturnType<typeof formOf>
+    readonly values: SupplierValues
+  }
+
+  /** The gated definition, two drafts of it, and the registry their submit atoms are mounted in. */
+  interface TwoForms {
+    readonly gate: Deferred.Deferred<void>
+    readonly interrupted: ReadonlyArray<string>
+    readonly definition: Gated
+    readonly registry: AtomRegistry.AtomRegistry
+    readonly refused: Draft
+    readonly accepted: Draft
+  }
+
+  /** Two drafts of the gated definition, each with its own TanStack form, mounted with their own submit atoms. */
+  const twoForms = Effect.fnUntraced(function* (): Effect.fn.Return<TwoForms, never, Scope.Scope> {
+    const gate = yield* Deferred.make<void>()
+    const interrupted: Array<string> = []
+    const definition = gated({ gate, interrupted: (name) => interrupted.push(name) })
+    const registry = yield* Effect.acquireRelease(
+      Effect.sync(() => AtomRegistry.make()),
+      (registry) => Effect.sync(() => registry.dispose())
+    )
+    const draft = Effect.fnUntraced(function* (values: SupplierValues): Effect.fn.Return<Draft, never, Scope.Scope> {
+      const form = formOf({ definition, values })
+      yield* mount(() => form.mount())
+      yield* mount(() => new FieldApi({ form, name: "name" }).mount())
+      yield* AtomRegistry.mount(registry, definition.submitOf(form))
+      return { form, values }
+    })
+    const refused = yield* draft(supplierForm.blank({ ...base, name: "Taken" }))
+    const accepted = yield* draft(good)
+    return { gate, interrupted, definition, registry, refused, accepted }
+  })
+
+  it.effect(
+    "ends two forms saved at once each with its own result and its own waiting, neither interrupted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { gate, interrupted, definition, registry, refused, accepted } = yield* twoForms()
+      const doneRefused = vi.fn()
+      const doneAccepted = vi.fn()
+      registry.set(definition.submitOf(refused.form), { ...refused, onDone: doneRefused })
+      registry.set(definition.submitOf(accepted.form), { ...accepted, onDone: doneAccepted })
+      expect([
+        registry.get(definition.submitOf(refused.form)).waiting,
+        registry.get(definition.submitOf(accepted.form)).waiting
+      ]).toEqual([true, true])
+      yield* Deferred.succeed(gate, undefined)
+      const refusedExit = yield* Effect.exit(
+        AtomRegistry.getResult(registry, definition.submitOf(refused.form), { suspendOnWaiting: true })
+      )
+      const acceptedExit = yield* Effect.exit(
+        AtomRegistry.getResult(registry, definition.submitOf(accepted.form), { suspendOnWaiting: true })
+      )
+      assertExitFailure(refusedExit, Cause.fail(NameTaken.make({ taken: "Taken" })))
+      assertExitSuccess(acceptedExit, "Acme Foam")
+      expect(doneAccepted).toHaveBeenCalledExactlyOnceWith("Acme Foam")
+      expect(doneRefused).not.toHaveBeenCalled()
+      expect(refused.form.getFieldMeta("name")?.errorMap.onServer).toBe("Taken is another supplier's name.")
+      expect(accepted.form.getFieldMeta("name")?.errorMap.onServer).toBeUndefined()
+      expect(accepted.form.state.errorMap.onServer).toBeUndefined()
+      expect(interrupted).toStrictEqual([])
+    })
+  )
+
+  it.effect(
+    "lets go of one form's attempt on Reset, and the other form's goes on to its end",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { gate, interrupted, definition, registry, refused, accepted } = yield* twoForms()
+      const doneAccepted = vi.fn()
+      registry.set(definition.submitOf(refused.form), refused)
+      registry.set(definition.submitOf(accepted.form), { ...accepted, onDone: doneAccepted })
+      registry.set(definition.submitOf(refused.form), Atom.Reset)
+      expect(interrupted).toStrictEqual(["Taken"])
+      const letGo = registry.get(definition.submitOf(refused.form))
+      assertTrue(AsyncResult.isInitial(letGo), "The refused form's attempt is let go")
+      expect(registry.get(definition.submitOf(accepted.form)).waiting).toBe(true)
+      yield* Deferred.succeed(gate, undefined)
+      const acceptedExit = yield* Effect.exit(
+        AtomRegistry.getResult(registry, definition.submitOf(accepted.form), { suspendOnWaiting: true })
+      )
+      assertExitSuccess(acceptedExit, "Acme Foam")
+      expect(doneAccepted).toHaveBeenCalledExactlyOnceWith("Acme Foam")
+      expect(refused.form.getFieldMeta("name")?.errorMap.onServer).toBeUndefined()
+    })
+  )
+})
+
 describe("a Save that goes wrong", () => {
   const broken = new Error("The handler threw.")
 
@@ -691,10 +823,10 @@ describe("a Save that goes wrong", () => {
       // TanStack's submit rejects when the handler it was given throws.
       const form = new FormApi({ ...supplierForm.options(good), onSubmit: () => throwInTest(broken) })
       yield* mount(() => form.mount())
-      yield* AtomRegistry.mount(registry, supplierForm.press)
-      registry.set(supplierForm.press, form)
-      yield* Effect.exit(AtomRegistry.getResult(registry, supplierForm.press))
-      const pressed = registry.get(supplierForm.press)
+      yield* AtomRegistry.mount(registry, supplierForm.pressOf(form))
+      registry.set(supplierForm.pressOf(form), form)
+      yield* Effect.exit(AtomRegistry.getResult(registry, supplierForm.pressOf(form)))
+      const pressed = registry.get(supplierForm.pressOf(form))
       assertTrue(AsyncResult.isFailure(pressed))
       assertSuccess(Cause.findDefect(pressed.cause), SaveStopped.make({ cause: broken }))
       expect(form.state.errorMap.onServer).toEqual(plainSentence("Something went wrong."))
@@ -710,8 +842,8 @@ describe("a Save that goes wrong", () => {
         submit: dual(2, (_supplier: SupplierForm, _context: { readonly values: SupplierValues }) => Effect.void)
       })
       const { form, registry } = yield* mounted(definition)({ values: good })
-      registry.set(definition.submit, { values: good, form })
-      const result = registry.get(definition.submit)
+      registry.set(definition.submitOf(form), { values: good, form })
+      const result = registry.get(definition.submitOf(form))
       assertTrue(AsyncResult.isFailure(result))
       assertSuccess(Cause.findDefect(result.cause), broken)
       expect(form.state.errorMap.onServer).toEqual(plainSentence("Something went wrong."))
@@ -728,8 +860,8 @@ describe("a Save that goes wrong", () => {
         )
       })
       const { form, registry } = yield* mounted(definition)({ values: good })
-      registry.set(definition.submit, { values: good, form })
-      const result = registry.get(definition.submit)
+      registry.set(definition.submitOf(form), { values: good, form })
+      const result = registry.get(definition.submitOf(form))
       assertTrue(AsyncResult.isFailure(result))
       assertSuccess(Cause.findDefect(result.cause), broken)
       expect(form.state.errorMap.onServer).toEqual(plainSentence("Something went wrong."))
@@ -749,7 +881,7 @@ describe("a Save that goes wrong", () => {
       const onDone = (): void => throwInTest(broken)
       const { form, registry } = yield* mounted(definition)({ values: good, onDone })
       yield* Effect.promise(() => form.handleSubmit())
-      const result = registry.get(definition.submit)
+      const result = registry.get(definition.submitOf(form))
       assertTrue(AsyncResult.isSuccess(result))
       expect(result.value).toBe("Saved")
       expect(form.state.errorMap.onServer).toBeUndefined()
@@ -769,8 +901,8 @@ describe("a Save that goes wrong", () => {
       })
       const { form, registry } = yield* mounted(definition)({ values: good })
       const put = vi.spyOn(form, "setErrorMap")
-      registry.set(definition.submit, { values: good, form })
-      const result = registry.get(definition.submit)
+      registry.set(definition.submitOf(form), { values: good, form })
+      const result = registry.get(definition.submitOf(form))
       assertTrue(AsyncResult.isFailure(result) && Cause.hasInterruptsOnly(result.cause))
       expect(put).not.toHaveBeenCalled()
     })

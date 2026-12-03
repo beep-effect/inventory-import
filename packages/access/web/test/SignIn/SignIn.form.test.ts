@@ -335,16 +335,17 @@ const refusal = (refused: Parameters<typeof BetterAuthRefused.make>[0]) => Effec
 
 type Forms = ReturnType<typeof makeSignInForms>
 
-const makeFormApis = (forms: Forms) => (registry: AtomRegistry.AtomRegistry) => ({
-  signIn: new FormApi({
+const makeFormApis = (forms: Forms) => (registry: AtomRegistry.AtomRegistry) => {
+  const signIn = new FormApi({
     ...forms.signInForm.options({}),
-    ...forms.signInForm.saving((submission) => registry.set(forms.signInForm.submit, submission))
-  }),
-  signUp: new FormApi({
-    ...forms.signUpForm.options({}),
-    ...forms.signUpForm.saving((submission) => registry.set(forms.signUpForm.submit, submission))
+    ...forms.signInForm.saving((submission) => registry.set(forms.signInForm.submitOf(signIn), submission))
   })
-})
+  const signUp = new FormApi({
+    ...forms.signUpForm.options({}),
+    ...forms.signUpForm.saving((submission) => registry.set(forms.signUpForm.submitOf(signUp), submission))
+  })
+  return { signIn, signUp }
+}
 
 interface Page extends ReturnType<ReturnType<typeof makeFormApis>> {
   readonly forms: Forms
@@ -393,9 +394,9 @@ const page = Effect.fn("SignInTest.page")(function* (
     })
   })
   const registry = yield* makeRegistry()
-  yield* AtomRegistry.mount(registry, forms.signInForm.submit)
-  yield* AtomRegistry.mount(registry, forms.signUpForm.submit)
   const { signIn, signUp } = makeFormApis(forms)(registry)
+  yield* AtomRegistry.mount(registry, forms.signInForm.submitOf(signIn))
+  yield* AtomRegistry.mount(registry, forms.signUpForm.submitOf(signUp))
   yield* mount(signIn.mount)
   yield* Effect.forEach(
     ["email", "password"] as const,
@@ -433,9 +434,11 @@ const signedInWith = Effect.fn("signedInWith")(function* ({
   opened.signIn.setFieldValue("password", typed.password)
   yield* submitForm(() => opened.signIn.handleSubmit())
   // The form's own check refused the press: nothing was sent, and nothing is waited for.
-  if (!AsyncResult.isInitial(opened.registry.get(opened.forms.signInForm.submit))) {
+  if (!AsyncResult.isInitial(opened.registry.get(opened.forms.signInForm.submitOf(opened.signIn)))) {
     yield* Effect.exit(
-      AtomRegistry.getResult(opened.registry, opened.forms.signInForm.submit, { suspendOnWaiting: true })
+      AtomRegistry.getResult(opened.registry, opened.forms.signInForm.submitOf(opened.signIn), {
+        suspendOnWaiting: true
+      })
     )
   }
   return opened
@@ -455,9 +458,11 @@ const signedUpWith = Effect.fn("signedUpWith")(function* ({
   opened.signUp.setFieldValue("organization", typed.organization)
   yield* submitForm(() => opened.signUp.handleSubmit())
   // The form's own check refused the press: nothing was sent, and nothing is waited for.
-  if (!AsyncResult.isInitial(opened.registry.get(opened.forms.signUpForm.submit))) {
+  if (!AsyncResult.isInitial(opened.registry.get(opened.forms.signUpForm.submitOf(opened.signUp)))) {
     yield* Effect.exit(
-      AtomRegistry.getResult(opened.registry, opened.forms.signUpForm.submit, { suspendOnWaiting: true })
+      AtomRegistry.getResult(opened.registry, opened.forms.signUpForm.submitOf(opened.signUp), {
+        suspendOnWaiting: true
+      })
     )
   }
   return opened
@@ -548,12 +553,14 @@ describe("signing in, through a stand-in for Better Auth", () => {
         })
       })
       // The page shows the sign-up form; the test account's button is pressed.
-      opened.registry.set(opened.forms.signInForm.submit, {
+      opened.registry.set(opened.forms.signInForm.submitOf(opened.signIn), {
         values: { email: "marcus@example-works.test", password: "local-test-password" },
         form: opened.signUp
       })
       yield* Effect.exit(
-        AtomRegistry.getResult(opened.registry, opened.forms.signInForm.submit, { suspendOnWaiting: true })
+        AtomRegistry.getResult(opened.registry, opened.forms.signInForm.submitOf(opened.signIn), {
+          suspendOnWaiting: true
+        })
       )
       expect(opened.asked).toEqual([
         Asked.cases.signIn.make({
@@ -849,7 +856,6 @@ it.effect(
         sentence: O.some("Invalid email or password")
       })
     )
-    yield* AtomRegistry.mount(registry, signInForm.submit)
     const password = "local-test-password"
     const accounts = [
       TestAccount.make({
@@ -878,6 +884,7 @@ it.effect(
     assertDefined(upApi)
     inForm.mockReturnValue(inApi)
     upForm.mockReturnValue(upApi)
+    yield* AtomRegistry.mount(registry, signInForm.submitOf(inApi))
     yield* mount(inApi.mount)
     yield* mount(upApi.mount)
 
@@ -900,7 +907,7 @@ it.effect(
     const click = second.value[0].onClick
     assertDefined(click)
     Reflect.apply(click, undefined, [])
-    yield* Effect.exit(AtomRegistry.getResult(registry, signInForm.submit, { suspendOnWaiting: true }))
+    yield* Effect.exit(AtomRegistry.getResult(registry, signInForm.submitOf(inApi), { suspendOnWaiting: true }))
     expect(providerSignIn.mock.calls).toEqual([[Credentials.make({ email: "marcus@example.test", password })]])
     expect(draw()).toContain("The email or password is wrong. Check both, then sign in again.")
     expect(draw()).not.toContain("Invalid email or password")

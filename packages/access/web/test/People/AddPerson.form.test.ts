@@ -303,11 +303,13 @@ const opened = (outcome: Result.Result<Person, AddPersonProblem>) =>
     answering
   )
 
-const makeForm = (registry: AtomRegistry.AtomRegistry) =>
-  new FormApi({
+const makeForm = (registry: AtomRegistry.AtomRegistry) => {
+  const api = new FormApi({
     ...form.options({}),
-    ...form.saving((submission) => registry.set(form.submit, submission))
+    ...form.saving((submission) => registry.set(form.submitOf(api), submission))
   })
+  return api
+}
 
 interface Opened {
   readonly api: ReturnType<typeof makeForm>
@@ -355,10 +357,10 @@ const answering = Effect.fn("AddPersonTest.answering")(function* (
     })
   )
   const registry = yield* accessRegistry({ network, initialValues: [] })
-  yield* AtomRegistry.mount(registry, form.submit)
   yield* AtomRegistry.mount(registry, addOpen)
   registry.set(addOpen, true)
   const api = makeForm(registry)
+  yield* AtomRegistry.mount(registry, form.submitOf(api))
   yield* mount(api.mount)
   yield* mount(() => new FieldApi({ form: api, name: "email" }).mount())
   yield* mount(() => new FieldApi({ form: api, name: "role" }).mount())
@@ -379,7 +381,7 @@ const answering = Effect.fn("AddPersonTest.answering")(function* (
 /** Presses Add on what was typed, and waits for the answer. */
 const saved = Effect.fn("saved")(function* (opened: Opened): Effect.fn.Return<Opened, PressFailure> {
   yield* submitForm(() => opened.api.handleSubmit())
-  yield* Effect.exit(AtomRegistry.getResult(opened.registry, form.submit, { suspendOnWaiting: true }))
+  yield* Effect.exit(AtomRegistry.getResult(opened.registry, form.submitOf(opened.api), { suspendOnWaiting: true }))
   return opened
 })
 
@@ -453,7 +455,7 @@ describe("Save, through the people endpoint", () => {
       api.setFieldValue("email", "  Sam@Example.test ")
       yield* submitForm(() => api.handleSubmit())
       yield* Deferred.await(addArrived)
-      expect(registry.get(form.submit).waiting).toBe(true)
+      expect(registry.get(form.submitOf(api)).waiting).toBe(true)
       expect(routes).toContain("POST /api/v1/people")
       expect(sent).toHaveLength(1)
       assertSome(
@@ -466,8 +468,8 @@ describe("Save, through the people endpoint", () => {
       expect(list).toEqual([])
       const body = yield* S.encodeEffect(S.toCodecJson(AddPersonOutcome))(Result.succeed(sam))
       yield* Deferred.succeed(response, Response.json(body))
-      yield* AtomRegistry.getResult(registry, form.submit, { suspendOnWaiting: true }).pipe(Effect.orDie)
-      expect(registry.get(form.submit).waiting).toBe(false)
+      yield* AtomRegistry.getResult(registry, form.submitOf(api), { suspendOnWaiting: true }).pipe(Effect.orDie)
+      expect(registry.get(form.submitOf(api)).waiting).toBe(false)
       expect(success.mock.calls).toEqual([["Sam Okafor added as viewer"]])
       expect(registry.get(addOpen)).toBe(false)
       expect(api.state.errors).toEqual([])

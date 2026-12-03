@@ -4,8 +4,7 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as Atom from "effect/reactivity/Atom"
+import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
@@ -24,6 +23,7 @@ import {
 import { FieldGroup } from "@inventory/ui/components/field"
 
 import { reportFormPress } from "../Access/AccessForms.runtime.ts"
+import { drawnFormOf, letGoOfAdd } from "./AddPerson.atoms.ts"
 import { addPersonForm } from "./AddPerson.form.ts"
 import { addOpen } from "./People.atoms.ts"
 import { roleChoice } from "./People.rules.ts"
@@ -35,13 +35,13 @@ import { roleChoice } from "./People.rules.ts"
  */
 export function AddPersonDialog() {
   const [open, setOpen] = useAtom(addOpen)
-  const reset = useAtomSet(addPersonForm.submit)
+  const letGo = useAtomSet(letGoOfAdd)
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        reset(Atom.Reset)
+        letGo()
       }}
     >
       <DialogTrigger asChild>
@@ -62,7 +62,8 @@ const pressAddPerson = reportFormPress("Add a person's form stopped before it wa
  */
 function AddPersonFields() {
   const form = addPersonForm.useForm({ initial: {}, problems: noProblems })
-  const waiting = useAtomValue(addPersonForm.submit, (result) => result.waiting)
+  useAtomMount(drawnFormOf(form.formId))
+  const waiting = useAtomValue(addPersonForm.submitOf(form), (result) => result.waiting)
   return (
     <form
       noValidate

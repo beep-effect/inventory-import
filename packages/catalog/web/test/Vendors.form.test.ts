@@ -159,14 +159,14 @@ describe("the vendors form's sentences", () => {
 const opened = (values: VendorsValues) => {
   const saved: Array<string> = []
   const registry = AtomRegistry.make()
-  registry.mount(vendorsForm.submit)
   const form = new FormApi({
     ...vendorsForm.options(values),
     onSubmit: vendorsForm.onSubmit((submission) =>
-      registry.set(vendorsForm.submit, { ...submission, onDone: (cell) => saved.push(cell) })
+      registry.set(vendorsForm.submitOf(form), { ...submission, onDone: (cell) => saved.push(cell) })
     )
   })
   form.mount()
+  registry.mount(vendorsForm.submitOf(form))
   return { form, saved }
 }
 

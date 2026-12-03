@@ -199,7 +199,7 @@ const openForm = (registry: AtomRegistry.AtomRegistry) => {
   const form = new FormApi({
     ...itemEditForm.options(editor.initial),
     ...itemEditForm.saving((submission) =>
-      registry.set(itemEditForm.submit, {
+      registry.set(itemEditForm.submitOf(form), {
         ...submission,
         onDone: (read) => registry.set(saveEditor(itemId), read)
       })
@@ -210,6 +210,8 @@ const openForm = (registry: AtomRegistry.AtomRegistry) => {
   name.mount()
   new FieldApi({ form, name: "unitCost" }).mount()
   form.mount()
+  registry.mount(itemEditForm.submitOf(form))
+  registry.mount(itemEditForm.pressOf(form))
   return { form, name }
 }
 
@@ -223,8 +225,6 @@ describe("Save, Edit again, then Save", () => {
       const { registry, out, keptAlive, server } = yield* world()
       registry.mount(itemsPage)
       registry.mount(itemEditor(itemId))
-      registry.mount(itemEditForm.submit)
-      registry.mount(itemEditForm.press)
       registry.mount(saveEditor(itemId))
       registry.mount(saveOut(itemId))
       registry.mount(editItem(itemId))
@@ -240,7 +240,7 @@ describe("Save, Edit again, then Save", () => {
       const { form: first } = openForm(registry)
       first.setFieldValue("name", typed.name)
       first.setFieldValue("unitCost", " 0.21 ")
-      registry.set(itemEditForm.press, first)
+      registry.set(itemEditForm.pressOf(first), first)
       yield* pending
       expect(registry.get(saveOut(itemId))).toBe(true)
       expect(shown()).toMatchObject({ value: { name: typed.name, revision: 3 } })
@@ -271,7 +271,7 @@ describe("Save, Edit again, then Save", () => {
 
       reopened.setFieldValue("unitCost", "0.22")
       expect(reopened.getFieldMeta("unitCost")?.errorMap.onServer).toBeUndefined()
-      registry.set(itemEditForm.press, reopened)
+      registry.set(itemEditForm.pressOf(reopened), reopened)
       yield* pending
       expect(registry.get(saveOut(itemId))).toBe(true)
       MutableRef.set(
@@ -379,8 +379,6 @@ describe("a save of an item whose row has left the screen", () => {
       const { registry, out, requests, server } = yield* world()
       registry.mount(itemsPage)
       registry.mount(itemEditor(itemId))
-      registry.mount(itemEditForm.submit)
-      registry.mount(itemEditForm.press)
       registry.mount(saveEditor(itemId))
       registry.mount(saveOut(itemId))
       registry.mount(editItem(itemId))
@@ -394,7 +392,7 @@ describe("a save of an item whose row has left the screen", () => {
       const { form: first } = openForm(registry)
       first.setFieldValue("name", typed.name)
       first.setFieldValue("unitCost", " 0.21 ")
-      registry.set(itemEditForm.press, first)
+      registry.set(itemEditForm.pressOf(first), first)
       yield* pending
       expect(requests).toMatchObject([{ revision: 3, quantityOnHand: 500 }])
       const theirs = StoredItem.make({ ...item, quantityOnHand: 501, revision: 4 })
@@ -426,7 +424,7 @@ describe("a save of an item whose row has left the screen", () => {
 
       const { form: reopened } = openForm(registry)
       expect(reopened.state.values).toEqual({ ...typed, unitCost: " 0.21 ", quantityOnHand: "501" })
-      registry.set(itemEditForm.press, reopened)
+      registry.set(itemEditForm.pressOf(reopened), reopened)
       yield* pending
       expect(A.last(requests)).toMatchObject({
         value: { revision: 4, name: typed.name, unitCost: BigDecimal.make(21n, 2), quantityOnHand: 501 }

@@ -204,10 +204,18 @@ export interface FormSpec<Schema extends S.ConstraintDecoder<unknown>, A, E> {
 }
 
 /**
- * The part of a mounted form that Save presses: TanStack's own submit, which checks what was typed first, and the
- * error map a Save that itself failed is said on.
+ * A form TanStack opened, named by its own id (a new one for each form opened): what that form's own submit and
+ * press atoms are kept by (`submitOf(form)`, `pressOf(form)`), so an id is all they hold of it.
  */
-export interface Pressable extends ErrorsHolder {
+export interface OpenedForm {
+  readonly formId: AnyFormApi["formId"]
+}
+
+/**
+ * The part of a mounted form that Save presses: TanStack's own submit, which checks what was typed first, the
+ * error map a Save that itself failed is said on, and the id its own atoms are kept by.
+ */
+export interface Pressable extends ErrorsHolder, OpenedForm {
   readonly handleSubmit: AnyFormApi["handleSubmit"]
 }
 
