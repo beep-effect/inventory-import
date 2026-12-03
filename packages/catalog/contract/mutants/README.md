@@ -5,7 +5,7 @@ What the contract's tests are worth, measured by breaking its rules on purpose. 
 are the review's: `packages/catalog/domain/mutants/README.md`. This page says only what is here.
 
 A contract has no proof: no prover reads a schema. So no mutant here names a `proof`, each runs the stories alone,
-and each is kept as `expect: "story"`. `mutants.json` holds 40 mutants, each run against the 20 test files it names in
+and each is kept as `expect: "story"`. `mutants.json` holds 39 mutants, each run against the 20 test files it names in
 `stories`: every test file of the package. The whole suite runs in about 2 s, so nothing is left out to save time.
 
 Each mutant is a change a person importing a file would feel: a bound moved, a check removed, a normalisation dropped,
@@ -17,7 +17,7 @@ a value worked out wrongly.
 | `UnitCost` (4) | `src/Item/values/UnitCost.value.ts` | a cost with five decimals or below zero, a cost added up in hundredths (`decimalUnits`), a total shown without its cents (`unitsToDecimal`) |
 | `Count` (3) | `src/Item/values/Count.value.ts` | a stock number that is a fraction, below zero, or past what stays exact |
 | `Dimensions` (1) | `src/Item/values/Dimensions.value.ts` | a measurement of zero |
-| `IsoDate` (3) | `src/Item/values/IsoDate.value.ts` | the 29th of February in any year, the 31st of April, a month and day not padded in `isoDate` |
+| `IsoDate` (2) | `src/Item/values/IsoDate.value.ts` | a year before 1000 taken as a day, a test day drawn before year 1000 left there (which days exist is `CalendarDay`'s, tested in beep-effect) |
 | `skuKey` (4) | `src/Item/SkuKey.rules.ts` | the key keeping case, keeping spaces, trimming only the ends, dropping the hyphen (punctuation is kept: SHH-9574 and SHH9574 are two items) |
 | `StagedTable` (3) | `src/Staging/values/StagedRow.value.ts`, `src/Staging/Staged.read.ts`, `src/values/RowNumber.value.ts` | 201 columns, 50,001 rows, row 0 |
 | `UploadHead` (3) | `src/Staging/values/UploadHead.value.ts` | 1,001 notes, a column's letter not its place's, a note naming a row twice |
