@@ -305,6 +305,26 @@ describe("required people payload fields", () => {
   )
 })
 
+// An admin adds an email: nobody signed up with it, or that person is already a member with another role. Either way
+// the form shows why beside the email, and what to do instead.
+describe("why a person could not be added", () => {
+  const decoding = new TestSchema.Asserts(AddPersonProblem).decoding()
+
+  it.effect.each(["noAccount", "alreadyMember"] satisfies ReadonlyArray<AddPersonProblemKind>)(
+    "decodes %s",
+    Effect.fnUntraced(function* (kind): Effect.fn.Return<void, S.SchemaError> {
+      const problem = AddPersonProblem.make({
+        kind,
+        problem: "Sam is already an editor here.",
+        todo: "Change Sam's role on the People page."
+      })
+      const wire = yield* S.encodeEffect(AddPersonProblem)(problem)
+      expect(wire).toMatchObject({ kind, problem: problem.problem, todo: problem.todo })
+      yield* decoding.succeedEffect(wire, problem)
+    })
+  )
+})
+
 describe("people payload roles", () => {
   it.effect.each([
     { name: "AddPerson", schema: AddPerson, input: { email: "dana@example.test", role: "owner" } },
