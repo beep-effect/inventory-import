@@ -71,7 +71,8 @@ catalog's host package. The replay itself works: `test:slow` waits only for `tra
 
 **The documents-only pull request.** On a change to documents only, `rest`, `web`, `slow` and the model jobs run no
 turbo task at all (`beep check profile` says `documents=true` and their turbo steps are skipped): that is less than
-a replay. The `laws` job runs every law. Read so far:
+a replay. The `laws` job runs every law, and 46 of its 75 are never replayed (`cache: false`: each compares a
+ledger with main's, which no file turbo hashes holds), so 29 can be. Read so far:
 
 - #733 (47062350037, documents only, merged with 7ed6612a, the main that wrote): 1 of 75 cached
   (`//#encoded:write`, from `REMOTE`), and 65 of its 75 laws had the hash main's run made. Its `laws` job ran from
@@ -80,6 +81,11 @@ a replay. The `laws` job runs every law. Read so far:
 - #738 (47064468892, documents only): 0 of 75. Its merge was with main at 41f46822, and that main's push run
   (47064218696) was replaced before it ran, so nothing of that main was written; 1 of its 75 laws had a hash main's
   run made.
+- #747 (47068899342, this step's own pull request, documents only, merged with main at 65a4e0fc): 8 of 75 cached,
+  every one from `REMOTE`: `ceilings`, `config-sync`, `fallow-projects`, `lockfile`, `patches:prove` (39.7 s saved),
+  `private-paths`, `registry-order` and `screens`. 65a4e0fc's own push run (47068866056) was replaced before it
+  ran, so these eight are laws whose inputs no merge since main's last write had changed; the other 21 that can be
+  replayed read code files that had.
 
 ## What does not hold: a code change replays only `lint`
 
