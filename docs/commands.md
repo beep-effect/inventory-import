@@ -197,6 +197,7 @@ ledger rises once for a new rule").
 | `fn-return:check` | Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>, and no function returns Effect.gen |
 | `format:check` | Every file is as oxfmt writes it (oxfmt --check); nothing is written |
 | `hazards:check` | Every hazard is a line `// hazard:` in a function's body, or the **Gotchas** section of a declaration's doc block, never another spelling (`docs/laws.md`) |
+| `identity:check` | Checks that each declaration takes its name from its package composer |
 | `imports:check` | Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
 | `keys:check` | No key-shaped string is in any file git would commit |
 | `literal-aliases:check` | Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
@@ -414,6 +415,7 @@ The repository's rules over its own source
 | `bun run beep laws format` | Every file is as oxfmt writes it (oxfmt --check); nothing is written |
 | `bun run beep laws format-hook` | The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt |
 | `bun run beep laws hazards` | Every hazard is a line `// hazard:` in a function's body, or the **Gotchas** section of a declaration's doc block, never another spelling (`docs/laws.md`) |
+| `bun run beep laws identity` | Checks that each declaration takes its name from its package composer |
 | `bun run beep laws imports` | Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
 | `bun run beep laws internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report |
 | `bun run beep laws keys` | No key-shaped string is in any file git would commit |

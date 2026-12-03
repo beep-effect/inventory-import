@@ -1,0 +1,177 @@
+/**
+ * Reads the expressions, members and imports in a TypeScript syntax tree.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+
+/** A node of oxc's tree. */
+export type Node = Readonly<Record<string, unknown>> & {
+  readonly type: string
+  readonly start: number
+  readonly end: number
+}
+
+export const isNode = (value: unknown): value is Node =>
+  P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
+
+export const field: {
+  (key: string): (node: Node) => O.Option<Node>
+  (node: Node, key: string): O.Option<Node>
+} = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
+
+export const list: {
+  (key: string): (node: Node) => ReadonlyArray<Node>
+  (node: Node, key: string): ReadonlyArray<Node>
+} = dual(2, (node: Node, key: string): ReadonlyArray<Node> => {
+  const value = node[key]
+  return A.isArray(value) ? A.filter(value, isNode) : []
+})
+
+/** The values of a list a function gives some of: `Array.filterMap` takes a `Result` in Effect 4, not an `Option`. */
+export const keepSome: {
+  <X, Y>(f: (value: X) => O.Option<Y>): (values: ReadonlyArray<X>) => Array<Y>
+  <X, Y>(values: ReadonlyArray<X>, f: (value: X) => O.Option<Y>): Array<Y>
+} = dual(2, <X, Y>(values: ReadonlyArray<X>, f: (value: X) => O.Option<Y>): Array<Y> => A.getSomes(A.map(values, f)))
+
+export const children = (node: Node): ReadonlyArray<Node> =>
+  A.flatMap(R.toEntries(node), ([key, value]) =>
+    key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
+  )
+
+export const wrappers: ReadonlyArray<string> = [
+  "ParenthesizedExpression",
+  "TSNonNullExpression",
+  "TSAsExpression",
+  "TSSatisfiesExpression",
+  "TSTypeAssertion",
+  "TSInstantiationExpression",
+  "ChainExpression"
+]
+
+/** An expression with what only wraps it taken off: `S.Class` of `S.Class<X>`. */
+export const bare = (node: Node): Node =>
+  A.contains(wrappers, node.type) ? O.match(field(node, "expression"), { onNone: () => node, onSome: bare }) : node
+
+export const bareAt: {
+  (key: string): (node: Node) => O.Option<Node>
+  (node: Node, key: string): O.Option<Node>
+} = dual(2, (node: Node, key: string): O.Option<Node> => O.map(field(node, key), bare))
+
+export const argumentsOf = (call: Node): ReadonlyArray<Node> => A.map(list(call, "arguments"), bare)
+
+export const argumentAt: {
+  (index: number): (call: Node) => O.Option<Node>
+  (call: Node, index: number): O.Option<Node>
+} = dual(2, (call: Node, index: number): O.Option<Node> => A.get(argumentsOf(call), index))
+
+export const identifierOf = (node: Node): O.Option<string> =>
+  (node.type === "Identifier" || node.type === "IdentifierName") && P.isString(node["name"])
+    ? O.some(node["name"])
+    : O.none()
+
+/** The text a node writes out: a string, or a template with nothing put into it. */
+export const textOf = (node: Node): O.Option<string> => {
+  if (node.type === "Literal") return O.liftPredicate(node["value"], P.isString)
+  if (node.type !== "TemplateLiteral" || !A.isReadonlyArrayEmpty(list(node, "expressions"))) return O.none()
+  return O.flatMap(A.head(list(node, "quasis")), (quasi) =>
+    P.isObject(quasi["value"]) && P.isString(quasi["value"]["cooked"]) ? O.some(quasi["value"]["cooked"]) : O.none()
+  )
+}
+
+/** A member's name, after a dot or in brackets as a string. */
+export const propertyOf = (member: Node): O.Option<string> =>
+  O.flatMap(field(member, "property"), (property) =>
+    member["computed"] === true ? textOf(property) : identifierOf(property)
+  )
+
+/** `object.property` with the object a bare identifier: both names. */
+export const memberNames = (node: Node): O.Option<{ readonly object: string; readonly property: string }> => {
+  const member = bare(node)
+  if (member.type !== "MemberExpression") return O.none()
+  return O.flatMap(O.flatMap(bareAt(member, "object"), identifierOf), (object) =>
+    O.map(propertyOf(member), (property) => ({ object, property }))
+  )
+}
+
+/** The identifier a chain of members and calls starts from: `$KernelId` of `$KernelId.create("A").annoteSchema`. */
+export const rootOf = (node: Node): O.Option<string> => {
+  const at = bare(node)
+  if (at.type === "Identifier") return identifierOf(at)
+  if (at.type === "MemberExpression") return O.flatMap(bareAt(at, "object"), rootOf)
+  if (at.type === "CallExpression") return O.flatMap(bareAt(at, "callee"), rootOf)
+  if (at.type === "TaggedTemplateExpression") return O.flatMap(bareAt(at, "tag"), rootOf)
+  return O.none()
+}
+
+/** The member a chain starts from, `S.Struct` of `S.Struct({}).pipe(...)`: its module's name and its own. */
+export const chainRoot = (node: Node): O.Option<{ readonly object: string; readonly property: string }> => {
+  const at = bare(node)
+  if (at.type === "CallExpression") return O.flatMap(bareAt(at, "callee"), chainRoot)
+  if (at.type !== "MemberExpression") return O.none()
+  return O.orElse(memberNames(at), () => O.flatMap(bareAt(at, "object"), chainRoot))
+}
+
+/** The line, from 1, of each offset. */
+export const linesOf = (source: string): ((offset: number) => number) => {
+  // Each line's first offset: the one before it, its length and its newline.
+  const starts = A.scan(Str.split(source, "\n"), 0, (start, line) => start + line.length + 1)
+  return (offset) =>
+    O.getOrElse(
+      A.findLastIndex(starts, (start) => start <= offset),
+      () => 0
+    ) + 1
+}
+
+// The file's imports
+
+export interface Imported {
+  readonly module: string
+  /** The name taken out of the module, or none for the module whole (`* as`, or its default). */
+  readonly imported: O.Option<string>
+}
+
+export const importsOf = (program: Node): HashMap.HashMap<string, Imported> =>
+  HashMap.fromIterable(
+    A.flatMap(list(program, "body"), (statement): ReadonlyArray<readonly [string, Imported]> => {
+      if (statement.type !== "ImportDeclaration" || statement["importKind"] === "type") return []
+      return O.match(O.flatMap(field(statement, "source"), textOf), {
+        onNone: () => [],
+        onSome: (module) =>
+          A.flatMap(list(statement, "specifiers"), (specifier): ReadonlyArray<readonly [string, Imported]> => {
+            if (specifier["importKind"] === "type") return []
+            const local = O.flatMap(field(specifier, "local"), identifierOf)
+            const imported =
+              specifier.type === "ImportSpecifier"
+                ? O.flatMap(field(specifier, "imported"), (name) => O.orElse(identifierOf(name), () => textOf(name)))
+                : O.none()
+            return O.match(local, {
+              onNone: () => [],
+              onSome: (name): ReadonlyArray<readonly [string, Imported]> => [[name, { module, imported }]]
+            })
+          })
+      })
+    })
+  )
+
+/** A property of an object literal, by its key. */
+export const propertyIn: {
+  (key: string): (object: Node) => O.Option<Node>
+  (object: Node, key: string): O.Option<Node>
+} = dual(2, (object: Node, key: string): O.Option<Node> =>
+  A.findFirst(
+    list(object, "properties"),
+    (property) =>
+      property.type === "Property" &&
+      O.exists(field(property, "key"), (name) =>
+        O.contains(property["computed"] === true ? textOf(name) : O.orElse(identifierOf(name), () => textOf(name)), key)
+      )
+  )
+)

@@ -656,6 +656,9 @@ ledger part, so a base from before the marker is still a base.
   exact: every file under `src/components` and `src/hooks` has one key, every key names a file that exists, and no
   wildcard reaches into either folder, so a component the shadcn CLI adds cannot be forgotten. The kit's house files
   are `laws pattern-keys`'. Its tests are `packages/tooling/tool/cli/test/Exports.test.ts`.
+- **`laws identity`** (`identity:check`) checks the [eight identity rules](standards/identity.md) in the source of
+  each workspace that has adopted the package composer. `--write` repairs mechanical cases and formats the changed
+  files. `--write --tests` converts old composer calls in tests. `--census` counts declarations across all owned workspaces.
 - **`laws internals`** reads every workspace against [the public-surface standard](standards/internals.md), PS-1
   to PS-14: its `exports`, every file under `src/` and `test/` (and an app's `cli/`), and each file's imports, with
   a key resolved as node resolves it. It lists each place that breaks a rule under the rule's name, a vendored one

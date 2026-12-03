@@ -44,6 +44,7 @@
     "fn-return:check": "bun src/bin.main.ts laws fn-return",
     "format:check": "bun src/bin.main.ts laws format",
     "hazards:check": "bun src/bin.main.ts laws hazards",
+    "identity:check": "bun src/bin.main.ts laws identity",
     "imports:check": "bun src/bin.main.ts laws imports",
     "keys:check": "bun src/bin.main.ts laws keys",
     "lint": "oxlint --quiet src test",

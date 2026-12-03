@@ -114,6 +114,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `format` | Every file is as oxfmt writes it (oxfmt --check); nothing is written | kit |
 | `format-hook` | The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt | offered to the kit |
 | `hazards` | A hazard is a line // hazard: in a function's body and the Gotchas section of a declaration's doc block | offered to beep-effect |
+| `identity` | Checks that each declaration takes its name from its package composer | offered to beep-effect |
 | `imports` | Every Effect import comes from its module's own path under its one name | offered to beep-effect |
 | `internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report | offered to beep-effect |
 | `keys` | No key-shaped string is in any file git would commit | offered to the kit |

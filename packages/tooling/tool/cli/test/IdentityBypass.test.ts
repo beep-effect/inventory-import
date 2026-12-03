@@ -1,0 +1,362 @@
+/**
+ * Regression cases for package identity names.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Order from "effect/Order"
+import * as Str from "effect/String"
+
+import type { IdentityRule } from "../src/commands/Laws/internal/identityModels.ts"
+import type { SourceFile } from "../src/commands/Laws/internal/identityPackage.ts"
+import { readPackage } from "../src/commands/Laws/internal/identityPackage.ts"
+
+const pkg = { name: "@inventory/probe", root: "packages/probe" }
+
+const identityFile: SourceFile = {
+  file: "packages/probe/src/internal/identity.ts",
+  source: `import * as Identity from "@beep/identity-next/Identity"\nexport const $I = Identity.make("@inventory/probe")\n`
+}
+
+const head = A.join(
+  [
+    `import * as S from "effect/Schema"`,
+    `import * as Context from "effect/Context"`,
+    `import { LiteralKit } from "@beep/schema/LiteralKit"`,
+    ``
+  ],
+  "\n"
+)
+
+/** A file of the probe's `src`, its imports first: `fileIn("A.ts")(body)`. */
+const fileIn =
+  (name: string) =>
+  (body: string): SourceFile => ({ file: `packages/probe/src/${name}`, source: `${head}${body}\n` })
+
+/** The rules the law reports over the package, sorted, each once. */
+const rulesOf = (files: ReadonlyArray<SourceFile>): ReadonlyArray<IdentityRule> =>
+  A.sort(
+    A.dedupe(A.map(readPackage({ package: pkg, files: [identityFile, ...files] }).findings, (finding) => finding.rule)),
+    Order.String
+  )
+
+/** One attempt: what it breaks, its files and what the expected rules. */
+interface Attempt {
+  readonly name: string
+  readonly files: ReadonlyArray<SourceFile>
+  readonly expected: ReadonlyArray<IdentityRule>
+}
+
+const composer = `import { $I } from "./internal/identity.ts"\n`
+const record = `{ a: S.String }, { description: "x" }`
+
+describe("the law on purpose: the ten attempts the audit was asked for", () => {
+  const attempts: ReadonlyArray<Attempt> = [
+    {
+      name: "1. an alias of $I (const $J = $I)",
+      files: [fileIn("A.ts")(`${composer}const $J = $I\nexport class X extends S.Class<X>($J.id("X"))(${record}) {}`)],
+      expected: ["R1", "R5"]
+    },
+    {
+      name: "2. a re-exported composer (export { $I } from ./internal/identity.ts in B, imported from B)",
+      files: [
+        { file: "packages/probe/src/B.ts", source: `export { $I } from "./internal/identity.ts"\n` },
+        fileIn("A.ts")(`import { $I } from "./B.ts"\nexport class X extends S.Class<X>($I.id("X"))(${record}) {}`)
+      ],
+      expected: ["R1", "R5"]
+    },
+    {
+      name: "3. const id = $I.id",
+      files: [fileIn("A.ts")(`${composer}const id = $I.id\nexport class X extends S.Class<X>(id("X"))(${record}) {}`)],
+      expected: ["R1", "R5"]
+    },
+    {
+      name: "4. a name built by a function",
+      files: [
+        fileIn("A.ts")(
+          `${composer}const nameOf = (s: string) => s\nexport class X extends S.Class<X>($I.id(nameOf("X")))(${record}) {}`
+        )
+      ],
+      expected: ["R2"]
+    },
+    {
+      name: "5. a second Identity.make in a test helper under src, imported by src",
+      files: [
+        {
+          file: "packages/probe/src/testing/helper.ts",
+          source: `import * as Identity from "@beep/identity-next/Identity"\nexport const $T = Identity.make("@inventory/probe")\n`
+        },
+        fileIn("A.ts")(
+          `import { $T } from "./testing/helper.ts"\nexport class X extends S.Class<X>($T.id("X"))(${record}) {}`
+        )
+      ],
+      expected: ["R1", "R5"]
+    },
+    {
+      name: "5b. the same helper under test/, imported by src as $I",
+      files: [
+        fileIn("A.ts")(
+          `import { $I } from "../test/helper.ts"\nexport class X extends S.Class<X>($I.id("X"))(${record}) {}`
+        )
+      ],
+      expected: ["R1", "R5"]
+    },
+    {
+      name: "6. a literal key equal to what the composer would give",
+      files: [
+        fileIn("A.ts")(
+          `export class X extends S.Class<X>("@inventory/probe/X")(${record}) {}\nexport class Svc extends Context.Service<Svc, {}>()("@inventory/probe/Svc") {}`
+        )
+      ],
+      expected: ["R5"]
+    },
+    {
+      name: "7. a schema exported through an object",
+      files: [fileIn("A.ts")(`const Hidden = S.String.check(S.isMinLength(1))\nexport const schemas = { Hidden }`)],
+      expected: ["R5"]
+    },
+    {
+      name: "8. a class expression assigned to a const, and S.Class with no class",
+      files: [
+        fileIn("A.ts")(
+          `export const X = class extends S.Class<any>("whatever")({ a: S.String }) {}\nexport const Y = S.Class<any>("whatever2")({ a: S.String })`
+        )
+      ],
+      expected: ["R5", "R6"]
+    },
+    {
+      name: "9. export default of a class",
+      files: [fileIn("A.ts")(`export default class extends S.Class<any>("whatever")({ a: S.String }) {}`)],
+      expected: ["R5", "R6"]
+    },
+    {
+      name: "9b. export default of a plain schema",
+      files: [fileIn("A.ts")(`export default S.String.check(S.isMinLength(1))`)],
+      expected: ["R5"]
+    },
+    {
+      name: "10. a namespace holding a class and a schema const",
+      files: [
+        fileIn("A.ts")(
+          `export namespace NS {\n  export class X extends S.Class<X>("whatever")({ a: S.String }) {}\n  export const Y = S.String.check(S.isMinLength(1))\n}`
+        )
+      ],
+      expected: ["R5", "R6"]
+    },
+    {
+      name: "10b. a namespace const alone",
+      files: [fileIn("A.ts")(`export namespace NS {\n  export const Y = S.String.check(S.isMinLength(1))\n}`)],
+      expected: ["R5"]
+    }
+  ]
+  for (const attempt of attempts) {
+    it(attempt.name, () => {
+      expect(rulesOf(attempt.files)).toStrictEqual(attempt.expected)
+    })
+  }
+})
+
+describe("reachable schema forms", () => {
+  const reachable: ReadonlyArray<Attempt> = [
+    {
+      name: "S.instanceOf(File): a schema maker whose name starts small and is not on the law's list",
+      files: [fileIn("A.ts")(`export const BrowserFile = S.instanceOf(File)`)],
+      expected: ["R5"]
+    },
+    {
+      name: "Patch.pipe(S.Array, S.fromJsonString): steps passed as values, not calls",
+      files: [
+        fileIn("A.ts")(
+          `import { Patch } from "./Patch.ts"\nexport const Patches = Patch.pipe(S.Array, S.fromJsonString)`
+        )
+      ],
+      expected: ["R5"]
+    },
+    {
+      name: "LiteralKit([...]).toTaggedUnion(tag)({...}) with no annotation: a call of a call",
+      files: [fileIn("A.ts")(`export const Kind = LiteralKit(["a", "b"]).toTaggedUnion("kind")({ a: {}, b: {} })`)],
+      expected: ["R5"]
+    },
+    {
+      name: "Kit.pick([...]) on a LiteralKit from another file",
+      files: [fileIn("A.ts")(`import { Ops } from "./Ops.ts"\nexport const Some = Ops.pick(["a"])`)],
+      expected: ["R5"]
+    },
+    {
+      name: "Data.pipe(withStatics(...)): a step from outside effect/Schema",
+      files: [
+        fileIn("A.ts")(
+          `import { withStatics } from "@beep/schema/withStatics"\nimport { Data } from "./Data.ts"\nexport const Group = Data.pipe(withStatics(() => ({ of: 1 })))`
+        )
+      ],
+      expected: ["R5"]
+    },
+    {
+      name: "an object of schemas, exported",
+      files: [
+        fileIn("A.ts")(`export const NS = { Y: S.String.check(S.isMinLength(1)), Z: S.Struct({ a: S.String }) }`)
+      ],
+      expected: ["R5"]
+    }
+  ]
+  for (const attempt of reachable) {
+    it(attempt.name, () => {
+      expect(rulesOf(attempt.files)).toStrictEqual(attempt.expected)
+    })
+  }
+})
+
+describe("hand-written identifiers with computed and literal values", () => {
+  it("a check whose identifier is a variable is refused alongside a literal", () => {
+    expect(
+      rulesOf([
+        fileIn("A.ts")(
+          `const ID = "Even"\nconst isEven = S.makeFilter((n: number) => n % 2 === 0, { identifier: ID, description: "e" })`
+        )
+      ])
+    ).toStrictEqual(["R5", "R6"])
+    expect(
+      rulesOf([
+        fileIn("A.ts")(
+          `const isEven = S.makeFilter((n: number) => n % 2 === 0, { identifier: "Even", description: "e" })`
+        )
+      ])
+    ).toStrictEqual(["R5", "R6"])
+  })
+  it("a local schema whose identifier is a variable is refused alongside a literal", () => {
+    expect(
+      rulesOf([
+        fileIn("A.ts")(
+          `const ID = "@inventory/probe/K"\nconst K = S.String.annotate({ identifier: ID, description: "k" })`
+        )
+      ])
+    ).toStrictEqual(["R5"])
+    expect(
+      rulesOf([fileIn("A.ts")(`const K = S.String.annotate({ identifier: "K", description: "k" })`)])
+    ).toStrictEqual(["R5"])
+  })
+})
+
+describe("files already using the composer", () => {
+  it("a file of src/internal/ that imports ./identity.ts resolves the package composer", () => {
+    const internal: SourceFile = {
+      file: "packages/probe/src/internal/x.ts",
+      source: `${head}import { $I } from "./identity.ts"\nexport class X extends S.Class<X>($I.id("X"))(${record}) {}\n`
+    }
+    expect(rulesOf([internal])).toStrictEqual([])
+
+    expect(
+      rulesOf([fileIn("X.ts")(`${composer}export class X extends S.Class<X>($I.id("X"))(${record}) {}`)])
+    ).toStrictEqual([])
+  })
+})
+
+describe("what the law does hold (control cases)", () => {
+  it("a Context.Service named through $I.id with another name is R3", () => {
+    expect(
+      rulesOf([fileIn("A.ts")(`${composer}export class Svc extends Context.Service<Svc, {}>()($I.id("Other")) {}`)])
+    ).toStrictEqual(["R3"])
+  })
+  it("a tagged error whose tag differs from its class is R3", () => {
+    expect(
+      rulesOf([
+        fileIn("A.ts")(
+          `${composer}export class Gone extends S.TaggedError<Gone>($I.id("Gone"))("Missing", {}, { description: "g" }) {}`
+        )
+      ])
+    ).toStrictEqual(["R3"])
+  })
+  it("Identity.make outside src/internal/identity.ts is R1", () => {
+    expect(
+      rulesOf([
+        fileIn("A.ts")(
+          `import * as Identity from "@beep/identity-next/Identity"\nconst $I = Identity.make("@inventory/probe")\nexport class X extends S.Class<X>($I.id("X"))(${record}) {}`
+        )
+      ])
+    ).toStrictEqual(["R1", "R5"])
+  })
+  it("another package's internal/identity is R1", () => {
+    expect(
+      rulesOf([
+        fileIn("A.ts")(
+          `import { $I } from "@inventory/kernel/internal/identity"\nexport class X extends S.Class<X>($I.id("X"))(${record}) {}`
+        )
+      ])
+    ).toStrictEqual(["R1", "R5"])
+  })
+  it("a check after the composer's annotation, and .annotate($I.named(...)) on a schema, are R7", () => {
+    expect(
+      rulesOf([
+        fileIn("A.ts")(
+          `${composer}export const N = S.String.pipe($I.annotate("N", { description: "n" }), S.check(S.isMinLength(1)))`
+        )
+      ])
+    ).toStrictEqual(["R7"])
+    expect(
+      rulesOf([fileIn("A.ts")(`${composer}export const N = S.String.annotate($I.named("N", { description: "n" }))`)])
+    ).toStrictEqual(["R7"])
+  })
+  it("one name through $I.id and $I.named in a package is R4", () => {
+    expect(
+      rulesOf([
+        fileIn("A.ts")(
+          `${composer}export class X extends S.Class<X>($I.id("X"))(${record}) {}\nexport const isX = S.makeFilter((s: string) => s.length > 0, $I.named("X", { description: "y" }))`
+        )
+      ])
+    ).toStrictEqual(["R4", "R6", "R7"])
+  })
+  it("a class record with a computed description is R6", () => {
+    expect(
+      rulesOf([
+        fileIn("A.ts")(
+          `${composer}const d = "x"\nexport class X extends S.Class<X>($I.id("X"))({ a: S.String }, { description: d }) {}`
+        )
+      ])
+    ).toStrictEqual(["R6"])
+  })
+})
+
+describe("identity rules on migrated packages", () => {
+  it("allows a prefix only when the package repeats the declaration name, in either file order", () => {
+    const prefixed = fileIn("A.ts")(
+      composer + 'class State extends S.Class<State>($I.id("ItemState"))({}, {description:"item"}) {}'
+    )
+    const plain = fileIn("Z.ts")(
+      composer + 'class State extends S.Class<State>($I.id("State"))({}, {description:"state"}) {}'
+    )
+    expect(rulesOf([prefixed, plain])).toEqual([])
+    expect(rulesOf([prefixed])).toEqual(["R3"])
+  })
+  it("exempts only the wire side attached to the schema of that same name", () => {
+    const wire = fileIn("Wire.ts")(
+      composer +
+        'export const Word = S.String.pipe($I.annotate("Word",{description:"word"}), S.annotateEncoded($I.named("Word",{description:"wire"})))'
+    )
+    expect(rulesOf([wire])).toEqual([])
+    const second = fileIn("Next.ts")(
+      composer +
+        'export const Next = S.String.pipe($I.annotate("Next",{description:"next"}), S.annotateEncoded($I.named("Word",{description:"wire"})))'
+    )
+    expect(rulesOf([second, wire])).toContain("R4")
+  })
+  it("reads a curried block name in its outer call and rejects a computed name", () => {
+    const block =
+      composer +
+      'import * as Domain from "@alchemy.run/domain"\nclass Event extends Domain.Event("Counted", {}, $I.named({description:"counted"})("Counted")) {}'
+    expect(rulesOf([fileIn("Event.ts")(block)])).toEqual([])
+    expect(rulesOf([fileIn("Event.ts")(Str.replace(')("Counted")', ")(computed)")(block))])).toContain("R2")
+  })
+  it("rejects a shortened request-context key and an identifier on a check without parameters", () => {
+    expect(
+      rulesOf([
+        fileIn("Actor.ts")(
+          composer +
+            'import * as Domain from "@alchemy.run/domain"\nclass Actor extends Domain.RequestContext<Actor>()($I.id("Actor"), S.String) {}'
+        )
+      ])
+    ).toContain("R5")
+    expect(rulesOf([fileIn("Check.ts")("const filter = S.isInt(annotations)")])).toContain("R6")
+  })
+})

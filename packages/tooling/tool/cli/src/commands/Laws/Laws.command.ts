@@ -69,6 +69,7 @@ import {
 import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { formatHookMain } from "./FormatHook.task.ts"
+import { identityLaw } from "./Identity.check.ts"
 import {
   emptyChecks,
   emptyChecksSentence,
@@ -446,6 +447,35 @@ export const formatHookCommand = Command.make("format-hook", {}, () => formatHoo
     words: "< payload.json",
     does: "Formats the file a saved Claude Code payload names, as the hook after an edit does"
   })
+)
+
+/** Checks package identities, repairs mechanical cases or prints a workspace census. */
+export const identityCommand = Command.make(
+  "identity",
+  {
+    write,
+    tests: Flag.Boolean("tests").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Convert old composer calls in tests")
+    ),
+    census: Flag.Boolean("census").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Count declarations in all owned workspaces")
+    )
+  },
+  (flags) =>
+    Effect.flatMap(
+      identityLaw(flags),
+      emit((line: Line) => line)
+    )
+).pipe(
+  Command.withDescription("Checks that each declaration takes its name from its package composer"),
+  examples([
+    { does: "Checks source declarations in covered packages" },
+    { words: "--write", does: "Repairs mechanical naming changes" },
+    { words: "--write --tests", does: "Converts test calls of the old composer" },
+    { words: "--census", does: "Counts names and missing composers across workspaces" }
+  ])
 )
 
 /**
@@ -1085,6 +1115,7 @@ export const lawsCommand = Command.make("laws").pipe(
     formatCommand.pipe(withReach("kit")),
     formatHookCommand.pipe(withReach("offered to the kit")),
     hazardsCommand.pipe(withReach("offered to beep-effect")),
+    identityCommand.pipe(withReach("offered to beep-effect")),
     importsCommand.pipe(withReach("offered to beep-effect")),
     internalsCommand.pipe(withReach("offered to beep-effect")),
     keysCommand.pipe(withReach("offered to the kit")),
