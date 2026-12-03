@@ -790,7 +790,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   }
 
   /** A record with a hand-written `identifier:` (a literal, or the old composer's `make`). */
-  const recordRule = (node: Node, parent: O.Option<Node>, scope: Scope): void => {
+  const recordRule = (node: Node, parent: O.Option<Node>): void => {
     if (MutableHashSet.has(taken, node.start) || node.type !== "ObjectExpression") return
     const property = propertyIn({ record: node, key: "identifier" })
     const value = O.flatMap(property, (p) => bareAt({ node: p, key: "value" }))
@@ -813,8 +813,8 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     if (!annotationLike) return
     MutableHashSet.add(taken, node.start)
     const name = given.value
-    if (scope.inFunction && O.isNone(oldMake))
-      return leave({ node, reason: `the record naming ${name} is built inside a function: a person decides its name` })
+    // Inside a function too (a callback of `mapMembers`, a class built per call): the name moves to the composer as
+    // written, and where it is not the declaration's own, the law's R2 hands it to a person.
     const markMake = (): void =>
       O.match(oldMake, {
         onNone: () => undefined,
@@ -1097,7 +1097,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
         onSome: ({ name, init }) => constRule({ name, init, scope, exported: HashSet.has(exported, name) })
       })
     if (node.type === "CallExpression" && isBlockCall(node)) blockRule(node, scope)
-    if (node.type === "ObjectExpression") recordRule(node, parent, scope)
+    if (node.type === "ObjectExpression") recordRule(node, parent)
     if (node.type === "CallExpression" || node.type === "TaggedTemplateExpression") oldRule(node, parent)
     namedRule(node)
     const keep = node.type === "Program" || node.type === "ExportNamedDeclaration" || node.type === "VariableDeclaration" || node.type === "ExportDefaultDeclaration"
