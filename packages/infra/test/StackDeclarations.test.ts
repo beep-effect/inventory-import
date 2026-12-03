@@ -258,6 +258,7 @@ layer(
         conditions: { include: ["~DEFAULT_BRANCH"] },
         bypassActors: adminBypass,
         pullRequest: { requiredApprovingReviewCount: 0 },
+        mergeQueue: { mergeMethod: "MERGE" },
         requiredStatusChecks: { checks: [{ context: checkName }, { context: proofsName }] },
         deletion: true,
         nonFastForward: true
