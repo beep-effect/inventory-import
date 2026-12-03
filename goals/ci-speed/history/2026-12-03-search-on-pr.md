@@ -1,6 +1,7 @@
 ---
 type: History
 title: "ci-speed step 17: a smaller search of the catalog's model on a pull request"
+description: "Where the search of the catalog's model spends its time, the one-instance cut a pull request runs, and its first hosted time."
 date: 2026-12-03
 ---
 
@@ -48,4 +49,9 @@ pull request's run has it.
 
 ## Seen on CI
 
-Not yet.
+#784's own run, 47079543810, the first with `PROPERTY_RUNS=short` set for the search: "A smaller search on a pull
+request" ran, and the job "The search of the model" took 332 s, `@inventory/catalog-domain#verify` 299 s (turbo's
+summary, a miss) and `@inventory/usage-domain#verify` 31 s beside it, against a median of about 676 s for the job
+on the eight runs of 2026-12-03 before it. Better than the 400 s expected. Benjamin merged #784 (6463c44a) at
+09:52; the run went red afterwards on "The root laws", on `docs:check` lines of two other goals' plans
+(alchemy-domain-uptake, ci-cache), none of this change's files.

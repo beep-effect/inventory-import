@@ -86,7 +86,10 @@ Three things carry it, in this order of return:
 - [x] The 8 seeds' orderings are pinned and each fails against the code before its fix: the commits and the
       failing output in PLAN (ten seeds, "Step 4" and "Step 14").
 - [ ] Median run on pull requests at most 420 s over ten runs after the last step, against 673 s before, with the
-      before and after in PLAN.
+      before and after in PLAN. A run's time is its longest job, from that job's start to its end, not the span from
+      its first job's start to its last job's end, which also holds the time jobs wait for a runner (Benjamin,
+      2026-12-03:
+      [decision](../../explorations/ideal-architecture/decisions/2026-12-03-ci-speed-the-420-s-box-measures-the-longest-job.md)).
 - [ ] `bun run check:full` passes at every commit, and `docs/standards/engineering.md` says what CI now carries.
 
 ## Decisions
