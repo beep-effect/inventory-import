@@ -13,6 +13,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import { CST, isMap, isScalar, parseDocument } from "yaml"
@@ -85,7 +86,7 @@ export declare namespace RetypeFinding {
 export const retypeSentence: (finding: RetypeFinding) => Line = RetypeFinding.match({
   Retyped: ({ file, line, from, to }) => out(`docs retype  ${file}:${line}  ${from} -> ${to}`),
   Unchanged: ({ from, to }) =>
-    out(`docs retype  no document names ${A.join(from, ", ")}; nothing changed (${to} stays as it is)`)
+    out(`docs retype  no document needs retyping from ${A.join(from, ", ")} to ${to}; nothing changed`)
 })
 
 /** Replaces only the selected YAML scalar, preserving comments and the original line endings. */
@@ -154,7 +155,7 @@ const toRetype = (input: {
 export const docsRetype = Effect.fn("Docs.retype")(function* (input: {
   readonly from: ReadonlyArray<string>
   readonly to: DocumentTypeName
-}): Effect.fn.Return<ReadonlyArray<RetypeFinding>, RepoError, Corpus | Repo | FileSystem.FileSystem> {
+}): Effect.fn.Return<ReadonlyArray<RetypeFinding>, RepoError, Corpus | Repo | FileSystem.FileSystem | Scope.Scope> {
   const corpus = yield* Corpus
   const repo = yield* Repo
   const graph = yield* corpus.graph
@@ -166,38 +167,62 @@ export const docsRetype = Effect.fn("Docs.retype")(function* (input: {
   const edits = yield* Effect.forEach(
     targets,
     Effect.fnUntraced(function* (target): Effect.fn.Return<
-      { readonly path: string; readonly text: string; readonly finding: RetypeFinding },
-      RepoError
+      {
+        readonly path: string
+        readonly file: FileSystem.File
+        readonly bytes: Uint8Array
+        readonly finding: RetypeFinding.Retyped
+      },
+      RepoError,
+      Scope.Scope
     > {
       const path = repo.join(root, target.file)
       if ((yield* realPath(path)) !== path)
         return yield* RepoError.make({ path, message: `${target.file}: cannot retype through a symbolic link` })
-      const text = yield* repo.text(path)
+      const ioError = (cause: { readonly message: string }) => RepoError.make({ path, message: cause.message })
+      const file = yield* fs.open(path, { flag: "r+", noFollow: true }).pipe(Effect.mapError(ioError))
+      const bytes = yield* fs.readFile(path).pipe(Effect.mapError(ioError))
+      const text = yield* Effect.try({
+        try: () => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes),
+        catch: () => RepoError.make({ path, message: `${target.file}: invalid UTF-8` })
+      })
       const next = retyped({ ...target, text, to: input.to })
       if (O.isNone(next))
         return yield* RepoError.make({
           path,
           message: `${target.file}: could not replace the selected YAML type value`
         })
-      return { path, text: next.value, finding: RetypeFinding.cases.Retyped.make({ ...target, to: input.to }) }
+      return {
+        path,
+        file,
+        bytes: new TextEncoder().encode(next.value),
+        finding: RetypeFinding.cases.Retyped.make({ ...target, to: input.to })
+      }
     }),
     { concurrency: 1 }
+  ).pipe(
+    Effect.mapError((error) => RepoError.make({ path: error.path, message: `${error.message}; no files written` }))
   )
-  const encoder = new TextEncoder()
   yield* Effect.forEach(
     edits,
-    (edit) =>
-      fs.open(edit.path, { flag: "r+", noFollow: true }).pipe(
-        Effect.flatMap((file) => {
-          const bytes = encoder.encode(edit.text)
-          return file.writeAll(bytes).pipe(Effect.andThen(file.truncate(bytes.length)))
-        }),
-        Effect.scoped,
-        Effect.mapError((cause) => RepoError.make({ path: edit.path, message: cause.message }))
+    (edit, index) =>
+      edit.file.writeAll(edit.bytes).pipe(
+        Effect.andThen(edit.file.truncate(edit.bytes.length)),
+        Effect.mapError((cause) =>
+          RepoError.make({
+            path: edit.path,
+            message: `${edit.finding.file}: write failed; this file may be partially written: ${cause.message}. Completed edits:\n${
+              A.join(
+                A.map(A.take(edits, index), (one) => retypeSentence(one.finding).text),
+                "\n"
+              ) || "none"
+            }`
+          })
+        )
       ),
     { concurrency: 1, discard: true }
   )
   return A.isReadonlyArrayNonEmpty(edits)
     ? A.map(edits, (edit) => edit.finding)
     : [RetypeFinding.cases.Unchanged.make({ from: input.from, to: input.to })]
-})
+}, Effect.scoped)

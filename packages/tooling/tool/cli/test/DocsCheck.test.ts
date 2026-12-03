@@ -102,7 +102,7 @@ const passing: Tree = {
  * `docs commands --write` and `docs map --write`, then `docs check` after `then` wrote its files: whether the check
  * passed and what it printed.
  */
-const run = (then: Tree) =>
+const run = (then: Readonly<Record<string, string | ((page: string) => string)>>) =>
   inTree(
     passing,
     Effect.gen(function* () {
@@ -128,10 +128,19 @@ const run = (then: Tree) =>
       const cli = (words: ReadonlyArray<string>) => beep(words).pipe(Effect.provideContext(runner))
       yield* cli(["docs", "commands", "--write"])
       yield* cli(["docs", "map", "--write"])
-      yield* Effect.forEach(R.toEntries(then), ([file, text]) => repo.write(repo.join(repo.root, file), text), {
-        concurrency: 1,
-        discard: true
-      })
+      yield* Effect.forEach(
+        R.toEntries(then),
+        ([file, change]) => {
+          const path = repo.join(repo.root, file)
+          return typeof change === "string"
+            ? repo.write(path, change)
+            : repo.text(path).pipe(
+                Effect.map(change),
+                Effect.flatMap((text) => repo.write(path, text))
+              )
+        },
+        { concurrency: 1, discard: true }
+      )
       const mark = yield* consoleMark
       const passed = yield* Effect.isSuccess(cli(["docs", "check"]))
       const [outs, errs] = yield* linesSince(mark)
@@ -156,6 +165,7 @@ describe("docs check, whole", () => {
       const said = [
         "docs:check OK  0 frozen logs are as they were frozen; 1 decision files are named and say their state",
         "docs:check OK  the 0 decisions main holds as answered that this branch changes keep their words and values",
+        "docs:check OK  the 0 decisions main does not hold yet carry the who-chose fields",
         "docs:check OK  the 0 status cells of 0 plans are each one word",
         "docs:check OK  the plans were not compared with main",
         "docs:check OK  docs/commands.md is what the CLIs' help",
@@ -173,6 +183,32 @@ describe("docs check, whole", () => {
         "docs:check OK  11 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 0 Glossary"
       ])
     })
+  )
+
+  it.effect("prints both diagnostics for a type typo on the generated commands page", () =>
+    Effect.map(run({ "docs/commands.md": Str.replace("type: Reference", "type: Ledger") }), ({ passed, err }) => {
+      expect(passed).toBe(false)
+      expect(A.join(err, "\n")).toContain("is not what the CLIs' help makes of it")
+      expect(A.join(err, "\n")).toContain('docs/commands.md:2 gives `type` "Ledger"')
+      expect(A.join(err, "\n")).toContain(
+        "Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note or Glossary"
+      )
+    })
+  )
+
+  it.effect("reports each malformed choice once with the decision check's explanation", () =>
+    Effect.map(
+      run({
+        "decisions/2026-12-03-b.md":
+          "---\ntype: Decision\ntitle: B\ndate: 2026-12-03\nstate: answered\nchose: nobody\nasked: chat\noptions: [A]\nrecommended: B\nanswer: A\n---\n"
+      }),
+      ({ passed, err }) => {
+        expect(passed).toBe(false)
+        expect(err).toHaveLength(2)
+        expect(err[0]).toContain("the value of chose: does not read")
+        expect(err[1]).toContain('recommended: "B" is none of the options')
+      }
+    )
   )
 
   it.effect(
@@ -196,10 +232,12 @@ describe("docs check, whole", () => {
   it.effect(
     "refuses a link to nothing through its corpus part",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
-      const { passed, err } = yield* run({ "docs/b.md": "---\ntype: Note\n---\n\nSee [gone](gone.md).\n" })
+      const { passed, err } = yield* run({
+        "docs/b.md": "---\ntype: Note\ntitle: B\ndescription: A link.\n---\n\nSee [gone](gone.md).\n"
+      })
       expect(passed).toBe(false)
       expect(firstLines(err)).toEqual([
-        "docs:check FAIL  docs/b.md:5 links to gone.md, where git holds nothing (a file it ignores is nothing, as on CI). Point"
+        "docs:check FAIL  docs/b.md:7 links to gone.md, where git holds nothing (a file it ignores is nothing, as on CI). Point"
       ])
     })
   )

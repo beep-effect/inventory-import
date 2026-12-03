@@ -281,3 +281,27 @@ The requested root-script sweep then landed at `c1ea8f495`. After merging it, bo
 rebuilt. The script rewriter found one example in the whole-command test, where the fixture itself defines
 the script; main retains that same example. The docs check at 15:45 UTC passed in 2.64 seconds, with the
 same 1,283 typed documents and no new findings. The previous integration passed all 89 changed-workspace tasks.
+
+## Round 2
+
+Integrated main at `13169caef0a6e6e481f34a776cd0549175278784` and the who-chose branch at
+`c0f52f896d22b8712b37503d9f66df87951a3045`. Decisions admit the five optional choice fields using
+the same field schemas the decision check reads. That check holds their presence and relationships.
+Other types refuse them. The types check runs even if a generated page or another independent check fails.
+When both checks find the same malformed choice field, the command prints the decision check's explanation once.
+
+Retyping opens all selected files for writing before the first edit. It retains a UTF-8 byte-order mark and
+refuses invalid UTF-8 before writing. A failed preflight leaves every file intact. A write failure identifies
+the affected file and the completed edits. An equal source and destination reports that nothing needs retyping.
+The types check again names a missing lifecycle README. Writer and reviewer names must contain a nonblank
+character, and a regression fixture exercises an extra key inside a stamp. Both generated pages were rebuilt.
+
+The real-tree check at 16:07:59 UTC on December 3 held 1,296 typed documents. The parsed graph counted 676
+Decision, 171 History, 99 Reference, 101 Research, 66 Plan, 63 Goal, 39 Standard, 22 Brief, 15 Exploration,
+11 Capture, 6 Decisions, 2 Index, 17 Guide, 7 Note and 1 Glossary. Six reserved documents brought the corpus
+to 1,302. All 6,723 internal links resolved. No document from main required a type or key change.
+
+The full docs command exited 1. The decision on allowing `verified` on Guide and Standard, introduced by
+`b3f390863` on this branch, predates the five fields and is new relative to main. The who-chose rule requires
+all five on that answered decision. The review instruction protects decision files from edits. Its existing
+Answer and frontmatter are intact pending the owner's resolution.

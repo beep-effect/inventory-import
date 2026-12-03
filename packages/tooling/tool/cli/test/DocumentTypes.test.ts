@@ -39,7 +39,7 @@ const head = "title: T\ndescription: D.\n"
 /** One document of each of the fifteen types, each with every key its type allows, and the two READMEs. */
 const every: Tree = {
   "decisions/2026-12-03-a.md":
-    "---\ntype: Decision\ntitle: A\ndate: 2026-12-03\nstate: answered\nreversal: Undo it.\nsupersedes: 2026-12-01-b.md\ngoverns:\n  - src/a.ts\n  - src/b.ts#make\n---\n",
+    "---\ntype: Decision\ntitle: A\ndate: 2026-12-03\nstate: answered\nchose: benjamin\nasked: dialog\noptions: [A, B]\nrecommended: A\nanswer: B\nreversal: Undo it.\nsupersedes: 2026-12-01-b.md\ngoverns:\n  - src/a.ts\n  - src/b.ts#make\n---\n",
   "decisions/2026-12-03-b.md":
     '---\ntype: Decision\ntitle: B\ndate: 2026-12-03\nstate: superseded\nsupersedes:\n  - "decisions/2026-12-01-c#its second part"\nsuperseded_by: The registry clause of 2026-12-03-a.md\n---\n',
   "goals/g/history/2026-12-03-a.md": `---\ntype: History\n${head}from: goals/g\ndate: 2026-12-03\n---\n`,
@@ -84,7 +84,7 @@ describe("docs check, the schemas of the document types", () => {
   const matrix: Record<DocumentTypeName, readonly [ReadonlyArray<string>, ReadonlyArray<string>]> = {
     Decision: [
       ["type", "title", "date", "state"],
-      ["reversal", "supersedes", "superseded_by", "governs"]
+      ["reversal", "supersedes", "superseded_by", "governs", "chose", "asked", "options", "recommended", "answer"]
     ],
     History: [common, ["date", "from"]],
     Reference: [common, ["tags", "from"]],
@@ -112,6 +112,11 @@ describe("docs check, the schemas of the document types", () => {
         description: "D",
         date: "2026-12-03",
         state: "open",
+        chose: "benjamin",
+        asked: "dialog",
+        options: ["A", "B"],
+        recommended: "A",
+        answer: "B",
         reversal: "undo",
         supersedes: ["a"],
         superseded_by: ["b"],
@@ -154,6 +159,32 @@ describe("docs check, the schemas of the document types", () => {
       expect(S.resolveAnnotationsKey(alternative)?.description).toBeDefined()
     expect(ReferenceFrontmatter.make({ type: "Reference", title: "T", description: "D" }).from).toEqual(O.none())
   })
+
+  it("rejects blank stamp names and undeclared stamp keys", () => {
+    for (const key of ["generated", "verified"]) {
+      for (const stamp of [
+        { by: "  \t ", at: "2026-12-03T18:00:00Z" },
+        { by: "Reader", at: "2026-12-03T18:00:00Z", typo: "x" }
+      ]) {
+        assertNone(S.decodeOption(DocumentFrontmatter)({ type: "Guide", title: "T", description: "D", [key]: stamp }))
+      }
+    }
+  })
+
+  it.effect("lists the allowed keys when a Guide carries chose", () =>
+    Effect.map(refusalOf({ "docs/guide.md": `---\ntype: Guide\n${head}chose: benjamin\n---\n` }), (lines) => {
+      expect(lines).toEqual([
+        "err: docs:check FAIL  docs/guide.md:5 gives a Guide the key `chose`, which the type does not declare: a Guide carries\n    `type`, `title` and `description` and may carry `tags`, `status`, `verified`, `generated` or `reach`; take `chose` out, or spell it as one of those (docs/laws.md)."
+      ])
+    })
+  )
+
+  it.effect("names the absent README of a populated lifecycle", () =>
+    Effect.map(checked(R.remove(every, "goals/README.md")), (report) => {
+      expect(report.failed).toBe(true)
+      expect(printed(report)[0]).toContain("goals/README.md")
+    })
+  )
 
   it("requires an ISO time on a real calendar day for writer and reviewer stamps", () => {
     const values = ["December 3, 2026", "12/03/2026", "42", "2026-12-03", "2026-02-31T00:00:00Z"]

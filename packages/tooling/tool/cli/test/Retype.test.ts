@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as PlatformError from "effect/PlatformError"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -93,9 +94,108 @@ describe("docs retype", () => {
         "---\ntype: Playbook\n---\n"
       ])
       expect(printed(second)).toEqual([
-        "out: docs retype  no document names Tooling Guide, Playbook; nothing changed (Guide stays as it is)"
+        "out: docs retype  no document needs retyping from Tooling Guide, Playbook to Guide; nothing changed"
       ])
     })
+  )
+
+  it.effect("preserves a UTF-8 BOM and CRLF and reports an equal destination truthfully", () =>
+    inTree(
+      { "docs/a.md": "\ufeff---\r\ntype: Old\r\n---\r\n" },
+      Effect.gen(function* () {
+        yield* onMain()
+        const fs = yield* FileSystem.FileSystem
+        const repo = yield* Repo
+        const corpus = yield* Layer.build(CorpusLive)
+        yield* docsRetype({ from: ["Old"], to: "Guide" }).pipe(Effect.provideContext(corpus))
+        const rewritten = yield* fs.readFile(repo.join(repo.root, "docs/a.md")).pipe(Effect.orDie)
+        expect(new Uint8Array(rewritten)).toEqual(new TextEncoder().encode("\ufeff---\r\ntype: Guide\r\n---\r\n"))
+        const again = yield* Layer.build(CorpusLive)
+        const result = yield* docsRetype({ from: ["Guide"], to: "Guide" }).pipe(
+          Effect.provideContext(again),
+          Effect.map(render(retypeSentence))
+        )
+        expect(printed(result)).toEqual([
+          "out: docs retype  no document needs retyping from Guide to Guide; nothing changed"
+        ])
+      })
+    )
+  )
+
+  for (const obstacle of ["read-only", "invalid UTF-8"]) {
+    it.effect(`checks every target before writing when the last one is ${obstacle}`, () =>
+      inTree(
+        { "docs/a.md": tree["docs/b.md"], "docs/z.md": tree["docs/b.md"] },
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem
+          const repo = yield* Repo
+          const a = repo.join(repo.root, "docs/a.md")
+          const z = repo.join(repo.root, "docs/z.md")
+          const before = yield* fs.readFile(a).pipe(Effect.orDie)
+          const last = obstacle === "read-only" ? before : new Uint8Array([...before, 0xe9])
+          yield* fs.writeFile(z, last).pipe(Effect.orDie)
+          if (obstacle === "read-only") yield* fs.chmod(z, 0o444).pipe(Effect.orDie)
+          yield* onMain()
+          const corpus = yield* Layer.build(CorpusLive)
+          const failure = yield* docsRetype({ from: ["Playbook"], to: "Guide" }).pipe(
+            Effect.provideContext(corpus),
+            Effect.flip
+          )
+          expect(failure.message).toContain("docs/z.md")
+          expect(failure.message).toContain("no files written")
+          const firstBytes = yield* fs.readFile(a).pipe(Effect.orDie)
+          expect(firstBytes).toEqual(before)
+          const lastBytes = yield* fs.readFile(z).pipe(Effect.orDie)
+          expect([...lastBytes]).toEqual([...last])
+        })
+      )
+    )
+  }
+
+  it.effect("names every completed edit when a later write fails after preflight", () =>
+    inTree(
+      { "docs/a.md": tree["docs/b.md"], "docs/z.md": tree["docs/b.md"] },
+      Effect.gen(function* () {
+        yield* onMain()
+        const repo = yield* Repo
+        const fs = yield* FileSystem.FileSystem
+        const last = repo.join(repo.root, "docs/z.md")
+        const corpus = yield* Layer.build(CorpusLive)
+        const failure = yield* docsRetype({ from: ["Playbook"], to: "Guide" }).pipe(
+          Effect.provideContext(corpus),
+          Effect.provideService(FileSystem.FileSystem, {
+            ...fs,
+            open: (path, options) =>
+              fs.open(path, options).pipe(
+                Effect.map((file) =>
+                  path === last
+                    ? {
+                        ...file,
+                        truncate: (length) => file.truncate(length),
+                        writeAll: () =>
+                          Effect.fail(
+                            PlatformError.systemError({
+                              _tag: "Unknown",
+                              module: "FileSystem",
+                              method: "write",
+                              description: "fixture write failure"
+                            })
+                          )
+                      }
+                    : file
+                )
+              )
+          }),
+          Effect.flip
+        )
+        expect(failure.message).toContain("docs/z.md: write failed")
+        expect(failure.message).toContain("Completed edits:\ndocs retype  docs/a.md:2  Playbook -> Guide")
+        const first = yield* repo.text(repo.join(repo.root, "docs/a.md"))
+        const second = yield* repo.text(last)
+        expect(first).toContain("type: Guide")
+        expect(second).toBe(tree["docs/b.md"])
+      })
+    )
   )
 
   it.effect("refuses an alias before writing either path", () =>

@@ -37,7 +37,7 @@ copied tests included, with no override.
   step 1; `docs:check`): on a branch, a decision file `main` holds as answered (or superseded), in the root's
   `decisions/`, an exploration's or a goal's, keeps its body and every value of its frontmatter as `main` has them,
   compared with where the branch left `main` as the plan law is, on a branch of Markdown alone too. Four edits pass:
-  a key `main` lacks added, `governs:` changed, added or taken away (it follows the code that cites the decision:
+  a key outside the who-chose fields that `main` lacks added, `governs:` changed, added or taken away (it follows the code that cites the decision:
   `explorations/knowledge-format/decisions/2026-12-03-the-freeze-skips-governs.md`), a link's destination changed (its
   text and every other character kept; an autolink's address is its text, and stays), and the marks
   `bun run beep decisions supersede` writes. A change of mind is a new decision whose `supersedes:` lists what it
@@ -95,6 +95,24 @@ copied tests included, with no override.
   no link of its body outside code (a fence, an indented block, a code span, a comment) names a path where git holds nothing (a file git ignores is nothing, as on CI). Each refusal names the file and the
   line; `bun run beep docs graph` prints the same lists and fails nothing. A link's anchor is not checked, nor a link
   written as an HTML tag; a Markdown link inside an HTML block is checked, though GitHub shows it as text.
+- **A new decision says who chose** (Benjamin, 2026-12-03,
+  `explorations/knowledge-format/decisions/2026-12-03-who-chose-is-fields-on-a-new-decision.md` and
+  `2026-12-03-the-who-chose-fields.md`; goals/decisions-frozen, step 2; `docs:check`): a decision file `main` does not
+  hold yet, by the comparison the freeze makes (a branch of Markdown alone included), carries five frontmatter fields
+  once answered or superseded: `chose` (`benjamin`, or `orchestrator` under delegation), `asked` (`dialog`, `chat` or
+  `delegated`), `options` (a YAML list of the labels offered, each different), `recommended` (one of them) and
+  `answer` (one of them, or Benjamin's own words outside the options; the orchestrator's answer is always one of
+  them). An open one carries `options` and `recommended`, and `chose`, `asked` or `answer` on it is refused.
+  `chose: orchestrator` goes with `asked: delegated` and nothing else. A decision `main` holds is never refused for
+  lacking them, and none is backfilled; whatever of them any decision carries is held to the same shapes. Omit the
+  dialog’s ` (Recommended)` suffix from every stored label. For a question with several answers, offer the sets as
+  labels (for example, “All four” and “The first three”) and write one label each in `recommended` and `answer`. A
+  decision that `main` holds as answered or superseded cannot gain any of these fields. One that `main` holds as open
+  may gain them when answered; any supplied fields must be valid. Each refusal
+  names the file and the line and prints the fields to write. Agreement is computed (`agreementOf`): `agree`,
+  `against`, or `unknown` for a decision without them, and `bun run beep decisions list --against <packet>` prints the
+  decisions taken against the recommendation, then those it cannot tell, then those that agree. Its tests are
+  `packages/tooling/tool/cli/test/DecisionsChoice.test.ts`.
 - **A typed value is decoded or proved** (Benjamin, 2026-11-30 and 2026-12-01; `docs/standards/schema-first.md`,
   SF-11; goals/reference-grade, step 5): no property named `disableChecks` outside a schema's decode, that is the
   `decode` of `S.decodeTo`, `S.decode` or a `SchemaTransformation`, in any code file under `apps/` and `packages/`

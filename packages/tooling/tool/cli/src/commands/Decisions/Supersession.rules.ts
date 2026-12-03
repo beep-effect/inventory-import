@@ -68,8 +68,12 @@ export const entryOf = (reference: Pick<DecisionReference, "decision" | "part">)
 export const isLegacy = (input: { readonly file: string; readonly key: LegacyKey; readonly value: unknown }): boolean =>
   A.some(legacyValues, (kept) => kept.file === input.file && kept.key === input.key && kept.value === input.value)
 
-/** A schema's words for a value it refused, on one line. */
-const saidOf = (error: S.SchemaError): string => Str.replace(/\s*\n\s*/g, "; ")(error.message)
+/**
+ * A schema's words for a value it refused, on one line.
+ *
+ * @category rules
+ */
+export const saidOf = (error: S.SchemaError): string => Str.replace(/\s*\n\s*/g, "; ")(error.message)
 
 /**
  * The decisions a link field names: none when the key is absent, and the schema's words when its value is no list of
@@ -309,6 +313,7 @@ export const wantedMarks = (input: {
       FrozenChanged: () => [],
       FrozenMissing: () => [],
       NewLog: () => [],
+      IrregularPath: () => [],
       Misnamed: () => [],
       Unreadable: () => [],
       Unmarked: () => [],

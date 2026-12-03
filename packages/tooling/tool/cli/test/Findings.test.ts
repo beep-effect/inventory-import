@@ -1125,7 +1125,7 @@ members<RetypeFinding>("docs retype", RetypeFinding, retypeSentence, {
   ],
   Unchanged: [
     RetypeFinding.cases.Unchanged.make({ from: ["Scope", "note"], to: "Reference" }),
-    "out: docs retype  no document names Scope, note; nothing changed (Reference stays as it is)"
+    "out: docs retype  no document needs retyping from Scope, note to Reference; nothing changed"
   ]
 })
 

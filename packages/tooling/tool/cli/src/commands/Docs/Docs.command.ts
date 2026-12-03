@@ -24,7 +24,9 @@ import { helpTreeOf } from "@beep/cli-help/Walk"
 
 import { door, example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
+import { choiceSentence, choices } from "../Decisions/Choice.check.ts"
 import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
+import { ChoiceFinding } from "../Decisions/Decisions.schema.ts"
 import { freeze, freezeSentence } from "../Decisions/Freeze.check.ts"
 import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
 import { corpusCheck, corpusSentence } from "./Corpus.check.ts"
@@ -33,7 +35,7 @@ import { CorpusLive } from "./Corpus.service.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
 import { docsModel, modelSentence } from "./DocModel.task.ts"
 import { DocumentTypeName } from "./DocumentType.schema.ts"
-import { typeSentence, typesCheck } from "./DocumentTypes.check.ts"
+import { TypeFinding, typeSentence, typesCheck } from "./DocumentTypes.check.ts"
 import { docsGraph, graphSentence } from "./Graph.task.ts"
 import { helpFindings, helpSentence, helpTargets } from "./Help.check.ts"
 import { lawsPageOrder, lawsPageSentence } from "./LawsPage.check.ts"
@@ -103,7 +105,7 @@ const pageAndHelp = (root: Command.Command.Any) =>
 /**
  * `docs check`: the frozen logs are unchanged and each decision file is whole, its `supersedes:` and the old file's
  * `superseded_by:` agree, a decision main holds as answered is unchanged but for a link's target, a new key,
- * `governs:` and the marks of `decisions supersede`, a plan's status cells are one word and a plan main holds changes
+ * `governs:` and the marks of `decisions supersede`, a new decision says who chose it, a plan's status cells are one word and a plan main holds changes
  * only in them and new rows, `docs/commands.md` is current, every command, flag and
  * argument of the three CLIs has a description and every command an example, `docs/laws.md`'s lists are in name
  * order, every numbered rule of a standard ends with its one `Check:` or `Judged:` line, the map page is current,
@@ -118,35 +120,50 @@ const pageAndHelp = (root: Command.Command.Any) =>
  */
 const docsCheckCommand = (root: () => Command.Command.Any) =>
   Command.make("check", {}, () =>
-    Effect.flatMap(decisions(), (findings) =>
-      emit(decisionsSentence)(findings).pipe(
-        Effect.tapError(() => withCorpus(Effect.flatMap(typesCheck(), emit(typeSentence))))
-      )
-    ).pipe(
-      Effect.andThen(Effect.flatMap(freeze(), emit(freezeSentence))),
-      Effect.andThen(Effect.flatMap(planStatus(), emit(planStatusSentence))),
-      Effect.andThen(Effect.flatMap(planChanges(), emit(planChangesSentence))),
-      Effect.andThen(pageAndHelp(root())),
-      Effect.andThen(Effect.flatMap(docsMap({ laws: lawRowsOf(root()), write: false }), emit(mapSentence))),
-      Effect.andThen(Effect.flatMap(lawsPageOrder(), emit(lawsPageSentence))),
-      Effect.andThen(
-        Effect.flatMap(ruleChecks({ tree: helpTreeOf({ root: root(), door }) }), emit(ruleChecksSentence))
-      ),
-      Effect.andThen(
-        withCorpus(
-          Effect.flatMap(corpusCheck(), emit(corpusSentence)).pipe(
-            Effect.andThen(Effect.flatMap(okfCheck(), emit(okfSentence))),
-            Effect.andThen(Effect.flatMap(typesCheck(), emit(typeSentence)))
+    withCorpus(
+      Effect.gen(function* () {
+        const decisionsResult = yield* Effect.result(
+          Effect.flatMap(decisions(), emit(decisionsSentence)).pipe(
+            Effect.andThen(Effect.flatMap(freeze(), emit(freezeSentence)))
           )
         )
-      )
+        const choiceFindings = yield* choices()
+        const choiceResult = yield* Effect.result(emit(choiceSentence)(choiceFindings))
+        const rest = yield* Effect.result(
+          decisionsResult.pipe(
+            Effect.fromResult,
+            Effect.andThen(Effect.fromResult(choiceResult)),
+            Effect.andThen(Effect.flatMap(planStatus(), emit(planStatusSentence))),
+            Effect.andThen(Effect.flatMap(planChanges(), emit(planChangesSentence))),
+            Effect.andThen(pageAndHelp(root())),
+            Effect.andThen(Effect.flatMap(docsMap({ laws: lawRowsOf(root()), write: false }), emit(mapSentence))),
+            Effect.andThen(Effect.flatMap(lawsPageOrder(), emit(lawsPageSentence))),
+            Effect.andThen(
+              Effect.flatMap(ruleChecks({ tree: helpTreeOf({ root: root(), door }) }), emit(ruleChecksSentence))
+            ),
+            Effect.andThen(Effect.flatMap(corpusCheck(), emit(corpusSentence))),
+            Effect.andThen(Effect.flatMap(okfCheck(), emit(okfSentence)))
+          )
+        )
+        const types = yield* typesCheck()
+        const unread = A.filter(choiceFindings, ChoiceFinding.guards.Unread)
+        yield* emit(typeSentence)(
+          A.filter(
+            types,
+            (finding) =>
+              !TypeFinding.guards.WrongShape(finding) ||
+              !A.some(unread, (one) => one.file === finding.file && one.key === finding.key)
+          )
+        )
+        return yield* Effect.fromResult(rest)
+      })
     )
   ).pipe(
     Command.withShortDescription(
       "Every document of docs/, goals/, explorations/ and decisions/ has frontmatter that is a YAML mapping, links that lead somewhere, a type (OKF 0.3, our own check) and the keys the schema of its type declares, the standards' rules end with their check, the CLIs' help is whole, and docs/commands.md and docs/map.md are current"
     ),
     Command.withDescription(
-      "Check that the frozen decision logs are unchanged and each decision file is named and says its state, that a decision `main` holds as answered changes on a branch only in a link's target, its `governs:`, a key `main` lacks and the marks `bun run beep decisions supersede` writes (a branch of Markdown alone is compared too), that each entry of a decision's `supersedes:` names a decision file, whole or `#<part>`, and is answered by that decision's `superseded_by:` and the other way round, with `state: superseded` exactly where the whole is replaced, and that an open decision supersedes nothing, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every numbered rule of a standard (a heading `XX-N` in `docs/standards/`) ends with one closing line, `Check: \`<command>\`` naming the command that holds it (a script of the root's package.json; after `bun run beep`, a command of its help) or `Judged: <who>` naming who judges it, that every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` that git would commit has frontmatter that is a YAML mapping (or no frontmatter block at all) and no link of its body outside code to a path where git holds nothing, each refusal with the file and the line (goals/documents-graph, step 2), that each of those documents holds to Open Knowledge Format 0.3 by this repository's own check, every folder a bundle: a document has frontmatter naming its `type`, an `index.md` has a section under a heading and frontmatter only at its folder's root (there `okf_version: \"0.3\"`, `title`, `description`, `license` and keys of our own, no key OKF gives a concept), and a `log.md` has no frontmatter and its level-two headings are days written YYYY-MM-DD, newest first, and each of the four folders has a root `index.md` declaring `okf_version: \"0.3\"`, that each of those documents' frontmatter decodes with the schema of its type: the `type` is one of the fifteen (Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note, Glossary), every key is one the type declares, each key it requires is there and each value has its shape (a goal's `status` active, done or dropped; an exploration's `status` active, parked, graduated or dropped and its `stage` capture, research, shape or graduated; a page's `status` draft, stable or deprecated; `generated` a writer and a time), each refusal listing what is allowed, with the file and the line, and that `goals/README.md` and `explorations/README.md` name the same words for those keys as the schemas, which are the one source of them, that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI, and that `docs/map.md` is what `bun run beep docs map --write` writes from the module kinds and the standards, with each kind's file to copy there and of its kind, each of its laws a command of `bun run beep laws`, and each law and each standard naming its reach (`kit`, `offered to the kit`, `offered to beep-effect` or `own`). Runs no Bash."
+      "Check that the frozen decision logs are unchanged and each decision file is named and says its state, that a decision `main` holds as answered changes on a branch only in a link's target, its `governs:`, a key `main` lacks and the marks `bun run beep decisions supersede` writes (a branch of Markdown alone is compared too), that each entry of a decision's `supersedes:` names a decision file, whole or `#<part>`, and is answered by that decision's `superseded_by:` and the other way round, with `state: superseded` exactly where the whole is replaced, and that an open decision supersedes nothing, that a decision `main` does not hold yet says who chose it in `chose`, `asked`, `options`, `recommended` and `answer` (an open one `options` and `recommended` only) and that whatever of those fields any decision carries is in its shape, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every numbered rule of a standard (a heading `XX-N` in `docs/standards/`) ends with one closing line, `Check: \`<command>\`` naming the command that holds it (a script of the root's package.json; after `bun run beep`, a command of its help) or `Judged: <who>` naming who judges it, that every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` that git would commit has frontmatter that is a YAML mapping (or no frontmatter block at all) and no link of its body outside code to a path where git holds nothing, each refusal with the file and the line (goals/documents-graph, step 2), that each of those documents holds to Open Knowledge Format 0.3 by this repository's own check, every folder a bundle: a document has frontmatter naming its `type`, an `index.md` has a section under a heading and frontmatter only at its folder's root (there `okf_version: \"0.3\"`, `title`, `description`, `license` and keys of our own, no key OKF gives a concept), and a `log.md` has no frontmatter and its level-two headings are days written YYYY-MM-DD, newest first, and each of the four folders has a root `index.md` declaring `okf_version: \"0.3\"`, that each of those documents' frontmatter decodes with the schema of its type: the `type` is one of the fifteen (Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note, Glossary), every key is one the type declares, each key it requires is there and each value has its shape (a goal's `status` active, done or dropped; an exploration's `status` active, parked, graduated or dropped and its `stage` capture, research, shape or graduated; a page's `status` draft, stable or deprecated; `generated` a writer and a time), each refusal listing what is allowed, with the file and the line, and that `goals/README.md` and `explorations/README.md` name the same words for those keys as the schemas, which are the one source of them, that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI, and that `docs/map.md` is what `bun run beep docs map --write` writes from the module kinds and the standards, with each kind's file to copy there and of its kind, each of its laws a command of `bun run beep laws`, and each law and each standard naming its reach (`kit`, `offered to the kit`, `offered to beep-effect` or `own`). Runs no Bash."
     ),
     examples([
       {
@@ -240,7 +257,7 @@ const docsRetypeCommand = Command.make(
     "Rewrite the YAML type value in every document matching --from to the declared type --to and print each change"
   ),
   Command.withDescription(
-    "Rewrite the YAML type value of every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` whose `type` is one of the `--from` names to `--to`, which must be one of the fifteen types a schema declares. It replaces the YAML type value, prints each file and line it changed with the type before and after, and when no document names a `--from` type, says so and changes nothing, so a second run changes nothing. It selects every matching document. Reversing a fold for only the recorded paths needs a path-scoped change."
+    "Rewrite the YAML type value of every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` whose `type` is one of the `--from` names to `--to`, which must be one of the fifteen types a schema declares. It replaces the YAML type value, prints each file and line it changed with the type before and after, and when no document needs retyping, says so and changes nothing, so a second run changes nothing. It selects every matching document. Reversing a fold for only the recorded paths needs a path-scoped change."
   ),
   examples([
     {

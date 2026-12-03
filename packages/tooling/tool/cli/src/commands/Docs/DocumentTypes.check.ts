@@ -485,7 +485,10 @@ export const typeFindings = (input: {
   const refused = A.flatMap(held, documentFindings)
   const readme = A.filterMap(readmeKeys, ({ folder, key, type, declared }) =>
     O.match(HashMap.get(input.readmes, folder), {
-      onNone: () => Result.failVoid,
+      onNone: () =>
+        A.some(held, (doc) => doc.written === type)
+          ? Result.succeed(TypeFinding.cases.ReadmeWords.make({ folder, key, type, named: [], declared }))
+          : Result.failVoid,
       onSome: (text) => {
         const named = A.filter(wordsNamed({ readme: text, key }), Str.isNonEmpty)
         return Eq.equals(HashSet.fromIterable(named), HashSet.fromIterable(declared))
