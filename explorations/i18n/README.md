@@ -2,10 +2,10 @@
 type: Exploration
 title: Internationalization
 description: How every word a person or a developer reads here (screens, failures, the ontology's labels, schema and OpenAPI annotations) comes to be said in their language, and which libraries and services do it.
-status: active
-stage: shape
-next: Benjamin says whether the brief matches; then the goal `locale-foundations` is seeded from it
-goals: []
+status: graduated
+stage: graduated
+next: nothing here; the goal `locale-foundations` waits for Benjamin to start it
+goals: [locale-foundations]
 ---
 
 # Internationalization
@@ -25,10 +25,13 @@ Benjamin's request is in [CAPTURE.md](CAPTURE.md). The plan is [BRIEF.md](BRIEF.
 | [08](research/08-adhd-run.md) | An ADHD run: thirty ideas under five frames, three deepened |
 | [09](research/09-synthesis.md) | Three whole designs and the decisions to ask |
 | [10](research/10-checked-claims.md) | Report 09's claims checked; where they differ, 10 stands |
+| [11](research/11-effect-schema-md-note.md) | A draft note for Effect on three stale passages of `SCHEMA.md`, Benjamin's to send |
 
 ## Open questions
 
-One: whether the brief matches. Deferred questions, each with its reason, are the brief's last section.
+None. The brief is signed (`decisions/2026-12-03-the-brief-matches.md`) and the packet graduated to the goal
+[`locale-foundations`](../../goals/locale-foundations/SPEC.md), which came from the brief and waits for Benjamin's
+word to start. Deferred questions, each with its reason, are the brief's last section.
 
 ## Trail
 
@@ -38,3 +41,5 @@ One: whether the brief matches. Deferred questions, each with its reason, are th
   Schema data in MessageFormat 2, codes on the wire and in D1, required locale services, our own fill command with
   General Translation compared once, the ontology's labels in a sidecar per language, and a first goal of the
   foundations and one screen in about eight pull requests. The brief written.
+- 2026-12-03: Benjamin signed the brief; graduated to the goal `locale-foundations`, seeded and not started. A note
+  for Effect on its stale `SCHEMA.md` drafted for him to send.
