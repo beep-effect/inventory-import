@@ -17,7 +17,7 @@ import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportSt
 import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import type { Member } from "@inventory/kernel/Member"
 
-import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import type { ImportStoreKit } from "./importKit.ts"
 import { Acting } from "./importRows.ts"
 import { storageRefused } from "./storage.ts"
 

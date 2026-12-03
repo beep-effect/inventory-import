@@ -18,7 +18,7 @@ import type { D1 } from "@beep/d1/D1"
 import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 
-import { importStoreKit } from "./ImportStore.adapter.ts"
+import { importStoreKit } from "./internal/importKit.ts"
 import { readsOf } from "./internal/importReads.ts"
 import { takeBackOf } from "./internal/importTakeBack.ts"
 

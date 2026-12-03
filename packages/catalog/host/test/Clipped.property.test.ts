@@ -11,8 +11,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
-import { clipped } from "@inventory/catalog-host/ImportRows"
-
+import { clipped } from "../src/internal/importRows.ts"
 import { cutByHand } from "./support/clipping.ts"
 
 // Text of one-unit and two-unit characters, so a cut often falls inside a pair of surrogates.

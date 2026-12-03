@@ -35,10 +35,10 @@ browser ── cookie inventory.session_token ──> Worker
   (`inventory:signed-in-changed`) and asks again when it is shown after being hidden.
 - **Identity is the id.** `CurrentActor.id` (the member: one user in one organization) and the session's user id
   are who someone is. Display names are never compared for permissions: a rule such as "nobody approves their own
-  count" compares ids. Better Auth's `update-user` is off (`disabledPaths` in `packages/access/host/src/internal/authOptions.ts`), so
+  count" compares ids. Better Auth's `update-user` is off (`disabledPaths` in `packages/access/host/src/AuthOptions.config.ts`), so
   nobody renames themselves through the API either.
 - **Organizations and roles are the app's own.** Better Auth's organization plugin uses the existing `organization`
-  and `member` tables, and its roles are `admin`, `editor` and `viewer` (`packages/access/host/src/internal/authOptions.ts`). `admin`
+  and `member` tables, and its roles are `admin`, `editor` and `viewer` (`packages/access/host/src/AuthOptions.config.ts`). `admin`
   holds the plugin's owner permissions (change roles, add members); `editor` and `viewer` hold none. What an editor
   may do and a viewer may not is `requireRole` in the handlers. `member.role` keeps its CHECK constraint, so no other
   role can be stored. Leaving and deleting an organization are off. Removing a member is the People page's own
@@ -98,7 +98,7 @@ are in `.dev.vars.example`.
 | Rate limits | stored in D1 (`rateLimit` table; Workers keep no memory between isolates), per address from `cf-connecting-ip`: sign-in 10 a minute, sign-up 5 a minute, the rest 100 a minute | test "limits sign-in attempts" (the 11th is 429) |
 | The coarse limit in front | a Cloudflare rate-limit binding (`ABUSE_LIMIT`), checked before Better Auth is reached (`src/server/AddressLimit.service.ts`): about 30 a minute for each address over sign-in, sign-up and the three endpoints that ask a model, then the app's own 429 (`TooManyRequests`). The limits in the row above stay behind it and are the exact ones; when the binding itself fails the request goes on to them | `test/server/AddressLimit.test.ts`, `AddressLimit.slow.test.ts` (a refused sign-in never reaches Better Auth; another address signs in) |
 | Breached passwords | Have I Been Pwned at sign-up and password change, behind `PWNED_PASSWORD_CHECK`; only the first five characters of the SHA-1 hash leave the Worker | `test/server/Pwned.test.ts` (off: never called; on and unreachable: refused), `Pwned.live.test.ts` (the real service, run every time by `test:live`) |
-| Usage telemetry | off (`telemetry: { enabled: false }`): it reports to Better Auth's servers | `packages/access/host/src/internal/authOptions.ts` |
+| Usage telemetry | off (`telemetry: { enabled: false }`): it reports to Better Auth's servers | `packages/access/host/src/AuthOptions.config.ts` |
 | Tracing | Better Auth's own instrumentation does nothing inside a Worker, so every call into it is an Effect span: `BetterAuth.handle` (SDK route template or `unknown`, HTTP method, and status) and `BetterAuth.session` | `@beep/better-auth` (`BetterAuth.service.ts`) |
 | Changing one's own name or picture | off: `POST /api/auth/update-user` answers 404 (`disabledPaths`) | test "refuses a rename through Better Auth's update-user" |
 | Headers | the API's security headers apply to `/api/auth/*` too | `curl -I` on `bun run preview` |
@@ -142,7 +142,7 @@ credential) is not covered.
 
 Better Auth's command line cannot reach D1, so its tables are migrations like any other:
 
-1. Change `packages/access/host/src/internal/authOptions.ts` (add the plugin, or a field under `additionalFields`).
+1. Change `packages/access/host/src/AuthOptions.config.ts` (add the plugin, or a field under `additionalFields`).
 2. `bun run auth:schema` applies `migrations/` to an in-memory SQLite database and prints what Better Auth still
    needs, as SQL. It needs Node 22.18 or newer.
 3. Before any data has to be kept, put the output into `migrations/0001_init.sql` (part 1 holds Better Auth's
@@ -158,7 +158,7 @@ Better Auth's tables come first in `0001_init.sql`, because `member.userId` refe
 
 ## Test accounts and a deployed database
 
-The accounts are listed once, in `packages/access/host/src/internal/TestAccounts.ts`. `seeds/accounts.sql` (written by
+The accounts are listed once, in `packages/access/host/src/TestAccounts.config.ts`. `seeds/accounts.sql` (written by
 `bun cli/src/bin.main.ts db accounts > seeds/accounts.sql`) adds a user and a password for each seeded person, and makes
 Dana a viewer in Sample Supply so switching can be seen. `bun run dev` applies it after the migrations. It is not a
 migration, so production's database has no accounts: the first person signs up and creates their organization, and an
