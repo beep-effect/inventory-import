@@ -44,7 +44,7 @@ const repo = Effect.promise(() => import("./Repo.service.ts"))
 const withRepo = <A, E, R>(run: Effect.Effect<A, E, R>) => Effect.flatMap(repo, ({ Repo }) => given(Repo.layer())(run))
 
 /** Hands every word after the group to the CLI it names, with the repository given. */
-const forwarded = (cli: "app" | "ontology") => (call: Call) =>
+const forwarded = (cli: "agents" | "app" | "ontology") => (call: Call) =>
   withRepo(
     Effect.flatMap(
       Effect.promise(() => import("./commands/Forward/Forward.task.ts")),
@@ -105,6 +105,8 @@ const whole = (call: Call) =>
 const groups = {
   // The app's and the ontology's own CLIs: every word after the group is handed on before anything here parses it, so
   // `beep app db reset --help` prints the app's help (`Forward.task.ts`).
+  // The coding-agent record's own CLI.
+  agents: forwarded("agents"),
   app: forwarded("app"),
   // The check also reads the host, for how wide a turbo run may go (`HostBudget.service.ts`).
   check: (call: Call) =>

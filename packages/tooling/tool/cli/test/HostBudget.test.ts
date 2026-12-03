@@ -2,7 +2,8 @@
  * How wide a check run goes (`HostBudget.schema.ts`): the widths derived from the host match the fleet's own
  * derivation; each width is taken from the caller, then the environment, then the host's budget file, then the host;
  * the host's readings pass over a variable or a file that is wrong instead of failing; the runner hands turbo its width
- * and every task its vitest workers; and CI, which names both widths, runs as it did.
+ * and every task its vitest workers; check runs at the same time on one host share its widths; and CI, which names
+ * both widths, runs as it did.
  *
  * @packageDocumentation
  */
@@ -35,6 +36,7 @@ import {
   callerConcurrency,
   checkWidths,
   derivedWidths,
+  sharedWidths,
   turboWidthArgs,
   vitestWidthEnv
 } from "../src/commands/Check/HostBudget.schema.ts"
@@ -126,6 +128,52 @@ describe("the widths of a check run", () => {
     expect(turboWidthArgs(given)).toEqual([])
     expect(vitestWidthEnv(given)).toEqual({})
   })
+
+  it("shares the host between the check runs on it: each takes its part, and none is raised", () => {
+    const alone = checkWidths({ args: ["run", "check"], host: twelve })
+    expect(sharedWidths({ widths: alone, runs: 1 })).toEqual(alone)
+    const parts = A.map([2, 3, 4, 9, 40], (runs) => {
+      const shared = sharedWidths({ widths: alone, runs })
+      return [turboWidthArgs(shared), vitestWidthEnv(shared)]
+    })
+    expect(parts).toEqual([
+      [["--concurrency=2"], { VITEST_MAX_WORKERS: "2" }],
+      [["--concurrency=2"], { VITEST_MAX_WORKERS: "1" }],
+      [["--concurrency=2"], { VITEST_MAX_WORKERS: "1" }],
+      [["--concurrency=2"], { VITEST_MAX_WORKERS: "1" }],
+      [["--concurrency=2"], { VITEST_MAX_WORKERS: "1" }]
+    ])
+    expect(sharedWidths({ widths: alone, runs: 2 }).turbo).toEqual(Width.cases.Shared.make({ count: 2, runs: 2 }))
+    // A host of one task at a time stays at one: a part never raises a width.
+    const narrow = checkWidths({
+      args: [],
+      host: HostReadings.make({ ...twelve, turboVariable: O.some("1"), vitestVariable: O.some("4") })
+    })
+    const narrowShared = sharedWidths({ widths: narrow, runs: 2 })
+    expect(narrowShared.turbo).toEqual(narrow.turbo)
+    expect(narrowShared.vitest).toEqual(Width.cases.Shared.make({ count: 2, runs: 2 }))
+  })
+
+  it("shares the widths the environment gave, which the fleet sets for a run alone, and says a new VITEST_MAX_WORKERS", () => {
+    const fleet = checkWidths({
+      args: ["run", "check"],
+      host: HostReadings.make({ ...twelve, turboVariable: O.some("3"), vitestVariable: O.some("3") })
+    })
+    expect(vitestWidthEnv(fleet)).toEqual({})
+    const shared = sharedWidths({ widths: fleet, runs: 2 })
+    expect(turboWidthArgs(shared)).toEqual(["--concurrency=2"])
+    expect(vitestWidthEnv(shared)).toEqual({ VITEST_MAX_WORKERS: "2" })
+  })
+
+  it("takes a run whose caller named turbo's width, and a width that is a percentage, as they are", () => {
+    const caller = checkWidths({ args: ["run", "check", "--concurrency=6"], host: twelve })
+    expect(sharedWidths({ widths: caller, runs: 4 })).toEqual(caller)
+    const percentage = checkWidths({
+      args: ["run", "check"],
+      host: HostReadings.make({ ...twelve, turboVariable: O.some("50%") })
+    })
+    expect(sharedWidths({ widths: percentage, runs: 4 })).toEqual(percentage)
+  })
 })
 
 /** The real host's readings, with these variables and the repository `tree` as `$HOME`. */
@@ -147,6 +195,53 @@ const readingsWith = (input: {
       )
     })
   )
+
+/** How many check runs the real host counts with the repository `tree` as `$HOME`, and its run files while counted. */
+const joinedWith = (tree: Readonly<Record<string, string>>) =>
+  inTree(
+    tree,
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const built = yield* Layer.build(HostBudget.layer)
+      const host = Context.get(built, HostBudget)
+      const home = ConfigProvider.fromUnknown({ HOME: repo.root })
+      const folder = repo.join(repo.root, ".cache/beep/host-runs")
+      const during = yield* Effect.scoped(
+        Effect.gen(function* () {
+          const runs = yield* host.joined
+          const files = yield* repo.entries(folder)
+          return { runs, names: A.map(files, (file) => file.name) }
+        })
+      ).pipe(Effect.provideService(ConfigProvider.ConfigProvider, home))
+      const after = yield* repo.entries(folder)
+      return { ...during, after: A.map(after, (file) => file.name) }
+    })
+  )
+
+describe("the check runs the host counts", () => {
+  it.effect(
+    "counts a run alone as one, in a file of its own that is gone when the run ends",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { runs, names, after } = yield* joinedWith({})
+      expect(runs).toBe(1)
+      expect(A.map(names, (name) => Str.startsWith(`${process.pid}-`)(name))).toEqual([true])
+      expect(after).toEqual([])
+    })
+  )
+
+  it.effect(
+    "counts the run of a process still alive, and removes the run of one that is gone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { runs, after } = yield* joinedWith({
+        [`.cache/beep/host-runs/${process.pid}-other`]: "",
+        ".cache/beep/host-runs/2147483646-gone": "",
+        ".cache/beep/host-runs/not-a-run": ""
+      })
+      expect(runs).toBe(2)
+      expect(after).toEqual([`${process.pid}-other`])
+    })
+  )
+})
 
 describe("the host's readings", () => {
   it.effect(
@@ -207,7 +302,11 @@ describe("the host's readings", () => {
 })
 
 /** What a turbo run was given: its words and `VITEST_MAX_WORKERS`, which a stand-in turbo writes down. */
-const dispatched = (input: { readonly args: ReadonlyArray<string>; readonly host: HostReadings }) =>
+const dispatched = (input: {
+  readonly args: ReadonlyArray<string>
+  readonly host: HostReadings
+  readonly runs?: number
+}) =>
   inTree(
     {
       "bin/turbo": A.join(
@@ -230,7 +329,10 @@ const dispatched = (input: { readonly args: ReadonlyArray<string>; readonly host
         }),
         () =>
           checkRun(["turbo", ...input.args]).pipe(
-            Effect.provideService(HostBudget, HostBudget.of({ readings: Effect.succeed(input.host) }))
+            Effect.provideService(
+              HostBudget,
+              HostBudget.of({ readings: Effect.succeed(input.host), joined: Effect.succeed(input.runs ?? 1) })
+            )
           ),
         () =>
           Effect.sync(() => {
@@ -251,6 +353,16 @@ describe("the check runner's widths", () => {
       const { words, workers } = yield* dispatched({ args: ["run", "check"], host: twelve })
       expect(A.filter(words, Str.startsWith("--concurrency"))).toEqual(["--concurrency=3"])
       expect(workers).toBe("3")
+    })
+  )
+
+  it.effect(
+    "hands a run that starts beside three others its part of the host's widths",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
+      const host = HostReadings.make({ ...twelve, turboVariable: O.some("3"), vitestVariable: O.some("3") })
+      const { words, workers } = yield* dispatched({ args: ["run", "check"], host, runs: 4 })
+      expect(A.filter(words, Str.startsWith("--concurrency"))).toEqual(["--concurrency=2"])
+      expect(workers).toBe("1")
     })
   )
 
@@ -314,6 +426,8 @@ layer(here)("CI's check", (it) => {
         expect(turboWidthArgs(widths), run).toEqual([])
         expect(Width.guards.Environment(widths.vitest), run).toBe(true)
         expect(vitestWidthEnv(widths), run).toEqual({})
+        // The laws job starts runs side by side: counted together, CI's widths are still its own.
+        expect(sharedWidths({ widths, runs: 3 }), run).toEqual(widths)
       }
     })
   )
