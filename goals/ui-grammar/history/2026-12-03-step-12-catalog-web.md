@@ -251,3 +251,27 @@ Two reviewers read the build. What each finding came to:
 
 No behaviour changed in this commit (comments, documents and the order of a ledger's lines), so no test was broken
 for it; `check:changed` passed before it.
+
+### The screen check of pull request B
+
+Done by the orchestrating session after the review, with `main` merged in. Seen in the headless browser at 1440 px
+on a dev server of this branch (port 5177, plain Vite, a fresh local database, Vite's cache of dependencies removed
+first, so a cold start).
+
+- "Use items_messy.csv" on the first screen reached the review: Needs a decision 24, Cannot import 21, Ready 155,
+  All 200, "Import 155, skip 45". Before the press the page had asked for `Reader.browser.ts`, `Reader.rules.ts` and
+  the value files only; `Reader.main.ts`, `SpreadsheetReader.rules.ts` and `Csv.rules.ts` were asked for after it,
+  and `Xlsx.rules.ts` not at all.
+- Chose `sheets.xlsx` (the test fixture with several sheets): the Match step opened, "sheets.xlsx · 4 of 15 fields
+  matched", "Review 6 rows"; `Xlsx.rules.ts` was asked for and `Csv.rules.ts` was not.
+- Chose `password.xlsx`: the page stayed on Upload and said "This file could not be read. "password.xlsx" is
+  protected with a password, so it cannot be read. Open it in Excel, remove the password (File > Info > Protect
+  Workbook > Encrypt with Password, then clear it), save, and choose it again."
+- No page error and no console error but the failed WebSocket of the live read.
+
+The build (`bun run build` in `apps/inventory`, exit 0) holds the three as files of their own: `Csv.rules` 27.06 kB,
+`Xlsx.rules` 108.10 kB, `Reader.main` 245.87 kB.
+
+Not seen on screen: an upload in the built app. `vite preview` serves the build, but its Worker has no binding to
+the model's Worker and answers 500, so the page could not be used; the step's close asks for that proof again.
+Also not seen: Cancel during a read (the samples read too fast to press it), the sheet chooser, phone width.
