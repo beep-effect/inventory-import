@@ -1,5 +1,5 @@
 ---
-type: Tooling Guide
+type: Guide
 title: The reference point
 description: "Where an agent from another project reads this repository: the branch `reference`, the last commit whose push run of main passed, which only CI moves, forward only, and which a ruleset keeps every person from pushing."
 tags: [tooling, reference]

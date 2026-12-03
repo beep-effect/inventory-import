@@ -1,5 +1,5 @@
 ---
-type: Upstream Note
+type: Note
 title: "For the authors of @alchemy.run/domain: let the prover read a schema's own guards"
 description: The text of a report to send upstream with the repository's third patch to the prover. What the prover does not read today, what the patch makes it read and how exactly, what it still does not read, and how the patch was tested.
 tags: [tooling, dependencies, patches, verify]

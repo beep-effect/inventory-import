@@ -1,5 +1,5 @@
 ---
-type: Integration Guide
+type: Guide
 title: Sign-in
 description: How sign-in, sessions, organizations and roles are wired (Better Auth on D1), how development opens signed in, the People page, its settings, how it stays fast, how to change the schema, and what is not done.
 tags: [security, cloudflare]

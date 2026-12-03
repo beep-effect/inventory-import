@@ -1,5 +1,5 @@
 ---
-type: QA Report
+type: Guide
 title: Browser test passes
 description: One dated section per browser test pass, appended by the qa agent, with findings and what was not tested.
 tags: [qa, evidence]

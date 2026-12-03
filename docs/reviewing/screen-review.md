@@ -1,5 +1,5 @@
 ---
-type: Playbook
+type: Guide
 title: Reviewing a screen before calling it done
 description: Fixed shots, measured gates, a newcomer question, reviewers who see only screenshots, and a blind side-by-side to measure progress.
 tags: [ui, review, qa]

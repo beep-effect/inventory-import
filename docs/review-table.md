@@ -1,5 +1,5 @@
 ---
-type: Component Guide
+type: Guide
 title: The review region
 description: How to wire ReviewRegion, the Review step of an import, to real rows and a pure check in minutes.
 tags: [ui, components, import, review]
