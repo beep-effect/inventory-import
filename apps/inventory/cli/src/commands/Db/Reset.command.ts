@@ -13,6 +13,7 @@ import type * as SecureRandom from "effect/crypto/SecureRandom"
 import { App } from "../../App.service.ts"
 import type { ToolExited, ToolUnstarted } from "../../Cli.errors.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
 import { migrate } from "./Migrate.command.ts"
 
 /**
@@ -42,5 +43,6 @@ export const reset = Effect.fn("db.reset")(function* (): Effect.fn.Return<
  * @category commands
  */
 export const resetCommand = Command.make("reset", {}, () => reset()).pipe(
-  Command.withDescription("Delete the local database and migrate an empty one")
+  Command.withDescription("Delete the local database and migrate an empty one"),
+  example({ does: "Deletes the local database and migrates an empty one" })
 )

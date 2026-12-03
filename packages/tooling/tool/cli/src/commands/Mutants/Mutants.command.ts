@@ -12,6 +12,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import type { MutantsFinding } from "./Mutants.task.ts"
@@ -73,6 +74,13 @@ export const mutantsCommand = Command.make(
   Command.withDescription(
     "Run a domain package's mutants, each one change to its source in a copy, against its proof and the stories"
   ),
+  examples([
+    {
+      words: "packages/catalog/domain --sample",
+      does: "Runs the catalog domain's sample of mutants against its proof and the stories"
+    },
+    { words: "packages/catalog/domain --list", does: "Lists the catalog domain's mutants, and runs nothing" }
+  ]),
   Command.withSubcommands([patchMutantsCommand]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({

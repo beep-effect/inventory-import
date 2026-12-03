@@ -13,6 +13,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { checkAffects } from "./CheckAffects.command.ts"
@@ -31,6 +32,9 @@ export { checkRun } from "./CheckRunner.task.ts"
 /** Shows the latest turbo record without starting another check. */
 export const checkSummaryCommand = Command.make("summary", {}, () =>
   checkSummary().pipe(Effect.flatMap(emit(checkSentence)))
+).pipe(
+  Command.withDescription("Say how turbo's last check ended, each failed task with its log, without running another"),
+  example({ does: "Names the tasks the last check failed and where each one's log is" })
 )
 /**
  * With `--tier`, runs that tier's package tasks and every root law `turbo.json` defines, with turbo's flags after
@@ -43,10 +47,20 @@ export const checkRunCommand = Command.make(
       Flag.withDescription("The tier of the check: loop (bun run check), ci (check:ci) or full (check:full)"),
       Flag.optional
     ),
-    args: Argument.String("args").pipe(Argument.variadic())
+    args: Argument.String("args").pipe(
+      Argument.withDescription("With --tier, turbo's flags after --; without it, the command to run and its words"),
+      Argument.variadic()
+    )
   },
   ({ tier, args }) => (O.isSome(tier) ? checkTier({ tier: tier.value, args }) : checkRun(args))
 ).pipe(
+  Command.withDescription(
+    "Run a tier of the check through turbo (its package tasks and every law), or any command with turbo's failure summary"
+  ),
+  examples([
+    { words: "--tier loop", does: "The check before every push: what bun run check runs" },
+    { words: "--tier full -- --filter=@beep/repo-cli", does: "The full tier, for one package's tasks and every law" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -75,10 +89,17 @@ export const checkChangedCommand = Command.make(
       ),
       Flag.optional
     ),
-    args: Argument.String("args").pipe(Argument.variadic())
+    args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic())
   },
   ({ base, args }) => checkChanged({ base, args })
 ).pipe(
+  Command.withDescription(
+    "Check what the change reaches: every law, the changed packages and their dependents, and the changed packages' tests"
+  ),
+  examples([
+    { does: "The check before every commit, counted from where HEAD and origin/main meet" },
+    { words: "--base HEAD~3", does: "The same, counted from three commits back" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -91,17 +112,27 @@ export const checkChangedCommand = Command.make(
 export const checkAffectsCommand = Command.make(
   "affects",
   {
-    base: Argument.String("base"),
-    subjects: Argument.String("subjects").pipe(Argument.variadic({ min: 1 }))
+    base: Argument.String("base").pipe(Argument.withDescription("The commit the change is counted from")),
+    subjects: Argument.String("subjects").pipe(
+      Argument.withDescription("The workspaces to ask about, by name or folder"),
+      Argument.variadic({ min: 1 })
+    )
   },
   ({ base, subjects }) => checkAffects({ base, subjects })
+).pipe(
+  Command.withDescription(
+    "Say whether the change since a commit reaches the named workspaces, ending with run=true or run=false"
+  ),
+  example({ words: "origin/main @beep/repo-cli", does: "Whether this branch's change reaches the tooling package" })
 )
 /** Says what the change since a base is for one job, ending with `documents=` and `run=` lines a workflow reads. */
 export const checkProfileCommand = Command.make(
   "profile",
   {
-    job: Argument.String("job"),
-    base: Argument.String("base")
+    job: Argument.String("job").pipe(
+      Argument.withDescription("The CI job to ask about: rest, web, slow, prove, verify, fold, reason and the rest")
+    ),
+    base: Argument.String("base").pipe(Argument.withDescription("The commit the change is counted from"))
   },
   ({ job, base }) =>
     S.decodeUnknownEffect(ProfileJob)(job).pipe(
@@ -114,6 +145,13 @@ export const checkProfileCommand = Command.make(
       Effect.flatMap((known) => checkProfile({ job: known, base }))
     )
 ).pipe(
+  Command.withDescription(
+    "Say whether the change since a commit is documents only and whether it reaches what a CI job runs"
+  ),
+  example({
+    words: "web origin/main",
+    does: "Whether this branch's change needs the web job, and which file decided it"
+  }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -125,9 +163,11 @@ export const checkProfileCommand = Command.make(
 /** Runs every root law and no package task; accepts turbo's flags after `--`. */
 export const checkLawsCommand = Command.make(
   "laws",
-  { args: Argument.String("args").pipe(Argument.variadic()) },
+  { args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic()) },
   ({ args }) => checkLaws(args)
 ).pipe(
+  Command.withDescription("Run every law of bun run check through turbo, and no package task"),
+  example({ does: "Every law, as CI's laws job runs them" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -139,9 +179,11 @@ export const checkLawsCommand = Command.make(
 /** Runs every package task of `check:ci` and no root law; accepts turbo's flags after `--`. */
 export const checkPackagesCommand = Command.make(
   "packages",
-  { args: Argument.String("args").pipe(Argument.variadic()) },
+  { args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic()) },
   ({ args }) => checkPackages(args)
 ).pipe(
+  Command.withDescription("Run the package tasks of check:ci through turbo, and no law"),
+  example({ does: "The package tasks, as CI's rest job runs them" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -152,6 +194,10 @@ export const checkPackagesCommand = Command.make(
 )
 /** Sets today's profile beside how each job ended on every merged pull request. */
 export const checkReplayCommand = Command.make("replay", {}, () => checkReplay()).pipe(
+  Command.withDescription(
+    "Set today's change profile beside how each CI job ended on every merged pull request, and count what it would skip"
+  ),
+  example({ does: "Replays every merged pull request; about 2,000 requests to GitHub" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -167,6 +213,10 @@ export const checkTypesCommand = Command.make(
   ({ args }) => checkRun(["turbo", "run", "check", ...args])
 ).pipe(
   Command.withDescription("Type-check every package through turbo (each package's check task), and nothing else"),
+  examples([
+    { does: "Type-checks every package" },
+    { words: "-- --filter=@beep/cli-help", does: "Type-checks one package" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -192,6 +242,10 @@ export const checkProofsCommand = Command.make(
   Command.withDescription(
     "The models' proofs, Verify's search, the fold and a sample of the mutants through turbo; --nightly adds the walks and every mutant"
   ),
+  examples([
+    { does: "The proofs, the search, the fold and a sample of the mutants, replayed until what they read changes" },
+    { words: "--nightly", does: "All of it with the walks and every mutant, nothing replayed, as the nightly" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -202,6 +256,8 @@ export const checkProofsCommand = Command.make(
 )
 /** The commands for running a check or reading its last summary. */
 export const checkCommand = Command.make("check").pipe(
+  Command.withDescription("Run the check, a tier or a part of it, through turbo, or read how the last one ended"),
+  example({ words: "--help", does: "Lists the ways to run the check" }),
   Command.withSubcommands([
     checkSummaryCommand,
     checkRunCommand,

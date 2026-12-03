@@ -30,6 +30,7 @@
         "@base-ui/react": "catalog:",
         "@beep/better-auth": "workspace:*",
         "@beep/browser": "workspace:*",
+        "@beep/cli-help": "workspace:*",
         "@beep/csv": "workspace:*",
         "@beep/d1": "workspace:*",
         "@beep/observability": "workspace:*",
@@ -514,6 +515,19 @@
         "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
       },
     },
+    "packages/foundation/primitive/cli-help": {
+      "name": "@beep/cli-help",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/primitive/observability": {
       "name": "@beep/observability",
       "version": "0.0.0",
@@ -665,6 +679,7 @@
       "name": "@inventory/ontology",
       "version": "0.0.0",
       "dependencies": {
+        "@beep/cli-help": "workspace:*",
         "@beep/identity": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/vocabulary": "workspace:*",
@@ -747,6 +762,7 @@
         "beep-cli": "./src/bin.main.ts",
       },
       "dependencies": {
+        "@beep/cli-help": "workspace:*",
         "@beep/identity": "workspace:*",
         "@beep/schema": "workspace:*",
         "@effect/platform-bun": "catalog:",
@@ -927,6 +943,8 @@
     "@beep/better-auth": ["@beep/better-auth@workspace:packages/drivers/better-auth"],
 
     "@beep/browser": ["@beep/browser@workspace:packages/foundation/browser/browser"],
+
+    "@beep/cli-help": ["@beep/cli-help@workspace:packages/foundation/primitive/cli-help"],
 
     "@beep/csv": ["@beep/csv@workspace:packages/foundation/modeling/csv"],
 

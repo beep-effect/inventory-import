@@ -8,6 +8,9 @@
 
 import * as Command from "effect/cli/Command"
 
+import { helpTreeCommand } from "@beep/cli-help/Mount"
+
+import { door, example } from "./Door.data.ts"
 import { authCommand } from "./commands/Auth/Auth.command.ts"
 import { buildCommand } from "./commands/Build/Build.command.ts"
 import { dbCommand } from "./commands/Db/Db.command.ts"
@@ -26,6 +29,7 @@ export const rootCommand = Command.make("inventory").pipe(
   Command.withDescription(
     "The app's own commands: its database, its dev server, its build, its checks and its journeys"
   ),
+  example({ words: "--help", does: "Lists the app's groups" }),
   Command.withSubcommands([
     dbCommand,
     authCommand,
@@ -34,6 +38,7 @@ export const rootCommand = Command.make("inventory").pipe(
     buildCommand,
     parityCommand,
     lighthouseCommand,
-    journeyCommand
+    journeyCommand,
+    helpTreeCommand({ root: (): Command.Command.Any => rootCommand, door })
   ])
 )

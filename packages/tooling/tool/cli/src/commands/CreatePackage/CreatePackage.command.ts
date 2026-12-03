@@ -10,6 +10,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { createPackageSentence } from "./CreatePackage.rules.ts"
@@ -64,6 +65,16 @@ export const createPackageCommand = Command.make(
   Command.withDescription(
     "Make an empty package of a family, with the files its siblings have, registered in the root's workspaces, fallow's projects and, with screens, the app's two lists; then config-sync and the install"
   ),
+  examples([
+    {
+      words: "pricing --family context --layer domain",
+      does: "Makes the pricing context's domain package, registers it, then runs config-sync and the install"
+    },
+    {
+      words: "pricing --family context --layer domain --dry-run",
+      does: "Says the files and the root edits it would make, and writes nothing"
+    }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",

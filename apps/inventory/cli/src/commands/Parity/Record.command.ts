@@ -28,6 +28,7 @@ import { readXlsx } from "@inventory/catalog-web/Reading/Xlsx.rules"
 import { xlsxParityCases } from "@inventory/catalog-web/XlsxParityCases"
 
 import { CommandFailed } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
 
 /** A snapshot as it is written: the table the reader gave, or the problem it found. */
 const Snapshot = S.fromJsonString(S.Unknown)
@@ -175,15 +176,19 @@ export const recordXlsx = Effect.fn("parity.recordXlsx")(function* (): Effect.fn
  */
 export const parityCommand = Command.make("parity").pipe(
   Command.withDescription("The spreadsheet readers' snapshots"),
+  example({ words: "--help", does: "Lists the snapshot commands" }),
   Command.withSubcommands([
     Command.make("record").pipe(
       Command.withDescription("Record the snapshots again with the current reader, for a change you mean to make"),
+      example({ words: "--help", does: "Lists what can be recorded again" }),
       Command.withSubcommands([
         Command.make("csv", {}, () => recordCsv()).pipe(
-          Command.withDescription("Record csv-expected/ from every CSV input of the corpus")
+          Command.withDescription("Record csv-expected/ from every CSV input of the corpus"),
+          example({ does: "Records csv-expected/ again from every CSV input of the corpus" })
         ),
         Command.make("xlsx", {}, () => recordXlsx()).pipe(
-          Command.withDescription("Record xlsx-expected/ from every workbook and sheet case")
+          Command.withDescription("Record xlsx-expected/ from every workbook and sheet case"),
+          example({ does: "Records xlsx-expected/ again from every workbook and sheet case" })
         )
       ])
     )

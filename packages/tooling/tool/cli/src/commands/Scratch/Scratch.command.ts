@@ -10,6 +10,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
@@ -47,6 +48,10 @@ export const scratchNewCommand = Command.make("new", { name, template, question 
   Effect.flatMap(scratchNew(flags), emit(scratchSentence))
 ).pipe(
   Command.withDescription("Start an experiment in its own folder of the scratchpad, from a template that runs"),
+  example({
+    words: 'stock-count --template service --question "Can a count fold into the item?"',
+    does: "Starts the stock-count experiment from the service template, with its question in NOTE.md"
+  }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -64,12 +69,21 @@ const testedName = Argument.String("name").pipe(
 /** `scratch test [name]`: the experiments' tests, or one experiment's only. */
 export const scratchTestCommand = Command.make("test", { name: testedName }, (flags) =>
   Effect.flatMap(scratchTest(flags.name, bunTests), emit(scratchSentence))
-).pipe(Command.withDescription("Run every experiment's tests, or one experiment's only"))
+).pipe(
+  Command.withDescription("Run every experiment's tests, or one experiment's only"),
+  examples([
+    { does: "Runs every experiment's tests" },
+    { words: "stock-count", does: "Runs the stock-count experiment's tests only" }
+  ])
+)
 
 /** `scratch list`: what is open, what is past a limit, and what the ended ones taught. */
 export const scratchListCommand = Command.make("list", {}, () =>
   Effect.flatMap(scratchList(), emit(scratchSentence))
-).pipe(Command.withDescription("The open experiments with their age and size, and the log of the ended ones"))
+).pipe(
+  Command.withDescription("The open experiments with their age and size, and the log of the ended ones"),
+  example({ does: "Lists the open experiments with their age and size, and the log of the ended ones" })
+)
 
 /** `scratch check`: the scratchpad's own rules, then the type-checker with the Effect diagnostics. */
 export const scratchCheckCommand = Command.make("check", {}, () =>
@@ -77,7 +91,8 @@ export const scratchCheckCommand = Command.make("check", {}, () =>
 ).pipe(
   Command.withDescription(
     "No install inside an experiment, a note for each, and the type-checker with the Effect diagnostics over all of them"
-  )
+  ),
+  example({ does: "Checks the scratchpad's rules, then type-checks every experiment" })
 )
 
 const learned = Flag.String("learned").pipe(Flag.withDescription("What was learned, in one line: all that stays"))
@@ -91,7 +106,13 @@ export const scratchGraduateCommand = Command.make("graduate", { name, to, learn
     scratchEnd({ name: flags.name, to: O.some(flags.to), learned: flags.learned }, bunInstall),
     emit(scratchSentence)
   )
-).pipe(Command.withDescription("End an experiment whose code moved into a package: delete its folder and log it"))
+).pipe(
+  Command.withDescription("End an experiment whose code moved into a package: delete its folder and log it"),
+  example({
+    words: 'stock-count --to packages/catalog/domain --learned "Counts fold into the item"',
+    does: "Deletes the stock-count folder and logs where its code went and what it taught"
+  })
+)
 
 /** `scratch drop <name> --learned <line>`: the idea is not pursued; the folder goes. */
 export const scratchDropCommand = Command.make("drop", { name, learned }, (flags) =>
@@ -99,11 +120,18 @@ export const scratchDropCommand = Command.make("drop", { name, learned }, (flags
     scratchEnd({ name: flags.name, to: O.none(), learned: flags.learned }, bunInstall),
     emit(scratchSentence)
   )
-).pipe(Command.withDescription("End an experiment that is not pursued: delete its folder and log what it taught"))
+).pipe(
+  Command.withDescription("End an experiment that is not pursued: delete its folder and log what it taught"),
+  example({
+    words: 'stock-count --learned "A count is not its own record"',
+    does: "Deletes the stock-count folder and logs what it taught"
+  })
+)
 
 /** `scratch serve`: the scratchpad's own Vite server, for an experiment with a page. */
 export const scratchServeCommand = Command.make("serve", {}, () => runTool(tools.scratchServe)).pipe(
   Command.withDescription("Serve the scratchpad's pages with its own Vite server (scratchpad/vite.config.ts)"),
+  example({ does: "Serves the scratchpad's pages with its own Vite server" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -118,6 +146,7 @@ export const scratchCommand = Command.make("scratch").pipe(
   Command.withDescription(
     "The scratchpad: experiments tried against the repository's packages, apart from every check"
   ),
+  example({ words: "--help", does: "Lists the scratchpad's commands" }),
   Command.withSubcommands([
     scratchCheckCommand,
     scratchDropCommand,
