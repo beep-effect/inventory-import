@@ -1,0 +1,94 @@
+/**
+ * What a reader's formatters write in English, Spanish and Spanish as written in Mexico: counts, money from exact
+ * digits, days and moments in the reader's zone, lists, plural categories and the order of words.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
+import { pipe } from "effect/Function"
+
+import * as Formatters from "@beep/locale/Formatters"
+import type { LocaleTag } from "@beep/locale/LocaleTag"
+import { Reader } from "@beep/locale/Reader"
+
+const mexicoCity = DateTime.zoneMakeNamedUnsafe("America/Mexico_City")
+const formattersOf = (tag: LocaleTag): Formatters.Formatters => Formatters.make(Reader.make({ tag, zone: mexicoCity }))
+const en = formattersOf("en")
+const es = formattersOf("es")
+const esMX = formattersOf("es-MX")
+const at = DateTime.makeUnsafe("2026-03-04T12:00:00Z")
+const amount = BigDecimal.make(123450n, 2)
+
+describe("Formatters.count", () => {
+  it("groups as each language does, and es and es-MX differ", () => {
+    expect([en.count(1234), es.count(1234), esMX.count(1234), es.count(12345)]).toEqual([
+      "1,234",
+      "1234",
+      "1,234",
+      "12.345"
+    ])
+  })
+
+  it("writes a fraction with its digits, so a count that is not whole is seen", () => {
+    expect([en.count(21.5), es.count(21.5), en.count(-0.4), en.count(-0)]).toEqual(["21.5", "21,5", "-0.4", "0"])
+  })
+})
+
+describe("Formatters.money", () => {
+  it("writes whole cents in each language, and es and es-MX differ", () => {
+    expect([en.money(amount, "USD"), es.money(amount, "USD"), esMX.money(amount, "USD")]).toEqual([
+      "$1,234.50",
+      "1234,50 US$",
+      "USD 1,234.50"
+    ])
+  })
+
+  it("keeps every digit the amount holds, and rounds nothing through a float", () => {
+    expect([en.money(BigDecimal.make(10125n, 4), "USD"), en.money(BigDecimal.make(1005n, 3), "USD")]).toEqual([
+      "$1.0125",
+      "$1.005"
+    ])
+  })
+
+  it("keeps every digit past twenty places", () => {
+    expect(en.money(BigDecimal.make(1234567890123456789012345n, 25), "USD")).toBe("$0.1234567890123456789012345")
+  })
+
+  it("works in a pipe", () => {
+    expect(pipe(amount, en.money("USD"))).toBe("$1,234.50")
+  })
+})
+
+describe("Formatters.day and Formatters.moment", () => {
+  it("write the day in the reader's zone", () => {
+    expect([en.day(at), es.day(at)]).toEqual(["Mar 4, 2026", "4 mar 2026"])
+  })
+
+  it("write the day and time in the reader's zone", () => {
+    expect([en.moment(at), esMX.moment(at)]).toEqual(["Mar 4, 2026, 6:00 AM", "4 mar 2026, 6:00 a.m."])
+  })
+})
+
+describe("Formatters.list, pluralCategory and order", () => {
+  it("joins a list as each language does", () => {
+    expect([en.list(["a", "b", "c"]), es.list(["a", "b", "c"])]).toEqual(["a, b, and c", "a, b y c"])
+  })
+
+  it("names the plural category each language puts a number in", () => {
+    expect([
+      [en.pluralCategory(1), en.pluralCategory(2), en.pluralCategory(1e6)],
+      [es.pluralCategory(1), es.pluralCategory(2), es.pluralCategory(1e6)]
+    ]).toEqual([
+      ["one", "other", "other"],
+      ["one", "other", "many"]
+    ])
+  })
+
+  it("sorts words in the language's order", () => {
+    expect(A.sort(["zeta", "Árbol", "abeja"], es.order)).toEqual(["abeja", "Árbol", "zeta"])
+  })
+})
