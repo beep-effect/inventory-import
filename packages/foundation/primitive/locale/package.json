@@ -2,12 +2,21 @@
   "name": "@beep/locale",
   "version": "0.0.0",
   "private": true,
-  "description": "the locale library (primitive): what it holds is said here once it holds something",
+  "description": "The reader's and the file's locale as required services, Formatters built from a full language tag, typed catalogs of MessageFormat 2 text, the words service and the en-XA pseudo-locale",
   "license": "MIT",
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./LocaleTag": "./src/LocaleTag.schema.ts",
+    "./Reader": "./src/Reader.schema.ts",
+    "./Entry": "./src/Entry.schema.ts",
+    "./Catalog": "./src/Catalog.ts",
+    "./Formatters": "./src/Formatters.ts",
+    "./Pseudo": "./src/Pseudo.rules.ts",
+    "./ReaderLocale": "./src/ReaderLocale.ts",
+    "./FileLocale": "./src/FileLocale.ts",
+    "./Words": "./src/Words.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -17,7 +26,10 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
-    "effect": "catalog:"
+    "@beep/schema": "workspace:*",
+    "@noble/hashes": "2.4.0",
+    "effect": "catalog:",
+    "messageformat": "4.1.0"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
