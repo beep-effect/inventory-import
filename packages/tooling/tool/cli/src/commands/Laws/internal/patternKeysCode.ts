@@ -203,7 +203,7 @@ export const patternKeysExceptions: ReadonlyArray<PatternKeysException> = [
  *
  * @category schemas
  */
-export const KeptAs = LiteralKit(["package-json", "exception", "vendored", "opened", "denied"]).pipe(
+export const KeptAs = LiteralKit(["PackageJson", "Exception", "Vendored", "Opened", "Denied"]).pipe(
   $I.annoteSchema("KeptAs", {
     description: "Why a UI package's export key is kept: package.json, a named exception, vendored, or an opened kind"
   })
@@ -218,7 +218,7 @@ export type KeptAs = typeof KeptAs.Type
 
 /** The encoded value of `KeptAs`, written out. */
 export declare namespace KeptAs {
-  export type Encoded = "package-json" | "exception" | "vendored" | "opened" | "denied"
+  export type Encoded = "PackageJson" | "Exception" | "Vendored" | "Opened" | "Denied"
 }
 
 /**
@@ -325,7 +325,8 @@ export const readKey = ({
   readonly key: string
   readonly target: unknown
 }): KeyReading => {
-  if (key === "./package.json" && target === "./package.json") return KeyReading.cases.Kept.make({ as: "package-json" })
+  if (key === "./package.json" && target === "./package.json")
+    return KeyReading.cases.Kept.make({ as: KeptAs.Enum.PackageJson })
   const folder = bareFolder(dir)
   if (
     A.some(
@@ -333,18 +334,18 @@ export const readKey = ({
       (exception) => exception.dir === folder && exception.key === key && exception.target === target
     )
   )
-    return KeyReading.cases.Kept.make({ as: "exception" })
-  if (P.isNull(target) && isInternalDeny(key)) return KeyReading.cases.Kept.make({ as: "denied" })
+    return KeyReading.cases.Kept.make({ as: KeptAs.Enum.Exception })
+  if (P.isNull(target) && isInternalDeny(key)) return KeyReading.cases.Kept.make({ as: KeptAs.Enum.Denied })
   if (!P.isString(target)) return KeyReading.cases.NotAPath.make({})
   // A target that climbs out (`..`) is never into the vendored folders, whatever folder it passes through.
   if (!Str.includes("..")(target) && isVendoredUi(targetFile({ dir: folder, target })))
-    return KeyReading.cases.Kept.make({ as: "vendored" })
+    return KeyReading.cases.Kept.make({ as: KeptAs.Enum.Vendored })
   if (!Str.includes("*")(key) && !Str.includes("*")(target))
     return KeyReading.cases.Exact.make({ target, file: targetFile({ dir: folder, target }) })
   return PatternReading.match(readPatternKey({ key, target, layer }), {
     Opened: ({ kind }) =>
       A.contains(openedIn({ dir: folder, layer }), kind)
-        ? KeyReading.cases.Kept.make({ as: "opened" })
+        ? KeyReading.cases.Kept.make({ as: KeptAs.Enum.Opened })
         : KeyReading.cases.NotOpened.make({}),
     WrongTarget: ({ wanted }) => KeyReading.cases.WrongTarget.make({ target, wanted }),
     NotOpened: () => KeyReading.cases.NotOpened.make({})

@@ -43,6 +43,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/blocksCode")
  * library (a model, an aggregate, a decision, a command, an event, a rejection, a request context, a relation), and a
  * hand-written `Context.Service` port (which takes `.port.ts`).
  */
+// literal-case: each is the file ending that holds the block (`X.view.ts`), compared with KindEnding as written
 export const BlockKind = LiteralKit([
   "view",
   "query",

@@ -53,9 +53,9 @@ const Ref = forwardRef<HTMLDivElement, RefProps>((props, ref) => <div ref={ref} 
 `
     expect(found(source)).toEqual(
       Result.succeed([
-        { name: "Plain", declared: "function", exports: [], line: 2, props: none },
-        { name: "Arrow", declared: "const", exports: [], line: 3, props: none },
-        { name: "Expression", declared: "const", exports: [], line: 4, props: none },
+        { name: "Plain", declared: "Function", exports: [], line: 2, props: none },
+        { name: "Arrow", declared: "Const", exports: [], line: 3, props: none },
+        { name: "Expression", declared: "Const", exports: [], line: 4, props: none },
         { name: "Kept", declared: "memo", exports: [], line: 5, props: none },
         { name: "Bare", declared: "memo", exports: [], line: 6, props: none },
         {
@@ -105,7 +105,7 @@ export function Outer() {
   return props.children
 }
 `)
-    ).toEqual(Result.succeed([["ThemeProvider", "function", 1, "Inline"]]))
+    ).toEqual(Result.succeed([["ThemeProvider", "Function", 1, "Inline"]]))
     // AuditEvents, PastImports and ImportDecisions: a date the screen's column draws as JSX.
     for (const name of ["EventDate", "ConfirmedDate", "DecisionDate"]) {
       expect(
@@ -114,7 +114,7 @@ export function Outer() {
 }
 const columns = [{ cell: O.some((row) => <${name} at={row.createdAt} />) }]
 `)
-      ).toEqual(Result.succeed([[name, "function", 0, "Inline"]]))
+      ).toEqual(Result.succeed([[name, "Function", 0, "Inline"]]))
     }
     // ItemsPage: a cell handed to the table by name, never drawn in the file.
     expect(
@@ -124,13 +124,13 @@ const columns = [{ cell: ActiveCell }, { cell: LotTrackedCell }]
 `)
     ).toEqual(
       Result.succeed([
-        ["ActiveCell", "const", 0, "Named"],
-        ["LotTrackedCell", "const", 0, "Named"]
+        ["ActiveCell", "Const", 0, "Named"],
+        ["LotTrackedCell", "Const", 0, "Named"]
       ])
     )
     // The same holds for any capitalised function at the top: a helper that only formats is a component too.
     expect(one("export const Format = (n: number) => String(n)\n")).toEqual(
-      Result.succeed([["Format", "const", 1, "Other"]])
+      Result.succeed([["Format", "Const", 1, "Other"]])
     )
     expect(one('export const Plain = memo(() => "text")\n')).toEqual(Result.succeed([["Plain", "memo", 1, "None"]]))
   })
@@ -146,17 +146,17 @@ export function ImportPage() {
 `
     expect(found(source)).toEqual(
       Result.succeed([
-        { name: "MatchStep", declared: "value", exports: [], line: 1, props: none },
+        { name: "MatchStep", declared: "Value", exports: [], line: 1, props: none },
         {
           name: "PhoneDrawer",
-          declared: "value",
+          declared: "Value",
           exports: [ComponentExport.cases.Named.make({ as: "PhoneDrawer" })],
           line: 3,
           props: none
         },
         {
           name: "ImportPage",
-          declared: "function",
+          declared: "Function",
           exports: [ComponentExport.cases.Named.make({ as: "ImportPage" })],
           line: 5,
           props: none
@@ -175,14 +175,14 @@ export function ImportPage() {
 `
     expect(
       Result.map(
-        uiComponentsIn({ file: "a.tsx", source, depth: "any" }),
+        uiComponentsIn({ file: "a.tsx", source, depth: "Any" }),
         A.map((one) => [one.name, one.declared] as const)
       )
     ).toEqual(
       Result.succeed([
-        ["Outer", "function"],
-        ["Shown", "const"],
-        ["Drawn", "value"]
+        ["Outer", "Function"],
+        ["Shown", "Const"],
+        ["Drawn", "Value"]
       ])
     )
   })
@@ -194,12 +194,12 @@ export function ImportPage() {
         A.map((one) => [one.name, one.declared, one.exports.length, one.props._tag] as const)
       )
     expect(read("export default function (props: { a: number }) { return <div /> }\n")).toEqual(
-      Result.succeed([["", "function", 1, "Inline"]])
+      Result.succeed([["", "Function", 1, "Inline"]])
     )
     expect(read("export default (props: PanelProps) => <div />\n")).toEqual(
-      Result.succeed([["", "function", 1, "Named"]])
+      Result.succeed([["", "Function", 1, "Named"]])
     )
-    expect(read("export default () => <div />\n")).toEqual(Result.succeed([["", "function", 1, "None"]]))
+    expect(read("export default () => <div />\n")).toEqual(Result.succeed([["", "Function", 1, "None"]]))
     expect(read("export default function (n: number) { return String(n) }\nexport default { a: 1 }\n")).toEqual(
       Result.succeed([])
     )
@@ -284,7 +284,7 @@ const Later = () => {
 }
 `
     const atAnyDepth = Result.map(
-      uiComponentsIn({ file: "a.tsx", source, depth: "any" }),
+      uiComponentsIn({ file: "a.tsx", source, depth: "Any" }),
       A.map((one) => [one.name, one.line, one.exports.length] as const)
     )
     expect(atAnyDepth).toEqual(

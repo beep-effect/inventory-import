@@ -70,7 +70,7 @@ const formattedAs = Effect.fn("Encoded.formattedAs")(function* (drift: {
  *
  * @category schemas
  */
-export const StaleReason = LiteralKit(["missing", "stale", "unneeded"]).pipe(
+export const StaleReason = LiteralKit(["Missing", "Stale", "Unneeded"]).pipe(
   $I.annoteSchema("StaleReason", { description: "What is wrong with a drift test: missing, stale or not needed" })
 )
 
@@ -83,14 +83,14 @@ export type StaleReason = typeof StaleReason.Type
 
 /** The encoded value of `StaleReason`, written out. */
 export declare namespace StaleReason {
-  export type Encoded = "missing" | "stale" | "unneeded"
+  export type Encoded = "Missing" | "Stale" | "Unneeded"
 }
 
 /** What each reason says of the drift test it is about. */
 const staleWords: (reason: StaleReason) => string = StaleReason.match({
-  missing: () => "is missing",
-  stale: () => "is not what the package's written-out Encoded types give",
-  unneeded: () => "no schema of the package writes its Encoded out"
+  Missing: () => "is missing",
+  Stale: () => "is not what the package's written-out Encoded types give",
+  Unneeded: () => "no schema of the package writes its Encoded out"
 })
 
 /**
@@ -317,7 +317,7 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
           yield* repo.remove(path)
           return [EncodedFinding.cases.Wrote.make({ file: target })]
         }
-        return [EncodedFinding.cases.Stale.make({ file: target, reason: "unneeded" })]
+        return [EncodedFinding.cases.Stale.make({ file: target, reason: StaleReason.Enum.Unneeded })]
       }
       if (O.contains(now, wanted.value)) return []
       if (write) {
@@ -327,7 +327,7 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
       return [
         EncodedFinding.cases.Stale.make({
           file: target,
-          reason: there ? "stale" : "missing"
+          reason: there ? StaleReason.Enum.Stale : StaleReason.Enum.Missing
         })
       ]
     }),

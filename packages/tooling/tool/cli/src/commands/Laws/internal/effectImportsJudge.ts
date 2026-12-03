@@ -18,7 +18,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { PackageSpecifier } from "../../../Specifier.schema.ts"
 import { ModuleSpecifierParts, readModuleSpecifier } from "../../../Specifier.schema.ts"
-import { ImportFault } from "../EffectImports.schema.ts"
+import { BarrelKind, ImportFault } from "../EffectImports.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/effectImportsJudge")
 
@@ -122,7 +122,7 @@ export interface Hit {
  *
  * @category models
  */
-export const ModuleShape = LiteralKit(["barrel", "leaf", "missing"]).pipe(
+export const ModuleShape = LiteralKit(["Barrel", "Leaf", "Missing"]).pipe(
   $I.annoteSchema("ModuleShape", { description: "What a specifier names in its installed package" })
 )
 
@@ -131,7 +131,7 @@ export type ModuleShape = typeof ModuleShape.Type
 
 /** The encoded value of `ModuleShape`, written out. */
 export declare namespace ModuleShape {
-  export type Encoded = "barrel" | "leaf" | "missing"
+  export type Encoded = "Barrel" | "Leaf" | "Missing"
 }
 
 /** What a specifier names in its installed package; one this rule cannot see is a leaf, not its business. */
@@ -139,13 +139,13 @@ export const shapeOf =
   (installed: Installed) =>
   (source: string): ModuleShape => {
     const found = effectPackageOf(source)
-    if (O.isNone(found)) return ModuleShape.Enum.leaf
+    if (O.isNone(found)) return ModuleShape.Enum.Leaf
     const files = R.get(installed.dist, found.value.name)
-    if (O.isNone(files)) return ModuleShape.Enum.leaf // not installed where this rule can see it
-    if (O.isNone(found.value.subpath)) return ModuleShape.Enum.barrel
+    if (O.isNone(files)) return ModuleShape.Enum.Leaf // not installed where this rule can see it
+    if (O.isNone(found.value.subpath)) return ModuleShape.Enum.Barrel
     const subpath = found.value.subpath.value
-    if (HashSet.has(files.value, `${subpath}/index.js`)) return ModuleShape.Enum.barrel
-    return HashSet.has(files.value, `${subpath}.js`) ? ModuleShape.Enum.leaf : ModuleShape.Enum.missing
+    if (HashSet.has(files.value, `${subpath}/index.js`)) return ModuleShape.Enum.Barrel
+    return HashSet.has(files.value, `${subpath}.js`) ? ModuleShape.Enum.Leaf : ModuleShape.Enum.Missing
   }
 
 /** The names a module may take: its listed one, or the last part of its path. */
@@ -175,21 +175,21 @@ export const judge =
     taken: (name: string) => boolean
   ): ReadonlyArray<ImportFault> =>
     ModuleShape.match(shapeOf(installed)(source), {
-      missing: () => [
+      Missing: () => [
         ImportFault.cases.UnknownPath.make({
           source,
           package: O.match(effectPackageOf(source), { onNone: () => source, onSome: ({ name }) => name })
         })
       ],
-      barrel: (): ReadonlyArray<ImportFault> => {
+      Barrel: (): ReadonlyArray<ImportFault> => {
         if (A.contains(namedRoots, source)) return []
-        const kind = source === "effect" ? "root-barrel" : "nested-barrel"
+        const kind = source === "effect" ? BarrelKind.Enum.RootBarrel : BarrelKind.Enum.NestedBarrel
         if (A.isReadonlyArrayEmpty(specifiers)) return [ImportFault.cases.BarrelBare.make({ kind, source })]
         return A.map(specifiers, (specifier): ImportFault => {
           if (!BoundName.guards.Named(specifier)) return ImportFault.cases.BarrelWhole.make({ kind, source })
           const imported = specifier.imported
           const leaf = `${source}/${imported}`
-          if (ModuleShape.is.leaf(shapeOf(installed)(leaf))) {
+          if (ModuleShape.is.Leaf(shapeOf(installed)(leaf))) {
             const write = importLine({ local: canonicalOf(leaf)[0], source: leaf, type: specifier.type })
             return ImportFault.cases.BarrelModule.make({ kind, imported, source, write })
           }
@@ -198,7 +198,7 @@ export const judge =
           return ImportFault.cases.BarrelNoModule.make({ kind, imported, source, leaf })
         })
       },
-      leaf: () =>
+      Leaf: () =>
         A.flatMap(specifiers, (specifier): ReadonlyArray<ImportFault> => {
           const names = canonicalOf(source)
           if (BoundName.guards.Namespace(specifier)) {
@@ -299,14 +299,14 @@ export const repairText =
         found.specifiers,
         BoundName.match({
           Namespace: (specifier): O.Option<string> =>
-            ModuleShape.is.leaf(shape(found.source))
+            ModuleShape.is.Leaf(shape(found.source))
               ? O.some(importLine({ local: canonicalOf(found.source)[0], source: found.source, type: specifier.type }))
               : O.none(),
           // A statement found in prose binds no default: its clause is braces or `* as`.
           Default: (): O.Option<string> => O.none(),
           Named: (specifier): O.Option<string> => {
             const leaf = `${found.source}/${specifier.imported}`
-            if (ModuleShape.is.barrel(shape(found.source)) && ModuleShape.is.leaf(shape(leaf))) {
+            if (ModuleShape.is.Barrel(shape(found.source)) && ModuleShape.is.Leaf(shape(leaf))) {
               return O.some(importLine({ local: canonicalOf(leaf)[0], source: leaf, type: specifier.type }))
             }
             if (found.source === "effect" && isFunctionExport(installed)(specifier.imported)) {

@@ -5,7 +5,7 @@
  * that reads it counts the same components.
  *
  * A component is declared at the top of the module, exported or not, or, when the caller asks for every depth
- * (`depth: "any"`), inside a function too (`function Outer() { function Inner() { return <b /> } … }`), where it is
+ * (`depth: "Any"`), inside a function too (`function Outer() { function Inner() { return <b /> } … }`), where it is
  * never exported. A function is a declaration, or a `const` bound to an arrow or a function expression, and its name
  * is capitalised:
  *
@@ -27,7 +27,7 @@
  * intersection, a union), or none (a value the file draws has none). A `forwardRef` whose function's first parameter
  * has no type takes its second type argument (`forwardRef<HTMLDivElement, PanelProps>`), where the props are written.
  * Nothing else counts: a lower-case render helper, a capitalised value the file never draws (`lazyScreen(…)` handed
- * on, an atom, a schema, a number), a class, a type and, at the default depth (`"top"`), a function declared inside
+ * on, an atom, a schema, a number), a class, a type and, at the default depth (`"Top"`), a function declared inside
  * another.
  *
  * @packageDocumentation
@@ -59,7 +59,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/uiComponentsCode")
  *
  * @category schemas
  */
-export const ComponentDepth = LiteralKit(["top", "any"]).pipe(
+export const ComponentDepth = LiteralKit(["Top", "Any"]).pipe(
   $I.annoteSchema("ComponentDepth", { description: "How deep a module is read for components" })
 )
 
@@ -72,8 +72,13 @@ export type ComponentDepth = typeof ComponentDepth.Type
 
 /** The encoded value of `ComponentDepth`, written out. */
 export declare namespace ComponentDepth {
-  export type Encoded = "top" | "any"
+  export type Encoded = "Top" | "Any"
 }
+
+/** The functions of React that make a component of the function they are given, each by its exported name. */
+// literal-case: React's own exports, matched against the name a call is made by (`memo(…)`, `React.forwardRef(…)`)
+const Wrapper = LiteralKit(["memo", "forwardRef"])
+type Wrapper = typeof Wrapper.Type
 
 /**
  * How a component is declared: a function declaration, a `const` bound to a function, a `const` bound to `memo(…)`
@@ -81,7 +86,7 @@ export declare namespace ComponentDepth {
  *
  * @category schemas
  */
-export const ComponentDeclared = LiteralKit(["function", "const", "memo", "forwardRef", "value"]).pipe(
+export const ComponentDeclared = LiteralKit([...Wrapper.literals, "Function", "Const", "Value"]).pipe(
   $I.annoteSchema("ComponentDeclared", { description: "How a component is declared" })
 )
 
@@ -94,7 +99,7 @@ export type ComponentDeclared = typeof ComponentDeclared.Type
 
 /** The encoded value of `ComponentDeclared`, written out. */
 export declare namespace ComponentDeclared {
-  export type Encoded = "function" | "const" | "memo" | "forwardRef" | "value"
+  export type Encoded = "memo" | "forwardRef" | "Function" | "Const" | "Value"
 }
 
 /**
@@ -226,7 +231,7 @@ export declare namespace UiComponent {
 }
 
 /** The functions that make a component of the function they are given. */
-const wrappers = ComponentDeclared.pick(["memo", "forwardRef"]).literals
+const wrappers = Wrapper.literals
 
 /**
  * A name that starts with a capital letter: a component's, or a schema's member (`Struct`, `String`, `Class`).
@@ -272,7 +277,7 @@ const drawnIn = (program: Node): ReadonlyArray<string> =>
   )
 
 /** Which wrapper a call is, `memo(…)` or `React.memo(…)` and the same for `forwardRef`, if it is one. */
-const wrapperOf = (call: Node): O.Option<"memo" | "forwardRef"> => {
+const wrapperOf = (call: Node): O.Option<Wrapper> => {
   const callee = bare(call["callee"])
   const name =
     isNode(callee) && callee.type === "MemberExpression" && callee["computed"] !== true ? callee["property"] : callee
@@ -390,7 +395,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
       return isComponent({ fn: value, name, top })
         ? O.some({
             name,
-            declared: "const",
+            declared: ComponentDeclared.Enum.Const,
             start: declarator.start,
             props: propsOf({ fn: value, call: O.none() }),
             propsNode: propsNodeOf({ fn: value, call: O.none() }),
@@ -418,7 +423,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
       A.contains(drawn, name)
         ? O.some<Declared>({
             name,
-            declared: "value",
+            declared: ComponentDeclared.Enum.Value,
             start: declarator.start,
             props: PropsType.cases.None.make({}),
             propsNode: O.none(),
@@ -457,7 +462,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
         return [
           {
             name: "",
-            declared: "function",
+            declared: ComponentDeclared.Enum.Function,
             start: unnamed.start,
             props: propsOf({ fn: unnamed, call: O.none() }),
             propsNode: propsNodeOf({ fn: unnamed, call: O.none() }),
@@ -470,7 +475,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
           ? [
               {
                 name,
-                declared: "function",
+                declared: ComponentDeclared.Enum.Function,
                 start: declaration.start,
                 props: propsOf({ fn: declaration, call: O.none() }),
                 propsNode: propsNodeOf({ fn: declaration, call: O.none() }),
@@ -513,7 +518,7 @@ export interface UiComponentWithProps {
 export const uiComponentsWithPropsOf = ({
   program,
   source,
-  depth = "top"
+  depth = ComponentDepth.Enum.Top
 }: {
   readonly program: Node
   readonly source: string
@@ -528,18 +533,17 @@ export const uiComponentsWithPropsOf = ({
     inline: A.appendAll(found.inline, exportsOf(found.name))
   }))
   const topStarts = A.map(A.getSomes(A.map(body, heldBy)), (declaration) => declaration.start)
-  const inner =
-    depth === "any"
-      ? A.flatMap(
-          A.filter(
-            nodesOf(program),
-            (node) =>
-              (node.type === "FunctionDeclaration" || node.type === "VariableDeclaration") &&
-              !A.contains(topStarts, node.start)
-          ),
-          declared(false)
-        )
-      : A.empty<Declared>()
+  const inner = ComponentDepth.is.Any(depth)
+    ? A.flatMap(
+        A.filter(
+          nodesOf(program),
+          (node) =>
+            (node.type === "FunctionDeclaration" || node.type === "VariableDeclaration") &&
+            !A.contains(topStarts, node.start)
+        ),
+        declared(false)
+      )
+    : A.empty<Declared>()
   return A.map(A.sort(A.appendAll(top, inner), byStart), (found) => ({
     component: UiComponent.make({
       name: found.name,
@@ -553,8 +557,8 @@ export const uiComponentsWithPropsOf = ({
 }
 
 /**
- * Every component a module's tree declares, in the order they are declared: at the top of the module (`depth: "top"`,
- * the default), or at any depth (`"any"`), a component declared inside a function then included, with no export.
+ * Every component a module's tree declares, in the order they are declared: at the top of the module (`depth: "Top"`,
+ * the default), or at any depth (`"Any"`), a component declared inside a function then included, with no export.
  *
  * @example uiComponentsOf({ program, source: "export function Panel(props: PanelProps) { return <div /> }" }) // [Panel, named, line 1, PanelProps]
  */
@@ -573,7 +577,7 @@ export const uiComponentsOf = (input: {
 export const uiComponentsIn = ({
   file,
   source,
-  depth = "top"
+  depth = ComponentDepth.Enum.Top
 }: {
   readonly file: string
   readonly source: string

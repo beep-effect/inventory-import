@@ -22,7 +22,7 @@ const $I = $RepoCliId.create("commands/Laws/EffectImports.schema")
  *
  * @category schemas
  */
-export const BarrelKind = LiteralKit(["root-barrel", "nested-barrel"]).pipe(
+export const BarrelKind = LiteralKit(["RootBarrel", "NestedBarrel"]).pipe(
   $I.annoteSchema("BarrelKind", { description: "The root barrel, or a folder of modules" })
 )
 
@@ -31,8 +31,14 @@ export type BarrelKind = typeof BarrelKind.Type
 
 /** The encoded value of `BarrelKind`, written out. */
 export declare namespace BarrelKind {
-  export type Encoded = "root-barrel" | "nested-barrel"
+  export type Encoded = "RootBarrel" | "NestedBarrel"
 }
+
+/** The word each kind of barrel is printed as, at the head of its finding line. */
+const barrelWords: (kind: BarrelKind) => string = BarrelKind.match({
+  RootBarrel: () => "root-barrel",
+  NestedBarrel: () => "nested-barrel"
+})
 
 const kind = BarrelKind.pipe(S.annotateKey({ description: "The root barrel, or a folder of modules" }))
 const source = S.String.pipe(S.annotateKey({ description: "The specifier the import names" }))
@@ -244,14 +250,16 @@ export declare namespace ImportFault {
  */
 export const faultSentence: (fault: ImportFault) => string = ImportFault.match({
   UnknownPath: (fault) => `unknown-path: "${fault.source}" is not a path of the installed ${fault.package}`,
-  BarrelBare: (fault) => `${fault.kind}: "${fault.source}" is a barrel. Import each module from its own path`,
+  BarrelBare: (fault) =>
+    `${barrelWords(fault.kind)}: "${fault.source}" is a barrel. Import each module from its own path`,
   BarrelWhole: (fault) =>
-    `${fault.kind}: "${fault.source}" is a barrel and cannot be imported whole. Import each module from its own path`,
-  BarrelModule: (fault) => `${fault.kind}: ${fault.imported} from "${fault.source}". Write: ${fault.write}`,
+    `${barrelWords(fault.kind)}: "${fault.source}" is a barrel and cannot be imported whole. Import each module from its own path`,
+  BarrelModule: (fault) =>
+    `${barrelWords(fault.kind)}: ${fault.imported} from "${fault.source}". Write: ${fault.write}`,
   BarrelFunction: (fault) =>
-    `${fault.kind}: ${fault.imported} from "effect". Write: import { ${fault.imported} } from "effect/Function"`,
+    `${barrelWords(fault.kind)}: ${fault.imported} from "effect". Write: import { ${fault.imported} } from "effect/Function"`,
   BarrelNoModule: (fault) =>
-    `${fault.kind}: ${fault.imported} from "${fault.source}", and "${fault.leaf}" is not a module. Find its module and import that`,
+    `${barrelWords(fault.kind)}: ${fault.imported} from "${fault.source}", and "${fault.leaf}" is not a module. Find its module and import that`,
   Alias: (fault) =>
     `alias: "${fault.source}" as ${fault.local}. Write: ${fault.write}` +
     (A.isReadonlyArrayNonEmpty(fault.others) ? ` (or ${A.join(fault.others, ", ")})` : ""),

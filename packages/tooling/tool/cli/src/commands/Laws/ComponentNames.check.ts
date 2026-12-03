@@ -162,22 +162,22 @@ const insteadOf = ({
   const see = `see ${standard}`
   const isSkeleton = Str.endsWith("Skeleton")(component)
   return NameFault.match(fault, {
-    second: () =>
+    Second: () =>
       isSkeleton
         ? `${component} is a skeleton, a second component in the screen: a .screen.tsx declares one component, ${stem}. ${skeletonHome({ component, screen: O.some(stem) })}; ${see}`
         : `${component} is a second component in the screen: a .screen.tsx declares one component, ${stem}, so move ${component} to a .component.tsx of its module and name it for that file's stem (a helper that is no component is named in lower case); ${see}`,
-    nested: () =>
+    Nested: () =>
       isSkeleton
         ? `${component} is a skeleton declared inside a function of the screen, so it is a second component, made anew on every draw: a .screen.tsx declares one component, ${stem}. ${skeletonHome({ component, screen: O.some(stem) })}; ${see}`
         : `${component} is a component declared inside a function of the screen, so it is a second component, made anew on every draw, which loses its state: a .screen.tsx declares one component, ${stem}, so move ${component} to the top of ${component}.component.tsx in the screen's module and import it from there (a helper that is no component is named in lower case); ${see}`,
-    constant: () =>
+    Constant: () =>
       `${component} is a constant the screen draws as JSX, so it is a second component: a .screen.tsx declares ${stem} alone, so draw a component by the name it is imported under, and one loaded lazily through a component that takes it as a prop (LazyScreen, goals/ui-grammar step 12), never through a constant of the screen's; ${see}`,
-    unnamed: () =>
+    Unnamed: () =>
       Str.isEmpty(component)
         ? `the screen's component is a default export with no name: name it ${stem}, for its file; ${see}`
         : `${component} is the screen's one component, but a screen's component is named for its file: name it ${stem}, and export it under that name alone, or name the file ${component}.screen.tsx; ${see}`,
-    missing: () => `the screen declares no component: a .screen.tsx declares one, named for its file, ${stem}; ${see}`,
-    prefix: () =>
+    Missing: () => `the screen declares no component: a .screen.tsx declares one, named for its file, ${stem}; ${see}`,
+    Prefix: () =>
       Str.isEmpty(component)
         ? `the default export is a component with no name: name it ${stem}, or a name that starts with ${stem}; ${see}`
         : isSkeleton
@@ -264,7 +264,12 @@ const placesIn = Effect.fn("ComponentNames.placesIn")(function* (
           ComponentNamesAt.$match({
             // A screen with no component names none: the sentence says the stem it should declare.
             Missing: ({ line }) =>
-              ComponentNamesFinding.cases.At.make({ place: `${file}:${line}`, stem, component: "", fault: "missing" }),
+              ComponentNamesFinding.cases.At.make({
+                place: `${file}:${line}`,
+                stem,
+                component: "",
+                fault: NameFault.Enum.Missing
+              }),
             Named: ({ component, fault, line }) =>
               ComponentNamesFinding.cases.At.make({ place: `${file}:${line}`, stem, component, fault })
           })

@@ -7,11 +7,11 @@
  *   array literal with no function in it, at any depth, through `as const`, `satisfies` or a type written on its name,
  *   or a schema's `make` given one object literal (`ReviewWords.make({})`, `defaultReviewWords`). A namespace's `make`
  *   (`Atom.make({ … })`, read from an `import * as X`) is no table: it is an atom, or another kind of value.
- *   Refused: a function named `...Words` (`function-words`: it builds a sentence, so it is `...Sentence`), wherever it
- *   is; a value named `...Words` that is no table (`value-words`: an atom, a schema, a decoder, a template, another
+ *   Refused: a function named `...Words` (`FunctionWords`: it builds a sentence, so it is `...Sentence`), wherever it
+ *   is; a value named `...Words` that is no table (`ValueWords`: an atom, a schema, a decoder, a template, another
  *   value's name, or a name taken out of a destructured value, which the law cannot see is a table); and a table
- *   outside a `.data.ts` (`table-outside-data`).
- * - A function named `...Sentence` sits in a `.rules.ts` file (`sentence-outside-rules`). A function is a function
+ *   outside a `.data.ts` (`TableOutsideData`).
+ * - A function named `...Sentence` sits in a `.rules.ts` file (`SentenceOutsideRules`). A function is a function
  *   declaration, an arrow, a function expression, `dual(…)`, or `Effect.fn(…)` / `Effect.fnUntraced(…)` (called or
  *   curried). A schema or a guard named `...Sentence` (`FormSentence`, `isFieldSentence = S.is(…)`) is no function by
  *   its syntax, and passes.
@@ -52,12 +52,9 @@ const $I = $RepoCliId.create("commands/Laws/internal/wordsCode")
  *
  * @category schemas
  */
-export const WordsKind = LiteralKit([
-  "function-words",
-  "value-words",
-  "table-outside-data",
-  "sentence-outside-rules"
-]).pipe($I.annoteSchema("WordsKind", { description: "What a name ending Words or Sentence breaks" }))
+export const WordsKind = LiteralKit(["FunctionWords", "ValueWords", "TableOutsideData", "SentenceOutsideRules"]).pipe(
+  $I.annoteSchema("WordsKind", { description: "What a name ending Words or Sentence breaks" })
+)
 
 /**
  * The decoded value of `WordsKind`.
@@ -72,7 +69,7 @@ export type WordsKind = typeof WordsKind.Type
  * @category models
  */
 export declare namespace WordsKind {
-  export type Encoded = "function-words" | "value-words" | "table-outside-data" | "sentence-outside-rules"
+  export type Encoded = "FunctionWords" | "ValueWords" | "TableOutsideData" | "SentenceOutsideRules"
 }
 
 /** One place: its line, from 1, the name declared there, and its kind. */
@@ -205,7 +202,7 @@ const boundIn = (pattern: unknown): ReadonlyArray<{ readonly name: string; reado
 }
 
 /** What a declared name holds, as the law reads it: a function, a table of constants, or any other value. */
-const DeclaredValue = LiteralKit(["function", "table", "other"])
+const DeclaredValue = LiteralKit(["Function", "Table", "Other"])
 type DeclaredValue = typeof DeclaredValue.Type
 
 /** What one name breaks, given what it holds, or none when it passes. */
@@ -217,12 +214,12 @@ const kindOf = (input: {
   const { file, name, value } = input
   if (Str.endsWith("Words")(name))
     return DeclaredValue.match(value, {
-      function: (): O.Option<WordsKind> => O.some("function-words"),
-      other: (): O.Option<WordsKind> => O.some("value-words"),
-      table: (): O.Option<WordsKind> => (isDataFile(file) ? O.none() : O.some("table-outside-data"))
+      Function: (): O.Option<WordsKind> => O.some(WordsKind.Enum.FunctionWords),
+      Other: (): O.Option<WordsKind> => O.some(WordsKind.Enum.ValueWords),
+      Table: (): O.Option<WordsKind> => (isDataFile(file) ? O.none() : O.some(WordsKind.Enum.TableOutsideData))
     })
-  return Str.endsWith("Sentence")(name) && DeclaredValue.is.function(value) && !isRulesFile(file)
-    ? O.some("sentence-outside-rules")
+  return Str.endsWith("Sentence")(name) && DeclaredValue.is.Function(value) && !isRulesFile(file)
+    ? O.some(WordsKind.Enum.SentenceOutsideRules)
     : O.none()
 }
 
@@ -255,7 +252,7 @@ const placesOf =
     if (declaration.type === "FunctionDeclaration")
       return O.match(child(declaration, "id"), {
         onNone: () => [],
-        onSome: (id) => placed({ name: nameOf(id), start: id.start, value: "function" })
+        onSome: (id) => placed({ name: nameOf(id), start: id.start, value: DeclaredValue.Enum.Function })
       })
     if (declaration.type !== "VariableDeclaration" || declaration["declare"] === true) return []
     return A.flatMap(nodes(declaration["declarations"]), (declarator) => {
@@ -267,13 +264,13 @@ const placesOf =
           name: nameOf(id.value),
           start: id.value.start,
           value: isFunctionValue(init)
-            ? "function"
+            ? DeclaredValue.Enum.Function
             : isTable({ value: init, namespaces: at.namespaces })
-              ? "table"
-              : "other"
+              ? DeclaredValue.Enum.Table
+              : DeclaredValue.Enum.Other
         })
       // A name taken out of a destructured value: the law cannot see what it holds.
-      return A.flatMap(boundIn(id.value), ({ name, start }) => placed({ name, start, value: "other" }))
+      return A.flatMap(boundIn(id.value), ({ name, start }) => placed({ name, start, value: DeclaredValue.Enum.Other }))
     })
   }
 
@@ -283,7 +280,7 @@ const byLine: Order.Order<WordsAt> = Order.mapInput(Order.Number, (found: WordsA
  * Every place in a module's tree: each name it declares at the top that ends `Words` or `Sentence` and breaks the
  * rule, in the order of their lines.
  *
- * @example wordsOf({ file: "a.screen.tsx", program, source: "const aWords = { a: 'A' }" }) // [{ line: 1, name: "aWords", kind: "table-outside-data" }]
+ * @example wordsOf({ file: "a.screen.tsx", program, source: "const aWords = { a: 'A' }" }) // [{ line: 1, name: "aWords", kind: "TableOutsideData" }]
  */
 export const wordsOf = (input: {
   readonly file: string
@@ -305,7 +302,7 @@ export const wordsOf = (input: {
 /**
  * Every place in `source` that breaks the words rule, or where and why it was not read.
  *
- * @example readWords({ file: "a.rules.ts", source: "export const aWords = (n: number) => `${n}`" }).found // [{ line: 1, name: "aWords", kind: "function-words" }]
+ * @example readWords({ file: "a.rules.ts", source: "export const aWords = (n: number) => `${n}`" }).found // [{ line: 1, name: "aWords", kind: "FunctionWords" }]
  */
 export const readWords = (input: { readonly file: string; readonly source: string }): WordsRead => {
   const { file, source } = input

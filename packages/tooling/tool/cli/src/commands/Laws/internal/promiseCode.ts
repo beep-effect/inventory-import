@@ -31,7 +31,7 @@ import type { Node } from "./tryCode.ts"
 import { isNode, parsedAs } from "./tryCode.ts"
 
 /** What one use of a Promise is. */
-export const PromiseUse = LiteralKit(["async", "await", "new", "static", "type", "chain", "run", "value"]).pipe(
+export const PromiseUse = LiteralKit(["Async", "Await", "New", "Static", "Type", "Chain", "Run", "Value"]).pipe(
   $RepoCliId
     .create("commands/Laws/internal/promiseCode")
     .annoteSchema("PromiseUse", { description: "What use of a Promise appeared" })
@@ -40,7 +40,7 @@ export const PromiseUse = LiteralKit(["async", "await", "new", "static", "type",
 export type PromiseUse = typeof PromiseUse.Type
 /** The encoded value of `PromiseUse`, written out. */
 export declare namespace PromiseUse {
-  export type Encoded = "async" | "await" | "new" | "static" | "type" | "chain" | "run" | "value"
+  export type Encoded = "Async" | "Await" | "New" | "Static" | "Type" | "Chain" | "Run" | "Value"
 }
 
 /** The scanner's use field carried into rule findings. */
@@ -154,16 +154,16 @@ const placedUnder = (parent: Node): ReadonlyArray<Placed> =>
  */
 const referenceUse = (placed: Placed): O.Option<PromiseUse> =>
   O.match(placed.within, {
-    onNone: () => O.some<PromiseUse>("value"),
+    onNone: () => O.some(PromiseUse.Enum.Value),
     onSome: ({ key, parent }): O.Option<PromiseUse> => {
-      if (parent.type === "NewExpression" && key === "callee") return O.some("new")
-      if (parent.type === "MemberExpression" && key === "object") return O.some("static")
+      if (parent.type === "NewExpression" && key === "callee") return O.some(PromiseUse.Enum.New)
+      if (parent.type === "MemberExpression" && key === "object") return O.some(PromiseUse.Enum.Static)
       // `x.Promise`: a member's name after a dot, unless the member is the global object's, read as a whole.
       if (parent.type === "MemberExpression" && key === "property" && parent["computed"] !== true) return O.none()
       if (A.contains(naming, key) || parent.type === "TSTypeReference" || parent.type === "TSQualifiedName") {
         return O.none()
       }
-      return O.some<PromiseUse>("value")
+      return O.some(PromiseUse.Enum.Value)
     }
   })
 
@@ -176,7 +176,7 @@ const useOf: {
   if (isPromise(node)) return referenceUse(placed)
   // `runPromise` itself, called or not: `pipe(effect, Effect.runPromise)`, `const run = Effect.runPromise`.
   if (node.type === "MemberExpression" && O.exists(propertyOf(node), (name) => isPromiseRunner(name))) {
-    return O.some<PromiseUse>("run")
+    return O.some(PromiseUse.Enum.Run)
   }
   if (
     O.exists(nameOf(node), (name) => isPromiseRunner(name)) &&
@@ -186,21 +186,21 @@ const useOf: {
         !(parent.type === "MemberExpression" && key === "property") && !A.contains(naming, key)
     })
   ) {
-    return O.some<PromiseUse>("run")
+    return O.some(PromiseUse.Enum.Run)
   }
   return Match.value(node.type).pipe(
     // A runner imported by name, under any name (`runPromise as go`): the name it is imported under does not matter.
     Match.when("ImportSpecifier", () =>
-      O.exists(specifierName(node["imported"]), isPromiseRunner) ? O.some<PromiseUse>("run") : O.none()
+      O.exists(specifierName(node["imported"]), isPromiseRunner) ? O.some(PromiseUse.Enum.Run) : O.none()
     ),
     // `export { runPromise as runApp } from "effect/Effect"`: passed on to another module under any name.
     Match.when("ExportSpecifier", () =>
-      O.exists(specifierName(node["local"]), isPromiseRunner) ? O.some<PromiseUse>("run") : O.none()
+      O.exists(specifierName(node["local"]), isPromiseRunner) ? O.some(PromiseUse.Enum.Run) : O.none()
     ),
     // `const { runPromise: go } = Effect`, from a runtime too: taken out of an object under another name.
     Match.when("ObjectPattern", () =>
       A.some(nodesIn(node["properties"]), (property) => O.exists(nameOf(property["key"]), isPromiseRunner))
-        ? O.some<PromiseUse>("run")
+        ? O.some(PromiseUse.Enum.Run)
         : O.none()
     ),
     // `const { Promise: Q } = globalThis`: Promise taken out of the global object under another name.
@@ -211,17 +211,17 @@ const useOf: {
       A.some(nodesIn(node["id"]["properties"]), (property) =>
         O.exists(nameOf(property["key"]), (name) => name === "Promise")
       )
-        ? O.some<PromiseUse>("value")
+        ? O.some(PromiseUse.Enum.Value)
         : O.none()
     ),
     Match.whenOr("FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", () =>
-      node["async"] === true ? O.some<PromiseUse>("async") : O.none()
+      node["async"] === true ? O.some(PromiseUse.Enum.Async) : O.none()
     ),
-    Match.when("AwaitExpression", () => O.some<PromiseUse>("await")),
-    Match.when("ForOfStatement", () => (node["await"] === true ? O.some<PromiseUse>("await") : O.none())),
+    Match.when("AwaitExpression", () => O.some(PromiseUse.Enum.Await)),
+    Match.when("ForOfStatement", () => (node["await"] === true ? O.some(PromiseUse.Enum.Await) : O.none())),
     Match.when("TSTypeReference", () =>
       O.exists(nameOf(node["typeName"]), (name) => A.contains(promiseNames, name))
-        ? O.some<PromiseUse>("type")
+        ? O.some(PromiseUse.Enum.Type)
         : O.none()
     ),
     Match.when("CallExpression", () =>
@@ -230,7 +230,7 @@ const useOf: {
         if (isPromise(object) || isPromiseRunner(name)) return O.none()
         if (!A.contains(chained, name)) return O.none()
         // A module's member (`Effect.catch`, `Story.then`) is no promise's.
-        return O.exists(nameOf(object), (on) => A.contains(imported, on)) ? O.none() : O.some("chain")
+        return O.exists(nameOf(object), (on) => A.contains(imported, on)) ? O.none() : O.some(PromiseUse.Enum.Chain)
       })
     ),
     Match.orElse(() => O.none())

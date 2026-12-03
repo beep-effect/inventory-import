@@ -32,11 +32,11 @@
  *
  * Each place has a fault:
  *
- * - `outside`: a build in a file whose ending is neither `atoms` nor `runtime` (`endingOf`, so `X.atoms.tsx` is an
+ * - `Outside`: a build in a file whose ending is neither `atoms` nor `runtime` (`endingOf`, so `X.atoms.tsx` is an
  *   atoms file): a screen, a component, a hook, a state, a form, a rules or a library file with no ending.
- * - `family`: `Atom.family` called or handed on outside the package that declares `perKey`, in an atoms or a runtime
+ * - `Family`: `Atom.family` called or handed on outside the package that declares `perKey`, in an atoms or a runtime
  *   file; there every `Atom.family`, nested or not, is a place.
- * - `family-outside`: a build outside those files that is, or holds, `Atom.family` outside that package: both are
+ * - `FamilyOutside`: a build outside those files that is, or holds, `Atom.family` outside that package: both are
  *   wrong, and it is one place.
  *
  * What it cannot see, each passed as no place, the type-checker half left for a follow-up: a builder reached through a
@@ -78,7 +78,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/atomBuildsCode")
  *
  * @category schemas
  */
-export const AtomBuildFault = LiteralKit(["outside", "family", "family-outside"]).pipe(
+export const AtomBuildFault = LiteralKit(["Outside", "Family", "FamilyOutside"]).pipe(
   $I.annoteSchema("AtomBuildFault", { description: "What is wrong with one build of an atom" })
 )
 
@@ -91,7 +91,7 @@ export type AtomBuildFault = typeof AtomBuildFault.Type
 
 /** The encoded value of `AtomBuildFault`, written out. */
 export declare namespace AtomBuildFault {
-  export type Encoded = "outside" | "family" | "family-outside"
+  export type Encoded = "Outside" | "Family" | "FamilyOutside"
 }
 
 /**
@@ -509,9 +509,18 @@ export const atomBuildsOf = (input: {
       onNone: () => (bindsOnly(node) ? [] : A.flatMap(readChildren(node), outermost)),
       onSome: (builder) => [
         O.match(input.family ? O.none() : familyIn(node), {
-          onNone: () => AtomBuildAt.make({ line: lineAt(node.start), built: written(builder.node), fault: "outside" }),
+          onNone: () =>
+            AtomBuildAt.make({
+              line: lineAt(node.start),
+              built: written(builder.node),
+              fault: AtomBuildFault.Enum.Outside
+            }),
           onSome: (family) =>
-            AtomBuildAt.make({ line: lineAt(node.start), built: written(family), fault: "family-outside" })
+            AtomBuildAt.make({
+              line: lineAt(node.start),
+              built: written(family),
+              fault: AtomBuildFault.Enum.FamilyOutside
+            })
         })
       ]
     })
@@ -524,7 +533,11 @@ export const atomBuildsOf = (input: {
           {
             onNone: () => A.flatMap(readChildren(node), families),
             onSome: (builder) => [
-              AtomBuildAt.make({ line: lineAt(builder.node.start), built: written(builder.node), fault: "family" })
+              AtomBuildAt.make({
+                line: lineAt(builder.node.start),
+                built: written(builder.node),
+                fault: AtomBuildFault.Enum.Family
+              })
             ]
           }
         )

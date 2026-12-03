@@ -84,7 +84,7 @@ const $I = $RepoCliId.create("commands/Laws/Defaults.rules")
 export const baselineFile = "defaults-baseline.json"
 
 /** The order the baseline writes a file's four counts in. */
-const kinds: ReadonlyArray<DefaultsKind> = ["fallback", "absence", "unwrap", "normalise"]
+const kinds: ReadonlyArray<DefaultsKind> = ["Fallback", "Absence", "Unwrap", "Normalise"]
 
 /** One file whose places of some kinds are where the rule wants them, and why. */
 export interface DefaultsExemption {
@@ -102,183 +102,183 @@ export interface DefaultsExemption {
 export const exemptions: ReadonlyArray<DefaultsExemption> = [
   {
     file: "packages/foundation/ui-system/ui/src/Json.rules.ts",
-    kinds: ["fallback"],
+    kinds: ["Fallback"],
     why: "stringify is the synchronous edge a component's draw needs; its Effect.runSync encodes a value the codec cannot refuse (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/client/src/Api.runtime.ts",
-    kinds: ["fallback"],
+    kinds: ["Fallback"],
     why: "The one Reactivity is made at module level, where atoms are made; its Effect.runSync runs an Effect that cannot fail (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/foundation/modeling/xlsx/src/Xlsx.ts",
-    kinds: ["fallback"],
+    kinds: ["Fallback"],
     why: "The workbook writer is the synchronous edge a download needs; its Effect.runSync is the codec's own run (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/review/src/Region/AtomContext.rules.ts",
-    kinds: ["fallback"],
+    kinds: ["Fallback"],
     why: "AtomContext.get.self has no prior value on its first read; each owner supplies the exact original initial value (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/review/src/Region/TanStackTable.rules.ts",
-    kinds: ["fallback"],
+    kinds: ["Fallback"],
     why: "TanStack leaf columns can be empty; the hook copy then retains the supplied table as its owner (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/review/src/Grid/TanStackVirtual.rules.ts",
-    kinds: ["fallback", "unwrap"],
+    kinds: ["Fallback", "Unwrap"],
     why: "TanStack virtual items may be empty while counts catch up, and getScrollElement explicitly requires a nullable DOM element (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/catalog/web/src/internal/dataTable.adapter.ts",
-    kinds: ["fallback"],
+    kinds: ["Fallback"],
     why: "The vendored table hook requires numeric pageCount zero until the server supplies its first answer (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/catalog/web/test/support/webLocks.adapter.ts",
-    kinds: ["fallback"],
+    kinds: ["Fallback"],
     why: "The browser Web Locks API specifies exclusive mode when request options omit mode (Benjamin, 2026-11-26)"
   },
 
   {
     file: "packages/foundation/ui-system/ui/test/support/Storage.twin.ts",
-    kinds: ["fallback"],
+    kinds: ["Fallback"],
     why: "Browser Storage.getItem returns null for any missing key; this test twin shares that browser API boundary across all test pages (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/access/web/src/Session/Session.atoms.ts",
-    kinds: ["absence"],
+    kinds: ["Absence"],
     why: "the browser's own API: window and document are undefined where no page is (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/foundation/modeling/csv/src/internal/encoding.ts",
-    kinds: ["fallback"],
+    kinds: ["Fallback"],
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/foundation/modeling/csv/src/internal/header.ts",
-    kinds: ["fallback"],
+    kinds: ["Fallback"],
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/foundation/modeling/csv/src/internal/machine.ts",
-    kinds: ["absence", "normalise"],
+    kinds: ["Absence", "Normalise"],
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/foundation/modeling/csv/src/internal/sniff.ts",
-    kinds: ["absence"],
+    kinds: ["Absence"],
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/foundation/modeling/xlsx/src/internal/container.ts",
-    kinds: ["fallback"],
+    kinds: ["Fallback"],
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/foundation/modeling/xlsx/src/internal/formula.ts",
-    kinds: ["fallback"],
+    kinds: ["Fallback"],
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/foundation/modeling/xlsx/src/internal/numberFormat.ts",
-    kinds: ["fallback", "absence", "normalise"],
+    kinds: ["Fallback", "Absence", "Normalise"],
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/foundation/modeling/xlsx/src/internal/ooxml.ts",
-    kinds: ["fallback", "absence"],
+    kinds: ["Fallback", "Absence"],
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/foundation/modeling/xlsx/src/internal/sheet.ts",
-    kinds: ["fallback", "absence", "normalise"],
+    kinds: ["Fallback", "Absence", "Normalise"],
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/foundation/modeling/xlsx/src/internal/workbookPart.ts",
-    kinds: ["fallback", "absence", "normalise"],
+    kinds: ["Fallback", "Absence", "Normalise"],
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/foundation/modeling/xlsx/src/internal/writer.ts",
-    kinds: ["fallback", "absence", "normalise"],
+    kinds: ["Fallback", "Absence", "Normalise"],
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/catalog/domain/src/Reading/values/Cell.value.ts",
-    kinds: ["absence"],
+    kinds: ["Absence"],
     why: "Cell.shown and Cell.formula stay keys left out because the table crosses the worker by postMessage, where an Option loses its prototype; shownOf and formulaOf read them as Options (Benjamin, 2026-11-25)"
   },
   {
     file: "packages/catalog/domain/src/Review/CellReading.rules.ts",
-    kinds: ["normalise"],
+    kinds: ["Normalise"],
     why: "a file cell's reader: its clean-up is a proposal the person sees as before and after"
   },
   {
     file: "packages/catalog/domain/src/Review/CellRules.rules.ts",
-    kinds: ["normalise"],
+    kinds: ["Normalise"],
     why: "the text a file cell gives the review: its trim is a proposal the person sees as before and after (Benjamin, 2026-11-23)"
   },
   {
     file: "packages/catalog/web/src/internal/CellForms.tsx",
-    kinds: ["normalise"],
+    kinds: ["Normalise"],
     why: "the repair box of a reviewed cell: the trim reads what the person typed over the file's value, shown as before and after (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/catalog/web/src/internal/itemText.ts",
-    kinds: ["normalise"],
+    kinds: ["Normalise"],
     why: "how a reviewed cell's number, vendors and tags are shown: the trim is for display of the file's own text (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/catalog/domain/src/Review/ValueText.rules.ts",
-    kinds: ["normalise"],
+    kinds: ["Normalise"],
     why: "how a cost, a count and a total are shown, moved from itemText.ts so the review's question reads them as Items does: the trim is for display of the file's own text (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/catalog/web/src/internal/WhyFlagged.tsx",
-    kinds: ["normalise"],
+    kinds: ["Normalise"],
     why: "the file's own name and SKU shown beside why a row was flagged: the trim is for display of a reviewed cell (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/catalog/web/src/internal/cellDrafts.ts",
-    kinds: ["normalise"],
+    kinds: ["Normalise"],
     why: "the reader of what the person typed into a reviewed cell's repair box (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/catalog/web/src/internal/format.tsx",
-    kinds: ["normalise"],
+    kinds: ["Normalise"],
     why: "a reviewed cell's whitespace made visible: the trim tells a value with spaces from one without (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/catalog/contract/src/Item/SkuKey.rules.ts",
-    kinds: ["normalise"],
+    kinds: ["Normalise"],
     why: "the key two rows are compared by, never shown as a fix; pure callers need it at once, and a schema decode would need S.decodeSync (Benjamin, 2026-11-23)"
   },
   {
     file: "packages/catalog/domain/src/Assistant/TableView.rules.ts",
-    kinds: ["normalise"],
+    kinds: ["Normalise"],
     why: "the table assistant's words: compares words or headings the person typed or the file holds, never storing the cleaned text; a decode would leave an Option with no meaning to fall back from (Benjamin, 2026-11-23)"
   },
   {
     file: "packages/catalog/domain/src/Item/ItemSearch.rules.ts",
-    kinds: ["normalise"],
+    kinds: ["Normalise"],
     why: "the search's words: compares words or headings the person typed or the file holds, never storing the cleaned text; a decode would leave an Option with no meaning to fall back from (Benjamin, 2026-11-23)"
   },
   {
     file: "packages/catalog/domain/src/Catalog.memory.ts",
-    kinds: ["normalise"],
+    kinds: ["Normalise"],
     why: "the in-memory twin's search and filters, as the D1 adapter reads them: compares words or headings the person typed or the file holds, never storing the cleaned text; a decode would leave an Option with no meaning to fall back from (Benjamin, 2026-11-23)"
   },
   {
     file: "packages/catalog/domain/src/Reading/SheetLayout.rules.ts",
-    kinds: ["normalise"],
+    kinds: ["Normalise"],
     why: "a sheet's header cells, read to find the header row: compares words or headings the person typed or the file holds, never storing the cleaned text; a decode would leave an Option with no meaning to fall back from (Benjamin, 2026-11-23)"
   },
   {
     file: "packages/catalog/domain/src/Review/Mapping.rules.ts",
-    kinds: ["normalise"],
+    kinds: ["Normalise"],
     why: "a heading's key, matched to a field ignoring case, spaces and punctuation: compares words or headings the person typed or the file holds, never storing the cleaned text; a decode would leave an Option with no meaning to fall back from (Benjamin, 2026-11-23)"
   }
 ]
@@ -349,6 +349,37 @@ const BaselineLine = S.Union([AloneLine, CarriedLine]).pipe(
 )
 type BaselineLine = typeof BaselineLine.Type
 
+/** What the four numbers of a file count, in order, as the baseline writes them. */
+const Counts = S.Tuple([S.tag("Fallback"), S.tag("Absence"), S.tag("Unwrap"), S.tag("Normalise")])
+type Counts = typeof Counts.Type
+
+/**
+ * The header of a baseline written before its words were PascalCase, read as the one written now: main's copy is
+ * compared with the branch's, and no migration reaches a file on main before the branch is merged.
+ */
+// literal-case: the words a baseline written before the rename holds, read so main's copy still opens
+const EarlierCounts = S.Tuple([
+  S.Literal("fallback"),
+  S.Literal("absence"),
+  S.Literal("unwrap"),
+  S.Literal("normalise")
+])
+type EarlierCounts = typeof EarlierCounts.Type
+
+/** The header, as written now or as written before; read as the one written now, and written so. */
+const CountsHeader = S.Union([
+  Counts,
+  EarlierCounts.pipe(
+    S.decodeTo(
+      S.toType(Counts),
+      SchemaTransformation.transform({
+        decode: (): Counts => ["Fallback", "Absence", "Unwrap", "Normalise"],
+        encode: (): EarlierCounts => ["fallback", "absence", "unwrap", "normalise"]
+      })
+    )
+  )
+])
+
 /** What a line lets its file hold. */
 const heldOf = (line: BaselineLine): Held => line.held
 
@@ -357,9 +388,7 @@ const heldOf = (line: BaselineLine): Held => line.held
  */
 export class DefaultsBaseline extends S.Opaque<DefaultsBaseline, { readonly brand: unique symbol }>()(
   S.Struct({
-    counts: S.Tuple([S.tag("fallback"), S.tag("absence"), S.tag("unwrap"), S.tag("normalise")]).pipe(
-      S.annotateKey({ description: "What the four numbers of a file count, in order" })
-    ),
+    counts: CountsHeader.pipe(S.annotateKey({ description: "What the four numbers of a file count, in order" })),
     reads: S.Array(S.String).pipe(
       S.annotateKey({
         description: "What the reader counted when this was written. One written for less is written anew, not raised"
@@ -382,7 +411,9 @@ export class DefaultsBaseline extends S.Opaque<DefaultsBaseline, { readonly bran
 /** The encoded value of `DefaultsBaseline`, written out: the baseline as its file holds it. */
 export declare namespace DefaultsBaseline {
   export interface Encoded {
-    readonly counts: readonly ["fallback", "absence", "unwrap", "normalise"]
+    readonly counts:
+      | readonly ["Fallback", "Absence", "Unwrap", "Normalise"]
+      | readonly ["fallback", "absence", "unwrap", "normalise"]
     readonly reads?: ReadonlyArray<string>
     readonly files?: {
       readonly [x: string]: readonly [number, number, number, number] | Carried.Encoded
@@ -547,7 +578,7 @@ export declare namespace DefaultsFinding {
     export interface Encoded {
       readonly _tag: "Over"
       readonly file: string
-      readonly kind: "fallback" | "absence" | "unwrap" | "normalise"
+      readonly kind: "Fallback" | "Absence" | "Unwrap" | "Normalise"
       readonly now: number
       readonly may: number
       readonly test: boolean
@@ -574,22 +605,30 @@ export declare namespace DefaultsFinding {
     | At.Encoded
 }
 
+/** Each kind as a finding line counts it. */
+const defaultsWords: Readonly<Record<DefaultsKind, string>> = {
+  Fallback: "fallback",
+  Absence: "absence",
+  Unwrap: "unwrap",
+  Normalise: "normalise"
+}
+
 /** What to write instead, for each kind: the line an agent reads the moment it wrote the place. */
 const remedy: Readonly<Record<DefaultsKind, string>> = {
-  fallback:
+  Fallback:
     "a `??`, a `||` before a value, a getOrElse or an O.match whose onSome gives its value back, a zero-argument synchronous onNone expression arrow returning a number, empty string/array/object, null or undefined in contract/domain/host, a Result.getOrThrow or Effect.runSync call in src outside tests, or a default on a parameter or a destructured name supplies a value the type should already hold. Put the starting value on the schema (S.withConstructorDefault, S.withDecodingDefaultTypeKey), or decode the absence to an Option where the value enters and O.match it where it is drawn, both cases said (SF-5)",
-  absence:
+  Absence:
     "a comparison with null or undefined, or an unwrapped S.optionalKey in contract/domain/host. Give the optional key an OptionFrom*, a decoding default, absentAsNone or emptyWhenLeftOut wrapper. Decode the value where it enters (S.OptionFromOptionalKey, S.OptionFromNullOr, S.OptionFromNullishOr), then O.match, O.map or O.isSome; if it tells two cases apart, the type is a tagged union (SF-4, SF-6)",
-  unwrap:
+  Unwrap:
     "O.getOrUndefined or O.getOrNull turns an Option back into a missing value. Keep the Option and O.match it where it is used",
-  normalise:
+  Normalise:
     "a trim or a change of case in code. Make it a transformation on the schema (S.decodeTo with SchemaTransformation.trim(), SchemaGetter.toUpperCase()), so the decoded type is already clean (SF-3)"
 }
 const testRemedy: Readonly<Record<DefaultsKind, string>> = {
   ...remedy,
-  fallback:
+  Fallback:
     "a `??`, a getOrElse or an O.match whose onSome gives its value back in a test hides a value that is missing. Narrow with assertSome, assertDefined or assertSuccess from @effect/vitest/utils, which fail with the value",
-  absence:
+  Absence:
     "a comparison with null or undefined, an unwrapped optionalKey, or an Option/Result/Exit guard in a test if or ternary. Narrow with assertSome, assertNone or assertDefined from @effect/vitest/utils; for Result use assertSuccess/assertFailure, and for Exit use assertExitSuccess/assertExitFailure"
 }
 
@@ -608,7 +647,7 @@ export const defaultsSentence: (finding: DefaultsFinding) => Line = DefaultsFind
       ? out("defaults:check OK  no file named is one the law reads")
       : out(
           `defaults:check OK  ${files} files hold to the baseline (still held: ${A.join(
-            A.map(A.zip(kinds, held), ([kind, count]) => `${count} ${kind}`),
+            A.map(A.zip(kinds, held), ([kind, count]) => `${count} ${defaultsWords[kind]}`),
             ", "
           )})`
         ),
@@ -627,13 +666,13 @@ export const defaultsSentence: (finding: DefaultsFinding) => Line = DefaultsFind
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   Unread: ({ file, why }) => err(`${file}  not read: ${why}`),
   Over: ({ file, kind, may, now, test }) =>
-    err(`${file}  holds ${now} ${kind}, and may hold ${may}: ${(test ? testRemedy : remedy)[kind]}`),
+    err(`${file}  holds ${now} ${defaultsWords[kind]}, and may hold ${may}: ${(test ? testRemedy : remedy)[kind]}`),
   At: ({ code, place }) => err(`  ${place}  ${shown(code)}`)
 })
 
 const countOf = (places: ReadonlyArray<DefaultsPlace>): Held => {
   const of = (kind: DefaultsKind): number => A.filter(places, (place) => place.kind === kind).length
-  return [of("fallback"), of("absence"), of("unwrap"), of("normalise")]
+  return [of("Fallback"), of("Absence"), of("Unwrap"), of("Normalise")]
 }
 const sum: {
   (b: Held): (a: Held) => Held
@@ -1090,7 +1129,7 @@ export const defaults: {
       const body = A.isArrayNonEmpty(lines) ? `{\n${A.join(lines, ",\n")}\n  }` : "{}"
       yield* repo.write(
         baselinePath,
-        `{\n  "counts": ["fallback", "absence", "unwrap", "normalise"],\n  "reads": [\n    ${A.join(reads, ",\n    ")}\n  ],\n  "files": ${body}\n}\n`
+        `{\n  "counts": ["Fallback", "Absence", "Unwrap", "Normalise"],\n  "reads": [\n    ${A.join(reads, ",\n    ")}\n  ],\n  "files": ${body}\n}\n`
       )
       return A.of<DefaultsFinding>(DefaultsFinding.cases.Wrote.make({ files: holding.length }))
     }

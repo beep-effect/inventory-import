@@ -261,6 +261,7 @@ const MetricsFile = S.String.check(S.isPattern(/\.metrics\.ts$/, { expected: "a 
 )
 
 /** The one module that labels a metric, under the allowed subset's type. */
+// literal-case: a path in the repository, compared with the paths git lists
 const MeterHelpers = S.Literal("packages/foundation/primitive/observability/src/Meter.rules.ts").pipe(
   $I.annoteSchema("MeterHelpers", { description: "The one module that labels a metric" })
 )

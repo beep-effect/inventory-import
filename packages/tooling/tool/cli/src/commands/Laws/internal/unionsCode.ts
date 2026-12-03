@@ -60,7 +60,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/unionsCode")
  *
  * @category schemas
  */
-export const UnionsForm = LiteralKit(["switch", "compare", "union"]).pipe(
+export const UnionsForm = LiteralKit(["Switch", "Compare", "Union"]).pipe(
   $I.annoteSchema("UnionsForm", {
     description: "A switch statement, a discriminator compared by hand, or an S.Union of structs with no toTaggedUnion"
   })
@@ -79,7 +79,7 @@ export type UnionsForm = typeof UnionsForm.Type
  * @category models
  */
 export declare namespace UnionsForm {
-  export type Encoded = "switch" | "compare" | "union"
+  export type Encoded = "Switch" | "Compare" | "Union"
 }
 
 /** One place: its line, from 1, and its form. */
@@ -227,7 +227,7 @@ const byLine: Order.Order<UnionsPlace> = Order.mapInput(Order.Number, (place: Un
  * Every place in `source` that tells a union's cases by hand or leaves a union of structs open, or where and why it was
  * not read.
  *
- * @example readUnions({ file: "src/a.ts", source: "if (x.kind === \"a\") {}" }).found // [{ line: 1, form: "compare" }]
+ * @example readUnions({ file: "src/a.ts", source: "if (x.kind === \"a\") {}" }).found // [{ line: 1, form: "Compare" }]
  */
 export const readUnions = (input: { readonly file: string; readonly source: string }): UnionsRead => {
   const { file, source } = input
@@ -297,7 +297,7 @@ export const readUnions = (input: { readonly file: string; readonly source: stri
 
   const found = A.filterMap(all, (node): Result.Result<UnionsPlace, void> => {
     if (node.type === "SwitchStatement" && !onTag(node))
-      return Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.switch, words: caseWords(node) })
+      return Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.Switch, words: caseWords(node) })
     if (
       node.type === "BinaryExpression" &&
       A.contains(comparisons, node["operator"]) &&
@@ -306,7 +306,7 @@ export const readUnions = (input: { readonly file: string; readonly source: stri
     )
       return Result.succeed({
         line: lineAt(node.start),
-        form: UnionsForm.Enum.compare,
+        form: UnionsForm.Enum.Compare,
         words: A.fromOption(O.orElse(wordOf(node["right"]), () => wordOf(node["left"])))
       })
     if (
@@ -319,7 +319,7 @@ export const readUnions = (input: { readonly file: string; readonly source: stri
         onSome: (first) => (first.type === "ArrayExpression" ? nodes(first["elements"]) : A.empty<Node>())
       })
       return A.some(members, isStructMember)
-        ? Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.union, words: A.empty<string>() })
+        ? Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.Union, words: A.empty<string>() })
         : Result.failVoid
     }
     return Result.failVoid

@@ -42,6 +42,7 @@ const $I = $RepoCliId.create("commands/Laws/Kinds.schema")
  *
  * @category schemas
  */
+// literal-case: the word a package.json writes by hand as `beep.layer`, and the family a package is in
 export const Layer = LiteralKit([
   "contract",
   "domain",
@@ -114,6 +115,7 @@ export const layerWords: (layer: Layer) => string = Layer.match({
  *
  * @category schemas
  */
+// literal-case: the word a package.json writes by hand as `beep.layer`, as Layer keeps it
 export const Importer = LiteralKit(["contract", "domain", "host", "web", "app"]).pipe(
   $I.annoteSchema("Importer", { description: "A layer of a context, or the app that composes the contexts" })
 )
@@ -136,6 +138,7 @@ export declare namespace Importer {
  *
  * @category schemas
  */
+// literal-case: the file extension a path ends with (`.ts`, `.tsx`)
 export const Extension = LiteralKit(["ts", "tsx"]).pipe(
   $I.annoteSchema("Extension", {
     description: "The extension a kind's file takes: ts, or tsx for a kind whose file draws JSX"
@@ -157,24 +160,24 @@ export declare namespace Extension {
 /**
  * What a UI file of a kind holds, as `laws block-files`' rule `holds` reads it from the file's syntax tree (goals/
  * ui-grammar, "The grammar"; explorations/module-taxonomy, the UI layers' batch of kinds of 2026-11-29 and the rulings
- * of 2026-11-30): `components` (a screen's and a component file's), `atoms`, `runtime`, `machine` (a web state file's,
- * which rule `state` reads), `shape` (a UI value's), `functions` (a rules file's), `constants` (a data file's),
- * `browser`, `hooks`, `form` and `entry` (a main file's, which exports nothing).
+ * of 2026-11-30): `Components` (a screen's and a component file's), `Atoms`, `Runtime`, `Machine` (a web state file's,
+ * which rule `state` reads), `Shape` (a UI value's), `Functions` (a rules file's), `Constants` (a data file's),
+ * `Browser`, `Hooks`, `Form` and `Entry` (a main file's, which exports nothing).
  *
  * @category schemas
  */
 export const UiHolds = LiteralKit([
-  "components",
-  "atoms",
-  "runtime",
-  "machine",
-  "shape",
-  "functions",
-  "constants",
-  "browser",
-  "hooks",
-  "form",
-  "entry"
+  "Components",
+  "Atoms",
+  "Runtime",
+  "Machine",
+  "Shape",
+  "Functions",
+  "Constants",
+  "Browser",
+  "Hooks",
+  "Form",
+  "Entry"
 ]).pipe(
   $I.annoteSchema("UiHolds", {
     description: "What a UI file of a kind holds, as the rule holds of laws block-files reads it from its exports"
@@ -191,17 +194,17 @@ export type UiHolds = typeof UiHolds.Type
 /** The encoded value of `UiHolds`, written out. */
 export declare namespace UiHolds {
   export type Encoded =
-    | "components"
-    | "atoms"
-    | "runtime"
-    | "machine"
-    | "shape"
-    | "functions"
-    | "constants"
-    | "browser"
-    | "hooks"
-    | "form"
-    | "entry"
+    | "Components"
+    | "Atoms"
+    | "Runtime"
+    | "Machine"
+    | "Shape"
+    | "Functions"
+    | "Constants"
+    | "Browser"
+    | "Hooks"
+    | "Form"
+    | "Entry"
 }
 
 const blockKinds = (description: string) =>
@@ -421,6 +424,7 @@ const itsRejections = ["rejection"]
  *
  * @category schemas
  */
+// literal-case: each is a file ending (`X.command.ts`) and a package.json exports key (`./*.command`)
 export const KindEnding = LiteralKit([
   "id",
   "value",
@@ -592,7 +596,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     importedBy: everyone,
     exportedBy: [...words, ...opensToTheApp, ...opensToOthers, ...opensFromTheReview],
     folder: O.some("values"),
-    uiHolds: O.some("shape")
+    uiHolds: O.some(UiHolds.Enum.Shape)
   }),
   schema: Kind.make({
     declares: "a schema that is no value object: a wire shape, a tool's input, a registry",
@@ -663,7 +667,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     },
     importedBy: everyone,
     exportedBy: ["domain", ...opensToTheApp],
-    uiHolds: O.some("machine")
+    uiHolds: O.some(UiHolds.Enum.Machine)
   }),
   transition: Kind.make({
     declares: "the rules of a step, each by its name",
@@ -681,7 +685,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     heldBy: [...plain, "web"],
     importedBy: everyone,
     exportedBy: [...words, ...opensToTheApp, ...opensToOthers, ...opensFromTheClient, ...opensFromTheReview],
-    uiHolds: O.some("functions")
+    uiHolds: O.some(UiHolds.Enum.Functions)
   }),
   aggregate: Kind.make({
     declares: "one Domain.Aggregate",
@@ -829,7 +833,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     importedBy: screens,
     exportedBy: opensToTheApp,
     extension: "tsx",
-    uiHolds: O.some("components")
+    uiHolds: O.some(UiHolds.Enum.Components)
   }),
   // No atom is built outside an atoms file or a runtime file (2026-11-29, the atoms rule refined after the dry run).
   atoms: Kind.make({
@@ -837,7 +841,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     heldBy: ["web", "client", "review", "app", "library"],
     importedBy: screens,
     exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheClient, ...opensFromTheReview],
-    uiHolds: O.some("atoms")
+    uiHolds: O.some(UiHolds.Enum.Atoms)
   }),
   runtime: Kind.make({
     declares:
@@ -854,7 +858,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     },
     importedBy: screens,
     exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheClient],
-    uiHolds: O.some("runtime")
+    uiHolds: O.some(UiHolds.Enum.Runtime)
   }),
   // One file is one form, made with `@inventory/form`, so a form is found by its name and its parity test stands
   // beside it (decision 37).
@@ -862,7 +866,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     declares: "one form: the schema of its fields, the rules across them, its submit",
     heldBy: ["web"],
     importedBy: screens,
-    uiHolds: O.some("form")
+    uiHolds: O.some(UiHolds.Enum.Form)
   }),
   // The kinds of the packages outside a context (decisions 26 to 31). No package of a context holds one, so
   // `boundaries` asks no import of them.
@@ -887,7 +891,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     heldBy: ["web", "ontology", "tool", "app"],
     elsewhere: { web: "an entry: the spreadsheet reader's worker" },
     importedBy: everyone,
-    uiHolds: O.some("entry")
+    uiHolds: O.some(UiHolds.Enum.Entry)
   }),
   stack: Kind.make({ declares: "one Alchemy stack, or an entry of one", heldBy: ["infra"], importedBy: everyone }),
   data: Kind.make({
@@ -895,7 +899,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     heldBy: ["web", "review", "ontology", "tool", "app", "library"],
     importedBy: everyone,
     exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheReview],
-    uiHolds: O.some("constants")
+    uiHolds: O.some(UiHolds.Enum.Constants)
   }),
   vocab: Kind.make({
     declares: "a vocabulary, as one registry value",
@@ -917,7 +921,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     importedBy: everyone,
     exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheReview],
     extension: "tsx",
-    uiHolds: O.some("components")
+    uiHolds: O.some(UiHolds.Enum.Components)
   }),
   // A driver's is a function Better Auth calls back; a UI layer's holds React hooks only.
   hook: Kind.make({
@@ -926,14 +930,14 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     elsewhere: { web: useFunctions, review: useFunctions, app: useFunctions, library: useFunctions },
     importedBy: everyone,
     exportedBy: [...opensToOthers, ...opensFromTheReview],
-    uiHolds: O.some("hooks")
+    uiHolds: O.some(UiHolds.Enum.Hooks)
   }),
   browser: Kind.make({
     declares: "a browser API, as calls that answer an Option or an Effect",
     heldBy: ["web", "client", "review", "app", "library"],
     importedBy: everyone,
     exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheClient, ...opensFromTheReview],
-    uiHolds: O.some("browser")
+    uiHolds: O.some(UiHolds.Enum.Browser)
   }),
   check: Kind.make({
     declares: "one check of the repository: its finding's schema, the Effect that reports and its sentence",

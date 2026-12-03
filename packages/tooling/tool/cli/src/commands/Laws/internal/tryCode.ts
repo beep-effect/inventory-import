@@ -88,7 +88,7 @@ export const children = (node: Node): ReadonlyArray<Node> =>
   )
 
 /** What a `try` statement has beside its block: a `catch`, a `finally`, or both. */
-export const TryForm = LiteralKit(["catch", "finally", "both"]).pipe(
+export const TryForm = LiteralKit(["Catch", "Finally", "Both"]).pipe(
   $RepoCliId
     .create("commands/Laws/internal/tryCode")
     .annoteSchema("TryForm", { description: "Which clauses appear beside the try block" })
@@ -97,7 +97,7 @@ export const TryForm = LiteralKit(["catch", "finally", "both"]).pipe(
 export type TryForm = typeof TryForm.Type
 /** The encoded value of `TryForm`, written out. */
 export declare namespace TryForm {
-  export type Encoded = "catch" | "finally" | "both"
+  export type Encoded = "Catch" | "Finally" | "Both"
 }
 
 /** The scanner's form field carried into rule findings. */
@@ -157,7 +157,9 @@ export const nodesIn = <Form>(input: {
 const formOf: {
   (final: boolean): (caught: boolean) => TryForm
   (caught: boolean, final: boolean): TryForm
-} = dual(2, (caught: boolean, final: boolean): TryForm => (caught && final ? "both" : final ? "finally" : "catch"))
+} = dual(2, (caught: boolean, final: boolean): TryForm =>
+  caught && final ? TryForm.Enum.Both : final ? TryForm.Enum.Finally : TryForm.Enum.Catch
+)
 
 /** Every `try` statement under `program`. */
 const statementsIn = (program: Node): ReadonlyArray<Statement<TryForm>> =>
@@ -645,7 +647,7 @@ export const readStatements = <Form>(input: {
 /**
  * Every `try` statement of `source`, in its code and in its doc comments' examples, or where and why it was not read.
  *
- * @example readTry({ file: "Tab.atoms.ts", source: "try {\n  go()\n} catch {}" }).found // [{ line: 1, form: "catch", inExample: false }]
+ * @example readTry({ file: "Tab.atoms.ts", source: "try {\n  go()\n} catch {}" }).found // [{ line: 1, form: "Catch", inExample: false }]
  */
 export const readTry = (input: { readonly file: string; readonly source: string }): TryRead =>
   readStatements({ ...input, find: { inTree: statementsIn, inScan: scanned } })
