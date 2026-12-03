@@ -22,13 +22,18 @@ branch.
   file's exports.
 - **The skill.** `.agents/skills/documentation/SKILL.md`, linked from `.claude/skills/` and `.codex/skills/`, listed
   in `.agents/skills/README.md` and in the table of `docs/agents.md`; one worked example per form from
-  `packages/catalog/domain` (`itemKeyOf`, `plural`, `CatalogModelPurpose`, `ConfirmStillSaving`, `ModelAllowance`,
+  `packages/catalog/domain` (`itemKeyOf`, `plural`, `CatalogModelPurpose`, `ConfirmStillSaving`, `StageUpload`,
   and comments of `CatalogMember.api.ts`, `OutcomeWord.value.ts`, `ConfirmChanged.rules.ts` and `Review.rules.ts`).
   The backend, frontend and domain agent files name it.
 - **Checked.** `bun run docs:check` and `bun run check:changed` pass on the branch.
-- **Left.** The headers of the laws still carry their own provenance (a goal, a step, a date, a path) in about 50
-  files of `packages/tooling/tool/cli/src/commands/`. None of them asks a comment for a refused tag or for
-  provenance; rewriting their own wording is held as a question for Benjamin: here, or by the provenance law's ledger
-  (step 8) and the migration. The vendored `quality-review-fix-loop` skill's reviewer roles still name `@since`;
+- **The laws' headers.** The opening doc block of every `*.check.ts` under `packages/tooling/tool/cli/src/commands/`
+  (52 files) no longer carries a name, a date, a goal, a step, a pull request number or a path to a decision: the
+  reason stays, the provenance went. `test/LawHeaders.test.ts` of the tooling CLI holds it until the provenance law
+  (step 8) reads every comment; it failed on the headers as they were (246 lines). The bodies of the laws and their
+  refusal messages still carry provenance; they are the provenance law's ledger and the migration's.
+- **Open, for Benjamin.** The order of the four tags (DOC-4), the spelling of an example's heading (DOC-6), and how a
+  `decision:` pointer names one file when two `decisions/` folders hold a file of the same name (DOC-16). The
+  standard marks each open; the laws of steps 6 and 8 are built to the answers.
+- **Left.** The vendored `quality-review-fix-loop` skill's reviewer roles still name `@since`;
   that skill is copied from beep-effect as it stands. The fences in the examples of the standard and the skill are
   not run: the runner is step 9.

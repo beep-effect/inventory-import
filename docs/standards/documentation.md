@@ -53,7 +53,7 @@ In this order:
 2. **When to use**: the case to reach for it, different from the lead.
 3. **Details**: how it behaves, and what each parameter means.
 4. **Gotchas**: a concrete trap or failure mode.
-5. **Examples**, each `**Example** (Title)` with one fence under it (DOC-6).
+5. **Examples**, each a titled heading with one fence under it (DOC-6).
 6. **Tags** (DOC-4).
 
 Each section is written as a bold line on its own (`**Details**`), appears at most once, and is left out when it
@@ -84,11 +84,14 @@ goes in **Details**, as prose. `@param`, `@returns` and `@typeParam` are refused
 
 Check: the refusal is planned (step 6). Whether the prose says what the signature does not, the loop reads.
 
-### DOC-4. Four tags are allowed, in a fixed order
+### DOC-4. Four tags are allowed
 
-The tags a declaration's block may carry are `@deprecated`, `@default`, `@see` and `@category`, in that order. A
-module header carries `@packageDocumentation`. Every other tag is refused, among them `@example` (DOC-6), `@param`,
+The tags a declaration's block may carry are `@see`, `@deprecated`, `@default` and `@category`. A module header
+carries `@packageDocumentation`. Every other tag is refused, among them `@example` (DOC-6), `@param`,
 `@returns`, `@typeParam` (DOC-3), `@since` and `@stability` (DOC-5), `@author` and `@internal`.
+
+**Open: the order of the tags.** Whether the four tags come in a fixed order, and which order, is not settled. Until
+it is, write them in any order; the law of step 6 checks the list, and checks an order only once one is set.
 
 Check: planned (step 6). The fixer that removes the refused tags is planned (step 10).
 
@@ -103,9 +106,14 @@ Check: planned with DOC-4 (step 6); the fixer of step 10 removes the tags alread
 
 ### DOC-6. An example is a titled fence
 
-An example is a line `**Example** (Title)`, then one fence. The title says what the example shows, in a few words
-("Counting one row"). The `@example` tag is refused. An example earns its place by showing what the signature does
+An example is a heading line, the word Example and a title, then one fence. The title says what the example shows,
+in a few words ("Counting one row"). The `@example` tag is refused. An example earns its place by showing what the signature does
 not: a behaviour, a composition, an inference. A one-line call that teaches nothing is left out.
+
+**Open: the spelling of the heading.** Two spellings are in use: `**Example** (Title)`, which Effect's checker reads
+and the repository's 80 headings already use, and `**Example (Title)**`, as the decision and the brief write it. Which
+one the law accepts is not settled. The examples on this page and in the skill use the first; the law of step 6 is
+built to the answer, and a fixer moves the other spelling.
 
 Check: the layout and the refusal of `@example` are planned (step 6). Whether an example teaches, the loop reads.
 
@@ -134,9 +142,10 @@ example may hold no `try` or `throw` statement (`try:check`, `throw:check`), sin
 
 ### DOC-8. A fence that needs a service is `ts check`
 
-A fence whose code needs a service a test cannot give it (D1, a signed-in session, a model) is opened as `ts check`.
-It is type-checked and not run, so its types cannot go stale. Every other `ts` fence runs. A ledger counts the
-`ts check` fences, so they stay visible and few.
+A fence whose code needs a service a test cannot give it (D1, a signed-in session, a model, the hosted catalog) is
+opened as `ts check`. It is type-checked and not run, so its types cannot go stale. A service that has an in-memory
+twin, or a value a test provides (an actor), can be given: its fence provides it and runs. Every other `ts` fence
+runs. A ledger counts the `ts check` fences, so they stay visible and few.
 
 Check: planned with the runner (step 9).
 
@@ -273,6 +282,11 @@ No comment and no doc block holds a date, a person's name, a goal, a step, or a 
 stays in the comment; who decided and when live in the decision file and in git. A `TODO` says what is left and why,
 and names no one.
 
+The one exception is the decision pointer (DOC-16). Its slug is a decision file's name, and a decision file's name
+starts with its date (`decision: 2026-12-01-a-confirm-refused-for-a-changed-item-names-what-it-knows`). The date
+inside the slug of a `decision:` pointer is part of the name, and this rule does not refuse it. A date anywhere else
+in the same comment is still refused.
+
 A module header today ends a sentence with "… sends the command through `CatalogServerApi` (Benjamin,
 2026-11-29)". Under this rule the parenthesis goes. If a reader needs the route to the decision, the sentence ends
 with its pointer instead (DOC-16); if the reason fits in a sentence, the comment says the reason.
@@ -294,7 +308,13 @@ A comment that rests on a decision names it as `decision: <slug>`, where `<slug>
 entries are not files. No other way of naming a decision in a comment is allowed ("decision of …", "his answer of
 …").
 
-Check: planned (step 8).
+**Open: a slug that names two files.** File names are not unique across `decisions/` folders: two folders each hold
+a `2026-11-29-packet-home.md`, and four hold a `2026-12-03-the-brief-matches.md`. A pointer must name one file, or
+the existence check passes for the wrong one and DOC-17 cannot tell which decision must list it. Whether a pointer
+names its packet as well as the file, or every file name is made unique and the uniqueness checked, is not settled.
+Until it is, name only a decision whose file name no other `decisions/` folder holds.
+
+Check: planned (step 8), built to the answer.
 
 ### DOC-17. A decision that code names lists what it governs
 

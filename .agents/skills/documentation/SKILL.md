@@ -20,9 +20,11 @@ In this order, each section a bold line of its own, at most once, and left out w
 2. `**When to use**`: the case to reach for it.
 3. `**Details**`: how it behaves; what each parameter means goes here, never in `@param`.
 4. `**Gotchas**`: a concrete trap.
-5. `**Example** (Title)`, each over one `ts` fence (section 4).
-6. Tags, in this order: `@deprecated`, `@default`, `@see`, `@category`. No other tag on a declaration: no
-   `@example`, `@param`, `@returns`, `@typeParam`, `@since`, `@stability`, `@author` or `@internal`.
+5. `**Example** (Title)`, each over one `ts` fence (section 4). The heading's exact spelling is still open
+   (DOC-6); write this one, which Effect's checker reads.
+6. Tags: `@see`, `@deprecated`, `@default`, `@category`. Their order is still open (DOC-4). No other tag on a
+   declaration: no `@example`, `@param`, `@returns`, `@typeParam`, `@since`, `@stability`, `@author` or
+   `@internal`.
 
 `itemKeyOf`, in `Item/ItemText.schema.ts`, today carries `@since 0.0.0`. Under the standard:
 
@@ -142,22 +144,30 @@ own code comes by its published path (`@inventory/catalog-domain/Words.rules`). 
 example only when it shows what the signature does not; a one-line call that teaches nothing is left out.
 
 A fence whose code needs a service a test cannot give (D1, a signed-in session, a model) opens as `ts check`: it is
-type-checked, not run, and counted. `ModelAllowance` (`Answer/ModelAllowance.port.ts`) needs the actor of a session:
+type-checked, not run, and counted. `StageUpload` (`Import/StageUpload.port.ts`) is the hosted catalog's staging
+command: it has no in-memory twin, and only the hosted catalog can answer it.
 
 ````ts
 /**
- * One call from the actor's organization's allowance, taken before a model is asked, so a call that fails still
- * counts. When the day's calls are used the feature's rules answer and say so.
+ * The site's client of the catalog staging command.
  *
- * **Example** (Taking a call before reading a table request)
+ * **Example** (Staging a validated upload)
  *
  * ```ts check
  * import * as Effect from "effect/Effect"
- * import { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
  *
- * const takeOne = Effect.gen(function* () {
- *   const allowance = yield* ModelAllowance
- *   return yield* allowance.take("view")
+ * import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+ * import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
+ * import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
+ * import type { Member } from "@inventory/kernel/Member"
+ *
+ * declare const upload: Upload
+ * declare const table: StagedTable
+ * declare const actor: Member
+ *
+ * const staged = Effect.gen(function* () {
+ *   const catalog = yield* StageUpload
+ *   yield* catalog.stage({ upload, table, actor })
  * })
  * ```
  *
@@ -165,7 +175,9 @@ type-checked, not run, and counted. `ModelAllowance` (`Answer/ModelAllowance.por
  */
 ````
 
-Use `ts check` only when the service cannot be given; a pure function's example always runs.
+Use `ts check` only when the service cannot be given. A service with an in-memory twin (`ModelAllowance.memory(n)`,
+a store's `.memory.ts` layer) can be given, and so can an actor (`Effect.provideService(CurrentActor, actor)`): its
+example provides them and runs as `ts`. A pure function's example always runs.
 
 ## 5. The category: one of thirteen, by its test
 
@@ -204,14 +216,16 @@ The full tests are in DOC-12. Cases placed on catalog-domain, with the reason:
 ## 6. Comments
 
 - **No provenance.** No date, person's name, goal, step or pull request number in any comment or doc block. Keep the
-  reason; drop who and when. `CatalogMember.api.ts` says "… sends the command through `CatalogServerApi` (Benjamin,
+  reason; drop who and when. The one date allowed is the one inside the slug of a `decision:` pointer (below), since
+  it is part of the file's name. `CatalogMember.api.ts` says "… sends the command through `CatalogServerApi` (Benjamin,
   2026-11-29)"; the parenthesis goes.
 - **No path.** Name code in backticks, or link it with `@see {@link X}`. `OutcomeWord.value.ts` says "a spelling of
   the review's own `ReviewOutcome` (goals/schema-and-unions, step 5, after order 4)"; it becomes "a spelling of the
   review's own `ReviewOutcome`".
 - **A decision is `decision: <slug>`**, the file name of a decision in a `decisions/` folder, without `.md`; never a
   path, never an entry of a frozen `DECISIONS.md`. That decision then lists the declaration in its `governs:`
-  frontmatter. `ConfirmChanged.rules.ts` names its decision by a path today; under the standard its sentence ends:
+  frontmatter. Name only a decision whose file name no other `decisions/` folder holds: how a pointer tells two
+  files of one name apart is still open (DOC-16). `ConfirmChanged.rules.ts` names its decision by a path today; under the standard its sentence ends:
 
   ```ts
    * The sentence never says an item changed that the server does not know changed: the one item the confirm compares

@@ -232,10 +232,12 @@ Comments are for the next person who has to change this, not for the compiler. E
 - **Every export has a doc block**, except a schema's type or namespace twin. Its lead says what the export is for,
   in the business's words, and never restates the type. Then **When to use**, **Details** (what a parameter means
   goes here) and **Gotchas**, each at most once and only when it says something.
-- **An example is `**Example** (Title)` over a `ts` fence**, which the test tier type-checks and runs, with `// =>`
-  lines as its assertions; a fence that needs D1 or a session is `ts check`, type-checked only.
-- **The tags are `@deprecated`, `@default`, `@see` and `@category`**, in that order. No `@example`, `@param`,
-  `@returns`, `@typeParam`, `@since`, `@stability` or `@author`. A link is `@see {@link X} for <purpose>`.
+- **An example is a titled heading over a `ts` fence** (write `**Example** (Title)`; the exact spelling is still
+  open, DOC-6), which the test tier type-checks and runs, with `// =>` lines as its assertions; a fence that needs a
+  service a test cannot give (D1, a session) is `ts check`, type-checked only.
+- **The tags are `@see`, `@deprecated`, `@default` and `@category`** (their order is still open, DOC-4). No
+  `@example`, `@param`, `@returns`, `@typeParam`, `@since`, `@stability` or `@author`. A link is
+  `@see {@link X} for <purpose>`.
 - **Every export has one `@category`** of the thirteen; where the declaration decides it, it is generated. A dual has
   one shared block and a short block on each overload naming its form, with one example in it.
 - **Every exported schema has `.annotate({ description })`**, and an API payload field a person can leave out, or
