@@ -155,10 +155,46 @@ echo "$data" | jq -c "$8"
       strictEqual(recoveredCheckpoint, merge)
       yield* git(repo)("commit", "--allow-empty", "-m", "next")
       const next = yield* git(repo)("rev-parse", "HEAD")
-      const appended = yield* sweep
-      assertTrue(Str.includes("Recorded 1 new merge outcome")(appended))
+      yield* git(repo)("commit", "--allow-empty", "-m", "after the race")
+      const last = yield* git(repo)("rev-parse", "HEAD")
+
+      // Another sweep commits the first pending row between our checkpoint read and our PUT.
+      const competingRow = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+        kind: "Merge",
+        repository: "invented/widgets",
+        merge: next,
+        mergedAt: "2031-02-01T00:00:00Z",
+        checks: [{ name: "competing observation", conclusion: "Success" }]
+      })
+      const rivalPayload = path.join(root, "competing.json")
+      yield* fs.writeFileString(rivalPayload, competingRow)
+      yield* fs.writeFileString(
+        gh,
+        `#!/bin/sh
+case "$6" in
+  *${next}/pulls*) curl -fsS -X PUT -H 'Content-Type: application/json' -H 'Authorization: Bearer ${credential}' --data-binary @'${rivalPayload}' '${url}/outcomes/merge?previous=${merge}' >/dev/null || exit 1 ;;
+  */pulls*) exit 1 ;;
+esac
+echo '[]'
+`
+      )
+      const lostRace = yield* sweep
+      assertTrue(Str.includes("Could not confirm the outcome checkpoint")(lostRace), lostRace)
+      const stoppedAt = yield* read("checkpoint")
+      strictEqual(stoppedAt, next)
+      const skippedRow = yield* read(`merges/${last}.json`)
+      strictEqual(skippedRow, undefined)
+      const winner = yield* read(`merges/${next}.json`)
+      assertTrue(Str.includes("competing observation")(winner ?? ""))
+      const resumed = yield* sweep
+      assertTrue(Str.includes("Recorded 1 new merge outcome.")(resumed), resumed)
       const advanced = yield* read("checkpoint")
-      strictEqual(advanced, next)
+      strictEqual(advanced, last)
+      const unchangedWinner = yield* read(`merges/${next}.json`)
+      strictEqual(unchangedWinner, winner)
+      const lastRow = (yield* read(`merges/${last}.json`)) ?? ""
+      assertTrue(Str.includes('"name":"PR: checks unavailable","conclusion":"Unknown"')(lastRow))
+      assertTrue(Str.includes('"name":"main: checks unavailable","conclusion":"Unknown"')(lastRow))
       yield* Effect.promise(() => bucket.put(`${key}/checkpoint`, topic))
       const rejected = yield* proc.exitCode(command)
       assertTrue(rejected !== 0)

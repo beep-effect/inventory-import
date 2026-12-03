@@ -37,6 +37,32 @@ export const rebuildHandlers = (env: IngestBindings) => {
     })
   })
   const bucket = env.EVIDENCE
+  // Capture the ETag before any dependent write. The returned effect advances only that version.
+  const prepareAdvance = Effect.fn("rebuild.prepareAdvance")(function* (input: {
+    readonly key: string
+    readonly previous: string | undefined
+  }): Effect.fn.Return<
+    (value: string) => Effect.Effect<void, HttpApiError.InternalServerError | HttpApiError.Conflict>,
+    HttpApiError.InternalServerError | HttpApiError.Conflict
+  > {
+    const object = yield* Effect.tryPromise({ try: () => bucket.get(input.key), catch: failed }).pipe(
+      Effect.map(O.fromNullOr)
+    )
+    const previous = O.isNone(object)
+      ? undefined
+      : yield* Effect.tryPromise({ try: () => object.value.text(), catch: failed })
+    if (input.previous !== previous) return yield* HttpApiError.Conflict.make({})
+    return Effect.fnUntraced(function* (
+      value: string
+    ): Effect.fn.Return<void, HttpApiError.InternalServerError | HttpApiError.Conflict> {
+      const onlyIf = O.isNone(object) ? { etagDoesNotMatch: "*" } : { etagMatches: object.value.etag }
+      const stored = yield* Effect.tryPromise({
+        try: () => bucket.put(input.key, value, { onlyIf }),
+        catch: failed
+      })
+      if (O.isNone(O.fromNullOr(stored))) return yield* HttpApiError.Conflict.make({})
+    })
+  })
   return HttpApiBuilder.group(IngestApi, "rebuild", (handlers) =>
     handlers
       .handle("checkpoint", ({ query, request }) =>
@@ -69,25 +95,14 @@ export const rebuildHandlers = (env: IngestBindings) => {
           yield* authorize(request.headers.authorization)
           const root = `outcomes/${payload.repository}`
           const key = `${root}/checkpoint`
-          const object = yield* Effect.tryPromise({ try: () => bucket.get(key), catch: failed }).pipe(
-            Effect.map(O.fromNullOr)
-          )
-          const previous = O.isNone(object)
-            ? undefined
-            : yield* Effect.tryPromise({ try: () => object.value.text(), catch: failed })
-          if (query.previous !== previous) return yield* HttpApiError.Conflict.make({})
+          const advance = yield* prepareAdvance({ key, previous: query.previous })
           const text = yield* S.encodeEffect(S.fromJsonString(Merge))(payload).pipe(Effect.mapError(failed))
           // A retry after a lost checkpoint write keeps the first observation for this commit.
           const created = yield* Effect.tryPromise({
             try: () => bucket.put(`${root}/merges/${payload.merge}.json`, text, { onlyIf: { etagDoesNotMatch: "*" } }),
             catch: failed
           })
-          const onlyIf = O.isNone(object) ? { etagDoesNotMatch: "*" } : { etagMatches: object.value.etag }
-          const stored = yield* Effect.tryPromise({
-            try: () => bucket.put(key, payload.merge, { onlyIf }),
-            catch: failed
-          })
-          if (O.isNone(O.fromNullOr(stored))) return yield* HttpApiError.Conflict.make({})
+          yield* advance(payload.merge)
           return O.isSome(O.fromNullOr(created))
         })
       )
@@ -164,19 +179,8 @@ export const rebuildHandlers = (env: IngestBindings) => {
           HttpApiError.Unauthorized | HttpApiError.InternalServerError | HttpApiError.Conflict
         > {
           yield* authorize(request.headers.authorization)
-          const object = yield* Effect.tryPromise({ try: () => bucket.get(pointer), catch: failed }).pipe(
-            Effect.map(O.fromNullOr)
-          )
-          const previous = O.isNone(object)
-            ? undefined
-            : yield* Effect.tryPromise({ try: () => object.value.text(), catch: failed })
-          if (query.previous !== previous) return yield* HttpApiError.Conflict.make({})
-          const onlyIf = O.isNone(object) ? { etagDoesNotMatch: "*" } : { etagMatches: object.value.etag }
-          const stored = yield* Effect.tryPromise({
-            try: () => bucket.put(pointer, query.generation, { onlyIf }),
-            catch: failed
-          })
-          if (O.isNone(O.fromNullOr(stored))) return yield* HttpApiError.Conflict.make({})
+          const advance = yield* prepareAdvance({ key: pointer, previous: query.previous })
+          yield* advance(query.generation)
         })
       )
   )
