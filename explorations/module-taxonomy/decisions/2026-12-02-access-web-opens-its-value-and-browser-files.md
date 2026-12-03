@@ -25,3 +25,4 @@ to it, and the dialog did not say who answered: it is listed for him to confirm.
 - Lands with: [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md), step 11.
 - Reverse: take the web layer out of the two rows and the two keys out of access-web's `package.json`, move the six
   functions to `Session/Session.runtime.ts`, and read the view through rules helpers. Nothing stored or shown changes.
+- Confirmed: Benjamin confirmed this by dialog with the orchestrator on 2026-12-02.
