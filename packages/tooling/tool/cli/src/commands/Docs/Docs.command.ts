@@ -25,7 +25,7 @@ import { door, example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { choiceSentence, choices } from "../Decisions/Choice.check.ts"
 import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
-import { freeze, freezeSentence } from "../Decisions/Freeze.check.ts"
+import { compareDecisions, freezeSentence } from "../Decisions/Freeze.check.ts"
 import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
 import { corpusCheck, corpusSentence } from "./Corpus.check.ts"
 import type { Corpus } from "./Corpus.service.ts"
@@ -115,8 +115,13 @@ const pageAndHelp = (root: Command.Command.Any) =>
 const docsCheckCommand = (root: () => Command.Command.Any) =>
   Command.make("check", {}, () =>
     Effect.flatMap(decisions(), emit(decisionsSentence)).pipe(
-      Effect.andThen(Effect.flatMap(freeze(), emit(freezeSentence))),
-      Effect.andThen(Effect.flatMap(choices(), emit(choiceSentence))),
+      Effect.andThen(
+        Effect.flatMap(compareDecisions(), (comparison) =>
+          emit(freezeSentence)(comparison.frozen).pipe(
+            Effect.andThen(Effect.flatMap(choices(comparison), emit(choiceSentence)))
+          )
+        )
+      ),
       Effect.andThen(Effect.flatMap(planStatus(), emit(planStatusSentence))),
       Effect.andThen(Effect.flatMap(planChanges(), emit(planChangesSentence))),
       Effect.andThen(pageAndHelp(root())),

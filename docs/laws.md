@@ -43,6 +43,7 @@ copied tests included, with no override.
   `bun run beep decisions supersede` writes. An answered or superseded file may move when exactly one new decision
   file matches under those same rules, that file matches only one missing decision, and every link to it resolves
   ([the rename decision](../explorations/documentation/decisions/2026-12-03-a-frozen-decision-may-be-renamed-with-its-words-unchanged.md)).
+  The who-chose law counts that unique new path as held by `main`.
   A change of mind is a new decision whose `supersedes:` lists what it
   replaces by identifier, its path without `.md`, a part after `#` (`decisions/2026-11-29-a#the second clause`); each
   entry must name a decision file other than its own, and no ring of decisions may each supersede the next whole;
@@ -103,7 +104,8 @@ copied tests included, with no override.
   `answer` (one of them, or Benjamin's own words outside the options; the orchestrator's answer is always one of
   them). An open one carries `options` and `recommended`, and `chose`, `asked` or `answer` on it is refused.
   `chose: orchestrator` goes with `asked: delegated` and nothing else. A decision `main` holds is never refused for
-  lacking them, and none is backfilled; whatever of them any decision carries is held to the same shapes. Omit the
+  lacking them, including after a move the freeze recognises. A copy whose original remains is new and must carry
+  the required fields. Every choice field present must have the same shape. Omit the
   dialog’s ` (Recommended)` suffix from every stored label. For a question with several answers, offer the sets as
   labels (for example, “All four” and “The first three”) and write one label each in `recommended` and `answer`. A
   decision that `main` holds as answered or superseded cannot gain any of these fields. One that `main` holds as open

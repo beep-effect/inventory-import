@@ -25,6 +25,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -42,6 +43,7 @@ import { againstMain } from "../Docs/AgainstMain.task.ts"
 import { bodyOf, frontmatterOf } from "../Docs/Corpus.rules.ts"
 import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { writtenLinks } from "../Docs/Markdown.rules.ts"
+import { inventory } from "./Decisions.check.ts"
 import { isDecisionFile } from "./Decisions.rules.ts"
 import { ChoiceKey, DecisionState, FreezeFinding, LinkKey, MaskedBody, UnfrozenKey } from "./Decisions.schema.ts"
 import { entryOf, idOf, referencesOf, stateOf } from "./Supersession.rules.ts"
@@ -290,37 +292,56 @@ export const decisionAgainstMain = (input: {
   return A.flatten([values, added, body])
 }
 
-/**
- * Every decision `main` holds as answered that this branch changes, against main.
- *
- * @category rules
- */
-export const freeze = Effect.fn("Decisions.freeze")(function* (): Effect.fn.Return<
-  ReadonlyArray<FreezeFinding>,
+/** The regular decisions on disk, the ones new to main and the findings for frozen decisions. */
+export interface DecisionComparison {
+  readonly files: ReadonlyArray<string>
+  readonly fresh: HashSet.HashSet<string>
+  readonly frozen: ReadonlyArray<FreezeFinding>
+  readonly main: MainBase
+}
+
+/** Compare both laws' decisions against the same tree and resolve each missing answer to at most one new path. */
+export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function* (): Effect.fn.Return<
+  DecisionComparison,
   RepoError,
-  Repo
+  Repo | FileSystem.FileSystem
 > {
   const repo = yield* Repo
   const found = yield* againstMain()
-  if (MainBase.guards.Uncompared(found)) return [FreezeFinding.cases.Uncompared.make({ problem: found.problem })]
-  if (MainBase.guards.NotCompared(found)) return [FreezeFinding.cases.NotCompared.make({ why: found.why })]
-  const files = A.sort(A.filter(found.changed, isDecisionFile), Order.String)
+  const files = A.filter((yield* inventory()).files, isDecisionFile)
+  const uncompared = (main: MainBase.Uncompared | MainBase.NotCompared): DecisionComparison => ({
+    main,
+    files,
+    fresh: HashSet.empty(),
+    frozen: [
+      MainBase.guards.Uncompared(main)
+        ? FreezeFinding.cases.Uncompared.make({ problem: main.problem })
+        : FreezeFinding.cases.NotCompared.make({ why: main.why })
+    ]
+  })
+  if (!MainBase.guards.Found(found)) return uncompared(found)
   const base = found.base
+  const tree = yield* repo.run("git", ["ls-tree", "-r", "--name-only", "-z", base])
+  if (tree.code !== 0) return uncompared(MainBase.cases.Uncompared.make({ problem: tree.stderr }))
+  const held = HashSet.fromIterable(Str.split(tree.stdout, "\0"))
+  const visible = HashSet.fromIterable(files)
+  let fresh = HashSet.fromIterable(A.filter(files, (file) => !HashSet.has(held, file)))
   let added = R.empty<string, string>()
   let missing = R.empty<string, string>()
   let findings = A.empty<FreezeFinding>()
   let compared = 0
-  for (const file of files) {
-    const shown = yield* repo.run("git", ["show", `${base}:${file}`])
+  for (const file of A.sort(A.filter(found.changed, isDecisionFile), Order.String)) {
     const path = repo.join(repo.root, file)
-    const exists = yield* repo.exists(path)
-    if (shown.code !== 0) {
+    const exists = HashSet.has(visible, file)
+    if (!HashSet.has(held, file)) {
       if (exists) {
         const after = yield* repo.text(path)
         added = R.set(added, file, after)
       }
       continue
     }
+    const shown = yield* repo.run("git", ["show", `${base}:${file}`])
+    if (shown.code !== 0) return uncompared(MainBase.cases.Uncompared.make({ problem: shown.stderr }))
     const before = shown.stdout
     if (!O.exists(mappingOf(before), (main) => isHeld(main.fields))) continue
     compared++
@@ -345,11 +366,23 @@ export const freeze = Effect.fn("Decisions.freeze")(function* (): Effect.fn.Retu
       A.isReadonlyArrayNonEmpty(paths) &&
       A.length(paths) === 1 &&
       O.exists(R.get(sources, A.headNonEmpty(paths)), (owners) => A.length(owners) === 1)
-    )
+    ) {
+      fresh = HashSet.remove(fresh, A.headNonEmpty(paths))
       continue
+    }
     findings = A.append(findings, FreezeFinding.cases.Removed.make({ file, base, matches: paths }))
   }
-  return A.isReadonlyArrayNonEmpty(findings)
+  const frozen = A.isReadonlyArrayNonEmpty(findings)
     ? findings
     : A.of<FreezeFinding>(FreezeFinding.cases.Held.make({ decisions: compared }))
+  return { main: found, files, fresh, frozen }
+})
+
+/** Every change to an answered decision that the freeze refuses. */
+export const freeze = Effect.fn("Decisions.freeze")(function* (): Effect.fn.Return<
+  ReadonlyArray<FreezeFinding>,
+  RepoError,
+  Repo | FileSystem.FileSystem
+> {
+  return (yield* compareDecisions()).frozen
 })

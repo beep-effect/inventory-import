@@ -1091,9 +1091,14 @@ describe("the comparison with main the plan law and the freeze share", () => {
   }> = [
     { name: "pure rename", files: { [moved]: answered }, refusal: "" },
     {
-      name: "new key",
-      files: { [moved]: Str.replace("state: answered", "state: answered\nasked: dialog")(answered) },
+      name: "permitted new key",
+      files: { [moved]: Str.replace("state: answered", "state: answered\nreversal: Write a new decision")(answered) },
       refusal: ""
+    },
+    {
+      name: "choice field added",
+      files: { [moved]: Str.replace("state: answered", "state: answered\nasked: dialog")(answered) },
+      refusal: "a rename may not change the decision"
     },
     {
       name: "changed word",
