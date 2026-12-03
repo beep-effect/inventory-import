@@ -26,7 +26,7 @@
     "lint:shadcn": "oxlint --disable-nested-config --deny-warnings -c ../../.oxlintrc.shadcn.jsonc src/web",
     "predev": "bun cli/src/bin.main.ts db migrate",
     "pregrid:keys": "bun cli/src/bin.main.ts db migrate",
-    "preview": "tsc -b && vite build && bun cli/src/bin.main.ts build identity && vite preview",
+    "preview": "bun run build && bun cli/src/bin.main.ts build preview",
     "telemetry": "bun cli/src/bin.main.ts telemetry up",
     "telemetry:down": "bun cli/src/bin.main.ts telemetry down",
     "test": "vitest run --project fast",
