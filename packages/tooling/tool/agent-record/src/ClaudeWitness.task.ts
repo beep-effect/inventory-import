@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import type { Sha256 } from "@beep/agent-record-model/Common"
 import { KnownFlag, KnownText, UnknownSetting } from "@beep/agent-record-model/Common"
 import type { Segment } from "@beep/agent-record-model/Evidence"
 import type { WitnessRow } from "@beep/agent-record-model/Witness"
@@ -58,6 +59,8 @@ export interface TranscriptPart {
 export interface DatedRows {
   readonly day: string
   readonly rows: ReadonlyArray<WitnessRow>
+  readonly firstRecordEvidence?: Sha256
+  readonly identityEvidence?: ReadonlyArray<Sha256>
 }
 
 type Progress = { readonly line: ProgressLine; readonly segment: Segment }
@@ -378,5 +381,12 @@ export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>):
     }
     appendTools({ line, segment, base, results, children, rows, unread })
   }
-  return { day: DateTime.formatIsoDateUtc(startedAt), rows: MutableList.takeAll(rows) }
+  return {
+    day: DateTime.formatIsoDateUtc(startedAt),
+    rows: MutableList.takeAll(rows),
+    firstRecordEvidence: A.headNonEmpty(entries).segment.sha256,
+    identityEvidence: A.dedupe(
+      A.flatMap(entries, (entry) => (entry.line.sessionId === session.sessionId ? [entry.segment.sha256] : []))
+    )
+  }
 }

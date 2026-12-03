@@ -26,6 +26,13 @@ const flag = { kind: string, value: "BOOLEAN" }
 const common = { kind: string, parsedBy: string, evidence: [string] }
 const session = { harness: string, sessionId: string }
 const event = { ...common, session, turn: number, at: string }
+const observation = {
+  session,
+  writer: { person: string, machine: string, account: setting },
+  repository: string,
+  root: string,
+  file: string
+}
 const columns = {
   session: {
     ...common,
@@ -45,6 +52,14 @@ const columns = {
     },
     startedAt: string
   },
+  claim: {
+    kind: string,
+    left: observation,
+    right: observation,
+    rule: { name: string, version: number },
+    trust: string,
+    evidence: [string]
+  },
   turn: { ...event, role: string },
   modelCall: {
     ...event,
@@ -58,7 +73,7 @@ const columns = {
   wait: { ...event, waited: number },
   compaction: event,
   unread: { ...common, harness: string, file: string, reason: string }
-} satisfies Record<WitnessTable, object>
+} satisfies Record<WitnessTable | "claim", object>
 
 const failed = (where: string) => (error: unknown) =>
   RebuildStopped.make({ reason: `Could not write ${where}: ${String(error)}` })
@@ -82,7 +97,7 @@ export const openParquet = Effect.fn("Witness.openParquet")(function* (): Effect
 /** Write the encoded rows of one table to the staging file. */
 export const writePartition = (args: {
   readonly connection: DuckDBConnection
-  readonly table: WitnessTable
+  readonly table: keyof typeof columns
   readonly file: string
   readonly json: string
 }) =>

@@ -11,6 +11,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { RepositoryName, Sha256, Writer } from "./Common.schema.ts"
 import { SessionKey } from "./Witness.schema.ts"
 import { $AgentRecordModelId } from "./internal/identity.ts"
 
@@ -55,8 +56,31 @@ const ClaimKind = LiteralKit(["SameRun", "PartOf", "SpawnedBy"]).pipe(
   $I.annoteSchema("ClaimKind", { description: "What a claim says of two witness records" })
 )
 
-const left = SessionKey.pipe(S.annotateKey({ description: "The record the claim is about" }))
-const right = SessionKey.pipe(S.annotateKey({ description: "The record it is related to" }))
+/** A source file observed by one sender, extended by successive captures. */
+export class Observation extends S.Opaque<Observation, { readonly brand: unique symbol }>()(
+  S.Struct({
+    session: SessionKey,
+    writer: Writer,
+    repository: RepositoryName,
+    root: S.NonEmptyString,
+    file: S.NonEmptyString
+  }).pipe($I.annoteSchema("Observation", { description: "A session observation in one sender's source file" }))
+) {}
+
+/** The observation endpoint on the wire. */
+export declare namespace Observation {
+  /** The source identity as stored in a claim partition. */
+  export interface Encoded {
+    readonly session: SessionKey.Encoded
+    readonly writer: Writer.Encoded
+    readonly repository: string
+    readonly root: string
+    readonly file: string
+  }
+}
+
+const left = Observation.pipe(S.annotateKey({ description: "The record the claim is about" }))
+const right = Observation.pipe(S.annotateKey({ description: "The record it is related to" }))
 const rule = Rule.pipe(S.annotateKey({ description: "The rule that made the claim" }))
 const trust = Trust.pipe(S.annotateKey({ description: "How far its source is trusted" }))
 
@@ -66,7 +90,7 @@ const trust = Trust.pipe(S.annotateKey({ description: "How far its source is tru
  * @category models
  */
 export class SameRun extends S.Opaque<SameRun, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(ClaimKind.Enum.SameRun), left, right, rule, trust }).pipe(
+  S.Struct({ kind: S.tag(ClaimKind.Enum.SameRun), left, right, rule, trust, evidence: S.Array(Sha256) }).pipe(
     $I.annoteSchema("SameRun", { description: "Two records are one run" })
   )
 ) {}
@@ -75,9 +99,10 @@ export class SameRun extends S.Opaque<SameRun, { readonly brand: unique symbol }
 export declare namespace SameRun {
   export interface Encoded {
     readonly kind: "SameRun"
-    readonly left: SessionKey.Encoded
-    readonly right: SessionKey.Encoded
+    readonly left: Observation.Encoded
+    readonly right: Observation.Encoded
     readonly rule: Rule.Encoded
+    readonly evidence: ReadonlyArray<string>
     readonly trust: Trust.Encoded
   }
 }
@@ -88,7 +113,7 @@ export declare namespace SameRun {
  * @category models
  */
 export class PartOf extends S.Opaque<PartOf, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(ClaimKind.Enum.PartOf), left, right, rule, trust }).pipe(
+  S.Struct({ kind: S.tag(ClaimKind.Enum.PartOf), left, right, rule, trust, evidence: S.Array(Sha256) }).pipe(
     $I.annoteSchema("PartOf", { description: "One record is part of another" })
   )
 ) {}
@@ -97,9 +122,10 @@ export class PartOf extends S.Opaque<PartOf, { readonly brand: unique symbol }>(
 export declare namespace PartOf {
   export interface Encoded {
     readonly kind: "PartOf"
-    readonly left: SessionKey.Encoded
-    readonly right: SessionKey.Encoded
+    readonly left: Observation.Encoded
+    readonly right: Observation.Encoded
     readonly rule: Rule.Encoded
+    readonly evidence: ReadonlyArray<string>
     readonly trust: Trust.Encoded
   }
 }
@@ -110,7 +136,7 @@ export declare namespace PartOf {
  * @category models
  */
 export class SpawnedBy extends S.Opaque<SpawnedBy, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(ClaimKind.Enum.SpawnedBy), left, right, rule, trust }).pipe(
+  S.Struct({ kind: S.tag(ClaimKind.Enum.SpawnedBy), left, right, rule, trust, evidence: S.Array(Sha256) }).pipe(
     $I.annoteSchema("SpawnedBy", { description: "One record was spawned by another" })
   )
 ) {}
@@ -119,9 +145,10 @@ export class SpawnedBy extends S.Opaque<SpawnedBy, { readonly brand: unique symb
 export declare namespace SpawnedBy {
   export interface Encoded {
     readonly kind: "SpawnedBy"
-    readonly left: SessionKey.Encoded
-    readonly right: SessionKey.Encoded
+    readonly left: Observation.Encoded
+    readonly right: Observation.Encoded
     readonly rule: Rule.Encoded
+    readonly evidence: ReadonlyArray<string>
     readonly trust: Trust.Encoded
   }
 }

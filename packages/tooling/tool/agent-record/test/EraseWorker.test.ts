@@ -143,6 +143,14 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
           extendEnv: true,
           env: { HOME: home, AGENT_RECORD_WORKER: url, AGENT_RECORD_REBUILD: rebuild, AGENT_RECORD_ERASE: erase }
         })
+      const db = yield* Effect.acquireRelease(
+        Effect.promise(() => DuckDBInstance.create(":memory:")),
+        (db) => Effect.sync(() => db.closeSync())
+      )
+      const connection = yield* Effect.acquireRelease(
+        Effect.promise(() => db.connect()),
+        (conn) => Effect.sync(() => conn.closeSync())
+      )
       const common = { file: "session.jsonl", bytes: line("session"), from: 0 }
       const keep = { file: "keep.jsonl", bytes: line("keep"), from: 0 }
       const secret = "invented-☃-é"
@@ -150,7 +158,32 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       const cut = bytesOf("before-invented-").length + 1
       const left = body.subarray(0, cut)
       const right = body.subarray(cut)
-      yield* plant({ machine: "one", files: [common, keep] })
+      const spawnEvents = (children: ReadonlyArray<string>) =>
+        bytesOf(
+          A.join(
+            [
+              `{"type":"assistant","timestamp":"${capturedAt}","message":{"content":[{"type":"tool_use","name":"Workflow","id":"w"}]}}`,
+              ...A.map(
+                children,
+                (child) =>
+                  `{"type":"progress","parentToolUseID":"w","timestamp":"${capturedAt}","data":{"type":"workflow_agent","agentId":"${child}","state":"start"}}`
+              )
+            ],
+            "\n"
+          ) + "\n"
+        )
+      const oneFiles = [
+        common,
+        keep,
+        { ...common, from: common.bytes.length, bytes: spawnEvents(["a", "b", "b", "conflict"]) },
+        { ...keep, from: keep.bytes.length, bytes: spawnEvents(["conflict"]) },
+        { file: "session/subagents/agent-a.jsonl", from: 0, bytes: line("a") },
+        { file: "session/subagents/workflows/wf_x/agent-b.jsonl", from: 0, bytes: line("b") },
+        { file: "session/subagents/agent-conflict.jsonl", from: 0, bytes: line("conflict") },
+        { file: "missing/workflows/wf_x.json", from: 0, bytes: bytesOf("ab") },
+        { file: "missing/workflows/wf_x.json", from: 2, bytes: bytesOf("cd") }
+      ]
+      yield* plant({ machine: "one", files: oneFiles })
       yield* plant({
         machine: "two",
         files: [
@@ -161,7 +194,55 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
           { file: "split.jsonl", bytes: right, from: cut }
         ]
       })
-      yield* spawner.string(cmd(["rebuild"]))
+      const claimRows = Effect.fnUntraced(function* (): Effect.fn.Return<
+        ReadonlyArray<ReadonlyArray<unknown>>,
+        PlatformError.PlatformError,
+        Scope.Scope
+      > {
+        const pointer = yield* Effect.promise(() => bucket.get("witness/current"))
+        assertTrue(pointer !== null)
+        const generation = yield* Effect.promise(() => pointer.text())
+        const parts = yield* keys(`witness/${generation}/claim/`)
+        if (A.isReadonlyArrayEmpty(parts)) return []
+        const directory = yield* fs.makeTempDirectoryScoped({ directory: home })
+        for (const [index, key] of parts.entries()) {
+          const obj = yield* Effect.promise(() => bucket.get(key))
+          assertTrue(obj !== null)
+          const bytes = yield* Effect.promise(() => obj.arrayBuffer())
+          yield* fs.writeFile(path.join(directory, `${index}.parquet`), new Uint8Array(bytes))
+        }
+        const query = yield* Effect.promise(() =>
+          connection.runAndReadAll(
+            'SELECT kind, "left".session.sessionId, "left".writer.machine, "right".session.sessionId, "right".writer.machine, rule.name, rule.version::INTEGER, trust, len(evidence)>0 FROM read_parquet(?) ORDER BY 1,2',
+            [path.join(directory, "*.parquet")]
+          )
+        )
+        return query.getRows()
+      })
+      const expectedClaims = [
+        ["PartOf", "a", "one", "session", "one", "claude-code.companion-path", 1, "Derived", true],
+        ["PartOf", "b", "one", "session", "one", "claude-code.companion-path", 1, "Derived", true],
+        ["SameRun", "session", "one", "session", "two", "claude-code.session-and-shared-segment", 1, "Derived", true],
+        ["SpawnedBy", "a", "one", "session", "one", "claude-code.recorded-child", 1, "Recorded", true],
+        ["SpawnedBy", "b", "one", "session", "one", "claude-code.recorded-child", 1, "Recorded", true]
+      ]
+      for (const _attempt of [1, 2]) {
+        const report = yield* spawner.string(cmd(["rebuild"]))
+        assertTrue(Str.includes("2 sub-agent or workflow files without a resolved parent")(report))
+        const actual = yield* claimRows()
+        deepStrictEqual(actual, expectedClaims)
+      }
+      const surviving = A.filter(oneFiles, (entry) => entry.file !== "session/subagents/agent-a.jsonl")
+      yield* plant({ machine: "one", files: surviving })
+      const childDigest = yield* digest(line("a"))
+      yield* Effect.promise(() => bucket.delete(`evidence/example/one/${run}/segments/${childDigest}.seg`))
+      const reduced = yield* spawner.string(cmd(["rebuild"]))
+      assertTrue(Str.includes("Wrote 3 claims")(reduced))
+      const remainingClaims = yield* claimRows()
+      deepStrictEqual(
+        remainingClaims,
+        A.filter(expectedClaims, (row) => row[1] !== "a")
+      )
       const earlier = yield* keys("witness/")
       assertTrue(earlier.length > 1)
       const before = yield* keys("evidence/")
@@ -189,6 +270,8 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       strictEqual(pendingProof.length, 1)
       const summary = yield* spawner.string(chosen)
       assertTrue(Str.includes("Erase complete")(summary))
+      const afterEraseClaims = yield* claimRows()
+      deepStrictEqual(afterEraseClaims, [])
       const removed = yield* digest(common.bytes)
       const afterSession = yield* keys("evidence/")
       assertTrue(!A.contains(afterSession, `evidence/example/one/${run}/segments/${removed}.seg`))
@@ -243,14 +326,6 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
         const data = yield* Effect.promise(() => parquet.arrayBuffer())
         yield* fs.writeFile(path.join(home, `${index}.parquet`), new Uint8Array(data))
       }
-      const db = yield* Effect.acquireRelease(
-        Effect.promise(() => DuckDBInstance.create(":memory:")),
-        (db) => Effect.sync(() => db.closeSync())
-      )
-      const connection = yield* Effect.acquireRelease(
-        Effect.promise(() => db.connect()),
-        (conn) => Effect.sync(() => conn.closeSync())
-      )
       const rows = yield* Effect.promise(() =>
         connection.runAndReadAll("SELECT session.sessionId, writer.machine FROM read_parquet(?) ORDER BY 1", [physical])
       )
