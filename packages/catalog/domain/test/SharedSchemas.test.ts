@@ -41,6 +41,13 @@ import {
   SealedBelow
 } from "@inventory/catalog-domain/values/Below.value"
 import { Level, letGo, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
+import {
+  KeptLevel,
+  LetGo,
+  LevelState,
+  LevelStateFromLevel,
+  NoLevel
+} from "@inventory/catalog-domain/values/LevelState.value"
 import { optionalPart, splitPartOf } from "@inventory/catalog-domain/values/SplitPart.value"
 
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
@@ -96,6 +103,46 @@ describe("an act's undoneAt", () => {
     new TestSchema.Asserts(ActStanding).arbitrary().verifyGeneration()
     assertTrue(ActStanding.guards.inForce(InForce.make({})))
     assertFalse(ActStanding.guards.inForce(Undone.make({ at: 2 })))
+  })
+})
+
+describe("what lies under a row's decision", () => {
+  it.effect(
+    "reads noLevel as nothing, letGo as a level let go and a level from change 1 as kept, and writes back the same fields",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const level = Level.make({
+        ...noLevel,
+        change: 4,
+        by: "Dana",
+        step: "row-7",
+        madeOn: 2,
+        label: "Typed",
+        bySize: 4
+      })
+      const kept = KeptLevel.make({ ...level })
+      const asserts = new TestSchema.Asserts(LevelStateFromLevel)
+      const decoding = asserts.decoding()
+      yield* decoding.succeedEffect({ ...noLevel }, NoLevel.make({}))
+      yield* decoding.succeedEffect({ ...letGo }, LetGo.make({}))
+      yield* decoding.succeedEffect({ ...level }, kept)
+      const encoding = asserts.encoding()
+      yield* encoding.succeedEffect(NoLevel.make({}), { ...noLevel })
+      yield* encoding.succeedEffect(LetGo.make({}), { ...letGo })
+      yield* encoding.succeedEffect(kept, { ...level })
+    })
+  )
+
+  it("refuses a change of 0 or -1 with texts and a change below -1, and generates only states it reads", () => {
+    assertNone(S.decodeOption(LevelStateFromLevel)({ ...noLevel, by: "Dana", bySize: 4 }))
+    assertNone(S.decodeOption(LevelStateFromLevel)({ ...letGo, label: "Typed", labelSize: 5 }))
+    assertNone(S.decodeOption(LevelStateFromLevel)({ ...noLevel, change: -2 }))
+    new TestSchema.Asserts(LevelState).arbitrary().verifyGeneration()
+    const words = LevelState.match({ none: () => "none", letGo: () => "let go", kept: ({ change }) => `${change}` })
+    expect(A.map([NoLevel.make({}), LetGo.make({}), KeptLevel.make({ ...noLevel, change: 3 })], words)).toEqual([
+      "none",
+      "let go",
+      "3"
+    ])
   })
 })
 
