@@ -35,7 +35,7 @@ copied tests included, with no override.
 - **A confirmation is a decision** (`docs:check`, `explorations/knowledge-format/decisions/2026-12-03-a-confirmation-is-a-decision-with-confirms.md`):
   Benjamin records his confirmation in a new answered decision. Its `confirms:` lists distinct whole delegated
   decisions by quoted path without `.md`. Older decisions without choice fields can be confirmed. The earlier files
-  stay intact. `bun run beep decisions list --unconfirmed [packet...]` prints outstanding choices, then each confirmed choice and the file that confirms it. Legacy prose appears separately.
+  stay intact. `bun run beep decisions list --unconfirmed [packet...]` prints outstanding choices, then each confirmed choice and the file that confirms it. A whole supersession retires the confirmation and its file remains visible as a former witness. A partial supersession keeps the confirmation active. Confirmed files without chooser fields and legacy prose appear separately.
 - **A decision is frozen once answered** (Benjamin, 2026-12-03,
   `explorations/knowledge-format/decisions/2026-12-03-a-decision-is-frozen-once-answered.md`; goals/decisions-frozen,
   step 1; `docs:check`): on a branch, a decision file `main` holds as answered (or superseded), in the root's

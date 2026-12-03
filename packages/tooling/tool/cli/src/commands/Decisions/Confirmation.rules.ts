@@ -19,7 +19,7 @@ export const confirmations = (linked: ReadonlyArray<Linked>) => {
   const decisions = A.filter(linked, (one) => O.contains(one.type, "Decision"))
   const targets = HashMap.fromIterable(A.map(decisions, (one) => [one.file, one] as const))
   const findings = A.empty<DecisionsFinding>()
-  const edges = A.empty<{ readonly target: string; readonly by: string }>()
+  const edges = A.empty<{ readonly target: string; readonly by: string; readonly superseded: boolean }>()
   for (const one of decisions) {
     if (!R.has(one.fields, "confirms")) continue
     const refuse = (said: string) =>
@@ -30,13 +30,15 @@ export const confirmations = (linked: ReadonlyArray<Linked>) => {
           said
         })
       )
-    if (!O.exists(stateOf(one.fields), DecisionState.is.answered)) {
+    const state = stateOf(one.fields)
+    const superseded = O.exists(state, DecisionState.is.superseded)
+    if (!superseded && !O.exists(state, DecisionState.is.answered)) {
       refuse(
         "only an answered decision can confirm a choice. Remove confirms: until the confirmation says state: answered."
       )
       continue
     }
-    if (A.some(ChoiceKey.literals, (key) => R.has(one.fields, key)) && one.fields.chose !== "benjamin") {
+    if (one.fields.chose !== "benjamin") {
       refuse("only Benjamin can confirm a delegated choice. Record his answer in a new decision with chose: benjamin.")
       continue
     }
@@ -55,7 +57,7 @@ export const confirmations = (linked: ReadonlyArray<Linked>) => {
         target.value.fields.chose !== "orchestrator"
       )
         refuse(`${name} is not an orchestrator choice. Name a delegated choice or remove confirms:.`)
-      else edges.push({ target: target.value.file, by: one.file })
+      else edges.push({ target: target.value.file, by: one.file, superseded })
     }
   }
   return { findings, byTarget: A.groupBy(edges, (edge) => edge.target) }

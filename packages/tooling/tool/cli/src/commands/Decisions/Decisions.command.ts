@@ -14,6 +14,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { RepoError } from "../../Cli.errors.ts"
 import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { PacketFolder } from "./Decisions.schema.ts"
@@ -27,7 +28,7 @@ export const decisionsListCommand = Command.make(
     packets: Argument.String("packet").pipe(
       Argument.withSchema(PacketFolder),
       Argument.withDescription(
-        "A packet's folder, as explorations/merge-conflicts or goals/forms, or with --against, decisions for the root's own; every packet when none is named"
+        "A packet's folder, as explorations/merge-conflicts or goals/forms, or with --against or --unconfirmed, decisions for the root's own; every packet when none is named"
       ),
       Argument.variadic()
     ),
@@ -45,11 +46,18 @@ export const decisionsListCommand = Command.make(
     )
   },
   (args) =>
-    (args.unconfirmed
-      ? listUnconfirmed(args.packets)
-      : args.against
-        ? listAgainst(args.packets)
-        : listDecisions(args.packets)
+    (args.against && args.unconfirmed
+      ? Effect.fail(
+          RepoError.make({
+            path: "decisions list",
+            message: "Use beep decisions list --against [packet...] or beep decisions list --unconfirmed [packet...]."
+          })
+        )
+      : args.unconfirmed
+        ? listUnconfirmed(args.packets)
+        : args.against
+          ? listAgainst(args.packets)
+          : listDecisions(args.packets)
     ).pipe(
       Effect.flatMap((lines) => Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true }))
     )

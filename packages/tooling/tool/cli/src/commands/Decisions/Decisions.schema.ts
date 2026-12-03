@@ -749,6 +749,15 @@ export declare namespace DecisionsFinding {
       readonly file: string
     }
   }
+  export type ConfirmationRefused = Extract<DecisionsFinding, { readonly _tag: "ConfirmationRefused" }>
+  export namespace ConfirmationRefused {
+    export interface Encoded {
+      readonly _tag: "ConfirmationRefused"
+      readonly file: string
+      readonly line: number
+      readonly said: string
+    }
+  }
   export type Encoded =
     | { readonly _tag: "FrozenChanged"; readonly file: string }
     | { readonly _tag: "FrozenMissing"; readonly file: string }
@@ -767,7 +776,7 @@ export declare namespace DecisionsFinding {
     | { readonly _tag: "Unmarked"; readonly file: string; readonly by: string; readonly entry: string }
     | { readonly _tag: "Unclaimed"; readonly file: string; readonly line: number; readonly entry: string }
     | { readonly _tag: "SelfNamed"; readonly file: string; readonly line: number }
-    | { readonly _tag: "ConfirmationRefused"; readonly file: string; readonly line: number; readonly said: string }
+    | ConfirmationRefused.Encoded
     | { readonly _tag: "OpenSupersedes"; readonly file: string; readonly line: number }
     | { readonly _tag: "Circular"; readonly file: string; readonly line: number; readonly named: string }
     | { readonly _tag: "StateStale"; readonly file: string; readonly line: number }
@@ -885,6 +894,14 @@ export declare namespace FreezeFinding {
       readonly key: ChoiceKey.Encoded
     }
   }
+  export type ConfirmationAdded = Extract<FreezeFinding, { readonly _tag: "ConfirmationAdded" }>
+  export namespace ConfirmationAdded {
+    export interface Encoded {
+      readonly _tag: "ConfirmationAdded"
+      readonly file: string
+      readonly line: number
+    }
+  }
   export type Encoded =
     | {
         readonly _tag: "BodyChanged"
@@ -893,7 +910,7 @@ export declare namespace FreezeFinding {
         readonly line: number
         readonly text: string
       }
-    | { readonly _tag: "ConfirmationAdded"; readonly file: string; readonly line: number }
+    | ConfirmationAdded.Encoded
     | ChoiceAdded.Encoded
     | {
         readonly _tag: "ValueChanged"

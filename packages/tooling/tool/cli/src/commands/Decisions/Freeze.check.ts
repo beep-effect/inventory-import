@@ -234,9 +234,20 @@ export const decisionAgainstMain = (input: {
 }): ReadonlyArray<FreezeFinding> => {
   const { file, base } = input
   const before = mappingOf(input.before)
-  if (O.isNone(before) || !isHeld(before.value.fields)) return A.empty()
+  if (O.isNone(before)) return A.empty()
   const after = mappingOf(input.after)
-  if (O.isNone(after)) return [FreezeFinding.cases.FrontmatterLost.make({ file, base })]
+  if (O.isNone(after))
+    return isHeld(before.value.fields) ? [FreezeFinding.cases.FrontmatterLost.make({ file, base })] : []
+  const confirmation =
+    !R.has(before.value.fields, "confirms") && R.has(after.value.fields, "confirms")
+      ? [
+          FreezeFinding.cases.ConfirmationAdded.make({
+            file,
+            line: O.getOrElse(R.get(after.value.keys, "confirms"), () => 2)
+          })
+        ]
+      : []
+  if (!isHeld(before.value.fields)) return confirmation
   const keys = A.sort(R.keys(before.value.fields), Order.String)
   const values = A.flatMap(keys, (key) =>
     stands({ key, before: before.value, after: after.value })
@@ -284,15 +295,6 @@ export const decisionAgainstMain = (input: {
       ? [FreezeFinding.cases.ChoiceAdded.make({ file, line: O.getOrElse(R.get(after.value.keys, key), () => 1), key })]
       : []
   )
-  const confirmation =
-    !R.has(before.value.fields, "confirms") && R.has(after.value.fields, "confirms")
-      ? [
-          FreezeFinding.cases.ConfirmationAdded.make({
-            file,
-            line: O.getOrElse(R.get(after.value.keys, "confirms"), () => 2)
-          })
-        ]
-      : []
   return A.flatten([values, added, confirmation, body])
 }
 
@@ -325,9 +327,11 @@ export const freeze = Effect.fn("Decisions.freeze")(function* (): Effect.fn.Retu
         )
       }
       const before = shown.stdout
-      if (!O.exists(mappingOf(before), (main) => isHeld(main.fields))) return O.none()
       const after = yield* repo.text(path)
-      return O.some(decisionAgainstMain({ file, base: found.base, before, after }))
+      const findings = decisionAgainstMain({ file, base: found.base, before, after })
+      return A.isReadonlyArrayNonEmpty(findings) || O.exists(mappingOf(before), (main) => isHeld(main.fields))
+        ? O.some(findings)
+        : O.none()
     }),
     { concurrency: 1 }
   )

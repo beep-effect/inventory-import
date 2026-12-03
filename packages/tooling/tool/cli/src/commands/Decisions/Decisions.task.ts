@@ -161,6 +161,7 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
   const wanted = wantedFolders(packets)
   const unconfirmed = A.empty<string>()
   const confirmed = A.empty<string>()
+  const confirmedLegacy = A.empty<string>()
   const legacy = A.empty<string>()
   const bodies = R.fromEntries(A.map(files, ({ file, text }) => [file, text] as const))
   for (const one of linked) {
@@ -169,21 +170,36 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
       (A.isReadonlyArrayNonEmpty(packets) && !A.contains(wanted, folderOf(one.file)))
     )
       continue
-    const by = A.map(byTarget[one.file] ?? [], (edge) => edge.by)
+    const edges = O.getOrElse(R.get(byTarget, one.file), () => [])
+    const active = A.filter(edges, (edge) => !edge.superseded)
+    const superseded = A.filter(edges, (edge) => edge.superseded)
+    const by = A.map(active, (edge) => edge.by)
+    const former = A.map(superseded, (edge) => edge.by)
     const witness = A.isReadonlyArrayNonEmpty(by) ? `  confirmed by ${A.join(by, ", ")}` : ""
-    if (one.fields.chose === "orchestrator") {
-      const line = `  ${one.file}  ${one.fields.title}  ${one.fields.date}  answer: ${one.fields.answer}${witness}`
+    const previously = A.isReadonlyArrayNonEmpty(former)
+      ? `  formerly confirmed by superseded decision ${A.join(former, ", ")}`
+      : ""
+    const { choice } = choiceOf(one.fields)
+    if (O.contains(choice.chose, "orchestrator")) {
+      const line = `  ${one.file}  ${typeof one.fields.title === "string" ? one.fields.title : baseName(one.file)}  ${typeof one.fields.date === "string" ? one.fields.date : "(not said)"}  answer: ${O.getOrElse(choice.answer, () => "(not said)")}${witness}${previously}`
       if (A.isReadonlyArrayNonEmpty(by)) confirmed.push(line)
       else unconfirmed.push(line)
     } else if (!A.some(ChoiceKey.literals, (key) => R.has(one.fields, key))) {
-      const body = Str.replace(/\s+/g, " ")(bodyOf(bodies[one.file] ?? "").text)
+      if (A.isReadonlyArrayNonEmpty(by)) {
+        confirmedLegacy.push(`  ${one.file}${witness}${previously}`)
+        continue
+      }
+      const source = R.get(bodies, one.file)
+      if (O.isNone(source)) continue
+      const body = Str.replace(/\s+/g, " ")(bodyOf(source.value).text)
       if (
+        A.isReadonlyArrayNonEmpty(former) ||
         /\b(?:Benjamin delegated (?:this decision|these decisions|the night's decisions)|he had delegated that night's decisions) to the orchestrator\b/i.test(
           body
         ) ||
         /\borchestrator session reported that Benjamin had delegated decisions to it\b/i.test(body)
       )
-        legacy.push(`  ${one.file}${witness}`)
+        legacy.push(`  ${one.file}${previously}`)
     }
   }
   return A.flatten([
@@ -192,7 +208,9 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
     unconfirmed,
     [`Confirmed delegated choices (${confirmed.length}):`],
     confirmed,
-    [`Cannot tell who chose from fields; the body records or reports delegation (${legacy.length}):`],
+    [`Confirmed choices without who-chose fields (${confirmedLegacy.length}):`],
+    confirmedLegacy,
+    [`Cannot tell who chose from fields; legacy evidence of delegation (${legacy.length}):`],
     legacy
   ])
 })

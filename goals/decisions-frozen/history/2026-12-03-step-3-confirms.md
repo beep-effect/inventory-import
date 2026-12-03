@@ -10,7 +10,7 @@ from: goals/decisions-frozen
 The new answered decision lists distinct whole decision identifiers under `confirms:`. The checker and
 `bun run beep decisions list --unconfirmed [packet...]` use the same checked links. Packet selection filters
 the choices printed after confirmations from all packets have been collected. The freeze refuses adding a
-confirmation to an already answered file. The target needs no edit. The document type registry was absent on
+confirmation to any existing decision. The target needs no edit. The document type registry was absent on
 this branch and on the local `origin/main` at the start.
 
 ## Independent count
@@ -30,14 +30,15 @@ counting how often “the orchestrator chose” appeared, does not establish tha
 | Total distinct files | 55 | 21 |
 
 The five reported cases already carry a confirmation in prose. The list counts only an answered decision's
-outgoing `confirms:` as a structured confirmation. Whether to add such a decision for the five is Benjamin's.
+outgoing `confirms:` as a structured confirmation. [Benjamin chose to keep the five lines as written](../../../explorations/knowledge-format/decisions/2026-12-03-the-five-confirmed-lines-stay-as-written.md).
 
 ## Every folder
 
 ```text
 Unconfirmed delegated choices (0):
 Confirmed delegated choices (0):
-Cannot tell who chose from fields; the body records or reports delegation (55):
+Confirmed choices without who-chose fields (0):
+Cannot tell who chose from fields; legacy evidence of delegation (55):
   decisions/2026-12-01-a-refused-box-keeps-its-reason-when-left.md
   decisions/2026-12-01-a-workbook-whose-main-part-is-renamed-is-read.md
   decisions/2026-12-01-access-contract-api-descriptions-next.md
@@ -100,7 +101,8 @@ Cannot tell who chose from fields; the body records or reports delegation (55):
 ```text
 Unconfirmed delegated choices (0):
 Confirmed delegated choices (0):
-Cannot tell who chose from fields; the body records or reports delegation (21):
+Confirmed choices without who-chose fields (0):
+Cannot tell who chose from fields; legacy evidence of delegation (21):
   explorations/ideal-architecture/decisions/2026-12-01-a-defect-is-named-at-its-place.md
   explorations/ideal-architecture/decisions/2026-12-01-a-failure-may-be-a-defect-only-where-right-code-or-a-good-deploy-rules-it-out.md
   explorations/ideal-architecture/decisions/2026-12-01-a-storage-failure-is-one-kernel-refusal.md
@@ -123,3 +125,9 @@ Cannot tell who chose from fields; the body records or reports delegation (21):
   explorations/ideal-architecture/decisions/2026-12-01-the-step-9-list-is-drawn-up-now-and-waits-for-benjamin.md
   explorations/ideal-architecture/decisions/2026-12-02-a-switch-counts-only-declared-words.md
 ```
+
+## Round 1 review
+
+The git fixtures reproduced an existing open file gaining a confirmation, a witness with no chooser, a whole supersession invalidating the frozen confirmation, and an explicitly confirmed older file disappearing from the list. A confirmation now starts in a new Benjamin decision. Whole supersession preserves the list and prints the former witness beside the outstanding choice. Partial supersession keeps the witness active. Explicitly confirmed older files have their own count even when their prose says nothing about delegation.
+
+The public list refuses the two report flags together, decodes a partial answer, and has fixtures for packet selection and all five legacy spellings. The schema generation test and finding case types cover the new shapes. The acceptance text and generated help name the freeze exceptions. Both real command outputs above matched the merged tree byte for byte and an independent multiline search counted 55 and 21 files. The optional large-body memory improvement is deferred. Reading compact metadata incrementally would require changing the shared corpus and inventory pipeline, and the current corpus completes both reports in seconds.

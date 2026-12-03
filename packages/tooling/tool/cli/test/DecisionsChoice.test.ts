@@ -11,6 +11,7 @@ import { assertFalse } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -26,6 +27,7 @@ import { isDecisionFile } from "../src/commands/Decisions/Decisions.rules.ts"
 import { ChoiceFinding, OfferedOptions, agreementOf } from "../src/commands/Decisions/Decisions.schema.ts"
 import { listAgainst, listDecisions, listUnconfirmed } from "../src/commands/Decisions/Decisions.task.ts"
 import { freeze, freezeSentence } from "../src/commands/Decisions/Freeze.check.ts"
+import { supersedeDecisions } from "../src/commands/Decisions/Supersede.task.ts"
 import { frontmatterOf } from "../src/commands/Docs/Corpus.rules.ts"
 import { Frontmatter } from "../src/commands/Docs/Corpus.schema.ts"
 import { consoleMark, printedSince } from "./support/console.ts"
@@ -621,6 +623,13 @@ describe("confirming a delegated choice", () => {
       delegated,
       "decisions/missing names no decision. Write the path of an existing delegated choice."
     ],
+    [
+      "no chooser",
+      `["${named}"]`,
+      ["state: answered"],
+      delegated,
+      "only Benjamin can confirm a delegated choice. Record his answer in a new decision with chose: benjamin."
+    ],
     ["sentence", "I confirm it", byOwner, delegated, shape],
     ["part", `["${named}#one"]`, byOwner, delegated, shape],
     ["extension", `["${named}.md"]`, byOwner, delegated, shape],
@@ -675,10 +684,95 @@ describe("confirming a delegated choice", () => {
     )
   }
 
+  for (const part of ["", "#first clause"]) {
+    it.effect(`tracks a confirmation after supersession of ${part || "the whole decision"}`, () =>
+      inTree(
+        {
+          [file]: decision({ front: delegated }),
+          [witness]: decision({ front: [...byOwner, `confirms: ["${named}"]`] })
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          const reversal = "decisions/2026-12-04-reversal.md"
+          yield* repo.write(
+            repo.join(repo.root, reversal),
+            decision({ front: [...byOwner, `supersedes: ["decisions/2026-12-04-witness${part}"]`] })
+          )
+          yield* supersedeDecisions([reversal])
+          expect((yield* Effect.map(decisions(), render(decisionsSentence))).failed).toBe(false)
+          expect((yield* Effect.map(freeze(), render(freezeSentence))).failed).toBe(false)
+          const lines = yield* listUnconfirmed([])
+          expect(lines).toContain(`Unconfirmed delegated choices (${Str.isNonEmpty(part) ? 0 : 1}):`)
+          expect(lines).toContain(
+            `  ${file}  One thing  2026-12-04  answer: Fields  ${Str.isNonEmpty(part) ? "confirmed by" : "formerly confirmed by superseded decision"} ${witness}`
+          )
+        })
+      )
+    )
+  }
+
+  for (const state of ["open", "superseded"]) {
+    it.effect(`refuses adding confirms to an existing ${state} file`, () =>
+      inTree(
+        { [file]: decision({ front: delegated }), [witness]: decision({ front: [`state: ${state}`] }) },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          yield* repo.write(repo.join(repo.root, witness), decision({ front: [...byOwner, `confirms: ["${named}"]`] }))
+          const frozen = yield* Effect.map(freeze(), render(freezeSentence))
+          expect(printed(frozen)).toContain(
+            `err: docs:check FAIL  ${witness}:${byOwner.length + 5}: write confirms: in a new answered decision, for example confirms: ["decisions/2026-12-01-a-choice"]. Restore this frozen file.`
+          )
+        })
+      )
+    )
+  }
+
+  it.effect("routes the packet report and recognizes each historical spelling", () =>
+    inTree(
+      {
+        [file]: decision({ front: ["state: answered", "chose: orchestrator", "answer: [broken]"] }),
+        [witness]: oldText + "Benjamin delegated this decision to the orchestrator.",
+        ...R.fromEntries(
+          A.map(
+            [
+              "Benjamin delegated this decision to the orchestrator",
+              "Benjamin delegated these decisions to the orchestrator",
+              "Benjamin delegated the night's decisions to the orchestrator",
+              "He had delegated that night's decisions to the orchestrator",
+              "The orchestrator session reported that Benjamin had delegated decisions to it",
+              'A search counted "the orchestrator chose".'
+            ],
+            (phrase, i) =>
+              [
+                `explorations/a/decisions/2026-12-01-phrase-${i}.md`,
+                oldText + Str.replace(" to ", "\n to ")(phrase)
+              ] as const
+          )
+        )
+      },
+      Effect.gen(function* () {
+        const list = Command.runWith(decisionsListCommand, { version: "0.0.0" })
+        const start = yield* consoleMark
+        yield* list(["--unconfirmed", "explorations/a"])
+        const output = yield* printedSince(start)
+        expect(output).toContain(`${file}  One thing  2026-12-04  answer: (not said)`)
+        expect(output).toContain("legacy evidence of delegation (5):")
+        expect(output).not.toContain("phrase-5.md")
+        expect(output).not.toContain(witness)
+        const failure = yield* Effect.flip(list(["--unconfirmed", "--against"]))
+        expect(failure.message).toContain(
+          "Use beep decisions list --against [packet...] or beep decisions list --unconfirmed [packet...]."
+        )
+      })
+    )
+  )
+
   it.effect(
     "lists a choice until another packet confirms it and keeps the frozen targets intact",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const legacy = oldText + "\nBenjamin delegated this decision to the orchestrator."
+      const legacy = oldText
       yield* inTree(
         { [file]: decision({ front: delegated }), [old]: legacy },
         Effect.gen(function* () {
@@ -705,8 +799,9 @@ describe("confirming a delegated choice", () => {
             "Unconfirmed delegated choices (0):",
             "Confirmed delegated choices (1):",
             `  ${file}  One thing  2026-12-04  answer: Fields  confirmed by ${witness}`,
-            "Cannot tell who chose from fields; the body records or reports delegation (1):",
-            `  ${old}  confirmed by ${witness}`
+            "Confirmed choices without who-chose fields (1):",
+            `  ${old}  confirmed by ${witness}`,
+            "Cannot tell who chose from fields; legacy evidence of delegation (0):"
           ])
           yield* repo.write(
             repo.join(repo.root, old),
