@@ -66,7 +66,8 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
 
 - [documentation](documentation/README.md): what a doc comment and a code comment may hold, how the standard is
   checked and kept true, and how it is published as an API reference. Eleven reports, a trial page on `effect/ui`
-  and twenty decisions. Active: the brief is with Benjamin.
+  and twenty-one decisions. Graduated to the goals `doc-standard`, `doc-loop`, `doc-migration` and `doc-site`
+  (2026-12-03), not yet begun.
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.

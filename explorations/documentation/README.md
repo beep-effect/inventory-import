@@ -2,10 +2,10 @@
 type: Exploration
 title: Documentation
 description: What a doc comment and a code comment may hold here, how the standard is checked and kept, what is generated from schemas and the model's blocks, and how the result is published as an API reference.
-status: active
-stage: shape
-next: the brief is with Benjamin; when he says it matches, the goal doc-standard is seeded
-goals: []
+status: graduated
+stage: graduated
+next: doc-standard is started when Benjamin says so; its first step places the thirteen categories on catalog-domain
+goals: [doc-standard, doc-loop, doc-migration, doc-site]
 ---
 
 # Documentation
@@ -56,3 +56,4 @@ The trial of report 09 is in `scratchpad/experiments/documentation-site/`. The p
   and form derived; a comment carries no provenance and no path, with one checked decision pointer and a marked
   hazard; the loop is a stale queue and a command per package; four goals in order; the site is a public, static
   app on `effect/ui` with an `llms.txt` per package and JSON-LD in schema.org terms. The brief written.
+- 2026-12-03: he said the brief matches. Graduated to `doc-standard`, `doc-loop`, `doc-migration` and `doc-site`.
