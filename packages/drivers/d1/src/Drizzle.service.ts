@@ -31,9 +31,7 @@ import * as SQLiteD1Drizzle from "drizzle-orm/effect-d1"
 
 import { D1BoundValuesLimit, D1Error, D1TooManyValues, DrizzleAnswerRefused } from "./D1.errors.ts"
 import type { D1Query, Pending } from "./D1.service.ts"
-import { $D1Id } from "./internal/identity.ts"
-
-const $I = $D1Id.create("Drizzle")
+import { $I } from "./internal/identity.ts"
 
 /** effect-d1's database with no relations, as `make` gives it. Never handed out whole. */
 type Database = SQLiteD1Drizzle.EffectSQLiteD1Database
@@ -162,7 +160,7 @@ const boundValuesFit = (values: number): Effect.Effect<void, D1Error> =>
  *
  * @category services
  */
-export class Drizzle extends Context.Service<Drizzle, DrizzleShape>()($I`Drizzle`) {
+export class Drizzle extends Context.Service<Drizzle, DrizzleShape>()($I.id("Drizzle")) {
   /**
    * `Drizzle` over the `D1Client` in context, with drizzle's no-op query logger (the client already opens a span for
    * each statement). It runs no query while it is built.

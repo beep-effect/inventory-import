@@ -13,7 +13,11 @@ import { $AgentRecordModelId } from "./internal/identity.ts"
 
 const $I = $AgentRecordModelId.create("PullEvidence")
 
-/** Head branch identity and the opener claims recovered from the versioned public footer. */
+/**
+ * Private evidence from an observed merged pull request
+ *
+ * @category models
+ */
 export class PullEvidence extends S.Opaque<PullEvidence, { readonly brand: unique symbol }>()(
   S.Struct({
     merge: CommitId.pipe(S.annotateKey({ description: "Merged commit reported by the forge" })),
@@ -29,8 +33,8 @@ export class PullEvidence extends S.Opaque<PullEvidence, { readonly brand: uniqu
   }).pipe($I.annoteSchema("PullEvidence", { description: "Private evidence from an observed merged pull request" }))
 ) {}
 
-/** Encoded evidence supplied to the session join. */
 export declare namespace PullEvidence {
+  /** The serialized merge identifier, optional head reference and opener claims. */
   export interface Encoded {
     readonly merge: string
     readonly headRepository?: string

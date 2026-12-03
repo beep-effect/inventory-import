@@ -27,6 +27,11 @@ type ProcessServices = ChildProcessSpawner.ChildProcessSpawner
 type Failure = TransferStopped | PlatformError.PlatformError | S.SchemaError
 const stopped = (reason: string) => TransferStopped.make({ reason })
 
+/**
+ * Read a local command’s text output and stop the outcome reader if the command fails.
+ *
+ * @category programs
+ */
 export const runOutcomeReader = Effect.fn("outcomes.run")(function* (input: {
   readonly cwd: string
   readonly program: string
@@ -52,6 +57,11 @@ const gitAt =
   (...args: Array<string>) =>
     runOutcomeReader({ program: "git", cwd, args })
 
+/**
+ * Fetch and pin first-parent main after verifying the enrolled origin and its complete history.
+ *
+ * @category programs
+ */
 export const mainTip = Effect.fn("outcomes.mainTip")(function* (
   enrolled: EnrolledRepository
 ): Effect.fn.Return<CommitId, Failure, ProcessServices> {

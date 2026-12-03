@@ -15,7 +15,11 @@ import { WitnessSession } from "@beep/agent-record-model/Witness"
 import { ViewStopped } from "./AgentRecordTool.errors.ts"
 import { openParquet } from "./Parquet.task.ts"
 
-/** Decode only the enrolled repository's session witnesses from one pinned table generation. */
+/**
+ * Decode only the enrolled repository's session witnesses from one pinned table generation.
+ *
+ * @category programs
+ */
 export const repositorySessions = Effect.fn("Witness.repositorySessions")(function* (input: {
   readonly tables: string
   readonly repository: string

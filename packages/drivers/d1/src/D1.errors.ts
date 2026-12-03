@@ -14,9 +14,7 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { CheckName, refusedCheck } from "./D1Check.schema.ts"
-import { $D1Id } from "./internal/identity.ts"
-
-const $I = $D1Id.create("D1Error")
+import { $I } from "./internal/identity.ts"
 
 /**
  * Where a statement failed: encoding its request, running its SQL, or decoding the rows it answered.
@@ -24,7 +22,7 @@ const $I = $D1Id.create("D1Error")
  * @category schemas
  */
 export const D1Stage = LiteralKit(["Encode", "Execute", "Decode"]).pipe(
-  $I.annoteSchema("D1Stage", { description: "Encoding a request, running SQL, or decoding its rows" })
+  $I.annotate("D1Stage", { description: "Encoding a request, running SQL, or decoding its rows" })
 )
 
 /**
@@ -51,7 +49,7 @@ export declare namespace D1Stage {
  *
  * @category errors
  */
-export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique symbol }>($I`D1Error`)(
+export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique symbol }>($I.id("D1Error"))(
   "D1Error",
   {
     stage: D1Stage.pipe(S.annotateKey({ description: "Encoding a request, running SQL, or decoding its rows" })),
@@ -62,7 +60,7 @@ export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique sym
     ),
     cause: S.Defect({ includeStack: true }).pipe(S.annotateKey({ description: "The underlying error" }))
   },
-  $I.annoteError<D1Error>("D1Error", { description: "One D1 statement could not be encoded, run or decoded" })
+  { description: "One D1 statement could not be encoded, run or decoded" }
 ) {
   /** Builds a cause mapper for a known stage and statement index. */
   static readonly during: {
@@ -116,16 +114,16 @@ export declare namespace D1Error {
  * @category errors
  */
 export class D1BatchMismatch extends S.TaggedError<D1BatchMismatch, { readonly brand: unique symbol }>(
-  $I`D1BatchMismatch`
+  $I.id("D1BatchMismatch")
 )(
   "D1BatchMismatch",
   {
     statements: S.Natural.pipe(S.annotateKey({ description: "How many statements the batch sent" })),
     answers: S.Natural.pipe(S.annotateKey({ description: "How many answers the binding returned" }))
   },
-  $I.annoteError<D1BatchMismatch>("D1BatchMismatch", {
+  {
     description: "A D1 batch answered a different number of statements than it sent"
-  })
+  }
 ) {
   override get message(): string {
     return `D1 batch sent ${this.statements} statements and got ${this.answers} answers`
@@ -155,16 +153,16 @@ export declare namespace D1BatchMismatch {
  * @category errors
  */
 export class D1CheckRefused extends S.TaggedError<D1CheckRefused, { readonly brand: unique symbol }>(
-  $I`D1CheckRefused`
+  $I.id("D1CheckRefused")
 )(
   "D1CheckRefused",
   {
     table: S.String.pipe(S.annotateKey({ description: "The table whose check refused the write, as stored" })),
     check: CheckName.pipe(S.annotateKey({ description: "The refused check's name, <table>_<column>_<rule>" }))
   },
-  $I.annoteError<D1CheckRefused>("D1CheckRefused", {
+  {
     description: "D1 refused a write by one of our named checks"
-  })
+  }
 ) {
   /**
    * What an SQL failure becomes: a death by `D1CheckRefused` when D1's message names one of our checks, otherwise the
@@ -209,16 +207,16 @@ export const D1BoundValuesLimit = 100
  * @category errors
  */
 export class D1TooManyValues extends S.TaggedError<D1TooManyValues, { readonly brand: unique symbol }>(
-  $I`D1TooManyValues`
+  $I.id("D1TooManyValues")
 )(
   "D1TooManyValues",
   {
     values: S.Natural.pipe(S.annotateKey({ description: "How many values the statement binds" })),
     limit: S.Natural.pipe(S.annotateKey({ description: "How many values D1 binds in one statement at most" }))
   },
-  $I.annoteError<D1TooManyValues>("D1TooManyValues", {
+  {
     description: "A statement binds more values than D1 takes in one statement"
-  })
+  }
 ) {
   override get message(): string {
     return `The statement binds ${this.values} values; D1 binds at most ${this.limit} in one statement`
@@ -247,15 +245,15 @@ export declare namespace D1TooManyValues {
  * @category errors
  */
 export class DrizzleAnswerRefused extends S.TaggedError<DrizzleAnswerRefused, { readonly brand: unique symbol }>(
-  $I`DrizzleAnswerRefused`
+  $I.id("DrizzleAnswerRefused")
 )(
   "DrizzleAnswerRefused",
   {
     field: S.String.pipe(S.annotateKey({ description: "The key of the answered field, as the selection writes it" }))
   },
-  $I.annoteError<DrizzleAnswerRefused>("DrizzleAnswerRefused", {
+  {
     description: "A Drizzle-built statement answers a field that is not a column under its own stored name"
-  })
+  }
 ) {
   override get message(): string {
     return `The answered field ${this.field} is not a column under its own stored name; Result decodes D1's rows as stored`

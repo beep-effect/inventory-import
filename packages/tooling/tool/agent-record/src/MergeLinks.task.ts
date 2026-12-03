@@ -26,7 +26,11 @@ import { sessionMergeLinks } from "./MergeLinks.rules.ts"
 import { mainTip, runOutcomeReader } from "./Outcomes.task.ts"
 import { repositorySessions } from "./RepositorySessions.task.ts"
 
-/** Read the enrolled history, canonical PR evidence and private sessions; report coverage before emitting any link. */
+/**
+ * Read the enrolled history, canonical PR evidence and private sessions; report coverage before emitting any link.
+ *
+ * @category programs
+ */
 export const mergeLinks = Effect.fn("agents.links")(function* (input: {
   readonly repository: string
   readonly enrollment: LocalEnrollment

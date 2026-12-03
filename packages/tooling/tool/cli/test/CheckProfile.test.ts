@@ -42,6 +42,7 @@ import {
   runsEverything,
   unreadableProfile
 } from "../src/commands/Check/CheckProfile.schema.ts"
+import { inTree, json } from "./support/tree.ts"
 
 const label = (path: string) => O.getOrElse(O.map(alwaysRunMatch(path), alwaysRunLabel), () => "none")
 
@@ -277,6 +278,29 @@ describe("the profile of a change", () => {
     expect(answer.sentence).toBe("runs: HEAD has no merge base with main, so the change could not be read.")
   })
 })
+
+it.effect("reads root globs from ordinary and just-in-time Turbo inputs", () =>
+  inTree(
+    {
+      "turbo.json": json({
+        tasks: {
+          check: {
+            inputs: [
+              "$TURBO_ROOT$/ordinary.ts",
+              { mode: "jit", globs: ["$TURBO_ROOT$/generated.ts", ".data/fingerprint"] }
+            ]
+          }
+        }
+      })
+    },
+    Effect.map(profileFacts(), ({ taskReads }) =>
+      expect(taskReads).toEqual([
+        TaskRead.cases.Every.make({ glob: "ordinary.ts" }),
+        TaskRead.cases.Every.make({ glob: "generated.ts" })
+      ])
+    )
+  )
+)
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 

@@ -1,0 +1,7 @@
+{
+  "packages/foundation/modeling/xlsx/src/Xlsx.ts": 18,
+  "packages/foundation/modeling/xlsx/src/XlsxAddress.schema.ts": 2,
+  "packages/foundation/modeling/xlsx/src/XlsxCell.schema.ts": 2,
+  "packages/foundation/modeling/xlsx/src/XlsxSerial.schema.ts": 8,
+  "packages/foundation/modeling/xlsx/src/XlsxWorkbook.schema.ts": 6
+}

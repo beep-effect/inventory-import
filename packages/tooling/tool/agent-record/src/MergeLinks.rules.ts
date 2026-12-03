@@ -71,7 +71,11 @@ const linkFor = (input: {
   )
 }
 
-/** Link only repository-scoped witnesses that predate the merge. A reused branch is ambiguous. */
+/**
+ * Link only repository-scoped witnesses that predate the merge. A reused branch is ambiguous.
+ *
+ * @category getters
+ */
 export const sessionMergeLinks = (input: {
   readonly observations: ReadonlyArray<Observation>
   readonly sessions: ReadonlyArray<Session>

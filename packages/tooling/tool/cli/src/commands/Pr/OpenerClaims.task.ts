@@ -18,7 +18,11 @@ import { findFooter, readTwin } from "./Provenance.rules.ts"
 
 const reply = S.Array(S.Tuple([S.String, S.NullOr(S.String), S.NullOr(S.String), S.String]))
 
-/** The inference process consumes this projection, never PR descriptions or footer titles. */
+/**
+ * The inference process consumes this projection, never PR descriptions or footer titles.
+ *
+ * @category programs
+ */
 export const openerClaims = Effect.fn("pr.openerClaims")(function* (input: {
   readonly repository: string
   readonly enrollment: string

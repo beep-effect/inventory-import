@@ -22,6 +22,11 @@ export const NewEntry = S.TaggedUnion({
 }).annotate({ description: "One newly answered table-assistant request" })
 export type NewEntry = typeof NewEntry.Type
 export declare namespace NewEntry {
+  /**
+   * An assistant answer with its outcome, applied changes or failure reason as stored before adding the history entry.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "Applied"
