@@ -233,6 +233,14 @@ opens after its `unions:check` lands, one lane clearing both ledgers for its pac
 Ahead of each, the places where a refusal now comes earlier than the check it reached before are listed here, each
 with that check; one a person would see is put to Benjamin.
 
+The schema-and-unions lanes are all done (2026-12-02) and left the ledgers as they were, so this goal empties them.
+Emptied so far:
+
+- `access/domain`, 1 place: the seed account's decode in `internal/memory.ts`, a proof that sat in a bare options
+  object of `S.encodeTo`, which the law does not read as a decode. Its two getters are now handed over as
+  `SchemaTransformation.makeTransformation`, the same schema, and the account still goes on to `MemoryAccount`'s own
+  checks, its email key's match among them. No refusal moves.
+
 ## Step 6, defects
 
 The census, at `main` e11164a9 (2026-12-01), is [defects-census.md](defects-census.md): 222 matches of `Effect.orDie`

@@ -99,10 +99,14 @@ export declare namespace MemoryAccount {
 /** A seeded account, preserving its email and deriving its normalized lookup key. */
 export const SeedAccount = MemoryAccount.pipe(
   S.toType,
-  S.encodeTo(S.Struct(accountFields), {
-    decode: SchemaGetter.map(accountFromSeed, (account) => MemoryAccount.make(account, { disableChecks: true })),
-    encode: accountToSeed
-  }),
+  S.encodeTo(
+    S.Struct(accountFields),
+    // Proved: the account goes on to `MemoryAccount`'s own checks, its email key's match among them.
+    SchemaTransformation.makeTransformation({
+      decode: SchemaGetter.map(accountFromSeed, (account) => MemoryAccount.make(account, { disableChecks: true })),
+      encode: accountToSeed
+    })
+  ),
   $AccessDomainId.create("Access.memory").annoteSchema("SeedAccount", {
     description: "A seeded account, preserving its email and deriving its normalized lookup key"
   })
