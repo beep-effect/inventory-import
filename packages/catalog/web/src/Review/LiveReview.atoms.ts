@@ -39,7 +39,6 @@ import { registryOf } from "@inventory/client/Api.atoms"
 import { apiRuntime, press as submit } from "@inventory/client/Api.runtime"
 import { heldLocks, holdLock } from "@inventory/client/Locks.browser"
 import { member } from "@inventory/client/Member.atoms"
-import { sayError } from "@inventory/client/SayError.rules"
 import { thisTab } from "@inventory/client/Tab.atoms"
 import { lockOf, takingOf } from "@inventory/client/Tab.rules"
 import { toastCause } from "@inventory/client/Toast.browser"
@@ -57,6 +56,7 @@ import { catalogModel } from "../Catalog.runtime.ts"
 import { rememberReviewWaiting } from "../Draft/Draft.runtime.ts"
 import type { LineShown } from "../Draft/DraftHolds.rules.ts"
 import { retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
+import { sayReviewActFailure } from "../Draft/ReviewActFailure.rules.ts"
 import { acknowledgeAct, resumeActs } from "../Draft/ReviewActQueue.rules.ts"
 import {
   ReviewQueueNotKept,
@@ -196,7 +196,7 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
         (row) => row.decision
       )
       const refused = ReviewActEntry.guards.notSaved(entry)
-        ? O.map(entry.refusal, ({ rejection }) => sayError(rejection, { fields: {} }).sentence)
+        ? O.map(entry.refusal, ({ rejection }) => sayReviewActFailure({ command, rejection }).sentence)
         : O.none()
       const held = ReviewActEntry.guards.held(entry)
       const side = Side.make({
@@ -228,7 +228,7 @@ export const liveReviewRefusalsOf = perKey((id: ImportId) =>
         if (!isRefused(entry) || isRow(entry.act.command)) return O.none()
         return O.map(entry.refusal, ({ rejection }) => ({
           commandId: entry.act.commandId,
-          sentence: sayError(rejection, { fields: {} }).sentence,
+          sentence: sayReviewActFailure({ command: entry.act.command, rejection }).sentence,
           dismiss: ReviewActEntry.guards.notSaved(entry)
         }))
       })
@@ -630,7 +630,7 @@ const runQueue = apiRuntime.fn<Input>()(
             if (!S.is(QueuedActRefused)(sent.failure))
               return keep({ key, registry, queue: setEntry({ queue, entry: ActWaiting.make({ act }) }) })
             const refused = sent.failure
-            const said = sayError(refused.rejection, { fields: {} })
+            const said = sayReviewActFailure({ command: act.command, rejection: refused.rejection })
             if (stillHere()) void toast.error(said.title, { description: said.sentence })
             const refusal = O.some(refused)
             const kept = (entry: ReviewActEntry) => keep({ key, registry, queue: setEntry({ queue, entry }) })

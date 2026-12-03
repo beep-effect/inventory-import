@@ -16,7 +16,7 @@ import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as TestConsole from "effect/testing/TestConsole"
 
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { browserReporter, errorType, quietConsole, tagOf } from "@/lib/Failures.layer"
@@ -26,7 +26,10 @@ const deployed = Layer.mergeAll(Logger.layer([quietConsole]), ErrorReporter.laye
   Layer.provideMerge(TestConsole.layer)
 )
 
-const refused = Forbidden.make({ reason: "You are a viewer in Example Works.", required: "editor" })
+const refused = Forbidden.make({
+  detail: AccessReason.cases.MemberRole.make({ role: "viewer", organization: "Example Works", required: "editor" }),
+  required: "editor"
+})
 const address = "http://localhost:5173/api/v1/imports/imp_secret/rows"
 
 layer(deployed)("a deployed stage's console", (it) => {

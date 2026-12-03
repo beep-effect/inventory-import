@@ -21,7 +21,7 @@ import { beforeEach, vi } from "vitest"
 import { referenceLine, sayCause, sayError } from "@inventory/client/SayError.rules"
 import { installFailureReporting } from "@inventory/client/SayError.runtime"
 import { toastCause, toastError } from "@inventory/client/Toast.browser"
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -114,7 +114,10 @@ describe("the reference of a failure on our side", () => {
   })
 
   it("is none for a refusal, even one whose answer carried the header: a refusal is the app working", () => {
-    const refused = Forbidden.make({ reason: "You are a viewer in Example Works.", required: "editor" })
+    const refused = Forbidden.make({
+      detail: AccessReason.cases.MemberRole.make({ role: "viewer", organization: "Example Works", required: "editor" }),
+      required: "editor"
+    })
     const said = sayError(refused, { fields: {} })
     expect(said.reference).toEqual(O.none())
     expect(referenceLine(said)).toEqual(O.none())
@@ -166,10 +169,20 @@ describe("the reference of a failure on our side", () => {
 
   it("is shown in a toast under the sentence, on its own line", () => {
     toastError(answered({ status: 500, headers: { [referenceHeader]: served } }), { lead: O.none() })
-    toastError(Forbidden.make({ reason: "You are a viewer in Example Works.", required: "editor" }), { lead: O.none() })
+    toastError(
+      Forbidden.make({
+        detail: AccessReason.cases.MemberRole.make({
+          role: "viewer",
+          organization: "Example Works",
+          required: "editor"
+        }),
+        required: "editor"
+      }),
+      { lead: O.none() }
+    )
     expect(A.map(toasted.calls, (call) => call.description)).toEqual([
       `It may not have gone through. Reload the page to see what is stored before trying again.\nReference ${served}`,
-      "You are a viewer in Example Works."
+      "You are a viewer in Example Works. This needs the editor role: ask an admin there."
     ])
     expect(A.map(toasted.calls, (call) => call.style?.whiteSpace)).toEqual(["pre-line", undefined])
   })

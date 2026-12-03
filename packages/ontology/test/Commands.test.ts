@@ -12,7 +12,7 @@
 
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { expect, layer } from "@effect/vitest"
-import { assertFailure, assertNone } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -24,12 +24,15 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import type * as Stdio from "effect/Stdio"
 import * as Str from "effect/String"
 import type * as Terminal from "effect/Terminal"
 import * as Command from "effect/cli/Command"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestConsole from "effect/testing/TestConsole"
+
+import { vocabulary } from "@inventory/kernel/Terms"
 
 import { endingText } from "../src/Ending.rules.ts"
 import type { JarNotFetched, RobotRequest, RobotResult, WorkFileNotWritten } from "../src/Reason.service.ts"
@@ -81,6 +84,22 @@ const ran = Effect.fn("OntologyCommandsTest.ran")(function* <E, R>(
 const packageFolder = new URL("../", import.meta.url).pathname
 
 layer(BunServices.layer, { timeout: "60 seconds" })("the ontology's CLI", (it) => {
+  it.effect(
+    "definitions prints canonical text for all four entry kinds and excludes scheme-local concepts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Services> {
+      const { ended, out, err } = yield* ran(ontology(["definitions"]))
+      assertSuccess(ended, undefined)
+      expect(err).toEqual([])
+      const definitions = yield* S.decodeEffect(S.fromJsonString(S.Record(S.String, S.String)))(A.join(out, "\n"))
+      expect(definitions.Member).toBe(vocabulary.classes.Member.definition)
+      expect(definitions.membershipOf).toBe(vocabulary.objectProperties.membershipOf.definition)
+      expect(definitions.action).toBe(vocabulary.datatypeProperties.action.definition)
+      expect(definitions.MemberRoleScheme).toBe(vocabulary.schemes.MemberRoleScheme.definition)
+      expect(definitions.viewer).toBeUndefined()
+      expect(definitions.member).toBeUndefined()
+    })
+  )
+
   it.effect(
     "write says a line for each of the three files and writes what is committed, byte for byte",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services> {

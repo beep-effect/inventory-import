@@ -17,6 +17,7 @@ import type { TermFrontmatter } from "./DocumentType.schema.ts"
 
 export interface GlossaryEntry {
   readonly slug: string
+  readonly description: string
   readonly term: TermFrontmatter.Encoded
 }
 
@@ -64,7 +65,7 @@ export const tradeEntries = (source: string): Result.Result<ReadonlyArray<Glossa
     const slug = slugOf(title)
     if (Str.isEmpty(slug) || A.some(entries, (entry) => entry.slug === slug))
       return Result.fail(`duplicate or empty term identifier: ${title}`)
-    entries.push({ slug, term: { type: "Term", title, description, section, mistake } })
+    entries.push({ slug, description, term: { type: "Term", title, description, section, mistake } })
   }
   return Result.succeed(entries)
 }
@@ -109,8 +110,8 @@ export const glossaryPage = (entries: ReadonlyArray<GlossaryEntry>): string => {
     lines.push("", "## " + section, "")
     for (const entry of members) {
       const { term } = entry
-      const punctuation = Str.startsWith("(")(term.description) ? " " : ": "
-      const details = [`- **${link(entry)}**${punctuation}${term.description}`]
+      const punctuation = Str.startsWith("(")(entry.description) ? " " : ": "
+      const details = [`- **${link(entry)}**${punctuation}${entry.description}`]
       if (term.mistake !== undefined) details.push("Mistake: " + term.mistake)
       if (term.aliases !== undefined && A.isReadonlyArrayNonEmpty(term.aliases))
         details.push("Also written: " + A.join(term.aliases, ", ") + ".")

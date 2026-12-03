@@ -31,8 +31,10 @@ import type {
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -44,6 +46,7 @@ import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -76,6 +79,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -145,15 +149,74 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
     "a row with two problems names both: row 56 has two preferred vendors and shares its SKU with row 151",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* stage(new File([messy], "items_messy.csv"))
-      const rows = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] }).rows
+      const rows = review({
+        formatters: englishReviewFormatters,
+        ...noHistory,
+        table,
+        choices: [],
+        decisions: {},
+        storedItems: []
+      }).rows
       const leftOutOption = A.findFirst(rows, (row) => row.rowNumber === 56)
       assertTrue(O.isSome(leftOutOption), "expected leftOut to be present")
       const leftOut = leftOutOption.value
-      const reason = A.join(leftOut.reasons, " ")
-      expect([
-        Str.includes("vendors are marked preferred")(reason),
-        Str.includes("is also on row 151")(reason)
-      ]).toEqual([true, true])
+      expect(A.filter(leftOut.reasons, RowReason.guards.PreferredVendors)).toHaveLength(1)
+      expect(A.map(A.filter(leftOut.reasons, RowReason.guards.ClashingRows), (reason) => reason.rivals)).toEqual([
+        { places: [{ rowNumber: 151, label: O.none() }], remaining: 0 }
+      ])
+    })
+  )
+})
+
+layer(TypedApp)("vendor cost from the file to Items", (it) => {
+  it.effect(
+    "stores the exact digits of a numeric vendor cost",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | StorageUnavailable
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | RequestRejected
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports" | "items"> | Models
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const marcus = as("mem_marcus")
+      const csv =
+        "SKU,Name,Category,UOM,Unit Cost,Quantity on Hand,Vendors\n" +
+        'ZZZ-9999,Bracket,components,EA,2,3,"[{""vendor_name"":""Acme"",""unit_cost"":999999999999.0003}]"\n'
+      const table = yield* stage(new File([csv], "vendor-cost.csv"))
+      const staged = yield* upload({ client, table }).pipe(marcus)
+      yield* client.imports
+        .commit({
+          params: { id: staged.id },
+          payload: ConfirmRequest.make({
+            ...pressed(staged),
+            revision: staged.revision,
+            madeOn: {},
+            set: {},
+            clear: []
+          })
+        })
+        .pipe(marcus)
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      const items = yield* client.items.list().pipe(marcus)
+      const stored = A.findFirst(items, (item) => item.sku === "ZZZ-9999")
+      expect(O.map(stored, (item) => A.map(item.vendors, (vendor) => digits(vendor.unitCost)))).toEqual(
+        O.some(["999999999999.0003"])
+      )
     })
   )
 })
@@ -237,6 +300,7 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -274,7 +338,7 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       const line = lineOption.value
       expect(line.detail).toBe("items_changed.csv: removed 0 items, restored 1 item it had replaced")
       // Back as the first import created it, so that import can take it back again with the others.
-      const original = yield* client.imports.get({ params: { id: first.id } }).pipe(marcus)
+      const original = yield* client.imports.get({ query: { row: [] }, params: { id: first.id } }).pipe(marcus)
       expect(original.takeBack.removable).toBe(25)
       // A second press finds nothing in force and writes nothing.
       yield* client.imports.takeBack({ params: { id: second.id }, payload: takeBackOf(replaced) }).pipe(marcus)
@@ -304,6 +368,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       | ItemNotFound
       | ItemChanged
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -328,7 +393,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
           })
         })
         .pipe(marcus)
-      const before = yield* client.imports.get({ params: { id: second.id } }).pipe(marcus)
+      const before = yield* client.imports.get({ query: { row: [] }, params: { id: second.id } }).pipe(marcus)
       expect([before.takeBack.restorable, before.takeBack.changedCount]).toEqual([0, 1])
       expect(A.map(before.takeBack.changed, (item) => item.sku)).toEqual(["SHH-9574"])
       yield* itemsWritten({ importId: second.id, memberId: "mem_marcus" })
@@ -475,6 +540,7 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       | ItemNotFound
       | ItemChanged
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -503,7 +569,7 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
         .edit({ params: { id: first.id }, payload: ItemEdit.make({ ...first, name: `${first.name}, edited` }) })
         .pipe(marcus)
 
-      const shown = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
+      const shown = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const back = yield* client.imports
         .takeBack({ params: { id: staged.id }, payload: takeBackOf(shown) })
@@ -566,6 +632,7 @@ layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) =
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -629,6 +696,7 @@ layer(TypedApp)("an item edited on the Items page, then a take-back walked by th
       | ItemNotFound
       | ItemChanged
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,

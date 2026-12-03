@@ -27,7 +27,7 @@ import { CurrentExpiry } from "@alchemy.run/domain/RequestContext"
 import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import { actingAgentHeader } from "@inventory/catalog-domain/Actor/values/ActingAgent.value"
 import { suggester } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
@@ -89,7 +89,7 @@ const seenInside = Effect.gen(function* () {
 const nobody = Layer.sync(SessionLookup, () => {
   const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
     function* (): Effect.fn.Return<never, NotSignedIn> {
-      return yield* NotSignedIn.make({ reason: "Sign in to continue." })
+      return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
     }
   )
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
@@ -185,7 +185,7 @@ layer(nobody)("a refused session", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionVerdict, SessionLookup> {
       const expiry: Expiry = { at: undefined }
       const refused = yield* verdictOn(Headers.empty).pipe(Effect.provideService(CurrentExpiry, expiry), Effect.flip)
-      expect(refused).toEqual(NotSignedIn.make({ reason: "Sign in to continue." }))
+      expect(refused).toEqual(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
       expect(expiry.at).toBeUndefined()
     })
   )
@@ -194,7 +194,7 @@ layer(nobody)("a refused session", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, void, SessionLookup> {
       const ran = yield* Ref.make(false)
       const refused = yield* asSessionMember(Ref.set(ran, true), Headers.empty).pipe(Effect.flip)
-      expect(refused).toEqual(NotSignedIn.make({ reason: "Sign in to continue." }))
+      expect(refused).toEqual(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
       const didRun = yield* Ref.get(ran)
       expect(didRun).toBe(false)
     })

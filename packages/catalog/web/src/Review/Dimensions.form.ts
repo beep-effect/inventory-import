@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { Read, readDimensions } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { fieldCodec } from "@inventory/form/Form.rules"
@@ -31,7 +32,7 @@ const readingBoxes: DimensionsDraft.Encoded = { length: "1", width: "1", height:
 
 /** The reader's sentence for the cell these boxes write, or none when it reads. */
 const sentenceOf = (boxes: DimensionsDraft.Encoded): O.Option<string> =>
-  Read.$match({ ok: () => O.none<string>(), bad: ({ message }) => O.some(message) })(
+  Read.$match({ ok: () => O.none<string>(), bad: ({ reason }) => O.some(englishReason(reason)) })(
     readDimensions(dimensionsCell(boxes))
   )
 

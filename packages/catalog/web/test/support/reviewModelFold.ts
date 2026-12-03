@@ -25,6 +25,7 @@ import { Story } from "@alchemy.run/domain/Story"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -80,7 +81,7 @@ import {
   toRegionRows,
   toServerDecisions
 } from "@inventory/catalog-web/Review/ImportReview.rules"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
@@ -387,7 +388,7 @@ const life = Import.ref(importId)
 const NobodyAsked = Layer.sync(SessionLookup, () => {
   const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
     function* (): Effect.fn.Return<never, NotSignedIn> {
-      return yield* NotSignedIn.make({ reason: "The fold reads no session." })
+      return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
     }
   )
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
@@ -879,7 +880,9 @@ export const modelSide = (input: {
   } = dual(5, (actor: Actor, step: string, row: string, undo: number, screen: Screen): Undid => {
     as(actor)
     const stack = stackOf(row)
-    const mine = O.exists(A.last(stack), (top) => top.level.change === undo && top.level.by === actor.memberId)
+    const named = O.filter(A.last(stack), (top) => top.level.change === undo)
+    const mine = O.exists(named, (top) => top.level.by === actor.memberId)
+    const notYours = () => NotYourStep.make({ otherAuthor: O.isSome(named) })
     const rest = A.dropRight(stack, 1)
     const under = A.last(rest)
     // The model takes the level brought to go under the decision put back only when it seals to what the row holds.
@@ -954,16 +957,14 @@ export const modelSide = (input: {
             below: keptThen ? sealed(A.map(A.take(then, then.length - 3), (held) => held.level)) : ""
           })
         ),
-        mine
-          ? Story.rejected(UndoneSince.make({ by: undone.by, change: undone.change }))
-          : Story.rejected(NotYourStep.make({})),
+        mine ? Story.rejected(UndoneSince.make({ by: undone.by, change: undone.change })) : Story.rejected(notYours()),
         ...nothingNew
       )
       heldBack("UndoRowStep", mine ? "UndoneSince" : "NotYourStep")
     })
     // Someone else decided the row since: it holds no decision of the sender's to take back.
     if (!mine) {
-      steps.push(when(command), Story.rejected(NotYourStep.make({})), ...nothingNew)
+      steps.push(when(command), Story.rejected(notYours()), ...nothingNew)
       return "NotYourStep"
     }
     // The decision lies under a later group in force: it is not taken back from under it.
@@ -1091,7 +1092,8 @@ export const modelSide = (input: {
           const command = commandSaw(changes)
           const nothingNew = [Story.then(Group.ref(`${importId}/${step}`)), Story.then(life)]
           if (group.undoneAt !== 0 || group.by !== actor.memberId) {
-            steps.push(when(command), Story.rejected(NotYourStep.make({})), ...nothingNew)
+            const otherAuthor = group.undoneAt === 0
+            steps.push(when(command), Story.rejected(NotYourStep.make({ otherAuthor })), ...nothingNew)
             return "NotYourStep"
           }
           // A later group is in force over it: only the last in force is taken back.
@@ -1852,7 +1854,7 @@ export const flagsOf = (decisions: Readonly<Record<string, ReviewDecision>>) => 
 /** The rows the Review step gives the region for decisions, and its recheck: the app's own wiring. */
 const messy = (table: StagedTable) => {
   const input = { ...noHistory, table, choices: [], storedItems: [] }
-  const check = recheckRow(input)
+  const check = recheckRow({ ...input, formatters: englishReviewFormatters })
   const recheck = (asked: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => {
     const problem = check({ id: asked.row.id, values: asked.cells })
     const answered = asked.cells[storedChoice] === "keep" || asked.cells[storedChoice] === "replace"
@@ -1861,7 +1863,7 @@ const messy = (table: StagedTable) => {
   }
   const rows = (decisions: Readonly<Record<string, ReviewDecision>>) => {
     const server = toServerDecisions(decisions)
-    return toRegionRows(review({ ...input, decisions: server }), server)
+    return toRegionRows(review({ formatters: englishReviewFormatters, ...input, decisions: server }), server)
   }
   return {
     rows,

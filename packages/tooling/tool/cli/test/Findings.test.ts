@@ -1058,6 +1058,10 @@ members<OkfFinding>("docs check, OKF 0.3", OkfFinding, okfSentence, {
 })
 
 members<TypeFinding>("docs check, the schemas of the document types", TypeFinding, typeSentence, {
+  TermDefinition: [
+    TypeFinding.cases.TermDefinition.make({ file: "docs/terms/task.md", line: 2 }),
+    "err: docs:check FAIL  docs/terms/task.md:2 must carry exactly one of `description` and `vocabulary`."
+  ],
   MisplacedTerm: [
     TypeFinding.cases.MisplacedTerm.make({ file: "docs/task.md", line: 2 }),
     "err: docs:check FAIL  docs/task.md:2 declares a Term. Give it an address of the form docs/terms/<slug>.md."

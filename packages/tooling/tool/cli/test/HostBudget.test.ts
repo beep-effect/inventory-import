@@ -305,22 +305,30 @@ describe("the host's readings", () => {
 const dispatched = (input: {
   readonly args: ReadonlyArray<string>
   readonly host: HostReadings
+  readonly token?: string
   readonly runs?: number
 }) =>
   inTree(
     {
+      "bin/op": '#!/bin/sh\n[ "$1/$2/$3" = "read/--no-newline/op://test/cache/token" ] || exit 1\nprintf resolved',
       "bin/turbo": A.join(
-        ["#!/bin/sh", "printf '%s\\n' \"$@\" > words.txt", "printf '%s' \"${VITEST_MAX_WORKERS-unset}\" > workers.txt"],
+        [
+          "#!/bin/sh",
+          "printf '%s' \"$TURBO_TOKEN\" > token.txt",
+          "printf '%s\\n' \"$@\" > words.txt",
+          "printf '%s' \"${VITEST_MAX_WORKERS-unset}\" > workers.txt"
+        ],
         "\n"
       )
     },
     Effect.gen(function* () {
       const repo = yield* Repo
       const bin = repo.join(repo.root, "bin")
-      expect((yield* repo.run("chmod", ["+x", repo.join(bin, "turbo")])).code).toBe(0)
+      expect((yield* repo.run("chmod", ["+x", repo.join(bin, "turbo"), repo.join(bin, "op")])).code).toBe(0)
       const oldPath = yield* Config.String("PATH")
       yield* Effect.acquireUseRelease(
         Effect.sync(() => {
+          vi.stubEnv("TURBO_TOKEN", input.token)
           vi.stubEnv("PATH", `${bin}:${oldPath}`)
           vi.stubEnv(
             "VITEST_MAX_WORKERS",
@@ -329,6 +337,10 @@ const dispatched = (input: {
         }),
         () =>
           checkRun(["turbo", ...input.args]).pipe(
+            Effect.provideService(
+              ConfigProvider.ConfigProvider,
+              ConfigProvider.fromUnknown({ TURBO_TOKEN: input.token })
+            ),
             Effect.provideService(
               HostBudget,
               HostBudget.of({ readings: Effect.succeed(input.host), joined: Effect.succeed(input.runs ?? 1) })
@@ -342,9 +354,23 @@ const dispatched = (input: {
       const written = yield* repo.text(repo.join(repo.root, "words.txt"))
       const words = Str.split("\n")(Str.trim(written))
       const workers = yield* repo.text(repo.join(repo.root, "workers.txt"))
-      return { words, workers }
+      const token = yield* repo.text(repo.join(repo.root, "token.txt"))
+      return { words, workers, token }
     })
   )
+
+describe("the check runner's cache token", () => {
+  it.effect(
+    "resolves the workstation reference and passes a supplied CI token straight through",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
+      const run = { args: ["run", "check"], host: twelve }
+      expect((yield* dispatched({ ...run, token: "op://test/cache/token" })).token).toBe("resolved")
+      expect((yield* dispatched({ ...run, token: "supplied" })).token).toBe("supplied")
+      const refused = yield* Effect.flip(dispatched({ ...run, token: "op://test/cache/missing" })).pipe(Effect.orDie)
+      expect(refused).toMatchObject({ path: "TURBO_TOKEN" })
+    })
+  )
+})
 
 describe("the check runner's widths", () => {
   it.effect(

@@ -7,8 +7,8 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
+import { englishReason, englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -76,7 +76,7 @@ const screen: {
   (table: StagedTable, mode: "propose" | "apply", storedItems: ReadonlyArray<ItemFields>): Screen
 } = dual(3, (table: StagedTable, mode: "propose" | "apply", storedItems: ReadonlyArray<ItemFields>): Screen => {
   const input = { ...noHistory, table, choices: [], storedItems }
-  const check = recheckRow(input)
+  const check = recheckRow({ ...input, formatters: englishReviewFormatters })
   const recheck = (asked: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => {
     const problem = check({ id: asked.row.id, values: asked.cells })
     const answered = asked.cells[storedChoice] === "keep" || asked.cells[storedChoice] === "replace"
@@ -87,7 +87,7 @@ const screen: {
   let decisions: SavedDecisions = firstDecisions({ table, choices: [], mode, itemsOf: itemsOfRow })
   let state: ReviewState = restored(toRegionDecisions(decisions))
   const derive = () => {
-    const current = review({ ...input, decisions })
+    const current = review({ formatters: englishReviewFormatters, ...input, decisions })
     const rows = toRegionRows(current, decisions)
     return {
       current,
@@ -226,13 +226,13 @@ describe("the screen and the server apply decisions the same way", () => {
             )
             // Each says the review's own sentence, which names the kept row, on the screen as on the server.
             for (const row of leftOut) {
-              expect(O.exists(row.reason, Str.includes(`row ${rivals.row.line}`))).toBe(true)
+              expect(row.reason).toMatchObject(O.some({ kept: { rowNumber: rivals.row.line, label: O.none() } }))
               expect(
                 O.flatMap(
                   A.findFirst(after.views, (view) => view.row.id === row.id),
                   (view) => leftOutReasonOf(view)
                 )
-              ).toEqual(row.reason)
+              ).toEqual(O.map(row.reason, englishReason))
             }
             // Each still offers the kept row side by side and another SKU, in the words the kept row's own
             // question had ("Type another SKU"), and holds no question of its own.
@@ -286,7 +286,14 @@ describe("the screen and the server apply decisions the same way", () => {
               (rival) => {
                 // The rival holds no decision, so the screen offers it no keep: the second keep is another person's.
                 const both = { ...s.decisions, [rival]: decisionFromFlags({ kept: true }) }
-                const clash = review({ ...noHistory, table, choices: [], storedItems: [], decisions: both })
+                const clash = review({
+                  formatters: englishReviewFormatters,
+                  ...noHistory,
+                  table,
+                  choices: [],
+                  storedItems: [],
+                  decisions: both
+                })
                 expect(
                   A.map(
                     A.filter(clash.rows, (row) => row.id === rival || row.id === rivals.row.id),
@@ -449,7 +456,14 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
         new File([`${heading}\nABC-0001,One,Misc,EA,1.00\nABC-0002,Two,packaging,EA,1.00\n`], "items.csv")
       )
       const decisions = firstDecisions({ table, choices: [], mode: "propose", itemsOf: itemsOfRow })
-      const current = review({ ...noHistory, table, choices: [], decisions, storedItems: [] })
+      const current = review({
+        formatters: englishReviewFormatters,
+        ...noHistory,
+        table,
+        choices: [],
+        decisions,
+        storedItems: []
+      })
       const rows = toRegionRows(current, decisions)
       const picks = A.filter(rows, (row) =>
         O.exists(ReviewRow.problemOf(row), (problem) => O.contains(Problem.columnOf(problem), "category"))

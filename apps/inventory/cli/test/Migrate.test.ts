@@ -17,11 +17,13 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -410,7 +412,7 @@ describe("db migrate's rules", () => {
   // As the script it replaced did (\s* reaches over the line break): an empty secret with a line after it reads as
   // one with a value, and is left empty. Kept so the port changed nothing; a fix is its own change.
   it("leaves an empty secret that has a line after it, as the script before it did", () => {
-    assertNone(withSecret({ current: "BETTER_AUTH_SECRET=\nB=2\n", secret: "new" }))
+    assertNone(withSecret({ current: "BETTER_AUTH_SECRET=\nB=2\n", secret: Redacted.make("new") }))
   })
 
   it("counts the migrations wrangler marked applied, and none when it had none to apply", () => {
@@ -472,14 +474,20 @@ describe("db migrate's rules", () => {
   })
 
   it("adds the secret once, fills in an empty one, and leaves the rest of the file as it is", () => {
-    assertNone(withSecret({ current: "  BETTER_AUTH_SECRET = kept", secret: "new" }))
-    assertSome(withSecret({ current: "A=1\nBETTER_AUTH_SECRET=", secret: "new" }), "A=1\nBETTER_AUTH_SECRET=new")
+    const file = { current: "  BETTER_AUTH_SECRET = kept", secret: Redacted.make("synthetic-migration-secret") }
+    expect(Formatter.format(file)).toContain("<redacted>")
+    expect(Formatter.format(file)).not.toContain("synthetic-migration-secret")
+    assertNone(withSecret(file))
     assertSome(
-      withSecret({ current: "A=1", secret: "new" }),
+      withSecret({ current: "A=1\nBETTER_AUTH_SECRET=", secret: Redacted.make("new") }),
+      "A=1\nBETTER_AUTH_SECRET=new"
+    )
+    assertSome(
+      withSecret({ current: "A=1", secret: Redacted.make("new") }),
       "A=1\n# Written by `bun run dev` for local sign-in.\nBETTER_AUTH_SECRET=new\n"
     )
     assertSome(
-      withSecret({ current: "", secret: "new" }),
+      withSecret({ current: "", secret: Redacted.make("new") }),
       "# Written by `bun run dev` for local sign-in.\nBETTER_AUTH_SECRET=new\n"
     )
   })

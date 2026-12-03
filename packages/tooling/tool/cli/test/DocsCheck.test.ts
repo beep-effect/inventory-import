@@ -20,6 +20,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -108,7 +109,7 @@ const passing: Tree = {
  * passed and what it printed.
  */
 const runCommand =
-  (command: string | ReadonlyArray<string>) =>
+  (request: string | ReadonlyArray<string> | { readonly command: string; readonly writeGlossary: true }) =>
   (
     then: Readonly<Record<string, string | ((page: string) => string)>>,
     base: Tree = {},
@@ -157,10 +158,16 @@ const runCommand =
           concurrency: 1,
           discard: true
         })
+        const writeGlossary = typeof request !== "string" && "writeGlossary" in request
+        const command = writeGlossary ? request.command : request
+        if (writeGlossary) yield* cli(["docs", "glossary", "--write"])
+        const glossary = writeGlossary ? yield* repo.text(repo.join(repo.root, "docs/glossary.md")) : ""
         const mark = yield* consoleMark
-        const passed = yield* Effect.isSuccess(cli(["docs", ...(typeof command === "string" ? [command] : command)]))
+        const result = yield* Effect.result(cli(["docs", ...(typeof command === "string" ? [command] : command)]))
+        const passed = Result.isSuccess(result)
+        const failure = Result.isFailure(result) ? String(result.failure) : ""
         const [outs, errs] = yield* linesSince(mark)
-        return { passed, out: A.map(outs, String), err: A.map(errs, String) }
+        return { passed, failure, glossary, out: A.map(outs, String), err: A.map(errs, String) }
       })
     )
 
@@ -181,6 +188,35 @@ describe("docs check, whole", () => {
     Effect.map(run({ "docs/glossary.md": (page) => page + "Extra.\n" }), ({ passed, err }) => {
       expect(passed).toBe(false)
       expect(A.join(err, "\n")).toContain("docs/glossary.md is stale")
+    })
+  )
+
+  it.effect(
+    "renders a vocabulary definition and refuses an unknown name or a second definition",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const path = "docs/terms/sample.md"
+      const term = (fields: string) => "---\ntype: Term\ntitle: Sample\nsection: Fixture\n" + fields + "---\n"
+      const ontology = {
+        "packages/ontology/src/bin.main.ts":
+          'console.log(JSON.stringify({ Member: "Definition from the fixture vocabulary." }))'
+      }
+      const good = yield* runCommand({ command: "check", writeGlossary: true })({
+        ...ontology,
+        [path]: term("vocabulary: Member\n")
+      })
+      expect(good.passed).toBe(true)
+      expect(good.glossary).toContain("**[Sample](terms/sample.md)**: Definition from the fixture vocabulary.")
+      const unknown = yield* run({ ...ontology, [path]: term("vocabulary: member\n") })
+      expect(unknown.passed).toBe(false)
+      expect(unknown.failure).toContain(path + " names unknown vocabulary entry member")
+      const duplicate = yield* run({
+        ...ontology,
+        [path]: term("description: Another definition.\nvocabulary: Member\n")
+      })
+      expect(duplicate.passed).toBe(false)
+      expect(A.join(duplicate.err, "\n")).toContain(
+        path + ":6 must carry exactly one of `description` and `vocabulary`"
+      )
     })
   )
 
@@ -207,7 +243,7 @@ describe("docs check, whole", () => {
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
       const report = [
-        "docs:check OK  the frontmatter of 17 documents is a YAML mapping or absent, and their 63 links into the repository each name a path that is there",
+        "docs:check OK  the frontmatter of 17 documents is a YAML mapping or absent, and their 64 links into the repository each name a path that is there",
         "docs:check OK  17 documents held to OKF 0.3: 9 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
         "field links  about: 0 values, 0 resolved",
@@ -551,7 +587,8 @@ describe("docs check, whole", () => {
           "docs/terms/absent.md:6  broader: terms/gone — no such term at docs/terms/gone.md; takes Term"
         )
         expect(err).toContain("docs/terms/wrong.md:6  broader: goals/g — names a Goal; takes Term")
-        for (const key of ["title", "description"]) expect(A.join(err, "\n")).toContain(`is a Term with no \`${key}\``)
+        expect(A.join(err, "\n")).toContain("is a Term with no `title`")
+        expect(A.join(err, "\n")).toContain("must carry exactly one of `description` and `vocabulary`")
       }
     )
   })
@@ -567,7 +604,7 @@ describe("docs check, whole", () => {
       "---\n" + stringify(data) + "---\n"
     const files = {
       ...R.fromEntries(A.map(entries, ({ slug, term }) => ["docs/terms/" + slug + ".md", termFile(term)] as const)),
-      "docs/glossary.md": glossaryPage(entries),
+      "docs/glossary.md": glossaryPage(A.map(entries, (entry) => ({ ...entry, description: entry.term.description }))),
       "docs/example.md":
         "---\ntype: Note\ntitle: Example\ndescription: Words.\nterms: [terms/goal, terms/goal]\n---\n[Lane](terms/lane.md)\n"
     }

@@ -51,7 +51,7 @@ import {
 import { itemsPage } from "@inventory/catalog-web/Items.atoms"
 import { answersAfter, libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
 import { noProblems } from "@inventory/form/values/Problems.value"
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
@@ -350,7 +350,14 @@ describe("a save of an item whose row has left the screen", () => {
       // The save is refused after the row has gone: the toast still says so, and offers "Edit again".
       yield* Deferred.fail(
         t.out(),
-        Forbidden.make({ reason: "Your role is viewer, and saving an item needs editor.", required: "editor" })
+        Forbidden.make({
+          detail: AccessReason.cases.MemberRole.make({
+            role: "viewer",
+            organization: "Example Works",
+            required: "editor"
+          }),
+          required: "editor"
+        })
       )
       yield* settle
       const said = page.toasts[page.toasts.length - 1]
@@ -638,7 +645,14 @@ describe("an open editor and the server's answers to the item saves", () => {
           items: {
             edit: () =>
               Effect.fail(
-                Forbidden.make({ reason: "Your role is viewer, and saving an item needs editor.", required: "editor" })
+                Forbidden.make({
+                  detail: AccessReason.cases.MemberRole.make({
+                    role: "viewer",
+                    organization: "Example Works",
+                    required: "editor"
+                  }),
+                  required: "editor"
+                })
               ),
             page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
             facets: () => Effect.succeed(emptyFacets)

@@ -12,6 +12,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { unitsToDecimal } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -79,7 +80,14 @@ export const reviewDraft = (input: {
         mode: ruleFixes,
         itemsOf: itemsOfRow
       })
-      const current = review({ ...compared, table, choices, decisions, itemsOf: itemsOfRow })
+      const current = review({
+        formatters: englishReviewFormatters,
+        ...compared,
+        table,
+        choices,
+        decisions,
+        itemsOf: itemsOfRow
+      })
       return { current, choices, columnsAt }
     }
   })

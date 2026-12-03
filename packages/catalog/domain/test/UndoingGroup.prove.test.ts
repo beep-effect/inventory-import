@@ -40,7 +40,8 @@ layer(NodeServices.layer)("UndoingGroup", (it) => {
       // Some state lets it record: it is not proved only because it never does anything.
       expect(report.accepted, said).toBe(true)
       // Past 4,096 paths the prover proves nothing: a rule or a check that adds paths shows here first.
-      expect(report.paths, said).toBe(132)
+      // The ownership check runs after the named change and standing checks, so a stale group skips that split.
+      expect(report.paths, said).toBe(128)
       // Every check of every schema is one the prover reads, so a broken rule comes back with its counterexample.
       expect(report.unread).toEqual([])
       expect(report.unkept).toEqual([])

@@ -39,7 +39,7 @@ import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImp
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
@@ -84,7 +84,7 @@ export const PeopleStillIn = Layer.sync(SessionLookup, () => {
   ): Effect.fn.Return<SessionVerdict, NotSignedIn> {
     const named = yield* O.flatMap(Headers.get(headers, header), (name) => HashMap.get(people, name)).pipe(
       Effect.fromOption,
-      Effect.mapError(() => NotSignedIn.make({ reason: "The test names no person of this model." }))
+      Effect.mapError(() => NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     )
     const at = yield* DateTime.now
     return SessionVerdict.judged({ member: memberOf(named), at, sessionEnds: O.none() })

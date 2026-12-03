@@ -17,6 +17,13 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import {
+  parseVendorJson,
+  readNumericVendorCost,
+  restoreCostTokens,
+  vendorCostText
+} from "@inventory/catalog-domain/Review/CellReading.rules"
 import { stringify } from "@inventory/ui/Json.rules"
 
 import { DimensionsDraft } from "./values/DimensionsDraft.value.ts"
@@ -110,11 +117,18 @@ const RecoveredPreferred = S.optionalKey(S.Unknown).pipe(
   ),
   S.withDecodingDefaultTypeKey(Effect.succeed(false))
 )
+const RecoveredCost = S.optionalKey(S.Unknown).pipe(
+  S.decodeTo(
+    S.String,
+    SchemaTransformation.transform({ decode: vendorCostText, encode: (cost: string): unknown => cost })
+  ),
+  S.withDecodingDefaultTypeKey(Effect.succeed(""))
+)
 class RecoveredVendor extends S.Opaque<RecoveredVendor, { readonly brand: unique symbol }>()(
   S.Struct({
     vendor_name: RecoveredText,
     vendor_sku: RecoveredText,
-    unit_cost: RecoveredText,
+    unit_cost: RecoveredCost,
     lead_time_days: RecoveredText,
     is_preferred: RecoveredPreferred
   }).annotate({ description: "Loose JSON fields recovered into vendor form values" })
@@ -139,7 +153,9 @@ const vendorFound = (piece: string): VendorDraft =>
     ...R.getSomes({
       name: capture(piece, /"vendor_name"\s*:\s*"([^"]*)/),
       sku: capture(piece, /"vendor_sku"\s*:\s*"([^"]*)/),
-      cost: O.map(capture(piece, /"unit_cost"\s*:\s*(-?\d+(?:\.\d+)?)/), (value) => `${Number(value)}`),
+      cost: O.orElse(capture(piece, /"unit_cost"\s*:\s*(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/), () =>
+        capture(piece, /"unit_cost"\s*:\s*"([^"]*)/)
+      ),
       lead: O.map(capture(piece, /"lead_time_days"\s*:\s*(-?\d+(?:\.\d+)?)/), (value) => `${Number(value)}`)
     }),
     preferred: /"is_preferred"\s*:\s*true/.test(piece)
@@ -154,12 +170,12 @@ const vendorFound = (piece: string): VendorDraft =>
  */
 export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
   const entries: ReadonlyArray<VendorDraft> = O.match(
-    O.filter(parsed(text), (value): value is Array<unknown> => A.isArray(value)),
+    O.filter(parseVendorJson(text), (value): value is Array<unknown> => A.isArray(value)),
     {
       onSome: (values) => A.map(A.filter(values, isObject), vendorDraft),
       onNone: () =>
         A.map(A.drop(Str.split(text, "{"), 1), (piece) =>
-          O.match(O.filter(parsed(`{${Str.replace(/[\],\s]*$/, "")(piece)}`), isObject), {
+          O.match(O.filter(parseVendorJson(`{${Str.replace(/[\],\s]*$/, "")(piece)}`), isObject), {
             onNone: () => vendorFound(piece),
             onSome: vendorDraft
           })
@@ -178,15 +194,24 @@ export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
 
 /**
  * The vendors as the brief's JSON text, from the lines as typed: the name trimmed, an empty SKU or lead time as null,
- * an empty cost left out, and a number where a box holds one (the typed text otherwise, for the reader to refuse).
+ * an empty cost left out, and exact numeric digits for an amount (the typed text otherwise, for the reader to refuse).
  */
 export const vendorsCell = (lines: ReadonlyArray<VendorDraft.Encoded>): string =>
-  stringify(
-    A.map(lines, (line) => ({
-      vendor_name: Str.trim(line.name),
-      vendor_sku: Str.isEmpty(Str.trim(line.sku)) ? null : Str.trim(line.sku),
-      ...(Str.isEmpty(Str.trim(line.cost)) ? {} : { unit_cost: numberOrText(line.cost) }),
-      lead_time_days: Str.isEmpty(Str.trim(line.lead)) ? null : numberOrText(line.lead),
-      is_preferred: line.preferred
-    }))
+  restoreCostTokens(
+    stringify(
+      A.map(lines, (line) => ({
+        vendor_name: Str.trim(line.name),
+        vendor_sku: Str.isEmpty(Str.trim(line.sku)) ? null : Str.trim(line.sku),
+        ...(Str.isEmpty(Str.trim(line.cost))
+          ? {}
+          : {
+              unit_cost: O.match(readNumericVendorCost(Str.trim(line.cost)), {
+                onNone: () => Str.trim(line.cost),
+                onSome: (amount) => [costDigits(amount)]
+              })
+            }),
+        lead_time_days: Str.isEmpty(Str.trim(line.lead)) ? null : numberOrText(line.lead),
+        is_preferred: line.preferred
+      }))
+    )
   )

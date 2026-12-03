@@ -9,6 +9,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { ReviewNotice, sayNotice } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
@@ -30,10 +31,10 @@ export const acceptsSentence = (accepts: ReadonlyArray<StaleAccept>): string =>
       const row = rowSentence(taken.rowId)
       const field = fieldSentence(taken.field)
       const said: Record<TakenBackKind, string> = {
-        accept: `${field} on ${row}`,
-        stored: `the keep-or-replace on ${row} (${field} matched again)`,
-        twin: `the row kept of two on ${row} (${field} matched again)`,
-        undo: `the undone fix of ${field} on ${row}`
+        accept: sayNotice(ReviewNotice.cases.Accept.make({ field, row })),
+        stored: sayNotice(ReviewNotice.cases.Stored.make({ field, row })),
+        twin: sayNotice(ReviewNotice.cases.Twin.make({ field, row })),
+        undo: sayNotice(ReviewNotice.cases.Undo.make({ field, row }))
       }
       return said[taken.kind]
     }),

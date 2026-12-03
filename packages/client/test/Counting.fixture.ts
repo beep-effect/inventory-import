@@ -24,7 +24,7 @@ import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import * as Domain from "@alchemy.run/domain"
 import { vi } from "vitest"
 
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 
 import { answersAfter } from "./TestWorld.fixture"
 
@@ -297,5 +297,5 @@ export const judging = (holds: O.Option<Duration.Duration>) => {
  */
 export const signing = (signedIn: boolean) =>
   Layer.succeed(Signed, (effect) =>
-    signedIn ? effect : Effect.fail(NotSignedIn.make({ reason: "Sign in to continue." }))
+    signedIn ? effect : Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
   )

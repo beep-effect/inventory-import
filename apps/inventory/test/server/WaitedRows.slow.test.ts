@@ -45,6 +45,7 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -157,14 +158,16 @@ const seeded = Effect.gen(function* () {
     marcusSaves: Effect.fnUntraced(function* (
       save: Omit<SaveInput, "on">
     ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
-      const now = yield* client.imports.get({ params }).pipe(marcus)
+      const now = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       return yield* client.imports.decide({ params, payload: request({ ...save, on: now.revision }) }).pipe(marcus)
     }),
     danaSaves: (save: SaveInput) => client.imports.decide({ params, payload: request(save) }).pipe(dana),
     matched: (field: Field, heading: (typeof headings)[number]) =>
       client.imports.match({ params, payload: { field, column: O.some(column(heading)) } }).pipe(marcus),
     stored: (rows: ReadonlyArray<string>) =>
-      Effect.map(client.imports.get({ params }).pipe(dana), (now) => A.map(rows, (row) => R.get(now.decisions, row)))
+      Effect.map(client.imports.get({ query: { row: [] }, params }).pipe(dana), (now) =>
+        A.map(rows, (row) => R.get(now.decisions, row))
+      )
   }
 })
 
@@ -186,6 +189,7 @@ layer(TypedApp)("a row that waited, set or cleared", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -256,6 +260,7 @@ layer(TypedApp)("a row that waited, sent again after a lost answer", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -304,6 +309,7 @@ layer(TypedApp)("a row that waited across a match", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -359,6 +365,7 @@ layer(TypedApp)("who may send rows that waited", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -410,13 +417,15 @@ const seededSacks = Effect.gen(function* () {
         payload: ConfirmRequest.make({ ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] })
       })
       .pipe(marcus)
-    const done = yield* client.imports.get({ params: at }).pipe(marcus)
+    const done = yield* client.imports.get({ query: { row: [] }, params: at }).pipe(marcus)
     return {
       takeBack: client.imports.takeBack({ params: at, payload: takeBackOf(done) }).pipe(marcus)
     }
   })
   const stored = (rows: ReadonlyArray<string>) =>
-    Effect.map(client.imports.get({ params }).pipe(dana), (now) => A.map(rows, (row) => R.get(now.decisions, row)))
+    Effect.map(client.imports.get({ query: { row: [] }, params }).pipe(dana), (now) =>
+      A.map(rows, (row) => R.get(now.decisions, row))
+    )
   return {
     client,
     view,
@@ -427,7 +436,7 @@ const seededSacks = Effect.gen(function* () {
     marcusSaves: Effect.fnUntraced(function* (
       save: Omit<SaveInput, "on">
     ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
-      const now = yield* client.imports.get({ params }).pipe(marcus)
+      const now = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       return yield* client.imports.decide({ params, payload: request({ ...save, on: now.revision }) }).pipe(marcus)
     }),
     matched: () =>
@@ -461,6 +470,7 @@ layer(TypedApp)("a row that waited across a match, an item stocked since", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -499,6 +509,7 @@ layer(TypedApp)("a row that waited across a match, no item stocked since", (it) 
       | DraftBusy
       | RevisionAhead
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -535,6 +546,7 @@ layer(TypedApp)("a row that waited across a match, its item taken back since", (
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -575,6 +587,7 @@ layer(TypedApp)("a row that waited across a match, its item still there", (it) =
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -627,6 +640,7 @@ layer(TypedApp)("a row that waited across a match whose take-backs are kept", (i
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -660,13 +674,14 @@ layer(TypedApp)("a row that waited across a match whose take-backs a confirm let
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
       TestApiNeeds<"imports">
     > {
       const { client, params, waited, stored, danaSaves } = yield* takenAndStanding
-      const before = yield* client.imports.get({ params }).pipe(marcus)
+      const before = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       yield* client.imports
         .commit({
           params,
@@ -712,6 +727,7 @@ layer(TypedApp)("a row that waited across a match that took a colleague's Keep-s
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -753,6 +769,7 @@ layer(TypedApp)("a row that waited across a match, a colleague's name alone sinc
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -791,6 +808,7 @@ layer(TypedApp)("a row that waited across a match that took a colleague's Replac
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -834,6 +852,7 @@ layer(TypedApp)(
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError
@@ -875,6 +894,7 @@ layer(TypedApp)("a row that waited, her own save not applying its Replace", (it)
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -913,7 +933,7 @@ const sacksStocked = Effect.gen(function* () {
     Effect.fnUntraced(function* (
       save: Omit<SaveInput, "on">
     ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
-      const now = yield* client.imports.get({ params }).pipe(who.act)
+      const now = yield* client.imports.get({ query: { row: [] }, params }).pipe(who.act)
       return yield* sends(who)({ ...save, on: now.revision })
     })
   const credit = Effect.gen(function* () {
@@ -957,6 +977,7 @@ A.forEach(
             | DraftMoved
             | AcceptsTakenBack
             | BadRequestProblem
+            | RequestRejected
             | InternalServerErrorProblem
             | CrossSiteRequest
             | HttpClientError
@@ -1004,6 +1025,7 @@ layer(TypedApp)("a row that waited, a colleague's screen behind the match since"
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1044,6 +1066,7 @@ layer(TypedApp)("a row that waited, her save sent twice", (it) => {
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
@@ -1088,6 +1111,7 @@ layer(TypedApp)("a row that waited, her own other save of what is stored", (it) 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1125,6 +1149,7 @@ layer(TypedApp)("a row that waited, a colleague's save of what is stored on the 
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1168,6 +1193,7 @@ layer(TypedApp)(
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
+        | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
@@ -1216,6 +1242,7 @@ layer(TypedApp)("a row that waited across a match, her own decision taken from",
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1265,6 +1292,7 @@ layer(TypedApp)("a row that waited across a match, her own decision taken from",
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
@@ -1303,6 +1331,7 @@ layer(TypedApp)("a row that waited across a match, her own decision taken from",
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
+      | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,

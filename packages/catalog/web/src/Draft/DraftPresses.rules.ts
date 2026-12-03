@@ -7,7 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
@@ -28,6 +28,11 @@ import { Side } from "./values/Side.value.ts"
 import type { Waiting } from "./values/Waiting.value.ts"
 
 // -- The person's own presses ----------------------------------------------------------------------------------------
+
+const earlierSends: {
+  (book: Book, rowId: string): Side["seen"]
+  (rowId: string): (book: Book) => Side["seen"]
+} = dual(2, (book: Book, rowId: string): Side["seen"] => R.get(book.sentBefore, rowId).pipe(O.toArray, A.flatten))
 
 /** The person decided one row: it waits, or it is this tab's side of the row's line where a closed tab's still asks. */
 export const deciding: {
@@ -68,7 +73,7 @@ export const deciding: {
           onNone: () => [theirs, ...A.flatMap(replaced, (one) => one.seen)],
           onSome: (one) => [...one.seen, ...(sameDecision(R.get(shown(draft), rowId), theirs) ? [theirs] : [])]
         }),
-        ...O.match(R.get(book.sentBefore, rowId), { onNone: A.empty, onSome: identity }),
+        ...earlierSends(book, rowId),
         ...A.map(A.fromOption(out), (one) => one.decision),
         ...A.flatMap(R.values(draft.strays), (stray) =>
           A.map(A.fromOption(R.get(stray.rows, rowId)), (one) => one.decision)
@@ -121,10 +126,7 @@ export const picking: {
   // What is saved stays: the line goes, and what its sides may have put on the server is remembered.
   const keepSaved = (): void => {
     book.sentBefore[rowId] = A.takeRight(
-      eachDecision([
-        ...O.match(R.get(book.sentBefore, rowId), { onNone: A.empty, onSome: identity }),
-        ...A.flatMap(sides, mayHold)
-      ]),
+      eachDecision([...earlierSends(book, rowId), ...A.flatMap(sides, mayHold)]),
       overBound
     )
     delete book.lines[rowId]
@@ -151,9 +153,12 @@ export const picking: {
             A.filter(sides, (one) => one !== side),
             mayHold
           )
+          // Picking a side is a new decision here. Keep earlier sends with that decision across a reload.
+          const earlier = earlierSends(book, rowId)
+          delete book.sentBefore[rowId]
           book.unsent[rowId] = {
             ...side,
-            seen: eachDecision([...side.seen, ...(said ? [theirs] : []), ...others]),
+            seen: eachDecision([...side.seen, ...(said ? [theirs] : []), ...others, ...earlier]),
             // Hers from this tab now, whichever tab made it: this tab sends it.
             here: true,
             overtaken: false,
