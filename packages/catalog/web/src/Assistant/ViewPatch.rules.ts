@@ -21,7 +21,7 @@ import type { ClearChange } from "@inventory/catalog-contract/Assistant/values/V
 import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
 
-import { operatorWords } from "./ViewPatch.data.ts"
+import { clearedWords, operatorWords } from "./ViewPatch.data.ts"
 import { FilterRestore } from "./values/FilterRestore.value.ts"
 import { Patch } from "./values/Patch.value.ts"
 import { Sort } from "./values/Sort.value.ts"
@@ -29,14 +29,6 @@ import { ViewFilter } from "./values/ViewFilter.value.ts"
 import { ViewState } from "./values/ViewState.value.ts"
 
 const tableFilterVariant = { Text: "text", Number: "number", Boolean: "boolean", Select: "select" } as const
-
-const clearedWords = {
-  Everything: "Cleared the search, the filters, the order and the hidden columns",
-  Sorting: "Cleared the order",
-  Filters: "Cleared the filters",
-  Search: "Cleared the search",
-  Columns: "Cleared the columns"
-} satisfies R.ReadonlyRecord<ClearChange["what"], string>
 
 const labelOf: {
   (id: string): (columns: ColumnCatalog) => string
