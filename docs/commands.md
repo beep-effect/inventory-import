@@ -552,6 +552,7 @@ What runs after the build
 | Command | What it does |
 | --- | --- |
 | `bun run beep app build identity` | Fail when the production Worker bundle carries the test identity or a test layer |
+| `bun run beep app build preview` | Serve the built site and its model Worker on local Alchemy providers, with the site at localhost:4173 |
 | `bun run beep app build report` | Say what each chunk of the browser's build is made of, largest first |
 
 ### `bun run beep app parity`
@@ -603,7 +604,7 @@ The ontology's own commands: write its generated files, and run the reasoner on 
 | `bun run --cwd apps/inventory lint` | Runs `oxlint --quiet; lint=$?; oxlint --disable-nested-config --deny-warnings -c ../../.oxlintrc.shadcn.jsonc src/web && exit $lint` |
 | `bun run --cwd apps/inventory predev` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
 | `bun run --cwd apps/inventory pregrid:keys` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
-| `bun run --cwd apps/inventory preview` | `tsc -b`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity or a test layer; then `vite preview` |
+| `bun run --cwd apps/inventory preview` | `bun run build`; then `bun run beep app build preview`: Serve the built site and its model Worker on local Alchemy providers, with the site at localhost:4173 |
 | `bun run --cwd apps/inventory telemetry:down` | `bun run beep app telemetry down`: Stop the telemetry stack and remove it |
 | `bun run --cwd apps/inventory telemetry` | `bun run beep app telemetry up`: Start the telemetry stack and wait until it answers |
 | `bun run --cwd apps/inventory test:all` | Runs `vitest run` |

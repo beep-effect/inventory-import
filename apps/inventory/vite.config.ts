@@ -26,6 +26,7 @@ const fileURLToPath = (url: URL): string => decodeURIComponent(url.pathname)
 interface BuildSettings {
   readonly httpsCertificate: string | undefined
   readonly httpsKey: string | undefined
+  readonly previewOrigin: string | undefined
   readonly previewCompression: boolean
   readonly bundleReport: boolean
   readonly servedByAlchemy: boolean
@@ -36,6 +37,7 @@ const buildSettings = (mode: string): BuildSettings => {
   const env = loadEnv(mode, fileURLToPath(new URL(".", import.meta.url)), [
     "INVENTORY_HTTPS_",
     "PREVIEW_COMPRESSION",
+    "INVENTORY_PREVIEW_ORIGIN",
     "BUNDLE_REPORT",
     "ALCHEMY_CLOUDFLARE_VITE_INJECTED",
     "INVENTORY_LOCAL_STATE"
@@ -46,6 +48,7 @@ const buildSettings = (mode: string): BuildSettings => {
     // them unset and serves plain HTTP.
     httpsCertificate: env["INVENTORY_HTTPS_CERT_PEM"],
     httpsKey: env["INVENTORY_HTTPS_KEY_PEM"],
+    previewOrigin: env["INVENTORY_PREVIEW_ORIGIN"],
     previewCompression: env["PREVIEW_COMPRESSION"] !== "off",
     bundleReport: env["BUNDLE_REPORT"] === "1",
     // `bun run beep infra dev` (the trial of `alchemy dev`, goals/alchemy-uptake) starts Vite itself and adds its own
@@ -173,7 +176,7 @@ export default defineConfig(({ mode }) => {
       compressPreview(settings),
       react(),
       tailwindcss(),
-      ...(settings.servedByAlchemy
+      ...(settings.servedByAlchemy || settings.previewOrigin !== undefined
         ? []
         : [cloudflare(settings.localState === undefined ? {} : { persistState: { path: settings.localState } })])
     ],
@@ -184,7 +187,10 @@ export default defineConfig(({ mode }) => {
     // Access-Control-Allow-Origin, so another app on this machine could read this API's answers. The Worker grants no
     // origin access, and neither do the servers in front of it.
     server: { port: 5173, strictPort: false, cors: false, ...(https === undefined ? {} : { https }) },
-    preview: { cors: false },
+    preview: {
+      cors: false,
+      ...(settings.previewOrigin === undefined ? {} : { proxy: { "/": { target: settings.previewOrigin, ws: true } } })
+    },
     // The file reader's worker is reached only through `new URL(..., import.meta.url)`, which Vite's scan of the page
     // does not follow, so its modules were found on the first file, optimised and the page reloaded: the first file
     // on a cold dev server stopped before it was saved. The worker is a scan entry beside the page, so whatever it
