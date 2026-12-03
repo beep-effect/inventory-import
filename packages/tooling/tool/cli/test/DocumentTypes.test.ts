@@ -1,6 +1,6 @@
 /**
  * Each document held to the schema of its type by `typesCheck`: a fixture tree with one document of each of the
- * fifteen types (two of Index, the two READMEs), every key the type allows given, that passes; and a fixture for each refusal, each built so the check
+ * sixteen types (two of Index, the two READMEs), every key the type allows given, that passes; and a fixture for each refusal, each built so the check
  * would pass it if the rule were missing: a type no schema declares, a key the type does not declare, a required key
  * missing, a value of the wrong shape, a value outside each literal set (a goal's and an exploration's `status`, an
  * exploration's `stage`, a page's `status`, a decision's `state`), and a README whose words differ from a schema's.
@@ -36,7 +36,7 @@ import { inTree, onMain, printed } from "./support/tree.ts"
 
 const head = "title: T\ndescription: D.\n"
 
-/** One document of each of the fifteen types, each with every key its type allows, and the two READMEs. */
+/** One document of each of the sixteen types, each with every key its type allows, and the two READMEs. */
 const every: Tree = {
   "decisions/2026-12-03-a.md":
     "---\ntype: Decision\ntitle: A\ndate: 2026-12-03\nstate: answered\nchose: benjamin\nasked: dialog\noptions: [A, B]\nrecommended: A\nanswer: B\nreversal: Undo it.\nsupersedes: 2026-12-01-b.md\ngoverns:\n  - src/a.ts\n  - src/b.ts#make\n---\n",
@@ -56,6 +56,7 @@ const every: Tree = {
   "explorations/README.md": `---\ntype: Index\n${head}---\n\n- \`status\` (\`active\`, \`parked\`, \`graduated\` or \`dropped\`), \`stage\` (\`capture\`, \`research\`, \`shape\` or \`graduated\`).\n`,
   "docs/guide.md": `---\ntype: Guide\n${head}tags: [a]\nstatus: draft\ngenerated: { by: claude-code/a-model, at: 2026-11-18T18:30:00Z }\nreach: kit\n---\n`,
   "docs/note.md": `---\ntype: Note\n${head}tags: [a]\nfrom: goals/g\n---\n`,
+  "docs/terms/work.md": `---\ntype: Term\n${head}section: Work\naliases: [job]\nbroader: terms/task\nmistake: Example.\n---\n`,
   "docs/glossary.md": `---\ntype: Glossary\n${head}tags: [a]\n---\n`,
   "docs/index.md": '---\nokf_version: "0.3"\n---\n\n# Pages\n',
   "goals/g/log.md": "# Log\n\n## 2026-12-03\n"
@@ -99,7 +100,11 @@ describe("docs check, the schemas of the document types", () => {
     Index: [common, []],
     Guide: [common, ["tags", "status", "reach", "generated", "verified"]],
     Note: [common, ["tags", "from"]],
-    Glossary: [[...common, "tags"], []]
+    Glossary: [[...common, "tags"], []],
+    Term: [
+      [...common, "section"],
+      ["aliases", "mistake", "broader"]
+    ]
   }
 
   it("holds the required and allowed keys independently for every member and the union", () => {
@@ -121,6 +126,10 @@ describe("docs check, the schemas of the document types", () => {
         supersedes: ["a"],
         superseded_by: ["b"],
         governs: ["src/a.ts"],
+        section: "How we work",
+        aliases: ["task"],
+        mistake: "Example.",
+        broader: "terms/work",
         from: "goals/g",
         status: type === "Goal" || type === "Exploration" ? "active" : "draft",
         reach: "kit",
@@ -212,12 +221,12 @@ describe("docs check, the schemas of the document types", () => {
   )
 
   it.effect(
-    "passes a document of each of the fifteen types with every key its type allows, and counts each type",
+    "passes a document of each of the sixteen types with every key its type allows, and counts each type",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* checked(every)
       expect(report.failed).toBe(false)
       expect(printed(report)).toEqual([
-        "out: docs:check OK  17 documents held to the schema of their type: 2 Decision, 1 History, 1 Reference, 1 Research, 1 Plan, 1 Goal, 1 Standard, 1 Brief, 1 Exploration, 1 Capture, 1 Decisions, 2 Index, 1 Guide, 1 Note, 1 Glossary"
+        "out: docs:check OK  18 documents held to the schema of their type: 2 Decision, 1 History, 1 Reference, 1 Research, 1 Plan, 1 Goal, 1 Standard, 1 Brief, 1 Exploration, 1 Capture, 1 Decisions, 2 Index, 1 Guide, 1 Note, 1 Glossary, 1 Term"
       ])
     })
   )
@@ -239,12 +248,12 @@ describe("docs check, the schemas of the document types", () => {
   )
 
   it.effect(
-    "refuses a type no schema declares, at its line, listing the fifteen",
+    "refuses a type no schema declares, at its line, listing the sixteen",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* refusalOf({ "docs/a.md": `---\n${head}type: Tooling Guide\n---\n` })
       expect(lines).toEqual([
         'err: docs:check FAIL  docs/a.md:4 gives `type` "Tooling Guide", which no schema declares. A document\'s type is one of\n' +
-          "    Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note or Glossary; a new one needs its schema and the owner's word (docs/laws.md)."
+          "    Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note, Glossary or Term; a new one needs its schema and the owner's word (docs/laws.md)."
       ])
     })
   )
@@ -272,6 +281,7 @@ describe("docs check, the schemas of the document types", () => {
         "goals/g/SPEC.md": "---\ntitle: G\ntype: Goal\ndescription: D.\nfrom: explorations/e\n---\n",
         "decisions/2026-12-03-a.md": "---\ntype: Decision\ntitle: A\nstate: answered\n---\n",
         "docs/note.md": "---\ntype: Note\ntitle: N\n---\n",
+        "docs/terms/work.md": `---\ntype: Term\n${head}section: Work\naliases: [job]\nbroader: terms/task\nmistake: Example.\n---\n`,
         "docs/glossary.md": `---\ntype: Glossary\n${head}---\n`
       })
       expect(lines).toEqual([

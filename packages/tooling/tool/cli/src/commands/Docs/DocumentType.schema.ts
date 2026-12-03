@@ -1,5 +1,5 @@
 /**
- * The closed list of document types and the schema of each one's frontmatter: fifteen, and no other. A document of
+ * The closed list of document types and the schema of each one's frontmatter: sixteen, and no other. A document of
  * `docs/`, `goals/`, `explorations/` or the root `decisions/` names one in `type`, and its frontmatter decodes with that
  * type's schema: every key the type requires, any key it allows, and no other. A new type is a schema here and the
  * owner's word.
@@ -50,7 +50,7 @@ import {
 const $I = $RepoCliId.create("commands/Docs/DocumentType.schema")
 
 /**
- * The fifteen document types, by how many files each held when the list closed.
+ * The document types whose schemas the repository checks.
  *
  * @category schemas
  */
@@ -69,7 +69,8 @@ export const DocumentTypeName = LiteralKit([
   "Index",
   "Guide",
   "Note",
-  "Glossary"
+  "Glossary",
+  "Term"
 ]).pipe($I.annoteSchema("DocumentTypeName", { description: "A document type: the value of a document's `type`" }))
 
 /** The decoded value of `DocumentTypeName`. */
@@ -93,9 +94,15 @@ export declare namespace DocumentTypeName {
     | "Guide"
     | "Note"
     | "Glossary"
+    | "Term"
 }
 
 const slug = S.String.check(S.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/))
+const termFile = S.TemplateLiteralParser(["docs/terms/", slug, ".md"])
+
+/** Whether the file has the address a term identifier resolves to. */
+export const isTermFile = (path: string): boolean => O.isSome(S.decodeUnknownOption(termFile)(path))
+
 const number = S.String.check(S.isPattern(/^(?:0|[1-9]\d*)$/))
 const decisionFields = {
   ...DecisionReference.fields,
@@ -106,17 +113,27 @@ const decisionFields = {
   )
 }
 const identifiers = S.TaggedUnion({
+  Term: { slug },
   Goal: { slug },
   Exploration: { slug },
   Step: { slug, number },
   Decision: decisionFields
 })
 
-/** Constructors for the four decoded address forms. */
+/** Constructors for the decoded address forms. */
 export const identifierCases = identifiers.cases
 
 /** The written identifier decoded to its kind and address. */
 export const DocumentIdentifier = S.Union([
+  S.TemplateLiteralParser(["terms/", slug]).pipe(
+    S.decodeTo(
+      identifiers.cases.Term,
+      SchemaTransformation.transform({
+        decode: ([, slug]) => identifierCases.Term.make({ slug }),
+        encode: (id) => ["terms/", id.slug] as const
+      })
+    )
+  ),
   S.TemplateLiteralParser(["goals/", slug]).pipe(
     S.decodeTo(
       identifiers.cases.Goal,
@@ -154,7 +171,7 @@ export const DocumentIdentifier = S.Union([
     )
   )
 ]).pipe(
-  $I.annoteSchema("DocumentIdentifier", { description: "A goal, exploration, numbered step or decision" }),
+  $I.annoteSchema("DocumentIdentifier", { description: "A goal, exploration, numbered step, term or decision" }),
   S.toTaggedUnion("_tag")
 )
 
@@ -199,6 +216,14 @@ export const linkFields = [
     targets: ["Decision"],
     inverse: "supersedes",
     property: O.none<string>()
+  },
+  {
+    name: "broader",
+    schema: DocumentPath,
+    kind: "broader",
+    targets: ["Term"],
+    inverse: "narrower",
+    property: O.some("skos:broader")
   }
 ] as const
 
@@ -637,8 +662,55 @@ export declare namespace GlossaryFrontmatter {
   }
 }
 
+const termText = DocumentText.check(S.isPattern(/\S/)).pipe(S.annotate({ expected: "text containing a word" }))
+
 /**
- * A document's frontmatter decoded by the schema of its `type`: one of the fifteen, closed on `type`.
+ * A word with its definition and the heading under which the glossary prints it.
+ *
+ * @category schemas
+ */
+export class TermFrontmatter extends S.Opaque<TermFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Term").pipe(S.annotateKey({ description: "The document type" })),
+    title: termText.pipe(S.annotateKey({ description: "The label of the term" })),
+    description: termText.pipe(S.annotateKey({ description: "The definition of the term" })),
+    section: termText.pipe(S.annotateKey({ description: "The heading the glossary prints it under" })),
+    aliases: WordList.pipe(
+      S.annotateKey({ description: "Other spellings of the term" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    mistake: DocumentText.pipe(
+      S.annotateKey({ description: "A mistake someone makes with the term" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    broader: DocumentPath.pipe(
+      S.annotateKey({ description: "The identifier of the broader term" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
+  }).pipe(
+    closedFields,
+    $I.annoteSchema("TermFrontmatter", { description: "The label, definition and section of a glossary term" })
+  )
+) {}
+
+/** The encoded value of TermFrontmatter. */
+export declare namespace TermFrontmatter {
+  export interface Encoded {
+    readonly type: "Term"
+    readonly title: string
+    readonly description: string
+    readonly section: string
+    readonly aliases?: ReadonlyArray<string>
+    readonly mistake?: string
+    readonly broader?: string
+  }
+}
+
+/**
+ * A document's frontmatter decoded by the schema of its `type`: one of the sixteen, closed on `type`.
  *
  * @category schemas
  */
@@ -658,7 +730,8 @@ export const DocumentFrontmatter = DocumentTypeName.mapMembers(() =>
     IndexFrontmatter,
     GuideFrontmatter,
     NoteFrontmatter,
-    GlossaryFrontmatter
+    GlossaryFrontmatter,
+    TermFrontmatter
   )
 ).pipe(
   S.toTaggedUnion("type"),
@@ -686,4 +759,5 @@ export declare namespace DocumentFrontmatter {
     | GuideFrontmatter.Encoded
     | NoteFrontmatter.Encoded
     | GlossaryFrontmatter.Encoded
+    | TermFrontmatter.Encoded
 }

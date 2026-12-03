@@ -26,7 +26,8 @@ import {
   PlanFrontmatter,
   ReferenceFrontmatter,
   ResearchFrontmatter,
-  StandardFrontmatter
+  StandardFrontmatter,
+  TermFrontmatter
 } from "../src/commands/Docs/DocumentType.schema.ts"
 import { ReadmeFolder, ReadmeKey, TypeFinding, TypeHeld } from "../src/commands/Docs/DocumentTypes.check.ts"
 import {
@@ -76,6 +77,7 @@ describe("the schemas of the document types", () => {
     new TestSchema.Asserts(IndexFrontmatter).arbitrary().verifyGeneration()
     new TestSchema.Asserts(GuideFrontmatter).arbitrary().verifyGeneration()
     new TestSchema.Asserts(NoteFrontmatter).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(TermFrontmatter).arbitrary().verifyGeneration()
     new TestSchema.Asserts(GlossaryFrontmatter).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DocumentFrontmatter).arbitrary().verifyGeneration()
     new TestSchema.Asserts(ReadmeFolder).arbitrary().verifyGeneration()

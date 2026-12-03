@@ -179,14 +179,15 @@ describe("docs check, whole", () => {
       expect(
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
-      expect(A.takeRight(out, 7)).toEqual([
+      expect(A.takeRight(out, 8)).toEqual([
         "docs:check OK  the frontmatter of 16 documents is a YAML mapping or absent, and their 63 links into the repository each name a path that is there",
         "docs:check OK  16 documents held to OKF 0.3: 8 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
         "field links  goals: 0 values, 0 resolved",
         "field links  supersedes: 0 values, 0 resolved",
         "field links  superseded_by: 0 values, 0 resolved",
-        "docs:check OK  11 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 0 Glossary"
+        "field links  broader: 0 values, 0 resolved",
+        "docs:check OK  11 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 0 Glossary, 0 Term"
       ])
     })
   )
@@ -228,6 +229,43 @@ describe("docs check, whole", () => {
     })
   )
 
+  it.effect("checks term definitions and resolves each broader term through the public command", () => {
+    const term = (fields: string) =>
+      `---\ntype: Term\ntitle: Word\ndescription: A word.\nsection: Words\n${fields}---\n`
+    return Effect.map(
+      run({
+        "docs/terms/goal.md": term(""),
+        "docs/orphan.md": term(""),
+        "docs/terms/Bad Name.md": term(""),
+        "docs/terms/empty.md": Str.replace("A word.", '"   "')(term("")),
+        "docs/terms/carried-goal.md": term("broader: terms/goal\n"),
+        "docs/terms/many.md": term("broader:\n  - terms/goal\n  - terms/goal\n"),
+        "docs/terms/absent.md": term("broader: terms/gone\n"),
+        "docs/terms/wrong.md": term("broader: goals/g\n"),
+        "docs/terms/unlabelled.md": "---\ntype: Term\nsection: Words\n---\n"
+      }),
+      ({ passed, out, err }) => {
+        expect(passed).toBe(false)
+        expect(out).toContain("field links  broader: 4 values, 1 resolved")
+        expect(
+          A.some(
+            err,
+            (line) =>
+              Str.includes("docs/terms/many.md:6  broader:")(line) && Str.includes("expected one text identifier")(line)
+          )
+        ).toBe(true)
+        for (const path of ["docs/orphan.md", "docs/terms/Bad Name.md"])
+          expect(A.join(err, "\n")).toContain(path + ":2 declares a Term")
+        expect(A.join(err, "\n")).toContain("docs/terms/empty.md:4 gives")
+        expect(err).toContain(
+          "docs/terms/absent.md:6  broader: terms/gone — no such term at docs/terms/gone.md; takes Term"
+        )
+        expect(err).toContain("docs/terms/wrong.md:6  broader: goals/g — names a Goal; takes Term")
+        for (const key of ["title", "description"]) expect(A.join(err, "\n")).toContain(`is a Term with no \`${key}\``)
+      }
+    )
+  })
+
   it.effect("refuses a goal pointing at a missing exploration", () =>
     Effect.map(run({ "goals/g/SPEC.md": Str.replace("explorations/e", "explorations/gone") }), ({ passed, err }) => {
       expect(passed).toBe(false)
@@ -255,7 +293,7 @@ describe("docs check, whole", () => {
       expect(A.join(err, "\n")).toContain("is not what the CLIs' help makes of it")
       expect(A.join(err, "\n")).toContain('docs/commands.md:2 gives `type` "Ledger"')
       expect(A.join(err, "\n")).toContain(
-        "Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note or Glossary"
+        "Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note, Glossary or Term"
       )
     })
   )
@@ -286,7 +324,7 @@ describe("docs check, whole", () => {
       const output = A.join(err, "\n")
       expect(output).toContain('decisions/2026-12-03-b.md:2 gives `type` "Ledger"')
       expect(output).toContain(
-        "Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note or Glossary"
+        "Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note, Glossary or Term"
       )
       expect(output).toContain('decisions/2026-12-03-c.md:4 gives `date` "yesterday"')
       expect(output).toContain("has no usable")

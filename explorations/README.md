@@ -130,8 +130,8 @@ at its top ("the briefs signed as written").
 `bun run beep docs check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
 that is a YAML mapping and names its `type`, links that lead somewhere, and an `index.md` or `log.md` held to the
 format's rule for one (goals/documents-graph, step 3). It holds each file's frontmatter to the schema of its type too:
-the `type` is one of fifteen (`Decision`, `History`, `Reference`, `Research`, `Plan`, `Goal`, `Standard`, `Brief`,
-`Exploration`, `Capture`, `Decisions`, `Index`, `Guide`, `Note`, `Glossary`), and a key the type does not declare, a
+the `type` is one of sixteen (`Decision`, `History`, `Reference`, `Research`, `Plan`, `Goal`, `Standard`, `Brief`,
+`Exploration`, `Capture`, `Decisions`, `Index`, `Guide`, `Note`, `Glossary`, `Term`), and a key the type does not declare, a
 key it requires missing or a value of the wrong shape is refused with the file, the line and what is allowed. The
 schemas are the one source of the `status` and `stage` words above, and the check refuses this page when they differ
 (goals/documents-graph, step 4). The folder's own `index.md` declares `okf_version: "0.3"` and links here.

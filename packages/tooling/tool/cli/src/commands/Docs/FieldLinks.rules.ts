@@ -17,6 +17,7 @@ import { decisionFile, resolveDecisionFile } from "../Decisions/Decisions.schema
 import type { Document } from "./Corpus.schema.ts"
 import { Edge, FieldTarget, Frontmatter } from "./Corpus.schema.ts"
 import { DocumentFrontmatter, DocumentIdentifier, DocumentTypeName, linkFields } from "./DocumentType.schema.ts"
+import { DocumentPath } from "./FrontmatterValue.schema.ts"
 
 type Documents = HashMap.HashMap<string, Document>
 type Definition = (typeof linkFields)[number]
@@ -32,9 +33,10 @@ export const resolveIdentifier = (input: {
 }): FieldTarget => {
   const { value, byPath, targets } = input
   const decoded = decodeId(value)
-  if (O.isNone(decoded)) return missing("expected a goal, exploration, decision or numbered plan step identifier")
+  if (O.isNone(decoded)) return missing("expected a goal, exploration, decision, term or numbered plan step identifier")
   const id = decoded.value
   const { kind, path } = DocumentIdentifier.match(id, {
+    Term: ({ slug }) => ({ kind: "Term", path: `docs/terms/${slug}.md` }),
     Goal: ({ slug }) => ({ kind: "Goal", path: `goals/${slug}/SPEC.md` }),
     Step: ({ slug }) => ({ kind: "Goal", path: `goals/${slug}/SPEC.md` }),
     Exploration: ({ slug }) => ({ kind: "Exploration", path: `explorations/${slug}/README.md` }),
@@ -86,16 +88,17 @@ const edgesOf = (input: {
   const raw = mapping.fields[field.name]
   const keyLine = mapping.keys[field.name]
   if (keyLine === undefined) return []
-  const values = A.isArray(raw) ? raw : [raw]
+  const single = field.schema === DocumentPath
+  const values = !single && A.isArray(raw) ? raw : [raw]
   return A.map(values, (entry: unknown, index) => {
-    const line = mapping.itemLines[field.name]?.[index] ?? keyLine
+    const line = single ? keyLine : (mapping.itemLines[field.name]?.[index] ?? keyLine)
     if (typeof entry !== "string")
       return Edge.cases.Field.make({
         from: document.path,
         line,
         field: field.name,
         written: Inspectable.toStringUnknown(entry, 0),
-        target: missing("expected a text identifier")
+        target: missing(single ? "expected one text identifier" : "expected a text identifier")
       })
     const written = entry
     const value = field.name === "goals" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(written) ? `goals/${written}` : written
